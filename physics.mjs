@@ -27,6 +27,21 @@ function run(){
  }
  return [z-pos.z,peak]
  }
+ const groups=[...areas,trails]
+ assert(groups.length===15&&groups.every(a=>a.total>0),'location rings')
+ assert(groups.reduce((n,a)=>n+a.total,0)===rings.length,'ring totals')
+ assert(new Set(groups.map(a=>a.material.color.getHex())).size===groups.length&&trails.material===gold,'unique colors and yellow trails')
+ for(const a of groups){
+ const sample=rings.find(r=>r.area===a)
+ assert(sample.material===a.material,'material '+a.name)
+ pos.copy(sample.position);pos.y-=1.13
+ collectRings();collectRings()
+ assert(a.found===1,'collection '+a.name)
+ }
+ assert(score===groups.length,'no double count')
+ results.push(['locations',groups.length,'rings',rings.length,'trails',trails.total])
+ build(0)
+ assert(score===groups.length&&groups.every(a=>a.found===1),'world rings saved')
  for(const sprint of [true,false])for(const {name} of courses){
  const run=runs.find(r=>r.name===name)
  const first=run.points[0]
@@ -73,21 +88,6 @@ function run(){
  tick(30);assert(wipe>.47&&wipe<.55&&ground===start&&pos.z===1.25,'manual spawn under cover '+source)
  tick(60);assert(!wipe,'manual wipe complete '+source)
  }
- const groups=[...areas,trails]
- assert(groups.length===15&&groups.every(a=>a.total>0),'location rings')
- assert(groups.reduce((n,a)=>n+a.total,0)===rings.length,'ring totals')
- assert(new Set(groups.map(a=>a.material.color.getHex())).size===groups.length&&trails.material===gold,'unique colors and yellow trails')
- for(const a of groups){
- const sample=rings.find(r=>r.area===a)
- assert(sample.material===a.material,'material '+a.name)
- pos.copy(sample.position);pos.y-=1.13
- collectRings();collectRings()
- assert(a.found===1,'collection '+a.name)
- }
- assert(score===groups.length,'no double count')
- results.push(['locations',groups.length,'rings',rings.length,'trails',trails.total])
- build(0)
- assert(!score&&groups.every(a=>a.found===0),'counter reset')
  hud();const local=radar.getImageData(0,0,460,460).data
  $("map").click();hud();const overview=radar.getImageData(0,0,460,460).data
  assert(local.some((v,i)=>v!==overview[i]),"map toggle")

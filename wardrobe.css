@@ -1,0 +1,96 @@
+#outfits,#unlocked,#wardrobe button{display:flex;align-items:center;justify-content:center}
+#outfits{gap:7px;position:relative}
+#outfits svg{width:18px;height:18px}
+#outfits.newLook::after{content:"";position:absolute;right:3px;top:1px;width:8px;height:8px;background:#ffdd59;border-radius:50%;box-shadow:0 0 8px #ffbf00}
+#unlocked{position:fixed;top:12%;left:50%;transform:translateX(-50%);white-space:nowrap;height:46px;gap:10px;border:1px solid var(--look);z-index:2;animation:popLook .35s ease-out}
+#unlocked svg{color:var(--look)}
+@keyframes popLook{from{opacity:0;transform:translate(-50%,-15px)}}
+#wardrobe{color:white;background:#10203a;border:1px solid #526582;box-shadow:0 16px 80px #06182c94;max-width:none;width:min(828px,95vw);max-height:96dvh;padding:22px 26px 26px;border-radius:26px;margin:auto;font:600 16px Barlow,sans-serif;touch-action:pan-y}
+#wardrobe::backdrop{background:#061b36a3;backdrop-filter:blur(7px)}
+.lockerHead,.tally,.caption span,.lock{display:flex;align-items:center}
+.lockerHead{white-space:nowrap;gap:20px;margin-bottom:18px}
+#wardrobe h2,#wardrobe h3{font:italic 800 39px/1 'Barlow Condensed';text-transform:uppercase;margin:0;letter-spacing:.6px}
+#wardrobe h2:before{content:"";display:inline-block;vertical-align:baseline;transform:skewX(-22deg);background:#ff782c;height:.74em;width:6px;box-shadow:9px 0 #ff9f48;margin:0 24px 0 7px}
+.tally{gap:5px;margin-left:auto;font-weight:700;color:#a8bed6}
+.tally i{display:block;transform:rotate(25deg);border:4px solid #ffda46;box-shadow:2px 1px #ef8904,inset -1px -1px #ef8904;border-radius:50%;width:16px;height:20px;margin-right:6px}
+#worldCount{font-size:20px;color:white}
+#closeLooks{background:#253956;width:38px;height:38px;padding:0;border-radius:50%;box-shadow:none}
+#closeLooks:hover{background:#385170}
+#closeLooks:focus:not(:focus-visible){outline:none}
+.closet{display:grid;grid-template-columns:1.06fr 1fr;gap:22px;height:clamp(385px,65dvh,482px)}
+#stage{position:relative;isolation:isolate;overflow:hidden;border-radius:18px;background:linear-gradient(165deg,#1d355a,#5e8fb9 55%,#152843);box-shadow:inset 0 0 0 1px #ffffff18}
+#stage:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 82%,var(--look),transparent 78%);opacity:.85}
+#stage:after{content:"";position:absolute;width:75%;aspect-ratio:1;left:12.5%;top:38%;transform:translateY(-50%);border-radius:50%;background:linear-gradient(#fff3,#fff0 72%);border:1px solid #fff3;box-shadow:0 0 0 13px #fff1;z-index:-1}
+#stage #hills{position:absolute;left:0;bottom:0;width:100%;height:77%;stroke:none}
+.podium{position:absolute;bottom:calc(7% + 63px);height:10%;width:66%;left:17%;border-radius:50%;background:radial-gradient(ellipse,#0c1729 0%,#0e1c31 27%,#304867 60%);border:2px solid #a2cee5;box-shadow:0 4px var(--look),0 15px #0b1729,0 17px #ffffff38}
+#tryOn{position:absolute;cursor:grab;inset:0 0 auto;width:100%;height:calc(100% - 72px);outline-offset:-4px}
+#tryOn:active{cursor:grabbing}
+.caption{position:absolute;bottom:3.5%;width:100%;text-align:center;pointer-events:none}
+#wardrobe h3{font-size:clamp(25px,4.2vh,34px)}
+.caption span{justify-content:center;gap:6px;color:#c2d6ea;font-size:13px;margin-top:4px}
+.caption svg,#wardrobe button svg{width:18px;height:18px}
+.options,#looks{display:grid;min-height:0}
+.options{grid-template-rows:1fr auto;gap:15px}
+#looks{grid-template-rows:repeat(5,1fr);gap:7px}
+#looks button{justify-content:flex-start;gap:15px;background:#1c304d;box-shadow:none;text-align:left;border:2px solid transparent;width:100%;height:100%;min-height:0;padding:5px 14px 5px 6px;font-size:18px;font-weight:700}
+#looks button:hover{background:#28415e}
+#looks button[aria-pressed=true]{border-color:var(--tint);background:color-mix(in srgb,var(--tint) 11%,#172a47)}
+#looks canvas{height:100%;max-height:65px;aspect-ratio:1;width:auto;background:linear-gradient(150deg,color-mix(in srgb,var(--tint) 65%,#243654),#112139);border-radius:9px}
+#looks em{display:block;color:#b5c9e3;font:600 13px Barlow;margin-top:3px}
+.lock{margin-left:auto;font-size:13px;color:#6bf8ce;gap:4px}
+#wardrobe .lock:empty{display:none}
+#looks button:not([data-worn]) .lock{color:#92accb}
+#equip{height:50px;width:100%;color:#10203a;background:var(--accent);font-weight:700;font-size:17px}
+#equip:enabled:hover{background:#ff944b}
+#equip:disabled{cursor:default;background:#263954;color:#bfd0e5}
+#equip.worn{background:#173b46;color:#6bf8ce}
+#saveWarning{margin-top:8px;font-size:14px}
+@media(max-width:720px){
+ #wardrobe{padding:14px}
+ .closet{gap:12px}
+ #looks button{font-size:16px;gap:9px;padding-right:8px}
+ .lock{font-size:0;gap:0}
+ #looks .lock svg{flex-shrink:0}
+ #looks canvas{max-height:50px}
+}
+@media(max-width:610px){
+ #outfits{padding:0 11px}
+ #outfits span{display:none}
+ #wardrobe{width:min(440px,96vw);border-radius:19px}
+ .lockerHead{margin-bottom:10px;gap:12px}
+ #wardrobe h2{font-size:29px}
+ .tally{font-size:13px}
+ #worldCount{font-size:16px}
+ .closet{grid-template-columns:1fr;height:auto;gap:10px}
+ #stage{height:clamp(213px,37dvh,340px)}
+ .podium{width:50%;left:25%}
+ #tryOn{height:calc(100% - 68px)}
+ .podium{bottom:calc(7% + 59px)}
+ #wardrobe h3{font-size:23px}
+ .caption span{margin-top:1px;font-size:11px}
+ .options{gap:9px}
+ #looks{height:clamp(221px,36dvh,295px);gap:4px}
+ #looks button{border-radius:11px;padding-block:2px;font-size:15px}
+ #looks em{display:inline;margin-left:7px;font-size:12px}
+ #equip{height:41px;font-size:15px}
+ #wardrobe *:not(#tryOn){touch-action:pan-y}
+}
+@media(max-width:455px){
+ .tally span:last-child{display:none}
+ #looks em{font-size:11px}
+}
+@media(max-height:515px) and (min-width:611px){
+ #wardrobe{width:min(95vw,700px);padding:9px 14px}
+ .closet{height:max(245px,96dvh - 68px)}
+ .lockerHead{margin-bottom:7px}
+ #wardrobe h2{font-size:27px}
+ #closeLooks{width:32px;height:32px}
+ #looks button{padding-block:2px;font-size:15px}
+ #looks em{display:inline;margin-left:6px;font-size:11px}
+ #looks{gap:4px}
+ #stage #tryOn{height:calc(100% - 68px)}
+ .podium{bottom:calc(7% + 59px)}
+ #wardrobe h3{font-size:22px}
+ #equip{height:36px;font-size:15px}
+ .options{gap:6px}
+}

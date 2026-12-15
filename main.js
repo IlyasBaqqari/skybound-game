@@ -1,3 +1,5 @@
+import {makeRunner,showDesign} from './outfits.js'
+import {wardrobe} from './wardrobe.js'
 import {chargeEffect,dashGhost} from './charge.js'
 import {Abilities,types} from './abilities.js'
 import {courses,approachTerrain} from './speedways.js'
@@ -108,29 +110,9 @@ function cloudBatch(g){
  }
 }
 cloudBatch(clouds)
-const runner=group(scene),body=group(runner),limbs=[]
-box(body,orange,0,1,0,.63,.77,.44,.14)
-box(body,navy,0,.68,0,.58,.22,.42,.065)
-box(body,0xff5805,0,1.6,0,.71,.68,.67,.21)
-box(body,0x182336,0,1.58,-.235,.59,.43,.28,.12)
-box(body,0xff7217,0,1.35,.1,.76,.29,.62,.14)
-box(body,navy,0,1.69,0,.79,.58,.22,.1)
-box(body,navy,0,1,.29,.5,.55,.22,.085)
-box(body,0x36435b,0,.95,.416,.39,.26,.064,.032)
-box(body,white,0,1.13,.41,.19,.052,.03)
-for(const k of [-1,1]){
- box(body,navy,k*.37,1.59,0,.15,.32,.32,.07)
- box(body,0xff8b2f,k*.45,1.59,0,.03,.18,.18,.01)
- box(body,mint,k*.13,1.6,-.38,.065,.095,.02)
- const leg=group(body,k*.165,.7,0),arm=group(body,k*.415,1.24,0)
- limbs.push({leg,arm,k})
- box(leg,navy,0,-.29,0,.255,.59,.3,.06)
- box(leg,white,0,-.595,-.05,.29,.21,.46,.06)
- box(leg,orange,0,-.56,.135,.29,.085,.12,.025)
- box(arm,orange,0,-.21,0,.24,.55,.34,.095)
- box(arm,white,0,-.39,0,.242,.085,.34,.025)
- box(arm,navy,0,-.54,0,.22,.24,.29,.06)
-}
+const runner=group(scene)
+const {body,limbs,wear,paint}=makeRunner()
+runner.add(body)
 const guide=dashGhost(body,limbs)
 scene.add(guide)
 const shadow=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0x132946,transparent:true,opacity:.32}))
@@ -901,7 +883,7 @@ function speedways(){
  for(let j=0;j<4;j++)rock(g,0x888677,Math.sin(i+j)*r,-1.4,Math.cos(i+j)*width*.46,1.7,1.25,1.56)
  }
  for(const k of [-1,1])box(g,orange,k*(length/2-1.2),.03,0,.22,.05,width*.63)
- collectible(x,y,z)
+ if(area!==trails||!end)collectible(x,y,z)
  }
  practice(name,'Sprint · Jump at the orange stripe',path)
  if(index===0||index===3||index===5||index===8)lightning(path[0].x,path[0].y,path[0].z)
@@ -1020,7 +1002,7 @@ function excursions(){
  for(let i=0;i<3;i++)collectible(66,38-i*i,162-i*5)
  for(const [x,z] of [[91,203],[84,198],[78,193],[72,188],[67,183]]){
  const y=height(x,z)
- collectible(x,y,z)
+ if(z!==183)collectible(x,y,z)
  box(blocks,wood,x+2,y+.5,z,.15,2,.15)
  box(blocks,orange,x+2,y+1.4,z,.25,.4,.25)
  }
@@ -1029,7 +1011,7 @@ function excursions(){
  for(let i=0;i<8;i++){
  const x=52+9*i,z=-8-i*4.3
  const y=height(x,z)
- platform(x,7+1.4*Math.sin(i*.85),z,7.4,6,i===3?'pad':i%3===0?'masonry':'bridge',true,y-5)
+ platform(x,7+1.4*Math.sin(i*.85),z,7.4,6,i===3?'pad':i%3===0?'masonry':'bridge',i!==4,y-5)
  }
 
 }
@@ -1139,7 +1121,7 @@ function canyon(){
  const u=x+side*(10+Math.cos(z*.12)*2)
  if(i%2===0&&[91,137,179].every(bridge=>Math.abs(bridge-z)>6.5)){
  const y=height(u,z)
- platform(u,y+1.15,z,5.8,6.5,'rock',true)
+ platform(u,y+1.15,z,5.8,6.5,'rock',y+1.15>=waterline)
  }
  }
  }
@@ -1635,6 +1617,7 @@ function changeMode(level){
  wipe=1/120
 }
 function build(level){
+ closet.hideNotice()
  abilities.reset()
  wipe=0;returning=false
  toast('');mode=level;document.body.classList.toggle('free',!level)
@@ -1670,7 +1653,7 @@ function build(level){
  shadowCenter.set(999,999,999)
  renderer.shadowMap.needsUpdate=true
  document.querySelector('#score small').textContent='/ '+rings.length
- checkpoint=start;elapsed=passed=score=0;started=won=false;update();spawn();resume()
+ checkpoint=start;elapsed=passed=0;score=mode?0:closet.restore(rings);started=won=false;update();spawn();resume()
 }
 const pos=runner.position,keys=new Set()
 let wallTime=0,kicked=false
@@ -1698,8 +1681,9 @@ for(const side of [-1,1]){
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute([0,.25,0,side*1.08,.16,0,side*.3,-.93,0,0,-.83,0],3))
  geo.setIndex([0,1,2,2,3,0]);geo.computeVertexNormals()
- const wing=mesh(suit,geo,orange,0,0,0);wing.material.side=T.DoubleSide
- box(suit,white,side*.64,-.4,0,.07,1.32,.035).rotation.z=-side*.61
+ const wing=mesh(suit,geo,orange,0,0,0);wing.material=paint.shell;wing.material.side=T.DoubleSide
+ const stripe=box(suit,white,side*.64,-.4,0,.07,1.32,.035)
+ stripe.material=paint.plate;stripe.rotation.z=-side*.61
  for(const depth of [-1,1]){
  const start=new T.Vector3(side*.36,1.35,depth*.12),end=new T.Vector3(side*2.7,4.6,depth*.84)
  const cord=box(canopy,navy,0,0,0,.028,start.distanceTo(end),.028)
@@ -1709,7 +1693,9 @@ for(const side of [-1,1]){
 }
 for(let i=-6;i<=6;i++){
  const x=i*.48
- box(canopy,Math.abs(i)===4?white:Math.abs(i)>4?navy:orange,x,5.55-x*x*.115,0,.56,.52,2.35,.14).rotation.z=-x*.205
+ const panel=box(canopy,orange,x,5.55-x*x*.115,0,.56,.52,2.35,.14)
+ panel.material=Math.abs(i)===4?paint.plate:Math.abs(i)>4?paint.base:paint.shell
+ panel.rotation.z=-x*.205
 }
 function clearFlight(){
  flight='';deploy=0;suit.visible=canopy.visible=false
@@ -2013,6 +1999,16 @@ function menu(type){
  $('return').hidden=choose||won;$('return').onclick=()=>{resume();requestRespawn()}
  $('restart').hidden=choose;$('restart').onclick=()=>changeMode(mode)
 }
+const closet=wardrobe(index=>{
+ wear(index)
+ showDesign(guide,index)
+},resume)
+function openOutfits(){
+ if(wipe||paused||crash)return
+ paused=true;resetInput()
+ closet.open()
+}
+$('outfits').onclick=$('unlocked').onclick=openOutfits
 $('levels').onclick=()=>{if(!wipe)menu('levels')}
 $('free').onclick=()=>{if(!wipe)mode?changeMode(0):resume()}
 $('pause').onclick=()=>{if(!wipe)menu()}
@@ -2045,6 +2041,11 @@ function turn(dt){
  if(p.t===1){pivot=null;contact=0}
 }
 window.onkeydown=e=>{
+ if(closet.active){
+ if(e.code==='KeyO'&&!e.repeat)$('wardrobe').close()
+ return
+ }
+ if(e.code==='KeyO'&&!e.repeat){openOutfits();return}
  if(wipe&&!paused)return
  if(e.code==='Escape'&&!e.repeat){if(paused&&!won)resume();else menu();return}
  if(paused)return
@@ -2433,6 +2434,7 @@ function takeRing(r){
  r.visible=false;score++;update()
  if(r.area&&++r.area.found===r.area.total)toast(r.area.name+' · All rings')
  if(score===rings.length)toast('All rings collected!')
+ if(!mode)closet.collect(r)
 }
 function collectRings(){
  const radius=boostJump&&!dash?4:1.22

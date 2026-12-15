@@ -29,7 +29,7 @@ Jump again within 180 ms of landing to chain jumps. Above 11 m/s the window exte
 
 ## Navigation and High Peak
 
-The local map follows you. Nearby uncollected rings use their location's colour. The full map shows collected and total counts at 14 named locations. Yellow connecting-path rings count toward Trails. The top counter includes every location. Counts survive respawns and reset when you restart the playground or switch modes.
+The local map follows you. Nearby uncollected rings use their location's colour. The full map shows collected and total counts at 14 named locations. Yellow connecting-path rings count toward Trails. The top counter includes every location. World rings stay collected across respawns, mode changes and reloads in this browser. Level rings reset on each run and do not count toward outfits.
 
 The local map covers about 128 m on foot and 249 m in flight. Press M or click the map to see the whole world or level. North stays up.
 
@@ -62,3 +62,9 @@ Glacier Rise teaches Super Jump, Relay Ridge uses Super Dash, and Split Spire al
 ## Continuing locally
 
 Open this folder in a local Codex conversation. The game, movement, race layouts and HUD logic live in main.js. The Flow meter and pickups live in abilities.js. The dash ghost, charge glow and release burst are in charge.js. The roads, valley terrain and lake crossing data are in valley.js. Sprint courses and their elevation profiles are in speedways.js. The boundary check and dot wipe are in boundaries.js. Run node drive.mjs with the dev server running for the bidirectional road test. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.
+
+## Outfits
+
+Select Outfits or press O to pause and open the wardrobe. Click any outfit to preview it, then drag the model to rotate it. The left and right arrows work when the preview has focus. Choose Equip outfit to wear your selection in the playground and all levels. Press Escape or O to return.
+
+Of the 300 world rings, 30 unlock Seafoam and 80 unlock Wildberry. Nightglide unlocks at 150. Collect all 300 for Solar Crown. Rings are never spent. Your browser saves your collection and outfit locally for this copy of Skybound.

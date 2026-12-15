@@ -78,8 +78,10 @@ function run(){
  showDashAim()
  const end=guide.position.clone()
  assert(dashTrail.visible&&dashDots.every(d=>d.visible&&d.position.z<pos.z&&d.position.z>end.z),'dotted aim path')
- assert(guide.visible&&guide.children[0].geometry===body.children[0].geometry,'runner ghost')
- assert(guide.children[0].material.transparent&&guide.children[0].material.color.b>.9,'translucent purple')
+ const torso=body.children.find(part=>part.isMesh)
+ const ghostTorso=guide.children.find(part=>part.isMesh&&part.geometry===torso.geometry)
+ assert(guide.visible&&ghostTorso,'runner ghost')
+ assert(ghostTorso.material.transparent&&ghostTorso.material.color.b>.9,'translucent purple')
  assert(Math.abs(pos.distanceTo(end)-30)<.001,'charged destination')
  key('Digit1',true);assert(dash&&abilities.armed===null,'air dash')
  yaw=1.1
