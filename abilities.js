@@ -60,6 +60,7 @@ export class Abilities{
  this.items.push({kind,x,y:y+1.55,z,root,shell,ink,pad:levelPad,cooldown:0})
  }
  tick(dt,pos,ground,allowed){
+ this.currentPad=ground||this.currentPad
  if(this.charge!==null)this.charge=Math.min(3,this.charge+dt)
  for(const item of this.items){
  item.cooldown=Math.max(0,item.cooldown-dt)
@@ -69,10 +70,11 @@ export class Abilities{
  item.cooldown=item.pad?2:90
  }
  }
- draw(yaw){
+ draw(yaw,hover=false){
  const time=performance.now()*.003
  for(const p of this.items){
  const inactive=p.cooldown>0
+ p.root.visible=!p.pad||!(inactive||this.armed===p.kind&&p.pad===this.currentPad)
  p.root.position.set(p.x,p.y+(inactive?0:.18*Math.sin(time+p.x)),p.z)
  p.root.rotation.y=yaw
  p.shell.color.set(inactive?'#646e79':types[p.kind].color)
@@ -89,7 +91,7 @@ export class Abilities{
  const info=types[kind]
  meter.style.setProperty('--ability',info.color)
  $('aura').style.color=info.color
- $('readyText').textContent=info.name+' · '+(this.charge===null?(kind==='dash'?'Hold 1':'Hold Space')+' · 3 s max':this.distance.toFixed(1)+' m  ·  Release')
+ $('readyText').textContent=(hover?'Hover':info.name)+' · '+(this.charge===null?'Hold 1 · 3 s max':this.distance.toFixed(1)+' m  ·  Release')
  $('charge').style.transform='scaleX('+this.fraction+')'
  }
  }

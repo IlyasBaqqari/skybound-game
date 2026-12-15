@@ -9,7 +9,7 @@ await route.fulfill({response,body:source+'\nwindow.test='+run.toString()})
 })
 function run(){
  const results=[]
- for(let i=0;i<=5;i++){
+ for(let i=0;i<=13;i++){
  build(i)
  const solids=platforms.filter(p=>!['tree','start'].includes(p.kind))
  const conflicts=solids.flatMap((p,j)=>solids.slice(j+1).filter(q=>Math.abs(q.x-p.x)<(p.w+q.w)/2-.01&&Math.abs(q.z-p.z)<(p.d+q.d)/2-.01).map(q=>[p.x,p.z,q.x,q.z]))

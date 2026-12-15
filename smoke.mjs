@@ -7,7 +7,7 @@ page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.log(m
 await page.addInitScript(()=>window.requestAnimationFrame=f=>window.frame=f)
 try{
  await page.goto(process.argv[2]||'http://localhost:3000')
- for(const i of [0,4,5,1,2,3,6,7,8,0]){
+ for(const i of [0,4,5,1,2,3,6,7,8,9,10,11,12,13,0]){
  await page.evaluate(i=>{
  const switching=i!==0||!document.body.classList.contains('free')
  if(i){document.querySelector('#levels').click();document.querySelectorAll('#choices button')[i-1].click()}
@@ -23,7 +23,7 @@ try{
  }else window.frame(window.now)
  },i)
  console.log(i,await page.locator('#place').textContent())
- if([0,4,6,7,8].includes(i))await page.screenshot({path:'/tmp/v4-'+i+'.jpg'})
+ if([0,4,6,7,8,9,10,11,12,13].includes(i))await page.screenshot({path:'/tmp/v4-'+i+'.jpg'})
  }
  if(errors.length)throw Error('Render failure')
 }finally{await browser.close()}

@@ -13,9 +13,11 @@ Open dist/index.html in a WebGL 2 browser. For development, use Node.js 22.12 or
 
 Three linked jumps add three points. Each further link adds one. Shorter chains leave the bank alone. The 12-point meter stays full while you play, with no timeout or pause. Press **1** for Super Jump or **2** for Super Dash, or tap the matching choice. Selecting spends the bank. The coloured glow lasts until you use that move. A respawn keeps banked points. Starting another course resets them.
 
-- **Blue Super Jump** launches from the ground. Tap Space to rise about 4.42 m. Hold Space for three seconds and release to rise 35 m above your takeoff point. Press Q during ascent to open the parachute at the apex. You can also open it immediately on descent. Normal hard landing rules still apply.
-- **Purple Super Dash** travels along your movement direction, or the camera heading from rest. Once armed, tap 1 for 8 m. Hold 1 for three seconds and release for 30 m. Space remains a normal jump while the dash is equipped or charging. You can dash across a gap or while airborne.
-- On touch screens hold and release the jump arrow for Super Jump or the Dash button for Super Dash. Push the stick to its outer rim to sprint. Collect blue pickups at Hollow Keep, Windmill Hill and High Peak or purple pickups near Mirror Lake, Switchyard and Sunset Town. They grant one move without spending points. Grey pickups recharge in 90 seconds of play.
+Once armed, press and hold **1** to charge either power. Release **1** to use it. The selection press does not spend the move. A full charge takes three seconds.
+
+- **Blue Super Jump** adds a 4.42 m jump on a tap or up to 35 m at full charge. To double jump, hold 1, jump with Space and release 1 in the air. You can also start charging after jumping. Press Q on ascent to open the parachute at the apex. You can open it immediately on descent. Normal hard landing rules still apply.
+- **Purple Super Dash** starts 0.4 m off the ground and rises to normal jump height (2.17 m). Your horizontal position locks while charging. Drag to aim or use Z and E. Release to travel 8–30 m. If you jump before charging, you hover at the top of that jump. Charging on descent holds the current height. Pressing Space while hovering cannot add height.
+- On touch screens use the separate Boost or Dash button for powers and the arrow for a normal jump. Push the stick to its outer rim to sprint. Collect blue pickups at Hollow Keep, Windmill Hill and High Peak or purple pickups near Mirror Lake, Switchyard and Sunset Town. They grant one move without spending points. Grey pickups recharge in 90 seconds of play.
 
 ## Movement
 
@@ -45,6 +47,13 @@ Meadow Run, Amber Crossing and Frostline Pass have eight gates each. Land on at 
 Skyway Bend and Cloudfall Canyon each include four flights. Touch the orange launch, jump toward the next target and use Q twice as described above. The guide shows horizontal range and drop to the landing zone. Glide with W released for the suggested chute timing. Continue along the ridge to the checkpoint and the next launch.
 
 Glacier Rise teaches Super Jump, Relay Ridge uses Super Dash, and Split Spire alternates both. Land on the striped launch pad to get the required move. Line up on the stripe for a dash and charge slightly beyond the gap. For jumps, charge above the height marked on the route panel and steer toward the landing.
+
+## Air trials
+
+- **Violet Drift** has four raised dash landings. Reach the front stripe before holding 1. Aim with the camera. The marker turns mint when you have the height and range to reach the landing.
+- **Second Wind** requires releasing Super Jump in midair. Charge on the blue strip and use Space first. For the last 36 m climb, release the full charge near your normal jump’s apex.
+- **Cloud Circuit** starts at 245 m. Run off the orange edge, press Q, steer with A and D, and fly through seven hoops. Mint hoops save your position and restart you in the air. Press Q again and land under canopy on the final target. Opening the chute earlier allows a slower approach.
+- **Razor Ridge** and **Storm Crest** combine airborne boosts, hovering, sprint jumps, mint wall runs and two parachute landings each. Storm Crest also requires flying through hoops on the descents.
 
 ## Continuing locally
 

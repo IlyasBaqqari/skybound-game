@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node physics.mjs && node supers.mjs",
+    "test": "node physics.mjs && node supers.mjs && node wings.mjs",
     "dev": "vite",
     "build": "vite build"
   },
