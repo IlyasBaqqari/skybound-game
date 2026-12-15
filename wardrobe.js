@@ -2,7 +2,7 @@ import * as T from 'three'
 import {makeRunner,outfits} from './outfits.js'
 import {flightGear,fabric} from './flight-gear.js'
 import './wardrobe.css'
-import {threshold} from './portal.js'
+import {worlds,accessible,threshold} from './portal.js'
 
 const $=id=>document.getElementById(id)
 const key='skybound-highland-outfits-v1'
@@ -76,38 +76,42 @@ function studio(rows){
  draw()
  }
 }
-export function wardrobe(areas,coinAreas,equip,resume,startOver){
+export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  const dialog=$('wardrobe'),action=$('equip')
  let preferGear=false,selected=0,equipped=0,preview,noticeTimer,latest=null
- let found=new Set(),coins=new Set()
- const allPatterns=[null,...areas,...coinAreas]
- let patterns,gearRows,offset=0
- const available=i=>i<5?found.size>=outfits[i].cost:found.size>=threshold&&coins.size>=outfits[i].cost
+ const groups=[areas,coinAreas,sliceAreas],starts=[0,5,10]
+ const saved=groups.map(()=>new Set())
+ const counts=()=>saved.map(set=>set.size)
+ const worldOf=i=>i>=10?2:i>=5?1:0
+ const currencyOf=area=>area.slice?2:area.coin?1:0
+ const allPatterns=[null,...groups.flat()]
+ let patterns,gearRows,offset=0,which=0
+ const available=i=>accessible(worldOf(i),counts())&&saved[worldOf(i)].size>=outfits[i].cost
  let activeGear=null,selectedGear=null,latestGear=null,gearMode=false,view='wingsuit'
  const unlocked=area=>!area||area.total>0&&area.found===area.total
  function apply(){equip(equipped,activeGear)}
  try{
  const data=JSON.parse(localStorage.getItem(key))
  activeGear=allPatterns.slice(1).find(a=>a.name===data?.gear)??null
- if(Array.isArray(data?.rings))found=new Set(data.rings)
- // Coin identities use the area and local route order. Count them even
- // in Highland so a saved print can be worn before the next crossing.
- if(Array.isArray(data?.coins))for(const area of coinAreas){
- for(let n=0;n<area.total;n++){
+ if(Array.isArray(data?.rings))saved[0]=new Set(data.rings)
+ for(const [i,ids] of [[1,data?.coins],[2,data?.slices]]){
+ if(!Array.isArray(ids))continue
+ const known=new Set(ids)
+ for(const area of groups[i])for(let n=0;n<area.total;n++){
  const id=area.index+':'+n
- if(data.coins.includes(id)){coins.add(id);area.found++}
+ if(known.has(id)){saved[i].add(id);area.found++}
  }
  }
  if(Number.isInteger(data?.look)&&outfits[data.look])equipped=data.look
  }catch{}
  function save(){
- try{localStorage.setItem(key,JSON.stringify({rings:[...found],coins:[...coins],look:equipped,gear:activeGear?.name}))}
+ try{localStorage.setItem(key,JSON.stringify({rings:[...saved[0]],coins:[...saved[1]],slices:[...saved[2]],look:equipped,gear:activeGear?.name}))}
  catch{$('saveWarning').hidden=false}
  }
  const rows=outfits.map(({name,cost,accent},i)=>{
  const row=document.createElement('button')
  row.style.setProperty('--tint',accent)
- row.innerHTML='<canvas width="144" height="144"></canvas><span>'+name+'<em>'+(cost?cost+(i>=5?' coins':' rings'):'Starter')+'</em></span><span class="lock"></span>'
+ row.innerHTML='<canvas width="144" height="144"></canvas><span>'+name+'<em>'+(cost?cost+' '+worlds[worldOf(i)].token+'s':'Starter')+'</em></span><span class="lock"></span>'
  row.onclick=()=>select(i)
 
  return row
@@ -121,21 +125,26 @@ export function wardrobe(areas,coinAreas,equip,resume,startOver){
  return row
  })
  const collection=$('collection')
- function showCollection(second){
- offset=second?5:0
- collection.hidden=found.size<threshold
- collection.value=String(+second)
- dialog.classList.toggle('coins',second)
- $('worldCount').textContent=second?coins.size:found.size
- $('currency').textContent=second?'coins':'rings'
- dialog.querySelector('.kitHelp').textContent='Complete a '+(second?'coin':'ring')+' set to unlock both pieces.'
- patterns=[null,...(second?coinAreas:areas)]
+ function showCollection(index){
+ which=accessible(index,counts())?index:0
+ offset=starts[which]
+ collection.hidden=saved[0].size<threshold
+ collection.options[2].disabled=collection.options[2].hidden=!accessible(2,counts())
+ collection.value=String(which)
+ dialog.classList.toggle('coins',which===1)
+ dialog.classList.toggle('slices',which===2)
+ const w=worlds[which]
+ $('worldCount').textContent=saved[which].size
+ $('worldTotal').textContent=w.total
+ $('currency').textContent=w.token+'s'
+ dialog.querySelector('.kitHelp').textContent='Complete a '+w.token+' set to unlock both pieces.'
+ patterns=[null,...groups[which]]
  gearRows=patterns.map(a=>allGearRows[allPatterns.indexOf(a)])
  $('patterns').replaceChildren(...gearRows)
- $('looks').replaceChildren(...rows.slice(offset,offset+5))
+ $('looks').replaceChildren(...rows.slice(offset,starts[which+1]))
  }
- collection.onchange=()=>{showCollection(collection.value==='1');tab(gearMode)}
- showCollection(false)
+ collection.onchange=()=>{showCollection(+collection.value);tab(gearMode)}
+ showCollection(0)
  function selectGear(area){
  selectedGear=area
  const look=outfits[equipped]
@@ -149,7 +158,7 @@ export function wardrobe(areas,coinAreas,equip,resume,startOver){
  row.style.setProperty('--tint',a?.color||look.accent)
  row.setAttribute('aria-pressed',a===area)
  row.toggleAttribute('data-worn',worn)
- row.querySelector('em').textContent=a?a.found+' / '+a.total+(a.coin?' coins':' rings'):look.name
+ row.querySelector('em').textContent=a?a.found+' / '+a.total+' '+worlds[which].token+'s':look.name
  row.querySelector('.lock').innerHTML=worn?check+'Equipped':unlocked(a)?'':lock
  if(!a){
  const ctx=row.querySelector('canvas').getContext('2d')
@@ -163,7 +172,7 @@ export function wardrobe(areas,coinAreas,equip,resume,startOver){
  const worn=area===activeGear
  action.disabled=worn||!unlocked(area)
  action.classList.toggle('worn',worn)
- action.innerHTML=worn?check+'Equipped':unlocked(area)?'Equip set':lock+(area.total-area.found)+' more '+area.name+(area.coin?' coin':' ring')+(area.total-area.found===1?'':'s')
+ action.innerHTML=worn?check+'Equipped':unlocked(area)?'Equip set':lock+(area.total-area.found)+' more '+area.name+' '+worlds[which].token+(area.total-area.found===1?'':'s')
  preview(equipped,view,area)
  }
  function centerSelection(){
@@ -187,7 +196,7 @@ export function wardrobe(areas,coinAreas,equip,resume,startOver){
  if(selectedGear===latestGear){latestGear=null;$('gearTab').classList.remove('newLook')}
  centerSelection()
  }else{
- const here=i=>i!==null&&i>=offset&&i<offset+5
+ const here=i=>i!==null&&worldOf(i)===which
  select(here(latest)?latest:here(equipped)?equipped:offset)
  if(selected===latest){latest=null;$('lookTab').classList.remove('newLook')}
  }
@@ -207,11 +216,12 @@ export function wardrobe(areas,coinAreas,equip,resume,startOver){
  row.toggleAttribute('data-worn',n===equipped)
  row.querySelector('.lock').innerHTML=n===equipped?check+'Equipped':!available(n)?lock:''
  })
- const left=cost-(offset?coins:found).size
+ const left=cost-saved[which].size
  action.disabled=!available(i)||i===equipped
  action.classList.toggle('worn',i===equipped)
- action.innerHTML=left>0?lock+left+(offset?' more coin':' more world ring')+(left===1?'':'s'):i===equipped?check+'Equipped':'Equip outfit'
+ action.innerHTML=left>0?lock+left+(which?' more '+worlds[which].token:' more world ring')+(left===1?'':'s'):i===equipped?check+'Equipped':'Equip outfit'
  preview(i)
+ if(which===2&&dialog.open)rows[i].scrollIntoView({block:"nearest"})
  }
  action.onclick=()=>{
  if(gearMode){
@@ -245,8 +255,8 @@ export function wardrobe(areas,coinAreas,equip,resume,startOver){
  if(dialog.returnValue!=='reset'){resume();return}
  dialog.returnValue=''
  try{localStorage.removeItem(key)}catch{$('saveWarning').hidden=false}
- found.clear();coins.clear()
- for(const a of coinAreas)a.found=0
+ for(const set of saved)set.clear()
+ for(const a of groups.flat())a.found=0
  equipped=selected=0
  activeGear=selectedGear=latestGear=latest=null
  preferGear=gearMode=false
@@ -256,27 +266,27 @@ export function wardrobe(areas,coinAreas,equip,resume,startOver){
  startOver()
  }
  return {
- get counts(){return [found.size,coins.size]},
- restore(rings,second){
+ get counts(){return counts()},
+ restore(rings,index){
  // Stable world positions prevent a ring being earned twice after a rebuild.
- const collected=new Set(),counts=coinAreas.map(()=>0)
+ const collected=new Set(),order=groups[index].map(()=>0)
  for(const r of rings){
- r.ringId=second?r.area.index+':'+counts[r.area.index]++:r.position.toArray().map(v=>v.toFixed(2)).join(',')
- if(!(second?coins:found).has(r.ringId))continue
+ r.ringId=index?r.area.index+':'+order[r.area.index]++:r.position.toArray().map(v=>v.toFixed(2)).join(',')
+ if(!saved[index].has(r.ringId))continue
  collected.add(r.ringId);r.visible=false;r.area.found++
  }
- if(second)coins=collected
- else found=collected
+ saved[index]=collected
  if(!available(equipped))equipped=0
  if(!unlocked(activeGear))activeGear=null
  apply()
  return collected.size
  },
  collect(r){
- const currency=r.area?.coin?coins:found
+ const index=currencyOf(r.area),currency=saved[index]
  if(!r.ringId||currency.has(r.ringId))return
  currency.add(r.ringId);save()
- const i=currency===found&&found.size===threshold?5:outfits.findIndex((o,n)=>(n>=5)===(currency===coins)&&o.cost===currency.size)
+ const opening=index<2&&currency.size===threshold
+ const i=opening?starts[index+1]:outfits.findIndex((o,n)=>worldOf(n)===index&&o.cost===currency.size)
  const set=unlocked(r.area)?r.area:null
  if(i<1&&!set)return
  hideNotice()
@@ -295,15 +305,15 @@ export function wardrobe(areas,coinAreas,equip,resume,startOver){
  $('outfits').classList.add('newLook')
  $('reward').textContent=rewards.join(' + ')+' unlocked'
  $('unlocked').style.setProperty('--look',set?.color||outfits[i].accent)
- if(i!==5)announce()
+ if(!opening)announce()
  },
  hideNotice,announce,
- open(reward,second){
+ open(reward,index){
  hideNotice()
  $('outfits').classList.remove('newLook')
- if(reward&&preferGear&&latestGear)second=!!latestGear.coin
- else if(reward&&latest!==null)second=latest>=5
- showCollection(second&&found.size>=threshold)
+ if(reward&&preferGear&&latestGear)index=currencyOf(latestGear)
+ else if(reward&&latest!==null)index=worldOf(latest)
+ showCollection(+index)
  dialog.showModal()
  preview??=studio(rows)
  tab(!!reward&&preferGear&&!!latestGear)

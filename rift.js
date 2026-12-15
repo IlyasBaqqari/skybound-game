@@ -786,7 +786,7 @@ export function riftFlights(scene){
  step(...args){for(const trial of trials)trial.step(...args)}
  }
 }
-function flightTrial(scene,name,launch,course){
+export function flightTrial(scene,name,launch,course,prefix='skybound-rift-run-'){
  const hoops=new T.Group()
  scene.add(hoops)
  const metal=new T.MeshStandardMaterial({color:0x663a46,flatShading:true})
@@ -802,7 +802,7 @@ function flightTrial(scene,name,launch,course){
  hoops.add(gate)
  return gate
  })
- const key='skybound-rift-run-'+name
+ const key=prefix+name
  let next=0,time=0
  function reset(){
  hoops.visible=false;next=0;time=0

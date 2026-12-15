@@ -55,7 +55,7 @@ function run(){
  assert(abilities.stack.length===2&&abilities.armed===item.kind,'pickup stacks on flow')
  select('Digit2');select('Digit1');select('Digit2')
  assert(!hover&&!dash&&!boostJump&&abilities.stack.join()==='dash,jump,dash','three slot cap')
- const hold=()=>{key('Space');tick(30)}
+ const hold=()=>{key('Space');tick(90)}
  const release=()=>key('Space',true)
  // Several taps in a frame, near-threshold presses, and buffered landings
  // must all leave the entire stack untouched.
@@ -81,14 +81,14 @@ function run(){
  assert(!ground&&chain===i&&abilities.stack.length===3,'chain with powers on standby')
  }
  pad()
- key('Space');tick(15);hud()
+ key('Space');tick(45);hud()
  assert(!hover&&$('charge').classList.contains('priming')&&$('charge').style.transform.includes('0.5'),'hold feedback')
- tick(14);release()
- key('Space');tick(29);release()
+ tick(44);release()
+ key('Space');tick(89);release()
  assert(!hover&&!dash&&abilities.stack.length===3,'short holds cannot accumulate')
- pad();key('Space');tick(29)
- assert(vy>0&&!hover,'jump before threshold')
- tick();assert(hover&&abilities.charge===0,'enter hover at 250 ms')
+ pad();key('Space');tick(89)
+ assert(!ground&&!hover,'jump before threshold')
+ tick();assert(hover&&abilities.charge===0,'enter hover at 750 ms')
  release();assert(dash&&abilities.armed==='jump','dash on hold release')
  tap('Space');tick()
  assert(!powerHold,'tap during dash does not queue a power')
@@ -99,7 +99,6 @@ function run(){
  tap('Space');tick(3);assert(!hover&&vy<0,'no free midair power')
  for(const duration of [10,360]){
  pad();select('Digit1')
- tap('Space');tick(55)
  hold()
  const baseY=pos.y
  tick(duration)
@@ -109,7 +108,7 @@ function run(){
  while(vy>0)tick()
  assert(Math.abs(pos.y-baseY-(duration===360?35:4.42))<.05,'jump height')
  results.push(['jump',pos.y-baseY])
- tap('KeyQ');tick();assert(flight==='land','chute')
+ tap('KeyQ');tick();assert(duration===360?flight==='land':!flight,'glider requires clearance')
  pad();select('Digit2')
  hold()
  key('KeyW');tick(duration);key('KeyW',true)
@@ -125,7 +124,7 @@ function run(){
  tick(350);speedEffects(0,1)
  assert(early<40&&early>28&&camera.fov<22,'progressive zoom')
  const fixed=pos.clone()
- assert(hover&&fixed.y-14>4.3&&fixed.y-14<4.4,'stationary apex')
+ assert(hover&&fixed.y-14>4.1&&fixed.y-14<4.4,'stationary apex')
  key('KeyW');key('KeyA');key('KeyX');tick(60)
  assert(hover&&fixed.equals(pos)&&vy===0&&vx===0&&vz===0,'no hover drift')
  keys.clear();yaw=0
@@ -150,14 +149,20 @@ function run(){
  speedEffects(0,1);assert(camera.fov>55.9,'restore fov')
  // A low dash clears a previous lethal fall. A high dash still has a lethal drop.
  for(const h of [1,19]){
- pad();select('Digit2');ground=null;grace=0;pos.y=14+h+10.4;apex=90;vy=-40
+ pad();select('Digit2');ground=null;grace=0;pos.y=14+h+36.34;apex=90;vy=-40
  hold();release();assert(dash&&apex===pos.y&&Math.abs(apex-14-h)<.2,'dash resets damage height')
  for(let n=0;n<300&&!ground&&!crash;n++)tick()
  assert(h<16?!!ground:!!crash,'dash fall '+h)
  }
- pad();select('Digit1');hold();release();tap('KeyQ')
+ pad();select('Digit1');hold();tick(360);release();tap('KeyQ')
  assert(autoChute&&!flight,'queued ascent')
- tick(80);assert(flight==='land'&&canopy.visible,'open at apex')
+ tick(210);assert(flight==='land'&&canopy.visible,'open at apex')
+ for(const key of ['KeyE','KeyQ']){
+ pad();ground=null;grace=0;pos.y=24;apex=24;tap(key)
+ assert(!flight,'low deployment refused at 10 m')
+ pos.y=24.01;tap(key)
+ assert(!!flight,'high deployment accepted')
+ }
  pad();ground=null;grace=0;pos.y=110;apex=115
  tap('KeyQ');tick(240);assert(flight==='land'&&!suit.visible,'independent glider')
  tap('KeyQ');assert(!flight&&apex===pos.y,'release glider')

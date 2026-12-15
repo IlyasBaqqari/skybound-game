@@ -19,11 +19,11 @@
 <div id="portalTitle" hidden><span>200 rings · Saffron Rift</span>Portal now open</div><div id="zap"></div><div id="portalCount" hidden><span id="gateRings"></span><div></div><span id="needed"></span></div><div id="portalHint" hidden></div>
 <dialog id="worlds" aria-labelledby="chooseWorld">
 <div id="portalStatus"></div><h2 id="chooseWorld">World portal</h2>
-<button id="travel"><span id="destination"></span><span id="totalThere"></span><svg viewBox="0 0 24 24"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
+<div id="worldCards"></div>
 <button id="stay"></button></dialog>
 <dialog id="wardrobe" aria-label="Wardrobe">
 <div class="lockerHead"><div id="kitTabs"><button id="lookTab" aria-pressed="true">Outfits</button><button id="gearTab" aria-pressed="false">Flight gear</button></div>
-<div class="tally"><i></i><span id="worldCount"></span> / 300 <span id="currency">rings</span><select id="collection" aria-label="Wardrobe world" hidden><option value="0">Highland Park</option><option value="1">Saffron Rift</option></select></div>
+<div class="tally"><i></i><span id="worldCount"></span> / <span id="worldTotal">300</span> <span id="currency">rings</span><select id="collection" aria-label="Wardrobe world" hidden><option value="0">Highland Park</option><option value="1">Saffron Rift</option><option value="2">Solara Isles</option></select></div>
 <button id="closeLooks" aria-label="Close outfits" autofocus><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <div class="closet">
 <div id="stage">
@@ -45,7 +45,7 @@
 </dialog>
 <dialog id="resetPrompt" aria-labelledby="resetTitle" aria-describedby="resetExplanation">
 <h2 id="resetTitle">Reset all progress?</h2>
-<p id="resetExplanation">This will erase your rings, coins, unlocked worlds, outfits, flight gear and all best times in this browser. You’ll start again at Basecamp.</p>
+<p id="resetExplanation">This will erase your rings, coins, slices, unlocked worlds, outfits, flight gear and all best times in this browser. You’ll start again at Basecamp.</p>
 <span>This can’t be undone.</span>
 <div><button id="cancelReset" autofocus>Cancel</button><button id="confirmReset">Reset progress</button></div>
 </dialog>

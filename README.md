@@ -6,7 +6,7 @@ Open dist/index.html in a WebGL 2 browser. For development, use Node.js 22.12 or
 
 - Move with WASD or the arrow keys. Drag to look, or turn with Z and X. Press M for the map.
 - Double-tap W or Up within 270 ms and keep holding the second press to sprint. Release to slow down. At the open-world boundary your runner automatically turns inland.
-- Tap Space to jump. Hold Space for 0.25 seconds to start charging a stored power. E toggles the wingsuit and Q toggles the glider.
+- Tap Space to jump. Hold Space for 0.75 seconds to start charging a stored power. E toggles the wingsuit and Q toggles the glider.
 - On touch screens, use the stick to move and swipe to look. Tap Sprint to toggle it. Use the jump arrow for both normal jumps and powers. Wingsuit and Glider appear when available.
 - R respawns you at your last checkpoint. Escape pauses the game.
 
@@ -18,11 +18,11 @@ You can carry **three powers** in any combination. Your next move is highlighted
 
 **Tap to jump.** Your jump starts immediately. A tap just before landing queues another normal jump. Rapid taps let you keep chaining Flow while saving all three powers.
 
-**Hold for a power.** Keep Space or the touch jump button down at takeoff, or start holding in midair. A white bar fills over 0.25 seconds. Releasing before it fills keeps the power. Each new press starts from zero.
+**Hold for a power.** Keep Space or the touch jump button down at takeoff, or start holding in midair. A white bar fills over 0.75 seconds. Releasing before it fills keeps the power. Each new press starts from zero.
 
-Once the white bar fills, you hover and the camera zooms in. Release for the shortest move or hold for up to three more seconds to reach full charge. Hold again to use another power in the same flight. During a long fall, allow a quarter of a second for the hold before you reach the ground.
+Once the white bar fills, you hover and the camera zooms in. Release for the shortest move or hold for up to three more seconds to reach full charge. Hold again to use another power in the same flight. During a long fall, allow at least 0.75 seconds for the hold before you reach the ground.
 
-- **Blue Super Jump** adds 4.42 m on a quick release or up to 35 m at full charge. The view stays centred. Press Q on ascent to open the glider at the apex, or on descent for an immediate opening. Collect rings within 4 m horizontally as you rise. Normal hard landing rules still apply.
+- **Blue Super Jump** adds 4.42 m on a quick release or up to 35 m at full charge. The view stays centred. Press Q on ascent to open the glider at the apex, or on descent for an immediate opening. Either way, you need more than 10 m of clearance when the glider opens. Collect rings within 4 m horizontally as you rise. Normal hard landing rules still apply.
 - **Purple Super Dash** covers 8–30 m. Holding the charge stops a fall or lets your jump finish rising, then lifts you up to another 2.17 m. Aim by dragging or using Z and X. The dotted line leads to your purple ghost at the predicted endpoint. Rings along the way count up to 4 m above or below you. Fall distance starts over where you fire, so a low dash can save a long fall.
 - Find blue pickups at Hollow Keep, Windmill Hill and High Peak, and purple ones near Mirror Lake, Switchyard and Sunset Town. They grant a move without spending points. Grey pickups recharge in 90 seconds of play.
 
@@ -38,7 +38,7 @@ Jump again within 180 ms of landing to chain jumps. Above 11 m/s the window exte
 
 Collect **200 Highland Park rings** to activate the metal disc in the clearing west of Basecamp. Press M to locate it. When you’re nearby and facing the locked pad, the marker shows how many rings you have and how many are left. On your 200th ring the camera cuts to the portal, then restores your position and momentum. Saves that already have at least 200 rings start with the portal open.
 
-Stand still in the glow for **2.5 seconds** to travel. Movement cancels the countdown. Traverse the disc at any speed without opening the menu. Choose a destination or press Escape to stay in your current world. After arriving, step off the pad before using it again. The cyan outer ring at Amber Gate tracks the first 200 local coins toward a future destination. Only Highland Park and Saffron Rift are available.
+Stand still in the glow for **2.5 seconds** to travel. Movement cancels the countdown. Traverse the disc at any speed without opening the menu. Choose a destination or press Escape to stay in your current world. After arriving, step off the pad before using it again. Collect **200 Saffron Rift coins** to fill the cyan outer ring at Amber Gate and open Solara Isles. If you already have enough coins, the destination is available immediately.
 
 ## Saffron Rift
 
@@ -50,7 +50,7 @@ At **Starwatch** on the northern rim, start at the south arch. Follow the blue c
 
 ### Rift wardrobe
 
-Open Outfits with O and switch collections using the world selector. Both worlds and all levels share your equipped outfit and flight gear. Each world has 300 collectibles and keeps its own count.
+Open Outfits with O and switch collections using the world selector. All worlds and levels share your equipped outfit and flight gear. Each world keeps its own collection count.
 
 | Unlock | Saffron Rift outfit |
 | --- | --- |
@@ -60,7 +60,31 @@ Open Outfits with O and switch collections using the world selector. Both worlds
 | 150 coins | Scarab |
 | 300 coins | Eclipse |
 
-Finish a coin colour to unlock the matching wingsuit and glider. The 14 destinations each have an illustrated set. The yellow Caravan trails coins unlock a fifteenth. Completing both worlds gives you 30 flight patterns in addition to Match outfit.
+Finish a coin colour to unlock the matching wingsuit and glider. The 14 destinations each have an illustrated set. The yellow Caravan trails coins unlock a fifteenth. Collecting everything across all three worlds gives you 52 flight patterns in addition to Match outfit.
+
+## Solara Isles
+
+Start at the southeast portal in **Cala Verde**. The playable region is 960 m across, compared with 640 m in each earlier world. Press M to plan a crossing. The mint gates beside the fruit stands start Citrus Sprint. Head north past Mango Grove to run the roofs of Mosaic Port or turn west along the pontoons towards Sail Loft. The 35 sea lanes include sprint lines, coral outcrops, gaps for Super Dash and timed races. Purple stripes mark dash pickups. Aim the ghost at the other striped landing before releasing.
+
+Look for the tall tree in Sky Garden, the lighthouse at Gale Point and the golden tower of Sun Temple. Follow their spiralling routes, using the blue pads to clear the big climbs. At the top of the lighthouse, sprint east along the arrows for **Tailwind**. Press E when clear of the ledge and bank through the five hoops. The last hoop is mint. Use Q with room for the glider to open or land in open water.
+
+On the northwest island, take **Bairro Beat** across the brightly painted rooftops of Vila Sol. At the top of town, take the trail around **Mt Brasa** for 60 slices or follow the ravine into **Ember Vault** to collect 24 more on the inner walls. Pairs of mint crystals mark stations. Use a full Super Jump at each blue pad, then steer onto the next ledge. Touching lava burns the runner and returns you to a checkpoint. Both climbs lead to the rim. Sprint off the east ledge for the seven hoops of **Firebird**.
+
+### Island wardrobe
+
+The 21 locations have 430 orange slices between them. Look for two more on each sea lane. Collect a complete colour to unlock a matching wingsuit and glider. There are 22 sets including the yellow Sea lanes set. The pink outer portal ring fills at 350 slices, ready for a future destination.
+
+| Unlock | Solara Isles outfit |
+| --- | --- |
+| 200 Saffron Rift coins | Island Skipper |
+| 50 slices | Guava |
+| 100 slices | Marlin |
+| 150 slices | Reef Diver |
+| 200 slices | Manta |
+| 250 slices | Lionfish |
+| 300 slices | Firebird |
+| 400 slices | Storm Macaw |
+| 500 slices | Sol Invictus |
 
 ## Navigation and High Peak
 
@@ -71,7 +95,7 @@ The local map covers about 128 m on foot and 249 m in flight. Press M or click t
 Take the northwest path from Basecamp to Pine Ridge. Follow the ochre trail and orange posts for about 695 m through five marked stations to the summit at 162 m. Jump onto the split timber crossings, use the isolated rocks to cross gullies and land on the launch pads. R returns you to a checkpoint if you get stuck.
 
 1. Jump out over the drop. Press E once you have more than 10 m of clearance. The wingsuit takes 0.7 seconds to deploy. Press E again to fold it. A low deployment can still end in a crash.
-2. Steer with A/D or drag. W dives faster, S brakes. Press Q to open your glider from free fall or the wingsuit. Allow two full seconds for it to open. The altitude beside the flight prompt is clearance over the surface directly below you.
+2. Steer with A/D or drag. W dives faster, S brakes. Press Q to open your glider from free fall or the wingsuit with more than 10 m of clearance over land, water or a platform. Allow two full seconds for it to open. The altitude beside the flight prompt is clearance over the surface directly below you.
 3. Press Q once more to release a fully opened chute. The gauge above the speed display shows clearance and changes colour below the 16 m fall limit. If the terrain drops away after you release, you can still fall too far. A safe release onto the marked landing zone counts as a parachute landing.
 4. Land under the open canopy to pack your gear. An unprotected fall of at least 16 m or contact before the chute opens triggers a ragdoll. You return to safe ground, a nearby High Peak station or your last level checkpoint.
 
@@ -96,7 +120,7 @@ Glacier Rise teaches Super Jump, Relay Ridge uses Super Dash, and Split Spire al
 
 ## Continuing locally
 
-Open this folder in a local Codex conversation. The game, movement, race layouts and HUD logic live in main.js. Saffron Rift terrain, routes and coins live in rift.js. Portal visuals, travel and the activation cutscene live in portal.js. Wardrobe saves, character models and flight patterns live in wardrobe.js, outfits.js and flight-gear.js. The Flow meter and pickups live in abilities.js. The dash ghost, charge glow and release burst are in charge.js. The roads, valley terrain and lake crossing data are in valley.js. Sprint courses and their elevation profiles are in speedways.js. The boundary check and dot wipe are in boundaries.js. Run node drive.mjs with the dev server running for the bidirectional road test. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.
+Open this folder in a local Codex conversation. The game, movement, race layouts and HUD logic live in main.js. Saffron Rift terrain, routes and coins live in rift.js. Solara Isles terrain, sea lanes, slices and volcano effects live in isles.js. Run `npm run test:isles` to check travel, rewards, lava, flights and individual jumps in Solara Isles. Portal visuals, travel and the activation cutscene live in portal.js. Wardrobe saves, character models and flight patterns live in wardrobe.js, outfits.js and flight-gear.js. The Flow meter and pickups live in abilities.js. The dash ghost, charge glow and release burst are in charge.js. The roads, valley terrain and lake crossing data are in valley.js. Sprint courses and their elevation profiles are in speedways.js. The boundary check and dot wipe are in boundaries.js. Run node drive.mjs with the dev server running for the bidirectional road test. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.
 
 ## Outfits
 
@@ -112,4 +136,4 @@ Open Outfits with O and select Flight gear to see each collection’s progress. 
 
 ## Reset progress
 
-Open Outfits (O) and select Reset progress below either wardrobe tab. Cancel or press Escape to keep your save. Confirming permanently removes this browser’s Skybound ring and coin collections, portal access, outfits and flight gear unlocks, level records and local course records in both directions. The screen wipes and you return to the initial Basecamp spawn in the starter outfit.
+Open Outfits (O) and select Reset progress below either wardrobe tab. Cancel or press Escape to keep your save. Confirming permanently removes this browser’s Skybound ring, coin and slice collections, portal access, outfits and flight gear unlocks, level records and local course records in both directions. The screen wipes and you return to the initial Basecamp spawn in the starter outfit.

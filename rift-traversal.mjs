@@ -38,7 +38,7 @@ function traverseRift(){
  if(!charging)return false
  pressJump()
  const hold=charging==='dash'?.15+2.85*(d-8)/22:2.93
- for(let i=0;i<30+hold*120;i++)step(1/120)
+ for(let i=0;i<90+hold*120;i++)step(1/120)
  releaseJump()
  }else{
  keys.add('KeyW')

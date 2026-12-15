@@ -3,7 +3,13 @@ import './portal.css'
 
 const $=id=>document.getElementById(id)
 export const threshold=200
-export const portals=[[-21,14,-2],[-258,52,256]]
+export const portals=[[-21,14,-2],[-258,52,256],[392,15,399]]
+export const worlds=[
+ {name:'Highland Park',token:'ring',total:300,goal:threshold},
+ {name:'Saffron Rift',token:'coin',total:300,goal:threshold},
+ {name:'Solara Isles',token:'slice',total:500,goal:350}
+]
+export const accessible=(i,counts)=>i===0||accessible(i-1,counts)&&counts[i-1]>=worlds[i-1].goal
 export function makePortal(scene,travel){
  const root=new T.Group()
  scene.add(root)
@@ -62,7 +68,7 @@ export function makePortal(scene,travel){
  const anchor=new T.Vector3()
  const waitSeconds=2.5
  const menu=$('worlds'),hint=$('portalHint'),glow=$('zap')
- let second=false,block=false,phase='',time=0,charge=0,clock=0,ready=false
+ let current=0,block=false,phase='',time=0,charge=0,clock=0,ready=false
  function reset(){
  phase='';time=charge=0;block=false
  title.hidden=true;flare.visible=false
@@ -76,18 +82,31 @@ export function makePortal(scene,travel){
  function exit(destination){
  if(!menu.open)return
  menu.close()
- if(second!==destination)travel(destination)
+ if(current!==destination)travel(destination)
  arrive()
  }
- menu.oncancel=e=>{e.preventDefault();exit(second)}
- $('stay').onclick=()=>exit(second)
- $('travel').onclick=()=>exit(!second)
+ menu.oncancel=e=>{e.preventDefault();exit(current)}
+ $('stay').onclick=()=>exit(current)
+ const cards=worlds.map(({name},i)=>{
+ const card=document.createElement('button')
+ card.dataset.world=i
+ card.innerHTML='<span>'+name+'</span><small></small>'
+ card.onclick=()=>exit(i)
+ $('worldCards').append(card)
+ return card
+ })
  function select(counts){
- menu.classList.toggle('fromRift',second)
- $('stay').textContent='Exit in '+(second?'Saffron Rift':'Highland Park')
- $('destination').textContent=second?'Highland Park':'Saffron Rift'
- $('totalThere').textContent=second?counts[0]+' / 300 rings':counts[1]+' / 300 coins'
- $('portalStatus').textContent=second?'Saffron Rift  ·  '+counts[1]+' coins':'Highland Park  ·  '+counts[0]+' rings'
+ const here=worlds[current]
+ $('stay').textContent='Exit in '+here.name
+ $('portalStatus').textContent=here.name+'  ·  '+counts[current]+' '+here.token+'s'
+ cards.forEach((card,i)=>{
+ const open=accessible(i,counts),place=worlds[i]
+ card.disabled=!open
+ card.setAttribute('aria-current',String(current===i))
+ card.id=i===2?'islandCard':i===(current===1?0:1)?'travel':'homeCard'
+ card.querySelector('small').textContent=open?(current===i?'Here · ':'')+counts[i]+' / '+place.total+' '+place.token+'s':
+ 'Requires '+worlds[i-1].goal+' '+worlds[i-1].token+'s in '+worlds[i-1].name
+ })
  menu.showModal()
  }
  function update(counts){
@@ -99,8 +118,9 @@ export function makePortal(scene,travel){
  readout.style.setProperty('--filled',100*counts[0]/threshold+'%')
  }
  progress.geometry.setDrawRange(0,6*Math.min(threshold,counts[0]))
- outer.visible=channel.visible=second
- outer.geometry.setDrawRange(0,6*Math.min(threshold,counts[1]))
+ outer.visible=channel.visible=current>0
+ outer.material.color.set(current===2?0xff4791:aqua)
+ outer.geometry.setDrawRange(0,6*Math.floor(200*Math.min(1,counts[current]/worlds[current].goal)))
  hub.material.color.set(ready?0xffdc75:0x8496af)
  hub.material.emissive.set(ready?0xff7516:0x000000)
  beam.visible=ready
@@ -109,6 +129,7 @@ export function makePortal(scene,travel){
  return {
  root,update,
  reveal(){
+ title.querySelector('span').textContent=worlds[current].goal+' '+worlds[current].token+'s · '+worlds[current+1].name
  phase='reveal';time=0;charge=0;hint.hidden=true
  document.body.classList.add('reveal')
  },
@@ -130,9 +151,9 @@ export function makePortal(scene,travel){
  camera.fov=51;camera.updateProjectionMatrix()
  },
  suppressUntilExit(){block=true},
- place(enabled,rift,counts){
- reset();block=rift;root.visible=enabled;second=rift
- root.position.set(...portals[+rift]);update(counts)
+ place(enabled,index,counts){
+ reset();block=index>0;root.visible=enabled;current=index
+ root.position.set(...portals[current]);update(counts)
  },
  get busy(){return !!phase},
  get zoom(){return charge*21},

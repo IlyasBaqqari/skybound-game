@@ -12,11 +12,21 @@ export const outfits=[
  {name:'Hibiscus',cost:30,accent:'#ff7159',shell:0xc62245,trim:0xff843d,base:0x4f153c,plate:0xffc982,light:0xffff86},
  {name:'Blue Lotus',cost:80,accent:'#65c2ff',shell:0x2a52aa,trim:0x2fe9ef,base:0x1b1c51,plate:0xf7f2ff,light:0xfcaaff},
  {name:'Scarab',cost:150,accent:'#60ffca',shell:0x07645e,trim:0x17c698,base:0x122139,plate:0xffb842,light:0x85ffca},
- {name:'Eclipse',cost:300,accent:'#da8eff',shell:0x391757,trim:0x9134ef,base:0x180e31,plate:0xffbd52,light:0xfe8aff}
+ {name:'Eclipse',cost:300,accent:'#da8eff',shell:0x391757,trim:0x9134ef,base:0x180e31,plate:0xffbd52,light:0xfe8aff},
+ {name:'Island Skipper',cost:0,accent:'#27f6db',shell:0x00a6a9,trim:0xff7b32,base:0x132948,plate:0xfff6d5,light:0xfff392},
+ {name:'Guava',cost:50,accent:'#ff7892',shell:0xf44561,trim:0x98eb52,base:0x62214b,plate:0xffedb9,light:0xd9ff58},
+ {name:'Marlin',cost:100,accent:'#50baff',shell:0x2c42bb,trim:0x34e7ff,base:0x101b4a,plate:0xfcfcff,light:0xffaf52},
+ {name:'Reef Diver',cost:150,accent:'#ffb452',shell:0xdc6c1f,trim:0x96402c,base:0x183255,plate:0xffdd73,light:0x53fdf0},
+ {name:'Manta',cost:200,accent:'#8da3ff',shell:0x384176,trim:0x6873f7,base:0x171935,plate:0xd6fbff,light:0x83feab},
+ {name:'Lionfish',cost:250,accent:'#ff7972',shell:0xb72b3f,trim:0xf75823,base:0x4a1329,plate:0xffefd1,light:0xffc249},
+ {name:'Firebird',cost:300,accent:'#ff7034',shell:0x8b142f,trim:0xff6321,base:0x331333,plate:0xffc444,light:0xffeb8b},
+ {name:'Storm Macaw',cost:400,accent:'#45e3ff',shell:0x24227b,trim:0x197aff,base:0x111238,plate:0x2effc2,light:0xd9fffb},
+ {name:'Sol Invictus',cost:500,accent:'#ffda72',shell:0xfff4dc,trim:0xff672d,base:0x341e50,plate:0xffb01f,light:0xff51ae}
 ]
 export function showDesign(root,index){
- const forms={classic:index<3||index>=5&&index<8,wing:index===3||index===4,royal:index===4,
- scout:index>=5&&index<=7,guardian:index>=8,eclipse:index===9}
+ const forms={classic:index<3||index>=5&&index<8||index>=10&&index<13,wing:index===3||index===4,royal:index===4,
+ scout:index>=5&&index<=7,guardian:index===8||index===9,eclipse:index===9,
+ skipper:index>=10&&index<13,diver:index>=13&&index<16,bird:index>=16,sun:index===18,macaw:index===17}
  root.traverse(part=>{
  const form=part.userData.form
  if(form)part.visible=forms[form]
@@ -140,13 +150,72 @@ export function makeRunner(){
  rim.position.set(0,2.114,.075);eclipse.add(rim)
  }
  box(eclipse,'light',0,2.114,.075,.103,.103,.071,.024).rotation.z=.785
+ // Beach visor, striped flotation vest and a life ring on the day pack.
+ const skipper=group(body,'skipper'),diver=group(body,'diver'),bird=group(body,'bird')
+ const sun=group(body,'sun'),macaw=group(body,'macaw')
+ function loop(g,role,x,y,z,r,t){
+ const o=new T.Mesh(new T.TorusGeometry(r,t,7,28),paint[role])
+ g.add(o);o.position.set(x,y,z);return o
+ }
+ box(skipper,'plate',0,1.815,-.13,.807,.087,.858,.04).rotation.x=-.055
+ box(skipper,'trim',0,1.862,0,.779,.123,.655,.058)
+ box(skipper,'shell',0,1.951,0,.54,.125,.475,.06)
+ loop(skipper,'trim',0,1,.48,.171,.049)
+ for(const k of [-1,1]){
+ box(skipper,'plate',.184*k,1.06,-.234,.16,.49,.04,.018).rotation.z=-k*.2
+ box(skipper,'trim',.184*k,1,-.258,.2,.134,.028)
+ box(skipper,'plate',.148*k,1,.488,.095,.087,.092,.02)
+ }
+ // Round brass diving helmet with a porthole, pressure tanks and side hoses.
+ box(diver,'shell',0,1.62,0,.828,.786,.76,.26)
+ box(diver,'base',0,1.34,0,.85,.13,.74,.06)
+ box(diver,'glass',0,1.614,-.365,.55,.54,.15,.17)
+ loop(diver,'plate',0,1.61,-.413,.296,.049)
+ box(diver,'plate',0,1.962,0,.14,.165,.63,.072)
+ for(const k of [-1,1]){
+ loop(diver,'plate',.406*k,1.63,0,.146,.033).rotation.y=1.57
+ box(diver,'light',k*.121,1.61,-.448,.07,.12,.035,.014)
+ box(diver,'base',k*.155,1.015,.34,.275,.76,.272,.105)
+ box(diver,'plate',k*.155,1.13,.34,.287,.12,.279,.05)
+ box(diver,'light',k*.15,.83,.474,.08,.18,.018)
+ loop(diver,'trim',k*.246,1.26,.232,.198,.04).rotation.y=1.57
+ }
+ // A feathered macaw mask and swept, layered plumage on the shoulders and back.
+ box(bird,'shell',0,1.626,0,.794,.71,.73,.17)
+ box(bird,'glass',0,1.59,-.3,.81,.356,.27,.117)
+ box(bird,'plate',0,1.477,-.487,.18,.31,.188,.04).rotation.x=.44
+ box(bird,'base',0,1.01,.3,.59,.61,.24,.1)
+ box(bird,'light',0,1.09,.46,.211,.211,.07,.035).rotation.z=.785
+ for(const k of [-1,1]){
+ box(bird,'light',k*.175,1.61,-.438,.23,.067,.03,.012).rotation.z=k*.3
+ box(bird,'plate',k*.207,1.766,-.385,.49,.113,.114,.046).rotation.z=k*.32
+ for(let j=0;j<4;j++){
+ const role=['plate','trim','shell','plate'][j]
+ box(bird,role,k*(.31+.046*j),1.916-j*.105,.103,.145,.49-j*.046,.18,.061).rotation.set(.48,0,-k*.48)
+ box(bird,role,k*(.512-.082*j),1.293-.117*j,.409,.139,.83-.081*j,.11,.047).rotation.z=-k*(.93-.09*j)
+ box(bird,role,k*.19,1.23-.124*j,-.235,.43,.135,.096,.034).rotation.z=k*.44
+ box(macaw,'light',k*(.677-.077*j),1.45-.132*j,.434,.076,.31,.048,.021).rotation.z=-k*.92
+ }
+ box(sun,'plate',k*.6,.96,.47,.12,.8,.086,.037).rotation.z=-k*1.19
+ }
+ for(const {arm,leg} of limbs){
+ box(group(arm,'bird'),'plate',0,-.02,0,.329,.227,.4,.076)
+ box(group(leg,'bird'),'trim',0,-.423,.018,.31,.248,.345,.054)
+ box(group(arm,'diver'),'plate',0,-.34,0,.27,.126,.38,.03)
+ }
+ loop(sun,'plate',0,1.89,.371,.505,.037)
+ for(let j=0;j<11;j++){
+ const a=j*Math.PI/10
+ box(sun,j%2?'light':'plate',.57*Math.cos(a),1.89+.57*Math.sin(a),.372,.064,j%2?.15:.25,.05,.024).rotation.z=a-1.57
+ }
+ box(sun,'light',0,1.874,-.37,.149,.149,.082,.025).rotation.z=.785
  function wear(index){
  const look=outfits[index]
  const colors={...look,glass:0x11172f,pack:index?look.trim:0x36435b,ear:index?look.trim:0xff8b2f}
  if(!index){colors.glass=0x182336}
  for(const [key,mat] of Object.entries(paint)){
  mat.color.set(colors[key])
- const gold=(index===4||index>=8)&&(key==='plate'||key==='trim')
+ const gold=(index===4||index===8||index===9||index>=13)&&(key==='plate'||key==='trim')
  mat.emissive.copy(mat.color).multiplyScalar(key==='light'?.85:gold?.32:0)
  mat.metalness=gold?.38:.04
  mat.roughness=gold?.22:.55

@@ -23,6 +23,136 @@ export function fabric(area){
  ctx.save();ctx.scale(sign,1)
  ctx.beginPath();ctx.rect(0,0,256,192);ctx.clip()
  switch(area.name){
+ case 'Cala Verde':
+ for(const x of [0,178]){
+ disc(ice,x,103,84);disc('#fc7421',x,103,74)
+ for(let j=0;j<10;j++)line('#fff388',5,'M'+x+' 103l'+72*Math.sin(j*.628)+' '+72*Math.cos(j*.628))
+ }
+ fill('#087f68','M66 38Q128 -25 153 6Q122 52 66 38')
+ break
+ case 'Mango Grove':
+ fill('#063f48','M-10 -5H260V200H-10Z')
+ for(let j=0;j<6;j++){
+ ctx.save();ctx.translate(j*48,90);ctx.rotate(j%2?.57:-.57)
+ fill(j%2?color:'#ffb222','M0 70Q-53 11 0 -104Q53 -4 0 70')
+ line(ink,4,'M0 -40V85');ctx.restore()
+ }
+ break
+ case 'Mosaic Port':
+ for(let j=0;j<5;j++)for(let k=0;k<4;k++){
+ const x=j*55,y=k*52
+ fill([ink,'#ffbb23',ice,'#27c9eb'][(k+j)%4],'M'+x+' '+y+'h52v49Z')
+ }
+ break
+ case 'Mt Brasa':
+ fill(ink,'M0 47H35L172 157L256 118V192H0Z')
+ fill('#ffb02a','M0 54L16 159L29 75L104 135L44 48Z')
+ disc('#fff9a9',0,36,24)
+ for(let j=0;j<6;j++)line('#fffcca',8,'M'+(80+j*28)+' 79l27 -54')
+ break
+ case 'Ember Vault':
+ fill('#48143b','M0 0H256V192H0Z')
+ for(let j=0;j<4;j++){
+ const d='M'+(j*77-20)+' 201l31 -61 -13 -46 39 -32 -3 -78'
+ line('#ff380c',28,d);line(color,8,d)
+ }
+ break
+ case 'Vila Sol':
+ for(let j=0;j<6;j++)for(let k=0;k<3;k++){
+ const x=j*46,y=7+k*65+j%2*23
+ fill([ice,'#f7691c','#7142af','#1a86ab','#ffd13f'][(j*3+k)%5],'M'+x+' '+y+'h45v64h-45Z')
+ fill(ink,'M'+(12+x)+' '+(12+y)+'h19v27h-19Z')
+ }
+ break
+ case 'West Fort':
+ for(const x of [0,120,240]){
+ fill('#422961','M'+x+' 192V38h23v26h29V38h23v26h22V38h23V192Z')
+ fill('#fff7af','M'+(x+38)+' 195v-74a22 22 0 0 1 44 0v74')
+ }
+ break
+ case 'Ash Coast':
+ for(let j=0;j<6;j++)fill(j%2?ink:'#be4d42','M'+(j*54)+' 0l54 89 -62 104h-35l62 -104 -54 -89Z')
+ break
+ case 'Mist Falls':
+ for(let j=0;j<6;j++){
+ line(j%2?ice:'#0875ca',19,'M'+(j*46)+' -20q44 48 11 114t5 114')
+ disc(ink,j*46,125+j%2*39,8)
+ }
+ break
+ case 'Sky Garden':
+ fill('#069f83','M0 0H256V192H0Z')
+ for(const x of [0,128,256]){
+ for(let j=0;j<7;j++)disc(j%2?color:'#ff76b5',x+39*Math.cos(j*.898),93+40*Math.sin(j*.898),23)
+ disc('#ffbd00',x,93,21)
+ }
+ break
+ case 'Sail Loft':
+ for(const x of [0,130]){
+ fill(ice,'M'+x+' 123l76 -103v103Z')
+ fill('#ff7028','M'+(x+82)+' 22l35 102h-35Z')
+ fill(ink,'M'+x+' 132h127l-20 22h-86Z')
+ }
+ line(ice,8,'M0 174q24 -20 48 0t48 0t48 0t48 0t48 0')
+ break
+ case 'Tide Pools':
+ for(let j=0;j<6;j++){
+ const x=j*49,y=63+j%2*69
+ disc('#0d5596',x,y,47);disc('#56c4ff',x,y,35);disc(ice,x-12,y-11,12)
+ }
+ break
+ case 'Gale Point':
+ fill(ink,'M0 0H256V192H0Z')
+ fill(color,'M0 43L256 10V135L0 80Z')
+ fill('#fe6540','M0 46H32L52 195H0Z')
+ fill(ice,'M0 72H36L40 112H0ZM0 139H44L50 175H0Z')
+ break
+ case 'Wreck Bay':
+ fill(ink,'M0 0H256V192H0Z')
+ for(const x of [0,156]){
+ disc(ice,x,43,28);disc(ink,x,43,12)
+ line(color,15,'M'+x+' 61v100m-57 -48q52 101 114 0M'+(x-41)+' 91h82')
+ }
+ break
+ case 'Drum Cove':
+ for(let j=0;j<5;j++){
+ disc(ink,j*60,96,61);disc('#d63462',j*60,96,48);disc(color,j*60,96,32);disc(ice,j*60,96,13)
+ }
+ break
+ case 'Sun Temple':
+ disc('#ffec71',0,91,77)
+ for(let j=0;j<5;j++)fill(ink,'M'+(30+j*46)+' 191v-'+(32+j*30)+'h47v192Z')
+ line(ice,7,'M0 143L188 8M119 192L256 89')
+ break
+ case 'Pearl Banks':
+ fill('#59216e','M0 0H256V192H0Z')
+ for(let j=0;j<10;j++){
+ const x=j*28,y=92+61*Math.sin(j*.76)
+ disc(color,x,y,24);disc(ice,x-7,y-6,10)
+ }
+ break
+ case 'Storm Wall':
+ for(let j=0;j<4;j++)fill(j%2?ice:ink,'M'+(j*77)+' 0h59l-46 72h43l-107 120 39 -86h-38Z')
+ break
+ case 'Stilt Market':
+ for(const x of [0,96,192]){
+ line(ink,9,'M'+x+' 0v192')
+ disc('#ff5259',x,92,46)
+ fill('#ffce39','M'+x+' 43q-54 46 0 100q54 -54 0 -100')
+ }
+ break
+ case 'Kelp Keys':
+ for(let j=0;j<5;j++)line(j%2?'#17653c':'#064956',24,'M'+(j*63)+' 210q-66 -104 0 -131t-9 -98')
+ break
+ case 'Kite Reef':
+ fill('#ff4e6d','M0 0L114 92 0 192ZM114 92L256 0V192Z')
+ fill('#ffcd28','M114 92L184 44L256 92L184 144Z')
+ line(ice,7,'M0 0L256 192M256 0L0 192')
+ break
+ case 'Sea lanes':
+ fill('#0062a6','M0 0H256V192H0Z')
+ for(let j=0;j<4;j++)line(j%2?ice:color,19,'M0 '+(j*49+20)+'q36 -27 72 0t72 0t72 0t72 0')
+ break
+
  case 'Amber Gate':
  fill(ink,'M0 192V87L65 20V192H102V25H193V192H231V0H0Z')
  line('#ffdf79',14,'M0 60L84 8V192M137 188V80L165 55V192')

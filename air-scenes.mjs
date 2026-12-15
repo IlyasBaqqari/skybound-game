@@ -15,7 +15,7 @@ window.shot=level=>{
  const p=route[2];pos.set(p.x,p.y,p.z);camY=p.y;ground=p;step(1/120)
  if(level===9){
  pressJump()
- for(let i=0;i<169;i++)step(1/120)
+ for(let i=0;i<229;i++)step(1/120)
  }
  }
  if(level===11)pitch=.34

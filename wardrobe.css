@@ -184,3 +184,7 @@
 @media(max-width:610px) and (max-height:715px){
  #wardrobe:has(#collection:not([hidden])) #stage{height:clamp(150px,28dvh,202px)}
 }
+.slices #looks{grid-template-rows:none;grid-auto-rows:67px;overflow:auto;overscroll-behavior:contain;padding-right:5px;scrollbar-color:#547da1 #0d1c35;scrollbar-width:thin}
+.slices #looks,.slices #looks *{touch-action:pan-y}
+.slices #hills{filter:hue-rotate(-22deg) saturate(1.5)}
+@media(max-width:650px),(max-height:620px){.slices #looks{grid-auto-rows:49px}}
