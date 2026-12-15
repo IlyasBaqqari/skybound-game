@@ -55,21 +55,54 @@ function run(){
  assert(abilities.stack.length===2&&abilities.armed===item.kind,'pickup stacks on flow')
  select('Digit2');select('Digit1');select('Digit2')
  assert(!hover&&!dash&&!boostJump&&abilities.stack.join()==='dash,jump,dash','three slot cap')
- tap('Space');tick(9)
- assert(!ground&&vy>0&&abilities.stack.length===3,'first jump is normal')
- tap('Space');assert(dash&&abilities.armed==='jump','dash on second press')
- tap('Space');while(dash)tick()
- assert(boostJump&&vy>0&&abilities.armed==='dash','mid dash jump queued')
- tick(8);tap('Space');assert(dash&&!abilities.armed,'last charge used in air')
+ const hold=()=>{key('Space');tick(30)}
+ const release=()=>key('Space',true)
+ // Several taps in a frame, near-threshold presses, and buffered landings
+ // must all leave the entire stack untouched.
+ tap('Space');tap('Space');tick()
+ assert(!ground&&vy>0&&!dash&&!hover,'immediate normal jump')
+ let rebounds=0
+ for(let i=0;i<420;i++){
+ if(i%10===0)key('Space')
+ if(i%10===7)release()
+ const wasDown=vy<0
+ tick()
+ if(wasDown&&vy>=0)rebounds++
+ assert(!hover&&!dash&&!boostJump&&abilities.stack.length===3,'rapid jumps keep powers')
+ }
+ assert(rebounds>=4,'buffered jumps on landing')
+ // Run through Basecamp with all slots full and tap before each landing.
+ setup(0,0,21);keys.add('KeyW');vz=-9
+ tap('Space');tick()
+ for(let i=1;i<=2;i++){
+ for(let n=0;n<135&&!ground;n++){if(vy<0&&n%8===0)tap('Space');tick()}
+ assert(ground&&buffer>0,'pre-landing jump buffered')
+ tick()
+ assert(!ground&&chain===i&&abilities.stack.length===3,'chain with powers on standby')
+ }
+ pad()
+ key('Space');tick(15);hud()
+ assert(!hover&&$('charge').classList.contains('priming')&&$('charge').style.transform.includes('0.5'),'hold feedback')
+ tick(14);release()
+ key('Space');tick(29);release()
+ assert(!hover&&!dash&&abilities.stack.length===3,'short holds cannot accumulate')
+ pad();key('Space');tick(29)
+ assert(vy>0&&!hover,'jump before threshold')
+ tick();assert(hover&&abilities.charge===0,'enter hover at 250 ms')
+ release();assert(dash&&abilities.armed==='jump','dash on hold release')
+ tap('Space');tick()
+ assert(!powerHold,'tap during dash does not queue a power')
+ hold();release()
+ assert(boostJump&&vy>0&&abilities.armed==='dash','second held power after dash')
+ tick(8);hold();release();assert(dash&&!abilities.armed,'last charge used in air')
  while(dash)tick()
  tap('Space');tick(3);assert(!hover&&vy<0,'no free midair power')
- pad();select('Digit2');tap('Space');tap('Space');tick()
- assert(dash&&!ground&&!abilities.armed,'two taps in a single slow frame')
  for(const duration of [10,360]){
  pad();select('Digit1')
  tap('Space');tick(55)
+ hold()
  const baseY=pos.y
- key('Space');tick(duration)
+ tick(duration)
  assert(hover&&Math.abs(pos.y-baseY)<.001&&vy===0,'jump hover')
  showDashAim();assert(!guide.visible,'jump hides dash marker')
  key('Space',true)
@@ -78,7 +111,7 @@ function run(){
  results.push(['jump',pos.y-baseY])
  tap('KeyQ');tick();assert(flight==='land','chute')
  pad();select('Digit2')
- tap('Space');tick(5);key('Space')
+ hold()
  key('KeyW');tick(duration);key('KeyW',true)
  assert(hover&&Math.abs(pos.z-23)<.001,'dash anchor')
  key('Space',true)
@@ -87,7 +120,7 @@ function run(){
  results.push(['dash',23-pos.z])
  }
  pad();select('Digit2')
- tap('Space');tick(20);key('Space');tick(10)
+ hold();tick(10)
  speedEffects(0,10/120);const early=camera.fov
  tick(350);speedEffects(0,1)
  assert(early<40&&early>28&&camera.fov<22,'progressive zoom')
@@ -117,12 +150,12 @@ function run(){
  speedEffects(0,1);assert(camera.fov>55.9,'restore fov')
  // A low dash clears a previous lethal fall. A high dash still has a lethal drop.
  for(const h of [1,19]){
- pad();select('Digit2');ground=null;grace=0;pos.y=14+h;apex=90;vy=-40
- tap('Space');assert(dash&&apex===14+h,'dash resets damage height')
+ pad();select('Digit2');ground=null;grace=0;pos.y=14+h+10.4;apex=90;vy=-40
+ hold();release();assert(dash&&apex===pos.y&&Math.abs(apex-14-h)<.2,'dash resets damage height')
  for(let n=0;n<300&&!ground&&!crash;n++)tick()
  assert(h<16?!!ground:!!crash,'dash fall '+h)
  }
- pad();select('Digit1');tap('Space');tick(4);tap('Space');tap('KeyQ')
+ pad();select('Digit1');hold();release();tap('KeyQ')
  assert(autoChute&&!flight,'queued ascent')
  tick(80);assert(flight==='land'&&canopy.visible,'open at apex')
  pad();ground=null;grace=0;pos.y=110;apex=115
@@ -146,7 +179,7 @@ function run(){
  }
  // Test isolated pickups at a known height above the playground.
  function airPad(kind){
- pad();pos.y=50;apex=50;ground=null;abilities.store(kind);grace=0;pressJump()
+ pad();pos.y=50;apex=50;ground=null;abilities.store(kind);grace=0;hold()
  }
  function ring(x,y,z){
  collectible(pos.x+x,pos.y+1+y-1.13,pos.z+z)
@@ -164,21 +197,21 @@ function run(){
  const found=upper.area.found,initial=score
  collectRings()
  assert(upper.visible&&lower.visible&&last.visible,'no preview collection')
- releasePower()
+ release()
  while(dash)tick()
  assert(!upper.visible&&!lower.visible&&!last.visible&&high.visible&&wide.visible,'dash reach')
  assert(score===initial+3&&upper.area.found===found+3,'count once per ring and area')
  airPad('jump')
  const close=ring(4,0,0),diagonal=ring(-2.8,4,2.8),far=ring(3,4,3)
  collectRings();assert(close.visible,'normal collection unchanged')
- releasePower();assert(!close.visible&&diagonal.visible,'jump launch')
+ release();assert(!close.visible&&diagonal.visible,'jump launch')
  tick(46);assert(!diagonal.visible&&far.visible,'jump horizontal radius')
  airPad('dash')
  platforms.push({x:35,y:60,z:18,w:8,d:2,kind:'wall'})
  tick(48);showDashAim()
  const blocked=guide.position.clone()
  assert(Math.abs(blocked.z-19.231)<.001,'solid wall preview')
- releasePower();while(dash)tick()
+ release();while(dash)tick()
  assert(pos.equals(blocked),'solid wall arrival')
  platforms.pop()
  for(const l of [6,7,8,9,10,12,13]){
@@ -208,7 +241,7 @@ function run(){
  assert(ground===prev&&abilities.armed===t.required,'takeoff '+l+' '+t.order)
  const code='Space'
  const range=Math.hypot(t.x-prev.x,t.z-prev.z)-reach
- tap('Space');tick(4);key(code)
+ hold()
  if(t.required==='dash')tick(Math.round(18+342*(range-8)/22))
  else tick(Math.min(360,Math.max(65,Math.ceil(18+(t.y-prev.y-4)*342/30.58))))
  key(code,true);jumped=true

@@ -134,6 +134,7 @@ body.free #clock,body.free #route{display:none}
 #jumpChoice{color:#85d9ff}#dashChoice{color:#dfa5ff}
 #pick kbd{font-size:12px;padding:2px 5px}
 #ready{font-size:14px;color:var(--ability);padding:7px 12px 10px;overflow:hidden;position:relative}
+#charge.priming{background:#fff;box-shadow:0 0 7px var(--ability)}
 #charge{position:absolute;inset:auto 0 0;height:4px;background:var(--ability);transform-origin:left}
 #flow{position:absolute;left:50%;bottom:calc(100% + 6px);padding:5px 15px;font:italic 800 20px 'Barlow Condensed';letter-spacing:1px;white-space:pre}
 @media(max-width:1089px){#bank{bottom:24px}}

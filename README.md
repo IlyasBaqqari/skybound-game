@@ -6,7 +6,7 @@ Open dist/index.html in a WebGL 2 browser. For development, use Node.js 22.12 or
 
 - Move with WASD or the arrow keys. Drag to look, or turn with Z and X. Press M for the map.
 - Double-tap W or Up within 270 ms and keep holding the second press to sprint. Release to slow down. At the open-world boundary your runner automatically turns inland.
-- Space jumps. While airborne, press Space again to use a stored power. E toggles the wingsuit and Q toggles the glider.
+- Tap Space to jump. Hold Space for 0.25 seconds to start charging a stored power. E toggles the wingsuit and Q toggles the glider.
 - On touch screens, use the stick to move and swipe to look. Tap Sprint to toggle it. Use the jump arrow for both normal jumps and powers. Wingsuit and Glider appear when available.
 - R respawns you at your last checkpoint. Escape pauses the game.
 
@@ -16,9 +16,13 @@ The first two links of a chain light up yellow bars. Break the chain and the yel
 
 You can carry **three powers** in any combination. Your next move is highlighted on the left. Flow selections and pickups both add to the front of the line. A fourth power replaces the oldest one.
 
-Press **Space** to jump, then tap **Space** again in midair for a quick move. Hold the second press to hover and charge, then release to fire. The camera zooms in quickly and gradually tightens as the flames grow. Full charge takes three seconds. Tap or hold again in the same flight to use your next move. You can also use a stored power during a fall.
+**Tap to jump.** Your jump starts immediately. A tap just before landing queues another normal jump. Rapid taps let you keep chaining Flow while saving all three powers.
 
-- **Blue Super Jump** adds 4.42 m on a tap or up to 35 m at full charge. The view stays centred. Press Q on ascent to open the glider at the apex, or on descent for an immediate opening. Collect rings within 4 m horizontally as you rise. Normal hard landing rules still apply.
+**Hold for a power.** Keep Space or the touch jump button down at takeoff, or start holding in midair. A white bar fills over 0.25 seconds. Releasing before it fills keeps the power. Each new press starts from zero.
+
+Once the white bar fills, you hover and the camera zooms in. Release for the shortest move or hold for up to three more seconds to reach full charge. Hold again to use another power in the same flight. During a long fall, allow a quarter of a second for the hold before you reach the ground.
+
+- **Blue Super Jump** adds 4.42 m on a quick release or up to 35 m at full charge. The view stays centred. Press Q on ascent to open the glider at the apex, or on descent for an immediate opening. Collect rings within 4 m horizontally as you rise. Normal hard landing rules still apply.
 - **Purple Super Dash** covers 8–30 m. Holding the charge stops a fall or lets your jump finish rising, then lifts you up to another 2.17 m. Aim by dragging or using Z and X. The dotted line leads to your purple ghost at the predicted endpoint. Rings along the way count up to 4 m above or below you. Fall distance starts over where you fire, so a low dash can save a long fall.
 - Find blue pickups at Hollow Keep, Windmill Hill and High Peak, and purple ones near Mirror Lake, Switchyard and Sunset Town. They grant a move without spending points. Grey pickups recharge in 90 seconds of play.
 
@@ -40,7 +44,7 @@ Stand still in the glow for **2.5 seconds** to travel. Movement cancels the coun
 
 Start at Amber Gate on the southwest plateau. The Silk Road practice route begins directly ahead. Follow the trails north to the rooftop bazaar and Palm Reach, or head east along the southern rim to the locks, salt gardens and Copper Mine. A missed jump can become a swim. Look for low docks leading back up from the water. Mint gates mark 16 timed ground routes with separate times in each direction.
 
-At the southwest foot of the **Sunspire**, follow the white coins and arrows around the mesa. The five pairs of green crystals mark checkpoints. Blue pads grant Super Jump for the next cliff, purple pads grant Super Dash for the longer crossings. Jump, then hold Space in the air and release to use either move. These pads recharge in two seconds. To try **Sunwake**, sprint off the east side of the observatory, press E once clear of the ledge and steer through five aerial hoops toward Sailport. Open the parachute with Q to land or aim for open water.
+At the southwest foot of the **Sunspire**, follow the white coins and arrows around the mesa. The five pairs of green crystals mark checkpoints. Blue pads grant Super Jump for the next cliff, purple pads grant Super Dash for the longer crossings. Hold Space at takeoff and release when charged. These pads recharge in two seconds. To try **Sunwake**, sprint off the east side of the observatory, press E once clear of the ledge and steer through five aerial hoops toward Sailport. Open the parachute with Q to land or aim for open water.
 
 At **Starwatch** on the northern rim, start at the south arch. Follow the blue coins clockwise around the tower. Use the four Super Jump pads to reach the observatory at 194 m. Hold each jump to full charge, then steer onto the next terrace. For **Starlight**, follow the red arrows west off the runway, press E and bank through seven hoops towards Palm Reach. Your time starts at the first hoop and ends at the mint hoop. Use Q to land or splash down in the lagoon.
 
@@ -85,8 +89,8 @@ Glacier Rise teaches Super Jump, Relay Ridge uses Super Dash, and Split Spire al
 
 ## Air trials
 
-- **Violet Drift** has four raised dash landings. Jump from the front stripe, then hold Space. Aim with the camera. Release Space when the purple ghost is over the landing.
-- **Second Wind** is designed for midair Super Jumps. Jump from the blue strip and hold Space again in the air. Charge fully for the last 36 m climb.
+- **Violet Drift** has four raised dash landings. Hold Space at the front stripe. Aim with the camera. Release Space when the purple ghost is over the landing.
+- **Second Wind** is designed for midair Super Jumps. Hold Space as you jump from the blue strip. Charge fully for the last 36 m climb.
 - **Cloud Circuit** starts at 245 m. Run off the orange edge, press E, steer with A and D, and fly through seven hoops. Mint hoops save your position and restart you in the air. Press Q and land under canopy on the final target. Opening the chute earlier allows a slower approach. Fly through the middle of the wider hoops to collect gold rings. A low approach reduces your descent speed slightly.
 - **Razor Ridge** and **Storm Crest** combine airborne boosts, hovering, sprint jumps, mint wall runs and two parachute landings each. Storm Crest has optional flying hoops on the descents.
 

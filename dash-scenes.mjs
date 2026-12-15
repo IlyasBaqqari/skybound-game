@@ -10,16 +10,16 @@ const response=await route.fetch()
 await route.fulfill({response,body:await response.text()+`
 window.shot=level=>{
  if(!level){
- abilities.store('dash');pressJump();step(1/120);pressJump()
- for(let i=0;i<370;i++)step(1/120)
+ abilities.store('dash');pressJump()
+ for(let i=0;i<400;i++)step(1/120)
  speedEffects(0,1);return
 }
  build(level)
  if(level===9||level===10){
  const p=route[2];pos.set(p.x,p.y,p.z);camY=p.y;ground=p;step(1/120)
  if(level===9){
- pressJump();step(1/120);pressJump()
- for(let i=0;i<139;i++)step(1/120)
+ pressJump()
+ for(let i=0;i<169;i++)step(1/120)
  }
  }
  if(level===11)pitch=.34

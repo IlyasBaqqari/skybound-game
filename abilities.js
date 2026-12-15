@@ -38,7 +38,7 @@ export class Abilities{
  this.store(kind)
  }
  get fraction(){
- // Give quick key taps the exact minimum distance.
+ // Give quick releases the exact minimum distance.
  return Math.max(0,((this.charge||0)-.15)/2.85)
  }
  get distance(){
@@ -79,7 +79,7 @@ export class Abilities{
  item.cooldown=item.pad?2:90
  }
  }
- draw(yaw,airborne=false,chain=0){
+ draw(yaw,hold=0,chain=0){
  const time=performance.now()*.003
  for(const p of this.items){
  const inactive=p.cooldown>0
@@ -116,9 +116,11 @@ export class Abilities{
  }
  const touch=matchMedia('(pointer:coarse),(max-width:650px)').matches
  const input=touch?'jump':'Space'
- const prompt=airborne?'Hold '+input:'Jump twice'
- $('readyText').textContent=this.charge===null?info.name+' · '+prompt:this.distance.toFixed(1)+' m · Release'
- $('charge').style.transform='scaleX('+this.fraction+')'
+ const pending=this.charge===null
+ $('readyText').textContent=pending?info.name+' · Hold '+input:this.distance.toFixed(1)+' m · Release'
+ // White marks the deliberate hold. The power colour measures actual charge.
+ $('charge').classList.toggle('priming',pending&&hold>0)
+ $('charge').style.transform='scaleX('+(pending?hold:this.fraction)+')'
  }
  }
 }

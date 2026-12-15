@@ -374,7 +374,7 @@ function wet(x,z){
  return !!(flooded[k+1]||flooded[k+stride]||flooded[u-i+v-j<=1?k:k+1+stride])
 }
 function splash(drop){
- hover=queuedPower=null;dash=null;boostJump=autoChute=false;abilities.charge=null
+ hover=powerHold=null;dash=null;boostJump=autoChute=false;abilities.charge=null
  clearFlight();swimming=true;cutAway=false;ground=climb=pivot=null
  buffer=grace=edgeTime=wallTime=runTime=0
  pace=chain=0;hideFlow();vy=-Math.min(17,Math.sqrt(Math.max(0,drop))*1.9)
@@ -902,7 +902,7 @@ function practiceHUD(){
  }
  if(rift&&ground?.gallery!==undefined&&(ground.launch||ground.gallery===14)){
  el.hidden=false
- el.textContent=ground.launch?'Starwatch · Jump, then hold '+(touch?'Jump':'Space')+' for 3s':'Starlight · Follow the west runway'
+ el.textContent=ground.launch?'Starwatch · Hold '+(touch?'Jump':'Space')+' to full charge':'Starlight · Follow the west runway'
  return
  }
  el.hidden=!attempt
@@ -1812,10 +1812,10 @@ function below(){
 const abilities=new Abilities(world)
 const chargeFX=chargeEffect(runner)
 let touchSprint=false,sprintKey='',lastForward=null
-let hover=null,dash=null,queuedPower=null,boostJump=false,autoChute=false
+let hover=null,dash=null,powerHold=null,boostJump=false,autoChute=false
 const JUMP_HEIGHT=2.1675
-// An air charge arrests a fall immediately. Upward velocity finishes its
-// arc so a double-tap off a ledge gives the same clearance as a later hold.
+const HOLD_SECONDS=.25
+// Starting a charge arrests a fall. Upward velocity finishes its arc.
 function holdPower(){
  hover={x:pos.x,z:pos.z,base:pos.y,rise:Math.max(0,vy),vx,vz}
  vx=vy=vz=wallTime=grace=buffer=edgeTime=kickLock=0
@@ -1839,18 +1839,29 @@ function hoverStep(dt){
  collectRings()
 }
 function choose(kind){
- if(!paused&&!wipe&&!crash&&!portal.busy&&!queuedPower)abilities.choose(kind)
+ if(!paused&&!wipe&&!crash&&!portal.busy&&!powerHold)abilities.choose(kind)
 }
-function pressJump(){
- if(paused||wipe||crash||flight||hover||portal.busy)return
- if(abilities.armed&&!swimming&&!climb&&(dash||ground&&buffer>0)){
- // Two taps can arrive between physics ticks on a slow frame.
- queuedPower??={released:false}
+function pressJump(source='keyboard'){
+ if(paused||wipe||crash||flight||hover||portal.busy||powerHold)return
+ // Every press is a normal jump first, including a buffered landing or wall kick.
+ if(!dash)buffer=.19
+ if(!swimming&&!climb&&abilities.armed)powerHold={source,time:0}
+}
+function advanceHold(dt){
+ if(!powerHold||hover)return
+ if(flight||swimming||climb||!abilities.armed||ground&&!buffer){
+ powerHold=null
  return
  }
- if(!ground&&!swimming&&!climb&&abilities.armed&&grace<=0){
- pressPower()
- }else if(!dash)buffer=.19
+ // Only one continuous press can reach the threshold. A hold during a dash
+ // can arm the next move, but must still be held when that dash finishes.
+ powerHold.time=Math.min(HOLD_SECONDS,powerHold.time+dt)
+ if(powerHold.time>=HOLD_SECONDS-1e-8&&!dash&&!ground)pressPower()
+}
+function releaseJump(source='keyboard'){
+ if(powerHold?.source!==source)return
+ powerHold=null
+ if(hover)releasePower()
 }
 function pressPower(){
  if(ground||!abilities.armed||paused||wipe||crash||climb||swimming||flight||dash||hover)return
@@ -1858,7 +1869,6 @@ function pressPower(){
  holdPower()
 }
 function releasePower(){
- if(queuedPower){queuedPower.released=true;return}
  if(!hover||abilities.charge===null)return
  if(portal.cinematic){deferredRelease=true;return}
  if(paused||wipe)return
@@ -1872,7 +1882,7 @@ function releasePower(){
  // Each fired move owns a new fall, even during a long drop.
  apex=pos.y
  if(kind==='jump'){
- // Taps carry approach momentum. After a long hover take a fresh line.
+ // Quick releases carry approach momentum. After a long hover take a fresh line.
  const carry=1-T.MathUtils.smoothstep(fraction,0,.65)
  vx=h.vx*carry;vz=h.vz*carry
  vy=Math.sqrt(48*amount)+.1
@@ -1913,14 +1923,8 @@ function dashStep(){
  collectRings()
  if(dash.index===dash.count){
  dash=null
- startQueuedPower()
+ advanceHold(0)
  }
-}
-function startQueuedPower(){
- if(!queuedPower)return
- const {released}=queuedPower
- queuedPower=null;pressPower()
- if(released)releasePower()
 }
 function openQuickChute(){
  boostJump=autoChute=false
@@ -2012,7 +2016,7 @@ function fly(dt,x,z){
 }
 // Verlet particles for pelvis, head, hands and feet, constrained to the torso.
 function wreck(){
- chain=0;hover=queuedPower=null
+ chain=0;hover=powerHold=null
  dash=null;boostJump=autoChute=false
  hideFlow()
  const speed=Math.hypot(vx,vz)
@@ -2087,7 +2091,7 @@ function requestRespawn(){
  if(!wipe&&!crash&&!won)wipe=1/120
 }
 function spawn(afterCrash=false){
- chargeFX.reset();hover=queuedPower=null;deferredRelease=false
+ chargeFX.reset();hover=powerHold=null;deferredRelease=false
  dash=null;boostJump=autoChute=false;abilities.charge=null
  if(mode>=6){abilities.stack.length=0;for(const p of abilities.items){p.cooldown=0;p.claimed=false}}
  wipe=0;returning=false
@@ -2111,15 +2115,18 @@ function spawn(afterCrash=false){
  vx=-25*Math.sin(yaw);vz=-25*Math.cos(yaw);vy=-7
  }
 }
-function resetInput(){
- setTouchSprint(false)
- queuedPower=null
+function cancelHold(){
+ powerHold=null
  if(hover){
  // Cancelling a charge must not keep the extra height of a dash.
  pos.y=hover.base
  vx=hover.vx;vz=hover.vz;vy=hover.rise;hover=null
  }
  abilities.charge=null
+}
+function resetInput(){
+ setTouchSprint(false)
+ cancelHold()
  pivot=null;lastForward=null;sprintKey=''
  keys.clear();stickX=stickZ=buffer=0;drag=stickId=null;$('stick').firstChild.style.transform=''
 }
@@ -2132,7 +2139,7 @@ function menu(type){
  $('overlay').hidden=false;$('choices').replaceChildren()
  $('overlay').querySelector('strong').textContent=mode?names[mode-1].toUpperCase():'SKYBOUND'
  $('overlay').querySelector('h1').textContent=choose?'Select level':won?'Level complete':'Paused'
- const powers='Jump with Space, then tap Space again in the air or hold it for up to three seconds. Release to fire your newest power.'
+ const powers='Tap Space to jump. Hold for 0.25 s on takeoff or in the air to hover. Release to fire, or keep holding for up to three seconds to charge.'
  const flightHelp='E toggles the wingsuit above 10 m. Q toggles the glider. Allow two seconds for it to open.'
  const advice=mode===11?'Jump from the orange edge and press E. Steer through each hoop. Mint hoops save your flight. Press Q after the last hoop to land.':
  mode>=6?'Blue strips grant Super Jump. Purple strips grant Super Dash. '+powers+' Q queues a glider at the top of a Super Jump.':
@@ -2232,7 +2239,7 @@ window.onkeydown=e=>{
  if(e.code==='KeyR')requestRespawn()
 }
 window.onkeyup=e=>{
- if(e.code==='Space')releasePower()
+ if(e.code==='Space')releaseJump()
  if(e.code===sprintKey)sprintKey=''
  keys.delete(e.code)
 }
@@ -2252,9 +2259,11 @@ stick.onpointermove=e=>{
  stick.firstChild.style.transform='translate('+stickX*35+'px,'+stickZ*35+'px)'
 }
 stick.onlostpointercapture=()=>{stickX=stickZ=0;stickId=null;stick.firstChild.style.transform=''}
-$('jump').onpointerdown=e=>{$('jump').setPointerCapture(e.pointerId);pressJump()}
-$('jump').onpointerup=releasePower
-$('jump').onpointercancel=releasePower
+$('jump').onpointerdown=e=>{$('jump').setPointerCapture(e.pointerId);pressJump(e.pointerId)}
+$('jump').onpointerup=e=>releaseJump(e.pointerId)
+$('jump').onpointercancel=$('jump').onlostpointercapture=e=>{
+ if(powerHold?.source===e.pointerId)cancelHold()
+}
 let edgeTime=0,wall=null,runTime=0,kickLock=0,climb=null
 let action='',actionTime=0
 function feedback(text,duration=.55){action=text;actionTime=duration}
@@ -2434,7 +2443,8 @@ function movePlayer(dt){
  else attempt.time+=dt
  }
  pickups(dt)
- abilities.tick(dt,pos,ground,!swimming&&!flight&&!hover&&!queuedPower)
+ abilities.tick(dt,pos,ground,!swimming&&!flight&&!hover)
+ advanceHold(dt)
  if(hover){hoverStep(dt);return}
  if(dash){dashStep();return}
  if(autoChute&&vy<=0)openQuickChute()
@@ -2598,7 +2608,6 @@ function movePlayer(dt){
  finishLanding(floor)
  if(won)return
  }else ground=null
- if(!ground&&vy>0&&queuedPower)startQueuedPower()
  const velocity=Math.hypot(vx,vz)
  if(velocity>.2){
  const angle=Math.atan2(-vx,-vz)-runner.rotation.y
@@ -2721,7 +2730,7 @@ const dashDots=Array.from({length:14},()=>{
  dashTrail.add(dot)
  return dot
 })
-// The ghost sweeps out to tap range during the initial charge grace period.
+// The ghost sweeps out to minimum range during the initial charge grace period.
 // Once released it stays in world space, even if the camera turns.
 function showDashAim(){
  dashTrail.visible=guide.visible=!!(hover&&abilities.armed==='dash'||dash)&&!won
@@ -2752,8 +2761,8 @@ function showDashAim(){
 
 function hud(){
  document.body.classList.toggle('aiming',!!hover)
- abilities.draw(yaw,!ground&&!flight&&!swimming,chain)
- const active=!ground&&!!abilities.armed&&!flight&&!swimming
+ abilities.draw(yaw,(powerHold?.time||0)/HOLD_SECONDS,chain)
+ const active=!!hover
  $('jump').classList.toggle('armed',active)
  $('jump').style.setProperty('--power',active?types[abilities.armed].color:'')
  $('jump').textContent=active&&abilities.armed==='dash'?'»':'↑'

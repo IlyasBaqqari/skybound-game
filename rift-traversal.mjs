@@ -36,16 +36,16 @@ function traverseRift(){
  abilities.tick(.001,pos,a,true)
  const charging=abilities.armed
  if(!charging)return false
- pressJump();step(1/120);pressJump()
+ pressJump()
  const hold=charging==='dash'?.15+2.85*(d-8)/22:2.93
- for(let i=0;i<hold*120;i++)step(1/120)
- releasePower()
+ for(let i=0;i<30+hold*120;i++)step(1/120)
+ releaseJump()
  }else{
  keys.add('KeyW')
  if(speed>9){setTouchSprint(true);pace=(speed-11)/4}
  vx=speed*x;vz=speed*z
  if(!edgeReady(speed)&&offset===0)contact=.13
- pressJump()
+ pressJump();releaseJump()
  }
  for(let i=0;i<440;i++){
  if(boost&&a.launch.includes('Jump')){
