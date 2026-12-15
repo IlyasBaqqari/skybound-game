@@ -74,3 +74,36 @@ export function chargeEffect(runner){
  }
  }
 }
+
+// Clone before flight gear and charge effects are attached. Keep geometry shared
+// with the runner, but give the projection its own pose and materials.
+export function dashGhost(body,limbs){
+ const ghost=body.clone()
+ ghost.visible=false
+ const palette=new Map()
+ ghost.traverse(part=>{
+ if(!part.isMesh)return
+ const {r,b}=part.material.color
+ const tone=b>0.8?0xe4bcff:r>.5?0x9b39ff:0x5414ad
+ if(!palette.has(tone)){
+ const material=new T.MeshStandardMaterial({
+ color:tone,emissive:tone,emissiveIntensity:.45,flatShading:true,
+ transparent:true,opacity:.86
+ })
+ // Screen-space stippling keeps the holes aligned through overlapping parts.
+ material.onBeforeCompile=shader=>{
+ shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
+ #include <clipping_planes_fragment>
+ if(mod(floor(gl_FragCoord.x),2.)+mod(floor(gl_FragCoord.y),2.)==0.) discard;
+ `)
+ }
+ palette.set(tone,material)
+ }
+ part.material=palette.get(tone)
+ })
+ for(const {leg,arm,k} of limbs){
+ ghost.children[body.children.indexOf(leg)].rotation.x=.5*k
+ ghost.children[body.children.indexOf(arm)].rotation.set(-.5*k,0,k*.32)
+ }
+ return ghost
+}

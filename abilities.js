@@ -70,7 +70,7 @@ export class Abilities{
  item.cooldown=item.pad?2:90
  }
  }
- draw(yaw,hover=false){
+ draw(yaw,hover=false,chain=0){
  const time=performance.now()*.003
  for(const p of this.items){
  const inactive=p.cooldown>0
@@ -86,7 +86,11 @@ export class Abilities{
  $('ready').hidden=!kind
  $('aura').hidden=!kind
  $('amount').textContent=this.points+'/12'
- cells.forEach((c,i)=>c.classList.toggle('on',i<this.points))
+ const pending=chain<3?chain:0
+ cells.forEach((c,i)=>{
+ c.classList.toggle('on',i<this.points)
+ c.classList.toggle('pending',i>=this.points&&i<this.points+pending)
+ })
  if(kind){
  const info=types[kind]
  meter.style.setProperty('--ability',info.color)

@@ -125,6 +125,7 @@ body.free #clock,body.free #route{display:none}
 #cells{display:flex;gap:3px;transform:skew(-12deg)}
 #cells i{width:9px;height:10px;background:#48617b;border-radius:2px}
 #cells .on{background:#53f6d8}
+#cells .pending{background:#ffdb48;box-shadow:0 0 6px #ffc22699}
 #amount{min-width:31px;text-align:right}
 .full #points{box-shadow:0 0 14px #4affdba8,inset 0 0 0 1px #67ffe1}
 .full #cells i{box-shadow:0 0 7px #47ffdb}

@@ -28,9 +28,19 @@ function run(){
  abilities.tick(.01,new T.Vector3(item.x,item.y-1.55,item.z),null,true)
  assert(item.cooldown===90&&abilities.armed===item.kind,'pickup')
  abilities.armed=null
- abilities.link(1);abilities.link(2)
- assert(abilities.points===0,'early')
- abilities.link(3);assert(abilities.points===3,'three')
+ function bars(n,bank,pending){
+ chain=n
+ hud()
+ assert(abilities.points===bank&&document.querySelectorAll('#cells .on').length===bank,'bank '+n)
+ assert(document.querySelectorAll('#cells .pending').length===pending,'pending '+n)
+ }
+ abilities.link(1);bars(1,0,1)
+ abilities.link(2);bars(2,0,2)
+ tick();assert(chain===0,'stopped chain');bars(chain,0,0)
+ abilities.link(3);bars(3,3,0)
+ abilities.link(1);bars(1,3,1)
+ abilities.link(2);bars(2,3,2)
+ bars(0,3,0)
  for(let i=4;i<17;i++)abilities.link(i)
  abilities.draw(0)
  assert(!paused&&abilities.points===12&&!$('pick').hidden,'full')
@@ -66,10 +76,19 @@ function run(){
  keys.clear();yaw=0
  speedEffects(0,1);assert(camera.fov<36.1,'narrow fov')
  showDashAim()
- assert(guide.visible&&reticle.material.color.getHex()===0xb659ff,'purple playground marker')
- assert(reticle.rotation.x===-Math.PI/2&&dashDots[0].material.opacity<.35,'flat marker, faint trail')
+ const end=guide.position.clone()
+ assert(guide.visible&&guide.children[0].geometry===body.children[0].geometry,'runner ghost')
+ assert(guide.children[0].material.transparent&&guide.children[0].material.color.b>.9,'translucent purple')
+ assert(Math.abs(pos.distanceTo(end)-30)<.001,'charged destination')
  key('Digit1',true);assert(dash&&abilities.armed===null,'air dash')
- while(dash)tick()
+ yaw=1.1
+ while(dash){
+ showDashAim()
+ assert(guide.visible&&guide.position.equals(end)&&guide.rotation.y===0,'locked ghost')
+ tick()
+ }
+ showDashAim()
+ assert(!guide.visible&&pos.equals(end),'arrived at ghost')
  speedEffects(0,1);assert(camera.fov>55.9,'restore fov')
  pad();abilities.points=12;tap('Digit2')
  ground=null;pos.y=27;vy=-18;vx=12;vz=-6
@@ -98,6 +117,43 @@ function run(){
  keys.clear();keys.add('KeyS');tick(22)
  assert(vz< -10,'braking')
  }
+ // Test isolated pickups at a known height above the playground.
+ function airPad(kind){
+ pad();pos.y=50;apex=50;ground=null;abilities.armed=kind;pressPower()
+ }
+ function ring(x,y,z){
+ collectible(pos.x+x,pos.y+1+y-1.13,pos.z+z)
+ return rings.at(-1)
+ }
+ airPad('dash')
+ showDashAim()
+ assert(guide.visible&&guide.position.equals(pos),'ghost origin')
+ tick(8);showDashAim()
+ assert(guide.position.z<pos.z&&guide.position.z>pos.z-8,'ghost moves out')
+ tick(10);showDashAim()
+ assert(Math.abs(pos.distanceTo(guide.position)-8)<.001,'tap range')
+ const upper=ring(0,4,-3),lower=ring(0,-4,-6),last=ring(0,3.9,-9)
+ const high=ring(0,4.1,-5),wide=ring(1.3,3,-5)
+ const found=upper.area.found,initial=score
+ collectRings()
+ assert(upper.visible&&lower.visible&&last.visible,'no preview collection')
+ releasePower()
+ while(dash)tick()
+ assert(!upper.visible&&!lower.visible&&!last.visible&&high.visible&&wide.visible,'dash reach')
+ assert(score===initial+3&&upper.area.found===found+3,'count once per ring and area')
+ airPad('jump')
+ const close=ring(4,0,0),diagonal=ring(-2.8,4,2.8),far=ring(3,4,3)
+ collectRings();assert(close.visible,'normal collection unchanged')
+ releasePower();assert(!close.visible&&diagonal.visible,'jump launch')
+ tick(46);assert(!diagonal.visible&&far.visible,'jump horizontal radius')
+ airPad('dash')
+ platforms.push({x:35,y:60,z:18,w:8,d:2,kind:'wall'})
+ tick(48);showDashAim()
+ const blocked=guide.position.clone()
+ assert(Math.abs(blocked.z-19.231)<.001,'solid wall preview')
+ releasePower();while(dash)tick()
+ assert(pos.equals(blocked),'solid wall arrival')
+ platforms.pop()
  for(const l of [6,7,8,9,10,12,13]){
  build(l);keys.add('ShiftLeft')
  for(const t of route){

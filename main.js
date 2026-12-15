@@ -1,4 +1,4 @@
-import {chargeEffect} from './charge.js'
+import {chargeEffect,dashGhost} from './charge.js'
 import {Abilities,types} from './abilities.js'
 import {courses,approachTerrain} from './speedways.js'
 import {outside,drawWipe} from './boundaries.js'
@@ -131,6 +131,8 @@ for(const k of [-1,1]){
  box(arm,white,0,-.39,0,.242,.085,.34,.025)
  box(arm,navy,0,-.54,0,.22,.24,.29,.06)
 }
+const guide=dashGhost(body,limbs)
+scene.add(guide)
 const shadow=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0x132946,transparent:true,opacity:.32}))
 shadow.rotation.x=-Math.PI/2;scene.add(shadow)
 const shadowCenter=new T.Vector3()
@@ -1777,26 +1779,40 @@ function releasePower(){
  vy=Math.sqrt(48*amount)+.1
  airJumpUsed=true;apex=pos.y;boostJump=true;autoChute=false;ground=null
  }else{
- const heading=yaw
- const ticks=Math.ceil(amount*120/43)
- dash={dx:-Math.sin(heading)*amount/ticks,dz:-Math.cos(heading)*amount/ticks,ticks}
- runner.rotation.y=heading
+ dash=plotDash(amount,yaw)
+ runner.rotation.y=yaw
  vy=0;ground=null
  }
+ collectRings()
+}
+// Static terrain and platforms let us replay the exact path shown on release.
+// Reuse the samples while aiming, then leave them untouched until arrival.
+const dashPath=[new T.Vector3()]
+function plotDash(amount,heading){
+ const ticks=Math.ceil(amount*120/43)
+ const dx=-Math.sin(heading)*amount/ticks,dz=-Math.cos(heading)*amount/ticks
+ dashPath[0].copy(pos)
+ let count=0
+ while(count<ticks){
+ const from=dashPath[count]
+ const point=dashPath[count+1]??=new T.Vector3()
+ point.copy(from)
+ shiftAxis(point,'x',dx,false)
+ shiftAxis(point,'z',dz,false)
+ const bed=height(point.x,point.z)
+ if(bed>point.y+.5)break
+ point.y=Math.max(point.y,bed)
+ count++
+ if(Math.hypot(point.x-from.x,point.z-from.z)<.01)break
+ }
+ return {heading,count,index:0}
 }
 function dashStep(){
- const {dx,dz}=dash
- const oldX=pos.x,oldZ=pos.z
- move('x',dx);move('z',dz)
- const bed=height(pos.x,pos.z)
- if(bed>pos.y+.5){
- pos.x=oldX;pos.z=oldZ;dash=null;return
- }
- pos.y=Math.max(pos.y,bed)
+ if(dash.index<dash.count)pos.copy(dashPath[++dash.index])
  body.rotation.x=-.65
  for(const {arm,k} of limbs){arm.rotation.z=k*.45;arm.rotation.x=-1}
- if(--dash.ticks<=0||Math.hypot(pos.x-oldX,pos.z-oldZ)<.01)dash=null
  collectRings()
+ if(dash.index===dash.count)dash=null
 }
 function openQuickChute(){
  boostJump=autoChute=false
@@ -1873,7 +1889,7 @@ function fly(dt,x,z){
 }
 // Verlet particles for pelvis, head, hands and feet, constrained to the torso.
 function wreck(){
- hover=null
+ chain=0;hover=null
  dash=null;boostJump=autoChute=false
  hideFlow()
  const speed=Math.hypot(vx,vz)
@@ -2068,25 +2084,31 @@ $('dash').onpointercancel=()=>{if(!hover){abilities.charge=null}}
 let edgeTime=0,wall=null,runTime=0,kickLock=0,climb=null
 let action='',actionTime=0
 function feedback(text,duration=.55){action=text;actionTime=duration}
-function inside(p){return Math.abs(pos.x-p.x)<p.w/2+.23&&Math.abs(pos.z-p.z)<p.d/2+.23}
+function inside(p,point=pos){return Math.abs(point.x-p.x)<p.w/2+.23&&Math.abs(point.z-p.z)<p.d/2+.23}
 const STEP_HEIGHT=.8, HEAD_HEIGHT=1.96
 function canStep(p,feet=pos.y){
  return ground&&vy<=0&&p.kind!=='tree'&&p.y>=feet&&p.y<=feet+(p.autoStep?1.1:STEP_HEIGHT)+.0001
 }
-function move(axis,delta){
- if(!delta)return
- const old=pos[axis]
- pos[axis]=T.MathUtils.clamp(old+delta,-320,320)
+function shiftAxis(point,axis,delta,allowStep){
+ if(!delta)return false
+ const old=point[axis]
+ point[axis]=T.MathUtils.clamp(old+delta,-320,320)
+ let blocked=false
  for(const p of platforms){
- if(p.y<=pos.y+.001||canStep(p)||!inside(p)||p.kind==='bridge'&&p.y-pos.y>2.6)continue
+ if(p.y<=point.y+.001||allowStep&&canStep(p)||!inside(p,point)||p.kind==='bridge'&&p.y-point.y>2.6)continue
  const edge=p[axis]-Math.sign(delta)*((axis==='x'?p.w:p.d)/2+.231)
  if((edge-old)*Math.sign(delta)>=-.002){
- pos[axis]=edge
+ point[axis]=edge
+ blocked=true
+ }
+ }
+ return blocked
+}
+function move(axis,delta){
+ if(!shiftAxis(pos,axis,delta,true))return
  approach=Math.max(approach,Math.hypot(vx,vz))
  if(axis==='x')vx=0
  else vz=0
- }
- }
 }
 function nearbyWall(dx,dz){
  let best=Infinity,hit=null
@@ -2118,13 +2140,15 @@ function edgeReady(speed){
  return Math.abs(x-ground.x)>ground.w/2||Math.abs(z-ground.z)>ground.d/2
 }
 function finishLanding(floor){
+ pos.y=floor.y
+ if(boostJump)collectRings()
  hover=null;airJumpUsed=false
  boostJump=autoChute=false
  if(!ground&&!mode&&floor.kind!=='tree'&&floor.kind!=='pad'&&floor.kind!=='field'&&crash===null){
  safe={x:floor.x,y:floor.y,z:floor.z,surface:floor}
  }
  if(!ground){wallTime=runTime=0;kicked=false;contact=0;impact=Math.min(1,Math.abs(vy)/14)}
- pos.y=floor.y;vy=0
+ vy=0
  const landed=ground!==floor;ground=floor
  if(landed){
  if(floor.launch){
@@ -2411,8 +2435,11 @@ function takeRing(r){
  if(score===rings.length)toast('All rings collected!')
 }
 function collectRings(){
+ const radius=boostJump&&!dash?4:1.22
+ const vertical=dash?4:1.65
  for(const r of rings){
- if(r.visible&&Math.hypot(pos.x-r.position.x,pos.z-r.position.z)<1.22&&Math.abs(pos.y+1-r.position.y)<1.65)takeRing(r)
+ if(!r.visible||Math.abs(pos.y+1-r.position.y)>vertical)continue
+ if((pos.x-r.position.x)**2+(pos.z-r.position.z)**2<=radius*radius)takeRing(r)
  }
 }
 const chart=document.createElement('canvas')
@@ -2491,49 +2518,29 @@ function showFlow(n){
  ],{duration:950,easing:'ease-out',fill:'forwards'})
 }
 
-// Match dash movement, including collisions with terrain and solid walls.
-const guide=group(scene)
-const ink=new T.MeshBasicMaterial({color:0xb659ff,side:T.DoubleSide,transparent:true,opacity:.96})
-const reticle=new T.Mesh(new T.RingGeometry(.76,1,48),ink)
-reticle.rotation.x=-Math.PI/2
-guide.add(reticle)
-const trailInk=new T.MeshBasicMaterial({color:ink.color,transparent:true,opacity:.31,depthWrite:false})
-const pipGeo=new T.SphereGeometry(.086,8,6)
-const dashDots=Array.from({length:14},()=>{
- const pip=new T.Mesh(pipGeo,trailInk);guide.add(pip);return pip
-})
+// The ghost sweeps out to tap range during the initial charge grace period.
+// Once released it stays in world space, even if the camera turns.
 function showDashAim(){
- guide.visible=!!hover
- if(!hover)return
+ guide.visible=!!(hover||dash)&&!won
+ if(!guide.visible)return
+ const path=dash||plotDash(abilities.distance,yaw)
+ const end=dashPath[path.count]
+ guide.rotation.y=path.heading
+ guide.position.copy(end)
+ if(dash)return
+ const progress=T.MathUtils.smoothstep(abilities.charge,0,.15)*path.count
+ const i=Math.floor(progress)
+ if(i<path.count)guide.position.lerpVectors(dashPath[i],dashPath[i+1],progress-i)
  const goal=mode&&route[nextGate-1]
- const dx=-Math.sin(yaw),dz=-Math.cos(yaw)
- let y=pos.y,range=abilities.distance
- // Probe only the forward segment, stopping on the near face of a wall.
- for(let d=.2;d<range+.2;d+=.2){
- const x=pos.x+dx*Math.min(d,range),z=pos.z+dz*Math.min(d,range)
- const bed=height(x,z)
- if(bed>y+.5||platforms.some(p=>p.y>y+.001&&
- Math.abs(x-p.x)<p.w/2+.23&&Math.abs(z-p.z)<p.d/2+.23&&
- !(p.kind==='bridge'&&p.y-y>2.6))){
- range=Math.max(.2,d-.25);break
- }
- y=Math.max(y,bed)
- }
- const x=pos.x+dx*range,z=pos.z+dz*range
- reticle.position.set(x,y+.15,z)
- reticle.scale.setScalar(.68+range*.022)
- dashDots.forEach((dot,i)=>{
- const t=(i+1)/15
- dot.position.set(pos.x+dx*range*t,pos.y+.13+(y-pos.y)*t,pos.z+dz*range*t)
- })
+ const {x,z}=end
  if(goal?.required!=='dash')return
- const ready=Math.abs(x-goal.x)<goal.w/2&&Math.abs(z-goal.z)<goal.d/2&&pos.y>=goal.y
+ const ready=Math.abs(x-goal.x)<goal.w/2&&Math.abs(z-goal.z)<goal.d/2&&end.y>=goal.y
  const tooFar=Math.hypot(pos.x-goal.x,pos.z-goal.z)>30+goal.w/2
- $('readyText').textContent=(ready?'Release':tooFar?'Retry at stripe':pos.y<goal.y?'Rising':'Aim')+' · '+abilities.distance.toFixed(1)+' m'
+ $('readyText').textContent=(ready?'Release':tooFar?'Retry at stripe':end.y<goal.y?'Rising':'Aim')+' · '+abilities.distance.toFixed(1)+' m'
 }
 
 function hud(){
- abilities.draw(yaw,hover)
+ abilities.draw(yaw,hover,chain)
  $('dash').hidden=!abilities.armed||!!flight||swimming
  $('dash').textContent=abilities.armed==='jump'?'Boost':'Dash'
  $('dash').style.background=abilities.armed==='jump'?'#1667bd':'#7845c6'
