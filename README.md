@@ -15,14 +15,22 @@ Normal running speed is 9 m/s. Sprinting at 15 m/s makes jumps longer and lower.
 
 Jump within 180 ms of landing to carry momentum. Jump near the edge of a platform or a downhill lip for extra height and distance. Keep pushing toward a ledge at head height to vault automatically. Approach a tall wall at an angle and keep moving along it to run for up to 1.3 seconds. Press jump near the wall to launch away once per flight.
 
-## High Peak and flight
+## Navigation and High Peak
 
-From Basecamp take the northwestern path to Pine Ridge. Follow the gravel trail through the forest to High Peak. Follow the west side to the first flag on the north face and climb the switchbacks. The orange arrows at 175.5 m mark the launch toward Sunset Town.
+The local map follows you. It covers about 128 m on foot and 249 m in flight. Press M or click the map to see the whole world or level. North stays up.
 
-1. Run and jump outward. Press Q once you have at least 32 m of clearance. The wingsuit takes 0.85 seconds to deploy.
-2. Steer with A/D or drag. W speeds up and dives, S brakes. Press Q again to open the parachute. Give it two full seconds before contact. Your clearance is shown on screen.
-3. Touch down with a fully open canopy to pack both items automatically. Impacts while deploying or gliding and unprotected falls of 16 m or more cause a ragdoll and return you to your last safe ground in Playground or your last checkpoint in Levels.
+Take the northwest path from Basecamp to Pine Ridge. Follow the ochre trail and orange posts for about 695 m through five marked stations to the summit at 162 m. Jump onto the split timber crossings, use the isolated rocks to cross gullies and land on the launch pads. R returns you to a checkpoint if you get stuck.
+
+1. Jump out over the drop. Press Q once you have more than 10 m of clearance. The suit takes 1.5 seconds to deploy. A low deployment can still end in a crash.
+2. Steer with A/D or drag. W dives faster, S brakes. Press Q again and allow two full seconds for your parachute to open. The altitude beside the flight prompt is clearance over the surface directly below you.
+3. Land under the open canopy to pack your gear. An unprotected fall of at least 16 m or contact before the chute opens triggers a ragdoll. You return to safe ground, a nearby High Peak station or your last level checkpoint.
 
 ## Timed routes
 
-Meadow Run, Amber Crossing and Frostline Pass each have 32 route markers. Follow white chevrons and the map through the logs, cliff trail, rooftops, ruins, stream crossings and finishing ridge. Land on the three turquoise gates in order, then reach the checkered gate. Rings are optional. Best times are stored locally when available.
+Meadow Run, Amber Crossing and Frostline Pass have eight gates each. Land on at least two of the three approaches before each gate. Turquoise gates save progress. Rings are optional. Times are stored locally when available.
+
+Skyway Bend and Cloudfall Canyon each include four flights. Touch the orange launch, jump toward the next target and use Q twice as described above. The guide shows horizontal range and drop to the landing zone. Glide with W released for the suggested chute timing. Continue along the ridge to the checkpoint and the next launch.
+
+## Continuing locally
+
+Open this folder in a local Codex conversation. The game, movement, world generation, race layouts and HUD logic live in main.js. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.

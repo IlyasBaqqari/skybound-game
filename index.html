@@ -1,13 +1,13 @@
 <!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><link rel="icon" href="data:,"><title>Skybound — Highland Park</title></head>
 <body>
-<div id="boost"></div><div id="air" hidden></div><header>
+<div id="boost"></div><div id="air" hidden></div><div id="target" hidden></div><header>
 <div id="brand"><svg width="46" height="36" viewBox="0 0 46 36" fill="#ff7022"><path d="M0 32 20 3h9L9 32zm14 0L34 3h9L23 32zm14 0 10-15 7 15z"/></svg>SKYBOUND</div>
 <div id="clock" class="panel"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v3m6 3 2-2m-8 4v4l3 1"/></svg><span id="time">00:00.00</span></div>
 <div class="right"><div class="panel" id="score"><i></i><span id="count">0</span><small>/ 15</small></div><button id="pause" aria-label="Pause game"><svg viewBox="0 0 24 24"><path stroke-width="5" d="M8 5v14M16 5v14"/></svg></button></div>
 </header>
 <nav><button id="free" class="selected">Playground</button><button id="levels">Levels</button></nav><div id="route" class="panel"><div><svg viewBox="0 0 24 24"><path d="M4 22V3m0 1q4-3 8 0t8 0v10q-4 3-8 0t-8 0" fill="currentColor"/></svg>MEADOW RUN</div><div class="segments"><b></b><b></b><b></b><b></b></div><span id="status">Checkpoint 0 / 3</span></div>
 <div id="help" class="panel"><kbd>W A S D</kbd> Move <kbd>Shift</kbd> Sprint <kbd>Space</kbd> Jump <kbd>R</kbd> Respawn <kbd>Drag</kbd> Look</div>
-<button id="map" aria-label="Toggle map"><canvas id="radar" width="460" height="460"></canvas><span id="place"></span></button><div id="touch"><button id="fly" hidden>Q</button><button id="sprint">Sprint</button><div id="stick"><div></div></div><button id="jump" aria-label="Jump">↑</button></div>
+<button id="map" aria-label="Toggle local and full map (M)"><canvas id="radar" width="460" height="460"></canvas><span id="place"></span></button><div id="touch"><button id="fly" hidden>Q</button><button id="sprint">Sprint</button><div id="stick"><div></div></div><button id="jump" aria-label="Jump">↑</button></div>
 <div id="meter" class="panel"><div id="power"><div id="energy"></div></div><span id="combo"></span><span id="speed">0.0</span> m/s</div><div id="toast"></div>
 <div id="overlay" hidden><section><strong>MEADOW RUN</strong><h1></h1><p></p><div id="choices"></div><button id="resume">Resume</button><button id="return">Respawn</button><button id="restart">Restart run</button></section></div>
 <script type="module" src="/main.js"></script></body></html>

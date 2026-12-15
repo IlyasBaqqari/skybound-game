@@ -27,6 +27,10 @@ function run(){
  }
  return [z-pos.z,peak]
  }
+ hud();const local=radar.getImageData(0,0,460,460).data
+ $("map").click();hud();const overview=radar.getImageData(0,0,460,460).data
+ assert(local.some((v,i)=>v!==overview[i]),"map toggle")
+ $("map").click()
  const fov=camera.fov
  speedEffects(15,1)
  assert(camera.fov>fov+12&&airflow>.7,'sprint effects')
@@ -68,8 +72,8 @@ function run(){
  tick(10);assert(vz>9,'pivot exit')
  setup(0,3,21,null);vz=-9;tapDirection('KeyS',500);tapDirection('KeyS',630)
  assert(!pivot,'air pivot')
- const charge=bolts.find(b=>b.o.position.x===3.5)
- setup(3.5,0,-4);tick()
+ const charge=bolts.find(b=>b.o.position.x===19)
+ setup(19,1.5,-7,platforms.find(p=>p.x===19&&p.z===-6));tick()
  assert(power>8&&charge.cooldown>20,'charge')
  keys.add('KeyW');keys.add('ShiftLeft');tick(600)
  assert(energy===1,'free sprint')
@@ -80,33 +84,42 @@ function run(){
  ground=null;pos.y=18;apex=18
  tick(160);assert(crash,'hard fall')
  tick(180);assert(!crash&&pos.distanceTo(origin)<.01,'safe return')
- setup(0,28,27,null);deployGear();assert(!flight,'low flight')
- setup(0,34,27,null);deployGear();assert(flight==='opening','opening suit')
- tick(110);assert(flight==='glide','wingsuit')
- for(let i=0;i<500&&!crash;i++)tick()
+ setup(0,10,27,null);deployGear();assert(!flight,'at minimum')
+ setup(0,10.1,27,null);deployGear();assert(flight==='opening','over minimum')
+ tick(130);hud();assert(crash&&$('boost').classList.contains('injured'),'failed suit')
+ tick(180);hud();assert(!crash&&!$('boost').classList.contains('injured'),'clear red')
+ setup(0,64,27,null);deployGear()
+ tick(179);assert(flight==='opening','1.5 second delay')
+ tick();assert(flight==='glide','wingsuit')
+ for(let i=0;i<900&&!crash;i++)tick()
  assert(crash,'unsafe landing')
- setup(0,32.1,27,null);vy=-15;deployGear();tick(106);deployGear()
- for(let i=0;i<200&&!crash;i++)tick()
+ setup(0,33,27,null);deployGear();tick(181);deployGear()
+ for(let i=0;i<230&&!crash;i++)tick()
  assert(crash,'late chute')
- // Traverse the complete mountain path from the gravel trail.
- setup(-70,106,-270)
- for(const target of platforms.filter(p=>p.kind==='alpine')){
- let jumped=false
- for(let n=0;n<270;n++){
- const x=target.x-pos.x,z=target.z-pos.z,d=Math.hypot(x,z)
- stickX=x/Math.max(1,d);stickZ=z/Math.max(1,d)
- if(!jumped&&d<7.2){buffer=.14;jumped=true}
+ setup(22.65,2,-10,null);keys.add('KeyD');vx=12;tick(15)
+ assert(!runTime,'head on collision')
+ // Use real movement from the forest trailhead up to the last overlook.
+ setup(-148,38,-98)
+ let s=0
+ for(let n=0;n<22000&&summitStage<5;n++){
+ const point=highland.getPointAt(Math.min(1,(s+2)/pathLength))
+ const dx=point.x-pos.x,dz=point.z-pos.z,d=Math.hypot(dx,dz)
+ stickX=dx/Math.max(.5,d);stickZ=dz/Math.max(.5,d)
+ s=highlandDetail(pos.x,pos.z).t*pathLength
+ if(ground&&breaks.some((t,i)=>Math.abs(t*pathLength-s-(i%3===2?11:i%3===0?8:7.2))<.12))buffer=.16
+ if(ground&&ground!==fieldFloor&&ground.kind!=='pad'&&contact>.08&&breaks.some((t,i)=>i%3!==2&&Math.abs(t*pathLength-s)<5))buffer=.16
  tick()
- if(ground===target)break
+ assert(!crash,'mountain fall '+s)
  }
- assert(ground===target,'summit '+target.x+' '+target.y)
- }
- setup(-19,175.5,-221,platforms.find(p=>p.y===175.5))
- yaw=-2.32;keys.add('KeyW');keys.add('ShiftLeft');tick(18);buffer=.18
- for(let n=0;n<160&&pos.y-below()<32;n++)tick()
+ assert(summitStage===5,'climb '+s+'/'+pathLength+' stage '+summitStage)
+ results.push(['summit',s,pos.y])
+ resetInput();spawn()
+ ground=fieldFloor
+ yaw=-2.32;keys.add('KeyW');keys.add('ShiftLeft');tick(22);buffer=.18
+ for(let n=0;n<140&&pos.y-below()<12;n++)tick()
  deployGear();assert(flight==='opening','summit launch')
- tick(120);assert(flight==='glide','flight')
- keys.clear();tick(300)
+ tick(181);assert(flight==='glide','flight')
+ keys.clear();tick(320)
  deployGear();tick(239);assert(flight==='chute','two second deployment')
  tick(2);assert(flight==='land','open chute')
  for(let n=0;n<8000&&flight;n++)tick()
@@ -130,6 +143,31 @@ function run(){
  won=false;resume();pos.set(0,23,2);ground=null;vx=vy=vz=0;apex=23
  for(let i=0;i<500&&!ground;i++)tick()
  assert(ground===checkpoint,'checkpoint respawn')
+ }
+ for(const l of [4,5]){
+ build(l);resume()
+ for(const target of route){
+ let jumped=false
+ for(let n=0;n<3000;n++){
+ const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
+ const drop=pos.y-target.y
+ yaw=Math.atan2(-dx,-dz);stickX=0;stickZ=-1
+ if(target.aerial){
+ const prev=route[target.order-2]
+ if(!jumped&&Math.max(Math.abs(pos.x-prev.x),Math.abs(pos.z-prev.z))>4){buffer=.16;jumped=true}
+ if(!ground&&!flight&&pos.y-below()>10)deployGear()
+ if(flight)stickZ=0
+ if(flight==='glide'&&d<drop*2.15+14)deployGear()
+ if(flight==='land')stickZ=T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
+ }else if(!jumped&&d<9.8){buffer=.14;jumped=true}
+ tick()
+ assert(!crash,'fall '+l+' '+target.order)
+ if(ground===target)break
+ }
+ assert(ground===target,'miss '+l+' '+target.order+' '+JSON.stringify(target))
+ }
+ assert(won&&passed===3,'no win '+l)
+ results.push([l,score,passed,elapsed])
  }
  return results
 }
