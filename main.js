@@ -335,17 +335,16 @@ function wet(x,z){
 function splash(drop){
  clearFlight();swimming=true;cutAway=false;ground=climb=pivot=null
  buffer=grace=edgeTime=wallTime=runTime=0
- sprinting=false;vy=-Math.min(17,Math.sqrt(Math.max(0,drop))*1.9)
+ pace=chain=0;hideFlow();vy=-Math.min(17,Math.sqrt(Math.max(0,drop))*1.9)
  pos.y=waterline;apex=waterline
- feedback('Splash',.6)
+ actionTime=0
 }
 function swim(dt,dx,dz){
  if(buffer>0&&pos.y>=waterline-1){
  swimming=false;buffer=0;vy=8;apex=pos.y;body.position.y=body.rotation.x=0;return
  }
- buffer=0;energy=Math.min(1,energy+dt*.33)
- if(energy===1)tired=false
- vx=dx*4.3;vz=dz*4.3
+ buffer=0
+ vx=dx*WALK;vz=dz*WALK
  move('x',vx*dt);move('z',vz*dt)
  const bed=height(pos.x,pos.z)
  if(!wet(pos.x,pos.z)){
@@ -783,7 +782,6 @@ function practice(name,skill,points){
 function practiceLanding(p){
  const run=runs[p.practice-1]
  if(!run)return
- if(p.fastLine&&attempt?.run===run&&attempt.next===p.stage){energy=Math.min(1,energy+.23);tired=false}
  if(p.stage===0){
  attempt={run,next:1,time:0}
  toast(run.skill)
@@ -876,7 +874,7 @@ function speedways(){
  for(const k of [-1,1])box(g,orange,k*(length/2-1.2),.03,0,.22,.05,width*.63)
  collectible(x,y,z)
  }
- practice(name,'Sprint · jump from the orange stripe',path)
+ practice(name,'Jump from the orange stripe',path)
  if(index===0||index===3||index===5||index===8)lightning(path[0].x,path[0].y,path[0].z)
  }
 }
@@ -1367,7 +1365,14 @@ function course(level){
 }
 const names=['Meadow Run','Amber Crossing','Frostline Pass','Skyway Bend','Cloudfall Canyon']
 let nextGate=4,summitStage=0,summitSave=null,mode=0,start,checkpoint,passed=0,score=0,elapsed=0,started=false,paused=false,won=false
-let wipe=0,returning=false
+let wipe=0,returning=false,pendingLevel=null
+function changeMode(level){
+ if(wipe)return
+ resume()
+ hideFlow()
+ pendingLevel=level
+ wipe=1/120
+}
 function build(level){
  wipe=0;returning=false
  toast('');mode=level;document.body.classList.toggle('free',!level)
@@ -1496,6 +1501,7 @@ function fly(dt,x,z){
 }
 // Verlet particles for pelvis, head, hands and feet, constrained to the torso.
 function wreck(){
+ hideFlow()
  const speed=Math.hypot(vx,vz)
  clearFlight();resetInput();ground=null
  const nodes=[[0,.7,0],[0,1.75,0],[-.65,1,0],[.65,1,0],[-.23,.12,0],[.23,.12,0]].map(([x,y,z],i)=>{
@@ -1545,23 +1551,34 @@ function lightning(x,y,z){
  const o=new T.Mesh(boltGeo,boltMat);o.position.set(x,y+1.15,z);world.add(o)
  bolts.push({o,y:y+1.15,cooldown:0})
 }
+const WALK=9, RUN=15, BOOST=17, RAMP_SECONDS=1.65
+let pace=0
 function pickups(dt){
+ if(power>0){
  power=Math.max(0,power-dt)
+ if(!power&&!flight&&!swimming){
+ const scale=Math.min(1,RUN/Math.max(.01,Math.hypot(vx,vz)))
+ vx*=scale;vz*=scale
+ }
+ }
  for(const b of bolts){
  b.cooldown-=dt
  if(b.cooldown<=0&&Math.abs(pos.y+1-b.y)<1.7&&Math.hypot(pos.x-b.o.position.x,pos.z-b.o.position.z)<1.6){
- power=9;energy=1;tired=false;b.cooldown=24;feedback('Unlimited sprint',1.1)
+ power=9;pace=1;b.cooldown=24
  }
  b.o.visible=b.cooldown<=0
  }
 }
 
+function requestRespawn(){
+ if(!wipe&&!crash&&!won)wipe=1/120
+}
 function spawn(afterCrash=false){
  wipe=0;returning=false
  tap=pivot=null;priority='';pivotCooldown=0
  attempt=null;swimming=cutAway=false;clearFlight();crash=null;power=approach=0
 
- energy=1;tired=sprinting=touchSprint=false;climb=wall=null;runTime=edgeTime=kickLock=actionTime=0
+ pace=0;hideFlow();climb=wall=null;runTime=edgeTime=kickLock=actionTime=0
  chain=impact=wallTime=0;contact=1;kicked=false
  const p=afterCrash&&!mode&&summitSave&&Math.hypot(pos.x-peakX,pos.z-peakZ)<144?summitSave:afterCrash&&!mode&&safe?safe:checkpoint
  sector.clear();if(mode)nextGate=(checkpoint.order||0)+4
@@ -1574,7 +1591,7 @@ function spawn(afterCrash=false){
 }
 function resetInput(){
  tap=pivot=null;priority='';pivotCooldown=0
- touchSprint=false;keys.clear();stickX=stickZ=buffer=0;drag=stickId=null;$('stick').firstChild.style.transform=''
+ keys.clear();stickX=stickZ=buffer=0;drag=stickId=null;$('stick').firstChild.style.transform=''
 }
 function resume(){paused=false;$('overlay').hidden=true;resetInput()}
 function best(l){try{return Number(localStorage.getItem('skybound-trails-'+l))}catch{return 0}}
@@ -1584,20 +1601,20 @@ function menu(type){
  $('overlay').hidden=false;$('choices').replaceChildren()
  $('overlay').querySelector('strong').textContent=mode?names[mode-1].toUpperCase():'SKYBOUND'
  $('overlay').querySelector('h1').textContent=choose?'Select level':won?'Level complete':'Paused'
- $('overlay').querySelector('p').textContent=choose?'Reach the finish as fast as you can.':won?format(elapsed)+'  •  '+score+' / '+rings.length+' rings\nBest time '+format(best(mode)||elapsed):mode?'Follow amber gates and turquoise checkpoints in order. Flight gates require parachute landings.':'Double-tap a new direction to pivot. Lightning grants nine seconds of sprint.\nFollow the west trail up High Peak. Q opens the wingsuit above 10 m. Press Q again for the chute, then Q to release below 16 m. Water breaks falls. Space jumps from the surface. Mint gates start local runs.'
+ $('overlay').querySelector('p').textContent=choose?'Reach the finish as fast as you can.':won?format(elapsed)+'  •  '+score+' / '+rings.length+' rings\nBest time '+format(best(mode)||elapsed):mode?'Follow amber gates and turquoise checkpoints in order. Flight gates require parachute landings.':'Double-tap a new direction to pivot. Keep moving to build speed. Lightning gives you 17 m/s for nine seconds.\nFollow the west trail up High Peak. Q opens the wingsuit above 10 m. Press Q again for the chute, then Q to release below 16 m. Water breaks falls. Space jumps from the surface. Mint gates start local runs.'
  if(choose)names.forEach((name,i)=>{
  const btn=document.createElement('button')
  btn.innerHTML='<span>0'+(i+1)+' &nbsp; '+name+'</span><small>'+(best(i+1)?format(best(i+1)):['Easy','Medium','Hard','Flight','Flight +'][i])+'</small>'
- btn.onclick=()=>build(i+1);$('choices').append(btn)
+ btn.onclick=()=>changeMode(i+1);$('choices').append(btn)
  })
  $('resume').textContent=choose?'Back':won?mode===names.length?'Choose level':'Next level':'Resume'
- $('resume').onclick=()=>choose&&won?menu():choose||!won?resume():mode===names.length?menu('levels'):build(mode+1)
- $('return').hidden=choose||won;$('return').onclick=()=>{spawn();resume()}
- $('restart').hidden=choose;$('restart').onclick=()=>build(mode)
+ $('resume').onclick=()=>choose&&won?menu():choose||!won?resume():mode===names.length?menu('levels'):changeMode(mode+1)
+ $('return').hidden=choose||won;$('return').onclick=()=>{resume();requestRespawn()}
+ $('restart').hidden=choose;$('restart').onclick=()=>changeMode(mode)
 }
-$('levels').onclick=()=>menu('levels')
-$('free').onclick=()=>mode?build(0):resume()
-$('pause').onclick=()=>menu()
+$('levels').onclick=()=>{if(!wipe)menu('levels')}
+$('free').onclick=()=>{if(!wipe)mode?changeMode(0):resume()}
+$('pause').onclick=()=>{if(!wipe)menu()}
 window.onblur=()=>{if(!paused&&started&&!wipe)menu();resetInput()}
 const directions={KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0]}
 let tap=null,pivot=null,priority='',pivotCooldown=0
@@ -1637,11 +1654,11 @@ window.onkeydown=e=>{
  if(e.code==='KeyQ')deployGear()
  if(e.code==='KeyM')$('map').click()
  if(e.code==='Space')buffer=.19
- if(e.code==='KeyR'&&!crash&&!wipe)spawn()
+ if(e.code==='KeyR')requestRespawn()
 }
 window.onkeyup=e=>{keys.delete(e.code);if(e.code===priority)priority=''}
 const canvas=renderer.domElement
-canvas.onpointerdown=e=>{drag=e.pointerId;canvas.setPointerCapture(drag)}
+canvas.onpointerdown=e=>{if(wipe)return;drag=e.pointerId;canvas.setPointerCapture(drag)}
 canvas.onpointermove=e=>{
  if(e.pointerId!==drag)return
  yaw-=e.movementX*.006;pitch=T.MathUtils.clamp(pitch+e.movementY*.004,-1.18,1.15)
@@ -1657,7 +1674,7 @@ stick.onpointermove=e=>{
 }
 stick.onlostpointercapture=()=>{stickX=stickZ=0;stickId=null;stick.firstChild.style.transform=''}
 $('jump').onpointerdown=()=>buffer=.19
-let energy=1,tired=false,sprinting=false,touchSprint=false,edgeTime=0,wall=null,runTime=0,kickLock=0,climb=null
+let edgeTime=0,wall=null,runTime=0,kickLock=0,climb=null
 let action='',actionTime=0
 function feedback(text,duration=.55){action=text;actionTime=duration}
 function inside(p){return Math.abs(pos.x-p.x)<p.w/2+.23&&Math.abs(pos.z-p.z)<p.d/2+.23}
@@ -1806,22 +1823,26 @@ function step(dt){
  }
  }else apex=Math.max(apex,pos.y)
  approach=Math.max(0,approach-dt*9)
- const shift=keys.has('ShiftLeft')||keys.has('ShiftRight')||touchSprint
- sprinting=!!(shift&&input&&!tired&&!climb)
- if(power>0)energy=1
- else if(sprinting)energy=Math.max(0,energy-dt/5)
- else energy=Math.min(1,energy+dt/(tired?4.5:3.5))
- if(energy===0){tired=true;sprinting=false;feedback('Recovering',1)}
- if(energy===1)tired=false
  if(climb){mantle(dt);return}
- const speed=Math.hypot(vx,vz),alignment=speed?(vx*dx+vz*dz)/speed:1
- const target=(tired?7.6:sprinting?15:9)*Math.min(1,input)
+ let speed=Math.hypot(vx,vz)
+ const alignment=speed?(vx*dx+vz*dz)/speed:1
+ // Hold the pace through jumps and deliberate pivots. Letting go, a
+ // reversal or getting blocked sheds the run-up for precision movement.
+ if(power>0)pace=1
+ else if(!pivot){
+ if(!input||alignment<0||ground&&speed<2)pace=Math.max(0,pace-5*dt)
+ else if(speed>6&&alignment>.55)pace=Math.min(1,pace+dt/RAMP_SECONDS)
+ }
+ const target=(power>0?BOOST:T.MathUtils.lerp(WALK,RUN,pace))*Math.min(1,input)
+ if(power>0&&input&&!pivot&&kickLock<=0&&speed<target){
+ vx=dx*target;vz=dz*target;speed=target
+ }
  pivotCooldown-=dt
  if(!ground&&!pivot?.edge){tap=pivot=null}
  if(pivot)turn(dt)
  else if(input&&kickLock<=0){
  const blend=1-Math.exp(-(ground?16:6.4)*dt)
- const carry=ground&&(contact>.18||input<.7||tired)?target:Math.max(speed,target)
+ const carry=ground&&(contact>.18||input<.7)?target:Math.max(speed,target)
  vx+=(dx*carry-vx)*blend
  vz+=(dz*carry-vz)*blend
  if(speed>target&&alignment<.55){
@@ -1855,7 +1876,7 @@ function step(dt){
  }
  }
  if(buffer>0&&grace>0){
- const fast=contact<.18&&speed>6.6&&alignment>.65&&!tired
+ const fast=contact<(speed>11?.32:.18)&&speed>6.6&&alignment>.65
  const edge=edgeTime>0&&alignment>.3
  const v=Math.hypot(vx,vz)
  if(v>0&&(fast||edge)){
@@ -1863,11 +1884,12 @@ function step(dt){
  vx*=gain;vz*=gain
  }
  chain=fast?chain+1:0
- vy=(sprinting?8.65:10.3)+(edge?2.3:0)
+ if(chain)showFlow(chain)
+ vy=T.MathUtils.lerp(10.3,8.65,T.MathUtils.smoothstep(speed,WALK,RUN))+(edge?2.3:0)
  // On marked sprint routes a runner can flatten the jump to meet the
  // next landing. Preserve velocity and use the normal gravity throughout.
  const next=ground?.fastLine&&runs[ground.practice-1].points[ground.stage+1]
- if(next&&sprinting&&alignment>.8&&speed>11){
+ if(next&&alignment>.8&&speed>8){
  const range=Math.hypot(next.x-pos.x,next.z-pos.z)
  const along=((next.x-pos.x)*dx+(next.z-pos.z)*dz)/range
  if(along>.72){
@@ -1884,7 +1906,7 @@ function step(dt){
  feedback(runTime?'Wall leap':'Wall kick')
  }
  wallTime=Math.max(0,wallTime-dt)
- if(contact>.2||speed<4)chain=0
+ if(contact>.34||speed<4)chain=0
  impact=Math.max(0,impact-dt*5)
  buffer=Math.max(0,buffer-dt);grace-=dt
  const lastY=pos.y,lastX=pos.x,lastZ=pos.z
@@ -1993,7 +2015,24 @@ function mapBadges(ctx){
 }
 const radar=$('radar').getContext('2d')
 $('map').onclick=()=>$('map').classList.toggle('large')
-$('sprint').onpointerdown=e=>{touchSprint=!touchSprint}
+const flow=$('flow')
+let popup
+function hideFlow(){
+ popup?.cancel()
+ flow.hidden=true
+}
+function showFlow(n){
+ hideFlow()
+ flow.hidden=false
+ flow.textContent='×'+n+'  FLOW'
+ flow.style.color='hsl('+((n*47+128)%360)+' 100% 72%)'
+ popup=flow.animate([
+ {opacity:0,transform:'translate(-50%,8px) scale(.75)'},
+ {opacity:1,transform:'translate(-50%,-2px) scale(1.08)',offset:.14},
+ {opacity:1,transform:'translate(-50%,-5px)',offset:.63},
+ {opacity:0,transform:'translate(-50%,-18px)'}
+ ],{duration:950,easing:'ease-out',fill:'forwards'})
+}
 
 function hud(){
  practiceHUD()
@@ -2035,18 +2074,14 @@ function hud(){
  $('alt').textContent=(value<100?value.toFixed(1):Math.round(value))+' m'
  $('zone').textContent=swimming?'DEPTH':afloat?'WATER':flight?(safeDrop?'SAFE <16 m':'RISK ≥16 m'):'FLY >10 m'
  $('datum').textContent=swimming?'SURFACE':afloat?'SURFACE':ground&&ground!==fieldFloor?'TERRAIN':'GROUND'
- const label=swimming?'Swimming':ground&&(!mode&&pos.y>=161||mode>3&&ground.order%8===3)?'Jump · Q to fly':flight==='opening'?'Wingsuit · '+(OPEN_SUIT-deploy).toFixed(1)+' s':flight==='glide'?(pull?'Q · Open chute now':'Q · Parachute'):flight==='chute'?'Chute · '+Math.max(0,2-deploy).toFixed(1)+' s':flight==='land'?(safeDrop?'Q · Release safely':'Q · Release risky'):!ground&&!crash&&clearance>MIN_FLIGHT?'Q · Wingsuit':''
- $('air').hidden=!label;$('air').textContent=label+(ground||swimming?'':'   '+Math.max(0,Math.round(clearance))+' m')
+ const label=swimming?'':ground&&(!mode&&pos.y>=161||mode>3&&ground.order%8===3)?'Jump · Q to fly':flight==='opening'?'Wingsuit · '+(OPEN_SUIT-deploy).toFixed(1)+' s':flight==='glide'?(pull?'Q · Open chute now':'Q · Parachute'):flight==='chute'?'Chute · '+Math.max(0,2-deploy).toFixed(1)+' s':flight==='land'?(safeDrop?'Q · Release safely':'Q · Release risky'):!ground&&!crash&&clearance>MIN_FLIGHT?'Q · Wingsuit':''
+ $('air').hidden=!label;$('air').textContent=!label?'':label+(ground||swimming?'':'   '+Math.max(0,Math.round(clearance))+' m')
  $('fly').hidden=!label||swimming
  $('boost').classList.toggle('injured',!!crash)
  $('boost').style.opacity=crash?1:power<=0?0:power>2.5?1:.59+.41*Math.cos(power*11)
  for(const b of bolts){b.o.position.y=b.y+.17*Math.sin(performance.now()*.004);b.o.rotation.y=yaw+.4*Math.sin(performance.now()*.003)}
 
- $('sprint').classList.toggle('selected',touchSprint)
- $('energy').style.transform='scaleX('+energy+')'
- $('energy').style.background=tired?'#ff7043':sprinting?'#ffbc36':'#46eac2'
- if(power>0)$('combo').textContent='⚡ '+Math.ceil(power)+'s'
- if(actionTime>0||tired)$('combo').textContent=tired?'Recover':action
+ $('combo').textContent=power>0?'⚡ '+Math.ceil(power)+'s':actionTime>0?action:''
  const ctx=radar,large=$('map').classList.contains('large')
  ctx.fillStyle='#263f4d';ctx.fillRect(0,0,460,460)
  ctx.save()
@@ -2143,7 +2178,19 @@ let previous=performance.now(),acc=0
 function frame(now){
  waterMaterial.uniforms.time.value=now*.001
  const dt=Math.min(.1,(now-previous)/1000);previous=now
- if(!paused){
+ // Paint one fully covered frame before constructing the new scene.
+ if(pendingLevel!==null){
+ if(wipe<.47){
+ wipe=Math.min(.47,wipe+dt)
+ drawWipe(wipe)
+ requestAnimationFrame(frame)
+ return
+ }
+ const level=pendingLevel
+ pendingLevel=null
+ build(level)
+ acc=0;wipe=.48
+ }else if(!paused){
  acc+=dt
  while(acc>=1/120&&!paused){step(1/120);acc-=1/120}
  if(mode)$('time').textContent=format(elapsed)
@@ -2159,7 +2206,6 @@ function frame(now){
  }
  const speed=Math.hypot(vx,vz)
  $('speed').textContent=speed.toFixed(1)
- $('combo').textContent=chain?'×'+chain+'  FLOW':''
  speedEffects(speed,paused?0:dt)
  const distance=flight?11:camera.aspect<1?7.8:6.4
  const orbit=Math.max(-.19,pitch)

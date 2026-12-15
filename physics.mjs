@@ -17,7 +17,7 @@ function run(){
  function trial(sprint,edge){
  const base=platforms.find(p=>p.x===0&&p.z===-6)
  setup(0,edge?base.y:0,edge?-6.95:21,edge?base:fieldFloor)
- keys.add('KeyW');if(sprint)keys.add('ShiftLeft')
+ keys.add('KeyW');if(sprint)pace=1
  vz=sprint?-15:-9
  const z=pos.z,y=pos.y
  let peak=0;buffer=.15
@@ -33,7 +33,7 @@ function run(){
  const second=run.points[1]
  const angle=Math.atan2(second.x-first.x,second.z-first.z)
  setup(first.x-3*Math.sin(angle),first.y,first.z-3*Math.cos(angle),first)
- keys.add('ShiftLeft');land(first)
+ land(first)
  let slow=100
  for(const target of run.points.slice(1)){
  let jumped=false
@@ -51,14 +51,26 @@ function run(){
  assert(ground===target,'miss '+name+' '+target.stage)
  }
  assert(!attempt,'finish '+name)
- assert(slow>13.5,'sprint lost '+name)
+ assert(slow>10,'sprint lost '+name)
  results.push([name,Math.round(slow)])
  }
 
  build(0)
- setup(313,height(313,10),10);vx=15;keys.add('KeyD');keys.add('ShiftLeft');tick(45)
+ setup(313,height(313,10),10);vx=15;keys.add('KeyD');tick(45)
  assert(pos.x<313&&vx< -12&&Math.cos(yaw)<-.98,'edge pivot')
  build(0)
+ for(const source of ['key','menu']){
+ setup(0,0,25)
+ if(source==='key'){
+ window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyR'}))
+ window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyR'}))
+ }else{
+ menu();$('return').click()
+ }
+ tick(28);assert(wipe>0&&!paused&&pos.z===25,'manual wipe starts '+source)
+ tick(30);assert(wipe>.47&&wipe<.55&&ground===start&&pos.z===1.25,'manual spawn under cover '+source)
+ tick(60);assert(!wipe,'manual wipe complete '+source)
+ }
  const groups=[...areas,trails]
  assert(groups.length===15&&groups.every(a=>a.total>0),'location rings')
  assert(groups.reduce((n,a)=>n+a.total,0)===rings.length,'ring totals')
@@ -86,9 +98,14 @@ function run(){
  const normal=trial(false,false),fast=trial(true,false)
  assert(fast[0]>normal[0]&&fast[1]<normal[1],'sprint arc')
  results.push({normal,fast})
- setup(46,0,0);keys.add('ShiftLeft');keys.add('KeyW')
- tick(610);assert(tired&&energy<.1,'exhaustion')
- tick(550);assert(!tired,'recovery')
+ setup(46,0,0);keys.add('KeyW')
+ tick(30);const early=-vz
+ tick(75);const mid=-vz
+ tick(155);const full=-vz
+ assert(early>8&&early<mid&&mid<full&&Math.abs(full-15)<.05,'acceleration '+[early,mid,full])
+ tick(380);assert(Math.abs(vz+15)<.1,'sustained speed')
+ keys.clear();tick(45);assert(!pace&&Math.hypot(vx,vz)<.1,'stop')
+ results.push(['acceleration',early,mid,full])
  const base=platforms.find(p=>p.x===0&&p.z===-6)
  setup(0,base.y,-7,base);vz=-9;keys.add('KeyW');buffer=.15;tick()
  assert(vy>12&&vz< -10,'edge')
@@ -109,6 +126,10 @@ function run(){
  setup(0,0,21);keys.add('KeyW');vz=-9;buffer=.15;tick()
  for(let n=0;n<150&&!ground;n++)tick()
  buffer=.15;tick();assert(chain===1&&-vz>10,'momentum chain')
+ const tint=flow.style.color
+ assert(!flow.hidden&&flow.textContent.includes('×1'),'first combo')
+ for(let n=0;n<150&&!ground;n++)tick()
+ buffer=.14;tick();assert(chain===2&&flow.style.color!==tint,'combo colour')
  // A pivot needs a new direction, two distinct taps and a live surface.
  setup(0,0,21);vz=-9
  tapDirection('KeyW',100);tapDirection('KeyW',270)
@@ -122,9 +143,10 @@ function run(){
  const charge=bolts.find(b=>b.o.position.x===19)
  setup(19,15.5,-7,platforms.find(p=>p.x===19&&p.z===-6));tick()
  assert(power>8&&charge.cooldown>20,'charge')
- keys.add('KeyW');keys.add('ShiftLeft');tick(600)
- assert(energy===1,'free sprint')
- tick(490);assert(!power,'charge expiry')
+ keys.add('KeyW');tick()
+ assert(Math.abs(vz+17)<.01,'instant boost')
+ for(let n=0;n<600;n++)pickups(1/120);tick();assert(Math.abs(vz+17)<.1,'hold boost')
+ for(let n=0;n<490;n++)pickups(1/120);tick();assert(!power&&Math.abs(vz+15)<.1,'charge expiry')
  setup(0,.4,-4.41,null);keys.add('KeyW');vz=-12;tick(25)
  assert(ground===base&&-vz>9,'vault carries speed')
  setup(0,0,28);tick();const origin=pos.clone()
@@ -174,7 +196,9 @@ function run(){
  for(let n=0;n<500&&!swimming&&!crash;n++)tick()
  assert(swimming&&!crash,'lake entry')
  keys.add('KeyD');let min=pos.y
- for(let n=0;n<450;n++){tick();min=Math.min(min,pos.y)}
+ for(let n=0;n<215;n++){tick();min=Math.min(min,pos.y)}
+ hud();assert($('air').hidden&&Math.abs(vx-9)<.01,'swimming speed and HUD')
+ keys.clear();tick(100)
  assert(swimming&&pos.x>73&&pos.y>=4&&pos.y<5,'swim and rise')
  depths.push(waterline-min)
  keys.clear();keys.add('KeyW')
@@ -214,7 +238,7 @@ function run(){
  const i=k===1?0:2,p=court.points[i]
  setup(153+k*7.45,p.y,14+11*k,p)
  if(i===0)land(p)
- vz=-k*14;buffer=.14;keys.add('ShiftLeft')
+ vz=-k*14;buffer=.14
  let longest=0
  for(let j=0;j<360;j++){
  const dz=court.points[i+1].z-pos.z
@@ -261,7 +285,7 @@ function run(){
  results.push(['summit',s,pos.y])
  resetInput();spawn()
  ground=fieldFloor
- yaw=-2.32;keys.add('KeyW');keys.add('ShiftLeft');tick(22);buffer=.18
+ yaw=-2.32;keys.add('KeyW');tick(22);buffer=.18
  for(let n=0;n<140&&pos.y-below()<12;n++)tick()
  deployGear();assert(flight==='opening','summit launch')
  tick(181);assert(flight==='glide','flight')
@@ -269,21 +293,21 @@ function run(){
  deployGear();tick(239);assert(flight==='chute','two second deployment')
  tick(2);assert(flight==='land','open chute')
  for(let n=0;n<8000&&flight;n++)tick()
- assert(!crash&&ground&&!canopy.visible&&!suit.visible,'safe landing')
+ assert(!crash&&(ground||swimming)&&!canopy.visible&&!suit.visible,'safe landing')
  results.push(['landing',pos.toArray()])
- for(const sprint of [false,true])for(let l=1;l<=3;l++){
+ for(let l=1;l<=3;l++){
  build(l)
  pos.set(280,0,280);tick(35)
  assert(wipe&&pos.x===280,'bounds wipe')
  tick(25);assert(wipe&&pos.x===0&&ground===start,'bounds reset')
  tick(70);assert(!wipe,'bounds reveal')
- if(sprint)keys.add("ShiftLeft")
+
  for(const target of route){
  let jumped=false
  for(let n=0;n<420;n++){
  const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
  stickX=dx/Math.max(1,d);stickZ=dz/Math.max(1,d)
- if(!jumped&&d<(tired||!sprint?9.8:12.3)){buffer=.14;jumped=true}
+ if(!jumped&&d<(Math.hypot(vx,vz)>12?12.3:9.8)){buffer=.14;jumped=true}
  tick()
  if(ground===target)break
  }

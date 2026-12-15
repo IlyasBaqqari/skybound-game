@@ -7,10 +7,20 @@ page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.log(m
 await page.addInitScript(()=>window.requestAnimationFrame=f=>window.frame=f)
 try{
  await page.goto(process.argv[2]||'http://localhost:3000')
- for(const i of [0,4,5,1,2,3]){
+ for(const i of [0,4,5,1,2,3,0]){
  await page.evaluate(i=>{
+ const switching=i!==0||!document.body.classList.contains('free')
  if(i){document.querySelector('#levels').click();document.querySelectorAll('#choices button')[i-1].click()}
- window.frame(performance.now())
+ else if(switching)document.querySelector('#free').click()
+ window.now=window.now||performance.now()
+ if(switching){
+ const mask=document.querySelector('canvas[style*="z-index: 20"]')
+ for(let n=0;n<5;n++)window.frame(window.now+=100)
+ if(mask.hidden||mask.getContext('2d').getImageData(10,10,1,1).data[3]!==255)throw Error('Expected full wipe')
+ for(let n=0;n<6;n++)window.frame(window.now+=100)
+ if(!mask.hidden)throw Error('Expected reveal')
+ if(!!i===document.body.classList.contains('free'))throw Error('Wrong mode')
+ }else window.frame(window.now)
  },i)
  console.log(i,await page.locator('#place').textContent())
  if([0,4].includes(i))await page.screenshot({path:'/tmp/v4-'+i+'.jpg'})

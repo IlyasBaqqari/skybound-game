@@ -15,7 +15,6 @@ function run(){
  const {x,z}=road[0]
  pos.set(x,height(x,z),z);apex=pos.y;ground=fieldFloor
  let j=1
- keys.add('ShiftLeft')
  for(let n=0;n<road.length*26&&j<road.length;n++){
  const p=road[j],dx=p.x-pos.x,dz=p.z-pos.z,d=Math.hypot(dx,dz)
  if(d<1.5){j++;continue}
