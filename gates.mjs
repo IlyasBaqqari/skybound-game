@@ -49,7 +49,7 @@ function run(){
  pos.set(target.x,target.y+6,target.z);ground=null;apex=pos.y
  tick()
  assert(nextGate===4,'too high')
- pos.y=target.y;abilities.armed='dash';pressPower()
+ pos.y=target.y;abilities.store('dash');pressPower()
  tick(6)
  assert(hover&&nextGate===8,'register during charge exactly once')
  return results

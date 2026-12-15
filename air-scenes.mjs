@@ -14,7 +14,7 @@ window.shot=level=>{
  if(level===9||level===10){
  const p=route[2];pos.set(p.x,p.y,p.z);camY=p.y;ground=p;step(1/120)
  if(level===9){
- pressPower()
+ pressJump();step(1/120);pressJump()
  for(let i=0;i<139;i++)step(1/120)
  }
  }

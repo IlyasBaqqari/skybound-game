@@ -21,6 +21,51 @@ export function chargeEffect(runner){
  core.material.blending=T.AdditiveBlending
  core.renderOrder=1
  root.add(halo,core)
+ // A camera-facing sheet of rising flame behind the opaque runner. Scrolling
+ // noise breaks the edge into tongues, with a white-hot band at full charge.
+ const flame=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
+ transparent:true,depthWrite:false,uniforms:{
+  heat:{value:0},time:{value:0},tint:{value:new T.Color()},fade:{value:1}
+ },
+ vertexShader:`varying vec2 v;
+ void main(){
+ v=uv;
+ vec4 center=modelViewMatrix*vec4(0.,0.,0.,1.);
+ center.xy+=(uv-.5)*vec2(3.6,4.);
+ gl_Position=projectionMatrix*center;
+ }`,
+ fragmentShader:`varying vec2 v;
+ uniform float time,heat,fade;
+ uniform vec3 tint;
+ float hash(vec2 p){return fract(sin(dot(p,vec2(61.1,178.7)))*43758.543);}
+ float noise(vec2 p){
+ vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
+ return mix(mix(hash(i),hash(i+vec2(1.,0.)),u.x),
+ mix(hash(i+vec2(0.,1.)),hash(i+1.),u.x),u.y);
+ }
+ void main(){
+ vec2 p=(v-.5)*vec2(3.6,4.);
+ float h=clamp((p.y+1.18)/3.,0.,1.);
+ float t=time*(1.4+heat*2.1);
+ vec2 q=vec2(p.x*4.,p.y*1.45-t);
+ float n=noise(q+.8*noise(q*1.44))*.67+.33*noise(q*2.4-t*.23);
+ float edge=abs(p.x+.14*sin(3.*p.y-t*.9)*h);
+ float envelope=.43+.42*heat+.14*sin(h*4.)-.59*h*h;
+ float fire=envelope-edge+(n-.51)*(.35+1.24*h);
+ float base=smoothstep(-1.31,-.72,p.y+.3*n);
+ float tips=1.-smoothstep(.37+.29*heat,1.,h+(1.-n)*.28);
+ float alpha=smoothstep(-.06,.14,fire)*base*tips*fade;
+ float hot=smoothstep(.04,.52,fire)*(.3+.7*heat);
+ vec3 c=mix(tint*.56,tint*1.35,hot);
+ c=mix(c,vec3(1.,.97,.99),smoothstep(.32,.9,hot)*.91);
+ gl_FragColor=vec4(c,alpha*(.09+.87*heat));
+ #include <colorspace_fragment>
+ }`
+ }))
+ flame.position.set(0,.15,0)
+ flame.renderOrder=2
+ root.add(flame)
+ const uniforms=flame.material.uniforms
  const sparks=new T.Group()
  root.add(sparks)
  const ink=new T.MeshBasicMaterial({transparent:true,depthWrite:false})
@@ -35,6 +80,7 @@ export function chargeEffect(runner){
  root.visible=false
  function tint(kind){
  halo.material.color.set(types[kind].color)
+ uniforms.tint.value.set(kind==='dash'?0xa22aff:0x1084ff)
  core.material.color.copy(halo.material.color)
  ink.color.copy(halo.material.color).lerp(new T.Color(0xffffff),.35)
  }
@@ -46,14 +92,17 @@ export function chargeEffect(runner){
  draw(dt,ability){
  clock+=dt
  remaining=Math.max(0,remaining-dt)
- const firing=remaining>0
+ const firing=remaining>0&&ability.charge===null
  root.visible=firing||ability.charge!==null
  if(!root.visible)return
  if(!firing)tint(ability.armed)
  const t=1-remaining/.42,fade=firing?(1-t)**1.6:1
  const f=firing?burst:ability.fraction
+ uniforms.heat.value=f
+ uniforms.time.value=clock
+ uniforms.fade.value=fade
  const radius=firing?.7+(1.6+f)*t:.58+.16*f
- const size=firing?3.6+3*t+f:2.2+1.22*f+.09*Math.sin(clock*8)
+ const size=firing?3.6+3*t+f:2.2+1.84*f+.09*Math.sin(clock*8)
  halo.scale.set(size,size,1)
  halo.material.opacity=fade*(firing?.94:.24+.61*f)
  core.scale.set(size*.72,size*.81,1)
@@ -65,9 +114,9 @@ export function chargeEffect(runner){
  particles.forEach((p,i)=>{
  p.visible=firing||i<6+20*f
  const a=i*2.4+clock*(1.8+f)
- const y=(clock*.8+i*.237)%1
- p.position.set(radius*Math.cos(a),(y-.5)*(firing?2+3*t:2.1),radius*Math.sin(a))
- p.scale.set(.028,.08+.1*f,.028).multiplyScalar(firing?1:Math.sin(y*Math.PI))
+ const y=(clock*(.86+.77*f)+i*.237)%1
+ p.position.set(radius*Math.cos(a),(y-.5)*(firing?2+3*t:2.1+f),radius*Math.sin(a))
+ p.scale.set(.026,.072+.18*f,.026).multiplyScalar(firing?1:Math.sin(y*Math.PI))
  if(firing)p.quaternion.setFromUnitVectors(p.up,p.position.clone().normalize())
  else p.quaternion.identity()
  })

@@ -27,8 +27,8 @@ function run(){
  }
  stickZ=flight?keyboard&&p.hoop?-1:0:-1
  if(!jumped&&pos.z< -5){buffer=.15;jumped=true}
- if(!flight&&jumped&&pos.y-below()>10&&(test!=='late'||++delay>50))deployGear()
- if(flight==='glide'&&(!p.hoop&&d<drop*2.15+14||test==='chute'&&passed>0))deployGear()
+ if(!flight&&jumped&&pos.y-below()>10&&(test!=='late'||++delay>50))toggleSuit()
+ if(flight==='glide'&&(!p.hoop&&d<drop*2.15+14||test==='chute'&&passed>0))toggleGlider()
  if(flight==='land')stickZ=T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
  tick()
  assert(!crash&&!wipe,'lost '+test+' '+nextGate+' '+flight+' '+drop)

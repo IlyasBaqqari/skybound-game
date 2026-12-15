@@ -24,8 +24,8 @@ function traverseRift(){
  function launch(a,b,speed,offset,boost=false){
  resetInput()
  checkpoint=a;spawn()
- abilities.armed=null;power=0
- for(const item of abilities.items)item.cooldown=0
+ abilities.stack.length=0;power=0
+ for(const item of abilities.items){item.cooldown=0;item.claimed=false}
  const d=Math.hypot(b.x-a.x,b.z-a.z)
  const x=(b.x-a.x)/d,z=(b.z-a.z)/d
  yaw=Math.atan2(-x,-z)
@@ -36,20 +36,20 @@ function traverseRift(){
  abilities.tick(.001,pos,a,true)
  const charging=abilities.armed
  if(!charging)return false
- pressPower()
- const hold=charging==='dash'?.15+2.85*(d-8)/22:2.39
+ pressJump();step(1/120);pressJump()
+ const hold=charging==='dash'?.15+2.85*(d-8)/22:2.93
  for(let i=0;i<hold*120;i++)step(1/120)
  releasePower()
  }else{
  keys.add('KeyW')
- if(speed>9){keys.add('ShiftLeft');pace=(speed-11)/4}
+ if(speed>9){setTouchSprint(true);pace=(speed-11)/4}
  vx=speed*x;vz=speed*z
  if(!edgeReady(speed)&&offset===0)contact=.13
  pressJump()
  }
  for(let i=0;i<440;i++){
  if(boost&&a.launch.includes('Jump')){
- if(vy<17&&Math.hypot(b.x-pos.x,b.z-pos.z)>1)keys.add('KeyW')
+ if(vy<15&&Math.hypot(b.x-pos.x,b.z-pos.z)>1)keys.add('KeyW')
  else keys.delete('KeyW')
  }
  step(1/120)
@@ -59,7 +59,7 @@ function traverseRift(){
  return false
  }
  const ledges=platforms.filter(p=>p.summit)
- const trips=[['Sunspire',ledges]]
+ const trips=[['Sunspire',ledges],['Starwatch',platforms.filter(p=>p.gallery!==undefined)]]
  for(const run of runs){
  trips.push([run.name,run.points],[run.name+' back',run.points.slice().reverse()])
  }
@@ -73,21 +73,24 @@ function traverseRift(){
  }
  }
  // Start from rest, sprint off the cantilever, deploy and bank down to Sailport.
- checkpoint=platforms.find(p=>p.sailRun)
+ for(const name of ['Sunwake','Starlight']){
+ checkpoint=platforms.find(p=>p.sailRun===name)
  resetInput();spawn()
- yaw=-Math.PI/2
- keys.add('KeyW');keys.add('ShiftLeft')
- for(let i=0;i<2300;i++){
- if(!ground&&!flight)deployGear()
+ yaw=name==='Sunwake'?-Math.PI/2:Math.PI/2
+ keys.add('KeyW');setTouchSprint(true)
+ for(let i=0;i<3200;i++){
+ if(!ground&&!flight)toggleSuit()
  if(descent.target){
  const t=descent.target
  const error=yaw-Math.atan2(pos.x-t.x,pos.z-t.z)
  stickX=Math.max(-1,Math.min(1,Math.atan2(Math.sin(error),Math.cos(error))*3.9))
  }
  step(1/120)
- if(localStorage.getItem('skybound-rift-run-Sunwake')){passed++;return {passed,failed}}
+ if(localStorage.getItem('skybound-rift-run-'+name))break
  if(crash||swimming)break
  }
- failed.push(['Sunwake',pos.toArray(),descent.label])
+ if(localStorage.getItem('skybound-rift-run-'+name))passed++
+ else failed.push([name,pos.toArray(),descent.label])
+ }
  return {passed,failed}
 }

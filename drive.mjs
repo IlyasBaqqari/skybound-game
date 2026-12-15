@@ -14,7 +14,7 @@ function run(){
  spawn();resetInput();yaw=0
  const {x,z}=road[0]
  pos.set(x,height(x,z),z);apex=pos.y;ground=fieldFloor
- keys.add("ShiftLeft");let j=1
+ setTouchSprint(true);let j=1
  for(let n=0;n<road.length*26&&j<road.length;n++){
  const p=road[j],dx=p.x-pos.x,dz=p.z-pos.z,d=Math.hypot(dx,dz)
  if(d<1.5){j++;continue}

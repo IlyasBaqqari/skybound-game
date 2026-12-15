@@ -19,7 +19,7 @@ try{
  },
  passThrough(){
  this.pad(4.6)
- yaw=0;keys.add('KeyA');keys.add('ShiftLeft')
+ yaw=0;keys.add('KeyA');setTouchSprint(true)
  for(let i=0;i<95;i++){
  step(1/120)
  if(portal.zoom>0||portal.busy)throw Error('Running through charged the portal')

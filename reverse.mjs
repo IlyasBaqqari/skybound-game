@@ -21,7 +21,7 @@ function run(){
  const second=track[1]
  const angle=Math.atan2(second.x-first.x,second.z-first.z)
  setup(first.x-3*Math.sin(angle),first.y,first.z-3*Math.cos(angle),first)
- if(sprint)keys.add('ShiftLeft')
+ if(sprint)setTouchSprint(true)
  else bolts.forEach(b=>b.cooldown=200)
  land(first);assert(attempt?.dir===-1,'reverse start '+name)
  let slow=100
@@ -70,11 +70,11 @@ function run(){
  const first=path[0]
  setup(first.x,first.y,first.z,first);land(first)
  assert(attempt?.dir===dir,'court direction')
- keys.add('ShiftLeft')
+ setTouchSprint(true)
  for(let i=1;i<4;i++){
  const a=path[i-1],b=path[i],wall=i!==2
  const x=wall?153+Math.sign(a.x-153)*7.45:b.x
- if(!wall){stickX=stickZ=0;keys.delete("ShiftLeft");tick(60)}else keys.add("ShiftLeft")
+ if(!wall){stickX=stickZ=0;setTouchSprint(false);tick(60)}else setTouchSprint(true)
  if(wall){
  for(let j=0;j<180;j++){
  stickX=T.MathUtils.clamp((x-pos.x)/3,-.6,.6)

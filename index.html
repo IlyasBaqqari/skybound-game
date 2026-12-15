@@ -6,12 +6,12 @@
 <div class="right"><div class="panel" id="score"><i></i><span id="count">0</span><small>/ 15</small></div><button id="pause" aria-label="Pause game"><svg viewBox="0 0 24 24"><path stroke-width="5" d="M8 5v14M16 5v14"/></svg></button></div>
 </header>
 <nav><button id="free" class="selected">Playground</button><button id="levels">Levels</button><button id="outfits" title="Outfits (O)" aria-label="Outfits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a4 4 0 0 0 8 0l6 3-2 5-3-1v11H7V10l-3 1-2-5z"/></svg><span>Outfits</span></button></nav><div id="route" class="panel"><div><svg viewBox="0 0 24 24"><path d="M4 22V3m0 1q4-3 8 0t8 0v10q-4 3-8 0t-8 0" fill="currentColor"/></svg>MEADOW RUN</div><div class="segments"><b></b><b></b><b></b><b></b></div><span id="status">Checkpoint 0 / 3</span></div>
-<div id="help" class="panel"><kbd>W A S D</kbd> Move <kbd>Shift</kbd> Sprint <kbd>Space</kbd> Jump <kbd>R</kbd> Respawn <kbd>Drag</kbd> Look</div>
-<button id="map" aria-label="Toggle local and full map (M)"><canvas id="radar" width="460" height="460"></canvas><span id="place"></span></button><div id="touch"><button id="fly" hidden>Q</button><div id="stick"><div></div></div><button id="dash" hidden>Dash</button><button id="jump" aria-label="Jump">↑</button></div>
+<div id="help" class="panel"><kbd>W A S D</kbd> Move <kbd>W W</kbd> Sprint <kbd>Space</kbd> Jump <kbd>R</kbd> Respawn <kbd>Drag</kbd> Look</div>
+<button id="map" aria-label="Toggle local and full map (M)"><canvas id="radar" width="460" height="460"></canvas><span id="place"></span></button><div id="touch"><button id="sprint" aria-pressed="false">Sprint</button><button id="fly" hidden>Wingsuit</button><button id="glider" hidden>Glider</button><div id="stick"><div></div></div><button id="jump" aria-label="Jump">↑</button></div>
 <div id="meter" class="panel"><div id="gauge"><div id="rail"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><path d="M5 9h14M12 9v6m-5 6 5-6 5 6"/></svg></div><div><span id="zone"></span><div id="alt"></div><span id="datum">GROUND</span></div></div><span id="combo"></span><span id="speed">0.0</span> m/s</div><div id="bank">
 <div id="flow" hidden></div>
 <div id="pick" hidden><button id="jumpChoice"><kbd>1</kbd> Super Jump</button><button id="dashChoice"><kbd>2</kbd> Super Dash</button></div>
-<div id="ready" hidden><span id="readyText"></span><div id="charge"></div></div>
+<div id="ready" hidden><span id="stack" aria-label="Power order"><i></i><i></i><i></i></span><span id="readyText"></span><div id="charge"></div></div>
 <div id="points">FLOW <div id="cells"></div><span id="amount">0/12</span></div>
 </div><div id="toast"></div>
 <div id="overlay" hidden><section><strong>MEADOW RUN</strong><h1></h1><p></p><div id="choices"></div><button id="resume">Resume</button><button id="return">Respawn</button><button id="restart">Restart run</button></section></div>

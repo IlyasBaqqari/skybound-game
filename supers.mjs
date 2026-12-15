@@ -27,7 +27,7 @@ function run(){
  const item=abilities.items[0]
  abilities.tick(.01,new T.Vector3(item.x,item.y-1.55,item.z),null,true)
  assert(item.cooldown===90&&abilities.armed===item.kind,'pickup')
- abilities.armed=null
+ abilities.stack.length=0
  function bars(n,bank,pending){
  chain=n
  hud()
@@ -46,35 +46,56 @@ function run(){
  assert(!paused&&abilities.points===12&&!$('pick').hidden,'full')
  key('KeyW');tick(40);tap('Space');tick(18)
  assert(!ground&&vy>0&&pos.z<21&&abilities.points===12&&!paused,'normal play')
+ // Selection never fires a power, even when one is already stored.
+ pad()
+ const select=code=>{abilities.points=12;tap(code)}
+ select('Digit1')
+ item.cooldown=0
+ abilities.tick(0,new T.Vector3(item.x,item.y-1.55,item.z),null,true)
+ assert(abilities.stack.length===2&&abilities.armed===item.kind,'pickup stacks on flow')
+ select('Digit2');select('Digit1');select('Digit2')
+ assert(!hover&&!dash&&!boostJump&&abilities.stack.join()==='dash,jump,dash','three slot cap')
+ tap('Space');tick(9)
+ assert(!ground&&vy>0&&abilities.stack.length===3,'first jump is normal')
+ tap('Space');assert(dash&&abilities.armed==='jump','dash on second press')
+ tap('Space');while(dash)tick()
+ assert(boostJump&&vy>0&&abilities.armed==='dash','mid dash jump queued')
+ tick(8);tap('Space');assert(dash&&!abilities.armed,'last charge used in air')
+ while(dash)tick()
+ tap('Space');tick(3);assert(!hover&&vy<0,'no free midair power')
+ pad();select('Digit2');tap('Space');tap('Space');tick()
+ assert(dash&&!ground&&!abilities.armed,'two taps in a single slow frame')
  for(const duration of [10,360]){
- pad();abilities.points=12;tap('Digit1')
- assert(abilities.points===0&&abilities.armed==='jump','select jump')
- key('Digit1');tick(duration);key('Digit1',true)
+ pad();select('Digit1')
+ tap('Space');tick(55)
+ const baseY=pos.y
+ key('Space');tick(duration)
+ assert(hover&&Math.abs(pos.y-baseY)<.001&&vy===0,'jump hover')
+ showDashAim();assert(!guide.visible,'jump hides dash marker')
+ key('Space',true)
  while(vy>0)tick()
- assert(Math.abs(pos.y-14-(duration===360?35:4.42))<.05,'jump height')
- results.push(['jump',pos.y-14])
+ assert(Math.abs(pos.y-baseY-(duration===360?35:4.42))<.05,'jump height')
+ results.push(['jump',pos.y-baseY])
  tap('KeyQ');tick();assert(flight==='land','chute')
- pad();abilities.points=12;tap('Digit2')
- key('Digit1');assert(Math.abs(pos.y-14.6)<.001,'tap lift')
- key('KeyW');tick(duration);tap('Space');tick(1);key('KeyW',true)
- assert(hover&&Math.abs(pos.z-23)<.001&&pos.y<=16.768,'grounded charge anchor')
- if(duration===360)assert(pos.y>16.76,'full lift')
- key('Digit1',true)
+ pad();select('Digit2')
+ tap('Space');tick(5);key('Space')
+ key('KeyW');tick(duration);key('KeyW',true)
+ assert(hover&&Math.abs(pos.z-23)<.001,'dash anchor')
+ key('Space',true)
  while(dash)tick()
  assert(Math.abs(23-pos.z-(duration===360?30:8))<.01,'dash length')
  results.push(['dash',23-pos.z])
  }
- pad();abilities.points=12;tap('Digit2')
- tap('Space');tick(20);assert(vy>0&&abilities.armed==='dash','jump while armed')
- key('Digit1');tick(308);tap('Space');tick(52)
- assert(!ground&&abilities.fraction>.999&&abilities.armed==='dash','jump during charge')
- tick(5);const fixed=pos.clone()
+ pad();select('Digit2')
+ tap('Space');tick(20);key('Space');tick(10)
+ speedEffects(0,10/120);const early=camera.fov
+ tick(350);speedEffects(0,1)
+ assert(early<40&&early>28&&camera.fov<22,'progressive zoom')
+ const fixed=pos.clone()
  assert(hover&&fixed.y-14>4.3&&fixed.y-14<4.4,'stationary apex')
- key('KeyW');key('KeyA');key('KeyE')
- for(let i=0;i<10;i++){tap('Space');tick(24)}
+ key('KeyW');key('KeyA');key('KeyX');tick(60)
  assert(hover&&fixed.equals(pos)&&vy===0&&vx===0&&vz===0,'no hover drift')
  keys.clear();yaw=0
- speedEffects(0,1);assert(camera.fov<36.1,'narrow fov')
  showDashAim()
  const end=guide.position.clone()
  assert(dashTrail.visible&&dashDots.every(d=>d.visible&&d.position.z<pos.z&&d.position.z>end.z),'dotted aim path')
@@ -83,7 +104,7 @@ function run(){
  assert(guide.visible&&ghostTorso,'runner ghost')
  assert(ghostTorso.material.transparent&&ghostTorso.material.color.b>.9,'translucent purple')
  assert(Math.abs(pos.distanceTo(end)-30)<.001,'charged destination')
- key('Digit1',true);assert(dash&&abilities.armed===null,'air dash')
+ key('Space',true);assert(dash&&abilities.armed===null,'air dash')
  yaw=1.1
  while(dash){
  showDashAim()
@@ -94,21 +115,23 @@ function run(){
  showDashAim()
  assert(!dashTrail.visible&&!guide.visible&&pos.equals(end),'arrived at ghost')
  speedEffects(0,1);assert(camera.fov>55.9,'restore fov')
- pad();abilities.points=12;tap('Digit2')
- ground=null;pos.y=27;vy=-18;vx=12;vz=-6
- key('Digit1');tick(180)
- assert(hover&&pos.x===35&&pos.z===23&&pos.y>28&&pos.y<28.2,'fall arrested and lifted')
- tick(250);assert(Math.abs(pos.y-29.1675)<.001,'air lift cap')
- key('Digit1',true);while(dash)tick()
- assert(vy===0&&Math.abs(pos.y-29.1675)<.001,'dash holds altitude')
- pad();abilities.points=12;tap('Digit1');tap('Digit1');tap('KeyQ')
+ // A low dash clears a previous lethal fall. A high dash still has a lethal drop.
+ for(const h of [1,19]){
+ pad();select('Digit2');ground=null;grace=0;pos.y=14+h;apex=90;vy=-40
+ tap('Space');assert(dash&&apex===14+h,'dash resets damage height')
+ for(let n=0;n<300&&!ground&&!crash;n++)tick()
+ assert(h<16?!!ground:!!crash,'dash fall '+h)
+ }
+ pad();select('Digit1');tap('Space');tick(4);tap('Space');tap('KeyQ')
  assert(autoChute&&!flight,'queued ascent')
  tick(80);assert(flight==='land'&&canopy.visible,'open at apex')
- pad();abilities.points=12;tap('Digit1');key('Digit1');tap('Space');tick(52)
- assert(!ground&&abilities.armed==='jump'&&!hover,'jump with jump power')
- const takeoff=pos.y;key('Digit1',true);tick(4)
- assert(vy>10&&boostJump&&pos.y>takeoff&&!abilities.armed,'second jump')
- tap('Space');tick(3);assert(!buffer||!ground,'no free jump')
+ pad();ground=null;grace=0;pos.y=110;apex=115
+ tap('KeyQ');tick(240);assert(flight==='land'&&!suit.visible,'independent glider')
+ tap('KeyQ');assert(!flight&&apex===pos.y,'release glider')
+ tap('KeyE');tick(84);assert(flight==='glide','independent suit')
+ tap('KeyE');assert(!flight,'fold suit')
+ tap('KeyQ');tick(4);tap('KeyE');assert(flight==='opening'&&!canopy.visible,'switch gear')
+ tap('KeyQ');tick(240);assert(flight==='land'&&!suit.visible,'land configuration')
  const edge=platforms.find(p=>p.x===0&&p.z===-6)
  setup(0,edge.y,-7,edge);vz=-15;pace=1;keys.add('KeyW');tap('Space');tick()
  assert(vy>10&&vz< -16,'edge launch')
@@ -123,7 +146,7 @@ function run(){
  }
  // Test isolated pickups at a known height above the playground.
  function airPad(kind){
- pad();pos.y=50;apex=50;ground=null;abilities.armed=kind;pressPower()
+ pad();pos.y=50;apex=50;ground=null;abilities.store(kind);grace=0;pressJump()
  }
  function ring(x,y,z){
  collectible(pos.x+x,pos.y+1+y-1.13,pos.z+z)
@@ -159,7 +182,7 @@ function run(){
  assert(pos.equals(blocked),'solid wall arrival')
  platforms.pop()
  for(const l of [6,7,8,9,10,12,13]){
- build(l);keys.add('ShiftLeft')
+ build(l);setTouchSprint(true)
  for(const t of route){
  let jumped=false
  const prev=ground
@@ -183,27 +206,24 @@ function run(){
  }
  stickZ=0;yaw=dir;tick(45)
  assert(ground===prev&&abilities.armed===t.required,'takeoff '+l+' '+t.order)
- const code='Digit1'
+ const code='Space'
  const range=Math.hypot(t.x-prev.x,t.z-prev.z)-reach
- key(code)
+ tap('Space');tick(4);key(code)
  if(t.required==='dash')tick(Math.round(18+342*(range-8)/22))
- else if(t.airMove){
- tick(Math.max(0,Math.ceil(18+(t.y-prev.y-5)*342/30.58)-51))
- tap('Space');tick(51)
- }else tick(Math.ceil(18+(t.y-prev.y-3)*342/30.58))
+ else tick(Math.min(360,Math.max(65,Math.ceil(18+(t.y-prev.y-4)*342/30.58))))
  key(code,true);jumped=true
  while(dash)tick()
  }
- for(let n=0;n<2400;n++){
+ for(let n=0;n<3600;n++){
  const dx=t.x-pos.x,dz=t.z-pos.z,d=Math.hypot(dx,dz)
  yaw=Math.atan2(-dx,-dz)
  stickZ=-Math.min(1,d/4)
  if(t.aerial){
  const drop=pos.y-t.y
  if(!jumped&&Math.hypot(pos.x-prev.x,pos.z-prev.z)>4&&d<145){tap('Space');jumped=true}
- if(jumped&&!flight&&pos.y-below()>10)deployGear()
+ if(jumped&&!flight&&pos.y-below()>10)toggleSuit()
  if(flight)stickZ=0
- if(flight==='glide'&&d<drop*2.15+14)deployGear()
+ if(flight==='glide'&&d<drop*2.15+14)toggleGlider()
  if(flight==='land')stickZ=T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
  }else if(prev.railSide){
  yaw=Math.atan2(-dx,-(dz+(d>6?prev.railSide*2.34:0)))

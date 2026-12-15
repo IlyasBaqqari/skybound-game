@@ -17,7 +17,7 @@ function run(){
  function trial(sprint,edge){
  const base=platforms.find(p=>p.x===0&&p.z===-6)
  setup(0,edge?base.y:0,edge?-6.95:21,edge?base:fieldFloor)
- keys.add('KeyW');if(sprint){keys.add('ShiftLeft');pace=1}
+ keys.add('KeyW');if(sprint){setTouchSprint(true);pace=1}
  vz=sprint?-15:-9
  const z=pos.z,y=pos.y
  let peak=0;buffer=.15
@@ -48,7 +48,7 @@ function run(){
  const second=run.points[1]
  const angle=Math.atan2(second.x-first.x,second.z-first.z)
  setup(first.x-3*Math.sin(angle),first.y,first.z-3*Math.cos(angle),first)
- if(sprint)keys.add('ShiftLeft')
+ if(sprint)setTouchSprint(true)
  else bolts.forEach(b=>b.cooldown=200)
  land(first)
  let slow=100
@@ -73,7 +73,7 @@ function run(){
  }
 
  build(0)
- setup(313,height(313,10),10);vx=15;keys.add('ShiftLeft');keys.add('KeyD');tick(45)
+ setup(313,height(313,10),10);vx=15;setTouchSprint(true);keys.add('KeyD');tick(45)
  assert(pos.x<313&&vx< -12&&Math.cos(yaw)<-.98,'edge pivot')
  build(0)
  for(const source of ['key','menu']){
@@ -102,13 +102,16 @@ function run(){
  results.push({normal,fast})
  setup(46,0,0);keys.add('KeyW')
  tick(300);assert(Math.abs(vz+9)<.01,'base speed')
- keys.add('ShiftRight')
+ keys.add('ShiftRight');tick(5);assert(-vz<9.1,'shift no longer sprints')
+ keys.clear()
+ const signal=(code,up=false)=>window.dispatchEvent(new KeyboardEvent(up?'keyup':'keydown',{code}))
+ signal('KeyW');signal('KeyW',true);signal('KeyW')
  tick(30);const early=-vz
  tick(75);const mid=-vz
  tick(155);const full=-vz
  assert(early>10.8&&early<mid&&mid<full&&Math.abs(full-15)<.05,'acceleration '+[early,mid,full])
  tick(380);assert(Math.abs(vz+15)<.1,'sustained speed')
- keys.delete('ShiftRight');tick(60);assert(Math.abs(vz+9)<.01,'release sprint')
+ signal('KeyW',true);signal('KeyW');tick(60);assert(Math.abs(vz+9)<.01,'release sprint')
  keys.clear();tick(45);assert(!pace&&Math.hypot(vx,vz)<.1,'stop')
  results.push(['acceleration',early,mid,full])
  const base=platforms.find(p=>p.x===0&&p.z===-6)
@@ -130,7 +133,7 @@ function run(){
  setup(35,.5,19.4,null);vz=-12;keys.add('KeyW');buffer=.15;tick()
  assert(kicked&&!climb&&vz>8,'kick above reach')
  lip.y=14.8
- setup(35,0,20);keys.add('ShiftLeft');keys.add('KeyW');pace=1;vz=-15;tick(13)
+ setup(35,0,20);setTouchSprint(true);keys.add('KeyW');pace=1;vz=-15;tick(13)
  assert(ground===lip&&vz< -14.8&&!climb,'automatic step')
  platforms.pop()
  // Running downhill at the lip of High Peak should also prime an edge jump.
@@ -147,20 +150,17 @@ function run(){
  assert(!flow.hidden&&flow.textContent.includes('×1'),'first combo')
  for(let n=0;n<150&&!ground;n++)tick()
  buffer=.14;tick();assert(chain===2&&flow.style.color!==tint,'combo colour')
- // A pivot needs a new direction, two distinct taps and a live surface.
- setup(0,0,21);vz=-9
- tapDirection('KeyW',100);tapDirection('KeyW',270)
- assert(!pivot,'straight double-tap')
- tapDirection('KeyS',300);tapDirection('KeyS',480)
- assert(pivot,'pivot armed')
- tick(10);assert(Math.hypot(vx,vz)<9,'pivot braking')
- tick(10);assert(vz>9,'pivot exit')
- setup(0,3,21,null);vz=-9;tapDirection('KeyS',500);tapDirection('KeyS',630)
- assert(!pivot,'air pivot')
+ setup(35,0,22);vz=-9
+ for(const code of ['KeyS','KeyD','KeyA']){
+ signal(code);signal(code,true);signal(code);signal(code,true)
+ assert(!pivot&&!sprintKey,'no manual pivot '+code)
+ }
+ $('sprint').click();assert(touchSprint,'mobile toggle')
+ $('sprint').click();assert(!touchSprint,'stop sprint')
  const charge=bolts.find(b=>b.o.position.x===19)
  setup(19,15.5,-7,platforms.find(p=>p.x===19&&p.z===-6));tick()
  assert(power>8&&charge.cooldown>20,'charge')
- keys.add('KeyW');keys.add('ShiftLeft');tick()
+ keys.add('KeyW');setTouchSprint(true);tick()
  assert(Math.abs(vz+17)<.01,'instant boost')
  for(let n=0;n<600;n++)pickups(1/120);tick();assert(Math.abs(vz+17)<.1,'hold boost')
  for(let n=0;n<490;n++)pickups(1/120);tick();assert(!power&&Math.abs(vz+15)<.1,'charge expiry')
@@ -172,16 +172,16 @@ function run(){
  tick(124);assert(crash&&wipe>0,'impact wipe')
  tick(66);assert(!crash&&wipe&&pos.distanceTo(origin)<.01,'safe return')
  tick(70);assert(!wipe,'wipe clears')
- setup(0,10,27,null);deployGear();assert(!flight,'at minimum')
- setup(0,10.1,27,null);deployGear();assert(flight==='opening','over minimum')
+ setup(0,10,27,null);toggleSuit();assert(!flight,'at minimum')
+ setup(0,10.1,27,null);vy=-15;toggleSuit();assert(flight==='opening','over minimum')
  tick(130);hud();assert(crash&&$('boost').classList.contains('injured'),'failed suit')
  tick(180);hud();assert(!crash&&!$('boost').classList.contains('injured'),'clear red')
- setup(0,64,27,null);deployGear()
- tick(179);assert(flight==='opening','1.5 second delay')
+ setup(0,64,27,null);toggleSuit()
+ tick(83);assert(flight==='opening','0.7 second delay')
  tick();assert(flight==='glide','wingsuit')
  for(let i=0;i<900&&!crash;i++)tick()
  assert(crash,'unsafe landing');tick(125);assert(crash&&wipe,'wingsuit wipe')
- setup(0,33,27,null);deployGear();tick(181);deployGear()
+ setup(0,20,27,null);toggleSuit();tick(143);toggleGlider()
  for(let i=0;i<230&&!crash;i++)tick()
  assert(crash,'late chute');tick(125);assert(crash&&wipe,'chute wipe')
  setup(22.65,2,-10,null);keys.add('KeyD');vx=12;tick(15)
@@ -190,7 +190,7 @@ function run(){
  for(const h of [15.9,16.1]){
  setup(0,h,27,null);apex=120;flight='land';vy=-3
  hud();assert($('zone').textContent.includes(h<16?'SAFE':'RISK'),'drop gauge')
- deployGear();assert(!flight&&cutAway&&apex===h+14,'cut away')
+ toggleGlider();assert(!flight&&cutAway&&apex===h+14,'cut away')
  for(let i=0;i<240&&!ground&&!crash;i++)tick()
  assert(h<16?!!ground:!!crash,'cutaway landing '+h)
  }
@@ -288,7 +288,7 @@ function run(){
  }
  results.push(['keep',pos.y])
  // Use real movement from the forest trailhead up to the last overlook.
- setup(-148,38,-98);keys.add('ShiftLeft')
+ setup(-148,38,-98);setTouchSprint(true)
  let s=0
  for(let n=0;n<22000&&summitStage<5;n++){
  const point=highland.getPointAt(Math.min(1,(s+2)/pathLength))
@@ -306,10 +306,10 @@ function run(){
  ground=fieldFloor
  yaw=-2.32;keys.add('KeyW');tick(22);buffer=.18
  for(let n=0;n<140&&pos.y-below()<12;n++)tick()
- deployGear();assert(flight==='opening','summit launch')
+ toggleSuit();assert(flight==='opening','summit launch')
  tick(181);assert(flight==='glide','flight')
  keys.clear();tick(320)
- deployGear();tick(239);assert(flight==='chute','two second deployment')
+ toggleGlider();tick(239);assert(flight==='chute','two second deployment')
  tick(2);assert(flight==='land','open chute')
  for(let n=0;n<8000&&flight;n++)tick()
  assert(!crash&&(ground||swimming)&&!canopy.visible&&!suit.visible,'safe landing')
@@ -319,7 +319,7 @@ function run(){
  pos.set(280,0,280);tick(35)
  assert(wipe&&pos.x===280,'bounds wipe')
  tick(25);assert(wipe&&pos.x===0&&ground===start,'bounds reset')
- tick(70);assert(!wipe,'bounds reveal');keys.add('ShiftLeft')
+ tick(70);assert(!wipe,'bounds reveal');setTouchSprint(true)
 
  for(const target of route){
  let jumped=false
@@ -343,19 +343,19 @@ function run(){
  assert(wipe&&ground===checkpoint,'bounds checkpoint')
  }
  for(const l of [4,5]){
- build(l);resume();keys.add("ShiftLeft")
+ build(l);resume();setTouchSprint(true)
  for(const target of route){
  let jumped=false
- for(let n=0;n<3000;n++){
+ for(let n=0;n<4800;n++){
  const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
  const drop=pos.y-target.y
  yaw=Math.atan2(-dx,-dz);stickX=0;stickZ=-1
  if(target.aerial){
  const prev=route[target.order-2]
  if(!jumped&&Math.max(Math.abs(pos.x-prev.x),Math.abs(pos.z-prev.z))>4){buffer=.16;jumped=true}
- if(!ground&&!flight&&pos.y-below()>10)deployGear()
+ if(!ground&&!flight&&pos.y-below()>10)toggleSuit()
  if(flight)stickZ=0
- if(flight==='glide'&&d<drop*2.15+14)deployGear()
+ if(flight==='glide'&&d<drop*2.15+14)toggleGlider()
  if(flight==='land')stickZ=T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
  }else if(!jumped&&d<9.8){buffer=.14;jumped=true}
  tick()

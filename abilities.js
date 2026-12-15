@@ -15,7 +15,7 @@ export class Abilities{
  }
  reset(){
  this.points=0
- this.armed=null
+ this.stack=[]
  this.charge=null
  for(const item of this.items){
  item.root.removeFromParent()
@@ -27,10 +27,15 @@ export class Abilities{
  link(n){
  if(n>=3)this.points=Math.min(12,this.points+(n===3?3:1))
  }
+ get armed(){return this.stack.at(-1)??null}
+ store(kind){
+ if(this.stack.length===3)this.stack.shift()
+ this.stack.push(kind)
+ }
  choose(kind){
- if(this.points!==12||this.armed)return
+ if(this.points!==12||this.charge!==null)return
  this.points=0
- this.armed=kind
+ this.store(kind)
  }
  get fraction(){
  // Give quick key taps the exact minimum distance.
@@ -60,21 +65,25 @@ export class Abilities{
  this.items.push({kind,x,y:y+1.55,z,root,shell,ink,pad:levelPad,cooldown:0})
  }
  tick(dt,pos,ground,allowed){
- this.currentPad=ground||this.currentPad
  if(this.charge!==null)this.charge=Math.min(3,this.charge+dt)
  for(const item of this.items){
  item.cooldown=Math.max(0,item.cooldown-dt)
- if(!allowed||this.armed||item.cooldown>0)continue
- if(item.pad?ground!==item.pad:Math.abs(pos.y+1.55-item.y)>1.7||Math.hypot(pos.x-item.x,pos.z-item.z)>1.55)continue
- this.armed=item.kind
+ // Entering a pad grants one power. Waiting on it cannot fill the stack.
+ if(item.pad&&ground!==item.pad){item.claimed=false;continue}
+ if(!allowed||this.charge!==null||item.cooldown>0)continue
+ if(item.pad){
+ if(item.claimed)continue
+ item.claimed=true
+ }else if(Math.abs(pos.y+1.55-item.y)>1.7||Math.hypot(pos.x-item.x,pos.z-item.z)>1.55)continue
+ this.store(item.kind)
  item.cooldown=item.pad?2:90
  }
  }
- draw(yaw,hover=false,chain=0){
+ draw(yaw,airborne=false,chain=0){
  const time=performance.now()*.003
  for(const p of this.items){
  const inactive=p.cooldown>0
- p.root.visible=!p.pad||!(inactive||this.armed===p.kind&&p.pad===this.currentPad)
+ p.root.visible=!p.pad||!(inactive||p.claimed)
  p.root.position.set(p.x,p.y+(inactive?0:.18*Math.sin(time+p.x)),p.z)
  p.root.rotation.y=yaw
  p.shell.color.set(inactive?'#646e79':types[p.kind].color)
@@ -82,7 +91,7 @@ export class Abilities{
  }
  const full=this.points===12,kind=this.armed
  meter.classList.toggle('full',full)
- $('pick').hidden=!full||!!kind
+ $('pick').hidden=!full||this.charge!==null
  $('ready').hidden=!kind
  $('aura').hidden=!kind
  $('amount').textContent=this.points+'/12'
@@ -95,7 +104,20 @@ export class Abilities{
  const info=types[kind]
  meter.style.setProperty('--ability',info.color)
  $('aura').style.color=info.color
- $('readyText').textContent=(hover?'Hover':info.name)+' · '+(this.charge===null?'Hold 1 · 3 s max':this.distance.toFixed(1)+' m  ·  Release')
+ // Show the next move at the leading edge, with older charges behind it.
+ const icons=$('stack').children
+ for(let i=0;i<icons.length;i++){
+ const stored=this.stack.at(-1-i),slot=icons[i]
+ slot.hidden=!stored
+ if(!stored)continue
+ slot.textContent=stored==='jump'?'↑':'»'
+ slot.style.color=types[stored].color
+ slot.title=types[stored].name
+ }
+ const touch=matchMedia('(pointer:coarse),(max-width:650px)').matches
+ const input=touch?'jump':'Space'
+ const prompt=airborne?'Hold '+input:'Jump twice'
+ $('readyText').textContent=this.charge===null?info.name+' · '+prompt:this.distance.toFixed(1)+' m · Release'
  $('charge').style.transform='scaleX('+this.fraction+')'
  }
  }

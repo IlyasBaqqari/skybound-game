@@ -1,5 +1,5 @@
 import {makePortal,portals,threshold} from './portal.js'
-import {riftSites,sunFlight,basin,sandColor,paths,paintPaths,buildRift,coinShape,byPath,riftPlant} from './rift.js'
+import {riftSites,riftFlights,basin,sandColor,paths,paintPaths,buildRift,coinShape,byPath,riftPlant} from './rift.js'
 import {flightGear} from './flight-gear.js'
 import {makeRunner,showDesign} from './outfits.js'
 import {wardrobe} from './wardrobe.js'
@@ -291,16 +291,42 @@ const waterMaterial=new T.ShaderMaterial({
  fragmentShader:`varying float v; varying vec2 p;uniform float time;
  void main(){
  float ripple=sin(p.y*4.+time*2.+sin(p.x*.87+time))+sin(p.x*1.9-time+p.y*3.);
- vec3 color=mix(vec3(.1,.83,.72),vec3(.009,.29,.51),smoothstep(0.,8.,v));
+ // v measures depth to the bed in metres, including interpolated shores.
+ float depth=smoothstep(.15,5.6,v);
+ vec3 color=mix(vec3(.1,.83,.72),vec3(.006,.22,.37),depth);
+ color=mix(color,vec3(.002,.088,.22),smoothstep(5.6,13.,v));
  color+=.23*smoothstep(1.77,2.,ripple)+.32*(1.-smoothstep(.05,.45,v+.13*ripple));
- gl_FragColor=vec4(color,.53+.28*smoothstep(0.,6.,v));
+ gl_FragColor=vec4(color,mix(.39,.52,depth));
  #include <colorspace_fragment>
  }`
 })
 const waterMesh=new T.Mesh(new T.BufferGeometry(),waterMaterial)
-scene.add(waterMesh)
+// The surface stays translucent over a swimmer or a jetty. Tint objects
+// below it in two passes, fading the bed out completely by 5.6 m.
+// All three draws share the clipped shoreline and test against scene depth.
+const waterLayers=[1.45,3.65].map((level,i)=>{
+ const material=new T.ShaderMaterial({
+ transparent:true,depthWrite:false,
+ uniforms:{level:{value:level}},
+ vertexShader:waterMaterial.vertexShader,
+ fragmentShader:`varying float v;uniform float level;
+ void main(){
+ float depth=smoothstep(level,5.6,v);
+ vec3 color=mix(vec3(.022,.49,.47),vec3(.006,.22,.37),smoothstep(1.45,5.6,v));
+ color=mix(color,vec3(.002,.088,.22),smoothstep(5.6,13.,v));
+ gl_FragColor=vec4(color,depth*(level<2.?.65:1.));
+ #include <colorspace_fragment>
+ }`
+ })
+ const layer=new T.Mesh(waterMesh.geometry,material)
+ layer.position.y=-level
+ layer.renderOrder=-2-i
+ return layer
+})
+waterMesh.renderOrder=-1
+scene.add(waterMesh,...waterLayers)
 function fillWater(geo){
- waterMesh.visible=!mode
+ for(const layer of [waterMesh,...waterLayers])layer.visible=!mode
  if(mode)return
  // Flood only connected triangles from known water sources, never isolated
  // low meadows. Edges use the exact intersections with the terrain mesh.
@@ -336,6 +362,7 @@ function fillWater(geo){
  }
  waterMesh.geometry.dispose()
  waterMesh.geometry=new T.BufferGeometry()
+ for(const layer of waterLayers)layer.geometry=waterMesh.geometry
  waterMesh.geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
  waterMesh.geometry.setAttribute('depth',new T.Float32BufferAttribute(depth,1))
 }
@@ -347,7 +374,7 @@ function wet(x,z){
  return !!(flooded[k+1]||flooded[k+stride]||flooded[u-i+v-j<=1?k:k+1+stride])
 }
 function splash(drop){
- hover=null;airJumpUsed=false;dash=null;boostJump=autoChute=false;abilities.charge=null
+ hover=queuedPower=null;dash=null;boostJump=autoChute=false;abilities.charge=null
  clearFlight();swimming=true;cutAway=false;ground=climb=pivot=null
  buffer=grace=edgeTime=wallTime=runTime=0
  pace=chain=0;hideFlow();vy=-Math.min(17,Math.sqrt(Math.max(0,drop))*1.9)
@@ -803,7 +830,7 @@ function castle(){
 }
 // Optional local runs. Start at either mint gate. Each direction has its own record.
 // Leaving the area clears the attempt without interrupting exploration.
-const descent=sunFlight(scene)
+const descent=riftFlights(scene)
 const runs=[]
 // Keep the exact record keys even when a level unloads the playground.
 const practiceRecords=new Set()
@@ -867,9 +894,15 @@ function practiceLanding(p){
  }
 }
 function practiceHUD(){
+ const touch=matchMedia('(pointer:coarse),(max-width:650px)').matches
  const el=$('practice')
  if(rift&&(descent.label||ground?.sailRun)){
- el.hidden=false;el.textContent=descent.label||'Sunwake · Run off the end, then press Q'
+ el.hidden=false;el.textContent=descent.label||ground.sailRun+' · Run off the end, then '+(touch?'tap Wingsuit':'press E')
+ return
+ }
+ if(rift&&ground?.gallery!==undefined&&(ground.launch||ground.gallery===14)){
+ el.hidden=false
+ el.textContent=ground.launch?'Starwatch · Jump, then hold '+(touch?'Jump':'Space')+' for 3s':'Starlight · Follow the west runway'
  return
  }
  el.hidden=!attempt
@@ -1017,7 +1050,7 @@ function excursions(){
  practice('Sunken Court','Run along both mint walls',[walls[4],walls[5],walls[1],walls[2]])
  area=areas[9]
  const docks=[]
- // Switching back between two loading docks rewards sharp pivots.
+ // Switch back between the two loading docks.
  for(let j=0;j<3;j++){
  const x=-104+j*10
  for(let i=-2;i<=2;i++){
@@ -1028,7 +1061,7 @@ function excursions(){
  const lane=platforms.slice(-5)
  docks.push(...(j===1?lane.reverse():lane))
  }
- practice('Switchyard','Double-tap a new direction to pivot',docks)
+ practice('Switchyard','Double-tap W to sprint between docks',docks)
  flag(-84,11.92,66)
  // Cut directly across the lake via a broken line of grassy islets.
  area=areas[10]
@@ -1522,7 +1555,7 @@ function airRelay(level){
  if(flightEnd){
  prev.takeoff=true;p.aerial=true
  if(level===13){
- p.slalom={x:prev.x+forwardX*80,z:prev.z+forwardZ*80,y:prev.y-41,radius:17}
+ p.slalom={x:prev.x+forwardX*80,z:prev.z+forwardZ*80,y:prev.y-29,radius:17}
  gateHoop(p.slalom,prev.heading,false)
  }
  for(const k of [-1,1])box(arrow,orange,k*4.8,0,0,.52,.05,10)
@@ -1558,8 +1591,8 @@ function cloudCircuit(){
  start.y=245;start.heading=0;start.takeoff=true
  platform(0,start.y,0,12,14,'alpine',false).takeoff=true
  for(const k of [-1,1])box(blocks,orange,k*5.4,start.y+.05,0,.55,.1,13)
- const path=[[0,200,-90],[34,173,-172],[117,145,-214],[209,117,-186],
- [250,92,-113],[233,67,-26],[169,42,30],[82,11,46]]
+ const path=[[0,211,-90],[34,182,-172],[117,153,-214],[209,124,-186],
+ [250,98,-113],[233,72,-26],[169,46,30],[82,11,46]]
  let last=start
  for(const [j,[x,y,z]] of path.entries()){
  const end=j===7,save=j%2===1&&!end
@@ -1587,7 +1620,7 @@ function cloudCircuit(){
 }
 function nearHoop(p){
  // The wingsuit remains deployed while the parachute opens.
- if(flight!=='glide'&&flight!=='chute'&&flight!=='land')return false
+ if(flight!=='glide'&&!(flight==='chute'&&suit.visible)&&flight!=='land')return false
  const dx=pos.x-p.x,dz=pos.z-p.z
  if(Math.abs(dx*p.nx+dz*p.nz)>1.5)return false
  const side=dx*p.nz-dz*p.nx,vertical=pos.y+1-p.y
@@ -1761,7 +1794,7 @@ function update(){
  document.querySelectorAll('b').forEach((b,i)=>b.classList.toggle('active',i<=passed))
 }
 // Flight and hard landings use clearance above the surface directly below.
-const HARD_FALL=16, MIN_FLIGHT=10, OPEN_SUIT=1.5, OPEN_CHUTE=2
+const HARD_FALL=16, MIN_FLIGHT=10, OPEN_SUIT=.7, OPEN_CHUTE=2
 let flight='',deploy=0,apex=0,safe=null,crash=null,power=0,approach=0
 const gear=flightGear(body,runner,paint)
 const {suit,canopy}=gear,bolts=[]
@@ -1778,65 +1811,76 @@ function below(){
 // Flow is banked separately from the current chain and from pickup cooldowns.
 const abilities=new Abilities(world)
 const chargeFX=chargeEffect(runner)
-let touchSprint=false
-// One fixed anchor per charge. A rising jump finishes its original arc
-// vertically, while the extra lift ramps up independently.
-const DASH_CLEARANCE=.6, JUMP_HEIGHT=2.1675
-let hover=null,airJumpUsed=false
-function holdDash(){
- const base=pos.y+(ground?DASH_CLEARANCE:0)
- hover={x:pos.x,z:pos.z,base,rise:Math.max(0,vy)}
- ground=null
- pos.y=base
- apex=Math.max(apex,pos.y)
+let touchSprint=false,sprintKey='',lastForward=null
+let hover=null,dash=null,queuedPower=null,boostJump=false,autoChute=false
+const JUMP_HEIGHT=2.1675
+// An air charge arrests a fall immediately. Upward velocity finishes its
+// arc so a double-tap off a ledge gives the same clearance as a later hold.
+function holdPower(){
+ hover={x:pos.x,z:pos.z,base:pos.y,rise:Math.max(0,vy),vx,vz}
  vx=vy=vz=wallTime=grace=buffer=edgeTime=kickLock=0
- pivot=tap=null;priority=''
+ pivot=null
+ autoChute=boostJump=false
  body.rotation.x=body.rotation.z=0
 }
 function hoverStep(dt){
  const h=hover
  h.rise=Math.max(0,h.rise-24*dt)
  h.base+=h.rise*dt
- const lift=JUMP_HEIGHT*T.MathUtils.smoothstep(abilities.charge/3,0,1)
+ const lift=abilities.armed==='dash'?JUMP_HEIGHT*T.MathUtils.smoothstep(abilities.charge,0,3):0
  pos.set(h.x,h.base+lift,h.z)
  apex=Math.max(apex,pos.y)
  runner.rotation.y=yaw
  camY=T.MathUtils.damp(camY,pos.y,9,dt)
+ for(const {arm,leg,k} of limbs){
+ arm.rotation.set(-.25,0,k*(.68+.38*abilities.fraction))
+ leg.rotation.x=k*.26
+ }
  collectRings()
 }
-let dash=null,boostJump=false,autoChute=false
 function choose(kind){
- if(!paused&&!wipe&&!crash)abilities.choose(kind)
+ if(!paused&&!wipe&&!crash&&!portal.busy&&!queuedPower)abilities.choose(kind)
 }
 function pressJump(){
- if(paused||wipe||crash||flight||dash||hover)return
- buffer=.19
+ if(paused||wipe||crash||flight||hover||portal.busy)return
+ if(abilities.armed&&!swimming&&!climb&&(dash||ground&&buffer>0)){
+ // Two taps can arrive between physics ticks on a slow frame.
+ queuedPower??={released:false}
+ return
+ }
+ if(!ground&&!swimming&&!climb&&abilities.armed&&grace<=0){
+ pressPower()
+ }else if(!dash)buffer=.19
 }
 function pressPower(){
- if(!abilities.armed||paused||wipe||crash||climb||swimming||flight||dash)return
- if(abilities.armed==='jump'&&airJumpUsed)return
- if(abilities.charge!==null)return
+ if(ground||!abilities.armed||paused||wipe||crash||climb||swimming||flight||dash||hover)return
  abilities.charge=0
- if(abilities.armed==='dash')holdDash()
+ holdPower()
 }
 function releasePower(){
+ if(queuedPower){queuedPower.released=true;return}
+ if(!hover||abilities.charge===null)return
  if(portal.cinematic){deferredRelease=true;return}
- if(abilities.charge===null||paused||wipe)return
+ if(paused||wipe)return
  const kind=abilities.armed,amount=abilities.distance,fraction=abilities.fraction
- abilities.charge=null
- if(!kind||paused||wipe||crash||swimming||flight||climb||dash)return
- if(kind==='jump'&&airJumpUsed)return
+ const h=hover
  hover=null
+ abilities.charge=null
  chargeFX.fire(kind,fraction)
- abilities.armed=null;buffer=grace=edgeTime=wallTime=0;pivot=null
+ abilities.stack.pop()
+ buffer=grace=edgeTime=wallTime=0
+ // Each fired move owns a new fall, even during a long drop.
+ apex=pos.y
  if(kind==='jump'){
- // Compensate for the half step in semi-implicit gravity (120 Hz).
+ // Taps carry approach momentum. After a long hover take a fresh line.
+ const carry=1-T.MathUtils.smoothstep(fraction,0,.65)
+ vx=h.vx*carry;vz=h.vz*carry
  vy=Math.sqrt(48*amount)+.1
- airJumpUsed=true;apex=pos.y;boostJump=true;autoChute=false;ground=null
+ boostJump=true
  }else{
  dash=plotDash(amount,yaw)
  runner.rotation.y=yaw
- vy=0;ground=null
+ vy=0
  }
  collectRings()
 }
@@ -1867,7 +1911,16 @@ function dashStep(){
  body.rotation.x=-.65
  for(const {arm,k} of limbs){arm.rotation.z=k*.45;arm.rotation.x=-1}
  collectRings()
- if(dash.index===dash.count)dash=null
+ if(dash.index===dash.count){
+ dash=null
+ startQueuedPower()
+ }
+}
+function startQueuedPower(){
+ if(!queuedPower)return
+ const {released}=queuedPower
+ queuedPower=null;pressPower()
+ if(released)releasePower()
 }
 function openQuickChute(){
  boostJump=autoChute=false
@@ -1877,42 +1930,57 @@ function openQuickChute(){
 $('jumpChoice').onclick=()=>choose('jump')
 $('dashChoice').onclick=()=>choose('dash')
 
-function deployGear(){
- if(dash||hover)return
- if(boostJump&&!ground&&!crash&&!paused&&!wipe){
- if(vy>0)autoChute=true
+function canFly(){
+ return !ground&&!swimming&&!climb&&!hover&&!dash&&!crash&&!paused&&!portal.busy&&!wipe
+}
+function releaseGear(){
+ // Only a fully opened glider brakes a lethal fall.
+ if(flight==='land')apex=pos.y
+ clearFlight();cutAway=true;grace=wallTime=buffer=0
+}
+function toggleSuit(){
+ if(!canFly())return
+ if(flight==='glide'||flight==='opening'){
+ releaseGear();feedback('Suit closed');return
+ }
+ if(pos.y-below()<=MIN_FLIGHT){feedback('Need over 10 m');return}
+ if(flight)releaseGear()
+ boostJump=autoChute=cutAway=false
+ flight='opening';deploy=0;suit.visible=true
+ canopy.visible=false
+ if(Math.hypot(vx,vz)>2)yaw=Math.atan2(-vx,-vz)
+}
+function toggleGlider(){
+ if(!canFly())return
+ if(flight==='land'||flight==='chute'){
+ releaseGear();feedback('Glider closed');return
+ }
+ if(boostJump){
+ if(vy>0)autoChute=!autoChute
  else openQuickChute()
  return
  }
- if(ground||crash||climb||paused||swimming||wipe)return
- if(flight==='land'){
- clearFlight();apex=pos.y;cutAway=true;grace=wallTime=buffer=0
- feedback('Chute released')
- return
- }
- if(!flight){
- if(pos.y-below()<=MIN_FLIGHT){feedback('Need over 10 m');return}
- cutAway=false;flight='opening';deploy=0;suit.visible=true
- if(Math.hypot(vx,vz)>2)yaw=Math.atan2(-vx,-vz)
- }else if(flight==='glide'){
- flight='chute';deploy=0;canopy.visible=true
- }
+ // Q can open the canopy from free fall as well as from the suit.
+ cutAway=false;flight='chute';deploy=0;canopy.visible=true
 }
-$('fly').onpointerdown=deployGear
+$('fly').onpointerdown=toggleSuit
+$('glider').onpointerdown=toggleGlider
 function fly(dt,x,z){
  deploy+=dt
  if(flight==='opening'&&deploy>=OPEN_SUIT-1e-8)flight='glide'
- if(flight==='chute'&&deploy>=OPEN_CHUTE-1e-8)flight='land'
+ if(flight==='chute'&&deploy>=OPEN_CHUTE-1e-8){flight='land';suit.visible=false}
  const open=flight==='opening'?deploy/OPEN_SUIT:1
  const brake=flight==='chute'?deploy/OPEN_CHUTE:flight==='land'?1:0
  const roll=T.MathUtils.clamp(x,-1,1)
  yaw-=roll*dt*(1.65-brake*.45)
- const speed=(25-5*z)*(1-brake)+(7-5*z)*brake
+ const fromSuit=suit.visible
+ const speed=fromSuit?(25-5*z)*(1-brake)+(7-5*z)*brake:7-5*z
  vx=T.MathUtils.damp(vx,-Math.sin(yaw)*speed,5,dt)
  vz=T.MathUtils.damp(vz,-Math.cos(yaw)*speed,5,dt)
  // Reduce sink on low approaches so a late opening or a wide turn
  // doesn't compound into a missed final landing. Never gain altitude.
  let sink=(-7+2*z)*(1-brake)-3*brake
+ if(!fromSuit&&flight==='chute')sink=Math.min(-7,vy-18*dt)*(1-brake)-3*brake
  const airTarget=mode===11&&gateAt()
  if(airTarget&&flight!=='opening'){
  const distance=Math.hypot(airTarget.x-pos.x,airTarget.z-pos.z)
@@ -1926,8 +1994,8 @@ function fly(dt,x,z){
  fieldFloor.y=height(pos.x,pos.z)
  let surface=fieldFloor
  for(const p of platforms)if(inside(p)&&from>=p.y&&p.y>surface.y)surface=p
- runner.rotation.y=yaw;body.rotation.x=-1.33*open*(1-brake)
- body.position.y=1.05*open*(1-brake);body.rotation.z=-roll*.35
+ runner.rotation.y=yaw;body.rotation.x=fromSuit?-1.33*open*(1-brake):0
+ body.position.y=fromSuit?1.05*open*(1-brake):0;body.rotation.z=-roll*.35
  for(const {leg,arm,k} of limbs){arm.rotation.set(0,0,k*(1.62+brake*.92));leg.rotation.set(.2,0,k*.18)}
  suit.scale.setScalar(Math.max(.001,open*(1-brake)))
  canopy.scale.set(Math.max(.01,brake),Math.sqrt(brake),Math.max(.01,brake))
@@ -1944,7 +2012,7 @@ function fly(dt,x,z){
 }
 // Verlet particles for pelvis, head, hands and feet, constrained to the torso.
 function wreck(){
- chain=0;hover=null
+ chain=0;hover=queuedPower=null
  dash=null;boostJump=autoChute=false
  hideFlow()
  const speed=Math.hypot(vx,vz)
@@ -2019,11 +2087,11 @@ function requestRespawn(){
  if(!wipe&&!crash&&!won)wipe=1/120
 }
 function spawn(afterCrash=false){
- chargeFX.reset();hover=null;airJumpUsed=false
+ chargeFX.reset();hover=queuedPower=null;deferredRelease=false
  dash=null;boostJump=autoChute=false;abilities.charge=null
- if(mode>=6){abilities.armed=null;for(const p of abilities.items)p.cooldown=0}
+ if(mode>=6){abilities.stack.length=0;for(const p of abilities.items){p.cooldown=0;p.claimed=false}}
  wipe=0;returning=false
- tap=pivot=null;priority='';pivotCooldown=0
+ pivot=null;lastForward=null;sprintKey=''
  attempt=practiceGate=null;swimming=cutAway=false;clearFlight();crash=null;power=approach=0
 
  pace=0;hideFlow();climb=wall=null;runTime=edgeTime=kickLock=actionTime=0
@@ -2044,9 +2112,15 @@ function spawn(afterCrash=false){
  }
 }
 function resetInput(){
- touchSprint=false
- if(!hover)abilities.charge=null
- tap=pivot=null;priority='';pivotCooldown=0
+ setTouchSprint(false)
+ queuedPower=null
+ if(hover){
+ // Cancelling a charge must not keep the extra height of a dash.
+ pos.y=hover.base
+ vx=hover.vx;vz=hover.vz;vy=hover.rise;hover=null
+ }
+ abilities.charge=null
+ pivot=null;lastForward=null;sprintKey=''
  keys.clear();stickX=stickZ=buffer=0;drag=stickId=null;$('stick').firstChild.style.transform=''
 }
 function resume(){paused=false;$('overlay').hidden=true;resetInput()}
@@ -2058,7 +2132,14 @@ function menu(type){
  $('overlay').hidden=false;$('choices').replaceChildren()
  $('overlay').querySelector('strong').textContent=mode?names[mode-1].toUpperCase():'SKYBOUND'
  $('overlay').querySelector('h1').textContent=choose?'Select level':won?'Level complete':'Paused'
- $('overlay').querySelector('p').textContent=choose?'Reach the finish as fast as you can.':won?format(elapsed)+'  •  '+score+' / '+rings.length+' rings\nBest time '+format(best(mode)||elapsed):mode===11?'Jump off the orange edge and press Q. Steer through the hoops in order. Mint hoops save your flight. Press Q again after the last hoop to land under canopy.':mode>=9?'Hold 1 on purple to rise, aim with the camera, then release to dash. On blue, charge 1, jump with Space and release 1 in midair. The mint walls and airborne hoops are optional.':mode>=6?'Blue strips arm Super Jump. Purple strips arm Super Dash. Face the gate and hold 1 for up to three seconds. Release to launch. Q queues a parachute at the top of a Super Jump.':mode?'Reach the amber gates and turquoise checkpoints in order. Any route to the platform counts.':rift?'Follow the white coins up the Sunspire. Pass through five crystal gates to save the climb. Blue circles grant Super Jump, purple circles grant Super Dash. Hold 1 to charge, release to launch. Q opens the wingsuit or queues your chute on a Super Jump.\nReturn to the portal at Amber Gate in the southwest to travel home.':'Double-tap a new direction to pivot. Hold Shift to build speed. Hold 1 to charge either power. Use Space before charging a dash to hover at the apex. Lightning gives you 17 m/s for nine seconds.\nAt 200 rings, stand still on the portal west of Basecamp to travel. Q opens the wingsuit above 10 m. Press Q again for the chute, then Q to release below 16 m. Water breaks falls. Space jumps from the surface. Mint gates start local runs.'
+ const powers='Jump with Space, then tap Space again in the air or hold it for up to three seconds. Release to fire your newest power.'
+ const flightHelp='E toggles the wingsuit above 10 m. Q toggles the glider. Allow two seconds for it to open.'
+ const advice=mode===11?'Jump from the orange edge and press E. Steer through each hoop. Mint hoops save your flight. Press Q after the last hoop to land.':
+ mode>=6?'Blue strips grant Super Jump. Purple strips grant Super Dash. '+powers+' Q queues a glider at the top of a Super Jump.':
+ mode?'Reach the amber gates and mint checkpoints in order. '+flightHelp:
+ 'Double-tap W and keep holding to sprint. At full Flow, 1 stores a jump and 2 stores a dash. Carry up to three. '+powers+'\n'+flightHelp+'\n'+
+ (rift?'Follow white coins up the Sunspire. Travel home from Amber Gate in the southwest.':'At 200 rings, stand still on the portal west of Basecamp to travel.')
+ $('overlay').querySelector('p').textContent=choose?'Reach the finish as fast as you can.':won?format(elapsed)+'  •  '+score+' / '+rings.length+' rings\nBest time '+format(best(mode)||elapsed):advice
  if(choose)names.forEach((name,i)=>{
  const btn=document.createElement('button')
  btn.innerHTML='<span>'+String(i+1).padStart(2,'0')+' &nbsp; '+name+'</span><small>'+(best(i+1)?format(best(i+1)):['Easy','Medium','Hard','Flight','Flight +','Jump','Dash','Both','Hover','Air jump','Wingsuit','Hard','Hard +'][i])+'</small>'
@@ -2103,28 +2184,25 @@ $('levels').onclick=()=>{if(!wipe&&!portal.busy)menu('levels')}
 $('free').onclick=()=>{if(!wipe&&!portal.busy)mode?changeMode(0):resume()}
 $('pause').onclick=()=>{if(!wipe&&!portal.busy)menu()}
 window.onblur=()=>{if(!paused&&started&&!wipe&&!portal.busy)menu();resetInput()}
-const directions={KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0]}
-let tap=null,pivot=null,priority='',pivotCooldown=0
-function tapDirection(code,now){
- const pair=directions[code]
- if(!pair||!ground||climb||crash||flight||pivot||pivotCooldown>0)return
- const [x,z]=pair,dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=z*Math.cos(yaw)-x*Math.sin(yaw)
- const v=Math.hypot(vx,vz)
- if(tap&&tap.code===code&&now-tap.time<=270){
- const first=tap;tap=null
- if(!first.eligible||first.surface!==ground)return
- const from=Math.atan2(first.vx,first.vz),to=Math.atan2(dx,dz)
- pivot={from,angle:Math.atan2(Math.sin(to-from),Math.cos(to-from)),speed:first.v,t:0}
- priority=code;pivotCooldown=.48;feedback('Pivot',.4)
- return
- }
- tap={code,time:now,surface:ground,eligible:v>=4&&(vx*dx+vz*dz)<v*.8&&!keys.has(code),v,vx,vz}
+let pivot=null
+function setTouchSprint(active){
+ touchSprint=active
+ $('sprint').setAttribute('aria-pressed',String(active))
 }
+$('sprint').onclick=()=>setTouchSprint(!touchSprint)
+function forwardPress(code,time){
+ if(code!=='KeyW'&&code!=='ArrowUp')return
+ if(keys.has(code))return
+ if(lastForward?.code===code&&time-lastForward.time<=270){
+ sprintKey=code;lastForward=null
+ }else lastForward={code,time}
+}
+// A turn at the playable boundary also turns the input frame inland.
 function turn(dt){
  const p=pivot
  p.t=Math.min(1,p.t+dt/.165)
  const f=T.MathUtils.smoothstep(p.t,0,1)
- if(p.edge)yaw=p.yawStart+f*p.angle
+ yaw=p.yawStart+f*p.angle
  const angle=p.from+f*p.angle
  const v=Math.min(19,p.speed*(1-.26*Math.sin(f*Math.PI))+1.3*f)
  vx=Math.sin(angle)*v;vz=Math.cos(angle)*v;runner.rotation.y=angle+Math.PI
@@ -2143,16 +2221,21 @@ window.onkeydown=e=>{
  if(paused)return
  if(e.code==='Space')e.preventDefault()
  if(e.repeat)return
- tapDirection(e.code,e.timeStamp)
+ forwardPress(e.code,e.timeStamp)
  keys.add(e.code)
- if(e.code==='KeyQ')deployGear()
+ if(e.code==='KeyE')toggleSuit()
+ if(e.code==='KeyQ')toggleGlider()
  if(e.code==='KeyM')$('map').click()
  if(e.code==='Space')pressJump()
- if(e.code==='Digit1'||e.code==='Numpad1')abilities.armed?pressPower():choose('jump')
+ if(e.code==='Digit1'||e.code==='Numpad1')choose('jump')
  if(e.code==='Digit2'||e.code==='Numpad2')choose('dash')
  if(e.code==='KeyR')requestRespawn()
 }
-window.onkeyup=e=>{if(e.code==='Digit1'||e.code==='Numpad1')releasePower();keys.delete(e.code);if(e.code===priority)priority=''}
+window.onkeyup=e=>{
+ if(e.code==='Space')releasePower()
+ if(e.code===sprintKey)sprintKey=''
+ keys.delete(e.code)
+}
 const canvas=renderer.domElement
 canvas.onpointerdown=e=>{if(wipe||portal.busy)return;drag=e.pointerId;canvas.setPointerCapture(drag)}
 canvas.onpointermove=e=>{
@@ -2165,15 +2248,13 @@ stick.onpointerdown=e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);sti
 stick.onpointermove=e=>{
  if(stickId!==e.pointerId)return
  const r=stick.getBoundingClientRect(),x=e.clientX-r.left-55,z=e.clientY-r.top-55,d=Math.max(38,Math.hypot(x,z))
- touchSprint=Math.hypot(x,z)>47
  stickX=x/d;stickZ=z/d
  stick.firstChild.style.transform='translate('+stickX*35+'px,'+stickZ*35+'px)'
 }
-stick.onlostpointercapture=()=>{touchSprint=false;stickX=stickZ=0;stickId=null;stick.firstChild.style.transform=''}
+stick.onlostpointercapture=()=>{stickX=stickZ=0;stickId=null;stick.firstChild.style.transform=''}
 $('jump').onpointerdown=e=>{$('jump').setPointerCapture(e.pointerId);pressJump()}
-$('dash').onpointerdown=e=>{$('dash').setPointerCapture(e.pointerId);pressPower()}
-$('dash').onpointerup=releasePower
-$('dash').onpointercancel=()=>{if(!hover){abilities.charge=null}}
+$('jump').onpointerup=releasePower
+$('jump').onpointercancel=releasePower
 let edgeTime=0,wall=null,runTime=0,kickLock=0,climb=null
 let action='',actionTime=0
 function feedback(text,duration=.55){action=text;actionTime=duration}
@@ -2235,7 +2316,7 @@ function edgeReady(speed){
 function finishLanding(floor){
  pos.y=floor.y
  if(boostJump)collectRings()
- hover=null;airJumpUsed=false
+ hover=null
  boostJump=autoChute=false
  if(!ground&&!mode&&floor.kind!=='tree'&&floor.kind!=='pad'&&floor.kind!=='field'&&crash===null){
  safe={x:floor.x,y:floor.y,z:floor.z,surface:floor}
@@ -2300,7 +2381,7 @@ function boundaries(dt){
  yaw+=Math.PI;vx=-vx;vz=-vz
  }else{
  pivot={from:Math.atan2(vx,vz),angle:Math.PI,speed,t:0,edge:true,yawStart:yaw}
- pivotCooldown=.48;tap=null;feedback('Turn back',.65)
+ feedback('Turn back',.65)
  }
  return false
 }
@@ -2323,16 +2404,16 @@ function step(dt){
  }
  movePlayer(dt)
  if(!wipe&&!crash&&!won){
- if(rift)descent.step(dt,pos,flight==='glide'||flight==='land'||flight==='chute',toast)
+ if(rift)descent.step(dt,pos,flight==='glide'||flight==='land'||flight==='chute'&&suit.visible,toast)
  if(mode)checkProgress()
  else checkPracticeGates()
  }
 }
 function movePlayer(dt){
  const down=(a,b)=>Number(keys.has(a)||keys.has(b))
- yaw+=(down('KeyZ')-down('KeyE'))*dt*2.5
- const x=priority?directions[priority][0]:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+stickX
- const z=priority?directions[priority][1]:down('KeyS','ArrowDown')-down('KeyW','ArrowUp')+stickZ
+ yaw+=(down('KeyZ')-down('KeyX'))*dt*2.5
+ const x=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+stickX
+ const z=down('KeyS','ArrowDown')-down('KeyW','ArrowUp')+stickZ
  const input=Math.hypot(x,z)
  const dx=input?(x*Math.cos(yaw)+z*Math.sin(yaw))/input:0
  const dz=input?(z*Math.cos(yaw)-x*Math.sin(yaw))/input:0
@@ -2353,7 +2434,7 @@ function movePlayer(dt){
  else attempt.time+=dt
  }
  pickups(dt)
- abilities.tick(dt,pos,ground,!swimming&&!flight&&!dash&&!boostJump)
+ abilities.tick(dt,pos,ground,!swimming&&!flight&&!hover&&!queuedPower)
  if(hover){hoverStep(dt);return}
  if(dash){dashStep();return}
  if(autoChute&&vy<=0)openQuickChute()
@@ -2370,9 +2451,9 @@ function movePlayer(dt){
  if(climb){mantle(dt);return}
  let speed=Math.hypot(vx,vz)
  const alignment=speed?(vx*dx+vz*dz)/speed:1
- // Hold the pace through jumps and deliberate pivots. Letting go, a
+ // Hold the pace through jumps. Letting go, a
  // reversal or getting blocked sheds the run-up for precision movement.
- const sprint=touchSprint||keys.has('ShiftLeft')||keys.has('ShiftRight')
+ const sprint=touchSprint||keys.has(sprintKey)
  if(!sprint)pace=0
  else if(power>0)pace=1
  else if(!pivot){
@@ -2385,8 +2466,6 @@ function movePlayer(dt){
  else if(speed<=1){vx=dx*target;vz=dz*target}
  speed=Math.hypot(vx,vz)
  }
- pivotCooldown-=dt
- if(!ground&&!pivot?.edge){tap=pivot=null}
  if(pivot)turn(dt)
  else if(kickLock<=0&&!ground){
  // Steering is a bounded acceleration perpendicular to travel. Opposing
@@ -2519,6 +2598,7 @@ function movePlayer(dt){
  finishLanding(floor)
  if(won)return
  }else ground=null
+ if(!ground&&vy>0&&queuedPower)startQueuedPower()
  const velocity=Math.hypot(vx,vz)
  if(velocity>.2){
  const angle=Math.atan2(-vx,-vz)-runner.rotation.y
@@ -2633,8 +2713,9 @@ function showFlow(n){
 }
 
 const dashTrail=group(scene)
+guide.renderOrder=dashTrail.renderOrder=3
 const dotShape=new T.SphereGeometry(.086,8,6)
-const dotInk=new T.MeshBasicMaterial({color:0xb659ff,transparent:true,opacity:.31,depthWrite:false})
+const dotInk=new T.MeshBasicMaterial({color:0xc38aff,transparent:true,opacity:.52,depthWrite:false})
 const dashDots=Array.from({length:14},()=>{
  const dot=new T.Mesh(dotShape,dotInk)
  dashTrail.add(dot)
@@ -2643,7 +2724,7 @@ const dashDots=Array.from({length:14},()=>{
 // The ghost sweeps out to tap range during the initial charge grace period.
 // Once released it stays in world space, even if the camera turns.
 function showDashAim(){
- dashTrail.visible=guide.visible=!!(hover||dash)&&!won
+ dashTrail.visible=guide.visible=!!(hover&&abilities.armed==='dash'||dash)&&!won
  if(!guide.visible)return
  const path=dash||plotDash(abilities.distance,yaw)
  const end=dashPath[path.count]
@@ -2670,10 +2751,13 @@ function showDashAim(){
 }
 
 function hud(){
- abilities.draw(yaw,hover,chain)
- $('dash').hidden=!abilities.armed||!!flight||swimming
- $('dash').textContent=abilities.armed==='jump'?'Boost':'Dash'
- $('dash').style.background=abilities.armed==='jump'?'#1667bd':'#7845c6'
+ document.body.classList.toggle('aiming',!!hover)
+ abilities.draw(yaw,!ground&&!flight&&!swimming,chain)
+ const active=!ground&&!!abilities.armed&&!flight&&!swimming
+ $('jump').classList.toggle('armed',active)
+ $('jump').style.setProperty('--power',active?types[abilities.armed].color:'')
+ $('jump').textContent=active&&abilities.armed==='dash'?'»':'↑'
+ $('jump').setAttribute('aria-label',active?types[abilities.armed].name:'Jump')
  practiceHUD()
  showDashAim()
  const marker=$('target')
@@ -2714,9 +2798,20 @@ function hud(){
  $('alt').textContent=(value<100?value.toFixed(1):Math.round(value))+' m'
  $('zone').textContent=swimming?'DEPTH':afloat?'WATER':flight?(safeDrop?'SAFE <16 m':'RISK ≥16 m'):'FLY >10 m'
  $('datum').textContent=swimming?'SURFACE':afloat?'SURFACE':ground&&ground!==fieldFloor?'TERRAIN':'GROUND'
- const label=hover?'':boostJump?(autoChute?'Chute at apex':'Q · Quick chute'):swimming?'':ground&&(ground.takeoff||!mode&&pos.y>=161||(mode===4||mode===5)&&ground.order%8===3)?'Jump · Q to fly':flight==='opening'?'Wingsuit · '+(OPEN_SUIT-deploy).toFixed(1)+' s':flight==='glide'?(pull?'Q · Open chute now':'Q · Parachute'):flight==='chute'?'Chute · '+Math.max(0,2-deploy).toFixed(1)+' s':flight==='land'?(safeDrop?'Q · Release safely':'Q · Release risky'):!ground&&!crash&&clearance>MIN_FLIGHT?'Q · Wingsuit':''
- $('air').hidden=!label;$('air').textContent=!label?'':label+(ground||swimming?'':'   '+Math.max(0,Math.round(clearance))+' m')
- $('fly').hidden=!label||swimming
+ const suitOn=flight==='opening'||flight==='glide',chuteOn=flight==='chute'||flight==='land'
+ const launch=ground&&(ground.takeoff||!mode&&pos.y>=161&&!ground.launch&&!ground.sailRun&&ground.gallery===undefined||(mode===4||mode===5)&&ground.order%8===3)
+ const label=hover||dash||swimming||crash?'':boostJump?(autoChute?'Q · Cancel apex glider':'Q · Quick glider'):
+ launch?'Jump · E to fly':flight==='opening'?'Wingsuit · '+(OPEN_SUIT-deploy).toFixed(1)+' s':
+ flight==='glide'?(pull?'Q · Open glider now':'E · Fold suit    Q · Glider'):
+ flight==='chute'?'Glider · '+Math.max(0,OPEN_CHUTE-deploy).toFixed(1)+' s':
+ flight==='land'?(safeDrop?'Q · Release safely':'Q · Release risky'):
+ !ground&&clearance>MIN_FLIGHT?'E · Wingsuit    Q · Glider':''
+ $('air').hidden=!label;$('air').textContent=!label?'':label+(ground?'':'   '+Math.max(0,Math.round(clearance))+' m')
+ const flying=canFly()
+ $('fly').hidden=!flying||!suitOn&&clearance<=MIN_FLIGHT
+ $('glider').hidden=!flying||!boostJump&&!flight&&clearance<=MIN_FLIGHT
+ $('fly').textContent=suitOn?'Fold suit':'Wingsuit'
+ $('glider').textContent=chuteOn?'Release':autoChute?'Cancel':'Glider'
  $('boost').classList.toggle('injured',!!crash)
  $('boost').style.opacity=crash?1:power<=0?0:power>2.5?1:.59+.41*Math.cos(power*11)
  for(const b of bolts){b.o.position.y=b.y+.17*Math.sin(performance.now()*.004);b.o.rotation.y=yaw+.4*Math.sin(performance.now()*.003)}
@@ -2794,13 +2889,20 @@ const wind=document.createElement('canvas')
 wind.id='wind'
 document.body.prepend(wind)
 const air=wind.getContext('2d')
-let airflow=0,drift=0
+let airflow=0,drift=0,zoomPose=0,dashShoulder=0
 function speedEffects(speed,dt){
  chargeFX.draw(dt,abilities)
  const base=camera.aspect<1?72:56
  const intensity=T.MathUtils.smoothstep(speed,8.6,17)
  const boost=3*T.MathUtils.smoothstep(speed,0,9)+15*intensity
- camera.fov=T.MathUtils.damp(camera.fov,base+boost-(hover?20:5)*abilities.fraction-portal.zoom,8,dt)
+ // Fast lens pull, then a gradual squeeze over the three-second charge.
+ const portrait=camera.aspect<1
+ const tight=(portrait?46:34)-(portrait?16:13)*abilities.fraction
+ zoomPose=T.MathUtils.damp(zoomPose,hover?1:0,hover?21:10,dt)
+ // A vertical charge stays on the centre line, even after chaining from a dash.
+ const shoulderTarget=hover&&abilities.armed==='dash'?1.94-.42*abilities.fraction:0
+ dashShoulder=hover&&!shoulderTarget?0:T.MathUtils.damp(dashShoulder,shoulderTarget,hover?21:10,dt)
+ camera.fov=T.MathUtils.damp(camera.fov,hover?tight:base+boost-portal.zoom,hover?21:10,dt)
  camera.updateProjectionMatrix()
  const w=innerWidth,h=innerHeight
  if(wind.width!==w||wind.height!==h){wind.width=w;wind.height=h}
@@ -2861,19 +2963,36 @@ function frame(now){
  $('speed').textContent=speed.toFixed(1)
  speedEffects(speed,paused||portal.cinematic?0:dt)
  const normalFov=camera.fov
- const distance=(flight?11:camera.aspect<1?7.8:6.4)*(1+1.12*portal.pull)
- const orbit=Math.max(-.19,pitch)
+ const distance=(flight?11:camera.aspect<1?7.8:6.4)*(1+1.12*portal.pull+.105*zoomPose)
+ // Offset the camera just enough to keep the ghost in sight at full zoom.
+ const angle=T.MathUtils.lerp(pitch,.074,zoomPose)+.014*dashShoulder
+ const orbit=Math.max(-.19,angle)
  const radius=distance*Math.cos(orbit)
  camera.position.set(pos.x+radius*Math.sin(yaw),camY+1.73-impact*.14+distance*Math.sin(orbit),pos.z+radius*Math.cos(yaw))
+ // Preserve a clear sightline past the raised arms and the flame at every
+ // distance. The narrower portrait camera turns farther back towards the runner.
+ const shoulder=dashShoulder
+ const aimTurn=shoulder*T.MathUtils.lerp(.073,.041,T.MathUtils.smoothstep(camera.aspect,.48,1.4))
+ camera.position.x+=shoulder*Math.cos(yaw)
+ camera.position.z-=shoulder*Math.sin(yaw)
+ camera.position.y-=zoomPose*.715
  const aim=new T.Vector3(pos.x,pos.y+1.4,pos.z)
  const full=camera.position.clone()
  for(let i=1;i<=22;i++){
  const sample=aim.clone().lerp(full,i/22)
  if(sample.y<height(sample.x,sample.z)+.25||platforms.some(p=>p.kind!=='tree'&&!(p.kind==='bridge'&&sample.y<p.y-1)&&sample.y<p.y+.16&&Math.abs(sample.x-p.x)<p.w/2+.2&&Math.abs(sample.z-p.z)<p.d/2+.2)){
- camera.position.copy(aim).lerp(full,Math.max(.07,(i-1)/22));break
+ const fraction=Math.max(.07,(i-1)/22)
+ camera.position.copy(aim).lerp(full,fraction)
+ // In a tight space, keep the runner from filling the entire view.
+ if(zoomPose>.01){
+ const widen=2*Math.atan(Math.tan(normalFov*Math.PI/360)/fraction)*180/Math.PI
+ camera.fov=T.MathUtils.lerp(normalFov,Math.min(85,widen),zoomPose)
+ camera.updateProjectionMatrix()
+ }
+ break
  }
  }
- camera.rotation.set(-pitch,yaw,0,'YXZ')
+ camera.rotation.set(-angle,yaw+aimTurn,0,'YXZ')
  runner.visible=camera.position.distanceTo(aim)>1.18
  portal.draw(paused?0:dt,runner,shadow,camera)
  if(portal.cutaway)portal.frameCamera(camera)
