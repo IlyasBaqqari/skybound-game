@@ -24,7 +24,7 @@ function traverseIsles(){
  function launch(a,b,speed,offset,boost=false){
  resetInput()
  checkpoint=a;spawn()
- abilities.stack.length=0;power=0
+ abilities.stack.length=0;flowFlash=0
  for(const item of abilities.items){item.cooldown=0;item.claimed=false}
  const d=Math.hypot(b.x-a.x,b.z-a.z)
  const x=(b.x-a.x)/d,z=(b.z-a.z)/d
@@ -36,16 +36,16 @@ function traverseIsles(){
  abilities.tick(.001,pos,a,true)
  const charging=abilities.armed
  if(!charging)return false
- pressJump()
+ pressPower()
  const hold=charging==='dash'?.15+2.85*(d-8)/22:3
- for(let i=0;i<90+hold*120;i++)step(1/120)
- releaseJump()
+ for(let i=0;i<hold*120;i++)step(1/120)
+ releasePower()
  }else{
  keys.add('KeyW')
  if(speed>9){setTouchSprint(true);pace=(speed-11)/4}
  vx=speed*x;vz=speed*z
  if(!edgeReady(speed)&&offset===0)contact=.13
- pressJump();releaseJump()
+ pressJump()
  }
  for(let i=0;i<440;i++){
  if(boost&&a.launch.includes('Jump')){
@@ -59,6 +59,9 @@ function traverseIsles(){
  return false
  }
  const trips=islandRoutes.map(line=>[line[0].climbRoute||line.at(-1).peakName||runs.find(r=>r.points===line)?.name,line])
+ const crown=islandRoutes.find(line=>line.at(-1).peakName==='Solstice').at(-1)
+ const shrine=[crown,...platforms.filter(p=>p.sundialStep!==undefined),platforms.find(p=>p.temple===8)]
+ trips.push(['Sun Temple crown',shrine],['Sun Temple return',shrine.slice().reverse()])
  for(const run of runs){
  if(!islandRoutes.includes(run.points))trips.push([run.name,run.points])
  trips.push([run.name+' back',run.points.slice().reverse()])

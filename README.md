@@ -6,8 +6,8 @@ Open dist/index.html in a WebGL 2 browser. For development, use Node.js 22.12 or
 
 - Move with WASD or the arrow keys. Drag to look, or turn with Z and X. Press M for the map.
 - Double-tap W or Up within 270 ms and keep holding the second press to sprint. Release to slow down. At the open-world boundary your runner automatically turns inland.
-- Tap Space to jump. Hold Space for 0.75 seconds to start charging a stored power. E toggles the wingsuit and Q toggles the glider.
-- On touch screens, use the stick to move and swipe to look. Tap Sprint to toggle it. Use the jump arrow for both normal jumps and powers. Wingsuit and Glider appear when available.
+- Space jumps. Tap either Shift key to fire the stored power instantly, or hold Shift to charge and release to fire. E toggles the wingsuit and Q toggles the glider.
+- On touch screens, use the stick to move and swipe to look. Tap Sprint to toggle it. The jump arrow always jumps. Tap or hold the coloured power button beside it to use the top power in your stack. Wingsuit and Glider appear when available.
 - R respawns you at your last checkpoint. Escape pauses the game.
 
 ## Flow powers
@@ -18,9 +18,7 @@ You can carry **three powers** in any combination. Your next move is highlighted
 
 **Tap to jump.** Your jump starts immediately. A tap just before landing queues another normal jump. Rapid taps let you keep chaining Flow while saving all three powers.
 
-**Hold for a power.** Keep Space or the touch jump button down at takeoff, or start holding in midair. A white bar fills over 0.75 seconds. Releasing before it fills keeps the power. Each new press starts from zero.
-
-Once the white bar fills, you hover and the camera zooms in. Release for the shortest move or hold for up to three more seconds to reach full charge. Hold again to use another power in the same flight. During a long fall, allow at least 0.75 seconds for the hold before you reach the ground.
+**Use a stored power.** Tap Shift or the coloured power button for an instant move. For Super Jump and Super Dash, holding it on the ground or in the air immediately starts the hover, zoom and charge. Release any time up to three seconds for a longer move, or keep holding at maximum charge until ready. Press again after the move to use the next stored power.
 
 - **Blue Super Jump** adds 4.42 m on a quick release or up to 35 m at full charge. The view stays centred. Press Q on ascent to open the glider at the apex, or on descent for an immediate opening. Either way, you need more than 10 m of clearance when the glider opens. Collect rings within 4 m horizontally as you rise. Normal hard landing rules still apply.
 - **Purple Super Dash** covers 8–30 m. Holding the charge stops a fall or lets your jump finish rising, then lifts you up to another 2.17 m. Aim by dragging or using Z and X. The dotted line leads to your purple ghost at the predicted endpoint. Rings along the way count up to 4 m above or below you. Fall distance starts over where you fire, so a low dash can save a long fall.
@@ -30,7 +28,7 @@ Once the white bar fills, you hover and the camera zooms in. Release for the sho
 
 Steer in the air to curve your trajectory. Pressing back brakes gradually. Line up tight turns on the ground before takeoff. Running and swimming both start at 9 m/s. Sprinting takes you from 11 m/s to 15 m/s in about 1.7 seconds. Sprint has no cooldown or stamina limit. Faster jumps travel farther with a lower arc.
 
-Lightning gives an immediate 17 m/s boost for nine seconds. The green glow pulses for the final 2.5 seconds. Keep sprinting to return to 15 m/s when it ends.
+Green lightning adds six Flow points, up to the twelve-point cap. A single green pulse confirms collection. Your running speed stays the same.
 
 Jump again within 180 ms of landing to chain jumps. Above 11 m/s the window extends to 320 ms. A small popup changes colour with each link. Jump near the edge of a platform or a downhill lip for extra height and distance. Grounded movement steps over rises up to 0.8 m. Keep pushing toward a ledge at head height to vault automatically. A reachable ledge takes priority over a wall kick, even if you press Space. Approach a tall wall at an angle and keep moving along it to run for up to 1.3 seconds. Press jump near the wall to launch away once per flight.
 
@@ -44,7 +42,7 @@ Stand still in the glow for **2.5 seconds** to travel. Movement cancels the coun
 
 Start at Amber Gate on the southwest plateau. The Silk Road practice route begins directly ahead. Follow the trails north to the rooftop bazaar and Palm Reach, or head east along the southern rim to the locks, salt gardens and Copper Mine. A missed jump can become a swim. Look for low docks leading back up from the water. Mint gates mark 16 timed ground routes with separate times in each direction.
 
-At the southwest foot of the **Sunspire**, follow the white coins and arrows around the mesa. The five pairs of green crystals mark checkpoints. Blue pads grant Super Jump for the next cliff, purple pads grant Super Dash for the longer crossings. Hold Space at takeoff and release when charged. These pads recharge in two seconds. To try **Sunwake**, sprint off the east side of the observatory, press E once clear of the ledge and steer through five aerial hoops toward Sailport. Open the parachute with Q to land or aim for open water.
+At the southwest foot of the **Sunspire**, follow the white coins and arrows around the mesa. The five pairs of green crystals mark checkpoints. Blue pads grant Super Jump for the next cliff, purple pads grant Super Dash for the longer crossings. Hold Shift at takeoff and release when charged. These pads recharge in two seconds. To try **Sunwake**, sprint off the east side of the observatory, press E once clear of the ledge and steer through five aerial hoops toward Sailport. Open the parachute with Q to land or aim for open water.
 
 At **Starwatch** on the northern rim, start at the south arch. Follow the blue coins clockwise around the tower. Use the four Super Jump pads to reach the observatory at 194 m. Hold each jump to full charge, then steer onto the next terrace. For **Starlight**, follow the red arrows west off the runway, press E and bank through seven hoops towards Palm Reach. Your time starts at the first hoop and ends at the mint hoop. Use Q to land or splash down in the lagoon.
 
@@ -69,6 +67,16 @@ Start at the southeast portal in **Cala Verde**. The playable region is 960 m ac
 Look for the tall tree in Sky Garden, the lighthouse at Gale Point and the golden tower of Sun Temple. Follow their spiralling routes, using the blue pads to clear the big climbs. At the top of the lighthouse, sprint east along the arrows for **Tailwind**. Press E when clear of the ledge and bank through the five hoops. The last hoop is mint. Use Q with room for the glider to open or land in open water.
 
 On the northwest island, take **Bairro Beat** across the brightly painted rooftops of Vila Sol. At the top of town, take the trail around **Mt Brasa** for 60 slices or follow the ravine into **Ember Vault** to collect 24 more on the inner walls. Pairs of mint crystals mark stations. Use a full Super Jump at each blue pad, then steer onto the next ledge. Touching lava burns the runner and returns you to a checkpoint. Both climbs lead to the rim. Sprint off the east ledge for the seven hoops of **Firebird**.
+
+### Tide puzzle and Wave Run
+
+Find 12 golden jigsaw pieces around Solara. From 100 metres away their pale beams mark the area. Within 50 metres, look for a floating, glowing piece. Each find reveals part of a beach illustration. Press J or tap the puzzle count to see it. Pieces stay collected between visits. This puzzle is separate from the 500 orange slices.
+
+Yellow shoe pickups beside the sea crossings immediately start an eight-second Wave Run. You can use them before finishing the puzzle. They return after 38 seconds of play. Completing the puzzle unlocks **3** at full Flow in every world. Press 3 or select Wave Run to store it, then tap Shift or the yellow ≈ button to start a 20-second run. You can start from the water.
+
+Wave Run carries you at 22.5 m/s. Turn the camera or steer with the usual movement controls, allowing extra room to bank. Space and the jump arrow still jump. When the timer runs out, deep water brings you back to swimming. You can walk across shallows less than 0.93 m deep.
+
+Vila Sol rises from the waterfront towards the clock tower. Look for the purple launch strips on either side of the fountain square. At Sun Temple, cross from the last gallery onto the upper steps to reach the stone ring.
 
 ### Island wardrobe
 
@@ -113,14 +121,14 @@ Glacier Rise teaches Super Jump, Relay Ridge uses Super Dash, and Split Spire al
 
 ## Air trials
 
-- **Violet Drift** has four raised dash landings. Hold Space at the front stripe. Aim with the camera. Release Space when the purple ghost is over the landing.
-- **Second Wind** is designed for midair Super Jumps. Hold Space as you jump from the blue strip. Charge fully for the last 36 m climb.
+- **Violet Drift** has four raised dash landings. Hold Shift at the front stripe. Aim with the camera. Release Shift when the purple ghost is over the landing.
+- **Second Wind** is designed for midair Super Jumps. Hold Shift as you jump from the blue strip. Charge fully for the last 36 m climb.
 - **Cloud Circuit** starts at 245 m. Run off the orange edge, press E, steer with A and D, and fly through seven hoops. Mint hoops save your position and restart you in the air. Press Q and land under canopy on the final target. Opening the chute earlier allows a slower approach. Fly through the middle of the wider hoops to collect gold rings. A low approach reduces your descent speed slightly.
 - **Razor Ridge** and **Storm Crest** combine airborne boosts, hovering, sprint jumps, mint wall runs and two parachute landings each. Storm Crest has optional flying hoops on the descents.
 
 ## Continuing locally
 
-Open this folder in a local Codex conversation. The game, movement, race layouts and HUD logic live in main.js. Saffron Rift terrain, routes and coins live in rift.js. Solara Isles terrain, sea lanes, slices and volcano effects live in isles.js. Run `npm run test:isles` to check travel, rewards, lava, flights and individual jumps in Solara Isles. Portal visuals, travel and the activation cutscene live in portal.js. Wardrobe saves, character models and flight patterns live in wardrobe.js, outfits.js and flight-gear.js. The Flow meter and pickups live in abilities.js. The dash ghost, charge glow and release burst are in charge.js. The roads, valley terrain and lake crossing data are in valley.js. Sprint courses and their elevation profiles are in speedways.js. The boundary check and dot wipe are in boundaries.js. Run node drive.mjs with the dev server running for the bidirectional road test. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.
+Open this folder in a local Codex conversation. The game, movement, race layouts and HUD logic live in main.js. Saffron Rift terrain, routes and coins live in rift.js. Solara Isles terrain, sea lanes, slices and volcano effects live in isles.js. Run `npm run test:isles` to check travel, rewards, the puzzle, water running, lava, flights and individual jumps in Solara Isles. Portal visuals, travel and the activation cutscene live in portal.js. Wardrobe saves, character models and flight patterns live in wardrobe.js, outfits.js and flight-gear.js. The Flow meter and pickups live in abilities.js. The jigsaw, shoreline pickups, water trail and eruption splash live in tide.js. The dash ghost, charge glow and release burst are in charge.js. The roads, valley terrain and lake crossing data are in valley.js. Sprint courses and their elevation profiles are in speedways.js. The boundary check and dot wipe are in boundaries.js. Run node drive.mjs with the dev server running for the bidirectional road test. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.
 
 ## Outfits
 
@@ -136,4 +144,4 @@ Open Outfits with O and select Flight gear to see each collection’s progress. 
 
 ## Reset progress
 
-Open Outfits (O) and select Reset progress below either wardrobe tab. Cancel or press Escape to keep your save. Confirming permanently removes this browser’s Skybound ring, coin and slice collections, portal access, outfits and flight gear unlocks, level records and local course records in both directions. The screen wipes and you return to the initial Basecamp spawn in the starter outfit.
+Open Outfits (O) and select Reset progress below either wardrobe tab. Cancel or press Escape to keep your save. Confirming permanently removes this browser’s Skybound ring, coin, slice and puzzle collections, portal access, outfits and flight gear unlocks, level records and local course records in both directions. The screen wipes and you return to the initial Basecamp spawn in the starter outfit.

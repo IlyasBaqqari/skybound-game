@@ -145,15 +145,15 @@ export function sliceGeometry(){
  }
  const shape=new T.Shape()
  shape.absarc(0,0,.74,PI,2*PI,false);shape.closePath()
- add(new T.ExtrudeGeometry(shape,{depth:.12,bevelEnabled:false,curveSegments:10}).translate(0,0,-.06),1,.49,.08)
+ add(new T.ExtrudeGeometry(shape,{depth:.12,bevelEnabled:false,curveSegments:10}).translate(0,0,-.06),.43,.43,.43)
  for(const s of [-1,1]){
  const face=(r,a,len,d)=>{
  const g=new T.CircleGeometry(r,18,a,len)
  if(s<0)g.rotateY(PI)
  return g.translate(0,0,s*d)
  }
- add(face(.663,PI,PI,.063),1,1,1)
- for(let j=0;j<6;j++)add(face(.58,PI+j*PI/6+.048,PI/6-.096,.066),1,j%2?.73:.91,.32)
+ add(face(.663,PI,PI,.077),1,1,1)
+ for(let j=0;j<6;j++)add(face(.58,PI+j*PI/6+.048,PI/6-.096,.094),...Array(3).fill(j%2?.71:.88))
  }
  return mergeGeometries(pieces).translate(0,.32,0).rotateZ(-.28)
 }
@@ -193,6 +193,13 @@ export const islandPaths=[
  [[76,-240],[124,-260],[164,-284],[204,-305]],
  [[334,-76],[367,-128],[346,-173],[390,-205]]
 ].map(a=>curve(a,110))
+export const streets=[
+ [[-319,-102],[-291,-99],[-266,-103],[-244,-99],[-213,-109],[-179,-107]],
+ [[-311,-140],[-276,-132],[-255,-118],[-242,-127],[-229,-156]],
+ [[-263,-76],[-254,-103],[-253,-118],[-272,-147],[-275,-170]],
+ [[-299,-78],[-285,-107],[-284,-130],[-298,-151]],
+ [[-234,-69],[-235,-90],[-220,-114],[-199,-134],[-193,-152]]
+].map(a=>curve(a,64))
 export function paintIsles(c){
  for(const path of islandPaths){
  c.beginPath();for(const p of path)c.lineTo(p.x,p.z)
@@ -200,9 +207,16 @@ export function paintIsles(c){
  c.strokeStyle=col;c.lineWidth=w;c.stroke()
  }
  }
- c.fillStyle='#e99969'
- for(let i=0;i<5;i++)c.fillRect(-312,-85-i*16,126,4.5)
- for(let i=0;i<7;i++)c.fillRect(-300+i*17,-150,4,71)
+ // Stone lanes curve around the market hill and join the quays.
+ for(const track of streets){
+ c.beginPath();for(const p of track)c.lineTo(p.x,p.z)
+ for(const [w,col] of [[7,'#ffe2a1'],[5.1,'#bd785e'],[.42,'#f2b56d']]){
+ c.lineWidth=w;c.strokeStyle=col;c.stroke()
+ }
+ }
+ for(const r of [14,11,9,6]){
+ c.fillStyle=r%2?'#cb7454':'#ffe4a3';c.beginPath();c.arc(-253,-118,r,0,PI*2);c.fill()
+ }
 }
 const navy=0x164065,teal=0x00b9ad,wood=0x985238,sand=0xffd98e,foam=0xfff5d2,hot=0xff5425,basalt=0x593e51
 const paint=[0xee5144,0x02add1,0xffb91d,0xf84881,0x04bd94,0x5077da,0xeb7131,0x8d55bc]
@@ -220,7 +234,7 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  function power(p,kind){
  p.launch=kind==='jump'?'Super Jump':'Super Dash'
  abilities.place(kind,p.x,p.y,p.z,p)
- for(const s of [-1,1])beam(kind==='jump'?0x227fff:0xa94fff,p.x+s*p.w*.41,p.y+.037,p.z,.32,.06,p.d*.83)
+ for(const s of [-1,1])beam(kind==='jump'?0x227fff:0xa94fff,p.x+s*p.w*.41,p.y+.065,p.z,.32,.06,p.d*.83)
  }
  function sign(x,y,z,c){
  beam(navy,x,y+2.2,z,.16,4.4,.16)
@@ -252,7 +266,7 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  p.kind='house'
  beam(c,x,y-h/2-.18,z,w,h-.36,d)
  beam(foam,x,y-.21,z,w+.18,.42,d+.18)
- beam(c,x,y-.015,z,w-.42,.04,d-.42)
+ beam(c,x,y+.016,z,w-.42,.048,d-.42)
  const floors=min(4,max(1,Math.floor((h-1.4)/3.4)))
  for(const s of [-1,1]){
  for(let j=0;j<floors;j++){
@@ -291,7 +305,7 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  }
  }
  if(style==='raft'||style==='barge'){
- beam(i%2?navy:c,x,y-.87,z,w,1.54,w)
+ beam(i%2?navy:c,x,y-.97,z,w-.06,1.34,w-.06)
  for(const k of [-1,1])beam(i%2?c:foam,x+k*w*.44,y-.47,z,.39,.68,w+.03)
  }else if(style==='drum'){
  cyl(navy,x,y-1,z,w*.52,w*.51,1.9)
@@ -308,8 +322,8 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  if(style==='drum')cyl(foam,x,y-.09,z,w*.54,w*.54,.18)
  else{
  beam(i%2?0xf7bd78:0xe99e5e,x,y-.16,z,w,.32,w)
- if(style!=='barge')for(let k=-2;k<=2;k++)beam(wood,x,y+.004,z+k*w*.177,w-.12,.01,.042)
- for(const k of [-1,1])beam(c,x+k*(w/2-.15),y+.016,z,.31,.05,w)
+ if(style!=='barge')for(let k=-2;k<=2;k++)beam(wood,x,y+.018,z+k*w*.177,w-.66,.027,.052)
+ for(const k of [-1,1])beam(c,x+k*(w/2-.15),y+.018,z,.31,.06,w+.04)
  }
  return p
  }
@@ -364,32 +378,76 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  if(j===6||j===7)continue
  const y=200.41+j*.088
  solid(x,y,z,6.94,6.94)
- beam(basalt,x,y-2.7,z,6.94,5.4,6.94)
+ beam(basalt,x,y-2.85,z,6.94,5.1,6.94)
  beam(0xa05c50,x,y-.15,z,6.96,.3,6.96)
  if(j%3===2)arrow({x,y,z},{x:x-sin(a),z:z+cos(a)},sand)
  }
  const launch=solid(-215,202,-278,24,10)
  launch.sailRun='Firebird'
- beam(basalt,-215,201,-278,24,2,10)
+ beam(basalt,-215,200.9,-278,23.96,1.8,9.96)
  beam(sand,-215,201.91,-278,24,.18,10)
  for(let i=0;i<5;i++)arrow({x:-225+i*4,y:202,z:-278},{x:-180,z:-278},hot)
  for(const k of [-1,1])sign(-220,202,-278+k*4,hot)
- // Vila Sol: winding roof race, awnings, water tanks and strings of flags.
- const village=[]
- for(let j=0;j<5;j++)for(let k=0;k<6;k++){
- const col=j%2?5-k:k,x=-255+15*(col-2.5),z=-91-j*14
- const i=j*6+k,y=17+j*2.36+sin(i*.92)*1.28
- const p=deck(x,y,z,10.1+(i%3)*.65,'house',i*3+j)
- village.push(p);token(5,p)
- if(i%4===0)beam(hue(i+2),x,y-1.2,z+p.d/2+.8,4.5,.21,2)
- if(k===2&&j%2===0)bunting(x-9,y+3,z,x+13,y+4,z)
+ // Vila Sol. The quays turn inland past the market, cut back along the
+ // hillside, then cross the gap above the plaza to the upper bairro.
+ const roofs=[
+ [-305,-88,16.1,9],[-292,-84,17.6,11],[-278,-90,19.3,8],[-265,-94,20,11],
+ [-252,-86,18.7,10],[-239,-81,17.8,8],[-226,-89,19,11],[-214,-96,20.7,8],
+ [-201,-92,22.3,10],[-189,-101,23.4,9],[-191,-115,25,10],[-205,-120,26.3,9],
+ [-218,-116,24.8,9],[-229,-108,23.5,8],[-241,-113,24.9,7],
+ [-265,-117,25.4,7],[-277,-110,27,8],[-291,-114,28.6,11],[-304,-121,30,10],
+ [-300,-134,31.5,8],[-288,-143,32.9,10],[-274,-141,31.8,9],[-261,-134,33,10],
+ [-248,-140,34.7,9],[-237,-150,36.2,10],[-224,-145,37.8,9],[-212,-137,36.3,10],
+ [-201,-145,35.3,8],[-188,-150,37,10],[-178,-140,38.1,9]
+ ]
+ const village=roofs.map(([x,z,y,w],i)=>{
+ const p=deck(x,y,z,w,i===14||i===15?'pier':'house',i+3,teal)
+ token(5,p)
+ if(i===14||i===15)power(p,'dash')
+ if(i%4===1){
+ for(let k=-2;k<=2;k++)beam(k%2?foam:hot,x+k*1.04,y-1.35,z+w/2+.86,1.02,.19,1.83)
+ solid(x,y-1.255,z+w/2+.86,5.2,1.83)
  }
- for(const k of [-1,1])for(let j=0;j<5;j++){
- const x=-255+k*53,z=-91-j*14
- deck(x,19+j*2.1+rand()*4,z,10,'house',j+1)
+ return p
+ })
+ // Side alleys have one-storey shops, staggered terraces and a clock tower.
+ for(const [i,[x,z,y,w]] of [
+ [-312,-111,22,7],[-300,-105,23,6],[-272,-102,20,5],[-298,-96,17.1,5],
+ [-257,-96,16,5],[-222,-103,18,5],[-207,-104,19,6],[-185,-126,28,7],
+ [-179,-118,21,5],[-211,-127,23,5],[-283,-122,23,6],[-297,-124,22,4],
+ [-283,-132,25,5],[-266,-147,30,6],[-229,-130,28,8],[-221,-135,28,5],
+ [-244,-132,26,5],[-236,-138,31,6],[-203,-136,29,5],[-195,-131,24,5],
+ [-193,-141,31,5],[-184,-139,33,4],[-177,-128,28,7],[-313,-130,25,7]
+ ].entries())deck(x,max(y,height(x,z)+2.5),z,w,'house',i+13)
+ for(let i=0;i<5;i++)deck(-309,13.6+i*.52,-75-i*2.1,3.6,'pier',i,hot)
+ for(const [a,b] of [[0,2],[4,6],[9,11],[13,16],[17,20],[22,25],[27,29]]){
+ const p=village[a],q=village[b]
+ bunting(p.x,p.y+6,p.z,q.x,q.y+6,q.z)
  }
- for(let j=0;j<3;j++)deck(-302+j*2,14.1+j*1.12,-78-j*4,4,'pier',j,hot)
- practice('Bairro Beat','Follow the bunting across five roof terraces',village)
+ // Fountain at the pedestrian square and covered produce stands.
+ cyl(sand,-253,18.6,-118,4.8,5,3.2,16)
+ cyl(0x1accda,-253,20.22,-118,4.15,4.15,.12,16)
+ solid(-253,20.28,-118,9.6,9.6,'rock').radius=4.8
+ cyl(foam,-253,21.3,-118,.47,.65,2.3)
+ cyl(teal,-253,22.42,-118,1.94,1.05,.48)
+ solid(-253,22.66,-118,3.86,3.86,'rock').radius=1.93
+ for(const [j,x] of [-261,-254,-247].entries()){
+ const z=-105+j*1.1,y=height(x,z)
+ for(const k of [-1,1])post(wood,x+2*k,z,y+3.6,y-1,.22)
+ for(let k=-2;k<=2;k++)beam(k%2?foam:hue(j+1),x+k,y+3.6,z,.98,.18,3.8)
+ solid(x,y+3.69,z,5,3.8)
+ beam(wood,x,y+.38,z,4,1.1,1.7)
+ }
+ const bell=deck(-215,43,-151,6.8,'house',4)
+ for(const k of [-1,1]){
+ const dial=cyl(foam,bell.x,bell.y-2.6,bell.z+k*3.53,1.83,1.83,.18,16)
+ dial.rotation.x=PI/2
+ beam(navy,bell.x,bell.y-2.1,bell.z+k*3.68,.18,1.28,.1)
+ beam(navy,bell.x+.5,bell.y-2.58,bell.z+k*3.69,1.14,.17,.11)
+ }
+ sign(bell.x,43,bell.z,hot)
+ power(village[29],'jump')
+ practice('Bairro Beat','Cross the plaza with a charged dash',village)
  routes.push(village)
  function timed(id,name,style,knots,lift=1.1,width=7.6){
  const [,, , ,n,,,color]=isleSites[id],c=Number('0x'+color.slice(1))
@@ -464,7 +522,10 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  sign(p.x+3,p.y,p.z,navy)
  }
  const ash=timed(7,'Black Sand',['cliff','pier'],[[-320,-410],[-282,-433],[-231,-423],[-196,-399]],1)
- for(const p of ash.filter((_,i)=>i%3===0))cyl(basalt,p.x,p.y+3,p.z-10,1,3.4,17,7)
+ for(const p of ash.filter((_,i)=>i%3===0)){
+ cyl(basalt,p.x,p.y+3,p.z-10,1,3.4,17,7)
+ solid(p.x,p.y+11.5,p.z-10,3,3,'rock').radius=1.5
+ }
  // The displaced line of the falls leaves a walkable path behind the water.
  const falls=timed(8,'Rainveil',['coral','pier'],[[-81,-245],[-120,-273],[-126,-307],[-94,-317],[-61,-292],[-58,-252]],1.1)
  for(let i=0;i<8;i++){
@@ -505,6 +566,7 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  }
  const garden=spiral(9,'Canopy Crown','pier',29,1.42,[5,11,17,23])
  const crown=garden.y
+ const trunk=solid(-1,crown*.915,-48,14,14,'rock');trunk.radius=7
  cyl(wood,-1,crown*.46,-48,6,13,crown*.91,10)
  for(let i=0;i<18;i++){
  const a=i*2.4,y=crown*(.27+.037*i)
@@ -521,13 +583,16 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  timed(11,'Lily Run',['coral','drum','coral'],[[-154,344],[-134,294],[-80,273],[-44,289],[-41,323],[-80,355]],.74)
  const beacon=spiral(12,'Gale Light','pier',22,1.52,[5,10,15])
  for(let j=0;j<8;j++)cyl(j%2?foam:hot,-341,beacon.y*(j+.5)/8,351,10-j*.52,10.52-j*.52,beacon.y/8+.03,12)
+ solid(-341,beacon.y+1,351,20,20,'house').radius=10
+ solid(-341,beacon.y+7.5,351,12,12,'house').radius=6
+ for(let j=0;j<6;j++)solid(-341,beacon.y+8+j,351,16-2.6*j,16-2.6*j,'house').radius=8.1-1.3*j
  cyl(navy,-341,beacon.y,351,10,10,2)
  cyl(0xffda42,-341,beacon.y+4,351,6,6,7)
  cyl(hot,-341,beacon.y+10,351,1,9,6)
  const takeoff=solid(-311,beacon.y,338,25,9)
  takeoff.sailRun='Tailwind'
- beam(navy,-311,beacon.y-.82,338,25,1.6,9)
- beam(foam,-311,beacon.y-.085,338,25,.17,9)
+ beam(navy,-311,beacon.y-.92,338,24.9,1.49,8.94)
+ beam(foam,-311,beacon.y-.065,338,25,.22,9)
  for(const k of [-1,1]){
  tie([-320,beacon.y-8,338+k*3],[-300,beacon.y-1,338+k*3],navy,.42)
  sign(-316,beacon.y,338+k*3.8,hot)
@@ -536,14 +601,33 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  const wreck=timed(13,'Flotsam',['raft','pier','barge'],[[-432,52],[-441,104],[-421,144],[-381,154],[-359,118],[-371,83]],.9)
  ship(-397,11,111,1.95)
  timed(14,'Samba Steps','drum',[[-259,85],[-219,67],[-207,25],[-168,20],[-164,61],[-177,90]],1.14)
- for(let j=0;j<7;j++)cyl(hue(j),-228+j*5,17,96,2,2.4,8+j%3*3)
+ for(let j=0;j<7;j++){
+ const h=8+j%3*3,x=-228+j*5
+ cyl(hue(j),x,17,96,2,2.4,h)
+ solid(x,17+h*.5,96,4.2,4.2,'bridge').radius=2.1
+ }
  const shrine=spiral(15,'Solstice','pier',28,1.52,[7,15])
+ beam(0xb9522a,144,13,-235,42,26,42)
  for(let j=0;j<9;j++){
- const w=42-j*3
- beam(j%2?0xd0652c:0xb9522a,144,shrine.y*(j+.5)/9,-235,w,shrine.y/9,w)
- beam(sand,144,shrine.y*(j+1)/9,-235,w+.7,1.33,w+.7)
+ const w=42-j*3,level=(shrine.y-26)/9,top=26+level*(j+1)
+ const terrace=solid(144,top+.665,-235,w+.7,w+.7,'house')
+ terrace.temple=j
+ beam(j%2?0xd0652c:0xb9522a,144,top-level*.5,-235,w,level,w)
+ beam(sand,144,top,-235,w+.7,1.33,w+.7)
+ }
+ // A final pair of steps winds from the last gallery to the sundial.
+ for(const [j,x,z] of [[0,130,-251],[1,140,-248]]){
+ const p=deck(x,shrine.y+.34+j*.25,z,6.7,'gallery',j,sand)
+ p.sundialStep=j
+ arrow(p,{x:144,z:-235},hot)
  }
  mesh(g,new T.TorusGeometry(8,1.5,6,28),0xffc039,144,shrine.y+8,-235)
+ for(let i=0;i<22;i++){
+ const a=(i+.5)*PI/22
+ const arc=solid(144+8*cos(a),shrine.y+8+8*sin(a)+1.34,-235,2.11,2.6,'bridge')
+ arc.bottom=arc.y-2.68
+ solid(144+8*cos(a),shrine.y+8-8*sin(a)+1.34,-235,2.11,2.6,'house')
+ }
  timed(16,'Pearl Dive',['coral','drum'],[[288,-348],[313,-393],[344,-402],[366,-367],[346,-331],[309,-315]],.72)
  for(let j=0;j<9;j++)rock(g,0xffebdc,321+j*4,5.8, -367+4*sin(j),2,3.3,2)
  const walls=timed(17,'Storm Chase','cliff',[[314,-96],[333,-148],[361,-150],[365,-102],[389,-81],[416,-116]],1.6)
@@ -556,6 +640,7 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  }
  const market=timed(18,'Night Market',['barge','pier'],[[101,139],[133,96],[179,84],[206,118],[182,151],[142,153]],1.1)
  for(const p of market.filter((_,i)=>i%3===0)){
+ solid(p.x,p.y+5.44,p.z,8.25,6)
  for(const s of [-1,1])post(wood,p.x+3*s,p.z,p.y+5.3,p.y)
  for(let j=-2;j<=2;j++)beam(j%2?foam:iColor(p),p.x+j*1.65,p.y+5.33,p.z,1.65,.22,6)
  }
@@ -645,16 +730,17 @@ export function islandEffects(scene){
  root.position.set(brasaX,lavaY,brasaZ)
  scene.add(root)
  const lava=new T.Mesh(new T.CircleGeometry(41,64),new T.ShaderMaterial({
- uniforms:{t:{value:0}},
+ uniforms:{t:{value:0},mist:{value:0}},
  vertexShader:`varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`uniform float t;varying vec2 v;
+ fragmentShader:`uniform float t,mist;varying vec2 v;
  void main(){
  vec2 p=v*.58;
  p+=.7*sin(p.yx*1.3+t*.5)+.3*cos(p*.78-t*.3);
  float a=abs(sin(p.x+t*.4)+sin(p.y-t*.3)+.59*cos(p.y*2.+p.x));
  vec3 col=mix(vec3(1.,.18,.006),vec3(.24,.009,.004),smoothstep(.18,.9,a));
  col+=vec3(.73,.68,.04)*(1.-smoothstep(.0,.16,a));
- gl_FragColor=vec4(col,1.);
+ float eye=length(cameraPosition-vec3(v.x-276.,14.,-278.-v.y));
+ gl_FragColor=vec4(mix(vec3(.345,.831,.855),col,exp(-pow(eye*mist,2.))),1.);
  #include <colorspace_fragment>
  }`
  }))
@@ -668,7 +754,7 @@ export function islandEffects(scene){
  return (enabled,t)=>{
  root.visible=enabled
  if(!enabled)return
- lava.material.uniforms.t.value=t
+ lava.material.uniforms.t.value=t;lava.material.uniforms.mist.value=scene.fog.density
  for(let j=0;j<130;j++){
  const a=j*2.4,r=36*abs(sin(j*23)),u=(j*.619+t*.19)%1
  sparks.setMatrixAt(j,m.makeScale(1,1+u*4,1).setPosition(r*cos(a)+sin(t*2+j),u*u*22,r*sin(a)))

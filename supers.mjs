@@ -55,8 +55,8 @@ function run(){
  assert(abilities.stack.length===2&&abilities.armed===item.kind,'pickup stacks on flow')
  select('Digit2');select('Digit1');select('Digit2')
  assert(!hover&&!dash&&!boostJump&&abilities.stack.join()==='dash,jump,dash','three slot cap')
- const hold=()=>{key('Space');tick(90)}
- const release=()=>key('Space',true)
+ const hold=()=>key('ShiftLeft')
+ const release=()=>key('ShiftLeft',true)
  // Several taps in a frame, near-threshold presses, and buffered landings
  // must all leave the entire stack untouched.
  tap('Space');tap('Space');tick()
@@ -64,7 +64,7 @@ function run(){
  let rebounds=0
  for(let i=0;i<420;i++){
  if(i%10===0)key('Space')
- if(i%10===7)release()
+ if(i%10===7)key('Space',true)
  const wasDown=vy<0
  tick()
  if(wasDown&&vy>=0)rebounds++
@@ -81,17 +81,14 @@ function run(){
  assert(!ground&&chain===i&&abilities.stack.length===3,'chain with powers on standby')
  }
  pad()
- key('Space');tick(45);hud()
- assert(!hover&&$('charge').classList.contains('priming')&&$('charge').style.transform.includes('0.5'),'hold feedback')
- tick(44);release()
- key('Space');tick(89);release()
- assert(!hover&&!dash&&abilities.stack.length===3,'short holds cannot accumulate')
- pad();key('Space');tick(89)
- assert(!ground&&!hover,'jump before threshold')
- tick();assert(hover&&abilities.charge===0,'enter hover at 750 ms')
+ key('Space');tick(145);key('Space',true)
+ assert(!hover&&!dash&&abilities.stack.length===3,'holding jump leaves powers untouched')
+ pad();hold()
+ assert(hover&&abilities.charge===0,'instant Shift activation')
  release();assert(dash&&abilities.armed==='jump','dash on hold release')
  tap('Space');tick()
  assert(!powerHold,'tap during dash does not queue a power')
+ while(dash)tick()
  hold();release()
  assert(boostJump&&vy>0&&abilities.armed==='dash','second held power after dash')
  tick(8);hold();release();assert(dash&&!abilities.armed,'last charge used in air')
@@ -104,7 +101,7 @@ function run(){
  tick(duration)
  assert(hover&&Math.abs(pos.y-baseY)<.001&&vy===0,'jump hover')
  showDashAim();assert(!guide.visible,'jump hides dash marker')
- key('Space',true)
+ release()
  while(vy>0)tick()
  assert(Math.abs(pos.y-baseY-(duration===360?35:4.42))<.05,'jump height')
  results.push(['jump',pos.y-baseY])
@@ -113,7 +110,7 @@ function run(){
  hold()
  key('KeyW');tick(duration);key('KeyW',true)
  assert(hover&&Math.abs(pos.z-23)<.001,'dash anchor')
- key('Space',true)
+ release()
  while(dash)tick()
  assert(Math.abs(23-pos.z-(duration===360?30:8))<.01,'dash length')
  results.push(['dash',23-pos.z])
@@ -136,7 +133,7 @@ function run(){
  assert(guide.visible&&ghostTorso,'runner ghost')
  assert(ghostTorso.material.transparent&&ghostTorso.material.color.b>.9,'translucent purple')
  assert(Math.abs(pos.distanceTo(end)-30)<.001,'charged destination')
- key('Space',true);assert(dash&&abilities.armed===null,'air dash')
+ release();assert(dash&&abilities.armed===null,'air dash')
  yaw=1.1
  while(dash){
  showDashAim()
@@ -149,7 +146,7 @@ function run(){
  speedEffects(0,1);assert(camera.fov>55.9,'restore fov')
  // A low dash clears a previous lethal fall. A high dash still has a lethal drop.
  for(const h of [1,19]){
- pad();select('Digit2');ground=null;grace=0;pos.y=14+h+36.34;apex=90;vy=-40
+ pad();select('Digit2');ground=null;grace=0;pos.y=14+h;apex=90;vy=-40
  hold();release();assert(dash&&apex===pos.y&&Math.abs(apex-14-h)<.2,'dash resets damage height')
  for(let n=0;n<300&&!ground&&!crash;n++)tick()
  assert(h<16?!!ground:!!crash,'dash fall '+h)
@@ -176,7 +173,7 @@ function run(){
  keys.clear();keys.add('KeyA');tick(23)
  assert(vz< -15&&vx< -1&&vx> -4,'edge correction')
  for(const boost of [0,5]){
- pad();vz=-15;pace=1;power=boost;keys.add('KeyW');tap('Space');tick(2)
+ pad();vz=-15;pace=1;flowFlash=boost;keys.add('KeyW');tap('Space');tick(2)
  keys.clear();keys.add('KeyD');tick(30)
  assert(vz< -13&&vx>1&&vx<5,'steering')
  keys.clear();keys.add('KeyS');tick(22)
@@ -244,7 +241,7 @@ function run(){
  }
  stickZ=0;yaw=dir;tick(45)
  assert(ground===prev&&abilities.armed===t.required,'takeoff '+l+' '+t.order)
- const code='Space'
+ const code='ShiftLeft'
  const range=Math.hypot(t.x-prev.x,t.z-prev.z)-reach
  hold()
  if(t.required==='dash')tick(Math.round(18+342*(range-8)/22))

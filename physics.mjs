@@ -158,12 +158,12 @@ function run(){
  $('sprint').click();assert(touchSprint,'mobile toggle')
  $('sprint').click();assert(!touchSprint,'stop sprint')
  const charge=bolts.find(b=>b.o.position.x===19)
+ abilities.points=0
  setup(19,15.5,-7,platforms.find(p=>p.x===19&&p.z===-6));tick()
- assert(power>8&&charge.cooldown>20,'charge')
- keys.add('KeyW');setTouchSprint(true);tick()
- assert(Math.abs(vz+17)<.01,'instant boost')
- for(let n=0;n<600;n++)pickups(1/120);tick();assert(Math.abs(vz+17)<.1,'hold boost')
- for(let n=0;n<490;n++)pickups(1/120);tick();assert(!power&&Math.abs(vz+15)<.1,'charge expiry')
+ assert(abilities.points===6&&charge.cooldown>20&&flowFlash>0,'lightning adds six Flow')
+ keys.add('KeyW');tick(55)
+ assert(Math.abs(vz+9)<.1&&flowFlash>0,'no forced sprint')
+ tick(60);assert(!flowFlash,'flash ends')
  setup(0,.4,-4.41,null);keys.add('KeyW');vz=-12;tick(25)
  assert(ground===base&&-vz>9,'vault carries speed')
  setup(0,0,28);tick();const origin=pos.clone()
@@ -278,7 +278,7 @@ function run(){
  let jumped=false
  for(let i=0;i<350;i++){
  const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
- const scale=Math.min(8.6/(power?BOOST:WALK+(RUN-WALK)*pace),d/3)/Math.max(.01,d)
+ const scale=Math.min(8.6/(WALK+(RUN-WALK)*pace),d/3)/Math.max(.01,d)
  stickX=dx*scale;stickZ=dz*scale
  if(!jumped&&d<7.45){buffer=.15;jumped=true}
  tick()
@@ -326,7 +326,7 @@ function run(){
  for(let n=0;n<420;n++){
  const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
  // Align with the next roof on the ground before committing to a jump.
- const scale=Math.min(1,RUN/(power?BOOST:WALK+(RUN-WALK)*pace))/Math.max(1,d)
+ const scale=Math.min(1,RUN/(WALK+(RUN-WALK)*pace))/Math.max(1,d)
  stickX=dx*scale;stickZ=dz*scale
  if(!jumped&&d<(Math.hypot(vx,vz)>12?12.3:9.8)&&(dx*vx+dz*vz)>.9*d*Math.hypot(vx,vz)){buffer=.14;jumped=true}
  tick()

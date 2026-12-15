@@ -53,7 +53,7 @@ function run(){
  let jumped=false
  for(let n=0;n<260;n++){
  const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
- const scale=Math.min(8.5/(power?BOOST:WALK), d/3)/Math.max(.01,d)
+ const scale=Math.min(8.5/(WALK), d/3)/Math.max(.01,d)
  stickX=dx*scale;stickZ=dz*scale
  if(!jumped&&d<8.4){buffer=.18;jumped=true}
  tick()

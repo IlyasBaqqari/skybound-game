@@ -200,9 +200,9 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  if(style==='timber'||style==='span'){
  const wood=style==='timber'
  stone(wood?umber:bronze,x,y-.32,z,size,.56,d)
- for(let j=-1;j<=1;j++)stone(wood?0xc78049:ivory,x,y-.095,z+j*d/3,size,.19,d/3-.06)
+ for(let j=-1;j<=1;j++)stone(wood?0xc78049:ivory,x,y-.095,z+j*d/3,size+.044,.19,d/3-.06)
  for(const k of [-1,1]){
- stone(wood?gilt:teal,x+k*(size*.5-.24),y-.24,z,.44,.49,d)
+ stone(wood?gilt:teal,x+k*(size*.5-.24),y-.211,z,.44,.494,d+.048)
  for(const side of [-1,1]){
  if(size>24&&k===1)continue
  const u=x+k*(size*.5-.6),v=z+side*(d*.5-.6)
@@ -220,7 +220,7 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  pillar.scale.set(size/min(size,d),1,d/min(size,d))
  for(let j=1;j<h/3;j++)cyl(salt?0x56a1ba:0xd67648,x,y-j*3,z,r*(1.03+j*.63/h),r*(1.04+j*.63/h),.42,8)
  stone(salt?0x75e8e3:0xec9954,x,y-.29,z,size,.58,d)
- stone(salt?0xe6fbfb:0xffce82,x,y-.088,z,size-.3,.18,d-.3)
+ stone(salt?0xe6fbfb:0xffce82,x,y-.061,z,size-.3,.196,d-.3)
  }else{
  const roof=style==='roof'
  stone(roof?0xffd9a3:0xb46346,x,y-h/2-.18,z,size-.32,h,d-.32)
@@ -243,7 +243,23 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  const color=kind==='jump'?0x41adff:0xb761ff
  for(let r of [1.55,1.94])hoop(color,p.x,p.y+.05,p.z,r,.075).rotation.x=PI/2
  }
+ // Traverse over a lintel, or go through the opening between its piers.
+ function solid(x,y,z,w,d,kind='house',bottom){
+ const p={x,y,z,w,d,kind,bottom}
+ platforms.push(p)
+ return p
+ }
  function arch(x,y,z,width,rot=0,color=teal){
+ const u=cos(rot),v=sin(rot)
+ for(const k of [-1,1]){
+ solid(x+k*u*width/2,y+6.6,z-k*v*width/2,1.54,1.95)
+ }
+ const n=Math.abs(u*v)<.001?1:Math.ceil(width/1.15)
+ for(let j=0;j<n;j++){
+ const w=(width+2.8)/n,t=(j+.5-n/2)*w
+ const top=solid(x+u*t,y+7.695,z-v*t,abs(u)*w+abs(v)*2.5,abs(v)*w+abs(u)*2.5,'bridge',y+6.56)
+ top.arch=true
+ }
  const a=group(g,x,y,z);a.rotation.y=rot
  const brick=(c,u,v,w,h,d)=>box(a,c,u,v,0,w,h,d)
  for(const k of [-1,1]){
@@ -262,6 +278,10 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  for(let j=0;j<6;j++)box(a,j===2?ivory:c,1.55-j*.17,h*(.87-.095*j),.35*sin(j),3.1-j*.34,h*.102,.12)
  }
  function dome(x,y,z,r){
+ for(let i=0;i<4;i++){
+ const radius=r*Math.sqrt(1-((i+.5)/4)**2)
+ solid(x,y+r*(i+1)/4,z,2*radius,2*radius).radius=radius
+ }
  mesh(g,new T.SphereGeometry(r,12,6,0,PI*2,0,PI/2),teal,x,y,z)
  cyl(gilt,x,y+r+.5,z,.12,.27,1.5)
  gem(gilt,x,y+r+1.5,z,.49)
@@ -324,6 +344,7 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  for(const p of town)p.fastLine=true
  for(const x of [-277,-193]){
  const y=height(x,85)
+ solid(x,y+18.36,85,7.2,7.2).radius=3.6
  cyl(0xffd6a0,x,y+9,85,2.6,3.8,18)
  for(const h of [6,14,18])cyl(teal,x,y+h,85,3.6,3.8,.68)
  dome(x,y+18.4,85,2.65)
@@ -407,6 +428,7 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  for(const k of [-1,1]){
  const x=k*12,z=-5.7*k,y=height(x,z)
  cyl(bronze,x,(y+crown+12)/2,z,1.2,2.35,crown+12-y)
+ solid(x,crown+12.55,z,3.6,3.6).radius=1.8
  cyl(gilt,x,crown+12.2,z,1.8,1.8,.7)
  gem(tile,x,crown+15,z,2.25)
  }
@@ -477,10 +499,11 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  const launch=pad(lip.x-8,lip.z,height(lip.x-8,lip.z)+1.2,6,'masonry',6,false)
  power(launch,'jump')
  }
- for(const p of jade)stone(teal,p.x,p.y+.018,p.z,1.42,.03,6.5)
+ for(const p of jade)stone(teal,p.x,p.y+.062,p.z,1.42,.036,6.5)
  for(const k of [-1,1])for(let i=0;i<4;i++){
  const x=224+i*13,z=-229+k*32
  const y=height(x,z)
+ solid(x,y+10.08,z,4.2,4.2).radius=2.1
  cyl(ivory,x,y+5,z,1.2,1.65,10)
  cyl(gilt,x,y+9.8,z,2.1,2.1,.56)
  mesh(g,new T.ConeGeometry(2.7,3.5,5),teal,x,y+11.8,z)
@@ -553,6 +576,7 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  arch(57,64,-209,8,0,indigo)
  // A brass equatorial telescope, glass lens, sighting rings and fork mount.
  const ox=86,oz=-249
+ solid(ox,197.265,oz,6,6).radius=3.02
  cyl(indigo,ox,195.4,oz,2.6,3.3,2.8,16)
  cyl(gilt,ox,197,oz,3.02,3.02,.53,16)
  for(const s of [-1,1])stone(teal,ox,199.8,oz+2.4*s,1.35,6.1,1.28)
@@ -579,6 +603,8 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  const x=-82+14*k,z=-236+k*(i-3.5)*10
  tomb.push([x,z,43+(k<0?i:7-i)*1.46,6,'masonry'])
  const u=x+k*11
+ solid(u,58.325,z,3.8,3.8).radius=1.9
+ solid(u,59.675,z,5,10,'bridge',58.325)
  cyl(ivory,u,50,z,1.48,1.85,16)
  for(const y of [43,55,58])cyl(y===55?teal:gilt,u,y,z,1.92,1.92,.65)
  stone(0xd58850,u,59,z,5,1.35,10)
@@ -627,10 +653,12 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  pad(-74,202,9.8,7,'timber',6,false)
  for(const k of [-1,1]){
  const x=-82+k*11
+ solid(x,17,229,3,4)
  stone(umber,x,8,229,3,18,4)
  hoop(bronze,x,14,231.3,4,.56)
  for(let j=0;j<4;j++)stone(umber,x,14,231.3,.33,8,.35).rotation.z=j*PI/4
  }
+ solid(-82,16.625,229,25,4,'bridge',15.375)
  stone(teal,-82,16,229,25,1.25,4)
  // Iridescent salt chimneys, with a cut through the crystal garden.
  region=11

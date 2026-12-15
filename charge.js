@@ -80,7 +80,7 @@ export function chargeEffect(runner){
  root.visible=false
  function tint(kind){
  halo.material.color.set(types[kind].color)
- uniforms.tint.value.set(kind==='dash'?0xa22aff:0x1084ff)
+ uniforms.tint.value.set(kind==='surf'?0xffba00:kind==='dash'?0xa22aff:0x1084ff)
  core.material.color.copy(halo.material.color)
  ink.color.copy(halo.material.color).lerp(new T.Color(0xffffff),.35)
  }

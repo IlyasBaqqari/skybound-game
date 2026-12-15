@@ -2,6 +2,7 @@ import * as T from 'three'
 
 export const types={
  jump:{name:'Super Jump',color:'#3dbaff',base:2*10.3**2/48,max:35},
+ surf:{name:'Wave Run',color:'#ffda1f',base:20,max:20},
  dash:{name:'Super Dash',color:'#b875ff',base:8,max:30}
 }
 const $=id=>document.getElementById(id)
@@ -79,7 +80,7 @@ export class Abilities{
  item.cooldown=item.pad?2:90
  }
  }
- draw(yaw,hold=0,chain=0){
+ draw(yaw,chain=0,unlocked=false){
  const time=performance.now()*.003
  for(const p of this.items){
  const inactive=p.cooldown>0
@@ -92,6 +93,7 @@ export class Abilities{
  const full=this.points===12,kind=this.armed
  meter.classList.toggle('full',full)
  $('pick').hidden=!full||this.charge!==null
+ $('surfChoice').hidden=!unlocked
  $('ready').hidden=!kind
  $('aura').hidden=!kind
  $('amount').textContent=this.points+'/12'
@@ -110,17 +112,15 @@ export class Abilities{
  const stored=this.stack.at(-1-i),slot=icons[i]
  slot.hidden=!stored
  if(!stored)continue
- slot.textContent=stored==='jump'?'↑':'»'
+ slot.textContent=stored==='jump'?'↑':stored==='surf'?'≈':'»'
  slot.style.color=types[stored].color
  slot.title=types[stored].name
  }
  const touch=matchMedia('(pointer:coarse),(max-width:650px)').matches
- const input=touch?'jump':'Space'
+ const input=touch?'Power':'Shift'
  const pending=this.charge===null
- $('readyText').textContent=pending?info.name+' · Hold '+input:this.distance.toFixed(1)+' m · Release'
- // White marks the deliberate hold. The power colour measures actual charge.
- $('charge').classList.toggle('priming',pending&&hold>0)
- $('charge').style.transform='scaleX('+(pending?hold:this.fraction)+')'
+ $('readyText').textContent=pending?(innerWidth<=540?info.name:info.name+' · '+input):this.distance.toFixed(1)+' m · Release'
+ $('charge').style.transform='scaleX('+(pending?0:this.charge/3)+')'
  }
  }
 }

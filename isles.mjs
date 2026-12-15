@@ -54,8 +54,8 @@ try{
  pos.set(-276,15,-278);apex=31;ground=null;vy=-10
  this.tick(20)
  if(!crash?.burning||swimming)throw Error('lava')
- this.tick(240)
- if(crash||ground!==p)throw Error('checkpoint')
+ this.tick(380)
+ if(wipe||crash||ground!==p)throw Error('checkpoint')
  },
  level(){build(2);return [paint.shell.color.getHex(),!!suit.children[0].material.map]}
  }`})

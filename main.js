@@ -1,4 +1,5 @@
-import {isleSites,islandFloor,islandColor,buildIsles,paintIsles,islandPaths,islandEffects,plantIsles,islandFlights,shadeBrasa,sliceGeometry,atLava,lavaY} from './isles.js'
+import {createTide} from './tide.js'
+import {streets,isleSites,islandFloor,islandColor,buildIsles,paintIsles,islandPaths,islandEffects,plantIsles,islandFlights,shadeBrasa,sliceGeometry,atLava,lavaY} from './isles.js'
 import {makePortal,portals,threshold,worlds} from './portal.js'
 import {riftSites,riftFlights,basin,sandColor,paths,paintPaths,buildRift,coinShape,byPath,riftPlant} from './rift.js'
 import {flightGear} from './flight-gear.js'
@@ -16,9 +17,10 @@ import '@fontsource/barlow/latin-600.css'
 import '@fontsource/barlow/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import './style.css'
+import './tide.css'
 
 const $=id=>document.getElementById(id)
-const scene=new T.Scene(), camera=new T.PerspectiveCamera(56,1,.05,940)
+const scene=new T.Scene(), camera=new T.PerspectiveCamera(56,1,.17,940)
 const renderer=new T.WebGLRenderer({antialias:true})
 renderer.domElement.id='game'
 document.body.append(renderer.domElement)
@@ -32,9 +34,12 @@ function resize(){
 window.onresize=resize;resize()
 scene.fog=new T.FogExp2(0xbceafa,.0034)
 const sky=new T.Mesh(new T.SphereGeometry(820,32,24),new T.ShaderMaterial({
- uniforms:{desert:{value:false}},side:T.BackSide,vertexShader:'varying vec3 dir; varying float h; void main(){dir=position;h=position.y/820.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`uniform bool desert; varying vec3 dir; varying float h;void main(){
+ uniforms:{desert:{value:false},island:{value:false}},side:T.BackSide,vertexShader:'varying vec3 dir; varying float h; void main(){dir=position;h=position.y/820.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`uniform bool desert,island; varying vec3 dir; varying float h;void main(){
  vec3 sky=mix(vec3(.72,.94,1.),vec3(.022,.34,.89),smoothstep(-.18,.25,h));
+ if(island){
+ sky=mix(vec3(.345,.831,.855),sky,smoothstep(.0,.32,h));
+ }
  if(desert){
  sky=mix(vec3(1.,.59,.32),vec3(.085,.19,.62),smoothstep(-.04,.54,h));
  float r=distance(normalize(dir),normalize(vec3(.39,.31,-.93)));
@@ -180,7 +185,7 @@ const coinAreas=riftSites.map(([name,x,z,,radius,total],i)=>{
 })
 const sliceGeo=sliceGeometry()
 const sliceAreas=isleSites.map(([name,x,z,radius,total,,,color],index)=>{
- const material=new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.26,roughness:.36,vertexColors:true})
+ const material=new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.21,roughness:.49,vertexColors:true})
  return {name,x,z,radius,total,color,material,index,slice:true,found:0}
 })
 let area=trails,rift=false,isles=false,selectedWorld=0,worldIndex=0,limit=320,atlasScale=.68
@@ -309,10 +314,10 @@ function ridgeFloor(x,z){
 // are clipped by depth, including where the river bends under a bridge.
 const waterMaterial=new T.ShaderMaterial({
  transparent:true,depthWrite:false,side:T.DoubleSide,
- uniforms:{time:{value:0},ocean:{value:false}},
+ uniforms:{time:{value:0},ocean:{value:false},mist:{value:.005}},
  vertexShader:`attribute float depth;varying float v;varying vec2 p;
  void main(){v=depth;p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying float v; varying vec2 p;uniform float time;uniform bool ocean;
+ fragmentShader:`varying float v; varying vec2 p;uniform float time;uniform bool ocean;uniform float mist;
  void main(){
  float ripple=sin(p.y*4.+time*2.+sin(p.x*.87+time))+sin(p.x*1.9-time+p.y*3.);
  // v measures depth to the bed in metres, including interpolated shores.
@@ -327,8 +332,9 @@ const waterMaterial=new T.ShaderMaterial({
  vec3 tropical=mix(vec3(.005,.49,.53),vec3(.006,.119,.272),smoothstep(2.,14.,v-reef*3.));
  float glint=.19*smoothstep(1.78,2.,ripple)*(1.-smoothstep(24.,136.,d));
  color=mix(color,tropical+glint,smoothstep(.1,1.6,v));
- float haze=smoothstep(94.,730.,d);
- gl_FragColor=vec4(mix(color,vec3(.63,.86,.97),haze),mix(mix(.36,.58,depth),1.,haze));
+ float distanceToEye=length(vec3(cameraPosition.xz-p,cameraPosition.y-5.));
+ float haze=max(1.-exp(-pow(distanceToEye*mist,2.)),smoothstep(418.,717.,d));
+ gl_FragColor=vec4(mix(color,vec3(.345,.831,.855),haze),mix(mix(.36,.58,depth),1.,haze));
  }
  #include <colorspace_fragment>
  }`
@@ -418,6 +424,8 @@ function wet(x,z){
  const i=Math.floor(u),j=Math.floor(v),k=i+j*stride
  return !!(flooded[k+1]||flooded[k+stride]||flooded[u-i+v-j<=1?k:k+1+stride])
 }
+// Use depth at the feet, including the interpolated shoreline.
+function deepWater(x,z){return wet(x,z)&&waterline-height(x,z)>=.93}
 function splash(drop){
  hover=powerHold=null;dash=null;boostJump=autoChute=false;abilities.charge=null
  clearFlight();swimming=true;cutAway=false;ground=climb=pivot=null
@@ -434,7 +442,7 @@ function swim(dt,dx,dz){
  vx=dx*WALK;vz=dz*WALK
  move('x',vx*dt);move('z',vz*dt)
  const bed=height(pos.x,pos.z)
- if(!wet(pos.x,pos.z)){
+ if(!deepWater(pos.x,pos.z)){
  swimming=false;fieldFloor.y=bed;finishLanding(fieldFloor);apex=bed
  body.rotation.x=body.position.y=0
  return
@@ -628,7 +636,7 @@ function vegetation(){
  const tree=i%3===0
  if(near(x,z,tree?3:1.3)||Math.abs(height(x+1,z)-y)+Math.abs(height(x,z-1)-y)>.93)continue
  if(tree){
- if(islandPaths.some(path=>path.some(p=>Math.abs(x-p.x)<3.5&&Math.abs(z-p.z)<3.5)))continue
+ if(streets.some(path=>path.some(p=>Math.abs(x-p.x)<4&&Math.abs(z-p.z)<4))||islandPaths.some(path=>path.some(p=>Math.abs(x-p.x)<3.5&&Math.abs(z-p.z)<3.5)))continue
  const orchard=Math.hypot(x-285,z-278)<69
  const t=orchard?4:y<14||rand()<.32?i%2:rand()<.17?3:rand()<.5?5:2
  plant(x,z,6+rand()*(y>27?15:10),t)
@@ -758,10 +766,10 @@ function platform(x,y,z,w=4,d=4,kind='deck',collect=true,base=!mode&&area===area
  }
  for(const k of [-1,1]){
  box(g,wood,k*(w/2-.4),y-.48,0,.4,.5,d)
- for(const l of [-1,1])box(g,0x633d23,k*(w/2-.36),y*.5,l*(d/2-.4),.54,y,.54)
+ for(const l of [-1,1])box(g,0x633d23,k*(w/2-.36),y*.5-.145,l*(d/2-.4),.54,y-.29,.54)
  }
  }else if(kind==='masonry'){
- box(g,0x8b887d,0,y/2,0,w,y,d)
+ box(g,0x8b887d,0,y/2-.15,0,w,y-.30,d)
  for(let j=1;j<y-.3;j+=1.35){
  box(g,0x706e68,0,j,0,w+.025,.062,d+.025)
  for(const k of [-1,1]){
@@ -784,10 +792,10 @@ function platform(x,y,z,w=4,d=4,kind='deck',collect=true,base=!mode&&area===area
  bevel.rotation.y=h
  }
  }else if(kind==='rock'){
- box(g,stone,0,y/2,0,w,y,d,Math.min(y*.25,.36))
+ box(g,stone,0,y/2-.065,0,w,y-.13,d,Math.min(y*.25,.36))
  box(g,mode===3?0xe9f8ff:mode===2?0xc59245:0x82b345,0,y-.105,0,w+.06,.22,d+.06,.104)
  }else if(kind==='house'){
- box(g,[0xe7af69,0xe38153,0xffe0a6,0xd67556][Math.floor(rand()*4)],0,y/2,0,w,y,d)
+ box(g,[0xe7af69,0xe38153,0xffe0a6,0xd67556][Math.floor(rand()*4)],0,y/2-.085,0,w,y-.17,d)
  box(g,0xad452b,0,y-.22,0,w+.32,.32,d+.32)
  box(g,mode===3?0x6386ab:0xe87942,0,y-.05,0,w+.37,.12,d+.37)
  for(let i=0;i<4;i++){
@@ -803,11 +811,11 @@ function platform(x,y,z,w=4,d=4,kind='deck',collect=true,base=!mode&&area===area
  }else{
  const pad=kind==='pad'
  if(kind==='crate'){
- box(g,wood,0,y/2,0,w,y,d)
+ box(g,wood,0,y/2-.125,0,w-.04,y-.25,d-.04)
  for(let i=0;i<4;i++){
  const side=group(g);side.rotation.y=i*Math.PI/2
  const a=i%2?d:w,b=(i%2?w:d)/2
- for(const k of [-1,1])box(side,plank,k*(a/2-.11),y*.5,b,.21,y,.1)
+ for(const k of [-1,1])box(side,plank,k*(a/2-.11),y*.5-.13,b,.21,y-.26,.1)
  box(side,plank,0,y*.5,b,Math.hypot(a-.25,y-.23),.16,.095).rotation.z=Math.atan2(y-.23,a-.25)
  }
  }else{
@@ -815,18 +823,18 @@ function platform(x,y,z,w=4,d=4,kind='deck',collect=true,base=!mode&&area===area
  for(let i=0;i<4;i++){
  const side=group(g);side.rotation.y=i*Math.PI/2
  const a=i%2?d:w,b=(i%2?w:d)/2
- for(const k of [-1,1])box(side,0x643e28,k*(a/2-.2),y*.5,b-.15,.3,y,.3)
+ for(const k of [-1,1])box(side,0x643e28,k*(a/2-.2),y*.5-.13,b-.15,.3,y-.26,.3)
  for(let h=.18;h<y-.35;h+=.39)box(side,0xb36b39,0,h,b-.17,a-.65,.35,.07)
  }
  }
  box(g,pad?navy:plank,0,y-.13,0,w,.26,d)
- for(let j=-d/2+.38;j<d/2;j+=.4)box(g,wood,0,y+.002,j,w,.004,.018)
+ for(let j=-d/2+.38;j<d/2;j+=.4)box(g,wood,0,y+.003,j,w-.59,.018,.018)
  for(const k of [-1,1]){
- box(g,orange,k*(w/2-.14),y-.11,0,.28,.25,d+.04)
- box(g,orange,0,y-.13,k*d/2,w,.24,.04)
+ box(g,orange,k*(w/2-.13),y-.11,0,.30,.27,d+.08)
+ box(g,orange,0,y-.13,k*d/2,w-.54,.24,.04)
  box(g,white,k*(w/2-.47),y-.12,d/2+.026,.2,.24,.02)
  }
- if(pad)for(const k of [-1,1])for(let i=0;i<2;i++)box(g,orange,k*.54,y+.021,-.34+i*.69,1.32,.018,.35).rotation.y=-k*.52
+ if(pad)for(const k of [-1,1])for(let i=0;i<2;i++)box(g,orange,k*.54,y+.038,-.34+i*.69,1.32,.018,.35).rotation.y=-k*.52
  }
  if(kind==='check'||kind==='finish'){
  for(const k of [-1,1]){
@@ -978,12 +986,12 @@ function practiceHUD(){
  }
  if(isles&&ground?.climbRoute){
  el.hidden=false
- el.textContent=ground.launch?'Hold '+(touch?'Jump':'Space')+' to full charge':isleSites[ground.climbRoute][0]+' · '+(ground.segment+1)+' / '+isleSites[ground.climbRoute][4]
+ el.textContent=ground.launch?'Hold '+(touch?'Power':'Shift')+' to full charge':isleSites[ground.climbRoute][0]+' · '+(ground.segment+1)+' / '+isleSites[ground.climbRoute][4]
  return
  }
  if(rift&&ground?.gallery!==undefined&&(ground.launch||ground.gallery===14)){
  el.hidden=false
- el.textContent=ground.launch?'Starwatch · Hold '+(touch?'Jump':'Space')+' to full charge':'Starlight · Follow the west runway'
+ el.textContent=ground.launch?'Starwatch · Hold '+(touch?'Power':'Shift')+' to full charge':'Starlight · Follow the west runway'
  return
  }
  el.hidden=!attempt
@@ -1041,7 +1049,7 @@ function speedways(){
  box(g,wood,0,-.72,k*(width/2-.6),length,.65,.55)
  for(const side of [-1,1]){
  const u=side*(length/2-1),v=k*(width/2-.6)
- box(g,wood,u,-drop/2,v,.55,drop,.55)
+ box(g,wood,u,-drop/2-.22,v,.55,drop-.44,.55)
  box(g,cream,u,-.5,v,.59,.19,.59)
  }
  }
@@ -1053,13 +1061,16 @@ function speedways(){
  // Masonry piers with a vaulted opening beneath the running surface.
  box(g,0xccb989,0,-.32,0,length,.64,width)
  for(const side of [-1,1]){
- box(g,0x998979,side*(length/2-1.1),-drop/2-.55,0,2.2,drop,width-.7)
+ const offset=side*(length/2-1.1)
+ platforms.push({x:x+(across?offset:0),z:z+(across?0:offset),y:y-.55,
+ w:across?2.2:width-.7,d:across?width-.7:2.2,kind:'masonry'})
+ box(g,0x998979,offset,-drop/2-.55,0,2.2,drop,width-.7)
  for(let j=0;j<3;j++)box(g,j%2?0xb4a28a:0xafa18c,side*(length/2-1.6-.36*j),-2.75+.79*j,0,2.8,.83,width-.46)
  for(let j=4;j<drop;j+=3)box(g,0xc0b094,side*(length/2-1.1),-j,0,2.34,.22,width-.45)
  }
  }else{
  const r=length*.52
- mesh(g,new T.CylinderGeometry(r,r+3,drop,9),0x6e757b,0,-drop/2,0).scale.z=width/length
+ mesh(g,new T.CylinderGeometry(r,r+3,drop,9),0x6e757b,0,-drop/2-.29,0).scale.z=width/length
  mesh(g,new T.CylinderGeometry(r,r+.13,.38,9),i%3===1?0xb7a991:0x94bb49,0,-.19,0).scale.z=width/length
  for(let j=0;j<4;j++)rock(g,0x888677,Math.sin(i+j)*r,-1.4,Math.cos(i+j)*width*.46,1.7,1.25,1.56)
  }
@@ -1095,6 +1106,11 @@ function waterfront(){
  boat.rotation.y=.12*x
  const hull=mesh(boat,new T.CylinderGeometry(1.5,1.1,.92,8),c,0,.16,0)
  hull.scale.z=2.1
+ for(const t of [-1.72,0,1.72]){
+ const radius=t?1.12:1.48
+ platforms.push({x:x+t*Math.sin(boat.rotation.y),z:z+t*Math.cos(boat.rotation.y),y:waterline+.62,
+ w:2*radius,d:2*radius,radius,kind:'bridge'})
+ }
  box(boat,wood,0,3,0,.12,6,.12)
  const sail=new T.BufferGeometry()
  sail.setAttribute('position',new T.Float32BufferAttribute([0,1,0,0,5.8,0,0,1,2.3,0,1,2.3,0,5.8,0,0,1,0],3))
@@ -1152,7 +1168,7 @@ function excursions(){
  const r=kind==='isle'?3.8:3.05
  const p={x,y,z,w:r*1.7,d:r*1.7,kind:'rock'}
  platforms.push(p);lake.push(p)
- mesh(blocks,new T.CylinderGeometry(r,4.6,y-3,8),0x797977,x,(y+3)/2,z)
+ mesh(blocks,new T.CylinderGeometry(r,4.6,y-3,8),0x797977,x,(y+3)/2-.16,z)
  for(let n=0;n<5;n++){
  const a=x*.31+n*1.256,h=(y-5)*(.33+.12*Math.cos(n+x))
  rock(blocks,n%2?0x7e8278:0x878575,x+Math.sin(a)*r,5+h*.6,z+Math.cos(a)*r,1.3,h,1.1)
@@ -1218,8 +1234,11 @@ function landmarks(){
  platform(x,1.45+j*1.38,z,4.6,5,j%3===0?'rock':'bridge',true,54)
  }
  platform(263,14,-234,9,9,'masonry',true,54)
- for(let j=0;j<3;j++)mesh(blocks,new T.CylinderGeometry(2.2-j*.4,2.7-j*.4,3,10),j===1?white:orange,263,69.5+j*3,-234)
- rock(blocks,0xffdc76,263,78,-234,2,1.8,2)
+ // Keep the station's original ring centred and accessible beside the lamp.
+ const lampX=265.1,lampZ=-236.1
+ for(let j=0;j<3;j++)mesh(blocks,new T.CylinderGeometry(2.2-j*.4,2.7-j*.4,3,10),j===1?white:orange,lampX,69.5+j*3,lampZ)
+ rock(blocks,0xffdc76,lampX,78,lampZ,2,1.8,2)
+ platforms.push({x:lampX,y:79.5,z:lampZ,w:4.2,d:4.2,radius:2.1,kind:'masonry'})
  platform(252,10,-230,6,6,'pad',true,54)
  area=areas[6]
  // A packing barn with yard stacks and long orchard rows.
@@ -1408,7 +1427,7 @@ const openings=[
 const exits=[
  [[-8,10],[-19,16],[-32,16],[-43,22],[-49,33],[-49,46],[-42,56],[-30,60],[-18,56],[-7,50],[5,50],[15,57],[21,68],[21,81],[15,92],[3,96]],
  [[-7,11],[-7,24],[1,34],[13,38],[26,38],[38,33],[45,22],[45,9],[52,-2],[64,-7],[77,-7],[89,-2],[95,10],[95,23],[90,35],[80,43]],
- [[-12,7],[-25,7],[-38,11],[-49,19],[-54,32],[-50,45],[-40,54],[-27,59],[-14,54],[-4,45],[9,42],[21,48],[29,59],[29,73],[21,84],[8,89]]
+ [[-12,7],[-25,7],[-38,11],[-51.5,19],[-54,32],[-50,45],[-40,54],[-27,59],[-14,54],[-4,45],[9,42],[21,48],[29,59],[29,73],[21,84],[8,89]]
 ]
 let townCenter
 function gate(p,c,across=false){
@@ -1726,7 +1745,8 @@ function course(level){
  const [x,z]=points[i],y=profile[i],hub=i%8===7
  const size=hub?9:level===1?8:level===2?7.6:7.25
  let kind=i<3?'log':i<7?'rock':i<8?'deck':i<16?'house':i<19?'ruin':i<24?'bridge':level===2?'ruin':'rock'
- const w=kind==='house'?9.5:size,d=kind==='house'?8.5:size
+ // A wider first timber landing catches the diagonal sprint out of the ruins.
+ const w=kind==='house'||level===3&&i===19?9.5:size,d=kind==='house'?8.5:size
  const p=platform(x,y,z,w,d,kind,!hub&&i!==5&&i!==18)
  if(hub){
  p.kind=i===31?'finish':'check'
@@ -1811,7 +1831,7 @@ function build(level){
  drawEruption(isles,0)
  scenery.visible=!worldIndex;clouds.position.y=rift?21:0
  clouds.visible=!isles;tradeClouds.visible=isles
- sky.material.uniforms.desert.value=rift
+ sky.material.uniforms.desert.value=rift;sky.material.uniforms.island.value=isles
  scene.fog.color.set(isles?0x9debee:rift?0xffc494:0xbceafa)
  sun.color.set(isles?0xffefd8:rift?0xffdfbc:0xfff3d9)
  document.body.classList.toggle('rift',rift)
@@ -1861,6 +1881,7 @@ function build(level){
  $('map').classList.remove('large')
  roads();vegetation()
  indexIsles()
+ tide.load(isles,platforms,islandRoutes,height)
  if(!mode)makeMap()
  batch(blocks)
  blocks.children[0].castShadow=blocks.children[0].receiveShadow=true
@@ -1889,7 +1910,7 @@ function update(){
 }
 // Flight and hard landings use clearance above the surface directly below.
 const HARD_FALL=16, MIN_FLIGHT=10, OPEN_SUIT=.7, OPEN_CHUTE=2
-let flight='',deploy=0,apex=0,safe=null,crash=null,power=0,approach=0
+let flight='',deploy=0,apex=0,safe=null,crash=null,flowFlash=0,approach=0
 const gear=flightGear(body,runner,paint)
 const {suit,canopy}=gear,bolts=[]
 function clearFlight(){
@@ -1925,14 +1946,33 @@ function below(){
 }
 // Flow is banked separately from the current chain and from pickup cooldowns.
 const abilities=new Abilities(world)
+const tide=createTide(scene,waterline)
+const seaFloor={kind:'surf',y:waterline}
+let surfTime=0,surfYaw=0
+function startSurf(seconds){
+ surfTime=Math.max(surfTime,seconds)
+ surfYaw=Math.hypot(vx,vz)>2?Math.atan2(-vx,-vz):yaw
+ if(swimming){
+ swimming=false;body.rotation.x=body.position.y=0
+ pos.y=apex=waterline;vy=0;ground=seaFloor
+ }
+ chargeFX.fire('surf',.75)
+}
+function endSurf(){
+ surfTime=0
+ if(ground===seaFloor)ground=null
+ const slow=Math.min(1,RUN/Math.max(.001,Math.hypot(vx,vz)))
+ vx*=slow;vz*=slow
+}
+
 const chargeFX=chargeEffect(runner)
 let touchSprint=false,sprintKey='',lastForward=null
 let hover=null,dash=null,powerHold=null,boostJump=false,autoChute=false
 const JUMP_HEIGHT=2.1675
-const HOLD_SECONDS=.75
 // Starting a charge arrests a fall. Upward velocity finishes its arc.
 function holdPower(){
- hover={x:pos.x,z:pos.z,base:pos.y,rise:Math.max(0,vy),vx,vz}
+ hover={x:pos.x,z:pos.z,base:pos.y,rise:Math.max(0,vy),vx,vz,from:ground}
+ ground=null
  vx=vy=vz=wallTime=grace=buffer=edgeTime=kickLock=0
  pivot=null
  autoChute=boostJump=false
@@ -1942,8 +1982,17 @@ function hoverStep(dt){
  const h=hover
  h.rise=Math.max(0,h.rise-24*dt)
  h.base+=h.rise*dt
- const lift=abilities.armed==='dash'?JUMP_HEIGHT*T.MathUtils.smoothstep(abilities.charge,0,3):0
- pos.set(h.x,h.base+lift,h.z)
+ const lift=abilities.armed==='dash'?(h.from?.85:0)+(h.from?3.35:JUMP_HEIGHT)*T.MathUtils.smoothstep(abilities.charge,0,3):0
+ let nextY=h.base+lift
+ // A charged rise must respect the same overhead arches as a normal jump.
+ for(const p of localPlatforms()){
+ if(p.bottom===undefined||!inside(p)||pos.y+HEAD_HEIGHT>p.bottom+.001)continue
+ if(nextY+HEAD_HEIGHT>=p.bottom){
+ nextY=p.bottom-HEAD_HEIGHT
+ h.rise=0
+ }
+ }
+ pos.set(h.x,nextY,h.z)
  apex=Math.max(apex,pos.y)
  runner.rotation.y=yaw
  camY=T.MathUtils.damp(camY,pos.y,9,dt)
@@ -1954,39 +2003,31 @@ function hoverStep(dt){
  collectRings()
 }
 function choose(kind){
+ if(kind==='surf'&&!tide.unlocked)return
  if(!paused&&!wipe&&!crash&&!portal.busy&&!powerHold)abilities.choose(kind)
 }
-function pressJump(source='keyboard'){
- if(paused||wipe||crash||flight||hover||portal.busy||powerHold)return
- // Every press is a normal jump first, including a buffered landing or wall kick.
- if(!dash)buffer=.19
- if(!swimming&&!climb&&abilities.armed)powerHold={source,time:0,takeoff:!!dash||!!ground||grace>0}
+function pressJump(){
+ if(!paused&&!wipe&&!crash&&!flight&&!hover&&!portal.busy&&!dash)buffer=.19
 }
-function advanceHold(dt){
- if(!powerHold||hover)return
- if(flight||swimming||climb||!abilities.armed||ground&&!buffer){
- powerHold=null
+function pressPower(source='keyboard'){
+ if(!abilities.armed||paused||wipe||crash||climb||flight||dash||hover||portal.busy)return
+ if(abilities.armed==='surf'){
+ if(surfTime>0)return
+ abilities.stack.pop()
+ startSurf(20)
  return
  }
- // Only one continuous press can reach the threshold. A hold during a dash
- // can arm the next move, but must still be held when that dash finishes.
- powerHold.time=Math.min(HOLD_SECONDS,powerHold.time+dt)
- if(powerHold.time>=HOLD_SECONDS-1e-8&&!dash&&!ground)pressPower()
-}
-function releaseJump(source='keyboard'){
- if(powerHold?.source!==source)return
- powerHold=null
- if(hover)releasePower()
-}
-function pressPower(){
- if(ground||!abilities.armed||paused||wipe||crash||climb||swimming||flight||dash||hover)return
+ if(swimming)return
+ powerHold=source
  abilities.charge=0
  holdPower()
+ hoverStep(0)
 }
-function releasePower(){
- if(!hover||abilities.charge===null)return
+function releasePower(source=powerHold){
+ if(!hover||source!==powerHold||abilities.charge===null)return
  if(portal.cinematic){deferredRelease=true;return}
  if(paused||wipe)return
+ powerHold=null
  const kind=abilities.armed,amount=abilities.distance,fraction=abilities.fraction
  const h=hover
  hover=null
@@ -2038,7 +2079,6 @@ function dashStep(){
  collectRings()
  if(dash.index===dash.count){
  dash=null
- advanceHold(0)
  }
 }
 function enoughHeight(){
@@ -2049,12 +2089,14 @@ function enoughHeight(){
 function openQuickChute(){
  autoChute=false
  if(!enoughHeight())return
+ if(surfTime)endSurf()
  boostJump=autoChute=false
  flight='land';deploy=OPEN_CHUTE;vy=-3
  canopy.visible=true;suit.visible=false;canopy.scale.setScalar(1)
 }
 $('jumpChoice').onclick=()=>choose('jump')
 $('dashChoice').onclick=()=>choose('dash')
+$('surfChoice').onclick=()=>choose('surf')
 
 function canFly(){
  return !ground&&!swimming&&!climb&&!hover&&!dash&&!crash&&!paused&&!portal.busy&&!wipe
@@ -2071,6 +2113,7 @@ function toggleSuit(){
  }
  if(!enoughHeight())return
  if(flight)releaseGear()
+ if(surfTime)endSurf()
  boostJump=autoChute=cutAway=false
  flight='opening';deploy=0;suit.visible=true
  canopy.visible=false
@@ -2090,6 +2133,7 @@ function toggleGlider(){
  }
  if(!enoughHeight())return
  if(boostJump){openQuickChute();return}
+ if(surfTime)endSurf()
  // Q can open the canopy from free fall as well as from the suit.
  cutAway=false;flight='chute';deploy=0;canopy.visible=true
 }
@@ -2131,7 +2175,7 @@ function fly(dt,x,z){
  canopy.scale.set(Math.max(.01,brake),Math.sqrt(brake),Math.max(.01,brake))
  camY=T.MathUtils.damp(camY,pos.y,12,dt)
  if(surface.y<pos.y)surface=gateLanding(from)||surface
- if(pos.y<=waterline&&surface.y<waterline&&wet(pos.x,pos.z)){
+ if(pos.y<=waterline&&surface.y<waterline&&deepWater(pos.x,pos.z)){
  splash(Math.max(apex-waterline,vy*vy/48));return
  }
  if(isles&&atLava(pos.x,pos.z)&&pos.y<=lavaY)return
@@ -2153,7 +2197,7 @@ function wreck(burning=false){
  const v=new T.Vector3((i%2?1:-1)*1.5,1.5+i*.3,-(speed*.14+y*2))
  return {p,old:p.clone().addScaledVector(v,-1/120)}
  })
- crash={nodes,time:0,burning};vx=vy=vz=0;power=0
+ crash={nodes,time:0,burning};vx=vy=vz=0;flowFlash=surfTime=0
  feedback(burning?'Lava':'Hard landing',1.45)
 }
 function tumble(dt){
@@ -2184,7 +2228,9 @@ function tumble(dt){
  }
  })
  camY=T.MathUtils.damp(camY,pos.y,10,dt)
- if((crash.time+=dt)>.95)wipe=dt
+ crash.time+=dt
+ if(crash.burning)body.position.y-=1.58*T.MathUtils.smoothstep(crash.time,.12,1.91)
+ if(crash.time>(crash.burning?2.02:.95))wipe=dt
 }
 const boltShape=new T.Shape()
 boltShape.moveTo(.3,.87);for(const [x,y] of [[-.52,-.06],[-.08,-.06],[-.3,-.87],[.54,.15],[.12,.15]])boltShape.lineTo(x,y)
@@ -2195,20 +2241,16 @@ function lightning(x,y,z){
  const o=new T.Mesh(boltGeo,boltMat);o.position.set(x,y+1.15,z);world.add(o)
  bolts.push({o,y:y+1.15,cooldown:0})
 }
-const WALK=9, JOG=11, RUN=15, BOOST=17, RAMP_SECONDS=1.65
+const WALK=9, JOG=11, RUN=15, SURF_SPEED=RUN*1.5, RAMP_SECONDS=1.65
 let pace=0
 function pickups(dt){
- if(power>0){
- power=Math.max(0,power-dt)
- if(!power&&!flight&&!swimming){
- const scale=Math.min(1,RUN/Math.max(.01,Math.hypot(vx,vz)))
- vx*=scale;vz*=scale
- }
- }
+ flowFlash=Math.max(0,flowFlash-dt)
+ if(surfTime>0&&(surfTime-=dt)<=1e-8)endSurf()
+ tide.step(dt,pos,ground===seaFloor,surfTime>0,isles&&!flight&&!dash&&!hover,startSurf)
  for(const b of bolts){
  b.cooldown-=dt
  if(b.cooldown<=0&&Math.abs(pos.y+1-b.y)<1.7&&Math.hypot(pos.x-b.o.position.x,pos.z-b.o.position.z)<1.6){
- power=9;pace=1;b.cooldown=24
+ abilities.points=Math.min(12,abilities.points+6);flowFlash=.78;b.cooldown=24
  }
  b.o.visible=b.cooldown<=0
  }
@@ -2223,7 +2265,7 @@ function spawn(afterCrash=false){
  if(mode>=6){abilities.stack.length=0;for(const p of abilities.items){p.cooldown=0;p.claimed=false}}
  wipe=0;returning=false
  pivot=null;lastForward=null;sprintKey=''
- attempt=practiceGate=null;swimming=cutAway=false;clearFlight();crash=null;power=approach=0
+ attempt=practiceGate=null;swimming=cutAway=false;clearFlight();crash=null;flowFlash=approach=surfTime=0;tide.clearTrail()
 
  pace=0;hideFlow();climb=wall=null;runTime=edgeTime=kickLock=actionTime=0
  chain=impact=wallTime=0;contact=1;kicked=false
@@ -2246,6 +2288,7 @@ function cancelHold(){
  powerHold=null
  if(hover){
  // Cancelling a charge must not keep the extra height of a dash.
+ ground=hover.from
  pos.y=hover.base
  vx=hover.vx;vz=hover.vz;vy=hover.rise;hover=null
  }
@@ -2266,13 +2309,15 @@ function menu(type){
  $('overlay').hidden=false;$('choices').replaceChildren()
  $('overlay').querySelector('strong').textContent=mode?names[mode-1].toUpperCase():'SKYBOUND'
  $('overlay').querySelector('h1').textContent=choose?'Select level':won?'Level complete':'Paused'
- const powers='Tap Space to jump. Hold for 0.75 s on takeoff or in the air to hover. Release to fire, or keep holding for up to three seconds to charge.'
- const flightHelp='Above 10 m, E toggles the wingsuit and Q toggles the glider. Allow two seconds for it to open.'
+ const touch=matchMedia('(pointer:coarse),(max-width:650px)').matches
+ const powers=touch?'Use ↑ to jump. Tap the power beside it to fire, or hold for up to three seconds and release.':'Space jumps. Tap Shift for an instant power or hold Shift for up to three seconds and release.'
+
+ const flightHelp=touch?'Above 10 m, tap Wingsuit or Glider. The glider takes two seconds to open.':'Above 10 m, E toggles the wingsuit and Q toggles the glider. Allow two seconds for it to open.'
  const advice=mode===11?'Jump from the orange edge and press E. Steer through each hoop. Mint hoops save your flight. Press Q after the last hoop to land.':
  mode>=6?'Blue strips grant Super Jump. Purple strips grant Super Dash. '+powers+' Q queues a glider at the top of a Super Jump.':
  mode?'Reach the amber gates and mint checkpoints in order. '+flightHelp:
- 'Double-tap W and keep holding to sprint. At full Flow, 1 stores a jump and 2 stores a dash. Carry up to three. '+powers+'\n'+flightHelp+'\n'+
- (isles?'Follow the sea lanes northwest to Vila Sol. Enter the crater along the ravine or climb the outer trail. The portal is in Cala Verde.':rift?'Follow white coins up the Sunspire. Travel home from Amber Gate in the southwest.':'At 200 rings, stand still on the portal west of Basecamp to travel.')
+ (touch?'Toggle Sprint to run. Select a power at full Flow. ':'Double-tap W to sprint. At full Flow, 1 stores a jump and 2 stores a dash. ')+(tide.unlocked?(touch?'Wave Run lasts 20 seconds. ':'3 stores Wave Run. '):'')+powers+'\n'+flightHelp+'\n'+
+ (isles?'Find 12 puzzle pieces to unlock Wave Run. Follow the sea lanes northwest to Vila Sol. Enter the crater along the ravine or climb the outer trail. The portal is in Cala Verde.':rift?'Follow white coins up the Sunspire. Travel home from Amber Gate in the southwest.':'At 200 rings, stand still on the portal west of Basecamp to travel.')
  $('overlay').querySelector('p').textContent=choose?'Reach the finish as fast as you can.':won?format(elapsed)+'  •  '+score+' / '+rings.length+' rings\nBest time '+format(best(mode)||elapsed):advice
  if(choose)names.forEach((name,i)=>{
  const btn=document.createElement('button')
@@ -2305,6 +2350,7 @@ const closet=wardrobe([...areas,trails],coinAreas,sliceAreas,(index,pattern)=>{
  for(const key of Object.keys(localStorage))if(key.startsWith('skybound-rift-run-')||key.startsWith('skybound-isles-run-'))localStorage.removeItem(key)
  names.forEach((_,i)=>localStorage.removeItem(levelKey(i+1)))
  }catch{$('saveWarning').hidden=false}
+ tide.reset()
  selectedWorld=0
  changeMode(0)
 })
@@ -2313,6 +2359,12 @@ function openOutfits(event){
  paused=true;resetInput()
  closet.open(event?.currentTarget===$('unlocked')||event?.code==='KeyO',selectedWorld)
 }
+function openChart(){
+ if(!isles||wipe||paused||crash||portal.busy)return
+ paused=true;resetInput();tide.show()
+}
+$('puzzle').onclose=resume
+$('puzzleButton').onclick=openChart
 $('outfits').onclick=$('unlocked').onclick=openOutfits
 $('levels').onclick=()=>{if(!wipe&&!portal.busy)menu('levels')}
 $('free').onclick=()=>{if(!wipe&&!portal.busy)mode?changeMode(0):resume()}
@@ -2344,6 +2396,10 @@ function turn(dt){
 }
 window.onkeydown=e=>{
  if(portal.busy)return
+ if($('puzzle').open){
+ if(e.code==='KeyJ'&&!e.repeat)$('puzzle').close()
+ return
+ }
  if($('resetPrompt').open)return
  if(closet.active){
  if(e.code==='KeyO'&&!e.repeat)$('wardrobe').close()
@@ -2361,12 +2417,15 @@ window.onkeydown=e=>{
  if(e.code==='KeyQ')toggleGlider()
  if(e.code==='KeyM')$('map').click()
  if(e.code==='Space')pressJump()
+ if(e.code==='ShiftLeft'||e.code==='ShiftRight')pressPower(e.code)
+ if(e.code==='Digit3'||e.code==='Numpad3')choose('surf')
+ if(e.code==='KeyJ')openChart()
  if(e.code==='Digit1'||e.code==='Numpad1')choose('jump')
  if(e.code==='Digit2'||e.code==='Numpad2')choose('dash')
  if(e.code==='KeyR')requestRespawn()
 }
 window.onkeyup=e=>{
- if(e.code==='Space')releaseJump()
+ if(e.code==='ShiftLeft'||e.code==='ShiftRight')releasePower(e.code)
  if(e.code===sprintKey)sprintKey=''
  keys.delete(e.code)
 }
@@ -2386,10 +2445,14 @@ stick.onpointermove=e=>{
  stick.firstChild.style.transform='translate('+stickX*35+'px,'+stickZ*35+'px)'
 }
 stick.onlostpointercapture=()=>{stickX=stickZ=0;stickId=null;stick.firstChild.style.transform=''}
-$('jump').onpointerdown=e=>{$('jump').setPointerCapture(e.pointerId);pressJump(e.pointerId)}
-$('jump').onpointerup=e=>releaseJump(e.pointerId)
-$('jump').onpointercancel=$('jump').onlostpointercapture=e=>{
- if(powerHold?.source===e.pointerId)cancelHold()
+$('jump').onpointerdown=pressJump
+$('activate').onpointerdown=e=>{
+ $('activate').setPointerCapture(e.pointerId)
+ pressPower(e.pointerId)
+}
+$('activate').onpointerup=e=>releasePower(e.pointerId)
+$('activate').onpointercancel=$('activate').onlostpointercapture=e=>{
+ if(powerHold===e.pointerId&&!deferredRelease)cancelHold()
 }
 let edgeTime=0,wall=null,runTime=0,kickLock=0,climb=null
 let action='',actionTime=0
@@ -2399,14 +2462,19 @@ const STEP_HEIGHT=.8, HEAD_HEIGHT=1.96
 function canStep(p,feet=pos.y){
  return ground&&vy<=0&&p.kind!=='tree'&&p.y>=feet&&p.y<=feet+(p.autoStep?1.1:STEP_HEIGHT)+.0001
 }
+function underDeck(p,y){
+ return p.bottom!==undefined?y+HEAD_HEIGHT<p.bottom:p.kind==='bridge'&&p.y-y>2.6
+}
 function shiftAxis(point,axis,delta,allowStep){
  if(!delta)return false
  const old=point[axis]
  point[axis]=T.MathUtils.clamp(old+delta,-limit,limit)
  let blocked=false
  for(const p of localPlatforms(point)){
- if(p.y<=point.y+.001||allowStep&&canStep(p)||!inside(p,point)||p.kind==='bridge'&&p.y-point.y>2.6)continue
- const edge=p[axis]-Math.sign(delta)*((axis==='x'?p.w:p.d)/2+.231)
+ if(p.y<=point.y+.001||allowStep&&canStep(p)||!inside(p,point)||underDeck(p,point.y))continue
+ const cross=axis==='x'?'z':'x'
+ const extent=p.radius?Math.sqrt(Math.max(0,p.radius**2-(point[cross]-p[cross])**2))+.001:(axis==='x'?p.w:p.d)/2+.231
+ const edge=p[axis]-Math.sign(delta)*extent
  if((edge-old)*Math.sign(delta)>=-.002){
  point[axis]=edge
  blocked=true
@@ -2423,7 +2491,7 @@ function move(axis,delta){
 function nearbyWall(dx,dz){
  let best=Infinity,hit=null
  for(const p of localPlatforms()){
- if(p.kind==='tree'||p.y<pos.y+.025||p.kind==='bridge'&&p.y-pos.y>2.6)continue
+ if(p.kind==='tree'||p.y<pos.y+.025||underDeck(p,pos.y))continue
  const x=pos.x-p.x,z=pos.z-p.z
  const ex=Math.abs(x)-p.w/2,ez=Math.abs(z)-p.d/2
  const axis=ex>ez?'x':'z',gap=Math.max(ex,ez)
@@ -2442,6 +2510,7 @@ function nearbyWall(dx,dz){
 function edgeReady(speed){
  if(speed<3||!ground)return false
  const x=pos.x+vx/speed*1.18,z=pos.z+vz/speed*1.18
+ if(ground===seaFloor)return false
  if(ground===fieldFloor){
  const ahead=height(x+vx/speed*2,z+vz/speed*2)
  return ahead<pos.y-.7
@@ -2454,7 +2523,7 @@ function finishLanding(floor){
  if(boostJump)collectRings()
  hover=null
  boostJump=autoChute=false
- if(!ground&&!mode&&floor.kind!=='tree'&&floor.kind!=='pad'&&floor.kind!=='field'&&crash===null){
+ if(!ground&&!mode&&floor!==seaFloor&&floor.kind!=='tree'&&floor.kind!=='pad'&&floor.kind!=='field'&&crash===null){
  safe={x:floor.x,y:floor.y,z:floor.z,surface:floor}
  }
  if(!ground){wallTime=runTime=0;kicked=false;contact=0;impact=Math.min(1,Math.abs(vy)/14)}
@@ -2484,7 +2553,7 @@ function land(p){
  if(mode===11&&p!==start&&p.kind!=='finish'&&!p.takeoff){requestRespawn();return}
  if(!mode){
  
- if(p===fieldFloor||p.kind==='tree')return
+ if(p===seaFloor||p===fieldFloor||p.kind==='tree')return
  if(isles&&p.climbRoute){
  if(p.station&&p!==summitSave){
  summitStage=p.station;summitSave=checkpoint=p
@@ -2547,7 +2616,7 @@ function step(dt){
  }
  movePlayer(dt)
  if(isles&&atLava(pos.x,pos.z)&&pos.y<=lavaY&&!wipe&&!crash){
- pos.y=lavaY;wreck(true)
+ pos.y=lavaY;camY=pos.y;wreck(true)
  }
  if(!wipe&&!crash&&!won){
  if(worldIndex)descent.step(dt,pos,flight==='glide'||flight==='land'||flight==='chute'&&suit.visible,toast)
@@ -2581,7 +2650,6 @@ function movePlayer(dt){
  }
  pickups(dt)
  abilities.tick(dt,pos,ground,!swimming&&!flight&&!hover)
- advanceHold(dt)
  if(hover){hoverStep(dt);return}
  if(dash){dashStep();return}
  if(autoChute&&vy<=0)openQuickChute()
@@ -2589,7 +2657,7 @@ function movePlayer(dt){
  if(flight){fly(dt,x,z);if(!crash)collectRings();return}
  if(ground){
  apex=pos.y
- if(!mode&&ground.kind!=='tree'&&ground.kind!=='pad'){
+ if(!mode&&ground!==seaFloor&&ground.kind!=='tree'&&ground.kind!=='pad'){
  const p=ground
  if(p===fieldFloor||Math.abs(pos.x-p.x)<p.w/2-.14&&Math.abs(pos.z-p.z)<p.d/2-.14)safe={x:pos.x,y:pos.y,z:pos.z,surface:p}
  }
@@ -2602,18 +2670,21 @@ function movePlayer(dt){
  // reversal or getting blocked sheds the run-up for precision movement.
  const sprint=touchSprint||keys.has(sprintKey)
  if(!sprint)pace=0
- else if(power>0)pace=1
+ else if(surfTime>0)pace=1
  else if(!pivot){
  if(!input||alignment<0||ground&&speed<2)pace=Math.max(0,pace-5*dt)
  else if(speed>6&&alignment>.55)pace=Math.min(1,pace+dt/RAMP_SECONDS)
  }
- const target=(power>0?BOOST:sprint?T.MathUtils.lerp(JOG,RUN,pace):WALK)*Math.min(1,input)
- if(power>0&&input&&!pivot&&kickLock<=0&&speed<target&&(ground||power===9&&speed>1)){
- if(speed>1&&(!ground||alignment>.8)){vx*=target/speed;vz*=target/speed}
- else if(speed<=1){vx=dx*target;vz=dz*target}
- speed=Math.hypot(vx,vz)
- }
+ const target=(sprint?T.MathUtils.lerp(JOG,RUN,pace):WALK)*Math.min(1,input)
  if(pivot)turn(dt)
+ else if(surfTime>0&&kickLock<=0){
+ const heading=input?Math.atan2(-dx,-dz):yaw
+ const angle=heading-surfYaw
+ const turnLimit=(ground?4.7:3.65)*dt
+ surfYaw+=T.MathUtils.clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-turnLimit,turnLimit)
+ vx=-Math.sin(surfYaw)*SURF_SPEED;vz=-Math.cos(surfYaw)*SURF_SPEED
+ speed=SURF_SPEED
+ }
  else if(kickLock<=0&&!ground){
  // Steering is a bounded acceleration perpendicular to travel. Opposing
  // input brakes along the existing heading before any reversal.
@@ -2682,7 +2753,7 @@ function movePlayer(dt){
  const fast=contact<(speed>11?.32:.18)&&speed>6.6&&alignment>.65
  const edge=edgeTime>0&&alignment>.3
  const v=Math.hypot(vx,vz)
- if(v>0&&(fast||edge)){
+ if(!surfTime&&v>0&&(fast||edge)){
  const gain=Math.min(19,v+(fast?1.55:0)+(edge?1.9:0))/v
  vx*=gain;vz*=gain
  }
@@ -2716,10 +2787,7 @@ function movePlayer(dt){
  buffer=Math.max(0,buffer-dt);grace-=dt
  const lastY=pos.y,lastX=pos.x,lastZ=pos.z
  move('x',vx*dt);move('z',vz*dt)
- // A sprint hop lasts only 0.72 s. Ease the descent of a held takeoff
- // so it can reach the hold threshold. Free falls keep normal gravity.
- const easing=powerHold?.takeoff&&vy<=0&&pos.y>=apex-1
- vy-=(easing?3:24)*dt;pos.y+=vy*dt
+ vy-=24*dt;pos.y+=vy*dt
  fieldFloor.y=height(pos.x,pos.z)
  // Steep faces require a jump or a traverse. Keep downhill movement free.
  if((!mode||mode>3)&&fieldFloor.y>Math.max(lastY,pos.y)+1.15*Math.hypot(pos.x-lastX,pos.z-lastZ)+.001&&(mode||worldIndex||highlandDetail(pos.x,pos.z).distance>3.2)){
@@ -2736,17 +2804,21 @@ function movePlayer(dt){
  let floor=null
  for(const p of localPlatforms()){
  if(!inside(p))continue
+ if(p.bottom!==undefined&&lastY+HEAD_HEIGHT<=p.bottom&&pos.y+HEAD_HEIGHT>p.bottom){
+ pos.y=p.bottom-HEAD_HEIGHT;vy=0
+ }
  const walking=ground&&vy<=0&&(p.road&&Math.abs(lastY-p.y)<.55||p.y>lastY&&canStep(p,lastY))&&fieldFloor.y<=p.y+.02
  if((walking||lastY>=p.y&&pos.y<=p.y)&&(!floor||p.y>floor.y))floor=p
  }
  if(isles&&atLava(pos.x,pos.z)&&pos.y<=lavaY)return
  if(!floor&&!ground)floor=gateLanding(lastY)
  if(vy<=0&&pos.y<=waterline&&(!floor||floor.y<waterline)&&wet(pos.x,pos.z)){
- splash(apex-waterline);return
+ if(surfTime>0)floor=seaFloor
+ else if(deepWater(pos.x,pos.z)){splash(apex-waterline);return}
  }
  if(!floor&&(pos.y<=fieldFloor.y||ground===fieldFloor&&vy<=0&&lastY-fieldFloor.y<.19))floor=fieldFloor
  if(floor){
- if(!ground&&apex-floor.y>=HARD_FALL){pos.y=floor.y;wreck();return}
+ if(!ground&&floor!==seaFloor&&apex-floor.y>=HARD_FALL){pos.y=floor.y;wreck();return}
  finishLanding(floor)
  if(won)return
  }else ground=null
@@ -2824,8 +2896,8 @@ function makeMap(){
 }
 // Badge centres in chart coordinates, offset so the paths remain visible.
 const labels=[[224,196],[346,145],[120,131],[204,52],[387,369],[70,292],[182,424],[390,34],[63,34],[140,259],[276,282],[359,207],[283,396],[52,187],[66,414]]
-function mapBadges(ctx){
- ctx.save();ctx.setTransform(1,0,0,1,0,0)
+function mapBadges(ctx,resolution){
+ ctx.save();ctx.setTransform(resolution,0,0,resolution,0,0)
  ctx.textAlign='center';ctx.textBaseline='middle'
  ;(isles?sliceAreas:rift?coinAreas:[...areas,trails]).forEach((a,i)=>{
  const [x,y]=isles?isleSites[i].slice(5):rift?riftSites[i].slice(6):labels[i]
@@ -2903,12 +2975,14 @@ function showDashAim(){
 
 function hud(){
  document.body.classList.toggle('aiming',!!hover)
- abilities.draw(yaw,(powerHold?.time||0)/HOLD_SECONDS,chain)
- const active=!!hover
- $('jump').classList.toggle('armed',active)
- $('jump').style.setProperty('--power',active?types[abilities.armed].color:'')
- $('jump').textContent=active&&abilities.armed==='dash'?'»':'↑'
- $('jump').setAttribute('aria-label',active?types[abilities.armed].name:'Jump')
+ abilities.draw(yaw,chain,tide.unlocked)
+ const actionButton=$('activate'),kind=abilities.armed
+ actionButton.hidden=!kind||!!flight
+ if(kind){
+ actionButton.style.setProperty('--power',types[kind].color)
+ actionButton.textContent=kind==='dash'?'»':kind==='surf'?'≈':'⇈'
+ actionButton.setAttribute('aria-label',types[kind].name)
+ }
  practiceHUD()
  showDashAim()
  const marker=$('target')
@@ -2937,7 +3011,7 @@ function hud(){
  $('status').textContent=hint+' · '+Math.round(dist)+' m'
  }
  const clearance=pos.y-below()
- const afloat=wet(pos.x,pos.z)&&below()===waterline
+ const afloat=deepWater(pos.x,pos.z)&&below()===waterline
  const safeDrop=clearance<HARD_FALL||afloat
  const goalHeight=flight?HARD_FALL:MIN_FLIGHT
  const gauge=$('gauge')
@@ -2952,7 +3026,8 @@ function hud(){
  const suitOn=flight==='opening'||flight==='glide',chuteOn=flight==='chute'||flight==='land'
  const launch=ground&&(ground.takeoff||!mode&&pos.y>=161&&!ground.launch&&!ground.sailRun&&ground.gallery===undefined||(mode===4||mode===5)&&ground.order%8===3)
  const canQueue=boostJump&&vy>0&&clearance+vy*vy/48>MIN_FLIGHT
- const label=hover||dash||swimming||crash?'':boostJump&&(canQueue||autoChute||clearance>MIN_FLIGHT)?(autoChute?'Q · Cancel apex glider':'Q · Quick glider'):
+ const compact=matchMedia('(pointer:coarse),(max-width:650px)').matches
+ const label=compact||hover||dash||swimming||crash?'':boostJump&&(canQueue||autoChute||clearance>MIN_FLIGHT)?(autoChute?'Q · Cancel apex glider':'Q · Quick glider'):
  launch?'Jump · E to fly':flight==='opening'?'Wingsuit · '+(OPEN_SUIT-deploy).toFixed(1)+' s':
  flight==='glide'?(clearance<=MIN_FLIGHT?'E · Fold suit':pull?'Q · Open glider now':'E · Fold suit    Q · Glider'):
  flight==='chute'?'Glider · '+Math.max(0,OPEN_CHUTE-deploy).toFixed(1)+' s':
@@ -2966,17 +3041,21 @@ function hud(){
  $('glider').textContent=chuteOn?'Release':autoChute?'Cancel':'Glider'
  $('boost').classList.toggle('injured',!!crash)
  $('boost').classList.toggle('burning',!!crash?.burning)
- $('boost').style.opacity=crash?1:power<=0?0:power>2.5?1:.59+.41*Math.cos(power*11)
+ $('boost').style.opacity=crash?1:flowFlash>0?Math.sin(Math.PI*(flowFlash/.78)**3):0
  for(const b of bolts){b.o.position.y=b.y+.17*Math.sin(performance.now()*.004);b.o.rotation.y=yaw+.4*Math.sin(performance.now()*.003)}
 
- $('combo').textContent=power>0?'⚡ '+Math.ceil(power)+'s':actionTime>0?action:''
+ $('combo').textContent=surfTime>0?'Wave Run · '+Math.ceil(surfTime)+'s':actionTime>0?action:''
  const ctx=radar,large=$('map').classList.contains('large')
+ // Keep the island chart crisp when enlarged, and the small radar inexpensive.
+ const resolution=large&&isles?2:1
+ if(ctx.canvas.width!==460*resolution)ctx.canvas.width=ctx.canvas.height=460*resolution
+ ctx.setTransform(resolution,0,0,resolution,0,0)
  ctx.fillStyle='#263f4d';ctx.fillRect(0,0,460,460)
  ctx.save()
  ctx.translate(230,230)
  // The 460px radar follows the player. M keeps the whole route in view.
  const overviewScale=mode>3 ? .70 : mode ? 1.51 : atlasScale
- const scale=large ? overviewScale : mode===11 ? 1.6 : flight ? 1.85 : 3.6
+ const scale=large?overviewScale:isles?(flight?2.65:5.45):mode===11?1.6:flight?1.85:3.6
  ctx.scale(scale,scale)
  if(!large)ctx.translate(-pos.x,-pos.z)
  else if(mode&&mode<=3)ctx.translate(mode===2?68:-30,-24)
@@ -3019,7 +3098,7 @@ function hud(){
  for(const run of runs)for(const p of [run.points[0],run.points.at(-1)]){
  dot(p.x,p.z,6,'#102039');dot(p.x,p.z,4,'#38ffba')
  }
- mapBadges(ctx)
+ mapBadges(ctx,resolution)
  }
  const {x:gx,z:gz}=portalPad
  const pr=large?8:3.4
@@ -3055,7 +3134,7 @@ function speedEffects(speed,dt){
  // A vertical charge stays on the centre line, even after chaining from a dash.
  const shoulderTarget=hover&&abilities.armed==='dash'?1.94-.42*abilities.fraction:0
  dashShoulder=hover&&!shoulderTarget?0:T.MathUtils.damp(dashShoulder,shoulderTarget,hover?21:10,dt)
- camera.fov=T.MathUtils.damp(camera.fov,hover?tight:base+boost-portal.zoom,hover?21:10,dt)
+ camera.fov=T.MathUtils.damp(camera.fov,hover?tight:base+boost+(surfTime?10:0)-portal.zoom,hover?21:10,dt)
  camera.updateProjectionMatrix()
  const w=innerWidth,h=innerHeight
  if(wind.width!==w||wind.height!==h){wind.width=w;wind.height=h}
@@ -3107,6 +3186,7 @@ function frame(now){
  fieldFloor.y=height(pos.x,pos.z)
  let floor=fieldFloor
  for(const p of localPlatforms())if(inside(p)&&p.y<=pos.y&&p.y>floor.y)floor=p
+ if(ground===seaFloor)floor=seaFloor
  shadow.visible=!!floor
  if(floor){
  shadow.position.set(pos.x+.1,floor.y+.065,pos.z+.08)
@@ -3133,7 +3213,7 @@ function frame(now){
  const full=camera.position.clone()
  for(let i=1;i<=22;i++){
  const sample=aim.clone().lerp(full,i/22)
- if(sample.y<height(sample.x,sample.z)+.25||localPlatforms(sample).some(p=>p.kind!=='tree'&&!(p.kind==='bridge'&&sample.y<p.y-1)&&sample.y<p.y+.16&&Math.abs(sample.x-p.x)<p.w/2+.2&&Math.abs(sample.z-p.z)<p.d/2+.2)){
+ if(sample.y<height(sample.x,sample.z)+.25||localPlatforms(sample).some(p=>p.kind!=='tree'&&!(p.bottom!==undefined?sample.y<p.bottom:p.kind==='bridge'&&sample.y<p.y-1)&&sample.y<p.y+.16&&inside(p,sample))){
  const fraction=Math.max(.07,(i-1)/22)
  camera.position.copy(aim).lerp(full,fraction)
  // In a tight space, keep the runner from filling the entire view.
@@ -3151,7 +3231,9 @@ function frame(now){
  if(portal.cutaway)portal.frameCamera(camera)
  else if(portal.pull){camera.fov+=14*portal.pull;camera.updateProjectionMatrix()}
  drawEruption(isles,now*.001)
- scene.fog.density=(isles?.00475:rift?.00285:.0034)-(isles?.0036:.0021)*T.MathUtils.smoothstep(pos.y,60,150)
+ tide.draw(now*.001,pos,yaw,surfTime,crash?.burning?crash.time:null)
+ scene.fog.density=isles?T.MathUtils.lerp(.0068,.00152,T.MathUtils.smoothstep(pos.y,60,176)):(rift?.00285:.0034)-.0021*T.MathUtils.smoothstep(pos.y,60,150)
+ waterMaterial.uniforms.mist.value=scene.fog.density
  sky.position.copy(camera.position)
  const focus=portal.cutaway?portal.root.position:pos
  if(shadowCenter.distanceTo(focus)>24){

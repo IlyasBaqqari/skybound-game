@@ -13,6 +13,7 @@ try{
  await route.fulfill({response,body:await response.text()+`
  window.seedProgress=()=>{
  for(const r of rings)if(['Basecamp','Pine Ridge'].includes(r.area.name))takeRing(r)
+ localStorage.setItem('skybound-solara-jigsaw-v1','511')
  localStorage.setItem('other-save','keep')
  localStorage.setItem('valley-other','keep')
  for(const record of practiceRecords)localStorage.setItem(record,'42')

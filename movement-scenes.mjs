@@ -33,11 +33,11 @@ try{
  }
  for(const kind of ['dash','jump']){
  await run('load',kind)
- await page.keyboard.down('Space')
+ await page.keyboard.down('Shift')
  await run('tick',15);await run('render')
- assert.equal((await run('state')).hover,false)
- assert(await page.locator('#charge.priming').isVisible())
- await run('tick',149);await run('render')
+ assert.equal((await run('state')).hover,true)
+ assert(await page.locator('#charge').isVisible())
+ await run('tick',59);await run('render')
  await shot('early-'+kind)
  await run('tick',292)
  for(const viewport of [{width:1080,height:685},{width:390,height:810}]){
@@ -54,7 +54,7 @@ try{
  }
  }
  await page.setViewportSize({width:1080,height:685})
- await page.keyboard.up('Space')
+ await page.keyboard.up('Shift')
  }
  await page.setViewportSize({width:390,height:810})
  await run('load','dash');await run('render')
@@ -67,14 +67,12 @@ try{
  assert(!state.hasDash&&!state.hover&&!state.ground&&state.stack.length===3,'touch taps keep powers')
  }
  const touch=await page.context().newCDPSession(page)
- const button=await page.locator('#jump').boundingBox()
+ const button=await page.locator('#activate').boundingBox()
  const point={x:button.x+button.width/2,y:button.y+button.height/2}
  const send=type=>touch.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchStart'?[point]:[]})
  await run('load','dash');await send('touchStart');await run('tick',45);await run('render')
- await shot('priming')
- await run('tick',44)
- assert(!(await run('state')).hover)
- await run('tick',1);assert((await run('state')).hover)
+ await shot('charging')
+ assert((await run('state')).hover)
  await send('touchCancel')
  const canceled=await run('state')
  assert(!canceled.hover&&!canceled.hasDash&&canceled.stack.length===3,'touch cancellation')

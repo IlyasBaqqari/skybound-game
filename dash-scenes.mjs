@@ -10,7 +10,7 @@ const response=await route.fetch()
 await route.fulfill({response,body:await response.text()+`
 window.shot=level=>{
  if(!level){
- abilities.store('dash');pressJump()
+ abilities.store('dash');pressPower()
  for(let i=0;i<460;i++)step(1/120)
  speedEffects(0,1);return
 }
@@ -18,7 +18,7 @@ window.shot=level=>{
  if(level===9||level===10){
  const p=route[2];pos.set(p.x,p.y,p.z);camY=p.y;ground=p;step(1/120)
  if(level===9){
- pressJump()
+ pressPower()
  for(let i=0;i<229;i++)step(1/120)
  }
  }

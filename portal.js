@@ -217,6 +217,7 @@ export function makePortal(scene,travel){
  if(flash)glow.style.opacity=flash*.81
  glow.style.setProperty('--flash',flash||Math.sin(zap*Math.PI)*.92)
  beam.material.uniforms.fade.value=this.cutaway?1:.26+.74*smooth(Math.hypot(runner.position.x-root.position.x,runner.position.z-root.position.z),3,11)
+ if(current===2)beam.material.uniforms.fade.value*=Math.exp(-((scene.fog.density*root.position.distanceTo(camera.position))**2))
  beam.material.uniforms.time.value=clock
  beam.material.uniforms.charge.value=charge
  sparks.forEach((s,i)=>{
