@@ -75,7 +75,7 @@ function studio(rows){
  draw()
  }
 }
-export function wardrobe(areas,equip,resume){
+export function wardrobe(areas,equip,resume,startOver){
  const dialog=$('wardrobe'),action=$('equip')
  let preferGear=false,selected=0,equipped=0,preview,noticeTimer,latest=null
  let found=new Set()
@@ -202,7 +202,26 @@ export function wardrobe(areas,equip,resume){
  clearTimeout(noticeTimer);$('unlocked').hidden=true
  }
  $('closeLooks').onclick=()=>dialog.close()
- dialog.onclose=resume
+ const prompt=$('resetPrompt')
+ $('resetProgress').onclick=()=>prompt.showModal()
+ $('cancelReset').onclick=()=>prompt.close()
+ $('confirmReset').onclick=()=>{
+ prompt.close()
+ dialog.close('reset')
+ }
+ dialog.onclose=()=>{
+ if(dialog.returnValue!=='reset'){resume();return}
+ dialog.returnValue=''
+ try{localStorage.removeItem(key)}catch{$('saveWarning').hidden=false}
+ found.clear()
+ equipped=selected=0
+ activeGear=selectedGear=latestGear=latest=null
+ preferGear=gearMode=false
+ view='wingsuit'
+ hideNotice()
+ for(const id of ['outfits','lookTab','gearTab'])$(id).classList.remove('newLook')
+ startOver()
+ }
  return {
  restore(rings){
  // Stable world positions prevent a ring being earned twice after a rebuild.

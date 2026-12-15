@@ -5,7 +5,7 @@
 #unlocked{position:fixed;top:12%;left:50%;transform:translateX(-50%);white-space:nowrap;height:46px;gap:10px;border:1px solid var(--look);z-index:2;animation:popLook .35s ease-out}
 #unlocked svg{color:var(--look)}
 @keyframes popLook{from{opacity:0;transform:translate(-50%,-15px)}}
-#wardrobe{color:white;background:#10203a;border:1px solid #526582;box-shadow:0 16px 80px #06182c94;max-width:none;width:min(828px,95vw);max-height:96dvh;padding:22px 26px 26px;border-radius:26px;margin:auto;font:600 16px Barlow,sans-serif;touch-action:pan-y}
+#wardrobe{color:white;background:#10203a;border:1px solid #526582;box-shadow:0 16px 80px #06182c94;max-width:none;width:min(828px,95vw);max-height:96dvh;padding:22px 26px 12px;border-radius:26px;margin:auto;font:600 16px Barlow,sans-serif;touch-action:pan-y}
 #wardrobe::backdrop{background:#061b36a3;backdrop-filter:blur(7px)}
 .lockerHead,.tally,.caption span,.lock{display:flex;align-items:center}
 .lockerHead{white-space:nowrap;gap:20px;margin-bottom:18px}
@@ -60,7 +60,7 @@
  .tally{font-size:13px}
  #worldCount{font-size:16px}
  .closet{grid-template-columns:1fr;height:auto;gap:10px}
- #stage{height:clamp(213px,37dvh,340px)}
+ #stage{height:clamp(185px,33dvh,340px)}
  .podium{width:50%;left:25%}
  #tryOn{height:calc(100% - 68px)}
  .podium{bottom:calc(7% + 59px)}
@@ -79,7 +79,7 @@
 }
 @media(max-height:515px) and (min-width:611px){
  #wardrobe{width:min(95vw,700px);padding:9px 14px}
- .closet{height:max(245px,96dvh - 68px)}
+ .closet{height:max(216px,96dvh - 98px)}
  .lockerHead{margin-bottom:7px}
  #closeLooks{width:32px;height:32px}
  #looks button{padding-block:2px;font-size:15px}
@@ -148,4 +148,26 @@
  #gearViews button{height:23px;font-size:12px}
  .gearMode #tryOn{top:32px;height:calc(100% - 88px)}
  #patterns button{height:45px}
+}
+
+#resetProgress{margin:9px auto 0;padding:0 12px;height:34px;gap:7px;background:transparent;box-shadow:none;color:#ffc0b2;font-size:14px}
+#resetProgress:hover,#resetProgress:focus-visible{background:#ff876421;color:white}
+#resetPrompt{width:min(390px,92vw);margin:auto;padding:26px;border:1px solid #516580;border-radius:22px;background:#10203a;color:white;box-shadow:0 15px 70px #0411269c;text-align:center;font:600 16px Barlow,sans-serif}
+#resetPrompt::backdrop{background:#051126b8;backdrop-filter:blur(4px)}
+#resetTitle{margin:0;font:italic 800 33px/1.1 'Barlow Condensed';text-transform:uppercase}
+#resetExplanation{margin:14px 0 8px;line-height:1.45}
+#resetPrompt span{color:#ffb7a9;font-weight:700}
+#resetPrompt div{display:grid;grid-template-columns:1fr 1.3fr;gap:12px;margin-top:22px}
+#resetPrompt button{height:44px;font-size:15px;padding:0 6px;white-space:nowrap}
+#cancelReset{background:#304763}
+#confirmReset{background:#ce383a}
+#resetPrompt button:hover{filter:brightness(1.18)}
+#resetPrompt button:focus-visible{outline:2px solid white;outline-offset:2px}
+@media(max-height:690px){
+ #wardrobe{padding-bottom:6px}
+ #resetProgress{height:30px;margin-top:3px}
+}
+@media(max-width:380px),(max-height:400px){
+ #resetPrompt{padding:18px}
+ #resetExplanation{font-size:15px}
 }

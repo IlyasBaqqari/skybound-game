@@ -74,3 +74,7 @@ Of the 300 world rings, 30 unlock Seafoam and 80 unlock Wildberry. Nightglide un
 Complete every ring of one colour to unlock a matching wingsuit and glider. There are 15 sets, one for each named location and one for the yellow Trails rings. Rings collected before this update count too.
 
 Open Outfits with O and select Flight gear to see each collection’s progress. Pick a design, switch between Wingsuit and Glider to inspect both, then select Equip set. The pattern stays on both pieces across outfit changes and levels. Select Match outfit and equip it to restore the colours that came with your current outfit. Flight gear is cosmetic.
+
+## Reset progress
+
+Open Outfits (O) and select Reset progress below either wardrobe tab. Cancel or press Escape to keep your save. Confirming permanently removes this browser’s Skybound ring collection, outfits and flight gear unlocks, level records and local course records in both directions. The screen wipes and you return to the initial Basecamp spawn in the starter outfit.

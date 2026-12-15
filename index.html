@@ -35,6 +35,13 @@
 </div>
 <div class="options"><div id="looks"></div><div id="gearPanel" hidden><div class="kitHelp">Complete a ring set to unlock both pieces.</div><div id="patterns"></div></div><button id="equip"></button></div>
 </div>
+<button id="resetProgress" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg>Reset progress</button>
 <div id="saveWarning" hidden>Browser storage unavailable. Progress lasts for this session.</div>
+</dialog>
+<dialog id="resetPrompt" aria-labelledby="resetTitle" aria-describedby="resetExplanation">
+<h2 id="resetTitle">Reset all progress?</h2>
+<p id="resetExplanation">This will erase your rings, unlocked outfits, flight gear and all best times in this browser. You’ll start again at Basecamp.</p>
+<span>This can’t be undone.</span>
+<div><button id="cancelReset" autofocus>Cancel</button><button id="confirmReset">Reset progress</button></div>
 </dialog>
 <script type="module" src="/main.js"></script></body></html>

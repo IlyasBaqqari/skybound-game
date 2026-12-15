@@ -748,8 +748,13 @@ function castle(){
 // Optional local runs. Start at either mint gate. Each direction has its own record.
 // Leaving the area clears the attempt without interrupting exploration.
 const runs=[]
+// Keep the exact record keys even when a level unloads the playground.
+const practiceRecords=new Set()
+const practiceKey=(name,dir)=>'valley-'+name+(dir<0?'-reverse':'')
+const levelKey=level=>'skybound-trails-'+level
 let attempt=null,practiceGate=null
 function practice(name,skill,points){
+ for(const dir of [1,-1])practiceRecords.add(practiceKey(name,dir))
  const run={name,skill,points}
  runs.push(run)
  for(let i=0;i<points.length;i++){
@@ -790,7 +795,7 @@ function practiceLanding(p){
  const {dir,time}=attempt
  attempt.next+=dir
  if(attempt.next<0||attempt.next>last){
- const key='valley-'+run.name+(dir<0?'-reverse':'')
+ const key=practiceKey(run.name,dir)
  let best=time
  try{best=Math.min(Number(localStorage.getItem(key))||Infinity,best);localStorage.setItem(key,best)}catch{}
  toast(run.name+(dir<0?' ←':' →')+' · '+time.toFixed(2)+'s · Best '+best.toFixed(2)+'s')
@@ -1271,7 +1276,7 @@ function reachGate(p){
  toast((p.hoop?'Air checkpoint ':'Checkpoint ')+passed+' / 3')
  }else if(p.kind==='finish'){
  won=true
- try{if(!best(mode)||best(mode)>elapsed)localStorage.setItem('skybound-trails-'+mode,elapsed)}catch{}
+ try{if(!best(mode)||best(mode)>elapsed)localStorage.setItem(levelKey(mode),elapsed)}catch{}
  menu()
  }else toast('Gate '+p.order/4+' / 8')
 }
@@ -1962,7 +1967,7 @@ function resetInput(){
  keys.clear();stickX=stickZ=buffer=0;drag=stickId=null;$('stick').firstChild.style.transform=''
 }
 function resume(){paused=false;$('overlay').hidden=true;resetInput()}
-function best(l){try{return Number(localStorage.getItem('skybound-trails-'+l))}catch{return 0}}
+function best(l){try{return Number(localStorage.getItem(levelKey(l)))}catch{return 0}}
 function menu(type){
  paused=true;resetInput()
  const choose=type==='levels'
@@ -1985,7 +1990,13 @@ const closet=wardrobe([...areas,trails],(index,pattern)=>{
  wear(index)
  gear.apply(pattern)
  showDesign(guide,index)
-},resume)
+},resume,()=>{
+ try{
+ for(const key of practiceRecords)localStorage.removeItem(key)
+ names.forEach((_,i)=>localStorage.removeItem(levelKey(i+1)))
+ }catch{$('saveWarning').hidden=false}
+ changeMode(0)
+})
 function openOutfits(event){
  if(wipe||paused||crash)return
  paused=true;resetInput()
@@ -2024,6 +2035,7 @@ function turn(dt){
  if(p.t===1){pivot=null;contact=0}
 }
 window.onkeydown=e=>{
+ if($('resetPrompt').open)return
  if(closet.active){
  if(e.code==='KeyO'&&!e.repeat)$('wardrobe').close()
  return
