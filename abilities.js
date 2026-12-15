@@ -1,0 +1,96 @@
+import * as T from 'three'
+
+export const types={
+ jump:{name:'Super Jump',color:'#3dbaff',base:2*10.3**2/48,max:25},
+ dash:{name:'Super Dash',color:'#b875ff',base:3,max:10}
+}
+const $=id=>document.getElementById(id)
+const meter=$('bank')
+const cells=Array.from({length:12},()=>$('cells').appendChild(document.createElement('i')))
+export class Abilities{
+ constructor(world){
+ this.world=world
+ this.items=[]
+ this.reset()
+ }
+ reset(){
+ this.points=0
+ this.armed=null
+ this.charge=null
+ for(const item of this.items){
+ item.root.removeFromParent()
+ item.root.traverse(o=>{if(o.isMesh)o.geometry.dispose()})
+ item.shell.dispose();item.ink.dispose()
+ }
+ this.items.length=0
+ }
+ link(n){
+ if(n>=3)this.points=Math.min(12,this.points+(n===3?3:1))
+ }
+ choose(kind){
+ if(this.points!==12||this.armed)return
+ this.points=0
+ this.armed=kind
+ }
+ get fraction(){
+ // Give quick key taps the exact minimum distance.
+ return Math.max(0,((this.charge||0)-.15)/4.85)
+ }
+ get distance(){
+ if(!this.armed)return 0
+ const {base,max}=types[this.armed]
+ return T.MathUtils.lerp(base,max,this.fraction)
+ }
+ place(kind,x,y,z,levelPad=null){
+ const root=new T.Group()
+ const shell=new T.MeshBasicMaterial({color:types[kind].color})
+ const ink=new T.MeshBasicMaterial({color:0xffffff})
+ const shape=(geo,material,px=0,py=0,pz=0)=>{
+ const part=new T.Mesh(geo,material)
+ part.position.set(px,py,pz);root.add(part);return part
+ }
+ shape(new T.CylinderGeometry(.78,.78,.19,6),shell).rotation.x=Math.PI/2
+ shape(new T.TorusGeometry(.93,.046,6,32),ink)
+ for(const offset of [-.19,.19])for(const side of [-1,1]){
+ const up=kind==='jump'
+ const stripe=shape(new T.BoxGeometry(.54,.13,.08),ink,up?side*.2:offset,up?offset:side*.2,.13)
+ stripe.rotation.z=up?-side*.68:-side*.89
+ }
+ this.world.add(root)
+ this.items.push({kind,x,y:y+1.55,z,root,shell,ink,pad:levelPad,cooldown:0})
+ }
+ tick(dt,pos,ground,allowed){
+ if(this.charge!==null)this.charge=Math.min(5,this.charge+dt)
+ for(const item of this.items){
+ item.cooldown=Math.max(0,item.cooldown-dt)
+ if(!allowed||this.armed||item.cooldown>0)continue
+ if(item.pad?ground!==item.pad:Math.abs(pos.y+1.55-item.y)>1.7||Math.hypot(pos.x-item.x,pos.z-item.z)>1.55)continue
+ this.armed=item.kind
+ item.cooldown=item.pad?2:90
+ }
+ }
+ draw(yaw){
+ const time=performance.now()*.003
+ for(const p of this.items){
+ const inactive=p.cooldown>0
+ p.root.position.set(p.x,p.y+(inactive?0:.18*Math.sin(time+p.x)),p.z)
+ p.root.rotation.y=yaw
+ p.shell.color.set(inactive?'#646e79':types[p.kind].color)
+ p.ink.color.set(inactive?'#aeb7c2':'white')
+ }
+ const full=this.points===12,kind=this.armed
+ meter.classList.toggle('full',full)
+ $('pick').hidden=!full||!!kind
+ $('ready').hidden=!kind
+ $('aura').hidden=!kind
+ $('amount').textContent=this.points+'/12'
+ cells.forEach((c,i)=>c.classList.toggle('on',i<this.points))
+ if(kind){
+ const info=types[kind]
+ meter.style.setProperty('--ability',info.color)
+ $('aura').style.color=info.color
+ $('readyText').textContent=info.name+' · '+(this.charge===null?'Hold Space · 5 s max':this.distance.toFixed(1)+' m  ·  Release')
+ $('charge').style.transform='scaleX('+this.fraction+')'
+ }
+ }
+}

@@ -9,9 +9,17 @@ Open dist/index.html in a WebGL 2 browser. For development, use Node.js 22.12 or
 - Space jumps. R and the pause menu’s Respawn button use the black dot wipe to return to your last platform or level checkpoint. Escape pauses.
 - Touch players can use the stick, swipe to look and tap the arrow to jump. Tap Q to deploy flight gear when prompted.
 
+## Flow powers
+
+Three linked jumps add three points. Each further link adds one. Shorter chains leave the bank alone. The 12-point meter stays full while you play, with no timeout or pause. Press **1** for Super Jump or **2** for Super Dash, or tap the matching choice. Selecting spends the bank. The coloured glow lasts until you use that move. A respawn keeps banked points. Starting another course resets them.
+
+- **Blue Super Jump** launches from the ground. Tap Space to rise about 4.42 m. Hold for up to five seconds and release to rise up to 25 m. Press Q during ascent to open the parachute at the apex. You can also open it immediately on descent. Normal hard landing rules still apply.
+- **Purple Super Dash** travels along your movement direction, or the camera heading from rest. Tap Space for 3 m. Hold for up to five seconds and release for up to 10 m. You can dash across a gap or while airborne.
+- On touch screens hold and release the jump arrow. Collect blue pickups at Hollow Keep, Windmill Hill and High Peak or purple pickups near Mirror Lake, Switchyard and Sunset Town. They grant one move without spending points. Grey pickups recharge in 90 seconds of play.
+
 ## Movement
 
-Keep moving to accelerate automatically from 9 m/s to 15 m/s in about two seconds. Faster jumps travel farther with a lower arc. Let go to slow down for precision jumps. Swimming uses the base speed of 9 m/s.
+At speed, steer in the air to curve your trajectory. Pressing back brakes gradually. Line up tight turns on the ground before takeoff. Keep moving to accelerate automatically from 9 m/s to 15 m/s in about two seconds. Faster jumps travel farther with a lower arc. Let go to slow down for precision jumps. Swimming uses the base speed of 9 m/s.
 
 Lightning gives an immediate 17 m/s boost for nine seconds. The green glow pulses for the final 2.5 seconds. Keep moving as it expires to return to 15 m/s. Timed jumps and pivots can temporarily carry extra momentum.
 
@@ -36,6 +44,8 @@ Meadow Run, Amber Crossing and Frostline Pass have eight gates each. Land on at 
 
 Skyway Bend and Cloudfall Canyon each include four flights. Touch the orange launch, jump toward the next target and use Q twice as described above. The guide shows horizontal range and drop to the landing zone. Glide with W released for the suggested chute timing. Continue along the ridge to the checkpoint and the next launch.
 
+Glacier Rise teaches Super Jump, Relay Ridge uses Super Dash, and Split Spire alternates both. Land on the striped launch pad to get the required move. Line up on the stripe for a dash and charge slightly beyond the gap. For jumps, charge above the height marked on the route panel and steer toward the landing.
+
 ## Continuing locally
 
-Open this folder in a local Codex conversation. The game, movement, race layouts and HUD logic live in main.js. The roads, valley terrain and lake crossing data are in valley.js. Sprint courses and their elevation profiles are in speedways.js. The boundary check and dot wipe are in boundaries.js. Run node drive.mjs with the dev server running for the bidirectional road test. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.
+Open this folder in a local Codex conversation. The game, movement, race layouts and HUD logic live in main.js. The Flow meter and pickups live in abilities.js. The roads, valley terrain and lake crossing data are in valley.js. Sprint courses and their elevation profiles are in speedways.js. The boundary check and dot wipe are in boundaries.js. Run node drive.mjs with the dev server running for the bidirectional road test. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.

@@ -223,10 +223,11 @@ function run(){
  let jumped=false
  for(let n=0;n<260;n++){
  const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
- stickX=dx/Math.max(1,d);stickZ=dz/Math.max(1,d)
- if(!jumped&&d<8.5){buffer=.18;jumped=true}
+ const scale=Math.min(8.8/(WALK+(RUN-WALK)*pace), d/3)/Math.max(.01,d)
+ stickX=dx*scale;stickZ=dz*scale
+ if(!jumped&&d<8.4){buffer=.18;jumped=true}
  tick()
- if(ground===target&&d<1.1)break
+ if(ground===target&&d<1.1){stickX=stickZ=0;tick(35);break}
  }
  assert(ground===target,'miss '+name+' '+target.stage)
  }
@@ -260,10 +261,11 @@ function run(){
  let jumped=false
  for(let i=0;i<350;i++){
  const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
- stickX=dx/Math.max(1,d);stickZ=dz/Math.max(1,d)
+ const scale=Math.min(8.6/(power?BOOST:WALK+(RUN-WALK)*pace),d/3)/Math.max(.01,d)
+ stickX=dx*scale;stickZ=dz*scale
  if(!jumped&&d<7.45){buffer=.15;jumped=true}
  tick()
- if(ground===target&&d<1.3)break
+ if(ground===target&&d<1.3){stickX=stickZ=0;tick(35);break}
  }
  assert(ground===target,'castle '+target.x+' '+target.z)
  }
@@ -276,7 +278,7 @@ function run(){
  const dx=point.x-pos.x,dz=point.z-pos.z,d=Math.hypot(dx,dz)
  stickX=dx/Math.max(.5,d);stickZ=dz/Math.max(.5,d)
  s=highlandDetail(pos.x,pos.z).t*pathLength
- if(ground&&breaks.some((t,i)=>Math.abs(t*pathLength-s-(i%3===2?11:i%3===0?8:7.2))<.12))buffer=.16
+ if(ground&&breaks.some((t,i)=>i%3!==2&&Math.abs(t*pathLength-s-(i%3===0?8:7.2))<.12))buffer=.16
  if(ground&&ground!==fieldFloor&&ground.kind!=='pad'&&contact>.08&&breaks.some((t,i)=>i%3!==2&&Math.abs(t*pathLength-s)<5))buffer=.16
  tick()
  assert(!crash,'mountain fall '+s)
@@ -306,8 +308,10 @@ function run(){
  let jumped=false
  for(let n=0;n<420;n++){
  const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
- stickX=dx/Math.max(1,d);stickZ=dz/Math.max(1,d)
- if(!jumped&&d<(Math.hypot(vx,vz)>12?12.3:9.8)){buffer=.14;jumped=true}
+ // Align with the next roof on the ground before committing to a jump.
+ const scale=Math.min(1,RUN/(power?BOOST:WALK+(RUN-WALK)*pace))/Math.max(1,d)
+ stickX=dx*scale;stickZ=dz*scale
+ if(!jumped&&d<(Math.hypot(vx,vz)>12?12.3:9.8)&&(dx*vx+dz*vz)>.9*d*Math.hypot(vx,vz)){buffer=.14;jumped=true}
  tick()
  if(ground===target)break
  }

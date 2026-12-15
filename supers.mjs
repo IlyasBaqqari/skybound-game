@@ -1,0 +1,106 @@
+import {chromium} from 'playwright'
+const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+const page=await browser.newPage()
+page.on('pageerror',console.error)
+await page.route('**/main.js*',async route=>{
+const response=await route.fetch()
+const source=await response.text()
+await route.fulfill({response,body:source+'\nwindow.test='+run.toString()})
+})
+function run(){
+ const results=[]
+ const tick=(n=1)=>{for(let i=0;i<n;i++)step(1/120)}
+ const assert=(condition,name)=>{if(!condition)throw Error(name+' '+JSON.stringify({pos,vx,vy,vz,contact,ground,climb,wallTime}))}
+ function setup(x,y,z,p=fieldFloor){
+ resetInput();spawn();yaw=0;pos.set(x,y+(Math.hypot(x,z)<54&&(!p||p===fieldFloor)?14:0),z);ground=p;grace=p?.14:0
+ }
+ const key=(code,up=false)=>window.dispatchEvent(new KeyboardEvent(up?'keyup':'keydown',{code}))
+ const tap=code=>{key(code);key(code,true)}
+ const pad=()=>setup(35,0,23)
+ pad()
+ for(const p of abilities.items){
+ const top=Math.max(height(p.x,p.z),...platforms.filter(q=>Math.abs(q.x-p.x)<q.w/2&&Math.abs(q.z-p.z)<q.d/2).map(q=>q.y))
+ assert(Math.abs(top-p.y+1.55)<.01,'floating or buried pickup')
+ results.push([p.kind,p.x,p.z,top])
+ }
+ assert(abilities.items.length===6,'rare pickups')
+ const item=abilities.items[0]
+ abilities.tick(.01,new T.Vector3(item.x,item.y-1.55,item.z),null,true)
+ assert(item.cooldown===90&&abilities.armed===item.kind,'pickup')
+ abilities.armed=null
+ abilities.link(1);abilities.link(2)
+ assert(abilities.points===0,'early')
+ abilities.link(3);assert(abilities.points===3,'three')
+ for(let i=4;i<17;i++)abilities.link(i)
+ abilities.draw(0)
+ assert(!paused&&abilities.points===12&&!$('pick').hidden,'full')
+ key('KeyW');tick(40);tap('Space');tick(18)
+ assert(!ground&&vy>0&&pos.z<21&&abilities.points===12&&!paused,'normal play')
+ for(const duration of [0,630]){
+ pad();abilities.points=12;tap('Digit1')
+ assert(abilities.points===0&&abilities.armed==='jump','select jump')
+ key('Space');tick(duration);key('Space',true)
+ while(vy>0)tick()
+ assert(Math.abs(pos.y-14-(duration?25:4.42))<.05,'jump height')
+ results.push(['jump',pos.y-14])
+ tap('KeyQ');tick();assert(flight==='land','chute')
+ pad();abilities.points=12;tap('Digit2')
+ key('Space');tick(duration);key('Space',true)
+ while(dash)tick()
+ assert(Math.abs(23-pos.z-(duration?10:3))<.01,'dash length')
+ results.push(['dash',23-pos.z])
+ }
+ pad();abilities.points=12;tap('Digit1');tap('Space');tap('KeyQ')
+ assert(autoChute&&!flight,'queued ascent')
+ tick(80);assert(flight==='land'&&canopy.visible,'open at apex')
+ const edge=platforms.find(p=>p.x===0&&p.z===-6)
+ setup(0,edge.y,-7,edge);vz=-15;pace=1;keys.add('KeyW');tap('Space');tick()
+ assert(vy>10&&vz< -16,'edge launch')
+ keys.clear();keys.add('KeyA');tick(23)
+ assert(vz< -15&&vx< -1&&vx> -4,'edge correction')
+ for(const boost of [0,5]){
+ pad();vz=-15;pace=1;power=boost;keys.add('KeyW');tap('Space');tick(2)
+ keys.clear();keys.add('KeyD');tick(30)
+ assert(vz< -13&&vx>1&&vx<5,'steering')
+ keys.clear();keys.add('KeyS');tick(22)
+ assert(vz< -10,'braking')
+ }
+ for(const l of [6,7,8]){
+ build(l)
+ for(const t of route){
+ let jumped=false
+ const prev=ground
+ if(t.required){
+ const dir=prev.heading
+ const reach=t.required==='dash'?4.3:0
+ const x=prev.x-reach*Math.sin(dir),z=prev.z-reach*Math.cos(dir)
+ for(let n=0;n<220;n++){
+ const dx=x-pos.x,dz=z-pos.z
+ yaw=Math.atan2(-dx,-dz);stickZ=-Math.min(.8,Math.hypot(dx,dz)/3)
+ tick()
+ }
+ stickZ=0;yaw=dir;tick(45)
+ assert(ground===prev&&abilities.armed===t.required,'takeoff '+l+' '+t.order)
+ key('Space');tick(t.required==='dash'?610:Math.ceil((t.y-prev.y-3)*600/20.58));key('Space',true);jumped=true
+ while(dash)tick()
+ }
+ for(let n=0;n<600;n++){
+ const dx=t.x-pos.x,dz=t.z-pos.z,d=Math.hypot(dx,dz)
+ yaw=Math.atan2(-dx,-dz)
+ stickZ=-Math.min(1,d/4)
+ if(!jumped&&d<(Math.hypot(vx,vz)>12?12.5:10.7)){tap('Space');jumped=true}
+ tick()
+ if(ground===t||crash)break
+ }
+ assert(ground===t,'miss '+l+' '+t.order+' '+JSON.stringify(t))
+ }
+ assert(won&&passed===3,'win '+l+' '+nextGate)
+ results.push([l,passed,elapsed])
+ }
+ return results
+}
+try{
+ await page.addInitScript(()=>{window.requestAnimationFrame=()=>0})
+ await page.goto('http://localhost:3000')
+ console.log(await page.evaluate(()=>window.test()))
+}finally{await browser.close()}
