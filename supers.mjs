@@ -77,6 +77,7 @@ function run(){
  speedEffects(0,1);assert(camera.fov<36.1,'narrow fov')
  showDashAim()
  const end=guide.position.clone()
+ assert(dashTrail.visible&&dashDots.every(d=>d.visible&&d.position.z<pos.z&&d.position.z>end.z),'dotted aim path')
  assert(guide.visible&&guide.children[0].geometry===body.children[0].geometry,'runner ghost')
  assert(guide.children[0].material.transparent&&guide.children[0].material.color.b>.9,'translucent purple')
  assert(Math.abs(pos.distanceTo(end)-30)<.001,'charged destination')
@@ -84,11 +85,12 @@ function run(){
  yaw=1.1
  while(dash){
  showDashAim()
+ assert(dashTrail.visible&&dashDots.every(d=>d.visible===(d.position.z<pos.z-1e-6)),'trim dots behind player')
  assert(guide.visible&&guide.position.equals(end)&&guide.rotation.y===0,'locked ghost')
  tick()
  }
  showDashAim()
- assert(!guide.visible&&pos.equals(end),'arrived at ghost')
+ assert(!dashTrail.visible&&!guide.visible&&pos.equals(end),'arrived at ghost')
  speedEffects(0,1);assert(camera.fov>55.9,'restore fov')
  pad();abilities.points=12;tap('Digit2')
  ground=null;pos.y=27;vy=-18;vx=12;vz=-6

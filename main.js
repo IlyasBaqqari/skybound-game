@@ -2518,19 +2518,35 @@ function showFlow(n){
  ],{duration:950,easing:'ease-out',fill:'forwards'})
 }
 
+const dashTrail=group(scene)
+const dotShape=new T.SphereGeometry(.086,8,6)
+const dotInk=new T.MeshBasicMaterial({color:0xb659ff,transparent:true,opacity:.31,depthWrite:false})
+const dashDots=Array.from({length:14},()=>{
+ const dot=new T.Mesh(dotShape,dotInk)
+ dashTrail.add(dot)
+ return dot
+})
 // The ghost sweeps out to tap range during the initial charge grace period.
 // Once released it stays in world space, even if the camera turns.
 function showDashAim(){
- guide.visible=!!(hover||dash)&&!won
+ dashTrail.visible=guide.visible=!!(hover||dash)&&!won
  if(!guide.visible)return
  const path=dash||plotDash(abilities.distance,yaw)
  const end=dashPath[path.count]
  guide.rotation.y=path.heading
- guide.position.copy(end)
- if(dash)return
- const progress=T.MathUtils.smoothstep(abilities.charge,0,.15)*path.count
+ const progress=dash?path.count:T.MathUtils.smoothstep(abilities.charge,0,.15)*path.count
  const i=Math.floor(progress)
- if(i<path.count)guide.position.lerpVectors(dashPath[i],dashPath[i+1],progress-i)
+ guide.position.lerpVectors(dashPath[i],dashPath[Math.min(i+1,path.count)],progress-i)
+ // Sample the actual path so dots follow slopes and disappear as we pass them.
+ dashDots.forEach((dot,n)=>{
+ const t=progress*(n+1)/(dashDots.length+1)
+ dot.visible=t>path.index
+ if(!dot.visible)return
+ const j=Math.floor(t)
+ dot.position.lerpVectors(dashPath[j],dashPath[j+1],t-j)
+ dot.position.y+=.13
+ })
+ if(dash)return
  const goal=mode&&route[nextGate-1]
  const {x,z}=end
  if(goal?.required!=='dash')return
