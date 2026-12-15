@@ -7,12 +7,19 @@ export const outfits=[
  {name:'Seafoam',cost:30,accent:'#40eed4',shell:0x00baa7,trim:0x7afbe2,base:0x123858,plate:0xf1fffa,light:0xc6ff41},
  {name:'Wildberry',cost:80,accent:'#ff65bd',shell:0xec2481,trim:0xff75b6,base:0x391767,plate:0xe1bfff,light:0xffda55},
  {name:'Nightglide',cost:150,accent:'#79caff',shell:0x253269,trim:0x625bff,base:0x101632,plate:0x92b6ff,light:0x19faff},
- {name:'Solar Crown',cost:300,accent:'#ffcf55',shell:0xfff6db,trim:0xffac19,base:0x212039,plate:0xffb524,light:0x46ffec}
+ {name:'Solar Crown',cost:300,accent:'#ffcf55',shell:0xfff6db,trim:0xffac19,base:0x212039,plate:0xffb524,light:0x46ffec},
+ {name:'Dune Scout',cost:0,accent:'#ffb560',shell:0xd9a46e,trim:0x147a83,base:0x3d2835,plate:0xffe6bf,light:0x93ffe3},
+ {name:'Hibiscus',cost:30,accent:'#ff7159',shell:0xc62245,trim:0xff843d,base:0x4f153c,plate:0xffc982,light:0xffff86},
+ {name:'Blue Lotus',cost:80,accent:'#65c2ff',shell:0x2a52aa,trim:0x2fe9ef,base:0x1b1c51,plate:0xf7f2ff,light:0xfcaaff},
+ {name:'Scarab',cost:150,accent:'#60ffca',shell:0x07645e,trim:0x17c698,base:0x122139,plate:0xffb842,light:0x85ffca},
+ {name:'Eclipse',cost:300,accent:'#da8eff',shell:0x391757,trim:0x9134ef,base:0x180e31,plate:0xffbd52,light:0xfe8aff}
 ]
 export function showDesign(root,index){
+ const forms={classic:index<3||index>=5&&index<8,wing:index===3||index===4,royal:index===4,
+ scout:index>=5&&index<=7,guardian:index>=8,eclipse:index===9}
  root.traverse(part=>{
  const form=part.userData.form
- if(form)part.visible=form==='classic'?index<3:form==='wing'?index>=3:index===4
+ if(form)part.visible=forms[form]
  })
 }
 export function makeRunner(){
@@ -92,13 +99,54 @@ export function makeRunner(){
  box(royal,'light',0,1.84,-.43,.087,.087,.04,.01).rotation.z=Math.PI/4
  const halo=new T.Mesh(new T.TorusGeometry(.403,.027,8,48),paint.plate)
  halo.position.set(0,2.18,.025);halo.rotation.x=1.41;royal.add(halo)
+ // The scouts keep the original helmet and trade the collar for a wrapped scarf.
+ const scout=group(body,'scout'),guard=group(body,'guardian'),eclipse=group(body,'eclipse')
+ box(scout,'plate',0,1.81,.019,.764,.13,.679,.06).rotation.z=-.075
+ box(scout,'trim',0,1.357,-.073,.745,.18,.61,.085).rotation.z=.09
+ box(scout,'plate',0,1.016,-.214,.69,.096,.047,.018).rotation.z=-.8
+ box(scout,'trim',.23,1.18,.46,.165,.49,.102,.04).rotation.z=.45
+ box(scout,'plate',.335,1.01,.515,.162,.051,.05).rotation.z=.45
+ box(scout,'trim',.096,1.15,.452,.116,.44,.084,.03).rotation.z=.16
+ // Striped lapis headdress, enamel mask and a jewelled scarab on the pack.
+ box(guard,'base',0,1.62,0,.78,.66,.7,.16)
+ box(guard,'shell',0,1.84,0,.846,.32,.784,.14)
+ box(guard,'plate',0,1.777,0,.865,.067,.792,.033)
+ box(guard,'glass',0,1.575,-.286,.678,.31,.24,.09)
+ box(guard,'plate',0,1.52,-.405,.076,.195,.09,.022)
+ box(guard,'plate',0,1.78,-.406,.151,.151,.06,.02).rotation.z=Math.PI/4
+ box(guard,'light',0,1.78,-.448,.088,.088,.035,.012).rotation.z=Math.PI/4
+ box(guard,'plate',0,1.306,0,.76,.154,.59,.074)
+ box(guard,'base',0,1,.305,.51,.56,.25,.07)
+ box(guard,'light',0,1.058,.45,.18,.24,.09,.032).rotation.z=.785
+ for(const k of [-1,1]){
+ box(guard,'light',k*.16,1.61,-.407,.193,.059,.036,.015).rotation.z=.28*k
+ box(guard,'shell',k*.378,1.507,.026,.155,.554,.528,.069).rotation.z=k*.15
+ for(let j=0;j<3;j++){
+ box(guard,j===1?'trim':'plate',k*(.36+j*.021),1.64-.134*j,.03,.174,.052,.54,.017).rotation.z=k*.15
+ box(guard,'plate',k*(.248-.023*j),1.157-.11*j,.433,.26-.024*j,.07,.074,.019).rotation.z=k*.39
+ box(eclipse,j===1?'light':'plate',k*(.51-.049*j),1.304-.14*j,.4,.087,.604-j*.08,.064,.02).rotation.z=-k*(.93+.14*j)
+ }
+ box(guard,'plate',k*.144,1.066,-.235,.39,.066,.075,.016).rotation.z=k*.555
+ box(guard,'trim',k*.15,.94,-.225,.364,.05,.066,.02).rotation.z=k*.55
+ box(guard,'plate',k*.309,1.95,.06,.134,.389,.201,.034).rotation.set(.35,0,-k*.38)
+ box(guard,'trim',k*.302,1.976,-.008,.071,.252,.142,.019).rotation.set(.35,0,-k*.38)
+ }
+ for(const {leg,arm} of limbs){
+ box(group(arm,'guardian'),'plate',0,-.123,0,.279,.172,.398,.042)
+ box(group(leg,'guardian'),'plate',0,-.377,0,.274,.072,.34,.032)
+ }
+ for(const [r,role] of [[.177,'light'],[.232,'plate']]){
+ const rim=new T.Mesh(new T.TorusGeometry(r,.022,6,40),paint[role])
+ rim.position.set(0,2.114,.075);eclipse.add(rim)
+ }
+ box(eclipse,'light',0,2.114,.075,.103,.103,.071,.024).rotation.z=.785
  function wear(index){
  const look=outfits[index]
  const colors={...look,glass:0x11172f,pack:index?look.trim:0x36435b,ear:index?look.trim:0xff8b2f}
  if(!index){colors.glass=0x182336}
  for(const [key,mat] of Object.entries(paint)){
  mat.color.set(colors[key])
- const gold=index===4&&(key==='plate'||key==='trim')
+ const gold=(index===4||index>=8)&&(key==='plate'||key==='trim')
  mat.emissive.copy(mat.color).multiplyScalar(key==='light'?.85:gold?.32:0)
  mat.metalness=gold?.38:.04
  mat.roughness=gold?.22:.55

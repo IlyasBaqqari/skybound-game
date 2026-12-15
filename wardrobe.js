@@ -2,6 +2,7 @@ import * as T from 'three'
 import {makeRunner,outfits} from './outfits.js'
 import {flightGear,fabric} from './flight-gear.js'
 import './wardrobe.css'
+import {threshold} from './portal.js'
 
 const $=id=>document.getElementById(id)
 const key='skybound-highland-outfits-v1'
@@ -75,40 +76,66 @@ function studio(rows){
  draw()
  }
 }
-export function wardrobe(areas,equip,resume,startOver){
+export function wardrobe(areas,coinAreas,equip,resume,startOver){
  const dialog=$('wardrobe'),action=$('equip')
  let preferGear=false,selected=0,equipped=0,preview,noticeTimer,latest=null
- let found=new Set()
- const patterns=[null,...areas]
+ let found=new Set(),coins=new Set()
+ const allPatterns=[null,...areas,...coinAreas]
+ let patterns,gearRows,offset=0
+ const available=i=>i<5?found.size>=outfits[i].cost:found.size>=threshold&&coins.size>=outfits[i].cost
  let activeGear=null,selectedGear=null,latestGear=null,gearMode=false,view='wingsuit'
  const unlocked=area=>!area||area.total>0&&area.found===area.total
  function apply(){equip(equipped,activeGear)}
  try{
  const data=JSON.parse(localStorage.getItem(key))
- activeGear=areas.find(a=>a.name===data?.gear)??null
+ activeGear=allPatterns.slice(1).find(a=>a.name===data?.gear)??null
  if(Array.isArray(data?.rings))found=new Set(data.rings)
+ // Coin identities use the area and local route order. Count them even
+ // in Highland so a saved print can be worn before the next crossing.
+ if(Array.isArray(data?.coins))for(const area of coinAreas){
+ for(let n=0;n<area.total;n++){
+ const id=area.index+':'+n
+ if(data.coins.includes(id)){coins.add(id);area.found++}
+ }
+ }
  if(Number.isInteger(data?.look)&&outfits[data.look])equipped=data.look
  }catch{}
  function save(){
- try{localStorage.setItem(key,JSON.stringify({rings:[...found],look:equipped,gear:activeGear?.name}))}
+ try{localStorage.setItem(key,JSON.stringify({rings:[...found],coins:[...coins],look:equipped,gear:activeGear?.name}))}
  catch{$('saveWarning').hidden=false}
  }
  const rows=outfits.map(({name,cost,accent},i)=>{
  const row=document.createElement('button')
  row.style.setProperty('--tint',accent)
- row.innerHTML='<canvas width="144" height="144"></canvas><span>'+name+'<em>'+(cost?cost+' rings':'Starter')+'</em></span><span class="lock"></span>'
+ row.innerHTML='<canvas width="144" height="144"></canvas><span>'+name+'<em>'+(cost?cost+(i>=5?' coins':' rings'):'Starter')+'</em></span><span class="lock"></span>'
  row.onclick=()=>select(i)
- $('looks').append(row)
+
  return row
  })
- const gearRows=patterns.map(area=>{
+ const allGearRows=allPatterns.map(area=>{
  const row=document.createElement('button')
  row.innerHTML='<canvas width="144" height="54"></canvas><span>'+(area?.name||'Match outfit')+'<em></em></span><span class="lock"></span>'
  if(area)row.querySelector('canvas').getContext('2d').drawImage(fabric(area).image,0,0,144,54)
  row.onclick=()=>selectGear(area)
- $('patterns').append(row)
+
  return row
  })
+ const collection=$('collection')
+ function showCollection(second){
+ offset=second?5:0
+ collection.hidden=found.size<threshold
+ collection.value=String(+second)
+ dialog.classList.toggle('coins',second)
+ $('worldCount').textContent=second?coins.size:found.size
+ $('currency').textContent=second?'coins':'rings'
+ dialog.querySelector('.kitHelp').textContent='Complete a '+(second?'coin':'ring')+' set to unlock both pieces.'
+ patterns=[null,...(second?coinAreas:areas)]
+ gearRows=patterns.map(a=>allGearRows[allPatterns.indexOf(a)])
+ $('patterns').replaceChildren(...gearRows)
+ $('looks').replaceChildren(...rows.slice(offset,offset+5))
+ }
+ collection.onchange=()=>{showCollection(collection.value==='1');tab(gearMode)}
+ showCollection(false)
  function selectGear(area){
  selectedGear=area
  const look=outfits[equipped]
@@ -122,7 +149,7 @@ export function wardrobe(areas,equip,resume,startOver){
  row.style.setProperty('--tint',a?.color||look.accent)
  row.setAttribute('aria-pressed',a===area)
  row.toggleAttribute('data-worn',worn)
- row.querySelector('em').textContent=a?a.found+' / '+a.total+' rings':look.name
+ row.querySelector('em').textContent=a?a.found+' / '+a.total+(a.coin?' coins':' rings'):look.name
  row.querySelector('.lock').innerHTML=worn?check+'Equipped':unlocked(a)?'':lock
  if(!a){
  const ctx=row.querySelector('canvas').getContext('2d')
@@ -136,7 +163,7 @@ export function wardrobe(areas,equip,resume,startOver){
  const worn=area===activeGear
  action.disabled=worn||!unlocked(area)
  action.classList.toggle('worn',worn)
- action.innerHTML=worn?check+'Equipped':unlocked(area)?'Equip set':lock+(area.total-area.found)+' more '+area.name+' ring'+(area.total-area.found===1?'':'s')
+ action.innerHTML=worn?check+'Equipped':unlocked(area)?'Equip set':lock+(area.total-area.found)+' more '+area.name+(area.coin?' coin':' ring')+(area.total-area.found===1?'':'s')
  preview(equipped,view,area)
  }
  function centerSelection(){
@@ -156,14 +183,13 @@ export function wardrobe(areas,equip,resume,startOver){
  $('looks').hidden=gear
  $('gearPanel').hidden=$('gearViews').hidden=!gear
  if(gear){
- selectGear(latestGear||activeGear)
- latestGear=null
- $('gearTab').classList.remove('newLook')
+ selectGear(patterns.includes(latestGear)&&latestGear?latestGear:patterns.includes(activeGear)?activeGear:null)
+ if(selectedGear===latestGear){latestGear=null;$('gearTab').classList.remove('newLook')}
  centerSelection()
  }else{
- select(latest??equipped)
- latest=null
- $('lookTab').classList.remove('newLook')
+ const here=i=>i!==null&&i>=offset&&i<offset+5
+ select(here(latest)?latest:here(equipped)?equipped:offset)
+ if(selected===latest){latest=null;$('lookTab').classList.remove('newLook')}
  }
  $('outfits').classList.toggle('newLook',!!latestGear||latest!==null)
  }
@@ -179,11 +205,12 @@ export function wardrobe(areas,equip,resume,startOver){
  rows.forEach((row,n)=>{
  row.setAttribute('aria-pressed',i===n)
  row.toggleAttribute('data-worn',n===equipped)
- row.querySelector('.lock').innerHTML=n===equipped?check+'Equipped':found.size<outfits[n].cost?lock:''
+ row.querySelector('.lock').innerHTML=n===equipped?check+'Equipped':!available(n)?lock:''
  })
- action.disabled=cost>found.size||i===equipped
+ const left=cost-(offset?coins:found).size
+ action.disabled=!available(i)||i===equipped
  action.classList.toggle('worn',i===equipped)
- action.innerHTML=cost>found.size?lock+(cost-found.size)+' more world ring'+(cost-found.size===1?'':'s'):i===equipped?check+'Equipped':'Equip outfit'
+ action.innerHTML=left>0?lock+left+(offset?' more coin':' more world ring')+(left===1?'':'s'):i===equipped?check+'Equipped':'Equip outfit'
  preview(i)
  }
  action.onclick=()=>{
@@ -191,7 +218,7 @@ export function wardrobe(areas,equip,resume,startOver){
  if(!unlocked(selectedGear))return
  activeGear=selectedGear
  }else{
- if(outfits[selected].cost>found.size)return
+ if(!available(selected))return
  equipped=selected
  }
  apply();save()
@@ -202,6 +229,11 @@ export function wardrobe(areas,equip,resume,startOver){
  clearTimeout(noticeTimer);$('unlocked').hidden=true
  }
  $('closeLooks').onclick=()=>dialog.close()
+ function announce(){
+ clearTimeout(noticeTimer)
+ $('unlocked').hidden=false
+ noticeTimer=setTimeout(hideNotice,4600)
+ }
  const prompt=$('resetPrompt')
  $('resetProgress').onclick=()=>prompt.showModal()
  $('cancelReset').onclick=()=>prompt.close()
@@ -213,7 +245,8 @@ export function wardrobe(areas,equip,resume,startOver){
  if(dialog.returnValue!=='reset'){resume();return}
  dialog.returnValue=''
  try{localStorage.removeItem(key)}catch{$('saveWarning').hidden=false}
- found.clear()
+ found.clear();coins.clear()
+ for(const a of coinAreas)a.found=0
  equipped=selected=0
  activeGear=selectedGear=latestGear=latest=null
  preferGear=gearMode=false
@@ -223,24 +256,27 @@ export function wardrobe(areas,equip,resume,startOver){
  startOver()
  }
  return {
- restore(rings){
+ get counts(){return [found.size,coins.size]},
+ restore(rings,second){
  // Stable world positions prevent a ring being earned twice after a rebuild.
- const collected=new Set()
+ const collected=new Set(),counts=coinAreas.map(()=>0)
  for(const r of rings){
- r.ringId=r.position.toArray().map(v=>v.toFixed(2)).join(',')
- if(!found.has(r.ringId))continue
+ r.ringId=second?r.area.index+':'+counts[r.area.index]++:r.position.toArray().map(v=>v.toFixed(2)).join(',')
+ if(!(second?coins:found).has(r.ringId))continue
  collected.add(r.ringId);r.visible=false;r.area.found++
  }
- found=collected
- if(outfits[equipped].cost>found.size)equipped=0
+ if(second)coins=collected
+ else found=collected
+ if(!available(equipped))equipped=0
  if(!unlocked(activeGear))activeGear=null
  apply()
- return found.size
+ return collected.size
  },
  collect(r){
- if(!r.ringId||found.has(r.ringId))return
- found.add(r.ringId);save()
- const i=outfits.findIndex(o=>o.cost===found.size)
+ const currency=r.area?.coin?coins:found
+ if(!r.ringId||currency.has(r.ringId))return
+ currency.add(r.ringId);save()
+ const i=currency===found&&found.size===threshold?5:outfits.findIndex((o,n)=>(n>=5)===(currency===coins)&&o.cost===currency.size)
  const set=unlocked(r.area)?r.area:null
  if(i<1&&!set)return
  hideNotice()
@@ -259,14 +295,15 @@ export function wardrobe(areas,equip,resume,startOver){
  $('outfits').classList.add('newLook')
  $('reward').textContent=rewards.join(' + ')+' unlocked'
  $('unlocked').style.setProperty('--look',set?.color||outfits[i].accent)
- $('unlocked').hidden=false
- noticeTimer=setTimeout(hideNotice,4600)
+ if(i!==5)announce()
  },
- hideNotice,
- open(reward){
+ hideNotice,announce,
+ open(reward,second){
  hideNotice()
  $('outfits').classList.remove('newLook')
- $('worldCount').textContent=found.size
+ if(reward&&preferGear&&latestGear)second=!!latestGear.coin
+ else if(reward&&latest!==null)second=latest>=5
+ showCollection(second&&found.size>=threshold)
  dialog.showModal()
  preview??=studio(rows)
  tab(!!reward&&preferGear&&!!latestGear)

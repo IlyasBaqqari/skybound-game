@@ -11,7 +11,7 @@ try{
  const response=await route.fetch()
  await route.fulfill({response,body:await response.text()+`
  window.stats=()=>[mode,score,rings.length,rings.filter(r=>!r.visible).length,paint.shell.color.getHex(),paused]
- window.earn=n=>{for(const r of rings.slice(0,n)){takeRing(r);takeRing(r)}}
+ window.earn=n=>{for(const r of rings.slice(0,n)){takeRing(r);takeRing(r)}while(portal.cinematic)step(1/120)}
  window.change=level=>build(level)
  window.draw=()=>frame(previous)
  window.checkWorld=()=>[new Set(rings.map(r=>r.ringId)).size,[...areas,trails].reduce((a,r)=>a+r.found,0)]

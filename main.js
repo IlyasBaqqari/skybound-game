@@ -1,3 +1,5 @@
+import {makePortal,portals,threshold} from './portal.js'
+import {riftSites,sunFlight,basin,sandColor,paths,paintPaths,buildRift,coinShape,byPath,riftPlant} from './rift.js'
 import {flightGear} from './flight-gear.js'
 import {makeRunner,showDesign} from './outfits.js'
 import {wardrobe} from './wardrobe.js'
@@ -17,6 +19,7 @@ import './style.css'
 const $=id=>document.getElementById(id)
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(56,1,.05,940)
 const renderer=new T.WebGLRenderer({antialias:true})
+renderer.domElement.id='game'
 document.body.append(renderer.domElement)
 function resize(){
  camera.aspect=innerWidth/innerHeight
@@ -28,8 +31,19 @@ function resize(){
 window.onresize=resize;resize()
 scene.fog=new T.FogExp2(0xbceafa,.0034)
 const sky=new T.Mesh(new T.SphereGeometry(820,32,24),new T.ShaderMaterial({
- side:T.BackSide,vertexShader:'varying float h; void main(){h=position.y/820.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`varying float h;void main(){gl_FragColor=vec4(mix(vec3(.72,.94,1.),vec3(.022,.34,.89),smoothstep(-.18,.25,h)),1.);
+ uniforms:{desert:{value:false}},side:T.BackSide,vertexShader:'varying vec3 dir; varying float h; void main(){dir=position;h=position.y/820.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`uniform bool desert; varying vec3 dir; varying float h;void main(){
+ vec3 sky=mix(vec3(.72,.94,1.),vec3(.022,.34,.89),smoothstep(-.18,.25,h));
+ if(desert){
+ sky=mix(vec3(1.,.59,.32),vec3(.085,.19,.62),smoothstep(-.04,.54,h));
+ float r=distance(normalize(dir),normalize(vec3(.39,.31,-.93)));
+ sky+=vec3(1.,.52,.1)*.35*exp(-7.*r);
+ if(r<.091)sky=vec3(1.,.91,.49);
+ float moon=distance(normalize(dir),normalize(vec3(-.91,.39,.57)));
+ if(moon<.155)sky=mix(sky,vec3(1.,.53,.34),.68);
+ if(abs(moon-.18)<.004)sky+=vec3(.7,.41,.34);
+ }
+ gl_FragColor=vec4(sky,1.);
  #include <colorspace_fragment>
  }`}))
 scene.add(sky,new T.HemisphereLight(0xfffaff,0xb7d6ff,1.85))
@@ -149,8 +163,20 @@ const areas=[...regions,...yards].map(([name,x,z,,radius],i)=>{
  return {name,x,z,radius,color,material,total:0,found:0}
 })
 const trails={name:'Trails',color:'#ffbb00',material:gold,total:0,found:0}
-let area=trails
+const coinGeometry=coinShape()
+const coinAreas=riftSites.map(([name,x,z,,radius,total],i)=>{
+ const color=palette[i]||'#ffbb00'
+ const material=new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.23,metalness:.29,roughness:.26,vertexColors:true})
+ return {name,x,z,radius,total,found:0,color,material,coin:true,index:i}
+})
+let area=trails,rift=false,selectedWorld=false
+function nearSummit(x,z){return rift?Math.hypot(x,z)<116:Math.hypot(x-peakX,z-peakZ)<144}
+
 function localArea(){
+ if(rift){
+ for(const r of rings)if(Math.hypot(pos.x-r.position.x,pos.z-r.position.z)<4)return r.area
+ return coinAreas.find(a=>Math.hypot(pos.x-a.x,pos.z-a.z)<a.radius)||coinAreas.at(-1)
+ }
  if(lakeRadius(pos.x,pos.z)<1.12)return areas[13]
  for(const r of rings)if(Math.abs(r.position.x-pos.x)<2&&Math.abs(r.position.z-pos.z)<2)return r.area
  if(pos.z<-99&&highlandDetail(pos.x,pos.z).distance<6)return areas[3]
@@ -285,7 +311,8 @@ function fillWater(geo){
  flooded[k]=1;stack.push(k)
  }
  }
- for(const [x,z] of [[-220,12]])flood(Math.round(axisIndex(x,-164,76))+stride*Math.round(axisIndex(z,-320,-92)))
+ if(rift){for(let k=0;k<heights.length;k++)flood(k)}
+ else for(const [x,z] of [[-220,12]])flood(Math.round(axisIndex(x,-164,76))+stride*Math.round(axisIndex(z,-320,-92)))
  while(stack.length){
  const k=stack.pop()
  for(const delta of [-1,1,stride,-stride,stride-1,1-stride])flood(k+delta)
@@ -363,6 +390,12 @@ function landscape(){
  const x=xGrid[i%stride],z=zGrid[Math.floor(i/stride)]
  coords.setX(i,x);coords.setZ(i,z)
  geo.attributes.uv.setXY(i,.5+x/800,.5-z/800)
+ if(rift){
+ const y=basin(x,z)
+ heights[i]=y;coords.setY(i,y)
+ sandColor(x,y,z).multiplyScalar(.94+rand()*.095).toArray(colors,i*3)
+ continue
+ }
  let y=5+4*Math.sin(x*.046)*Math.cos(z*.032)+3*Math.cos(z*.075+x*.02)
  if(!mode)y+=relief(x,z)
  for(const [,cx,cz,h,r] of regions){
@@ -391,6 +424,10 @@ function landscape(){
  geo.computeVertexNormals()
  if(!mode||mode>3)for(let i=0;i<coords.count;i++){
  const ny=geo.attributes.normal.getY(i)
+ if(rift){
+ if(ny<.77)sandColor(coords.getX(i),coords.getY(i),coords.getZ(i),ny).toArray(colors,i*3)
+ continue
+ }
  if(ny<.69){
  const c=new T.Color(0x556077).lerp(new T.Color(0x938b80),ny)
  if(Math.abs(coords.getX(i)+216)<50&&Math.abs(coords.getZ(i)-135)<90)c.set(0xb15d3a)
@@ -410,6 +447,7 @@ function roads(){
  const c=roadCanvas.getContext('2d')
  c.setTransform(3.84,0,0,3.84,1536,1536);c.clearRect(-400,-400,800,800)
  c.lineCap='round'
+ if(rift){paintPaths(c);paving.needsUpdate=true;return}
  function line(x,z,u,v,width,color){
  c.beginPath();c.moveTo(x,z);c.lineTo(u,v);c.lineWidth=width;c.strokeStyle=color;c.stroke()
  }
@@ -492,10 +530,26 @@ function vegetation(){
  function plant(x,z,h,type){
  const y=height(x,z)
  if(mode>3&&y>60)return
- if(!mode&&(wet(x,z)||y>88||z< -90&&highlandDetail(x,z).distance<4))return
+ if(!mode&&!rift&&(wet(x,z)||y>88||z< -90&&highlandDetail(x,z).distance<4))return
  species[type].push([x,y-h*.05,z,h])
  if(type<6)platforms.push({x,z,y:y+h*.63,w:h*.084,d:h*.084,kind:'tree'})
  }
+ if(rift){
+ for(let i=0;i<8000;i++){
+ const x=(rand()-.5)*648,z=(rand()-.5)*648,y=height(x,z)
+ const tree=i%4===0
+ if(y<5.6||y>79||Math.hypot(x,z)<112||Math.hypot(x+258,z-256)<12||byPath(x,z)||near(x,z,tree?3:1))continue
+ if(Math.abs(height(x+1,z)-y)+Math.abs(height(x,z+1)-y)>1.12)continue
+ if(tree){
+ if(y<13||x>180&&z< -176)plant(x,z,6+rand()*9,rand()<.86?0:3)
+ else if(rand()<.47)plant(x,z,2+rand()*3,2)
+ }else{
+ const crystal=Math.hypot(x-76,z-246)<87
+ plant(x,z,crystal?1+4*rand():.48+rand()*1.65,crystal?9:rand()<.4?8:i%3?6:7)
+ }
+ }
+ for(const [x,z] of [[-270,245],[-245,262],[-240,250],[-268,232],[-217,249]])plant(x,z,9+rand()*5,0)
+ }else{
  if(!mode){
  for(const [x,z] of [[25,119],[55,125],[89,116]])plant(x,z,5.6,2)
  for(let i=0;i<90;i++){
@@ -519,7 +573,7 @@ function vegetation(){
  const tree=i%4===0||forest&&i%3===0
  if(!mode&&(Math.hypot(x+255,z+242)<24||Math.hypot(x-66,z-180)<18||Math.abs(x-164)<36&&Math.abs(z+80)<36||Math.abs(x+38)<34&&Math.abs(z+246)<36))continue
  if(mode&&route[12]&&Math.max(Math.abs(x-route[12].x),Math.abs(z-route[12].z))<34)continue
- if(near(x,z,tree?3:.42)||onRoad(x,z))continue
+ if(near(x,z,tree?3:.42)||onRoad(x,z)||!mode&&Math.hypot(x+21,z+2)<6)continue
  if(tree){
  if(!mode&&!forest&&(Math.sin(x*.057)+Math.cos(z*.05)<-.48||Math.hypot(x,z)<36))continue
  if(desert){plant(x,z,1+rand()*2,9);continue}
@@ -532,9 +586,11 @@ function vegetation(){
  if(t>.79||near(x,z,3)||onRoad(x,z))continue
  plant(x,z,7+rand()*13,i%2)
  }
+ }
  for(let t=0;t<10;t++){
  const g=new T.Group()
- if(t<6){
+ if(rift)riftPlant(t,g,{mesh,box,rock})
+ else if(t<6){
  box(g,t===4?0xffefd6:0x654534,0,.29,0,.078,.66,.078)
  if(t<2){
  for(let j=0;j<4;j++)mesh(g,new T.ConeGeometry((.27-j*.04)*(t?.73:1),.39,7),[0x175143,0x1d7654,0x2d975e,0x62b753][j],0,.42+j*.15,0)
@@ -581,8 +637,8 @@ function vegetation(){
  }
 }
 function collectible(x,y,z){
- const r=new T.Mesh(ringGeometry,mode?gold:area.material)
- if(!mode){r.area=area;area.total++}
+ const r=new T.Mesh(rift?coinGeometry:ringGeometry,mode?gold:area.material)
+ if(!mode){r.area=area;if(!rift)area.total++}
  r.position.set(x,y+1.13,z);world.add(r);rings.push(r)
 }
 function platform(x,y,z,w=4,d=4,kind='deck',collect=true,base=!mode&&area===areas[0]?14:0){
@@ -747,10 +803,11 @@ function castle(){
 }
 // Optional local runs. Start at either mint gate. Each direction has its own record.
 // Leaving the area clears the attempt without interrupting exploration.
+const descent=sunFlight(scene)
 const runs=[]
 // Keep the exact record keys even when a level unloads the playground.
 const practiceRecords=new Set()
-const practiceKey=(name,dir)=>'valley-'+name+(dir<0?'-reverse':'')
+const practiceKey=(name,dir)=>(rift?'skybound-rift-run-':'valley-')+name+(dir<0?'-reverse':'')
 const levelKey=level=>'skybound-trails-'+level
 let attempt=null,practiceGate=null
 function practice(name,skill,points){
@@ -811,6 +868,10 @@ function practiceLanding(p){
 }
 function practiceHUD(){
  const el=$('practice')
+ if(rift&&(descent.label||ground?.sailRun)){
+ el.hidden=false;el.textContent=descent.label||'Sunwake · Run off the end, then press Q'
+ return
+ }
  el.hidden=!attempt
  if(!attempt)return
  const {run,time,next,dir}=attempt
@@ -1219,7 +1280,7 @@ function playground(){
  platform(-24,7.6,-40,5,5)
  platform(-18,7.3,-41,6,1.6)
  for(let i=0;i<6;i++)platform(-13+i*5,.9+i*.7,12,3,3,i===2?'pad':'deck')
- platform(-6,1.1,0,1.3,6,'deck',false)
+ platform(-6,1.1,0,1.3,6,'deck',false).autoStep=true
  platform(6,1.4,-3,2,2,'crate')
  platform(10,2.7,1,4,3)
  platform(14,3.5,-3,3,4,'pad')
@@ -1624,20 +1685,34 @@ function changeMode(level){
 }
 function build(level){
  closet.hideNotice()
+ descent.reset()
  abilities.reset()
  wipe=0;returning=false
+ rift=!level&&selectedWorld
+ scenery.visible=!rift;clouds.position.y=rift?21:0
+ sky.material.uniforms.desert.value=rift
+ scene.fog.color.set(rift?0xffc494:0xbceafa)
+ sun.color.set(rift?0xffdfbc:0xfff3d9)
+ document.body.classList.toggle('rift',rift)
+ document.title='Skybound — '+(rift?'Saffron Rift':'Highland Park')
  toast('');mode=level;document.body.classList.toggle('free',!level)
  $('free').classList.toggle('selected',!level);$('levels').classList.toggle('selected',!!level)
  blocks.children.forEach(o=>{o.geometry.dispose();o.material.dispose()});blocks.clear()
  bolts.forEach(b=>world.remove(b.o));bolts.length=0
  rings.forEach(o=>world.remove(o));rings.length=platforms.length=0
- if(!level)for(const a of [...areas,trails])a.found=a.total=0
+ if(!level&&!rift)for(const a of [...areas,trails])a.found=a.total=0
+ if(rift)for(const a of coinAreas)a.found=0
  runs.length=0;attempt=null
  nextGate=4;summitStage=0;summitSave=null;route.length=0;seed=233
  if(level<4)field()
- start=platform(0,0,0,6,6,'start',false,level?0:14)
- lowClouds.visible=!level
- if(!level){
+ area=trails
+ lowClouds.visible=!level&&!rift
+ if(!rift)start=platform(0,0,0,6,6,'start',false,level?0:14)
+ if(rift){
+ mountainPath.length=0
+ buildRift({blocks,box,mesh,rock,group,height,platforms,practice,abilities,lightning,flag,stations:mountainPath,rand,
+ coin:(i,x,y,z)=>{area=coinAreas[i];collectible(x,y,z)}})
+ }else if(!level){
  playground();cloudBatch(lowClouds)
  // Castle roof, mill roof, summit, lake pier, switchyard and town roof.
  for(const [kind,x,y,z] of [['jump',-259,66,-244],['jump',208,45,161],['jump',-38,162,-214],
@@ -1651,6 +1726,12 @@ function build(level){
  course(level)
  if(level>3)field()
  }
+ if(!level){
+ const [x,y,z]=portals[+rift]
+ portalPad={x,y:y+.29,z,w:10.9,d:10.9,radius:5.45,kind:'portal',heading:rift?-.785:0}
+ platforms.push(portalPad)
+ if(rift)start=portalPad
+ }
  $('map').classList.remove('large')
  roads();vegetation()
  if(!mode)makeMap()
@@ -1659,7 +1740,7 @@ function build(level){
  shadowCenter.set(999,999,999)
  renderer.shadowMap.needsUpdate=true
  document.querySelector('#score small').textContent='/ '+rings.length
- checkpoint=start;elapsed=passed=0;score=mode?0:closet.restore(rings);started=won=false;update();spawn();resume()
+ checkpoint=start;elapsed=passed=0;score=mode?0:closet.restore(rings,rift);portal.place(!mode,rift,closet.counts);started=won=false;update();spawn();resume()
 }
 const pos=runner.position,keys=new Set()
 let wallTime=0,kicked=false
@@ -1739,6 +1820,7 @@ function pressPower(){
  if(abilities.armed==='dash')holdDash()
 }
 function releasePower(){
+ if(portal.cinematic){deferredRelease=true;return}
  if(abilities.charge===null||paused||wipe)return
  const kind=abilities.armed,amount=abilities.distance,fraction=abilities.fraction
  abilities.charge=null
@@ -1946,10 +2028,11 @@ function spawn(afterCrash=false){
 
  pace=0;hideFlow();climb=wall=null;runTime=edgeTime=kickLock=actionTime=0
  chain=impact=wallTime=0;contact=1;kicked=false
- const p=afterCrash&&!mode&&summitSave&&Math.hypot(pos.x-peakX,pos.z-peakZ)<144?summitSave:afterCrash&&!mode&&safe?safe:checkpoint
+ const p=afterCrash&&!mode&&summitSave&&nearSummit(pos.x,pos.z)?summitSave:afterCrash&&!mode&&safe?safe:checkpoint
  if(mode)nextGate=(checkpoint.order||0)+4
- const heading=mode?p.heading||0:p===start?0:yaw
- pos.set(p.x,p.y,p.z+(p===start?1.25:0));camY=p.y
+ if(p.kind==='portal'||p.surface?.kind==='portal')portal.suppressUntilExit()
+ const heading=mode||p.kind==='portal'?p.heading||0:p===start?0:yaw
+ pos.set(p.x,p.y,p.z+(p===start&&!rift?1.25:0));camY=p.y
  apex=pos.y
  ground=p.surface||p
  safe={x:pos.x,y:pos.y,z:pos.z,surface:ground}
@@ -1975,7 +2058,7 @@ function menu(type){
  $('overlay').hidden=false;$('choices').replaceChildren()
  $('overlay').querySelector('strong').textContent=mode?names[mode-1].toUpperCase():'SKYBOUND'
  $('overlay').querySelector('h1').textContent=choose?'Select level':won?'Level complete':'Paused'
- $('overlay').querySelector('p').textContent=choose?'Reach the finish as fast as you can.':won?format(elapsed)+'  •  '+score+' / '+rings.length+' rings\nBest time '+format(best(mode)||elapsed):mode===11?'Jump off the orange edge and press Q. Steer through the hoops in order. Mint hoops save your flight. Press Q again after the last hoop to land under canopy.':mode>=9?'Hold 1 on purple to rise, aim with the camera, then release to dash. On blue, charge 1, jump with Space and release 1 in midair. The mint walls and airborne hoops are optional.':mode>=6?'Blue strips arm Super Jump. Purple strips arm Super Dash. Face the gate and hold 1 for up to three seconds. Release to launch. Q queues a parachute at the top of a Super Jump.':mode?'Reach the amber gates and turquoise checkpoints in order. Any route to the platform counts.':'Double-tap a new direction to pivot. Hold Shift to build speed. Hold 1 to charge either power. Use Space before charging a dash to hover at the apex. Lightning gives you 17 m/s for nine seconds.\nFollow the west trail up High Peak. Q opens the wingsuit above 10 m. Press Q again for the chute, then Q to release below 16 m. Water breaks falls. Space jumps from the surface. Mint gates start local runs.'
+ $('overlay').querySelector('p').textContent=choose?'Reach the finish as fast as you can.':won?format(elapsed)+'  •  '+score+' / '+rings.length+' rings\nBest time '+format(best(mode)||elapsed):mode===11?'Jump off the orange edge and press Q. Steer through the hoops in order. Mint hoops save your flight. Press Q again after the last hoop to land under canopy.':mode>=9?'Hold 1 on purple to rise, aim with the camera, then release to dash. On blue, charge 1, jump with Space and release 1 in midair. The mint walls and airborne hoops are optional.':mode>=6?'Blue strips arm Super Jump. Purple strips arm Super Dash. Face the gate and hold 1 for up to three seconds. Release to launch. Q queues a parachute at the top of a Super Jump.':mode?'Reach the amber gates and turquoise checkpoints in order. Any route to the platform counts.':rift?'Follow the white coins up the Sunspire. Pass through five crystal gates to save the climb. Blue circles grant Super Jump, purple circles grant Super Dash. Hold 1 to charge, release to launch. Q opens the wingsuit or queues your chute on a Super Jump.\nReturn to the portal at Amber Gate in the southwest to travel home.':'Double-tap a new direction to pivot. Hold Shift to build speed. Hold 1 to charge either power. Use Space before charging a dash to hover at the apex. Lightning gives you 17 m/s for nine seconds.\nAt 200 rings, stand still on the portal west of Basecamp to travel. Q opens the wingsuit above 10 m. Press Q again for the chute, then Q to release below 16 m. Water breaks falls. Space jumps from the surface. Mint gates start local runs.'
  if(choose)names.forEach((name,i)=>{
  const btn=document.createElement('button')
  btn.innerHTML='<span>'+String(i+1).padStart(2,'0')+' &nbsp; '+name+'</span><small>'+(best(i+1)?format(best(i+1)):['Easy','Medium','Hard','Flight','Flight +','Jump','Dash','Both','Hover','Air jump','Wingsuit','Hard','Hard +'][i])+'</small>'
@@ -1986,27 +2069,40 @@ function menu(type){
  $('return').hidden=choose||won;$('return').onclick=()=>{resume();requestRespawn()}
  $('restart').hidden=choose;$('restart').onclick=()=>changeMode(mode)
 }
-const closet=wardrobe([...areas,trails],(index,pattern)=>{
+let portalPad
+const portal=makePortal(scene,destination=>{
+ selectedWorld=destination
+ build(0)
+ // Always arrive at the other portal, including the return to Highland Park.
+ pos.set(portalPad.x,portalPad.y,portalPad.z)
+ ground=portalPad;safe={...portalPad,surface:portalPad}
+ camY=apex=pos.y
+ yaw=runner.rotation.y=rift?-.785:-1.59
+ pitch=rift?.068:.19
+})
+const closet=wardrobe([...areas,trails],coinAreas,(index,pattern)=>{
  wear(index)
  gear.apply(pattern)
  showDesign(guide,index)
 },resume,()=>{
  try{
  for(const key of practiceRecords)localStorage.removeItem(key)
+ for(const key of Object.keys(localStorage))if(key.startsWith('skybound-rift-run-'))localStorage.removeItem(key)
  names.forEach((_,i)=>localStorage.removeItem(levelKey(i+1)))
  }catch{$('saveWarning').hidden=false}
+ selectedWorld=false
  changeMode(0)
 })
 function openOutfits(event){
- if(wipe||paused||crash)return
+ if(wipe||paused||crash||portal.busy)return
  paused=true;resetInput()
- closet.open(event?.currentTarget===$('unlocked')||event?.code==='KeyO')
+ closet.open(event?.currentTarget===$('unlocked')||event?.code==='KeyO',selectedWorld)
 }
 $('outfits').onclick=$('unlocked').onclick=openOutfits
-$('levels').onclick=()=>{if(!wipe)menu('levels')}
-$('free').onclick=()=>{if(!wipe)mode?changeMode(0):resume()}
-$('pause').onclick=()=>{if(!wipe)menu()}
-window.onblur=()=>{if(!paused&&started&&!wipe)menu();resetInput()}
+$('levels').onclick=()=>{if(!wipe&&!portal.busy)menu('levels')}
+$('free').onclick=()=>{if(!wipe&&!portal.busy)mode?changeMode(0):resume()}
+$('pause').onclick=()=>{if(!wipe&&!portal.busy)menu()}
+window.onblur=()=>{if(!paused&&started&&!wipe&&!portal.busy)menu();resetInput()}
 const directions={KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0]}
 let tap=null,pivot=null,priority='',pivotCooldown=0
 function tapDirection(code,now){
@@ -2035,6 +2131,7 @@ function turn(dt){
  if(p.t===1){pivot=null;contact=0}
 }
 window.onkeydown=e=>{
+ if(portal.busy)return
  if($('resetPrompt').open)return
  if(closet.active){
  if(e.code==='KeyO'&&!e.repeat)$('wardrobe').close()
@@ -2057,7 +2154,7 @@ window.onkeydown=e=>{
 }
 window.onkeyup=e=>{if(e.code==='Digit1'||e.code==='Numpad1')releasePower();keys.delete(e.code);if(e.code===priority)priority=''}
 const canvas=renderer.domElement
-canvas.onpointerdown=e=>{if(wipe)return;drag=e.pointerId;canvas.setPointerCapture(drag)}
+canvas.onpointerdown=e=>{if(wipe||portal.busy)return;drag=e.pointerId;canvas.setPointerCapture(drag)}
 canvas.onpointermove=e=>{
  if(e.pointerId!==drag)return
  yaw-=e.movementX*.006;pitch=T.MathUtils.clamp(pitch+e.movementY*.004,-1.18,1.15)
@@ -2080,7 +2177,7 @@ $('dash').onpointercancel=()=>{if(!hover){abilities.charge=null}}
 let edgeTime=0,wall=null,runTime=0,kickLock=0,climb=null
 let action='',actionTime=0
 function feedback(text,duration=.55){action=text;actionTime=duration}
-function inside(p,point=pos){return Math.abs(point.x-p.x)<p.w/2+.23&&Math.abs(point.z-p.z)<p.d/2+.23}
+function inside(p,point=pos){if(p.radius)return Math.hypot(point.x-p.x,point.z-p.z)<p.radius;return Math.abs(point.x-p.x)<p.w/2+.23&&Math.abs(point.z-p.z)<p.d/2+.23}
 const STEP_HEIGHT=.8, HEAD_HEIGHT=1.96
 function canStep(p,feet=pos.y){
  return ground&&vy<=0&&p.kind!=='tree'&&p.y>=feet&&p.y<=feet+(p.autoStep?1.1:STEP_HEIGHT)+.0001
@@ -2173,7 +2270,7 @@ function land(p){
  if(p===fieldFloor||p.kind==='tree')return
  practiceLanding(p)
  if(p.kind==='pad'){vy=15;contact=1;ground=null;grace=buffer=0;return}
- checkpoint=p.summit?summitSave||p:summitSave&&Math.hypot(p.x-peakX,p.z-peakZ)<144?summitSave:p
+ checkpoint=p.summit?summitSave||p:summitSave&&nearSummit(p.x,p.z)?summitSave:p
  }else reachGate(p)
 }
 function boundaries(dt){
@@ -2207,10 +2304,26 @@ function boundaries(dt){
  }
  return false
 }
+let deferredRelease=false
 function step(dt){
+ if(portal.cinematic){
+ portal.tick(dt,pos,false,closet.counts)
+ if(!portal.cinematic){
+ closet.announce()
+ if(deferredRelease){deferredRelease=false;releasePower()}
+ }
+ return
+ }
  if(boundaries(dt))return
+ if(!mode){
+ const still=ground===portalPad&&!crash&&!hover&&!climb&&!pivot&&!buffer&&Math.hypot(vx,vz)<.08&&
+ !stickX&&!stickZ&&!['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>keys.has(k))
+ portal.tick(dt,pos,still,closet.counts)
+ if(portal.busy){resetInput();return}
+ }
  movePlayer(dt)
  if(!wipe&&!crash&&!won){
+ if(rift)descent.step(dt,pos,flight==='glide'||flight==='land'||flight==='chute',toast)
  if(mode)checkProgress()
  else checkPracticeGates()
  }
@@ -2227,9 +2340,9 @@ function movePlayer(dt){
  if(started&&mode)elapsed+=dt
  actionTime-=dt;kickLock-=dt
  if(crash){tumble(dt);return}
- if(!mode&&summitStage<5){
+ if(!mode&&summitStage<mountainPath.length){
  const p=mountainPath[summitStage]
- if(pos.distanceTo(new T.Vector3(p.x,p.y,p.z))<7.5){
+ if(pos.distanceTo(new T.Vector3(p.x,p.y,p.z))<(rift?5.4:7.5)){
  summitStage++;summitSave=checkpoint=p
  toast(p.name+'  '+summitStage+' / 5')
  }
@@ -2379,7 +2492,7 @@ function movePlayer(dt){
  move('x',vx*dt);move('z',vz*dt);vy-=24*dt;pos.y+=vy*dt
  fieldFloor.y=height(pos.x,pos.z)
  // Steep faces require a jump or a traverse. Keep downhill movement free.
- if((!mode||mode>3)&&fieldFloor.y>Math.max(lastY,pos.y)+1.15*Math.hypot(pos.x-lastX,pos.z-lastZ)+.001&&(mode||highlandDetail(pos.x,pos.z).distance>3.2)){
+ if((!mode||mode>3)&&fieldFloor.y>Math.max(lastY,pos.y)+1.15*Math.hypot(pos.x-lastX,pos.z-lastZ)+.001&&(mode||rift||highlandDetail(pos.x,pos.z).distance>3.2)){
  // Check beyond this physics tick so a steep hillside cannot become
  // an endless succession of tiny steps.
  const dist=Math.max(.001,Math.hypot(pos.x-lastX,pos.z-lastZ))
@@ -2427,9 +2540,13 @@ function movePlayer(dt){
 function takeRing(r){
  if(!r.visible)return
  r.visible=false;score++;update()
- if(r.area&&++r.area.found===r.area.total)toast(r.area.name+' · All rings')
- if(score===rings.length)toast('All rings collected!')
- if(!mode)closet.collect(r)
+ if(r.area&&++r.area.found===r.area.total)toast(r.area.name+(rift?' · All coins':' · All rings'))
+ if(score===rings.length)toast(rift?'All coins collected!':'All rings collected!')
+ if(!mode){
+ if(!rift&&score===threshold){portal.reveal();drag=null}
+ closet.collect(r);portal.update(closet.counts)
+ if(rift&&score===threshold)toast('Outer ring charged')
+ }
 }
 function collectRings(){
  const radius=boostJump&&!dash?4:1.22
@@ -2447,17 +2564,17 @@ function makeMap(){
  for(let x=0;x<460;x+=.75)for(let z=0;z<460;z+=.75){
  const u=(x-230)/.68,v=(z-230)/.68
  const y=height(u,v)
- ctx.fillStyle=wet(u,v)?'#31c8e6':Math.hypot(u+216,v-135)<65?'#966247':['#315750','#386459','#427661','#578966','#74a77a','#99ba9a','#bbd5ce'][Math.max(0,Math.min(6,Math.floor(y/19)))]
+ ctx.fillStyle=wet(u,v)?'#31c8e6':rift?['#398e91','#b46a48','#d88857','#ebac6c','#dc8058','#be5641','#7e4058','#563856'][Math.min(7,Math.floor(y/16))]:Math.hypot(u+216,v-135)<65?'#966247':['#315750','#386459','#427661','#578966','#74a77a','#99ba9a','#bbd5ce'][Math.max(0,Math.min(6,Math.floor(y/19)))]
  ctx.fillRect(x,z,.75,.75)
  }
  ctx.save();ctx.translate(230,230);ctx.scale(.68,.68)
  ctx.strokeStyle='#ffdfaa99';ctx.lineWidth=2.4;ctx.setLineDash([5,7])
  ctx.setLineDash([]);ctx.lineWidth=4
- for(const path of routes){
+ for(const path of rift?paths:routes){
  ctx.beginPath();for(const p of path)ctx.lineTo(p.x,p.z);ctx.stroke()
  }
  ctx.setLineDash([]);ctx.beginPath()
- for(const p of traverse)ctx.lineTo(p.x,p.z)
+ for(const p of rift?platforms.filter(p=>p.summit):traverse)ctx.lineTo(p.x,p.z)
  ctx.strokeStyle='#674332';ctx.lineWidth=4;ctx.stroke()
  ctx.strokeStyle='#ffdf98';ctx.lineWidth=2;ctx.stroke()
  ctx.strokeStyle='#7af2ce';ctx.lineWidth=1.35;ctx.setLineDash([2,2])
@@ -2479,8 +2596,8 @@ const labels=[[224,196],[346,145],[120,131],[204,52],[387,369],[70,292],[182,424
 function mapBadges(ctx){
  ctx.save();ctx.setTransform(1,0,0,1,0,0)
  ctx.textAlign='center';ctx.textBaseline='middle'
- ;[...areas,trails].forEach((a,i)=>{
- const [x,y]=labels[i]
+ ;(rift?coinAreas:[...areas,trails]).forEach((a,i)=>{
+ const [x,y]=rift?riftSites[i].slice(6):labels[i]
  ctx.font='700 14px Barlow'
  const w=Math.max(77,ctx.measureText(a.name).width+18)
  ctx.fillStyle='#102039f2'
@@ -2489,7 +2606,7 @@ function mapBadges(ctx){
  ctx.font='700 14px Barlow'
  const count=a.found+' / '+a.total
  ctx.beginPath();ctx.arc(x-ctx.measureText(count).width/2-4,y+9,4.5,0,2*Math.PI)
- ctx.strokeStyle=a.color;ctx.lineWidth=3;ctx.stroke()
+ if(rift){ctx.fillStyle=a.color;ctx.fill()}else{ctx.strokeStyle=a.color;ctx.lineWidth=3;ctx.stroke()}
  ctx.fillStyle=a.found===a.total?'#50ffd2':'#dfedf5';ctx.fillText(count,x+8,y+9)
  })
  ctx.restore()
@@ -2629,7 +2746,9 @@ function hud(){
  $('place').style.color='white'
  $('place').textContent='Gate '+Math.min(8,nextGate/4)+' / 8 · '+Math.round(pos.y)+' m'
  }else{
- if(attempt){
+ if(descent.target){
+ dot(descent.target.x,descent.target.z,large?9:5,'#ff7523')
+ }else if(attempt){
  const q=attempt.run.points[attempt.next]
  dot(q.x,q.z,large?8:4,'#ff7523')
  }else if(!large)for(const r of runs){
@@ -2645,7 +2764,7 @@ function hud(){
  dot(r.position.x,r.position.z,1.55,'#102436')
  dot(r.position.x,r.position.z,1.12,r.area.color)
  }
- for(const a of areas){
+ for(const a of rift?coinAreas.slice(0,-1):areas){
  dot(a.x,a.z,large?11:3,'#132634');dot(a.x,a.z,large?7:2,a.color)
  }
  if(large){
@@ -2654,8 +2773,15 @@ function hud(){
  }
  mapBadges(ctx)
  }
+ const {x:gx,z:gz}=portalPad
+ const pr=large?8:3.4
+ dot(gx,gz,pr,'#121b38');dot(gx,gz,pr*.79,portal.active?'#ff972a':'#d9e0ef');dot(gx,gz,pr*.44,'#172942')
+ if(large){
+ ctx.fillStyle='#142037';ctx.fillRect(gx-32,gz+19,64,21)
+ ctx.textAlign='center';ctx.fillStyle='#ffcf87';ctx.font='bold 16px Barlow';ctx.fillText('Portal',gx,gz+35)
+ }
  const here=localArea()
- $('place').textContent=large?'World rings   '+score+' / '+rings.length:here.name+(here===areas[3]?' '+summitStage+'/5':'')+' · '+here.found+'/'+here.total
+ $('place').textContent=large?(rift?'Saffron Rift  ·  Coins   ':'World rings   ')+score+' / '+rings.length:here.name+(here===(rift?coinAreas:areas)[3]?' '+summitStage+'/5':'')+' · '+here.found+'/'+here.total
  $('place').style.color=large?'white':here.color
  }
  ctx.translate(pos.x,pos.z);ctx.rotate(-yaw);ctx.scale((large?.57:1)/scale,(large?.57:1)/scale)
@@ -2674,7 +2800,7 @@ function speedEffects(speed,dt){
  const base=camera.aspect<1?72:56
  const intensity=T.MathUtils.smoothstep(speed,8.6,17)
  const boost=3*T.MathUtils.smoothstep(speed,0,9)+15*intensity
- camera.fov=T.MathUtils.damp(camera.fov,base+boost-(hover?20:5)*abilities.fraction,8,dt)
+ camera.fov=T.MathUtils.damp(camera.fov,base+boost-(hover?20:5)*abilities.fraction-portal.zoom,8,dt)
  camera.updateProjectionMatrix()
  const w=innerWidth,h=innerHeight
  if(wind.width!==w||wind.height!==h){wind.width=w;wind.height=h}
@@ -2721,7 +2847,7 @@ function frame(now){
  acc+=dt
  while(acc>=1/120&&!paused){step(1/120);acc-=1/120}
  if(mode)$('time').textContent=format(elapsed)
- rings.forEach((r,i)=>r.rotation.y=Math.sin(now*.002+i)*.76)
+ rings.forEach((r,i)=>r.rotation.y=rift?now*.002+i:Math.sin(now*.002+i)*.76)
  }
  fieldFloor.y=height(pos.x,pos.z)
  let floor=fieldFloor
@@ -2733,8 +2859,9 @@ function frame(now){
  }
  const speed=dash?43:Math.hypot(vx,vz)
  $('speed').textContent=speed.toFixed(1)
- speedEffects(speed,paused?0:dt)
- const distance=flight?11:camera.aspect<1?7.8:6.4
+ speedEffects(speed,paused||portal.cinematic?0:dt)
+ const normalFov=camera.fov
+ const distance=(flight?11:camera.aspect<1?7.8:6.4)*(1+1.12*portal.pull)
  const orbit=Math.max(-.19,pitch)
  const radius=distance*Math.cos(orbit)
  camera.position.set(pos.x+radius*Math.sin(yaw),camY+1.73-impact*.14+distance*Math.sin(orbit),pos.z+radius*Math.cos(yaw))
@@ -2748,14 +2875,20 @@ function frame(now){
  }
  camera.rotation.set(-pitch,yaw,0,'YXZ')
  runner.visible=camera.position.distanceTo(aim)>1.18
- scene.fog.density=.0034-.0021*T.MathUtils.smoothstep(pos.y,60,150)
+ portal.draw(paused?0:dt,runner,shadow,camera)
+ if(portal.cutaway)portal.frameCamera(camera)
+ else if(portal.pull){camera.fov+=14*portal.pull;camera.updateProjectionMatrix()}
+ scene.fog.density=(rift?.00285:.0034)-.0021*T.MathUtils.smoothstep(pos.y,60,150)
  sky.position.copy(camera.position)
- if(shadowCenter.distanceTo(pos)>24){
- shadowCenter.copy(pos);sun.target.position.copy(pos);sun.position.copy(pos).add(new T.Vector3(-32,65,30));renderer.shadowMap.needsUpdate=true
+ const focus=portal.cutaway?portal.root.position:pos
+ if(shadowCenter.distanceTo(focus)>24){
+ shadowCenter.copy(focus);sun.target.position.copy(focus);sun.position.copy(focus).add(new T.Vector3(-32,65,30));renderer.shadowMap.needsUpdate=true
  }
  hud()
- drawWipe(wipe)
+ if(portal.cutaway)dashTrail.visible=guide.visible=false
+ drawWipe(portal.wipe||wipe)
  renderer.render(scene,camera)
+ camera.fov=normalFov
  requestAnimationFrame(frame)
 }
 build(0)

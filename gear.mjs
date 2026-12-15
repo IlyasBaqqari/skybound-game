@@ -13,6 +13,7 @@ try{
  window.complete=(name,partial=false)=>{
  const set=rings.filter(r=>r.area?.name===name)
  for(const r of set.slice(0,partial?-1:set.length))takeRing(r)
+ while(portal.cinematic)step(1/120)
  }
  window.change=level=>build(level)
  window.applied=()=>{
