@@ -46,18 +46,18 @@ All 15 local runs start at either mint gate. Follow the highlighted point on the
 
 ## Timed routes
 
-Meadow Run, Amber Crossing and Frostline Pass have eight gates each. Land on at least two of the three approaches before each gate. Turquoise gates save progress. Near misses at deck height get a small landing assist. Rings are optional. Times are stored locally when available.
+Meadow Run, Amber Crossing and Frostline Pass have eight gates each. Visit gates in order. A ground gate counts when you stand on its platform or come close at deck height. You can approach from any direction, even while charging a power. Airborne hoops count from either direction with an open wingsuit or parachute. Turquoise gates save progress. Near misses at deck height get a small landing assist. Rings are optional. Times are stored locally when available.
 
 Skyway Bend and Cloudfall Canyon each include four flights. Touch the orange launch, jump toward the next target and use Q twice as described above. The guide shows horizontal range and drop to the landing zone. Glide with W released for the suggested chute timing. Continue along the ridge to the checkpoint and the next launch.
 
-Glacier Rise teaches Super Jump, Relay Ridge uses Super Dash, and Split Spire alternates both. Land on the striped launch pad to get the required move. Line up on the stripe for a dash and charge slightly beyond the gap. For jumps, charge above the height marked on the route panel and steer toward the landing.
+Glacier Rise teaches Super Jump, Relay Ridge uses Super Dash, and Split Spire alternates both. Land on the striped launch pad to pick up the suggested power. Line up on the stripe for a dash and charge slightly beyond the gap. For jumps, charge above the height marked on the route panel and steer toward the landing.
 
 ## Air trials
 
-- **Violet Drift** has four raised dash landings. Reach the front stripe before holding 1. Aim with the camera. The purple guide shows the dash path. The HUD reads Release when height and range are sufficient.
-- **Second Wind** requires releasing Super Jump in midair. Charge on the blue strip and use Space first. For the last 36 m climb, release the full charge near your normal jump’s apex.
+- **Violet Drift** has four raised dash landings. Reach the front stripe before holding 1. Aim with the camera. The purple guide shows the dash path. Release 1 when the guide reaches the landing.
+- **Second Wind** is designed for midair Super Jumps. Charge on the blue strip and use Space first. For the last 36 m climb, release the full charge near your normal jump’s apex.
 - **Cloud Circuit** starts at 245 m. Run off the orange edge, press Q, steer with A and D, and fly through seven hoops. Mint hoops save your position and restart you in the air. Press Q again and land under canopy on the final target. Opening the chute earlier allows a slower approach. Fly through the middle of the wider hoops to collect gold rings. A low approach reduces your descent speed slightly.
-- **Razor Ridge** and **Storm Crest** combine airborne boosts, hovering, sprint jumps, mint wall runs and two parachute landings each. Storm Crest also requires flying through hoops on the descents.
+- **Razor Ridge** and **Storm Crest** combine airborne boosts, hovering, sprint jumps, mint wall runs and two parachute landings each. Storm Crest has optional flying hoops on the descents.
 
 ## Continuing locally
 

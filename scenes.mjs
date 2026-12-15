@@ -10,7 +10,7 @@ await page.route('**/main.js*',async route=>{
  await route.fulfill({response,body:source+'\nwindow.look='+look.toString()})
 })
 function look([x,y,z,angle,pitchVal,level,gear]){
- if(mode!==level)build(level);if(level===4)sector.add(3)
+ if(mode!==level)build(level);
  if(y===null)y=height(x,z)
  if(gear==='trail'){const v=highland.getPointAt(x),d=highland.getTangentAt(x);x=v.x;z=v.z;y=height(x,z);angle=Math.atan2(-d.x,-d.z);gear=null}
  paused=true;pos.set(x,y,z);camY=y;yaw=runner.rotation.y=angle;pitch=pitchVal

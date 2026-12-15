@@ -12,7 +12,7 @@ window.shot=level=>{
  if(!level){menu('levels');return}
  build(level)
  if(level===9||level===10){
- const p=route[2];pos.set(p.x,p.y,p.z);camY=p.y;ground=p;sector.add(1);sector.add(2);sector.add(3);step(1/120)
+ const p=route[2];pos.set(p.x,p.y,p.z);camY=p.y;ground=p;step(1/120)
  if(level===9){
  pressPower()
  for(let i=0;i<139;i++)step(1/120)

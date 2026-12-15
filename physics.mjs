@@ -371,7 +371,6 @@ function run(){
  build(1)
  for(const order of [4,8]){
  const target=route[order-1]
- sector.add(order-2);sector.add(order-1)
  const offset=order===4?1.5:2.2
  pos.set(target.x+target.w/2+offset,target.y+.02,target.z)
  apex=pos.y;ground=null;vy=-4
