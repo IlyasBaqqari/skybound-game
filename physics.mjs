@@ -12,7 +12,7 @@ function run(){
  const tick=(n=1)=>{for(let i=0;i<n;i++)step(1/120)}
  const assert=(condition,name)=>{if(!condition)throw Error(name+' '+JSON.stringify({pos,vx,vy,vz,contact,ground,climb,wallTime}))}
  function setup(x,y,z,p=fieldFloor){
- resetInput();spawn();pos.set(x,y,z);ground=p;grace=p?.14:0
+ resetInput();spawn();yaw=0;pos.set(x,y+(Math.hypot(x,z)<54&&(!p||p===fieldFloor)?14:0),z);ground=p;grace=p?.14:0
  }
  function trial(sprint,edge){
  const base=platforms.find(p=>p.x===0&&p.z===-6)
@@ -27,8 +27,40 @@ function run(){
  }
  return [z-pos.z,peak]
  }
+ for(const {name} of courses){
+ const run=runs.find(r=>r.name===name)
+ const first=run.points[0]
+ const second=run.points[1]
+ const angle=Math.atan2(second.x-first.x,second.z-first.z)
+ setup(first.x-3*Math.sin(angle),first.y,first.z-3*Math.cos(angle),first)
+ keys.add('ShiftLeft');land(first)
+ let slow=100
+ for(const target of run.points.slice(1)){
+ let jumped=false
+ for(let n=0;n<300;n++){
+ const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
+ const prev=run.points[target.stage-1],length=Math.hypot(target.x-prev.x,target.z-prev.z)
+ const aimX=dx+6*(target.x-prev.x)/length,aimZ=dz+6*(target.z-prev.z)/length
+ stickX=aimX/Math.hypot(aimX,aimZ);stickZ=aimZ/Math.hypot(aimX,aimZ)
+ if(ground&&!jumped&&edgeReady(Math.hypot(vx,vz))){buffer=.14;jumped=true}
+ tick()
+ if(target.stage>1)slow=Math.min(slow,Math.hypot(vx,vz))
+ if(ground===target)break
+ if(crash||swimming)break
+ }
+ assert(ground===target,'miss '+name+' '+target.stage)
+ }
+ assert(!attempt,'finish '+name)
+ assert(slow>13.5,'sprint lost '+name)
+ results.push([name,Math.round(slow)])
+ }
+
+ build(0)
+ setup(313,height(313,10),10);vx=15;keys.add('KeyD');keys.add('ShiftLeft');tick(45)
+ assert(pos.x<313&&vx< -12&&Math.cos(yaw)<-.98,'edge pivot')
+ build(0)
  const groups=[...areas,trails]
- assert(groups.length===14&&groups.every(a=>a.total>0),'location rings')
+ assert(groups.length===15&&groups.every(a=>a.total>0),'location rings')
  assert(groups.reduce((n,a)=>n+a.total,0)===rings.length,'ring totals')
  assert(new Set(groups.map(a=>a.material.color.getHex())).size===groups.length&&trails.material===gold,'unique colors and yellow trails')
  for(const a of groups){
@@ -88,7 +120,7 @@ function run(){
  setup(0,3,21,null);vz=-9;tapDirection('KeyS',500);tapDirection('KeyS',630)
  assert(!pivot,'air pivot')
  const charge=bolts.find(b=>b.o.position.x===19)
- setup(19,1.5,-7,platforms.find(p=>p.x===19&&p.z===-6));tick()
+ setup(19,15.5,-7,platforms.find(p=>p.x===19&&p.z===-6));tick()
  assert(power>8&&charge.cooldown>20,'charge')
  keys.add('KeyW');keys.add('ShiftLeft');tick(600)
  assert(energy===1,'free sprint')
@@ -96,9 +128,11 @@ function run(){
  setup(0,.4,-4.41,null);keys.add('KeyW');vz=-12;tick(25)
  assert(ground===base&&-vz>9,'vault carries speed')
  setup(0,0,28);tick();const origin=pos.clone()
- ground=null;pos.y=18;apex=18
+ ground=null;pos.y=32;apex=32
  tick(160);assert(crash,'hard fall')
- tick(180);assert(!crash&&pos.distanceTo(origin)<.01,'safe return')
+ tick(124);assert(crash&&wipe>0,'impact wipe')
+ tick(66);assert(!crash&&wipe&&pos.distanceTo(origin)<.01,'safe return')
+ tick(70);assert(!wipe,'wipe clears')
  setup(0,10,27,null);deployGear();assert(!flight,'at minimum')
  setup(0,10.1,27,null);deployGear();assert(flight==='opening','over minimum')
  tick(130);hud();assert(crash&&$('boost').classList.contains('injured'),'failed suit')
@@ -107,27 +141,30 @@ function run(){
  tick(179);assert(flight==='opening','1.5 second delay')
  tick();assert(flight==='glide','wingsuit')
  for(let i=0;i<900&&!crash;i++)tick()
- assert(crash,'unsafe landing')
+ assert(crash,'unsafe landing');tick(125);assert(crash&&wipe,'wingsuit wipe')
  setup(0,33,27,null);deployGear();tick(181);deployGear()
  for(let i=0;i<230&&!crash;i++)tick()
- assert(crash,'late chute')
+ assert(crash,'late chute');tick(125);assert(crash&&wipe,'chute wipe')
  setup(22.65,2,-10,null);keys.add('KeyD');vx=12;tick(15)
  assert(!runTime,'head on collision')
  // An early release resets the fall origin, not the landing tolerance.
  for(const h of [15.9,16.1]){
  setup(0,h,27,null);apex=120;flight='land';vy=-3
  hud();assert($('zone').textContent.includes(h<16?'SAFE':'RISK'),'drop gauge')
- deployGear();assert(!flight&&cutAway&&apex===h,'cut away')
+ deployGear();assert(!flight&&cutAway&&apex===h+14,'cut away')
  for(let i=0;i<240&&!ground&&!crash;i++)tick()
  assert(h<16?!!ground:!!crash,'cutaway landing '+h)
  }
  // Each generated water vertex lies on or above the rendered bed, and
- // belongs to one of the two connected water bodies.
+ // is part of the basin flooded from Mirror Lake.
+ for(const [x,z] of [[-216,136],[-220,12],[60,100],[-111,268],[274,9],[-287,-157],[97,-117],[-46,152],[280,128]]){
+ assert(wet(x,z),'disconnected water '+x+' '+z)
+ }
  const water=waterMesh.geometry.attributes.position
  for(let i=0;i<water.count;i++){
  const x=water.getX(i),z=water.getZ(i)
  assert(height(x,z)<=waterline+.001,'shore clip '+x+' '+z)
- assert(Math.hypot(x-62,z-120)<61||Math.abs(x-riverX(z))<15&&Math.abs(z-135)<70,'stray water '+x+' '+z)
+ assert(Math.hypot(x-62,z-120)<61||Math.abs(x-riverX(z))<15&&Math.abs(z-135)<70||bankDistance(x,z)<4||lakeRadius(x,z)<1.2||Math.hypot(x+111,z-268)<43||Math.hypot(x-274,z-9)<45,'stray water '+x+' '+z)
  }
  assert(routes.every(path=>path.every(p=>!wet(p.x,p.z)||platforms.some(q=>q.kind==='bridge'&&Math.abs(q.x-p.x)<q.w/2&&Math.abs(q.z-p.z)<q.d/2))),'submerged road')
  results.push(['shore vertices',water.count])
@@ -235,7 +272,12 @@ function run(){
  assert(!crash&&ground&&!canopy.visible&&!suit.visible,'safe landing')
  results.push(['landing',pos.toArray()])
  for(const sprint of [false,true])for(let l=1;l<=3;l++){
- build(l);if(sprint)keys.add("ShiftLeft")
+ build(l)
+ pos.set(280,0,280);tick(35)
+ assert(wipe&&pos.x===280,'bounds wipe')
+ tick(25);assert(wipe&&pos.x===0&&ground===start,'bounds reset')
+ tick(70);assert(!wipe,'bounds reveal')
+ if(sprint)keys.add("ShiftLeft")
  for(const target of route){
  let jumped=false
  for(let n=0;n<420;n++){
@@ -251,7 +293,9 @@ function run(){
  results.push([l,score,passed,elapsed])
  won=false;resume();pos.set(0,23,2);ground=null;vx=vy=vz=0;apex=23
  for(let i=0;i<500&&!ground;i++)tick()
- assert(ground===checkpoint,'checkpoint respawn')
+ assert(ground===checkpoint&&wipe,'checkpoint wipe')
+ tick(90);pos.set(280,0,-280);tick(66)
+ assert(wipe&&ground===checkpoint,'bounds checkpoint')
  }
  for(const l of [4,5]){
  build(l);resume()

@@ -1,4 +1,6 @@
-import {roads as routes,nearRoad,riverX,waterline,crossing,relief,valleyFloor,yards} from './valley.js'
+import {courses,approachTerrain} from './speedways.js'
+import {outside,drawWipe} from './boundaries.js'
+import {roads as routes,nearRoad,riverX,waterline,footbridges,bankDistance,lakeRadius,crossing,relief,valleyFloor,yards} from './valley.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -147,13 +149,13 @@ function tree(g,x,z,h){
 }
 // Heights use the same diagonal split as the rendered grid.
 const regions=[
- ['Basecamp',0,0,0,54],['Sunset Town',164,-80,20,48],['Pine Ridge',-148,-98,38,40],
+ ['Basecamp',0,0,14,54],['Sunset Town',164,-80,20,48],['Pine Ridge',-148,-98,38,40],
  ['High Peak',-38,-214,25,54],['Windmill Hill',208,161,35,40],['Red Canyon',-216,135,24,51],
  ['Orchard Farm',0,245,10,34],['Sky Beacon',246,-242,54,32],['Hollow Keep',-255,-242,46,32]
 ]
 // Explicit ownership keeps the whole mountain trail together and leaves
 // interconnecting routes gold even when they skirt a named destination.
-const palette=['#ff6c19','#ff489d','#28ed91','#e7ffff','#ac5bff','#ff3339','#a3ed22','#416eff','#e8a97d','#19e3e5','#12aaff','#ff68ed','#86ffd3']
+const palette=['#ff6c19','#ff489d','#28ed91','#e7ffff','#ac5bff','#ff3339','#a3ed22','#416eff','#e8a97d','#19e3e5','#12aaff','#ff68ed','#86ffd3','#ff385c']
 const areas=[...regions,...yards].map(([name,x,z,,radius],i)=>{
  const color=palette[i],material=gold.clone()
  material.color.set(color);material.emissive.set(color);material.emissiveIntensity=.28
@@ -162,6 +164,7 @@ const areas=[...regions,...yards].map(([name,x,z,,radius],i)=>{
 const trails={name:'Trails',color:'#ffbb00',material:gold,total:0,found:0}
 let area=trails
 function localArea(){
+ if(lakeRadius(pos.x,pos.z)<1.12)return areas[13]
  for(const r of rings)if(Math.abs(r.position.x-pos.x)<2&&Math.abs(r.position.z-pos.z)<2)return r.area
  if(pos.z<-99&&highlandDetail(pos.x,pos.z).distance<6)return areas[3]
  if(Math.abs(pos.z-120)<14&&pos.x>=4&&pos.x<=117)return areas[10]
@@ -232,7 +235,7 @@ function alpineHeight(x,z,base){
 }
 const gridAxis=(a,b)=>{
  const out=[]
- for(let x=-400;x<=400;x+=x>=a&&x<b?1:4)out.push(x)
+ for(let x=-400;x<=400;x+=x>=a&&x<b?1:2)out.push(x)
  return out
 }
 const xGrid=gridAxis(-164,76),zGrid=gridAxis(-320,-92),stride=xGrid.length
@@ -242,7 +245,7 @@ const fieldFloor={kind:'field',y:0}
 const route=[]
 let terrain
 function axisIndex(x,a,b){
- return x<a?(x+400)/4:(a+400)/4+(x<b?x-a:b-a+(x-b)/4)
+ return x<a?(x+400)/2:(a+400)/2+(x<b?x-a:b-a+(x-b)/2)
 }
 function height(x,z){
  if(mode&&mode<4)return 0
@@ -295,7 +298,7 @@ function fillWater(geo){
  flooded[k]=1;stack.push(k)
  }
  }
- for(const [x,z] of [[60,100],[-216,136]])flood(Math.round(axisIndex(x,-164,76))+stride*Math.round(axisIndex(z,-320,-92)))
+ for(const [x,z] of [[-220,12]])flood(Math.round(axisIndex(x,-164,76))+stride*Math.round(axisIndex(z,-320,-92)))
  while(stack.length){
  const k=stack.pop()
  for(const delta of [-1,1,stride,-stride,stride-1,1-stride])flood(k+delta)
@@ -381,8 +384,9 @@ function landscape(){
  y=T.MathUtils.lerp(y,h,w)
  }
  for(const [,cx,cz,h,r] of regions)if(Math.hypot(cx-x,cz-z)<r)y=h
- if(!mode)y=valleyFloor(x,z,y)
+ if(!mode)y=valleyFloor(x,z,Math.max(6.6,y))
  if(!mode&&Math.hypot(x-peakX,z-peakZ)<166)y=alpineHeight(x,z,y)
+ if(!mode&&Math.hypot(x,z)>33)y=approachTerrain(x,z,y)
  y=mode>3?ridgeFloor(x,z):mode?0:y
  heights[i]=y;coords.setY(i,y)
  const c=new T.Color(0x92c957).lerp(new T.Color(0x479b68),Math.min(1,y/48))
@@ -391,7 +395,7 @@ function landscape(){
  if(y>96)c.lerp(new T.Color(0xf3f9ff),T.MathUtils.smoothstep(y+5*Math.sin(x*.31+z*.16),98,138))
  if(!mode&&Math.hypot(x+128,z+115)<90)c.lerp(new T.Color(0x277542),.46)
  if(Math.hypot(x+216,z-135)<65)c.set(0xe3ae70)
- if(!mode&&Math.hypot((x-62)*.82,z-120)<54)c.lerp(new T.Color(0xe6c780),1-T.MathUtils.smoothstep(y,5,7.6))
+ if(!mode&&(Math.hypot((x-62)*.82,z-120)<54||lakeRadius(x,z)<1.16||bankDistance(x,z)<3))c.lerp(new T.Color(0xe6c780),1-T.MathUtils.smoothstep(y,5,7.6))
  if(mode===2)c.set(0xc0ab59)
  if(mode===3)c.set(0xc3d8d7)
  c.multiplyScalar(.94+rand()*.1).toArray(colors,i*3)
@@ -423,10 +427,10 @@ function roads(){
  c.beginPath();c.moveTo(x,z);c.lineTo(u,v);c.lineWidth=width;c.strokeStyle=color;c.stroke()
  }
  if(!mode){
- for(const path of routes){
+ for(const [id,path] of routes.entries()){
  c.beginPath()
  for(const p of path)c.lineTo(p.x,p.z)
- for(const [width,color] of [[8.4,'#dbbf92'],[6.6,'#737c83'],[.22,'#fff5c9']]){
+ for(const [width,color] of ([0,1,4,6,7,10,11].includes(id)?[[4.9,'#ab8758'],[3.9,'#e2bb80']]:[[8.4,'#dbbf92'],[6.6,'#737c83'],[.22,'#fff5c9']])){
  c.setLineDash(width<1?[3,4]:[])
  c.strokeStyle=color;c.lineWidth=width;c.stroke()
  }
@@ -436,6 +440,10 @@ function roads(){
  if(breaks.some(t=>Math.abs(t-j/180)*pathLength<8))continue
  const p=traverse[j-1],q=traverse[j]
  line(p.x,p.z,q.x,q.z,3.5,p.y>112?'#96b1c5':'#d9b477')
+ }
+ // Footpaths connect trailheads to the nearest junctions.
+ for(const [x,z,u,v] of [[-140,9,-159,10],[-143,40,-160,37],[-302,14,-290,10],[-302,-14,-283,-15],[-297,46,-283,41],[0,27,14,30],[38,262,34,238],[-48,-40,-65,-52]]){
+ line(x,z,u,v,3,'#dbb680')
  }
  line(-13,104,8,120,3.6,'#ebce94')
  line(114,120,124,120,3.6,'#ebce94')
@@ -509,6 +517,11 @@ function vegetation(){
  if(z>154||nearRoad(x,z)||near(x,z,4)||Math.abs(z-120)<9)continue
  plant(x,z,3.7+2.2*Math.sin(i),i%3)
  }
+ }
+ if(!mode)for(let i=0;i<105;i++){
+ const a=i*2.4,x=-220+Math.cos(a)*(65+7*Math.sin(i)),z=10+Math.sin(a)*61
+ if(near(x,z,4)||nearRoad(x,z)||wet(x,z))continue
+ plant(x,z,5+2*Math.sin(i*2),i%4)
  }
  if(!mode)for(const [x,z,h,t] of [[-9,-7,8,2],[11,-10,8,0],[-15,-18,8,4],[15,-22,7,3],[-14,6,7,0],[16,4,7,2],[-29,-34,8,5]])plant(x,z,h,t)
  for(let i=0;i<(mode?2000:6500);i++){
@@ -585,7 +598,7 @@ function collectible(x,y,z){
  if(!mode){r.area=area;area.total++}
  r.position.set(x,y+1.13,z);world.add(r);rings.push(r)
 }
-function platform(x,y,z,w=4,d=4,kind='deck',collect=true,base=0){
+function platform(x,y,z,w=4,d=4,kind='deck',collect=true,base=!mode&&area===areas[0]?14:0){
  const p={x,y:y+base,z,w,d,kind};platforms.push(p)
  const g=group(blocks,x,base,z)
  if(kind==='start'){
@@ -687,7 +700,7 @@ function flag(x,y,z){
 }
 function roadBridge(x,z,y,w){
  // The thin span can be swum under.
- platforms.push({x,z,y,w,d:8,kind:'bridge'})
+ platforms.push({x,z,y,w,d:8,kind:'bridge',road:true})
  box(blocks,0x667280,x,y-.34,z,w,.68,8)
  for(let u=-w/2+2;u<w/2;u+=6)box(blocks,cream,x+u,y+.02,z,3,.04,.18)
  for(const k of [-1,1]){
@@ -755,7 +768,10 @@ function practice(name,skill,points){
  for(let i=0;i<points.length;i++){
  const p=points[i],end=i===points.length-1
  p.practice=runs.length;p.stage=i
- if(!i||end)gate(p,end?orange:mint)
+ if(!i||end){
+ const neighbor=points[end?i-1:1]
+ gate(p,end?orange:mint,Math.abs(neighbor.x-p.x)>Math.abs(neighbor.z-p.z))
+ }
  if(!end){
  const q=points[i+1]
  const g=group(blocks,p.x,p.y+.065,p.z)
@@ -767,6 +783,7 @@ function practice(name,skill,points){
 function practiceLanding(p){
  const run=runs[p.practice-1]
  if(!run)return
+ if(p.fastLine&&attempt?.run===run&&attempt.next===p.stage){energy=Math.min(1,energy+.23);tired=false}
  if(p.stage===0){
  attempt={run,next:1,time:0}
  toast(run.skill)
@@ -787,7 +804,125 @@ function practiceHUD(){
  const {run,time,next}=attempt
  el.textContent=run.name+'   '+next+'/'+run.points.length+'   '+time.toFixed(1)+'s'
 }
+function smallSpans(){
+ for(const [x,z,w,d,y] of footbridges){
+ const span=Math.max(w,d),width=Math.min(w,d)
+ platforms.push({x,z,w,d,y,kind:'bridge',road:true})
+ const g=group(blocks,x,y,z)
+ if(w<d)g.rotation.y=Math.PI/2
+ for(let i=0;i<span;i++)box(g,i%2?wood:plank,i+.5-span/2,-.14,0,.97,.28,width)
+ for(const k of [-1,1]){
+ const edge=k*(width/2-.3)
+ box(g,wood,0,-.6,edge,span,1,.46)
+ box(g,plank,0,.84,edge,span,.15,.18)
+ for(const a of [-1,1]){
+ box(g,wood,a*(span/2-2),-5,edge,.61,12,.61)
+ box(g,cream,a*(span/2-2),1.1,edge,.7,.2,.7)
+ }
+ }
+ }
+}
+function speedways(){
+ for(const [index,{name,kind,points}] of courses.entries()){
+ area=index<3?areas[13]:trails
+ const path=[]
+ for(const [i,{x,y,z}] of points.entries()){
+ const end=!i||i===points.length-1
+ const a=points[Math.max(0,i-1)],b=points[Math.min(i+1,points.length-1)]
+ const across=Math.abs(b.x-a.x)>Math.abs(b.z-a.z)
+ const length=end?11:kind==='pier'?10:9
+ const width=end?9:kind==='isle'?7:kind==='arch'?7.5:6.5
+ const w=across?length:width,d=across?width:length
+ const p={x,z,y,w,d,fastLine:true,kind:kind==='isle'?'rock':'bridge'}
+ platforms.push(p);path.push(p)
+ const g=group(blocks,x,y,z)
+ if(!across)g.rotation.y=Math.PI/2
+ const drop=Math.max(3,y-height(x,z)+2)
+ if(kind==='pier'||kind==='log'){
+ const logs=kind==='log'
+ const count=logs?10:19
+ for(let j=0;j<count;j++){
+ const u=(j+.5)*length/count-length*.5
+ if(logs){
+ mesh(g,new T.CylinderGeometry(.46,.46,width,10),j%2?wood:plank,u,-.46,0).rotation.x=Math.PI/2
+ }else box(g,j%2?0xb76437:0xd48e51,u,-.18,0,length/count-.02,.36,width)
+ }
+ for(const k of [-1,1]){
+ box(g,wood,0,-.72,k*(width/2-.6),length,.65,.55)
+ for(const side of [-1,1]){
+ const u=side*(length/2-1),v=k*(width/2-.6)
+ box(g,wood,u,-drop/2,v,.55,drop,.55)
+ box(g,cream,u,-.5,v,.59,.19,.59)
+ }
+ }
+ if(!logs&&i%3===1){
+ box(g,navy,0,1.6,width*.5,.15,4,.15)
+ box(g,index===0?orange:mint,0,2.7,width*.5-1,.08,1.3,2)
+ }
+ }else if(kind==='arch'){
+ // Masonry piers with a vaulted opening beneath the running surface.
+ box(g,0xccb989,0,-.32,0,length,.64,width)
+ for(const side of [-1,1]){
+ box(g,0x998979,side*(length/2-1.1),-drop/2-.55,0,2.2,drop,width-.7)
+ for(let j=0;j<3;j++)box(g,j%2?0xb4a28a:0xafa18c,side*(length/2-1.6-.36*j),-2.75+.79*j,0,2.8,.83,width-.46)
+ for(let j=4;j<drop;j+=3)box(g,0xc0b094,side*(length/2-1.1),-j,0,2.34,.22,width-.45)
+ }
+ }else{
+ const r=length*.52
+ mesh(g,new T.CylinderGeometry(r,r+3,drop,9),0x6e757b,0,-drop/2,0).scale.z=width/length
+ mesh(g,new T.CylinderGeometry(r,r+.13,.38,9),i%3===1?0xb7a991:0x94bb49,0,-.19,0).scale.z=width/length
+ for(let j=0;j<4;j++)rock(g,0x888677,Math.sin(i+j)*r,-1.4,Math.cos(i+j)*width*.46,1.7,1.25,1.56)
+ }
+ for(const k of [-1,1])box(g,orange,k*(length/2-1.2),.03,0,.22,.05,width*.63)
+ collectible(x,y,z)
+ }
+ practice(name,'Sprint · jump from the orange stripe',path)
+ if(index===0||index===3||index===5||index===8)lightning(path[0].x,path[0].y,path[0].z)
+ }
+}
+
+// Small landmarks frame the race lines without blocking their landings.
+function waterfront(){
+ // Mill on the eastern reach: a paddle wheel and brick wheelhouse.
+ area=trails
+ platform(293,8.5,2,10,13,'house',true,5)
+ const wheel=group(blocks,287.4,8.7,2)
+ for(const side of [-1,1]){
+ const rim=mesh(wheel,new T.TorusGeometry(4,.23,6,24),wood,side*.9,0,0)
+ rim.rotation.y=Math.PI/2
+ }
+ for(let i=0;i<12;i++){
+ const blade=group(wheel);blade.rotation.x=i*Math.PI/6
+ box(blade,wood,0,2,0,.28,4,.25)
+ box(blade,plank,0,4,0,2.4,.54,.6)
+ }
+ box(wheel,navy,0,0,0,4,.73,.73)
+ platform(290,3,13,6,7,'bridge',true,5)
+ platform(292,5.4,21,6,6,'crate',true,5)
+ // Lake buoys and sailing dinghies stay outside the sprint lanes.
+ for(const [x,z,c] of [[-247,-5,orange],[-192,21,0x2fa7a5],[-218,-10,0xd14640]]){
+ const boat=group(blocks,x,waterline,z)
+ boat.rotation.y=.12*x
+ const hull=mesh(boat,new T.CylinderGeometry(1.5,1.1,.92,8),c,0,.16,0)
+ hull.scale.z=2.1
+ box(boat,wood,0,3,0,.12,6,.12)
+ const sail=new T.BufferGeometry()
+ sail.setAttribute('position',new T.Float32BufferAttribute([0,1,0,0,5.8,0,0,1,2.3,0,1,2.3,0,5.8,0,0,1,0],3))
+ sail.computeVertexNormals();mesh(boat,sail,cream,0,0,0)
+ }
+ for(let i=0;i<120;i++){
+ const a=i*2.4,r=1+.13*Math.sin(i*5)
+ const x=-220+57*r*Math.cos(a),z=10+50*r*Math.sin(a)
+ const y=height(x,z)
+ if(y<4.3||y>7.6||platforms.some(p=>Math.abs(x-p.x)<p.w/2+2&&Math.abs(z-p.z)<p.d/2+2))continue
+ for(let j=-2;j<=2;j++)box(blocks,j%2?0x8bad39:0x498239,x+j*.23,y+.65,z,.11,1.7+.5*Math.sin(j*i),.12).rotation.z=-j*.2
+ }
+}
+
 function excursions(){
+ waterfront()
+ speedways()
+ smallSpans()
  area=areas[11]
 
  // Twin transit walls. The rings on the face trace the wall runs.
@@ -868,12 +1003,7 @@ function excursions(){
  const y=height(x,z)
  platform(x,7+1.4*Math.sin(i*.85),z,5,5,i===3?'pad':i%3===0?'masonry':'bridge',true,y-5)
  }
- // A fallen forest viaduct bypasses the detour around the western meadow.
- for(let j=0;j<7;j++){
- const z=-14+j*9,x=-151+Math.cos(j*.8)*4
- const y=height(x,z)
- platform(x,4+j%3,z,5,6,j===4?'pad':j%2?'log':'rock',true,y-2.5)
- }
+
 }
 function landmarks(){
  area=areas[8];castle()
@@ -929,12 +1059,12 @@ function landmarks(){
  // Wall-run practice lane and exit landing.
  platform(24,7,-19,2,32,'deck',false)
  for(let j=0;j<8;j++){
- box(blocks,mint,22.95,3,-5-j*4,.1,.25,3.8)
- for(let k of [-1,1])box(blocks,white,22.94,4.5+k*.32,-5-j*4,.1,.22,1.2).rotation.x=k*.6
+ box(blocks,mint,22.95,17,-5-j*4,.1,.25,3.8)
+ for(let k of [-1,1])box(blocks,white,22.94,18.5+k*.32,-5-j*4,.1,.22,1.2).rotation.x=k*.6
  }
  platform(19,1.5,-6,6,6,'crate')
  platform(17,3,-36,8,7,'deck')
- for(let i=0;i<4;i++)collectible(22.25,3,-11-i*6)
+ for(let i=0;i<4;i++)collectible(22.25,17,-11-i*6)
 }
 function lamp(x,y,z){
  box(blocks,navy,x,y+1.8,z,.12,3.6,.12)
@@ -1060,7 +1190,7 @@ function playground(){
  landmarks()
  area=areas[3];summit()
  area=areas[0]
- lightning(19,1.5,-7)
+ lightning(19,15.5,-7)
  platform(0,1.25,-6,3.5,2.7,'crate')
  platform(2.8,2.65,-15,5,5)
  platform(9,4.1,-23,5,6)
@@ -1068,7 +1198,7 @@ function playground(){
  platform(8,6.8,-42,6,6,'check')
  platform(-1,5,-44,5,5,'pad',false)
  platform(-12,8.3,-43,6,6)
- flag(-14,8.3,-45)
+ flag(-14,22.3,-45)
  for(let i=0;i<5;i++)platform(-7-i*4.7,1.4+i*1.4,-12-i*5,4,4,'rock')
  platform(-24,7.6,-40,5,5)
  platform(-18,7.3,-41,6,1.6)
@@ -1090,11 +1220,11 @@ const exits=[
  [[-12,7],[-25,7],[-38,11],[-49,19],[-54,32],[-50,45],[-40,54],[-27,59],[-14,54],[-4,45],[9,42],[21,48],[29,59],[29,73],[21,84],[8,89]]
 ]
 let townCenter
-function gate(p,c){
+function gate(p,c,across=false){
  for(const k of [-1,1]){
- const x=p.x+k*(p.w/2-.42)
- box(blocks,navy,x,p.y+2,p.z,.23,4,.23)
- box(blocks,c,x,p.y+3,p.z,.33,2,.33)
+ const x=p.x+(across?0:k*(p.w/2-.42)),z=p.z+(across?k*(p.d/2-.42):0)
+ box(blocks,navy,x,p.y+2,z,.23,4,.23)
+ box(blocks,c,x,p.y+3,z,.33,2,.33)
  }
 }
 const sector=new Set()
@@ -1237,7 +1367,9 @@ function course(level){
 }
 const names=['Meadow Run','Amber Crossing','Frostline Pass','Skyway Bend','Cloudfall Canyon']
 let nextGate=4,summitStage=0,summitSave=null,mode=0,start,checkpoint,passed=0,score=0,elapsed=0,started=false,paused=false,won=false
+let wipe=0,returning=false
 function build(level){
+ wipe=0;returning=false
  toast('');mode=level;document.body.classList.toggle('free',!level)
  $('free').classList.toggle('selected',!level);$('levels').classList.toggle('selected',!!level)
  blocks.children.forEach(o=>{o.geometry.dispose();o.material.dispose()});blocks.clear()
@@ -1247,7 +1379,7 @@ function build(level){
  runs.length=0;attempt=null
  nextGate=4;summitStage=0;summitSave=null;route.length=0;seed=233
  if(level<4)field()
- start=platform(0,0,0,6,6,'start',false)
+ start=platform(0,0,0,6,6,'start',false,level?0:14)
  lowClouds.visible=!level
  if(!level){playground();cloudBatch(lowClouds)}
  else{
@@ -1315,7 +1447,7 @@ function below(){
  return top
 }
 function deployGear(){
- if(ground||crash||climb||paused||swimming)return
+ if(ground||crash||climb||paused||swimming||wipe)return
  if(flight==='land'){
  clearFlight();apex=pos.y;cutAway=true;grace=wallTime=buffer=0
  feedback('Chute released')
@@ -1402,7 +1534,7 @@ function tumble(dt){
  }
  })
  camY=T.MathUtils.damp(camY,pos.y,10,dt)
- if((crash.time+=dt)>1.45)spawn(true)
+ if((crash.time+=dt)>.95)wipe=dt
 }
 const boltShape=new T.Shape()
 boltShape.moveTo(.3,.87);for(const [x,y] of [[-.52,-.06],[-.08,-.06],[-.3,-.87],[.54,.15],[.12,.15]])boltShape.lineTo(x,y)
@@ -1425,6 +1557,7 @@ function pickups(dt){
 }
 
 function spawn(afterCrash=false){
+ wipe=0;returning=false
  tap=pivot=null;priority='';pivotCooldown=0
  attempt=null;swimming=cutAway=false;clearFlight();crash=null;power=approach=0
 
@@ -1465,7 +1598,7 @@ function menu(type){
 $('levels').onclick=()=>menu('levels')
 $('free').onclick=()=>mode?build(0):resume()
 $('pause').onclick=()=>menu()
-window.onblur=()=>{if(!paused&&started)menu();resetInput()}
+window.onblur=()=>{if(!paused&&started&&!wipe)menu();resetInput()}
 const directions={KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0]}
 let tap=null,pivot=null,priority='',pivotCooldown=0
 function tapDirection(code,now){
@@ -1487,12 +1620,14 @@ function turn(dt){
  const p=pivot
  p.t=Math.min(1,p.t+dt/.165)
  const f=T.MathUtils.smoothstep(p.t,0,1)
+ if(p.edge)yaw=p.yawStart+f*p.angle
  const angle=p.from+f*p.angle
  const v=Math.min(19,p.speed*(1-.26*Math.sin(f*Math.PI))+1.3*f)
  vx=Math.sin(angle)*v;vz=Math.cos(angle)*v;runner.rotation.y=angle+Math.PI
  if(p.t===1){pivot=null;contact=0}
 }
 window.onkeydown=e=>{
+ if(wipe&&!paused)return
  if(e.code==='Escape'&&!e.repeat){if(paused&&!won)resume();else menu();return}
  if(paused)return
  if(e.code==='Space')e.preventDefault()
@@ -1502,7 +1637,7 @@ window.onkeydown=e=>{
  if(e.code==='KeyQ')deployGear()
  if(e.code==='KeyM')$('map').click()
  if(e.code==='Space')buffer=.19
- if(e.code==='KeyR'&&!crash)spawn()
+ if(e.code==='KeyR'&&!crash&&!wipe)spawn()
 }
 window.onkeyup=e=>{keys.delete(e.code);if(e.code===priority)priority=''}
 const canvas=renderer.domElement
@@ -1531,7 +1666,7 @@ function move(axis,delta){
  const old=pos[axis]
  pos[axis]=T.MathUtils.clamp(old+delta,-320,320)
  for(const p of platforms){
- if(p.y<=pos.y+.001||!inside(p)||p.kind==='bridge'&&p.y-pos.y>2.6)continue
+ if(p.y<=pos.y+.001||p.road&&ground&&p.y-pos.y<.55||!inside(p)||p.kind==='bridge'&&p.y-pos.y>2.6)continue
  const edge=p[axis]-Math.sign(delta)*((axis==='x'?p.w:p.d)/2+.231)
  if((edge-old)*Math.sign(delta)>=-.002){
  pos[axis]=edge
@@ -1607,7 +1742,36 @@ function land(p){
  menu()
  }
 }
+function boundaries(dt){
+ if(wipe||mode&&!crash&&outside(pos,start,route)){
+ const before=wipe
+ wipe+=dt
+ if(before<.47&&wipe>=.47){
+ const time=wipe
+ spawn(!!crash)
+ wipe=time
+ }
+ if(wipe>=.95)wipe=0
+ return true
+ }
+ const edge=Math.max(Math.abs(pos.x),Math.abs(pos.z))
+ if(edge<311)returning=false
+ if(edge<313||pivot?.edge||crash||climb)return false
+ if(returning&&edge<316)return false
+ if(!(Math.abs(pos.x)>=313&&pos.x*vx>0||Math.abs(pos.z)>=313&&pos.z*vz>0))return false
+ returning=true
+ const speed=Math.hypot(vx,vz)
+ // Rotate the input frame too, so holding forward continues back inland.
+ if(flight||swimming){
+ yaw+=Math.PI;vx=-vx;vz=-vz
+ }else{
+ pivot={from:Math.atan2(vx,vz),angle:Math.PI,speed,t:0,edge:true,yawStart:yaw}
+ pivotCooldown=.48;tap=null;feedback('Turn back',.65)
+ }
+ return false
+}
 function step(dt){
+ if(boundaries(dt))return
  const down=(a,b)=>Number(keys.has(a)||keys.has(b))
  yaw+=(down('KeyZ')-down('KeyE'))*dt*2.5
  const x=priority?directions[priority][0]:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+stickX
@@ -1653,7 +1817,7 @@ function step(dt){
  const speed=Math.hypot(vx,vz),alignment=speed?(vx*dx+vz*dz)/speed:1
  const target=(tired?7.6:sprinting?15:9)*Math.min(1,input)
  pivotCooldown-=dt
- if(!ground){tap=pivot=null}
+ if(!ground&&!pivot?.edge){tap=pivot=null}
  if(pivot)turn(dt)
  else if(input&&kickLock<=0){
  const blend=1-Math.exp(-(ground?16:6.4)*dt)
@@ -1700,6 +1864,17 @@ function step(dt){
  }
  chain=fast?chain+1:0
  vy=(sprinting?8.65:10.3)+(edge?2.3:0)
+ // On marked sprint routes a runner can flatten the jump to meet the
+ // next landing. Preserve velocity and use the normal gravity throughout.
+ const next=ground?.fastLine&&runs[ground.practice-1].points[ground.stage+1]
+ if(next&&sprinting&&alignment>.8&&speed>11){
+ const range=Math.hypot(next.x-pos.x,next.z-pos.z)
+ const along=((next.x-pos.x)*dx+(next.z-pos.z)*dz)/range
+ if(along>.72){
+ const seconds=T.MathUtils.clamp(range/Math.hypot(vx,vz),.57,.93)
+ vy=T.MathUtils.clamp(12*seconds+(next.y-pos.y)/seconds,5.6,11.2)
+ }
+ }
  if(edge)feedback('Edge jump')
  ground=null;grace=buffer=edgeTime=0
  }else if(buffer>0&&wallTime>0&&!kicked){
@@ -1722,7 +1897,9 @@ function step(dt){
  }
  let floor=null
  for(const p of platforms){
- if(inside(p)&&lastY>=p.y&&pos.y<=p.y&&(!floor||p.y>floor.y))floor=p
+ if(!inside(p))continue
+ const walking=p.road&&ground&&vy<=0&&Math.abs(lastY-p.y)<.55&&fieldFloor.y<=p.y+.02
+ if((walking||lastY>=p.y&&pos.y<=p.y)&&(!floor||p.y>floor.y))floor=p
  }
  if(vy<=0&&pos.y<=waterline&&(!floor||floor.y<waterline)&&wet(pos.x,pos.z)){
  splash(apex-waterline);return
@@ -1780,6 +1957,11 @@ function makeMap(){
  for(const p of traverse)ctx.lineTo(p.x,p.z)
  ctx.strokeStyle='#674332';ctx.lineWidth=4;ctx.stroke()
  ctx.strokeStyle='#ffdf98';ctx.lineWidth=2;ctx.stroke()
+ ctx.strokeStyle='#7af2ce';ctx.lineWidth=1.35;ctx.setLineDash([2,2])
+ for(const run of runs){
+ ctx.beginPath();for(const p of run.points)ctx.lineTo(p.x,p.z);ctx.stroke()
+ }
+ ctx.setLineDash([])
  for(const p of platforms){
  if(p.kind==='tree'||p.kind==='start')continue
  ctx.fillStyle=p.kind==='house'?'#ffac77':p.kind==='pad'?'#52ffc9':p.kind==='bridge'?'#e8bc78':'#a5ccd2'
@@ -1790,7 +1972,7 @@ function makeMap(){
  ctx.restore()
 }
 // Badge centres in chart coordinates, offset so the paths remain visible.
-const labels=[[224,196],[346,145],[120,131],[204,52],[387,369],[70,292],[182,424],[390,34],[63,34],[129,240],[276,282],[359,207],[283,396],[66,414]]
+const labels=[[224,196],[346,145],[120,131],[204,52],[387,369],[70,292],[182,424],[390,34],[63,34],[140,259],[276,282],[359,207],[283,396],[52,187],[66,414]]
 function mapBadges(ctx){
  ctx.save();ctx.setTransform(1,0,0,1,0,0)
  ctx.textAlign='center';ctx.textBaseline='middle'
@@ -1905,7 +2087,12 @@ function hud(){
  for(const a of areas){
  dot(a.x,a.z,large?11:3,'#132634');dot(a.x,a.z,large?7:2,a.color)
  }
- if(large)mapBadges(ctx)
+ if(large){
+ for(const run of runs){
+ const p=run.points[0];dot(p.x,p.z,6,'#102039');dot(p.x,p.z,4,'#38ffba')
+ }
+ mapBadges(ctx)
+ }
  const here=localArea()
  $('place').textContent=large?'World rings   '+score+' / '+rings.length:here.name+(here===areas[3]?' '+summitStage+'/5':'')+' · '+here.found+'/'+here.total
  $('place').style.color=large?'white':here.color
@@ -1994,6 +2181,7 @@ function frame(now){
  shadowCenter.copy(pos);sun.target.position.copy(pos);sun.position.copy(pos).add(new T.Vector3(-32,65,30));renderer.shadowMap.needsUpdate=true
  }
  hud()
+ drawWipe(wipe)
  renderer.render(scene,camera)
  requestAnimationFrame(frame)
 }

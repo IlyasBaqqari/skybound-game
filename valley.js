@@ -4,18 +4,18 @@ const {smoothstep,lerp}=MathUtils
 // Roads meet at junctions on the edge of each settlement. The same samples
 // clear trees, draw the paving and mark the map.
 const routes=[
- [[-43,8],[-76,3],[-99,-38],[-136,-52],[-148,-98],[-161,-139],[-209,-148],[-236,-191],[-255,-211]],
- [[-99,-38],[-159,-30],[-197,4],[-174,48],[-176,104],[-166,137]],
- [[-166,137],[-131,182],[-75,173],[-47,213],[-25,249],[-14,268],[0,273],[66,263],[111,218],[168,214],[208,185]],
- [[38,8],[76,12],[111,-8],[134,-50]],
- [[134,-110],[133,-148],[191,-164],[208,-209],[246,-218]],
- [[194,-50],[230,-20],[244,22],[216,70],[233,111],[232,161],[208,185]],
+ [[-43,8],[-76,3],[-99,-38],[-121,-34],[-138,-42],[-138,-68],[-148,-98],[-161,-139],[-209,-148],[-236,-191],[-255,-211]],
+ [[-99,-38],[-136,-27],[-140,9],[-145,56],[-145,85],[-176,104],[-166,137]],
+ [[-166,137],[-131,182],[-91,186],[-54,191],[-39,216],[-25,249],[-14,268],[0,273],[66,263],[111,218],[168,214],[208,185]],
+ [[38,8],[76,12],[90,2],[110,2],[134,-50]],
+ [[134,-110],[133,-148],[191,-164],[229,-197],[246,-218]],
+ [[194,-50],[230,-20],[244,12],[244,35],[216,70],[233,111],[232,161],[208,185]],
  [[76,12],[49,42],[-6,67],[-13,104]],
  [[-13,104],[-56,99],[-97,119],[-132,111],[-166,137]],
  [[49,42],[78,61],[111,59],[132,81],[176,63],[216,70]],
  [[132,81],[134,102],[124,120],[156,146],[184,161]],
- [[-13,104],[-18,141],[5,179],[-25,249]],
- [[-166,137],[-190,137],[-240,137],[-263,137],[-291,93],[-282,13],[-304,-54],[-269,-105],[-209,-148]]
+ [[-13,104],[-19,130],[-19,151],[5,179],[-25,249]],
+ [[-166,137],[-190,137],[-240,137],[-263,137],[-293,79],[-302,14],[-300,-54],[-293,-107],[-259,-107],[-215,-118],[-209,-148]]
 ]
 export const roads=routes.map(points=>{
  const curve=new CatmullRomCurve3(points.map(([x,z])=>new Vector3(x,0,z)))
@@ -54,11 +54,11 @@ export const crossing=[
 ]
 export const yards=[
  ['Switchyard',-94,48,9,30],['Breakwater',62,120,7,29],
- ['Sunken Court',153,14,12,26],['Kite Bluff',66,198,13,25],
+ ['Sunken Court',153,14,12,26],['Kite Bluff',66,198,13,25],['Mirror Lake',-220,10,8,67],
 ]
 export function valleyFloor(x,z,y){
  for(const [,cx,cz,h,r] of yards){
- if(cx===62)continue
+ if(cx===62||cx===-220)continue
  y=lerp(h,y,smoothstep(Math.hypot(x-cx,z-cz),r,r+15))
  }
  if(Math.abs(x-62)<105&&Math.abs(z-120)<83){
@@ -87,6 +87,73 @@ export function valleyFloor(x,z,y){
  const rim=38-1.04*Math.max(0,ridge-6)+1.6*Math.sin(u*.45)*Math.sin(v*.28)
  const shelf=25-.67*Math.max(0,spur-5)
  y=lerp(y,Math.max(y,rim,shelf),smoothstep(z+2*Math.sin(x*.29),156,173)*(1-smoothstep(z,209,222)))
+ }
+ return abutments(x,z,watershed(x,z,y))
+}
+
+// All water uses a common datum. Stamp winding stream beds into a distance
+// field once, then sample it at terrain vertices, including below bridges.
+const creeks=[
+ [6,[[-217,101],[-212,78],[-227,55],[-219,22]]],
+ [4,[[-287,-157],[-264,-126],[-275,-88],[-249,-61],[-245,-30],[-221,10]]],
+ [3,[[-85,-108],[-79,-88],[-102,-72],[-128,-62],[-164,-43],[-182,-20],[-201,-12]]],
+ [4,[[-196,37],[-164,58],[-135,76],[-107,86],[-76,78],[-48,91],[-26,78],[4,85],[27,112]]],
+ [3,[[71,111],[96,77],[89,55],[106,29],[100,4],[87,-23],[101,-62],[92,-91],[97,-117]]],
+ [4,[[95,112],[132,96],[155,100],[186,80],[200,41],[230,20],[262,29],[278,5],[272,-36]]],
+ [4,[[15,109],[-6,133],[-46,152],[-65,180],[-58,206],[-92,238],[-111,271]]],
+ [3,[[-111,271],[-75,289],[-19,288],[30,304],[94,289],[137,266],[161,244],[186,242],[220,243],[271,223],[285,167],[277,106],[297,65],[262,29]]]
+]
+const distances=new Float32Array(801*801).fill(100)
+for(const [width,points] of creeks){
+ const path=new CatmullRomCurve3(points.map(([x,z])=>new Vector3(x,0,z)))
+ for(const p of path.getSpacedPoints(Math.ceil(path.getLength()/1.4))){
+ const x=Math.round(p.x),z=Math.round(p.z)
+ for(let i=x-23;i<=x+23;i++)for(let j=z-23;j<=z+23;j++){
+ const k=i+400+(j+400)*801
+ distances[k]=Math.min(distances[k],Math.sqrt((p.x-i)**2+(p.z-j)**2)-width)
+ }
+ }
+}
+export function bankDistance(x,z){return distances[Math.round(x)+400+(Math.round(z)+400)*801]}
+export function lakeRadius(x,z){
+ return Math.hypot((x+220)/61,(z-10)/56)+.047*Math.sin(.14*x+.06*z)+.043*Math.cos(z*.21-.07*x)
+}
+function watershed(x,z,y){
+ const lake=lakeRadius(x,z)
+ if(lake<1.4){
+ const shore=8.1+1.3*noise(x/14,z/14)
+ y=lerp(lerp(-10,shore,smoothstep(lake,.52,1.01)),y,smoothstep(lake,1.02,1.4))
+ }
+ // Two low marshes slow the southern river before it bends north.
+ for(const [cx,cz,rx,rz] of [[-111,268,39,23],[274,9,26,40]]){
+ const d=Math.hypot((x-cx)/rx,(z-cz)/rz)+.065*Math.sin(x*.21+z*.18)
+ if(d<1.55)y=lerp(-2+10*smoothstep(d,.4,1),y,smoothstep(d,1,1.55))
+ }
+ const d=bankDistance(x,z)
+ if(d<16){
+ const bed=1.45+6.3*smoothstep(d,-4,3)
+ const cut=lerp(bed,y,smoothstep(d,3,16))
+ y=Math.min(y,cut)
+ }
+ return y
+}
+// Stream crossings: centre, span along X and Z, deck height and surface.
+export const footbridges=[
+ [-138,-56,9,24,31],[-145,71,9,22,14],[-65,188,20,9,9],
+ [100,2,20,13,9],[244,24,9,20,8],[ -11,79,8,18,8],
+ [90,60,18,9,8],[193,64,20,10,9],[134,96,10,20,9],
+ [-19,140,9,20,8],[-270,-107,22,9,11]
+]
+function abutments(x,z,y){
+ for(const [u,v,w,d,h] of footbridges){
+ const horizontal=w>d
+ const along=horizontal?Math.abs(x-u)-w/2:Math.abs(z-v)-d/2
+ const side=horizontal?Math.abs(z-v)-d/2:Math.abs(x-u)-w/2
+ if(side>10||along< -3||along>18)continue
+ const t=smoothstep(along,-3,-.5)*(1-smoothstep(side,2,10))
+ const delta=Math.max(0,along-2)
+ const grade=h===31&&z<v?Math.min(38,h+delta*.5):lerp(h,Math.max(h-delta*.5,Math.min(y,h+delta*.5)),smoothstep(delta,0,4))
+ y=lerp(y,grade,t*(1-smoothstep(along,10,18)))
  }
  return y
 }

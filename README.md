@@ -17,7 +17,7 @@ Jump within 180 ms of landing to carry momentum. Jump near the edge of a platfor
 
 ## Navigation and High Peak
 
-The local map follows you. Nearby uncollected rings use their location's colour. The full map shows collected and total counts at 13 named locations. Yellow connecting-path rings count toward Trails. The top counter includes every location. Counts survive respawns and reset when you restart the playground or switch modes.
+The local map follows you. Nearby uncollected rings use their location's colour. The full map shows collected and total counts at 14 named locations. Yellow connecting-path rings count toward Trails. The top counter includes every location. Counts survive respawns and reset when you restart the playground or switch modes.
 
 The local map covers about 128 m on foot and 249 m in flight. Press M or click the map to see the whole world or level. North stays up.
 
@@ -36,4 +36,4 @@ Skyway Bend and Cloudfall Canyon each include four flights. Touch the orange lau
 
 ## Continuing locally
 
-Open this folder in a local Codex conversation. The game, movement, race layouts and HUD logic live in main.js. The roads, valley terrain and lake crossing data are in valley.js. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.
+Open this folder in a local Codex conversation. The game, movement, race layouts and HUD logic live in main.js. The roads, valley terrain and lake crossing data are in valley.js. Sprint courses and their elevation profiles are in speedways.js. The boundary check and dot wipe are in boundaries.js. Run node drive.mjs with the dev server running for the bidirectional road test. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.
