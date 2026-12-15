@@ -16,7 +16,7 @@ Three linked jumps add three points. Each further link adds one. Shorter chains 
 Once armed, press and hold **1** to charge either power. Release **1** to use it. The selection press does not spend the move. A full charge takes three seconds.
 
 - **Blue Super Jump** adds a 4.42 m jump on a tap or up to 35 m at full charge. To double jump, hold 1, jump with Space and release 1 in the air. You can also start charging after jumping. Press Q on ascent to open the parachute at the apex. You can open it immediately on descent. Normal hard landing rules still apply.
-- **Purple Super Dash** starts 0.4 m off the ground and rises to normal jump height (2.17 m). Your horizontal position locks while charging. Drag to aim or use Z and E. Release to travel 8–30 m. If you jump before charging, you hover at the top of that jump. Charging on descent holds the current height. Pressing Space while hovering cannot add height.
+- **Purple Super Dash** locks your horizontal position immediately. A ground charge starts 0.6 m up, then gains another 2.17 m over three seconds. In midair, it stops a fall or carries you up through the remainder of your jump, adding the same gradual lift. Space cannot stack jumps during a charge. Drag or use Z and E to aim the purple guide in any mode. The view zooms in by up to 20° and widens again on release. Dash range is 8–30 m.
 - On touch screens use the separate Boost or Dash button for powers and the arrow for a normal jump. Push the stick to its outer rim to sprint. Collect blue pickups at Hollow Keep, Windmill Hill and High Peak or purple pickups near Mirror Lake, Switchyard and Sunset Town. They grant one move without spending points. Grey pickups recharge in 90 seconds of play.
 
 ## Movement
@@ -40,9 +40,13 @@ Take the northwest path from Basecamp to Pine Ridge. Follow the ochre trail and 
 3. Press Q once more to release a fully opened chute. The gauge above the speed display shows clearance and changes colour below the 16 m fall limit. If the terrain drops away after you release, you can still fall too far. A safe release onto the marked landing zone counts as a parachute landing.
 4. Land under the open canopy to pack your gear. An unprotected fall of at least 16 m or contact before the chute opens triggers a ragdoll. You return to safe ground, a nearby High Peak station or your last level checkpoint.
 
+## Playground runs
+
+All 15 local runs start at either mint gate. Follow the highlighted point on the minimap. The arrows on the timer show your direction. Forward and reverse best times are saved separately.
+
 ## Timed routes
 
-Meadow Run, Amber Crossing and Frostline Pass have eight gates each. Land on at least two of the three approaches before each gate. Turquoise gates save progress. Rings are optional. Times are stored locally when available.
+Meadow Run, Amber Crossing and Frostline Pass have eight gates each. Land on at least two of the three approaches before each gate. Turquoise gates save progress. Near misses at deck height get a small landing assist. Rings are optional. Times are stored locally when available.
 
 Skyway Bend and Cloudfall Canyon each include four flights. Touch the orange launch, jump toward the next target and use Q twice as described above. The guide shows horizontal range and drop to the landing zone. Glide with W released for the suggested chute timing. Continue along the ridge to the checkpoint and the next launch.
 
@@ -50,9 +54,9 @@ Glacier Rise teaches Super Jump, Relay Ridge uses Super Dash, and Split Spire al
 
 ## Air trials
 
-- **Violet Drift** has four raised dash landings. Reach the front stripe before holding 1. Aim with the camera. The marker turns mint when you have the height and range to reach the landing.
+- **Violet Drift** has four raised dash landings. Reach the front stripe before holding 1. Aim with the camera. The purple guide shows the dash path. The HUD reads Release when height and range are sufficient.
 - **Second Wind** requires releasing Super Jump in midair. Charge on the blue strip and use Space first. For the last 36 m climb, release the full charge near your normal jump’s apex.
-- **Cloud Circuit** starts at 245 m. Run off the orange edge, press Q, steer with A and D, and fly through seven hoops. Mint hoops save your position and restart you in the air. Press Q again and land under canopy on the final target. Opening the chute earlier allows a slower approach.
+- **Cloud Circuit** starts at 245 m. Run off the orange edge, press Q, steer with A and D, and fly through seven hoops. Mint hoops save your position and restart you in the air. Press Q again and land under canopy on the final target. Opening the chute earlier allows a slower approach. Fly through the middle of the wider hoops to collect gold rings. A low approach reduces your descent speed slightly.
 - **Razor Ridge** and **Storm Crest** combine airborne boosts, hovering, sprint jumps, mint wall runs and two parachute landings each. Storm Crest also requires flying through hoops on the descents.
 
 ## Continuing locally

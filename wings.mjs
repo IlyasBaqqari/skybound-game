@@ -12,16 +12,22 @@ function run(){
  const tick=(n=1)=>{for(let i=0;i<n;i++)step(1/120)}
  const assert=(condition,name)=>{if(!condition)throw Error(name+' '+JSON.stringify({pos,vx,vy,vz,contact,ground,climb,wallTime}))}
  build(11)
- for(const test of ['glide','respawn','chute']){
+ for(const test of ['glide','respawn','chute','keyboard','late']){
  if(test!=='glide')build(11)
- let jumped=false,restored=false
+ let jumped=false,restored=false,delay=0
  for(let n=0;n<12000&&!won;n++){
  const p=route[nextGate/4-1]
  const dx=p.x-pos.x,dz=p.z-pos.z,d=Math.hypot(dx,dz),drop=pos.y-p.y
- yaw=Math.atan2(-dx,-dz)
- stickZ=flight?0:-1
+ const keyboard=test==='keyboard'||test==='late'
+ if(!keyboard)yaw=Math.atan2(-dx,-dz)
+ else if(n%18===0){
+ const turn=Math.atan2(-dx,-dz)-yaw
+ const angle=Math.atan2(Math.sin(turn),Math.cos(turn))
+ stickX=Math.abs(angle)>.13?-Math.sign(angle):0
+ }
+ stickZ=flight?keyboard&&p.hoop?-1:0:-1
  if(!jumped&&pos.z< -5){buffer=.15;jumped=true}
- if(!flight&&jumped&&pos.y-below()>10)deployGear()
+ if(!flight&&jumped&&pos.y-below()>10&&(test!=='late'||++delay>50))deployGear()
  if(flight==='glide'&&(!p.hoop&&d<drop*2.15+14||test==='chute'&&passed>0))deployGear()
  if(flight==='land')stickZ=T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
  tick()
@@ -33,7 +39,8 @@ function run(){
  }
  }
  assert(won&&passed===3,'incomplete '+test)
- results.push([test,elapsed,passed])
+ if(test==='keyboard'||test==='late')assert(score===7,'air collections '+test)
+ results.push([test,elapsed,passed,score])
  }
  return results
 }

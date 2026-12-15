@@ -367,6 +367,18 @@ function run(){
  assert(won&&passed===3,'no win '+l)
  results.push([l,score,passed,elapsed])
  }
+ // Test the extended landing zones without changing the physics collider.
+ build(1)
+ for(const order of [4,8]){
+ const target=route[order-1]
+ sector.add(order-2);sector.add(order-1)
+ const offset=order===4?1.5:2.2
+ pos.set(target.x+target.w/2+offset,target.y+.02,target.z)
+ apex=pos.y;ground=null;vy=-4
+ tick()
+ assert(ground===target&&nextGate===order+4,'near landing '+order)
+ }
+ assert(checkpoint===route[7],'saved extended checkpoint')
  return results
 }
 try{
