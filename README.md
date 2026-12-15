@@ -17,13 +17,16 @@ Jump within 180 ms of landing to carry momentum. Jump near the edge of a platfor
 
 ## Navigation and High Peak
 
-The local map follows you. It covers about 128 m on foot and 249 m in flight. Press M or click the map to see the whole world or level. North stays up.
+The local map follows you. Nearby uncollected rings use their location's colour. The full map shows collected and total counts at 13 named locations. Yellow connecting-path rings count toward Trails. The top counter includes every location. Counts survive respawns and reset when you restart the playground or switch modes.
+
+The local map covers about 128 m on foot and 249 m in flight. Press M or click the map to see the whole world or level. North stays up.
 
 Take the northwest path from Basecamp to Pine Ridge. Follow the ochre trail and orange posts for about 695 m through five marked stations to the summit at 162 m. Jump onto the split timber crossings, use the isolated rocks to cross gullies and land on the launch pads. R returns you to a checkpoint if you get stuck.
 
 1. Jump out over the drop. Press Q once you have more than 10 m of clearance. The suit takes 1.5 seconds to deploy. A low deployment can still end in a crash.
 2. Steer with A/D or drag. W dives faster, S brakes. Press Q again and allow two full seconds for your parachute to open. The altitude beside the flight prompt is clearance over the surface directly below you.
-3. Land under the open canopy to pack your gear. An unprotected fall of at least 16 m or contact before the chute opens triggers a ragdoll. You return to safe ground, a nearby High Peak station or your last level checkpoint.
+3. Press Q once more to release a fully opened chute. The gauge above stamina shows clearance and changes colour below the 16 m fall limit. If the terrain drops away after you release, you can still fall too far. A safe release onto the marked landing zone counts as a parachute landing.
+4. Land under the open canopy to pack your gear. An unprotected fall of at least 16 m or contact before the chute opens triggers a ragdoll. You return to safe ground, a nearby High Peak station or your last level checkpoint.
 
 ## Timed routes
 
@@ -33,4 +36,4 @@ Skyway Bend and Cloudfall Canyon each include four flights. Touch the orange lau
 
 ## Continuing locally
 
-Open this folder in a local Codex conversation. The game, movement, world generation, race layouts and HUD logic live in main.js. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.
+Open this folder in a local Codex conversation. The game, movement, race layouts and HUD logic live in main.js. The roads, valley terrain and lake crossing data are in valley.js. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.

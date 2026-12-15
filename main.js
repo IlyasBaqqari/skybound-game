@@ -1,3 +1,4 @@
+import {roads as routes,nearRoad,riverX,waterline,crossing,relief,valleyFloor,yards} from './valley.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -72,10 +73,11 @@ for(let i=0;i<85;i++){
  mesh(scenery,new T.ConeGeometry(68+rand()*35,h,7),0x48759d,x,-52+h/2,z)
  if(h>145)mesh(scenery,new T.ConeGeometry(16,h*.18,7),white,x,-52+h*.91+.2,z)
 }
+const clouds=group(scene)
 for(let i=0;i<108;i++){
  const a=rand()*6.28,r=130+rand()*360,x=Math.sin(a)*r,z=Math.cos(a)*r-32,y=115+rand()*24
  if(Math.hypot(x+38,z+246)<105||x>-60&&x<195&&z<-40&&z>-260)continue
- for(let j=-2;j<=2;j++)rock(scenery,0xffffff,x+j*15,y,z+rand()*8,20,9+rand()*12-Math.abs(j)*3,20)
+ for(let j=-2;j<=2;j++)rock(clouds,0xffffff,x+j*15,y,z+rand()*8,20,9+rand()*12-Math.abs(j)*3,20)
 }
 function balloon(x,y,z,s,c){
  const g=group(scenery,x,y,z);g.scale.setScalar(s)
@@ -89,6 +91,19 @@ function balloon(x,y,z,s,c){
 balloon(-25,14,-52,1.6,orange);balloon(23,15,-65,2,0xff4e42);balloon(12,12,46,1.5,orange)
 balloon(-190,87,-172,4,orange);balloon(132,69,-123,4,0xf53b42);balloon(172,90,184,5,orange)
 batch(scenery)
+function cloudBatch(g){
+ batch(g)
+ const material=g.children[0].material
+ material.onBeforeCompile=shader=>{
+ shader.uniforms.focus={value:runner.position}
+ shader.vertexShader='varying vec3 cloudPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncloudPos=(modelMatrix*vec4(position,1.)).xyz;')
+ shader.fragmentShader='varying vec3 cloudPos;uniform vec3 focus;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+ float nearest=min(distance(cameraPosition,cloudPos),distance(focus,cloudPos));
+ float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ if(noise>smoothstep(2.,21.,nearest))discard;`)
+ }
+}
+cloudBatch(clouds)
 const runner=group(scene),body=group(runner),limbs=[]
 box(body,orange,0,1,0,.63,.77,.44,.14)
 box(body,navy,0,.68,0,.58,.22,.42,.065)
@@ -134,9 +149,26 @@ function tree(g,x,z,h){
 const regions=[
  ['Basecamp',0,0,0,54],['Sunset Town',164,-80,20,48],['Pine Ridge',-148,-98,38,40],
  ['High Peak',-38,-214,25,54],['Windmill Hill',208,161,35,40],['Red Canyon',-216,135,24,51],
- ['South Fields',0,245,10,34],['East Spires',246,-242,54,32],['West Ruins',-255,-242,46,32]
+ ['Orchard Farm',0,245,10,34],['Sky Beacon',246,-242,54,32],['Hollow Keep',-255,-242,46,32]
 ]
-const trails=[[0,1],[0,2],[0,4],[0,5],[0,6],[2,3],[1,7],[3,7],[2,8],[6,5],[4,6],[3,8],[1,4],[5,2],[0,3]]
+// Explicit ownership keeps the whole mountain trail together and leaves
+// interconnecting routes gold even when they skirt a named destination.
+const palette=['#ff6c19','#ff489d','#28ed91','#e7ffff','#ac5bff','#ff3339','#a3ed22','#416eff','#e8a97d','#19e3e5','#12aaff','#ff68ed','#86ffd3']
+const areas=[...regions,...yards].map(([name,x,z,,radius],i)=>{
+ const color=palette[i],material=gold.clone()
+ material.color.set(color);material.emissive.set(color);material.emissiveIntensity=.28
+ return {name,x,z,radius,color,material,total:0,found:0}
+})
+const trails={name:'Trails',color:'#ffbb00',material:gold,total:0,found:0}
+let area=trails
+function localArea(){
+ for(const r of rings)if(Math.abs(r.position.x-pos.x)<2&&Math.abs(r.position.z-pos.z)<2)return r.area
+ if(pos.z<-99&&highlandDetail(pos.x,pos.z).distance<6)return areas[3]
+ if(Math.abs(pos.z-120)<14&&pos.x>=4&&pos.x<=117)return areas[10]
+ if(Math.abs(pos.z-135)<65&&Math.abs(pos.x-riverX(pos.z))<25)return areas[5]
+ if(Math.hypot(pos.x-66,pos.z-181)<25)return areas[12]
+ return areas.find(a=>Math.hypot(pos.x-a.x,pos.z-a.z)<a.radius)||trails
+}
 // One continuous high-resolution terrain surface. The trail is cut into its
 // contours before the geometry and the physics height samples are generated.
 const peakX=-38,peakZ=-214
@@ -205,6 +237,7 @@ const gridAxis=(a,b)=>{
 }
 const xGrid=gridAxis(-164,76),zGrid=gridAxis(-320,-92),stride=xGrid.length
 const heights=new Float32Array(stride*zGrid.length)
+const flooded=new Uint8Array(heights.length)
 const fieldFloor={kind:'field',y:0}
 const route=[]
 let terrain
@@ -232,6 +265,106 @@ function ridgeFloor(x,z){
  }
  return Math.min(top,limit)
 }
+// Water planes follow the same terrain triangles as collision. Shorelines
+// are clipped by depth, including where the river bends under a bridge.
+const waterMaterial=new T.ShaderMaterial({
+ transparent:true,depthWrite:false,side:T.DoubleSide,
+ uniforms:{time:{value:0}},
+ vertexShader:`attribute float depth;varying float v;varying vec2 p;
+ void main(){v=depth;p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying float v; varying vec2 p;uniform float time;
+ void main(){
+ float ripple=sin(p.y*4.+time*2.+sin(p.x*.87+time))+sin(p.x*1.9-time+p.y*3.);
+ vec3 color=mix(vec3(.1,.83,.72),vec3(.009,.29,.51),smoothstep(0.,8.,v));
+ color+=.23*smoothstep(1.77,2.,ripple)+.32*(1.-smoothstep(.05,.45,v+.13*ripple));
+ gl_FragColor=vec4(color,.53+.28*smoothstep(0.,6.,v));
+ #include <colorspace_fragment>
+ }`
+})
+const waterMesh=new T.Mesh(new T.BufferGeometry(),waterMaterial)
+scene.add(waterMesh)
+function fillWater(geo){
+ waterMesh.visible=!mode
+ if(mode)return
+ // Flood only connected triangles from known water sources, never isolated
+ // low meadows. Edges use the exact intersections with the terrain mesh.
+ flooded.fill(0)
+ const stack=[]
+ function flood(k){
+ if(k>=0&&k<heights.length&&!flooded[k]&&heights[k]<waterline){
+ flooded[k]=1;stack.push(k)
+ }
+ }
+ for(const [x,z] of [[60,100],[-216,136]])flood(Math.round(axisIndex(x,-164,76))+stride*Math.round(axisIndex(z,-320,-92)))
+ while(stack.length){
+ const k=stack.pop()
+ for(const delta of [-1,1,stride,-stride,stride-1,1-stride])flood(k+delta)
+ }
+ const points=[],depth=[],indices=geo.index.array,coords=geo.attributes.position
+ for(let i=0;i<indices.length;i+=3){
+ if(!flooded[indices[i]]&&!flooded[indices[i+1]]&&!flooded[indices[i+2]])continue
+ const poly=[]
+ for(let j=0;j<3;j++){
+ const a=indices[i+j],b=indices[i+(j+1)%3]
+ const x=coords.getX(a),z=coords.getZ(a)
+ if(flooded[a])poly.push([x,z,waterline-heights[a]])
+ if(flooded[a]!==flooded[b]){
+ const t=(waterline-heights[a])/(heights[b]-heights[a])
+ poly.push([T.MathUtils.lerp(x,coords.getX(b),t),T.MathUtils.lerp(z,coords.getZ(b),t),0])
+ }
+ }
+ for(let j=2;j<poly.length;j++)for(const [x,z,d] of [poly[0],poly[j-1],poly[j]]){
+ points.push(x,waterline,z);depth.push(d)
+ }
+ }
+ waterMesh.geometry.dispose()
+ waterMesh.geometry=new T.BufferGeometry()
+ waterMesh.geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ waterMesh.geometry.setAttribute('depth',new T.Float32BufferAttribute(depth,1))
+}
+let swimming=false,cutAway=false
+function wet(x,z){
+ if(mode||height(x,z)>=waterline)return false
+ const u=axisIndex(x,-164,76),v=axisIndex(z,-320,-92)
+ const i=Math.floor(u),j=Math.floor(v),k=i+j*stride
+ return !!(flooded[k+1]||flooded[k+stride]||flooded[u-i+v-j<=1?k:k+1+stride])
+}
+function splash(drop){
+ clearFlight();swimming=true;cutAway=false;ground=climb=pivot=null
+ buffer=grace=edgeTime=wallTime=runTime=0
+ sprinting=false;vy=-Math.min(17,Math.sqrt(Math.max(0,drop))*1.9)
+ pos.y=waterline;apex=waterline
+ feedback('Splash',.6)
+}
+function swim(dt,dx,dz){
+ if(buffer>0&&pos.y>=waterline-1){
+ swimming=false;buffer=0;vy=8;apex=pos.y;body.position.y=body.rotation.x=0;return
+ }
+ buffer=0;energy=Math.min(1,energy+dt*.33)
+ if(energy===1)tired=false
+ vx=dx*4.3;vz=dz*4.3
+ move('x',vx*dt);move('z',vz*dt)
+ const bed=height(pos.x,pos.z)
+ if(!wet(pos.x,pos.z)){
+ swimming=false;fieldFloor.y=bed;finishLanding(fieldFloor);apex=bed
+ body.rotation.x=body.position.y=0
+ return
+ }
+ const surface=waterline-.92
+ vy=Math.min(3.8,vy+dt*22)
+ pos.y=Math.max(bed,pos.y+vy*dt)
+ if(pos.y<=bed)vy=Math.max(0,vy)
+ if(vy>=0&&pos.y>=surface){pos.y=Math.max(surface,bed);vy=0}
+ camY=T.MathUtils.damp(camY,Math.max(pos.y,waterline-1.6),7,dt)
+ if(dx||dz)runner.rotation.y=Math.atan2(-dx,-dz)
+ phase+=dt*5
+ body.rotation.x=-.58;body.position.y=.17+.07*Math.sin(phase)
+ for(const {leg,arm,k} of limbs){
+ leg.rotation.x=k*.38*Math.sin(phase)
+ arm.rotation.z=k*(.98+.42*Math.sin(phase));arm.rotation.x=.9*Math.cos(phase)
+ }
+}
+
 function landscape(){
  if(terrain){scene.remove(terrain);terrain.geometry.dispose();terrain.material.dispose()}
  const geo=new T.PlaneGeometry(800,800,stride-1,zGrid.length-1).rotateX(-Math.PI/2)
@@ -241,13 +374,14 @@ function landscape(){
  coords.setX(i,x);coords.setZ(i,z)
  geo.attributes.uv.setXY(i,.5+x/800,.5-z/800)
  let y=5+4*Math.sin(x*.046)*Math.cos(z*.032)+3*Math.cos(z*.075+x*.02)
+ if(!mode)y+=relief(x,z)
  for(const [,cx,cz,h,r] of regions){
  const d=Math.hypot(cx-x,cz-z)
  const w=1-T.MathUtils.smoothstep(d,r,r+90)
  y=T.MathUtils.lerp(y,h,w)
  }
  for(const [,cx,cz,h,r] of regions)if(Math.hypot(cx-x,cz-z)<r)y=h
- if(!mode){const r=Math.abs(x-riverX(z));const bend=1-T.MathUtils.smoothstep(Math.abs(z-135),58,89);y=T.MathUtils.lerp(y,1+23*T.MathUtils.smoothstep(r,4,24),bend*(1-T.MathUtils.smoothstep(r,30,54)))}
+ if(!mode)y=valleyFloor(x,z,y)
  if(!mode&&Math.hypot(x-peakX,z-peakZ)<166)y=alpineHeight(x,z,y)
  y=mode>3?ridgeFloor(x,z):mode?0:y
  heights[i]=y;coords.setY(i,y)
@@ -257,10 +391,12 @@ function landscape(){
  if(y>96)c.lerp(new T.Color(0xf3f9ff),T.MathUtils.smoothstep(y+5*Math.sin(x*.31+z*.16),98,138))
  if(!mode&&Math.hypot(x+128,z+115)<90)c.lerp(new T.Color(0x277542),.46)
  if(Math.hypot(x+216,z-135)<65)c.set(0xe3ae70)
+ if(!mode&&Math.hypot((x-62)*.82,z-120)<54)c.lerp(new T.Color(0xe6c780),1-T.MathUtils.smoothstep(y,5,7.6))
  if(mode===2)c.set(0xc0ab59)
  if(mode===3)c.set(0xc3d8d7)
  c.multiplyScalar(.94+rand()*.1).toArray(colors,i*3)
  }
+ fillWater(geo)
  geo.computeVertexNormals()
  if(!mode||mode>3)for(let i=0;i<coords.count;i++){
  const ny=geo.attributes.normal.getY(i)
@@ -279,12 +415,6 @@ const roadCanvas=document.createElement('canvas')
 roadCanvas.width=roadCanvas.height=3072
 const paving=new T.CanvasTexture(roadCanvas)
 paving.colorSpace=T.SRGBColorSpace
-function trailPoint(a,b,t){
- if(a===2&&b===3){const p=highland.getPointAt(t);return [p.x,p.z]}
- const [,x,z]=regions[a], [,u,v]=regions[b],length=Math.hypot(u-x,v-z)
- const wave=(a===3||b===3)?Math.sin(t*5*Math.PI)*Math.sin(t*Math.PI)*19:0
- return [x+(u-x)*t+(v-z)/length*wave,z+(v-z)*t-(u-x)/length*wave]
-}
 function roads(){
  const c=roadCanvas.getContext('2d')
  c.setTransform(3.84,0,0,3.84,1536,1536);c.clearRect(-400,-400,800,800)
@@ -293,21 +423,22 @@ function roads(){
  c.beginPath();c.moveTo(x,z);c.lineTo(u,v);c.lineWidth=width;c.strokeStyle=color;c.stroke()
  }
  if(!mode){
- for(const [a,b] of trails){
- const [,x,z]=regions[a], [,u,v]=regions[b]
- if(b===3||a===3){
- if(a===2)for(let j=1;j<traverse.length;j++){
+ for(const path of routes){
+ c.beginPath()
+ for(const p of path)c.lineTo(p.x,p.z)
+ for(const [width,color] of [[8.4,'#dbbf92'],[6.6,'#737c83'],[.22,'#fff5c9']]){
+ c.setLineDash(width<1?[3,4]:[])
+ c.strokeStyle=color;c.lineWidth=width;c.stroke()
+ }
+ c.setLineDash([])
+ }
+ for(let j=1;j<traverse.length;j++){
  if(breaks.some(t=>Math.abs(t-j/180)*pathLength<8))continue
  const p=traverse[j-1],q=traverse[j]
  line(p.x,p.z,q.x,q.z,3.5,p.y>112?'#96b1c5':'#d9b477')
  }
- continue
- }
- const wide=a===1||b===1
- line(x,z,u,v,wide?8:4.8,'#bba278')
- line(x,z,u,v,wide?6:3.65,wide?'#89888b':'#e8c993')
- if(wide){c.setLineDash([3,4]);line(x,z,u,v,.24,'#fff3b1');c.setLineDash([])}
- }
+ line(-13,104,8,120,3.6,'#ebce94')
+ line(114,120,124,120,3.6,'#ebce94')
  line(-42,8,38,8,4,'#e8c993');line(0,-42,0,28,5,'#e8c993')
  for(const id of [4,6]){
  const [,x,z]=regions[id]
@@ -360,19 +491,24 @@ function vegetation(){
  const near=(x,z,r)=>solids.some(p=>Math.abs(p.x-x)<p.w/2+r&&Math.abs(p.z-z)<p.d/2+r)
  function onRoad(x,z){
  if(mode)return route.some(p=>Math.hypot(p.x-x,p.z-z)<9)
- return trails.some(([a,b])=>{
- const [,u,v]=regions[a], [,tx,tz]=regions[b],dx=tx-u,dz=tz-v
- const t=T.MathUtils.clamp(((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz),0,1)
- const [px,pz]=trailPoint(a,b,t);return Math.hypot(x-px,z-pz)<(a===1||b===1?5:3.5)
- })
+ return nearRoad(x,z)
  }
  const species=Array.from({length:10},()=>[])
  function plant(x,z,h,type){
  const y=height(x,z)
  if(mode>3&&y>60)return
- if(!mode&&(y>88||z< -90&&highlandDetail(x,z).distance<4))return
+ if(!mode&&(wet(x,z)||y>88||z< -90&&highlandDetail(x,z).distance<4))return
  species[type].push([x,y-h*.05,z,h])
  if(type<6)platforms.push({x,z,y:y+h*.63,w:h*.084,d:h*.084,kind:'tree'})
+ }
+ if(!mode){
+ for(const [x,z] of [[25,119],[55,125],[89,116]])plant(x,z,5.6,2)
+ for(let i=0;i<90;i++){
+ const a=i*2.4,r=56+Math.sin(i*35)*6
+ const x=62+r*Math.cos(a)*1.14,z=120+r*Math.sin(a)*.87
+ if(z>154||nearRoad(x,z)||near(x,z,4)||Math.abs(z-120)<9)continue
+ plant(x,z,3.7+2.2*Math.sin(i),i%3)
+ }
  }
  if(!mode)for(const [x,z,h,t] of [[-9,-7,8,2],[11,-10,8,0],[-15,-18,8,4],[15,-22,7,3],[-14,6,7,0],[16,4,7,2],[-29,-34,8,5]])plant(x,z,h,t)
  for(let i=0;i<(mode?2000:6500);i++){
@@ -381,7 +517,7 @@ function vegetation(){
  const desert=!mode&&Math.hypot(x+216,z-135)<72
  const pine=forest||z< -168||mode===3
  const tree=i%4===0||forest&&i%3===0
- if(!mode&&(Math.abs(x-164)<36&&Math.abs(z+80)<36||Math.abs(x+38)<34&&Math.abs(z+246)<36))continue
+ if(!mode&&(Math.hypot(x+255,z+242)<24||Math.hypot(x-66,z-180)<18||Math.abs(x-164)<36&&Math.abs(z+80)<36||Math.abs(x+38)<34&&Math.abs(z+246)<36))continue
  if(mode&&Math.max(Math.abs(x-route[12].x),Math.abs(z-route[12].z))<34)continue
  if(near(x,z,tree?3:.42)||onRoad(x,z))continue
  if(tree){
@@ -445,7 +581,9 @@ function vegetation(){
  }
 }
 function collectible(x,y,z){
- const r=new T.Mesh(ringGeometry,gold);r.position.set(x,y+1.13,z);world.add(r);rings.push(r)
+ const r=new T.Mesh(ringGeometry,mode?gold:area.material)
+ if(!mode){r.area=area;area.total++}
+ r.position.set(x,y+1.13,z);world.add(r);rings.push(r)
 }
 function platform(x,y,z,w=4,d=4,kind='deck',collect=true,base=0){
  const p={x,y:y+base,z,w,d,kind};platforms.push(p)
@@ -464,6 +602,15 @@ function platform(x,y,z,w=4,d=4,kind='deck',collect=true,base=0){
  box(g,wood,k*(w/2-.4),y-.48,0,.4,.5,d)
  for(const l of [-1,1])box(g,0x633d23,k*(w/2-.36),y*.5,l*(d/2-.4),.54,y,.54)
  }
+ }else if(kind==='masonry'){
+ box(g,0x8b887d,0,y/2,0,w,y,d)
+ for(let j=1;j<y-.3;j+=1.35){
+ box(g,0x706e68,0,j,0,w+.025,.062,d+.025)
+ for(const k of [-1,1]){
+ for(let u=-w/2+1+(j%2);u<w/2;u+=2.65)box(g,0x77746b,u,j-.52,k*d/2,.052,1.03,.042)
+ }
+ }
+ box(g,0xc4b69e,0,y-.17,0,w+.14,.34,d+.14,.06)
  }else if(kind==='ruin'){
  box(g,stone,0,y-.35,0,w,.7,d)
  for(const k of [-1,1])for(const l of [-1,1]){
@@ -538,31 +685,235 @@ function flag(x,y,z){
  box(blocks,orange,x+1.35,y+4.3,z,2.7,1.35,.09)
  box(blocks,white,x+.55,y+4.3,z,.32,1.36,.1)
 }
+function roadBridge(x,z,y,w){
+ // The thin span can be swum under.
+ platforms.push({x,z,y,w,d:8,kind:'bridge'})
+ box(blocks,0x667280,x,y-.34,z,w,.68,8)
+ for(let u=-w/2+2;u<w/2;u+=6)box(blocks,cream,x+u,y+.02,z,3,.04,.18)
+ for(const k of [-1,1]){
+ box(blocks,0xe5ce9f,x,y-.3,z+k*3.78,w,.84,.44)
+ for(let u=-w/2+2;u<w/2;u+=8){
+ box(blocks,navy,x+u,y+.44,z+k*3.78,.24,1,.24)
+ box(blocks,orange,x+u,y+.84,z+k*3.78,.27,.22,.27)
+ }
+ box(blocks,wood,x,y+.7,z+k*3.78,w,.14,.14)
+ for(let u=-w/2+10;u<w/2;u+=20){
+ mesh(blocks,new T.CylinderGeometry(.71,1.1,20,8),0x908885,x+u,y-10,z+k*2.75)
+ box(blocks,0x494a50,x+u,y-1,z+k*2.75,2,1,2.5)
+ }
+ }
+}
+function castle(){
+ const x=-255,z=-242,h=46
+ function stonework(u,v,rise,w,d,tower=false){
+ const p=platform(x+u,rise,z+v,w,d,'masonry',false,h)
+ if(tower){
+ for(const k of [-1,1]){
+ for(let j=3;j<rise-1;j+=4){
+ box(blocks,0x253440,p.x+k*1.55,h+j,p.z+d/2,.45,1.68,.1)
+ box(blocks,0x253440,p.x+w/2,h+j,p.z+k*1.55,.1,1.68,.45)
+ }
+ for(let i=-1;i<=1;i++)if(i!==0||k===-1)box(blocks,0xbeb69f,p.x+i*(w/2-.55),p.y+.47,p.z+k*(d/2-.55),1.1,.94,1.1)
+ }
+ }
+ return p
+ }
+ for(const k of [-1,1]){
+ stonework(k*16,17,k===1?9:6,7,7,true)
+ stonework(k*8.5,18,5,8,3)
+ stonework(k*18,3,k===1?14:7,3,20)
+ stonework(k*17,-17,k===1?17:11,8,8,true)
+ stonework(k*9,-18,k===1?15:12,7,3)
+ }
+ // Broken gatehouse, banners and inner colonnade.
+ for(const k of [-1,1]){
+ box(blocks,0xa3372f,x+k*6,h+3,z+19.58,1.45,3,.12)
+ box(blocks,0xe8ba5e,x+k*6,h+3,z+19.67,.24,3,.08)
+ for(let j=0;j<3;j++)box(blocks,0xbcb29c,x+k*(4.1-j*.48),h+4+j*.53,z+18,1.2,.55,3)
+ }
+ for(let j=0;j<8;j++){
+ const a=j*.78
+ rock(blocks,0x8d8773,x+Math.sin(a)*3,h+.36,z+10+Math.cos(a)*2,.88,.7,.9)
+ }
+ // Slow rubble climb, fast gallery, broken battlement and a final reversal.
+ const path=[[-6,10,1.4,4,4],[-12,7,2.9,4,4],[-11,0,4.5,3,5],[-13,-8,6,5,4],[-7,-10,7.5,4,3],[1,-10,8.3,5,3],[10,-10,9.4,5,4],[11,-3,11,4,4],[11,5,12.6,4,5],[10,11,14,4,4],[4,11,15.6,4,3],[2,4,17,3,4],[-5,3,18.3,4,3],[-4,-3,20,7,8]]
+ path.forEach(([u,v,y,w,d],i)=>{
+ const p=i===5||i===11?platform(x+u,y,z+v,w,d,'bridge',false,h):stonework(u,v,y,w,d,i===13)
+ collectible(p.x,p.y,p.z)
+ if(i===4)lightning(p.x,p.y,p.z)
+ })
+ practice('Hollow Keep','Follow the broken gallery',platforms.slice(-path.length))
+ flag(x-6,h+20,z-5)
+}
+// Optional local runs. Stepping onto the mint start restarts the clock.
+// Leaving the area clears the attempt without interrupting exploration.
+const runs=[]
+let attempt=null
+function practice(name,skill,points){
+ const run={name,skill,points}
+ runs.push(run)
+ for(let i=0;i<points.length;i++){
+ const p=points[i],end=i===points.length-1
+ p.practice=runs.length;p.stage=i
+ if(!i||end)gate(p,end?orange:mint)
+ if(!end){
+ const q=points[i+1]
+ const g=group(blocks,p.x,p.y+.065,p.z)
+ g.rotation.y=Math.atan2(p.x-q.x,p.z-q.z)
+ for(const k of [-1,1])box(g,mint,k*.43,0,0,1.1,.05,.26).rotation.y=-k*.54
+ }
+ }
+}
+function practiceLanding(p){
+ const run=runs[p.practice-1]
+ if(!run)return
+ if(p.stage===0){
+ attempt={run,next:1,time:0}
+ toast(run.skill)
+ }else if(attempt&&attempt.run===run&&attempt.next===p.stage){
+ if(++attempt.next===run.points.length){
+ const key='valley-'+run.name
+ let best=attempt.time
+ try{best=Math.min(Number(localStorage.getItem(key))||Infinity,best);localStorage.setItem(key,best)}catch{}
+ toast(run.name+' · '+attempt.time.toFixed(2)+'s · Best '+best.toFixed(2)+'s')
+ attempt=null
+ }
+ }
+}
+function practiceHUD(){
+ const el=$('practice')
+ el.hidden=!attempt
+ if(!attempt)return
+ const {run,time,next}=attempt
+ el.textContent=run.name+'   '+next+'/'+run.points.length+'   '+time.toFixed(1)+'s'
+}
+function excursions(){
+ area=areas[11]
+
+ // Twin transit walls. The rings on the face trace the wall runs.
+ for(const k of [-1,1]){
+ const x=153+9*k
+ platform(x,9,14,2.5,19,'masonry',false,12)
+ for(let j=-2;j<=2;j++){
+ box(blocks,mint,x-k*1.27,16,14+j*3.7,.08,.25,3.6)
+ collectible(x-k*1.85,15,14+j*3.7)
+ }
+ platform(x-3*k,2,14+13*k,6,6,'deck',true,12)
+ platform(x-3*k,3,14-13*k,6,6,'rock',true,12)
+ }
+ for(const k of [-1,1])platform(153,3,14+k*20,5,4,'pad',true,12)
+ const walls=platforms.slice(-8)
+ practice('Sunken Court','Run along both mint walls',[walls[4],walls[5],walls[1],walls[2]])
+ area=areas[9]
+ const docks=[]
+ // Switching back between two loading docks rewards sharp pivots.
+ for(let j=0;j<3;j++){
+ const x=-104+j*10
+ for(let i=-2;i<=2;i++){
+ const z=48+i*9
+ const kind=j===1?'log':i===0?'bridge':'crate'
+ platform(x,1+(i+2)*(j===1?-.48:.48)+(j===1?2:0),z,i===0?3:6,5,kind,true,9)
+ }
+ const lane=platforms.slice(-5)
+ docks.push(...(j===1?lane.reverse():lane))
+ }
+ practice('Switchyard','Double-tap a new direction to pivot',docks)
+ flag(-84,11.92,66)
+ // Cut directly across the lake via a broken line of grassy islets.
+ area=areas[10]
+ const lake=[]
+ for(const [x,z,y,kind] of crossing){
+ if(kind==='stone'||kind==='isle'){
+ const r=kind==='isle'?3.4:2.45
+ const p={x,y,z,w:r*1.7,d:r*1.7,kind:'rock'}
+ platforms.push(p);lake.push(p)
+ mesh(blocks,new T.CylinderGeometry(r,4.6,y-3,8),0x797977,x,(y+3)/2,z)
+ for(let n=0;n<5;n++){
+ const a=x*.31+n*1.256,h=(y-5)*(.33+.12*Math.cos(n+x))
+ rock(blocks,n%2?0x7e8278:0x878575,x+Math.sin(a)*r,5+h*.6,z+Math.cos(a)*r,1.3,h,1.1)
+ }
+ mesh(blocks,new T.CylinderGeometry(r*.97,r,.24,8),kind==='isle'?0x97c63c:0xc3b698,x,y-.12,z)
+ collectible(x,y,z)
+ if(kind==='isle'){
+ for(const k of [-1,1])rock(blocks,0x5d973a,x+k*2.6,y+.22,z+1.2,.55,.63,.6)
+ }
+ }else{
+ lake.push(platform(x,y-3,z,kind==='log'?6:7,kind==='log'?3.2:6,kind,true,3))
+ }
+ }
+ practice('Breakwater','Edge jump across the islets',lake)
+ // Reed beds and small stones on quieter stretches of shore.
+ for(let i=0;i<190;i++){
+ const a=i*.61,r=1+Math.sin(i*7.1)*.22
+ const x=62+Math.cos(a)*48*r,z=120+Math.sin(a)*36*r,y=height(x,z)
+ if(y<4.35||y>6.8||Math.abs(z-120)<12||nearRoad(x,z))continue
+ if(i%3===0)rock(blocks,0x928875,x,y,z,.83,.53,.76)
+ else for(let j=-2;j<=2;j++)box(blocks,j%2?0x539645:0x96aa3a,x+j*.16,y+.5,z,.09,1.5+.29*Math.cos(i+j),.1).rotation.z=-j*.18
+ }
+ area=areas[12]
+ // A high rock lip over the deep pool. Run north off the diving board.
+ platform(66,40,173,6,20,'bridge',true)
+ flag(68,40,179)
+ for(let i=0;i<3;i++)collectible(66,38-i*i,162-i*5)
+ for(const [x,z] of [[91,203],[84,198],[78,193],[72,188],[67,183]]){
+ const y=height(x,z)
+ collectible(x,y,z)
+ box(blocks,wood,x+2,y+.5,z,.15,2,.15)
+ box(blocks,orange,x+2,y+1.4,z,.25,.4,.25)
+ }
+ area=trails
+ // Old elevated tramway cuts the bend between Basecamp and town.
+ for(let i=0;i<8;i++){
+ const x=52+9*i,z=-8-i*4.3
+ const y=height(x,z)
+ platform(x,7+1.4*Math.sin(i*.85),z,5,5,i===3?'pad':i%3===0?'masonry':'bridge',true,y-5)
+ }
+ // A fallen forest viaduct bypasses the detour around the western meadow.
+ for(let j=0;j<7;j++){
+ const z=-14+j*9,x=-151+Math.cos(j*.8)*4
+ const y=height(x,z)
+ platform(x,4+j%3,z,5,6,j===4?'pad':j%2?'log':'rock',true,y-2.5)
+ }
+}
 function landmarks(){
- // A winding staircase of navigable cliff ledges at each summit.
- for(const id of [2,5,7,8]){
- const [,centerX,cz,h]=regions[id],cx=id===2?centerX-26:centerX
- if(id===5){canyon();continue}
- if(id===8){
- for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
- if(Math.abs(i+j)%3===1&&i!==j)continue
- const y=2+(i+2)*1.8+(j+2)*1.4
- platform(cx+i*9,y,cz+j*9,5,5,'rock',true,h)
+ area=areas[8];castle()
+ area=areas[5];canyon()
+ area=areas[2]
+ // Pine Ridge canopy circuit, circling the forest trailhead.
+ for(let j=0;j<10;j++){
+ const a=j*.55,x=-171+Math.sin(a)*13,z=-97+Math.cos(a)*14,y=1.25+j*1.36
+ platform(x,y,z,5,5,j===4?'pad':'bridge',true,38)
+ if(j%2===1){
+ const treeX=x+Math.sin(a)*3.6,treeZ=z+Math.cos(a)*3.6
+ mesh(blocks,new T.CylinderGeometry(.46,.92,y+4,7),wood,treeX,40+y*.5,treeZ)
  }
- flag(cx+18,h+14.8,cz+18)
- continue
  }
- const count=10
- for(let j=0;j<count;j++){
- const a=j*.52,x=cx+Math.sin(a)*18,z=cz+Math.cos(a)*18
- const p=platform(x,1.35+j*1.38,z,6,6,id===7?'deck':'rock',true,h)
- if(j===count-1)flag(p.x+2,p.y,p.z-2)
+ platform(-171,14,-97,10,9,'house',true,38)
+ flag(-171,52,-97)
+ area=areas[7]
+ // Cliff-top signal station and its split supply trestle.
+ for(let j=0;j<9;j++){
+ const x=225+j*5,z=-235-20*Math.sin(j*.335)
+ platform(x,1.45+j*1.38,z,3.7,4,j%3===0?'rock':'bridge',true,54)
  }
- const peak=platform(cx,count*1.38,cz,14,14,'rock',true,h)
- flag(cx+5,peak.y,cz-5)
- platform(cx,count*1.38-2,cz-10,5,5,'pad',false,h)
+ platform(263,14,-234,9,9,'masonry',true,54)
+ for(let j=0;j<3;j++)mesh(blocks,new T.CylinderGeometry(2.2-j*.4,2.7-j*.4,3,10),j===1?white:orange,263,69.5+j*3,-234)
+ rock(blocks,0xffdc76,263,78,-234,2,1.8,2)
+ platform(252,10,-230,6,6,'pad',true,54)
+ area=areas[6]
+ // A packing barn with yard stacks and long orchard rows.
+ platform(0,7,245,16,12,'house',true,10)
+ for(let j=0;j<5;j++){
+ platform(-14+j*7,1.25+j*1.15,255,4,4,j===4?'pad':'crate',true,10)
+ for(const side of [-1,1]){
+ const x=side*16,z=228+j*5
+ mesh(blocks,new T.CylinderGeometry(.24,.36,3,7),wood,x,11.5,z)
+ rock(blocks,0x79a238,x,13.4,z,2.6,2.1,2.6)
+ for(let k=-1;k<=1;k++)rock(blocks,0xe55726,x+k,13.5,z+1.78,.24,.28,.24)
  }
- for(const id of [4,6]){
+ }
+ area=areas[4]
+ for(const id of [4]){
  const [,x,z,h]=regions[id]
  for(let i=0;i<5;i++)platform(x-23+i*6,1.25+i*1.4,z+10,5,5,i===4?'pad':'crate',true,h)
  platform(x,10,z,11,9,'house',true,h)
@@ -573,7 +924,8 @@ function landmarks(){
  }
  for(let i=-3;i<=3;i++)platform(x+7*i,1.6,z-13,4,4,'crate',i%2===0,h)
  }
- for(const [a,b] of trails)trailRun(a,b)
+ excursions()
+ area=areas[0]
  // Wall-run practice lane and exit landing.
  platform(24,7,-19,2,32,'deck',false)
  for(let j=0;j<8;j++){
@@ -621,14 +973,10 @@ function village(){
  }
 }
 const lowClouds=group(scene)
-function riverX(z){return -216+10*Math.sin((z-135)*.068)+3*Math.sin(z*.17)}
 function canyon(){
- const bed=group(blocks)
  for(let i=0;i<32;i++){
- const z=73+i*4,x=riverX(z),next=riverX(z+4)
- const water=box(bed,0x27b8bf,(x+next)/2,1.4,z+2,6,.12,Math.hypot(next-x,4)+1.4)
- water.rotation.y=Math.atan2(next-x,4)
- if(i%3===0)collectible(x,1.6,z)
+ const z=73+i*4,x=riverX(z)
+ if(i%3===0&&Math.abs(z-135)<54)collectible(x,5,z)
  for(const side of [-1,1]){
  const u=x+side*(10+Math.cos(z*.12)*2)
  if(i%2===0&&[91,137,179].every(bridge=>Math.abs(bridge-z)>6.5)){
@@ -637,40 +985,14 @@ function canyon(){
  }
  }
  }
- for(const z of [91,137,179]){
+ for(const z of [91,179]){
  const x=riverX(z)
  for(let i=-2;i<=2;i++){
  const u=x+i*8.4
  platform(u,18-Math.abs(i)*.5,z,7,5,'bridge',i!==0)
  }
  }
- lightning(riverX(137),18,137)
-}
-function trailRun(a,b){
- if(a===3||b===3)return
- const [,x,z,,r]=regions[a], [,u,v,,s]=regions[b]
- const length=Math.hypot(x-u,z-v)
- const count=Math.max(1,Math.floor((length-r-s-10)/8))
- for(let i=0;i<count;i++){
- const t=(r+5+i*8)/length
- const [px,pz]=trailPoint(a,b,t),[nx,nz]=trailPoint(a,b,t+.005)
- const d=Math.hypot(nx-px,nz-pz)
- const offset=Math.sin(i*1.3)*2.4
- const cx=px+(nz-pz)*offset/d,cz=pz-(nx-px)*offset/d
- const h=height(cx,cz)
- if(platforms.some(p=>Math.abs(cx-p.x)<p.w/2+3&&Math.abs(cz-p.z)<p.d/2+3))continue
- const kind=['log','rock','bridge','crate','deck','rock','pad','bridge'][i%8]
- const rise=[.9,1.9,2.5,1.7,2.6,1.7,1,3.6][i%8]
- platform(cx,rise+Math.min(3,h),cz,5.5,5.5,kind,i%3===1,h-Math.min(3,h))
- if(i%9===4){
- const kx=cx+(nz-pz)*8/d,kz=cz-(nx-px)*8/d
- if(!platforms.some(p=>Math.abs(kx-p.x)<p.w/2+2&&Math.abs(kz-p.z)<p.d/2+2)){
- platform(kx,6,kz,3.4,3.4,'ruin',true,height(kx,kz)-2)
- flag(kx,height(kx,kz)+4,kz)
- }
- }
- if(i===0&&(a===0&&b===5||a===1&&b===7))lightning(cx,h+rise,cz)
- }
+ roadBridge(-216,137,24,56)
 }
 function summit(){
  const cx=peakX,cz=peakZ
@@ -734,7 +1056,10 @@ function summit(){
  }
 }
 function playground(){
- village();landmarks();summit()
+ area=areas[1];village()
+ landmarks()
+ area=areas[3];summit()
+ area=areas[0]
  lightning(19,1.5,-7)
  platform(0,1.25,-6,3.5,2.7,'crate')
  platform(2.8,2.65,-15,5,5)
@@ -918,11 +1243,13 @@ function build(level){
  blocks.children.forEach(o=>{o.geometry.dispose();o.material.dispose()});blocks.clear()
  bolts.forEach(b=>world.remove(b.o));bolts.length=0
  rings.forEach(o=>world.remove(o));rings.length=platforms.length=0
+ for(const a of [...areas,trails])a.found=a.total=0
+ runs.length=0;attempt=null
  nextGate=4;summitStage=0;summitSave=null;route.length=0;seed=233
  if(level<4)field()
  start=platform(0,0,0,6,6,'start',false)
  lowClouds.visible=!level
- if(!level){playground();batch(lowClouds)}
+ if(!level){playground();cloudBatch(lowClouds)}
  else{
   document.querySelector('#route div').lastChild.textContent=names[level-1].toUpperCase()
  course(level)
@@ -983,15 +1310,20 @@ function clearFlight(){
  for(const {leg,arm} of limbs){leg.rotation.set(0,0,0);arm.rotation.set(0,0,0)}
 }
 function below(){
- let top=height(pos.x,pos.z)
+ let top=wet(pos.x,pos.z)?waterline:height(pos.x,pos.z)
  for(const p of platforms)if(p.y<=pos.y&&p.y>top&&inside(p))top=p.y
  return top
 }
 function deployGear(){
- if(ground||crash||climb||paused)return
+ if(ground||crash||climb||paused||swimming)return
+ if(flight==='land'){
+ clearFlight();apex=pos.y;cutAway=true;grace=wallTime=buffer=0
+ feedback('Chute released')
+ return
+ }
  if(!flight){
  if(pos.y-below()<=MIN_FLIGHT){feedback('Need over 10 m');return}
- flight='opening';deploy=0;suit.visible=true
+ cutAway=false;flight='opening';deploy=0;suit.visible=true
  if(Math.hypot(vx,vz)>2)yaw=Math.atan2(-vx,-vz)
  }else if(flight==='glide'){
  flight='chute';deploy=0;canopy.visible=true
@@ -1021,6 +1353,9 @@ function fly(dt,x,z){
  suit.scale.setScalar(Math.max(.001,open*(1-brake)))
  canopy.scale.set(Math.max(.01,brake),Math.sqrt(brake),Math.max(.01,brake))
  camY=T.MathUtils.damp(camY,pos.y,12,dt)
+ if(pos.y<=waterline&&surface.y<waterline&&wet(pos.x,pos.z)){
+ splash(Math.max(apex-waterline,vy*vy/48));return
+ }
  if(pos.y<=surface.y){
  pos.y=surface.y
  if(flight!=='land'){wreck();return}
@@ -1091,7 +1426,7 @@ function pickups(dt){
 
 function spawn(afterCrash=false){
  tap=pivot=null;priority='';pivotCooldown=0
- clearFlight();crash=null;power=approach=0
+ attempt=null;swimming=cutAway=false;clearFlight();crash=null;power=approach=0
 
  energy=1;tired=sprinting=touchSprint=false;climb=wall=null;runTime=edgeTime=kickLock=actionTime=0
  chain=impact=wallTime=0;contact=1;kicked=false
@@ -1116,7 +1451,7 @@ function menu(type){
  $('overlay').hidden=false;$('choices').replaceChildren()
  $('overlay').querySelector('strong').textContent=mode?names[mode-1].toUpperCase():'SKYBOUND'
  $('overlay').querySelector('h1').textContent=choose?'Select level':won?'Level complete':'Paused'
- $('overlay').querySelector('p').textContent=choose?'Reach the finish as fast as you can.':won?format(elapsed)+'  •  '+score+' / '+rings.length+' rings\nBest time '+format(best(mode)||elapsed):mode?'Follow amber gates and turquoise checkpoints in order. Flight gates require parachute landings.':'Double-tap a new direction to pivot. Lightning grants nine seconds of sprint.\nFollow the west trail up High Peak. Jump from the orange arrows and press Q above 10 m to fly. Press Q again with two seconds to spare to land.'
+ $('overlay').querySelector('p').textContent=choose?'Reach the finish as fast as you can.':won?format(elapsed)+'  •  '+score+' / '+rings.length+' rings\nBest time '+format(best(mode)||elapsed):mode?'Follow amber gates and turquoise checkpoints in order. Flight gates require parachute landings.':'Double-tap a new direction to pivot. Lightning grants nine seconds of sprint.\nFollow the west trail up High Peak. Q opens the wingsuit above 10 m. Press Q again for the chute, then Q to release below 16 m. Water breaks falls. Space jumps from the surface. Mint gates start local runs.'
  if(choose)names.forEach((name,i)=>{
  const btn=document.createElement('button')
  btn.innerHTML='<span>0'+(i+1)+' &nbsp; '+name+'</span><small>'+(best(i+1)?format(best(i+1)):['Easy','Medium','Hard','Flight','Flight +'][i])+'</small>'
@@ -1238,7 +1573,12 @@ function finishLanding(floor){
  if(!ground){wallTime=runTime=0;kicked=false;contact=0;impact=Math.min(1,Math.abs(vy)/14)}
  pos.y=floor.y;vy=0
  const landed=ground!==floor;ground=floor
- if(landed)land(floor)
+ if(landed){
+ if(cutAway)floor.chuteLanding=true
+ land(floor)
+ if(cutAway)floor.chuteLanding=false
+ cutAway=false
+ }
 }
 function mantle(dt){
  const c=climb
@@ -1255,6 +1595,7 @@ function land(p){
  if(!mode){
  
  if(p===fieldFloor||p.kind==='tree')return
+ practiceLanding(p)
  if(p.kind==='pad'){vy=15;contact=1;ground=null;grace=buffer=0;return}
  checkpoint=p.summit?summitSave||p:summitSave&&Math.hypot(p.x-peakX,p.z-peakZ)<144?summitSave:p
  }else if(!validGate(p)){return}
@@ -1285,8 +1626,14 @@ function step(dt){
  toast(p.name+'  '+summitStage+' / 5')
  }
  }
+ if(attempt){
+ const q=attempt.run.points[attempt.next]
+ if(Math.hypot(pos.x-q.x,pos.z-q.z)>47)attempt=null
+ else attempt.time+=dt
+ }
  pickups(dt)
- if(flight){fly(dt,x,z);return}
+ if(swimming){swim(dt,dx,dz);collectRings();return}
+ if(flight){fly(dt,x,z);if(!crash)collectRings();return}
  if(ground){
  apex=pos.y
  if(!mode&&ground.kind!=='tree'&&ground.kind!=='pad'){
@@ -1377,6 +1724,9 @@ function step(dt){
  for(const p of platforms){
  if(inside(p)&&lastY>=p.y&&pos.y<=p.y&&(!floor||p.y>floor.y))floor=p
  }
+ if(vy<=0&&pos.y<=waterline&&(!floor||floor.y<waterline)&&wet(pos.x,pos.z)){
+ splash(apex-waterline);return
+ }
  if(!floor&&(pos.y<=fieldFloor.y||ground===fieldFloor&&vy<=0&&lastY-fieldFloor.y<.19))floor=fieldFloor
  if(floor){
  if(!ground&&apex-floor.y>=HARD_FALL){pos.y=floor.y;wreck();return}
@@ -1398,12 +1748,16 @@ function step(dt){
  leg.rotation.x=swing*k;arm.rotation.x=-swing*k
  arm.rotation.z=k*(ground?.1:.86)
  }
+ collectRings()
+ camY=T.MathUtils.damp(camY,ground?pos.y:Math.max(pos.y-1,Math.min(camY,pos.y+.6)),9,dt)
+}
+function collectRings(){
  for(const r of rings){
  if(r.visible&&Math.hypot(pos.x-r.position.x,pos.z-r.position.z)<1.22&&Math.abs(pos.y+1-r.position.y)<1.65){
  r.visible=false;score++;update()
+ if(r.area&&++r.area.found===r.area.total)toast(r.area.name+' · All rings')
  if(score===rings.length)toast('All rings collected!')
  }}
- camY=T.MathUtils.damp(camY,ground?pos.y:Math.max(pos.y-1,Math.min(camY,pos.y+.6)),9,dt)
 }
 const chart=document.createElement('canvas')
 chart.width=chart.height=1840
@@ -1413,14 +1767,14 @@ function makeMap(){
  for(let x=0;x<460;x+=.75)for(let z=0;z<460;z+=.75){
  const u=(x-230)/.68,v=(z-230)/.68
  const y=height(u,v)
- ctx.fillStyle=Math.hypot(u+216,v-135)<65?'#966247':['#315750','#386459','#427661','#578966','#74a77a','#99ba9a','#bbd5ce'][Math.max(0,Math.min(6,Math.floor(y/19)))]
+ ctx.fillStyle=wet(u,v)?'#31c8e6':Math.hypot(u+216,v-135)<65?'#966247':['#315750','#386459','#427661','#578966','#74a77a','#99ba9a','#bbd5ce'][Math.max(0,Math.min(6,Math.floor(y/19)))]
  ctx.fillRect(x,z,.75,.75)
  }
  ctx.save();ctx.translate(230,230);ctx.scale(.68,.68)
  ctx.strokeStyle='#ffdfaa99';ctx.lineWidth=2.4;ctx.setLineDash([5,7])
- for(const [a,b] of trails){
- if(a===3||b===3)continue
- ctx.beginPath();for(let i=0;i<=40;i++)ctx.lineTo(...trailPoint(a,b,i/40));ctx.stroke()
+ ctx.setLineDash([]);ctx.lineWidth=4
+ for(const path of routes){
+ ctx.beginPath();for(const p of path)ctx.lineTo(p.x,p.z);ctx.stroke()
  }
  ctx.setLineDash([]);ctx.beginPath()
  for(const p of traverse)ctx.lineTo(p.x,p.z)
@@ -1435,11 +1789,32 @@ function makeMap(){
  }
  ctx.restore()
 }
+// Badge centres in chart coordinates, offset so the paths remain visible.
+const labels=[[224,196],[346,145],[120,131],[204,52],[387,369],[70,292],[182,424],[390,34],[63,34],[129,240],[276,282],[359,207],[283,396],[66,414]]
+function mapBadges(ctx){
+ ctx.save();ctx.setTransform(1,0,0,1,0,0)
+ ctx.textAlign='center';ctx.textBaseline='middle'
+ ;[...areas,trails].forEach((a,i)=>{
+ const [x,y]=labels[i]
+ ctx.font='700 14px Barlow'
+ const w=Math.max(77,ctx.measureText(a.name).width+18)
+ ctx.fillStyle='#102039f2'
+ ctx.beginPath();ctx.roundRect(x-w/2,y-20,w,40,9);ctx.fill()
+ ctx.fillStyle='white';ctx.fillText(a.name,x,y-8)
+ ctx.font='700 14px Barlow'
+ const count=a.found+' / '+a.total
+ ctx.beginPath();ctx.arc(x-ctx.measureText(count).width/2-4,y+9,4.5,0,2*Math.PI)
+ ctx.strokeStyle=a.color;ctx.lineWidth=3;ctx.stroke()
+ ctx.fillStyle=a.found===a.total?'#50ffd2':'#dfedf5';ctx.fillText(count,x+8,y+9)
+ })
+ ctx.restore()
+}
 const radar=$('radar').getContext('2d')
 $('map').onclick=()=>$('map').classList.toggle('large')
 $('sprint').onpointerdown=e=>{touchSprint=!touchSprint}
 
 function hud(){
+ practiceHUD()
  const marker=$('target')
  marker.hidden=true
  let pull=false
@@ -1466,9 +1841,21 @@ function hud(){
  $('status').textContent=hint+' · '+Math.round(goal.aerial&&!sector.has(goal.order-1)?Math.hypot(route[nextGate-2].x-pos.x,route[nextGate-2].z-pos.z):dist)+' m'
  }
  const clearance=pos.y-below()
- const label=ground&&(!mode&&pos.y>=161||mode>3&&ground.order%8===3)?'Jump · Q to fly':flight==='opening'?'Wingsuit · '+(OPEN_SUIT-deploy).toFixed(1)+' s':flight==='glide'?(pull?'Q · Open chute now':'Q · Parachute'):flight==='chute'?'Chute · '+Math.max(0,2-deploy).toFixed(1)+' s':flight==='land'?'Paragliding':!ground&&!crash&&clearance>MIN_FLIGHT?'Q · Wingsuit':''
- $('air').hidden=!label;$('air').textContent=label+(ground?'':'   '+Math.max(0,Math.round(clearance))+' m')
- $('fly').hidden=!label
+ const afloat=wet(pos.x,pos.z)&&below()===waterline
+ const safeDrop=clearance<HARD_FALL||afloat
+ const goalHeight=flight?HARD_FALL:MIN_FLIGHT
+ const gauge=$('gauge')
+ const base=ground&&ground!==fieldFloor?Math.max(height(pos.x,pos.z),wet(pos.x,pos.z)?waterline:-Infinity):pos.y-clearance
+ const value=swimming?Math.max(0,waterline-pos.y):Math.max(0,pos.y-base)
+ const color=swimming||afloat?'#62e4ff':flight?(safeDrop?'#65ffd0':'#ff8757'):value>MIN_FLIGHT?'#6affd9':'#ffcb65'
+ gauge.style.setProperty('--tint',color)
+ gauge.style.setProperty('--fill',Math.min(100,value/goalHeight*100)+'%')
+ $('alt').textContent=(value<100?value.toFixed(1):Math.round(value))+' m'
+ $('zone').textContent=swimming?'DEPTH':afloat?'WATER':flight?(safeDrop?'SAFE <16 m':'RISK ≥16 m'):'FLY >10 m'
+ $('datum').textContent=swimming?'SURFACE':afloat?'SURFACE':ground&&ground!==fieldFloor?'TERRAIN':'GROUND'
+ const label=swimming?'Swimming':ground&&(!mode&&pos.y>=161||mode>3&&ground.order%8===3)?'Jump · Q to fly':flight==='opening'?'Wingsuit · '+(OPEN_SUIT-deploy).toFixed(1)+' s':flight==='glide'?(pull?'Q · Open chute now':'Q · Parachute'):flight==='chute'?'Chute · '+Math.max(0,2-deploy).toFixed(1)+' s':flight==='land'?(safeDrop?'Q · Release safely':'Q · Release risky'):!ground&&!crash&&clearance>MIN_FLIGHT?'Q · Wingsuit':''
+ $('air').hidden=!label;$('air').textContent=label+(ground||swimming?'':'   '+Math.max(0,Math.round(clearance))+' m')
+ $('fly').hidden=!label||swimming
  $('boost').classList.toggle('injured',!!crash)
  $('boost').style.opacity=crash?1:power<=0?0:power>2.5?1:.59+.41*Math.cos(power*11)
  for(const b of bolts){b.o.position.y=b.y+.17*Math.sin(performance.now()*.004);b.o.rotation.y=yaw+.4*Math.sin(performance.now()*.003)}
@@ -1499,19 +1886,29 @@ function hud(){
  const radius=active?5:p.order%4?2.5:4
  dot(p.x,p.z,Math.max(radius,(active?7:3)/scale),active?'#ffaf39':sector.has(p.order)||p.kind==='check'?'#39efc3':'#dbedee')
  }
+ $('place').style.color='white'
  $('place').textContent='Gate '+Math.min(8,nextGate/4)+' / 8 · '+Math.round(pos.y)+' m'
  }else{
+ if(attempt){
+ const q=attempt.run.points[attempt.next]
+ dot(q.x,q.z,large?8:4,'#ff7523')
+ }else if(!large)for(const r of runs){
+ const q=r.points[0]
+ dot(q.x,q.z,3,'#22ffbc')
+ }
  for(const p of mountainPath)dot(p.x,p.z,large?6:3,p.summit<=summitStage?'#6bffd8':p.summit===summitStage+1?'#ff8732':'#fff')
- let nearest=Infinity,label=''
- for(const [name,x,z,y,r] of regions){
- dot(x,z,large?12:4,'#132634');dot(x,z,large?8:2.7,'#ffb544')
- const dist=Math.hypot(pos.x-x,pos.z-z)
- if(dist<nearest){nearest=dist;label=name}
- if(large){
- ctx.font='bold 20px Barlow';ctx.textAlign='center';ctx.lineWidth=5;ctx.strokeStyle='#1b3042';ctx.strokeText(name,x,z+30);ctx.fillStyle='white';ctx.fillText(name,x,z+30)
+ if(!large)for(const r of rings){
+ if(!r.visible||Math.abs(pos.x-r.position.x)>130||Math.abs(pos.z-r.position.z)>130)continue
+ dot(r.position.x,r.position.z,1.55,'#102436')
+ dot(r.position.x,r.position.z,1.12,r.area.color)
  }
+ for(const a of areas){
+ dot(a.x,a.z,large?11:3,'#132634');dot(a.x,a.z,large?7:2,a.color)
  }
- $('place').textContent=label+(label==='High Peak'?' '+summitStage+'/5':'')+' · '+Math.round(pos.y)+' m'
+ if(large)mapBadges(ctx)
+ const here=localArea()
+ $('place').textContent=large?'World rings   '+score+' / '+rings.length:here.name+(here===areas[3]?' '+summitStage+'/5':'')+' · '+here.found+'/'+here.total
+ $('place').style.color=large?'white':here.color
  }
  ctx.translate(pos.x,pos.z);ctx.rotate(-yaw);ctx.scale((large?.57:1)/scale,(large?.57:1)/scale)
  ctx.beginPath();ctx.moveTo(0,-24);ctx.lineTo(-16,17);ctx.lineTo(0,10);ctx.lineTo(16,17);ctx.closePath()
@@ -1557,6 +1954,7 @@ function speedEffects(speed,dt){
 }
 let previous=performance.now(),acc=0
 function frame(now){
+ waterMaterial.uniforms.time.value=now*.001
  const dt=Math.min(.1,(now-previous)/1000);previous=now
  if(!paused){
  acc+=dt

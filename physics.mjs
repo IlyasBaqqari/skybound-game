@@ -27,6 +27,21 @@ function run(){
  }
  return [z-pos.z,peak]
  }
+ const groups=[...areas,trails]
+ assert(groups.length===14&&groups.every(a=>a.total>0),'location rings')
+ assert(groups.reduce((n,a)=>n+a.total,0)===rings.length,'ring totals')
+ assert(new Set(groups.map(a=>a.material.color.getHex())).size===groups.length&&trails.material===gold,'unique colors and yellow trails')
+ for(const a of groups){
+ const sample=rings.find(r=>r.area===a)
+ assert(sample.material===a.material,'material '+a.name)
+ pos.copy(sample.position);pos.y-=1.13
+ collectRings();collectRings()
+ assert(a.found===1,'collection '+a.name)
+ }
+ assert(score===groups.length,'no double count')
+ results.push(['locations',groups.length,'rings',rings.length,'trails',trails.total])
+ build(0)
+ assert(!score&&groups.every(a=>a.found===0),'counter reset')
  hud();const local=radar.getImageData(0,0,460,460).data
  $("map").click();hud();const overview=radar.getImageData(0,0,460,460).data
  assert(local.some((v,i)=>v!==overview[i]),"map toggle")
@@ -98,6 +113,100 @@ function run(){
  assert(crash,'late chute')
  setup(22.65,2,-10,null);keys.add('KeyD');vx=12;tick(15)
  assert(!runTime,'head on collision')
+ // An early release resets the fall origin, not the landing tolerance.
+ for(const h of [15.9,16.1]){
+ setup(0,h,27,null);apex=120;flight='land';vy=-3
+ hud();assert($('zone').textContent.includes(h<16?'SAFE':'RISK'),'drop gauge')
+ deployGear();assert(!flight&&cutAway&&apex===h,'cut away')
+ for(let i=0;i<240&&!ground&&!crash;i++)tick()
+ assert(h<16?!!ground:!!crash,'cutaway landing '+h)
+ }
+ // Each generated water vertex lies on or above the rendered bed, and
+ // belongs to one of the two connected water bodies.
+ const water=waterMesh.geometry.attributes.position
+ for(let i=0;i<water.count;i++){
+ const x=water.getX(i),z=water.getZ(i)
+ assert(height(x,z)<=waterline+.001,'shore clip '+x+' '+z)
+ assert(Math.hypot(x-62,z-120)<61||Math.abs(x-riverX(z))<15&&Math.abs(z-135)<70,'stray water '+x+' '+z)
+ }
+ assert(routes.every(path=>path.every(p=>!wet(p.x,p.z)||platforms.some(q=>q.kind==='bridge'&&Math.abs(q.x-p.x)<q.w/2&&Math.abs(q.z-p.z)<q.d/2))),'submerged road')
+ results.push(['shore vertices',water.count])
+ const depths=[]
+ for(const drop of [3,75]){
+ setup(60,waterline+drop,106,null);apex=pos.y
+ for(let n=0;n<500&&!swimming&&!crash;n++)tick()
+ assert(swimming&&!crash,'lake entry')
+ keys.add('KeyD');let min=pos.y
+ for(let n=0;n<450;n++){tick();min=Math.min(min,pos.y)}
+ assert(swimming&&pos.x>73&&pos.y>=4&&pos.y<5,'swim and rise')
+ depths.push(waterline-min)
+ keys.clear();keys.add('KeyW')
+ for(let i=0;i<1300&&swimming;i++)tick()
+ assert(ground&&!swimming,'exit beach')
+ }
+ assert(depths[1]>depths[0]+2,'depth scaling')
+ results.push(['swimming',depths])
+ setup(riverX(112),72,112,null);apex=72
+ for(let i=0;i<500&&!swimming&&!crash;i++)tick()
+ assert(swimming&&!crash,'canyon splash')
+ for(const [x,z,y,length] of [[-250,137,24,70]]){
+ setup(x,height(x,z),z);keys.add('KeyD')
+ for(let i=0;i<(length+5)*120/9;i++)tick()
+ assert(!swimming&&pos.x>=x+length,'cross bridge '+z)
+ }
+ for(const name of ['Breakwater','Switchyard']){
+ const run=runs.find(r=>r.name===name)
+ const first=run.points[0]
+ setup(first.x,first.y,first.z,first);land(first)
+ for(const target of run.points.slice(1)){
+ let jumped=false
+ for(let n=0;n<260;n++){
+ const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
+ stickX=dx/Math.max(1,d);stickZ=dz/Math.max(1,d)
+ if(!jumped&&d<8.5){buffer=.18;jumped=true}
+ tick()
+ if(ground===target&&d<1.1)break
+ }
+ assert(ground===target,'miss '+name+' '+target.stage)
+ }
+ assert(!attempt,'did not finish '+name)
+ results.push([name,run.points.length])
+ }
+ const court=runs.find(r=>r.name==='Sunken Court')
+ for(const k of [1,-1]){
+ const i=k===1?0:2,p=court.points[i]
+ setup(153+k*7.45,p.y,14+11*k,p)
+ if(i===0)land(p)
+ vz=-k*14;buffer=.14;keys.add('ShiftLeft')
+ let longest=0
+ for(let j=0;j<360;j++){
+ const dz=court.points[i+1].z-pos.z
+ stickZ=Math.sign(dz)*Math.min(1,Math.abs(dz)*.45)
+ tick();longest=Math.max(longest,runTime)
+ if(ground===court.points[i+1])break
+ }
+ assert(longest>.5&&ground===court.points[i+1],'court '+k+' wall '+longest)
+ }
+ const board=platforms.find(p=>p.x===66&&p.z===173)
+ setup(66,board.y,178,board);keys.add('KeyW')
+ for(let n=0;n<320&&pos.z>164;n++)tick()
+ buffer=.16
+ for(let n=0;n<440&&!swimming&&!crash;n++)tick()
+ assert(swimming,'jump into lake')
+ setup(-255,46,-221)
+ const climbRoute=runs.find(r=>r.name==='Hollow Keep').points
+ for(const target of climbRoute){
+ let jumped=false
+ for(let i=0;i<350;i++){
+ const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
+ stickX=dx/Math.max(1,d);stickZ=dz/Math.max(1,d)
+ if(!jumped&&d<7.45){buffer=.15;jumped=true}
+ tick()
+ if(ground===target&&d<1.3)break
+ }
+ assert(ground===target,'castle '+target.x+' '+target.z)
+ }
+ results.push(['keep',pos.y])
  // Use real movement from the forest trailhead up to the last overlook.
  setup(-148,38,-98)
  let s=0
