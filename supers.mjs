@@ -36,20 +36,28 @@ function run(){
  assert(!paused&&abilities.points===12&&!$('pick').hidden,'full')
  key('KeyW');tick(40);tap('Space');tick(18)
  assert(!ground&&vy>0&&pos.z<21&&abilities.points===12&&!paused,'normal play')
- for(const duration of [0,630]){
+ for(const duration of [10,360]){
  pad();abilities.points=12;tap('Digit1')
  assert(abilities.points===0&&abilities.armed==='jump','select jump')
  key('Space');tick(duration);key('Space',true)
  while(vy>0)tick()
- assert(Math.abs(pos.y-14-(duration?25:4.42))<.05,'jump height')
+ assert(Math.abs(pos.y-14-(duration===360?35:4.42))<.05,'jump height')
  results.push(['jump',pos.y-14])
  tap('KeyQ');tick();assert(flight==='land','chute')
  pad();abilities.points=12;tap('Digit2')
- key('Space');tick(duration);key('Space',true)
+ key('Digit1');tick(duration);key('Digit1',true)
  while(dash)tick()
- assert(Math.abs(23-pos.z-(duration?10:3))<.01,'dash length')
+ assert(Math.abs(23-pos.z-(duration===360?30:8))<.01,'dash length')
  results.push(['dash',23-pos.z])
  }
+ pad();abilities.points=12;tap('Digit2')
+ tap('Space');tick(20);assert(vy>0&&abilities.armed==='dash','jump while armed')
+ tick(110);key('Digit1');tick(308);tap('Space');tick(52)
+ assert(!ground&&abilities.fraction>.999&&abilities.armed==='dash','jump during charge')
+ speedEffects(0,1);assert(camera.fov<52,'narrow fov')
+ key('Digit1',true);assert(dash&&abilities.armed===null,'air dash')
+ while(dash)tick()
+ speedEffects(0,1);assert(camera.fov>55.9,'restore fov')
  pad();abilities.points=12;tap('Digit1');tap('Space');tap('KeyQ')
  assert(autoChute&&!flight,'queued ascent')
  tick(80);assert(flight==='land'&&canopy.visible,'open at apex')
@@ -66,7 +74,7 @@ function run(){
  assert(vz< -10,'braking')
  }
  for(const l of [6,7,8]){
- build(l)
+ build(l);keys.add('ShiftLeft')
  for(const t of route){
  let jumped=false
  const prev=ground
@@ -81,7 +89,9 @@ function run(){
  }
  stickZ=0;yaw=dir;tick(45)
  assert(ground===prev&&abilities.armed===t.required,'takeoff '+l+' '+t.order)
- key('Space');tick(t.required==='dash'?610:Math.ceil((t.y-prev.y-3)*600/20.58));key('Space',true);jumped=true
+ const code=t.required==='dash'?'Digit1':'Space'
+ const range=Math.hypot(t.x-prev.x,t.z-prev.z)-reach
+ key(code);tick(t.required==='dash'?Math.round(18+342*(range-8)/22):Math.ceil(18+(t.y-prev.y-3)*342/30.58));key(code,true);jumped=true
  while(dash)tick()
  }
  for(let n=0;n<600;n++){

@@ -17,7 +17,7 @@ function run(){
  function trial(sprint,edge){
  const base=platforms.find(p=>p.x===0&&p.z===-6)
  setup(0,edge?base.y:0,edge?-6.95:21,edge?base:fieldFloor)
- keys.add('KeyW');if(sprint)pace=1
+ keys.add('KeyW');if(sprint){keys.add('ShiftLeft');pace=1}
  vz=sprint?-15:-9
  const z=pos.z,y=pos.y
  let peak=0;buffer=.15
@@ -27,12 +27,14 @@ function run(){
  }
  return [z-pos.z,peak]
  }
- for(const {name} of courses){
+ for(const sprint of [true,false])for(const {name} of courses){
  const run=runs.find(r=>r.name===name)
  const first=run.points[0]
  const second=run.points[1]
  const angle=Math.atan2(second.x-first.x,second.z-first.z)
  setup(first.x-3*Math.sin(angle),first.y,first.z-3*Math.cos(angle),first)
+ if(sprint)keys.add('ShiftLeft')
+ else bolts.forEach(b=>b.cooldown=200)
  land(first)
  let slow=100
  for(const target of run.points.slice(1)){
@@ -51,12 +53,12 @@ function run(){
  assert(ground===target,'miss '+name+' '+target.stage)
  }
  assert(!attempt,'finish '+name)
- assert(slow>10,'sprint lost '+name)
+ assert(slow>(sprint?10:8),'pace lost '+name)
  results.push([name,Math.round(slow)])
  }
 
  build(0)
- setup(313,height(313,10),10);vx=15;keys.add('KeyD');tick(45)
+ setup(313,height(313,10),10);vx=15;keys.add('ShiftLeft');keys.add('KeyD');tick(45)
  assert(pos.x<313&&vx< -12&&Math.cos(yaw)<-.98,'edge pivot')
  build(0)
  for(const source of ['key','menu']){
@@ -99,11 +101,14 @@ function run(){
  assert(fast[0]>normal[0]&&fast[1]<normal[1],'sprint arc')
  results.push({normal,fast})
  setup(46,0,0);keys.add('KeyW')
+ tick(300);assert(Math.abs(vz+9)<.01,'base speed')
+ keys.add('ShiftRight')
  tick(30);const early=-vz
  tick(75);const mid=-vz
  tick(155);const full=-vz
- assert(early>8&&early<mid&&mid<full&&Math.abs(full-15)<.05,'acceleration '+[early,mid,full])
+ assert(early>10.8&&early<mid&&mid<full&&Math.abs(full-15)<.05,'acceleration '+[early,mid,full])
  tick(380);assert(Math.abs(vz+15)<.1,'sustained speed')
+ keys.delete('ShiftRight');tick(60);assert(Math.abs(vz+9)<.01,'release sprint')
  keys.clear();tick(45);assert(!pace&&Math.hypot(vx,vz)<.1,'stop')
  results.push(['acceleration',early,mid,full])
  const base=platforms.find(p=>p.x===0&&p.z===-6)
@@ -116,6 +121,18 @@ function run(){
  assert(kicked&&vx< -7,'kick')
  setup(0,.4,-4.41,null);keys.add('KeyW');tick(45)
  assert(ground===base,'climb')
+ // A Space press beside a reachable lip must be consumed by the vault.
+ const lip={x:35,z:17,w:5,d:4,kind:'deck',y:16.8}
+ platforms.push(lip)
+ setup(35,1,19.4,null);vz=-14;keys.add('KeyW');buffer=.15;tick()
+ assert(climb&&climb.p===lip&&!kicked&&!buffer,'prioritize vault')
+ tick(22);assert(ground===lip&&vz< -11,'carry through vault')
+ setup(35,.5,19.4,null);vz=-12;keys.add('KeyW');buffer=.15;tick()
+ assert(kicked&&!climb&&vz>8,'kick above reach')
+ lip.y=14.8
+ setup(35,0,20);keys.add('ShiftLeft');keys.add('KeyW');pace=1;vz=-15;tick(13)
+ assert(ground===lip&&vz< -14.8&&!climb,'automatic step')
+ platforms.pop()
  // Running downhill at the lip of High Peak should also prime an edge jump.
  let ridge=false
  for(let z=-204;z<-150;z+=2){
@@ -143,7 +160,7 @@ function run(){
  const charge=bolts.find(b=>b.o.position.x===19)
  setup(19,15.5,-7,platforms.find(p=>p.x===19&&p.z===-6));tick()
  assert(power>8&&charge.cooldown>20,'charge')
- keys.add('KeyW');tick()
+ keys.add('KeyW');keys.add('ShiftLeft');tick()
  assert(Math.abs(vz+17)<.01,'instant boost')
  for(let n=0;n<600;n++)pickups(1/120);tick();assert(Math.abs(vz+17)<.1,'hold boost')
  for(let n=0;n<490;n++)pickups(1/120);tick();assert(!power&&Math.abs(vz+15)<.1,'charge expiry')
@@ -271,7 +288,7 @@ function run(){
  }
  results.push(['keep',pos.y])
  // Use real movement from the forest trailhead up to the last overlook.
- setup(-148,38,-98)
+ setup(-148,38,-98);keys.add('ShiftLeft')
  let s=0
  for(let n=0;n<22000&&summitStage<5;n++){
  const point=highland.getPointAt(Math.min(1,(s+2)/pathLength))
@@ -302,7 +319,7 @@ function run(){
  pos.set(280,0,280);tick(35)
  assert(wipe&&pos.x===280,'bounds wipe')
  tick(25);assert(wipe&&pos.x===0&&ground===start,'bounds reset')
- tick(70);assert(!wipe,'bounds reveal')
+ tick(70);assert(!wipe,'bounds reveal');keys.add('ShiftLeft')
 
  for(const target of route){
  let jumped=false
@@ -326,7 +343,7 @@ function run(){
  assert(wipe&&ground===checkpoint,'bounds checkpoint')
  }
  for(const l of [4,5]){
- build(l);resume()
+ build(l);resume();keys.add("ShiftLeft")
  for(const target of route){
  let jumped=false
  for(let n=0;n<3000;n++){

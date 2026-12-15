@@ -1,8 +1,8 @@
 import * as T from 'three'
 
 export const types={
- jump:{name:'Super Jump',color:'#3dbaff',base:2*10.3**2/48,max:25},
- dash:{name:'Super Dash',color:'#b875ff',base:3,max:10}
+ jump:{name:'Super Jump',color:'#3dbaff',base:2*10.3**2/48,max:35},
+ dash:{name:'Super Dash',color:'#b875ff',base:8,max:30}
 }
 const $=id=>document.getElementById(id)
 const meter=$('bank')
@@ -34,7 +34,7 @@ export class Abilities{
  }
  get fraction(){
  // Give quick key taps the exact minimum distance.
- return Math.max(0,((this.charge||0)-.15)/4.85)
+ return Math.max(0,((this.charge||0)-.15)/2.85)
  }
  get distance(){
  if(!this.armed)return 0
@@ -60,7 +60,7 @@ export class Abilities{
  this.items.push({kind,x,y:y+1.55,z,root,shell,ink,pad:levelPad,cooldown:0})
  }
  tick(dt,pos,ground,allowed){
- if(this.charge!==null)this.charge=Math.min(5,this.charge+dt)
+ if(this.charge!==null)this.charge=Math.min(3,this.charge+dt)
  for(const item of this.items){
  item.cooldown=Math.max(0,item.cooldown-dt)
  if(!allowed||this.armed||item.cooldown>0)continue
@@ -89,7 +89,7 @@ export class Abilities{
  const info=types[kind]
  meter.style.setProperty('--ability',info.color)
  $('aura').style.color=info.color
- $('readyText').textContent=info.name+' · '+(this.charge===null?'Hold Space · 5 s max':this.distance.toFixed(1)+' m  ·  Release')
+ $('readyText').textContent=info.name+' · '+(this.charge===null?(kind==='dash'?'Hold 1':'Hold Space')+' · 3 s max':this.distance.toFixed(1)+' m  ·  Release')
  $('charge').style.transform='scaleX('+this.fraction+')'
  }
  }
