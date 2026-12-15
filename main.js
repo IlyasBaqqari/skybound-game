@@ -1,3 +1,4 @@
+import {flightGear} from './flight-gear.js'
 import {makeRunner,showDesign} from './outfits.js'
 import {wardrobe} from './wardrobe.js'
 import {chargeEffect,dashGhost} from './charge.js'
@@ -1625,7 +1626,7 @@ function build(level){
  blocks.children.forEach(o=>{o.geometry.dispose();o.material.dispose()});blocks.clear()
  bolts.forEach(b=>world.remove(b.o));bolts.length=0
  rings.forEach(o=>world.remove(o));rings.length=platforms.length=0
- for(const a of [...areas,trails])a.found=a.total=0
+ if(!level)for(const a of [...areas,trails])a.found=a.total=0
  runs.length=0;attempt=null
  nextGate=4;summitStage=0;summitSave=null;route.length=0;seed=233
  if(level<4)field()
@@ -1676,27 +1677,8 @@ function update(){
 // Flight and hard landings use clearance above the surface directly below.
 const HARD_FALL=16, MIN_FLIGHT=10, OPEN_SUIT=1.5, OPEN_CHUTE=2
 let flight='',deploy=0,apex=0,safe=null,crash=null,power=0,approach=0
-const suit=group(body,0,1.07,0),canopy=group(runner),bolts=[]
-for(const side of [-1,1]){
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute([0,.25,0,side*1.08,.16,0,side*.3,-.93,0,0,-.83,0],3))
- geo.setIndex([0,1,2,2,3,0]);geo.computeVertexNormals()
- const wing=mesh(suit,geo,orange,0,0,0);wing.material=paint.shell;wing.material.side=T.DoubleSide
- const stripe=box(suit,white,side*.64,-.4,0,.07,1.32,.035)
- stripe.material=paint.plate;stripe.rotation.z=-side*.61
- for(const depth of [-1,1]){
- const start=new T.Vector3(side*.36,1.35,depth*.12),end=new T.Vector3(side*2.7,4.6,depth*.84)
- const cord=box(canopy,navy,0,0,0,.028,start.distanceTo(end),.028)
- cord.position.lerpVectors(start,end,.5)
- cord.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),end.sub(start).normalize())
- }
-}
-for(let i=-6;i<=6;i++){
- const x=i*.48
- const panel=box(canopy,orange,x,5.55-x*x*.115,0,.56,.52,2.35,.14)
- panel.material=Math.abs(i)===4?paint.plate:Math.abs(i)>4?paint.base:paint.shell
- panel.rotation.z=-x*.205
-}
+const gear=flightGear(body,runner,paint)
+const {suit,canopy}=gear,bolts=[]
 function clearFlight(){
  flight='';deploy=0;suit.visible=canopy.visible=false
  body.position.set(0,0,0);body.rotation.set(0,0,0);body.scale.setScalar(1)
@@ -1999,14 +1981,15 @@ function menu(type){
  $('return').hidden=choose||won;$('return').onclick=()=>{resume();requestRespawn()}
  $('restart').hidden=choose;$('restart').onclick=()=>changeMode(mode)
 }
-const closet=wardrobe(index=>{
+const closet=wardrobe([...areas,trails],(index,pattern)=>{
  wear(index)
+ gear.apply(pattern)
  showDesign(guide,index)
 },resume)
-function openOutfits(){
+function openOutfits(event){
  if(wipe||paused||crash)return
  paused=true;resetInput()
- closet.open()
+ closet.open(event?.currentTarget===$('unlocked')||event?.code==='KeyO')
 }
 $('outfits').onclick=$('unlocked').onclick=openOutfits
 $('levels').onclick=()=>{if(!wipe)menu('levels')}
@@ -2045,7 +2028,7 @@ window.onkeydown=e=>{
  if(e.code==='KeyO'&&!e.repeat)$('wardrobe').close()
  return
  }
- if(e.code==='KeyO'&&!e.repeat){openOutfits();return}
+ if(e.code==='KeyO'&&!e.repeat){openOutfits(e);return}
  if(wipe&&!paused)return
  if(e.code==='Escape'&&!e.repeat){if(paused&&!won)resume();else menu();return}
  if(paused)return

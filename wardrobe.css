@@ -9,8 +9,7 @@
 #wardrobe::backdrop{background:#061b36a3;backdrop-filter:blur(7px)}
 .lockerHead,.tally,.caption span,.lock{display:flex;align-items:center}
 .lockerHead{white-space:nowrap;gap:20px;margin-bottom:18px}
-#wardrobe h2,#wardrobe h3{font:italic 800 39px/1 'Barlow Condensed';text-transform:uppercase;margin:0;letter-spacing:.6px}
-#wardrobe h2:before{content:"";display:inline-block;vertical-align:baseline;transform:skewX(-22deg);background:#ff782c;height:.74em;width:6px;box-shadow:9px 0 #ff9f48;margin:0 24px 0 7px}
+#wardrobe h3{font:italic 800 39px/1 'Barlow Condensed';text-transform:uppercase;margin:0;letter-spacing:.6px}
 .tally{gap:5px;margin-left:auto;font-weight:700;color:#a8bed6}
 .tally i{display:block;transform:rotate(25deg);border:4px solid #ffda46;box-shadow:2px 1px #ef8904,inset -1px -1px #ef8904;border-radius:50%;width:16px;height:20px;margin-right:6px}
 #worldCount{font-size:20px;color:white}
@@ -58,7 +57,6 @@
  #outfits span{display:none}
  #wardrobe{width:min(440px,96vw);border-radius:19px}
  .lockerHead{margin-bottom:10px;gap:12px}
- #wardrobe h2{font-size:29px}
  .tally{font-size:13px}
  #worldCount{font-size:16px}
  .closet{grid-template-columns:1fr;height:auto;gap:10px}
@@ -83,7 +81,6 @@
  #wardrobe{width:min(95vw,700px);padding:9px 14px}
  .closet{height:max(245px,96dvh - 68px)}
  .lockerHead{margin-bottom:7px}
- #wardrobe h2{font-size:27px}
  #closeLooks{width:32px;height:32px}
  #looks button{padding-block:2px;font-size:15px}
  #looks em{display:inline;margin-left:6px;font-size:11px}
@@ -93,4 +90,62 @@
  #wardrobe h3{font-size:22px}
  #equip{height:36px;font-size:15px}
  .options{gap:6px}
+}
+
+#kitTabs,#gearViews{display:flex;align-items:center;gap:3px;background:#09172c;padding:4px;border-radius:13px}
+#kitTabs button,#gearViews button{position:relative;background:transparent;border-radius:9px;height:34px;padding:0 15px;color:#b6c9e3;font-weight:700;box-shadow:none}
+#kitTabs button[aria-pressed=true]{background:#fa7125;color:white}
+#kitTabs .newLook::after{content:"";position:absolute;right:2px;top:2px;width:8px;height:8px;border-radius:50%;background:#ffda46}
+#kitTabs button:hover,#gearViews button:hover{color:white}
+#gearViews{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:1;background:#0c1c33d4}
+#gearViews button{font-size:14px;height:29px}
+#gearViews button[aria-pressed=true]{background:#445c80;color:white}
+.gearMode .podium{display:none}
+.gearMode #tryOn{top:48px;height:calc(100% - 114px)}
+#gearPanel{display:flex;flex-direction:column;min-height:0;gap:9px}
+.kitHelp{font-size:14px;color:#cbdbed}
+#patterns{display:flex;flex-direction:column;position:relative;overflow-y:auto;gap:6px;padding-right:6px;scrollbar-width:thin;scrollbar-color:#506784 transparent;overscroll-behavior:contain}
+#wardrobe #patterns,#wardrobe #patterns *{touch-action:pan-y}
+#patterns button{flex:none;width:100%;height:58px;background:#1c304d;box-shadow:none;border:2px solid transparent;justify-content:flex-start;text-align:left;padding:5px 10px;gap:12px;font-weight:700}
+#patterns button:hover{background:#28415e}
+#patterns button[aria-pressed=true]{border-color:var(--tint);background:color-mix(in srgb,var(--tint) 11%,#172a47)}
+#patterns canvas{width:72px;height:29px;border-radius:12px 12px 5px 5px;transform:skew(-7deg)}
+#patterns em{display:block;font:600 13px Barlow;color:#b5c9e3;margin-top:2px}
+#patterns button:not([data-worn]) .lock{color:#92accb}
+#unlocked{max-width:94vw;white-space:normal;height:auto;min-height:46px;padding-block:6px}
+#unlocked svg{flex-shrink:0}
+@media(max-width:760px){
+ #kitTabs button{padding:0 10px;font-size:14px}
+ .lockerHead{gap:9px}
+ #patterns button{height:51px;gap:9px;padding:4px 7px;font-size:15px}
+ #patterns canvas{width:54px;height:24px}
+ .kitHelp{font-size:13px}
+}
+@media(max-width:610px){
+ #gearPanel{height:clamp(221px,36dvh,295px);gap:6px}
+ #gearViews{top:6px;padding:3px}
+ #gearViews button{font-size:13px;height:25px;padding-inline:12px}
+ .gearMode #tryOn{top:35px;height:calc(100% - 84px)}
+ #kitTabs button{padding:0 8px;height:30px;font-size:13px}
+ #patterns button{height:44px}
+ #patterns em{display:inline;margin-left:6px;font-size:12px}
+ #worldCount{font-size:15px}
+ .tally{gap:3px}
+ .tally i{margin-right:3px}
+ #closeLooks{width:32px;height:32px}
+ #unlocked{font-size:14px;width:max-content}
+}
+@media(max-width:380px){
+ .tally i{display:none}
+ #patterns canvas{width:40px;height:20px}
+ #patterns em{font-size:11px}
+ .lockerHead{gap:5px}
+ #kitTabs button{padding:0 6px}
+}
+@media(max-height:515px) and (min-width:611px){
+ #kitTabs button{height:24px;font-size:14px}
+ #gearViews{top:5px;padding:2px}
+ #gearViews button{height:23px;font-size:12px}
+ .gearMode #tryOn{top:32px;height:calc(100% - 88px)}
+ #patterns button{height:45px}
 }

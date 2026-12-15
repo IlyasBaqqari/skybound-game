@@ -16,8 +16,8 @@
 </div><div id="toast"></div>
 <div id="overlay" hidden><section><strong>MEADOW RUN</strong><h1></h1><p></p><div id="choices"></div><button id="resume">Resume</button><button id="return">Respawn</button><button id="restart">Restart run</button></section></div>
 <button id="unlocked" aria-live="polite" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a4 4 0 0 0 8 0l6 3-2 5-3-1v11H7V10l-3 1-2-5z"/></svg><span id="reward"></span><kbd>O</kbd></button>
-<dialog id="wardrobe" aria-labelledby="looksHeading">
-<div class="lockerHead"><h2 id="looksHeading">Outfits</h2>
+<dialog id="wardrobe" aria-label="Wardrobe">
+<div class="lockerHead"><div id="kitTabs"><button id="lookTab" aria-pressed="true">Outfits</button><button id="gearTab" aria-pressed="false">Flight gear</button></div>
 <div class="tally"><i></i><span id="worldCount"></span> / 300 <span>world rings</span></div>
 <button id="closeLooks" aria-label="Close outfits" autofocus><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <div class="closet">
@@ -29,10 +29,11 @@
 <path fill="#12253f" d="M0 170l98 55 97 43 92-48 39-5 74-67v202H0z"/>
 </svg>
 <div class="podium"></div>
+<div id="gearViews" hidden><button id="wingView">Wingsuit</button><button id="canopyView">Glider</button></div>
 <canvas id="tryOn" tabindex="0" aria-label="Outfit preview. Drag or use the left and right arrow keys to rotate."></canvas>
 <div class="caption"><h3 id="lookName"></h3><span><svg viewBox="0 0 24 24"><path d="M5 16c-7-3-3-9 7-9s15 7 3 10m2-3-3 3 3 3"/></svg> Drag to rotate</span></div>
 </div>
-<div class="options"><div id="looks"></div><button id="equip"></button></div>
+<div class="options"><div id="looks"></div><div id="gearPanel" hidden><div class="kitHelp">Complete a ring set to unlock both pieces.</div><div id="patterns"></div></div><button id="equip"></button></div>
 </div>
 <div id="saveWarning" hidden>Browser storage unavailable. Progress lasts for this session.</div>
 </dialog>

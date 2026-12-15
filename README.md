@@ -68,3 +68,9 @@ Open this folder in a local Codex conversation. The game, movement, race layouts
 Select Outfits or press O to pause and open the wardrobe. Click any outfit to preview it, then drag the model to rotate it. The left and right arrows work when the preview has focus. Choose Equip outfit to wear your selection in the playground and all levels. Press Escape or O to return.
 
 Of the 300 world rings, 30 unlock Seafoam and 80 unlock Wildberry. Nightglide unlocks at 150. Collect all 300 for Solar Crown. Rings are never spent. Your browser saves your collection and outfit locally for this copy of Skybound.
+
+## Flight gear
+
+Complete every ring of one colour to unlock a matching wingsuit and glider. There are 15 sets, one for each named location and one for the yellow Trails rings. Rings collected before this update count too.
+
+Open Outfits with O and select Flight gear to see each collection’s progress. Pick a design, switch between Wingsuit and Glider to inspect both, then select Equip set. The pattern stays on both pieces across outfit changes and levels. Select Match outfit and equip it to restore the colours that came with your current outfit. Flight gear is cosmetic.
