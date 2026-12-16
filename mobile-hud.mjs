@@ -31,10 +31,11 @@ try{
 }finally{await browser.close()}
 function harness(){
  abilities.has=()=>true
+ abilities.sliceCount=()=>450
  return {check(state){
  const air=state==='air',running=state==='running'
  abilities.points=state==='empty'?0:12
- abilities.stack=state==='empty'?[]:['surf','dash','jump',state==='jump'?'jump':'dash']
+ abilities.stack=state==='empty'?[]:['surf','dash',state==='jump'?'jump':'dash']
  abilities.charge=['jump','dash'].includes(state)?abilities.duration*.76:null
  surfTime=running?12:0
  $('map').classList.toggle('large',state==='map')

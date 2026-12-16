@@ -195,10 +195,10 @@ const coinAreas=riftSites.map(([name,x,z,,radius,total],i)=>{
  const material=new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.23,metalness:.29,roughness:.26,vertexColors:true})
  return {name,x,z,radius,total,found:0,color,material,coin:true,index:i}
 })
-const sliceGeo=sliceGeometry()
+const makeSlice=sliceGeometry()
 const sliceAreas=isleSites.map(([name,x,z,radius,total,,,color],index)=>{
- const material=new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.21,roughness:.49,vertexColors:true})
- return {name,x,z,radius,total,color,material,index,slice:true,found:0}
+ const material=new T.MeshStandardMaterial({emissive:color,emissiveIntensity:.09,roughness:.31,vertexColors:true})
+ return {name,x,z,radius,total,color,material,geometry:makeSlice(color),index,slice:true,found:0}
 })
 let area=trails,rift=false,isles=false,selectedWorld=0,worldIndex=0,limit=320,atlasScale=.68
 let islandRoutes=[]
@@ -796,7 +796,7 @@ function vegetation(){
  }
 }
 function collectible(x,y,z){
- const r=new T.Mesh(isles?sliceGeo:rift?coinGeometry:ringGeometry,mode?gold:area.material)
+ const r=new T.Mesh(isles?area.geometry:rift?coinGeometry:ringGeometry,mode?gold:area.material)
  if(!mode){r.area=area;if(!worldIndex)area.total++}
  r.position.set(x,y+1.13,z);world.add(r);rings.push(r)
 }
@@ -2135,6 +2135,8 @@ function build(level){
  blocks.children[0].castShadow=blocks.children[0].receiveShadow=true
  shadowCenter.set(999,999,999)
  renderer.shadowMap.needsUpdate=true
+ $('score').disabled=!!mode
+ $('score').title=mode?'Level rings':'View '+worlds[worldIndex].name+' rewards'
  document.querySelector('#score small').textContent='/ '+rings.length
  checkpoint=start;elapsed=passed=0;score=mode?0:closet.restore(rings,worldIndex);portal.place(!mode,worldIndex,closet.counts);started=won=false;update();spawn();resume()
 }
@@ -2194,11 +2196,12 @@ function below(){
 }
 // Flow is banked separately from the current chain and from pickup cooldowns.
 const abilities=new Abilities(world)
-const tide=createTide(scene,()=>{paused=true;resetInput()})
+const tide=createTide(scene,()=>{paused=true;resetInput()},()=>abilities.capacity)
 const seaFloor={kind:'surf',y:waterline}
 let surfTime=0,surfYaw=0,surfSpan=20,grade=0
 let superKicked=false,bankPitch=0
 abilities.has=kind=>tide.has(kind)
+abilities.sliceCount=()=>closet.slices
 // Trial pads loan the required move in levels. World pads instead demonstrate
 // a locked power without changing the player's inventory.
 abilities.trial=item=>{
@@ -2677,7 +2680,7 @@ function menu(type){
  mode>=6?'Striped pads supply powers for this level. '+powers+'\nDash charges in 0.75s and Jump in 1.25s.':
  mode?'Reach the amber gates and mint checkpoints in order. '+flightHelp:
  (touch?'Toggle Sprint to run. ':autoRun?'Press W to toggle sprint. ':'Double-tap W to sprint. ')+flightHelp+'\n'+
- (abilities.flowEnabled?powers+' '+(abilities.single?'Full Flow stores '+types[abilities.single].name+'.':'Choose a power at full Flow.'):'Complete any puzzle to unlock Flow and two power slots.')+
+ (abilities.flowEnabled?powers+' '+(abilities.single?'Full Flow stores '+types[abilities.single].name+'.':'Choose a power at full Flow.'):'Complete any puzzle to unlock Flow and a power slot.')+
  '\n'+(touch?'Tap the puzzle icon.':'J opens the puzzle.')+' Flow Charges brighten beacons for 10s.'
  const next=journey.ready?nextLevel(mode):journey.next,trial=won&&openedTrial(mode)
  $('autorun').title='Hold back to stop, including at a portal'
@@ -2777,6 +2780,13 @@ function startGame(){
  if(journey.phase==='tour')startTour()
  else if(!journey.ready)playgroundCards()
 }
+function openRewards(){
+ if(mode||!journey.ready||paused||wipe||crash||portal.busy)return
+ paused=true;resetInput()
+ closet.rewards(worldIndex)
+}
+$('score').onclick=openRewards
+$('milestones').onclose=()=>{resume();$('score').blur()}
 function openOutfits(event){
  if(!journey.ready||wipe||paused||crash||portal.busy)return
  paused=true;resetInput()
@@ -2788,7 +2798,8 @@ function openChart(){
 }
 $('puzzle').onclose=()=>{if(!$('puzzle').open)resume()}
 $('puzzleButton').onclick=openChart
-$('outfits').onclick=$('unlocked').onclick=openOutfits
+$('outfits').onclick=openOutfits
+$('unlocked').onclick=e=>$('unlocked').dataset.slot?openRewards():openOutfits(e)
 $('levels').onclick=()=>{if(!wipe&&!portal.busy)menu('levels')}
 $('free').onclick=()=>{if(journey.ready&&!wipe&&!portal.busy)mode?changeMode(0):resume()}
 $('pause').onclick=()=>{if(!wipe&&!portal.busy)menu()}
@@ -2824,7 +2835,7 @@ function turn(dt){
  if(p.t===1){pivot=null;contact=0}
 }
 window.onkeydown=e=>{
- if(tour.active||$('lesson').open)return
+ if(tour.active||$('lesson').open||$('milestones').open)return
  if(portal.busy)return
  if($('puzzle').open){
  if(e.code==='KeyJ'&&!e.repeat)$('puzzle').close()
@@ -3763,7 +3774,7 @@ function frame(now){
  acc+=dt
  while(acc>=1/120&&!paused){step(1/120);acc-=1/120}
  if(mode)$('time').textContent=format(elapsed)
- rings.forEach((r,i)=>r.rotation.y=isles?yaw+.36*Math.sin(now*.003+i):rift?now*.002+i:Math.sin(now*.002+i)*.76)
+ rings.forEach((r,i)=>r.rotation.y=isles?yaw+.61*Math.sin(now*.0024+i):rift?now*.002+i:Math.sin(now*.002+i)*.76)
  }
  fieldFloor.y=height(pos.x,pos.z)
  let floor=fieldFloor

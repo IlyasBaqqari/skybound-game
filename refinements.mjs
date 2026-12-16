@@ -78,10 +78,11 @@ function harness(){
  storage(n){
  abilities.has=k=>['jump','dash','surf'].indexOf(k)<n
  abilities.points=n===3?12:0
+ abilities.sliceCount=()=>n===3?450:0
  abilities.stack=n===3?['jump','surf','dash']:n>1?['dash']:[]
  hud()
  const visible=document.querySelectorAll('#stack i:not([hidden])').length
- check(n?visible===n+1:$('ready').hidden,'slots '+n)
+ check(n?visible===[0,1,1,3][n]:$('ready').hidden,'slots '+n)
  if(n===3){
  const top=$('stack').firstElementChild
  check(!$('ready').textContent.trim()&&top.dataset.power==='dash'&&top.querySelector('svg'),'icon only')

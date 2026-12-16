@@ -21,7 +21,9 @@ Each world gets a short tour on the first visit. When control returns in Saffron
 
 Each world has a hidden jigsaw. Press J or tap the puzzle counter to see your pieces. A new player starts without stored powers. In timed levels, collect powers directly from the course. You have full use of each pickup regardless of your puzzle progress. The advanced trials show two or three slots according to the longest sequence in that course. You can still chain Flow and see your combo in timed levels. The meter and Flow Charges only appear in the open world.
 
-Solve puzzles in any order. The first completed picture unlocks **Flow and two power slots**. The second adds a third slot, and the last adds a fourth. Each world grants its own power.
+Solve puzzles in any order. Each picture grants its own power. The first completed puzzle also unlocks **Flow and one power slot**. The second adds its power only. The third adds another slot. Collecting 450 slices in Solara Isles independently adds one slot, for a maximum of three.
+
+Select the collectible counter in the open world to see your progress toward the next reward. The wardrobe shows locked outfits as grey silhouettes.
 
 | World | Pieces | Power |
 | --- | --- | --- |
@@ -102,7 +104,7 @@ Vila Sol rises from the waterfront towards the clock tower. Look for the purple 
 
 The 22 locations have 442 orange slices between them. The sea lanes hold the remaining 58. Collect a complete colour to unlock a matching wingsuit and glider. There are 23 sets including the yellow Sea lanes set. The pink outer portal ring fills at 350 slices, ready for a future destination.
 
-| Unlock | Solara Isles outfit |
+| Unlock | Solara Isles reward |
 | --- | --- |
 | First arrival in Solara Isles, after the tour | Island Skipper |
 | 50 slices | Guava |
@@ -112,6 +114,7 @@ The 22 locations have 442 orange slices between them. The sea lanes hold the rem
 | 250 slices | Lionfish |
 | 300 slices | Firebird |
 | 400 slices | Storm Macaw |
+| 450 slices | Extra power slot |
 | 500 slices | Sol Invictus |
 
 ## Navigation and High Peak
@@ -158,7 +161,7 @@ Skyway Bend and Cloudfall Canyon include multiple flights. Jump toward the targe
 
 ## Master Trial chains
 
-In both modes the filled leftmost icon shows the next power. The charge bar turns mint when the dash ghost reaches a marked landing. The charge bar sits above storage. In the open world, completing puzzles grows storage from two to four slots. The most recent pickup goes first. Keep the power from each coloured approach pad until you reach the last stripe. Aim through the matching hoops and use a full charge for each Jump or Dash. You can hold the next charge as you rise. A checkpoint retry resets the pickups for another attempt.
+In both modes the filled leftmost icon shows the next power. The charge bar turns mint when the dash ghost reaches a marked landing. The charge bar sits above storage. In the open world, puzzles and slice collecting unlock up to three slots. The most recent pickup goes first. Keep the power from each coloured approach pad until you reach the last stripe. Aim through the matching hoops and use a full charge for each Jump or Dash. You can hold the next charge as you rise. A checkpoint retry resets the pickups for another attempt.
 
 | Course | Slots | Challenges near the finish |
 | --- | --- | --- |

@@ -106,18 +106,18 @@ function harness(){
  },
  jump(){
  resume();spawn();findAll(8);spawn()
- ok(abilities.capacity===2,'jump slots')
+ ok(abilities.capacity===1,'jump slots')
  abilities.gain(12);abilities.gain(12);hud()
- ok(abilities.stack.join()==='jump,jump'&&$('aura').hidden&&$('pick').hidden,'auto bank and no veil')
+ ok(abilities.stack.join()==='jump'&&abilities.points===12&&$('aura').hidden&&$('pick').hidden,'auto bank and no veil')
  key('ShiftLeft');tick(149);ok(abilities.fraction<.9999,'jump timing')
  tick();ok(abilities.fraction>.999,'full jump')
  tap('Space');key('ShiftLeft',true)
- ok(!hover&&abilities.stack.length===2&&!boostJump,'cancel jump')
- tap('ShiftLeft');ok(boostJump&&abilities.stack.length===1,'tap jump')
+ ok(!hover&&abilities.stack.length===1&&!boostJump,'cancel jump')
+ tap('ShiftLeft');ok(boostJump&&abilities.stack.length===0,'tap jump')
  },
  rift(){
  selectedWorld=1;build(0)
- ok(abilities.capacity===2,'jump persisted')
+ ok(abilities.capacity===1,'jump persisted')
  const pads=abilities.items.filter(o=>o.kind==='dash')
  const misses=[]
  for(const o of pads){
@@ -132,7 +132,7 @@ function harness(){
  console.log('Automatic targets',JSON.stringify(misses))
  ok(!misses.length,'missed auto dash '+JSON.stringify(misses))
  spawn();findAll(8)
- ok(abilities.capacity===3,'third slot')
+ ok(abilities.capacity===1,'dash does not grant storage')
  abilities.gain(12);tap('Digit2');key('ShiftRight');tick(89)
  ok(abilities.fraction<.9999,'dash timing')
  tick();ok(abilities.fraction>.999,'full dash')
@@ -142,11 +142,11 @@ function harness(){
  },
  isles(){
  selectedWorld=2;build(0)
- ok(abilities.capacity===3,'dash persisted')
+ ok(abilities.capacity===1,'dash persisted')
  findAll(12)
- ok(abilities.capacity===4,'fourth slot')
+ ok(abilities.capacity===2,'second puzzle storage reward')
  for(const code of ['Digit1','Digit2','Digit1','Digit3']){abilities.gain(12);tap(code)}
- ok(abilities.stack.join()==='jump,dash,jump,surf','four stored powers')
+ ok(abilities.stack.join()==='jump,surf','two newest stored powers')
  spawn();ground=seaFloor;pos.set(315,5,454);apex=camY=5;yaw=1.57
  tap('ShiftLeft')
  for(let j=0;j<20;j++){tick(4);motionTrail(.034,true)}
@@ -230,7 +230,7 @@ function harness(){
  selectedWorld=0;build(0);frame(previous)
  },
  equipped(){
- return paint.shell.color.getHex()===0x262451&&suit.children[0].material.map&&completed()===28&&abilities.capacity===4
+ return paint.shell.color.getHex()===0x262451&&suit.children[0].material.map&&completed()===28&&abilities.capacity===2
  }
  }
 }

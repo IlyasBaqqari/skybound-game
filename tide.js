@@ -143,7 +143,7 @@ function sprite(t,color,size){
  const s=new T.Sprite(new T.SpriteMaterial({map:t,color,transparent:true,depthWrite:false}))
  s.scale.setScalar(size);return s
 }
-export function createTide(scene,pause){
+export function createTide(scene,pause,capacity){
  const group=new T.Group()
  scene.add(group)
  const stats=puzzles.map(p=>{
@@ -186,7 +186,11 @@ export function createTide(scene,pause){
  $('puzzleHint').textContent=finished?bank+' '+controls[id]:theme.sites.find((p,i)=>!(bits&(1<<i))).hint
  $('puzzleTip').hidden=finished
  $('puzzlePrize').hidden=!finished
- $('puzzlePrize').textContent=count===1?'Flow unlocked  ·  2 power slots':(celebrate?'Extra slot  ·  ':'')+(count+1)+' power slots'
+ if(finished){
+ const slots=capacity()
+ const bonus=celebrate?(count===1?'Flow unlocked  ·  ':count===3?'Extra slot  ·  ':''):''
+ $('puzzlePrize').textContent=bonus+slots+' power slot'+(slots===1?'':'s')
+ }
  if(last<0)return
  clearTimeout(timer)
  if(celebrate){

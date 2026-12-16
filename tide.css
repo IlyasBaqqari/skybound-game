@@ -1,4 +1,3 @@
-#surfChoice{color:#ffdf40}
 #activate{position:absolute;bottom:38px;right:121px;width:66px;height:66px;padding:0;border:2px solid var(--power);box-shadow:0 0 14px color-mix(in srgb,var(--power) 60%,transparent);background:color-mix(in srgb,var(--power) 45%,#112642);border-radius:50%;font-size:32px}
 #activate:active{background:var(--power)}
 #puzzleButton{position:absolute;left:var(--pad);top:var(--hud-row);color:#ffe063;height:39px;display:flex;gap:6px;padding:0 12px;font-size:14px}

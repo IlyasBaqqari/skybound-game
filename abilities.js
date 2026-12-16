@@ -1,5 +1,6 @@
 import * as T from 'three'
 
+export const sliceSlotCost=450
 export const types={
  jump:{name:'Super Jump',color:'#3dbaff',duration:1.25,base:2*10.3**2/48,max:35},
  surf:{name:'Super Run',color:'#ffda1f',base:20,max:20},
@@ -20,7 +21,8 @@ for(const [kind,info] of Object.entries(types)){
  const button=$(kind+'Choice')
  button.insertAdjacentHTML('afterbegin',powerIcon(kind))
  button.setAttribute('aria-label',info.name)
- button.style.setProperty('--choice',info.color)
+ button.style.setProperty('--tint',info.color)
+ button.title=info.name
 }
 function drawSlot(slot,power,next){
  const key=power||'empty'
@@ -36,6 +38,7 @@ export class Abilities{
  constructor(world){
  this.world=world
  this.has=()=>false
+ this.sliceCount=()=>0
  this.items=[]
  this.reset()
  }
@@ -64,7 +67,11 @@ export class Abilities{
  if(this.solved!==1)return null
  return this.has('jump')?'jump':this.has('dash')?'dash':'surf'
  }
- get capacity(){const n=this.solved;return n?n+1:0}
+ get capacity(){
+ // Storage milestones add together even if the slice reward comes first.
+ const solved=this.solved
+ return Number(solved>=1)+Number(solved>=3)+Number(this.sliceCount()>=sliceSlotCost)
+ }
  get armed(){return this.auto?.kind??this.stack.at(-1)??null}
  get duration(){return types[this.armed]?.duration||1}
  gain(n){

@@ -1,3 +1,5 @@
+import {showRewards,slotArt} from './rewards.js'
+import {sliceSlotCost} from './abilities.js'
 import {medals,completed,mastered,earnedGear,gearCourse,sets,retained} from './campaign.js'
 import * as T from 'three'
 import {makeRunner,outfits} from './outfits.js'
@@ -123,7 +125,7 @@ function studio(rows){
  model.rotation.y=pattern?Math.PI-.12:-.46
  show(look,pattern?'glider':'outfit',pattern)
  if(!pattern)pose(look)
- render(target.width,target.height,pattern?3.18:1.12,pattern?7.28:2.66)
+ render(target.width,target.height,pattern?3.18:look===18?1.27:1.12,pattern?7.28:look===18?2.87:2.66)
  target.getContext('2d').drawImage(canvas,0,0)
  if(!pattern){neutral();model.rotation.y=-.44}
  }
@@ -247,6 +249,7 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver,visit
  function tab(gear){
  gearMode=gear
  dialog.classList.toggle('gearMode',gear)
+ if(gear)dialog.classList.remove('lockedLook')
  $('lookTab').setAttribute('aria-pressed',!gear)
  $('gearTab').setAttribute('aria-pressed',gear)
  $('looks').hidden=gear
@@ -270,11 +273,14 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver,visit
  function select(i){
  selected=i
  const {cost,accent,name}=outfits[i]
- dialog.style.setProperty('--look',accent)
+ const locked=!available(i)
+ dialog.classList.toggle('lockedLook',locked)
+ dialog.style.setProperty('--look',locked?'#8996a3':accent)
  $('lookName').textContent=name
  rows.forEach((row,n)=>{
  row.setAttribute('aria-pressed',i===n)
  row.toggleAttribute('data-worn',n===equipped)
+ row.toggleAttribute('data-locked',!available(n))
  row.querySelector('.lock').innerHTML=n===equipped?check+'Equipped':!available(n)?lock:''
  })
  const left=cost-(saved[which]?.size||0)
@@ -336,6 +342,8 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver,visit
  add(equipped,medal)
  }
  function hideNotice(){
+ delete $('unlocked').dataset.slot
+ $('unlocked').querySelector('kbd').hidden=false
  deferredNotice=false
  clearTimeout(noticeTimer);$('unlocked').hidden=true
  }
@@ -369,6 +377,12 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver,visit
  }
  return {
  get counts(){return counts()},
+ get slices(){return saved[2].size},
+ rewards(index){
+ hideNotice()
+ preview??=studio(rows)
+ showRewards(index,saved[index].size,starts[index],starts[index+1],preview.portrait)
+ },
  restore(rings,index){
  // Stable world positions prevent a ring being earned twice after a rebuild.
  const collected=new Set(),order=groups[index].map(()=>0)
@@ -390,11 +404,20 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver,visit
  const opening=index<2&&currency.size===threshold
  const i=outfits.findIndex((o,n)=>worldOf(n)===index&&o.cost===currency.size)
  const set=unlocked(r.area)?r.area:null
- if(opening||i>0||set)hideNotice()
- if(i<1&&!set)return
+ const slot=index===2&&currency.size===sliceSlotCost
+ if(opening||i>0||set||slot)hideNotice()
+ if(i<1&&!set&&!slot)return
  preferGear=i<1
  const rewards=[]
  const currencyName=worlds[index].token+'s'
+ if(slot){
+ const card=document.createElement('span')
+ card.className='prizeCard slotPrize'
+ card.innerHTML=slotArt+'<span><small>Unlocked · Storage</small><b>Extra power slot</b><em>'+sliceSlotCost+' slices · Solara Isles</em></span>'
+ rewards.push(card)
+ $('unlocked').dataset.slot='true'
+ $('unlocked').querySelector('kbd').hidden=true
+ }
  if(i>0){
  latest=i
  $('lookTab').classList.add('newLook')
@@ -405,9 +428,9 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver,visit
  $('gearTab').classList.add('newLook')
  rewards.push(prizeCard(equipped,set,'All '+set.total+' '+currencyName+' · '+set.name))
  }
- $('outfits').classList.add('newLook')
+ if(i>0||set)$('outfits').classList.add('newLook')
  $('reward').replaceChildren(...rewards)
- $('unlocked').style.setProperty('--look',set?.color||outfits[i].accent)
+ $('unlocked').style.setProperty('--look',slot?'#69ffda':set?.color||outfits[i].accent)
  deferredNotice=opening
  if(!opening)announce()
  },

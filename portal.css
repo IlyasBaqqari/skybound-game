@@ -28,9 +28,12 @@
  #worldCards small{font-size:12px}
 }
 @media(max-height:480px){#worlds{padding:12px}#worldCards button{height:124px}#worldCards #islandCard{height:140px}#worlds h2{margin:0 0 8px;font-size:28px}}
-.isles #score i,.slices .tally i{background:repeating-conic-gradient(from 90deg at 50% 0,#ff9625 0 26deg,#fff29d 26deg 30deg);border:2px solid #fff5a3;box-shadow:0 2px #ff6e00;border-radius:3px 3px 24px 24px;transform:rotate(-24deg);width:27px;height:15px}
-.rift #score i{background:#f3a11e;border:3px solid #ffdf62;transform:none;width:22px;height:22px;display:grid;place-items:center}
-.rift #score i:after{content:'';background:#fff29d;width:8px;height:10px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.isles #score i,.slices .tally i,#milestones[data-region="2"] #rewardsCount i{display:block;background:transparent url(./slice.svg) center/contain no-repeat;width:35px;height:29px;box-shadow:none;border:0;transform:none;border-radius:0}
+@media(max-width:650px){
+ .isles #score i,.slices .tally i,#milestones[data-region="2"] #rewardsCount i{width:24px;height:21px}
+}
+.rift #score i,#milestones[data-region="1"] #rewardsCount i{background:#f3a11e;border:3px solid #ffdf62;transform:none;width:22px;height:22px;display:grid;place-items:center}
+.rift #score i:after,#milestones[data-region="1"] #rewardsCount i:after{content:'';background:#fff29d;width:8px;height:10px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 body.reveal>:not(canvas,#zap,#portalTitle),body.reveal #wind{visibility:hidden}
 body.reveal #game{pointer-events:none}
 #portalTitle{position:fixed;bottom:9%;width:100%;text-align:center;pointer-events:none;font:italic 800 clamp(34px,6vw,68px)/1 'Barlow Condensed';text-shadow:0 3px 8px #0d102f99,0 0 20px #12152d91;text-transform:uppercase;animation:awaken .32s ease-out}

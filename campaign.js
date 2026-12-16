@@ -156,7 +156,7 @@ export function levelList(enter,format){
 export function progress(counts,puzzles,storage){
  const el=$('progressView')
  const meter=(name,n,total,color)=>'<div class="measure" style="--ink:'+color+'"><div>'+name+'<span>'+n+' / '+total+'</span></div><div class="bar"><i style="width:'+(100*n/total)+'%"></i></div></div>'
- el.innerHTML='<h3>Open worlds <span>'+storage+' power slots</span></h3><div class="worldStats">'+worlds.map(({name,total,token},i)=>{
+ el.innerHTML='<h3>Open worlds <span>'+storage+' power slot'+(storage===1?'':'s')+'</span></h3><div class="worldStats">'+worlds.map(({name,total,token},i)=>{
  const p=puzzles[i],power=types[p.kind]
  return '<article><h4>'+name+'</h4>'+meter(token[0].toUpperCase()+token.slice(1)+'s',counts[i],total,'#ff9852')+meter(power.name,p.count,p.total,power.color)+'<em>'+(!accessible(i,counts)?'Portal locked':p.count===p.total?'Power unlocked':'Find the puzzle pieces')+'</em></article>'
  }).join('')+'</div><h3>Levels <span>'+medals.filter(earnedGear).length+' / '+order.length+' flight sets</span></h3><div class="seriesStats">'+sets.map((s,i)=>'<article>'+meter(s.title,s.ids.filter(id=>best(id)).length,s.ids.length,s.color)+'<em>'+(mastered(i)||retained(s.reward)?'✓ '+s.reward+' unlocked':'Master outfit · '+s.reward)+'</em></article>').join('')+'</div>'

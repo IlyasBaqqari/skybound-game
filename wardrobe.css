@@ -238,3 +238,12 @@
  #levelLoot .prizeCard b{font-size:20px}
  #levelLoot .prizeCard small{letter-spacing:0}
 }
+
+/* Preserve the rig and its pose while concealing the locked materials. */
+#looks [data-locked]{--tint:#8190a5!important;color:#99a6b8}
+#looks [data-locked] canvas{background:none}
+#looks [data-locked] canvas,#wardrobe.lockedLook #tryOn{filter:brightness(0) invert(66%)}
+#wardrobe.lockedLook #lookName{color:#bec6d0}
+#unlocked .slotPrize{--prize:#69ffda}
+#unlocked .slotPrize svg{width:54px;height:54px}
+#unlocked:has(.slotPrize){white-space:normal;height:auto}

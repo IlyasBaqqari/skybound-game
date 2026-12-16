@@ -10,6 +10,7 @@ const source=await response.text()
 await route.fulfill({response,body:source+'\nwindow.test='+run.toString()})
 })
 function run(){
+ abilities.sliceCount=()=>450
  const results=[]
  const tick=(n=1)=>{for(let i=0;i<n;i++)step(1/120)}
  const assert=(condition,name)=>{if(!condition)throw Error(name+' '+JSON.stringify({pos,vx,vy,vz,contact,ground,climb,wallTime}))}
@@ -226,6 +227,7 @@ try{
  await page.addInitScript(()=>{
  localStorage.setItem('skybound-highland-jigsaw-v1','255')
  localStorage.setItem('skybound-rift-jigsaw-v1','255')
+ localStorage.setItem('skybound-solara-jigsaw-v1','4095')
  })
  await page.goto('http://localhost:3000')
  console.log(await page.evaluate(()=>window.test()))
