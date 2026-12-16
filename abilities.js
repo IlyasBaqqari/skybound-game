@@ -1,9 +1,9 @@
 import * as T from 'three'
 
 export const types={
- jump:{name:'Super Jump',color:'#3dbaff',base:2*10.3**2/48,max:35},
- surf:{name:'Wave Run',color:'#ffda1f',base:20,max:20},
- dash:{name:'Super Dash',color:'#b875ff',base:8,max:30}
+ jump:{name:'Super Jump',color:'#3dbaff',duration:1.25,base:2*10.3**2/48,max:35},
+ surf:{name:'Super Run',color:'#ffda1f',base:20,max:20},
+ dash:{name:'Super Dash',color:'#b875ff',duration:.75,base:8,max:30}
 }
 const $=id=>document.getElementById(id)
 const meter=$('bank')
@@ -11,10 +11,12 @@ const cells=Array.from({length:12},()=>$('cells').appendChild(document.createEle
 export class Abilities{
  constructor(world){
  this.world=world
+ this.has=()=>false
  this.items=[]
  this.reset()
  }
  reset(){
+ this.auto=null;this.flash=0
  this.points=0
  this.stack=[]
  this.charge=null
@@ -26,24 +28,40 @@ export class Abilities{
  this.items.length=0
  }
  link(n){
- if(n>=3)this.points=Math.min(12,this.points+(n===3?3:1))
+ if(n>=3)this.gain(n===3?3:1)
  }
- get armed(){return this.stack.at(-1)??null}
+ get single(){return this.has('jump')&&!this.has('dash')&&!this.has('surf')}
+ get capacity(){return this.has('surf')?4:this.has('dash')?3:this.has('jump')?2:0}
+ get armed(){return this.auto?.kind??this.stack.at(-1)??null}
+ get duration(){return types[this.armed]?.duration||1}
+ gain(n){
+ if(!this.has('jump'))return
+ this.points=Math.min(12,this.points+n)
+ this.bankJump()
+ }
+ bankJump(){
+ if(this.single&&this.points===12&&this.stack.length<this.capacity&&this.charge===null){
+ this.store('jump');this.points=0
+ }
+ }
+ burst(kind){this.last=kind;this.flash=.47}
  store(kind){
- if(this.stack.length===3)this.stack.shift()
+ const slots=Math.max(1,this.capacity)
+ if(this.stack.length>=slots)this.stack.shift()
  this.stack.push(kind)
  }
  choose(kind){
- if(this.points!==12||this.charge!==null)return
+ if(this.points!==12||this.charge!==null||!this.has(kind)||this.single)return
  this.points=0
  this.store(kind)
  }
  get fraction(){
  // Give quick releases the exact minimum distance.
- return Math.max(0,((this.charge||0)-.15)/2.85)
+ return Math.max(0,((this.charge||0)-.1)/(this.duration-.1))
  }
  get distance(){
  if(!this.armed)return 0
+ if(this.auto)return this.auto.amount
  const {base,max}=types[this.armed]
  return T.MathUtils.lerp(base,max,this.fraction)
  }
@@ -66,21 +84,31 @@ export class Abilities{
  this.items.push({kind,x,y:y+1.55,z,root,shell,ink,pad:levelPad,cooldown:0})
  }
  tick(dt,pos,ground,allowed){
- if(this.charge!==null)this.charge=Math.min(3,this.charge+dt)
+ this.bankJump()
+ this.flash=Math.max(0,this.flash-dt)
+ if(this.charge!==null)this.charge=Math.min(this.duration,this.charge+dt)
  for(const item of this.items){
  item.cooldown=Math.max(0,item.cooldown-dt)
  // Entering a pad grants one power. Waiting on it cannot fill the stack.
+ if(item.receive&&ground){
+ item.receive=false
+ if(ground===item.pad){item.claimed=true;continue}
+ }
  if(item.pad&&ground!==item.pad){item.claimed=false;continue}
  if(!allowed||this.charge!==null||item.cooldown>0)continue
  if(item.pad){
  if(item.claimed)continue
  item.claimed=true
  }else if(Math.abs(pos.y+1.55-item.y)>1.7||Math.hypot(pos.x-item.x,pos.z-item.z)>1.55)continue
+ if(this.trial?.(item)){
+ item.cooldown=item.pad?2:26
+ }else{
  this.store(item.kind)
  item.cooldown=item.pad?2:90
  }
  }
- draw(yaw,chain=0,unlocked=false){
+ }
+ draw(yaw,chain=0,remaining=0,span=20){
  const time=performance.now()*.003
  for(const p of this.items){
  const inactive=p.cooldown>0
@@ -90,12 +118,20 @@ export class Abilities{
  p.shell.color.set(inactive?'#646e79':types[p.kind].color)
  p.ink.color.set(inactive?'#aeb7c2':'white')
  }
- const full=this.points===12,kind=this.armed
+ const full=this.points===12,running=remaining>0&&this.charge===null,kind=running?'surf':this.armed
+ $('points').hidden=!this.has('jump')
  meter.classList.toggle('full',full)
- $('pick').hidden=!full||this.charge!==null
- $('surfChoice').hidden=!unlocked
+ $('pick').hidden=!full||this.single||this.charge!==null
+ $('surfChoice').hidden=!this.has('surf')
+ $('dashChoice').hidden=!this.has('dash')
  $('ready').hidden=!kind
- $('aura').hidden=!kind
+ const active=this.charge!==null?kind:this.flash?this.last:running?'surf':null
+ $('aura').hidden=!active
+ $('ready').classList.toggle('stored',!!kind&&!running&&this.charge===null)
+ if(active){
+ $('aura').style.color=types[active].color
+ $('aura').style.opacity=running?.4:this.charge!==null?.48+this.fraction*.32:this.flash*1.72
+ }
  $('amount').textContent=this.points+'/12'
  const pending=chain<3?chain:0
  cells.forEach((c,i)=>{
@@ -105,22 +141,22 @@ export class Abilities{
  if(kind){
  const info=types[kind]
  meter.style.setProperty('--ability',info.color)
- $('aura').style.color=info.color
+
  // Show the next move at the leading edge, with older charges behind it.
  const icons=$('stack').children
  for(let i=0;i<icons.length;i++){
  const stored=this.stack.at(-1-i),slot=icons[i]
  slot.hidden=!stored
  if(!stored)continue
- slot.textContent=stored==='jump'?'↑':stored==='surf'?'≈':'»'
+ slot.textContent=stored==='jump'?'↑':stored==='surf'?'≋':'»'
  slot.style.color=types[stored].color
  slot.title=types[stored].name
  }
  const touch=matchMedia('(pointer:coarse),(max-width:650px)').matches
  const input=touch?'Power':'Shift'
  const pending=this.charge===null
- $('readyText').textContent=pending?(innerWidth<=540?info.name:info.name+' · '+input):this.distance.toFixed(1)+' m · Release'
- $('charge').style.transform='scaleX('+(pending?0:this.charge/3)+')'
+ $('readyText').textContent=running?'Super Run · '+remaining.toFixed(1)+'s':this.auto?'Auto Dash':pending?(innerWidth<=540?info.name:info.name+' · '+input):this.distance.toFixed(1)+' m · Release'
+ $('charge').style.transform='scaleX('+(running?remaining/span:pending?0:this.charge/this.duration)+')'
  }
  }
 }

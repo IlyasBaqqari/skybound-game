@@ -1,0 +1,47 @@
+#overlay{z-index:9}
+#overlay section{box-shadow:0 26px 70px #06142670;border:1px solid #ffffff1c}
+#overlay p{line-height:1.36}
+#overlay.selecting section,#overlay.tracking section{width:min(810px,96vw);padding:clamp(15px,3vmin,28px);scrollbar-width:thin;scrollbar-color:#385472 transparent}
+#overlay :is(.series,h3,article,em,i){font-family:Barlow,sans-serif}
+#choices .series,#progressView article{background:#172d49;border:1px solid #ffffff13;border-radius:15px;padding:10px;text-align:left}
+#overlay h3{display:flex;align-items:center;justify-content:space-between;margin:5px 5px 10px;font-size:17px;color:var(--ink,#fff)}
+#overlay h3 span,#progressView .measure span{color:#bdd1e5;font-size:13px;font-variant-numeric:tabular-nums}
+#choices .series button{background:#213a57;display:flex;text-align:left;height:48px;gap:10px;font-size:16px;box-shadow:none;margin:4px 0 0;padding:3px 10px;border:1px solid transparent;justify-content:start;border-radius:9px}
+#choices .series button:disabled{cursor:default;color:#acc0d6;background:#11263f}
+#choices .series button:enabled:hover,#choices .series button.next{border-color:var(--ink);background:#294967}
+#choices .series i{font-size:14px;color:var(--ink);font-weight:700}
+#choices .series small{margin-left:auto;font-size:12px}
+#choices .series .cleared small{color:#60f3cb}
+#overlay em{display:block;font-size:12px;color:#a7c2dd;font-weight:600;font-style:normal;margin-top:2px}
+#progressView{text-align:left}
+#progressView h3{margin:16px 0 9px}
+#progressView .worldStats,#progressView .seriesStats{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#progressView .seriesStats{grid-template-columns:repeat(2,minmax(0,1fr))}
+#progressView h4{margin:0 0 12px;color:#fff;font-size:16px}
+#progressView article{padding:15px}
+.measure>div:first-child{display:flex;justify-content:space-between;font-size:14px;color:var(--ink);font-weight:700}
+.bar{height:7px;margin:6px 0 11px;background:#0c1c31;border-radius:4px;overflow:hidden}
+.bar i{display:block;background:var(--ink);height:100%}
+.nextCourse{text-align:center;color:#7fffe2;font-size:14px;margin:18px 0 0}
+#progress{color:#93ffe4}
+#overlay.tracking :is(p,#choices){display:none}
+#choices .series,#choices .series *,#progressView,#progressView *{touch-action:pan-y}
+#wardrobe.campaign .tally i{display:none}
+#wardrobe.campaign #looks{grid-template-rows:repeat(4,1fr)}
+@media(max-width:759px){
+ #choices{display:grid;grid-template-columns:1fr;gap:8px}
+ #progressView .worldStats{grid-template-columns:1fr}
+ #progressView .worldStats article{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
+ #progressView :is(h4,em){grid-column:1/-1}
+ #progressView article{padding:10px}
+ .measure>div:first-child{font-size:12px}
+ #overlay h3{font-size:15px}
+ #progressView .measure span{font-size:11px}
+}
+@media(max-height:720px){#overlay h1{font-size:30px;margin:2px}#overlay p{margin:5px 0 10px;font-size:14px}#choices .series button{height:42px}}
+@keyframes armedPulse{0%,100%{box-shadow:0 0 6px color-mix(in srgb,var(--ability) 34%,transparent)}50%{box-shadow:0 0 19px color-mix(in srgb,var(--ability) 86%,transparent),inset 0 0 9px color-mix(in srgb,var(--ability) 30%,transparent)}}
+#ready.stored{outline:1px solid var(--ability);animation:armedPulse 1.75s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){#ready.stored{animation:none}}
+
+/* Keep course instructions below the race timer. */
+@media(min-width:821px){body:not(.free) #practice{top:calc(var(--pad) + 58px);max-width:42vw;text-align:center}}

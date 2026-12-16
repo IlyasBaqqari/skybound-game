@@ -11,6 +11,10 @@ try{
  const response=await route.fetch()
  await route.fulfill({response,body:await response.text()+'\nwindow.qa=('+harness.toString()+')()'})
  })
+ await page.addInitScript(()=>{
+ localStorage.setItem('skybound-highland-jigsaw-v1','255')
+ localStorage.setItem('skybound-rift-jigsaw-v1','255')
+ })
  await page.goto('http://localhost:3000')
  const run=(key,...args)=>page.evaluate(([k,a])=>window.qa[k](...a),[key,args])
  const shot=async(name,...args)=>{
@@ -56,7 +60,7 @@ try{
  await page.tap('#map');assert(await page.locator('#map.large').count());await page.tap('#map')
  }
  assert.deepEqual(errors,[])
- console.log('12 pieces, reload, Wave Run, lava, arches, Sun Temple, touch power controls passed')
+ console.log('12 pieces, reload, Super Run, lava, arches, Sun Temple, touch power controls passed')
 }finally{await browser.close()}
 
 function harness(){
@@ -147,6 +151,8 @@ function harness(){
  return [surfTime,Math.hypot(vx,vz)]
  },
  expire(){
+ // Measure the flat-water duration clear of the coast and recharge buoys.
+ pos.set(168,5,290);yaw=surfYaw=0;ground=seaFloor
  const remaining=Math.round(surfTime*120)
  for(let i=0;i<remaining-1;i++){yaw+=2*1/120;tick(1)}
  assert(surfTime>0,'still running')

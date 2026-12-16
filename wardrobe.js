@@ -1,3 +1,4 @@
+import {medals,completed,mastered,best,sets} from './campaign.js'
 import * as T from 'three'
 import {makeRunner,outfits} from './outfits.js'
 import {flightGear,fabric} from './flight-gear.js'
@@ -67,7 +68,7 @@ function studio(rows){
  return (index,next='outfit',pattern=null)=>{
  if(view!==next)model.rotation.y=next==='outfit'?-.44:next==='glider'?Math.PI-.17:0
  view=next
- wear(index);gear.apply(pattern)
+ wear(index);gear.apply(pattern,index)
  gear.suit.visible=view==='wingsuit'
  gear.canopy.visible=view==='glider'
  for(const {arm,k} of limbs){
@@ -79,16 +80,16 @@ function studio(rows){
 export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  const dialog=$('wardrobe'),action=$('equip')
  let preferGear=false,selected=0,equipped=0,preview,noticeTimer,latest=null
- const groups=[areas,coinAreas,sliceAreas],starts=[0,5,10]
+ const groups=[areas,coinAreas,sliceAreas],starts=[0,5,10,19]
  const saved=groups.map(()=>new Set())
  const counts=()=>saved.map(set=>set.size)
- const worldOf=i=>i>=10?2:i>=5?1:0
+ const worldOf=i=>i>=19?3:i>=10?2:i>=5?1:0
  const currencyOf=area=>area.slice?2:area.coin?1:0
- const allPatterns=[null,...groups.flat()]
+ const allPatterns=[null,...groups.flat(),...medals]
  let patterns,gearRows,offset=0,which=0
- const available=i=>accessible(worldOf(i),counts())&&saved[worldOf(i)].size>=outfits[i].cost
+ const available=i=>i>=19?mastered(i-19):accessible(worldOf(i),counts())&&saved[worldOf(i)].size>=outfits[i].cost
  let activeGear=null,selectedGear=null,latestGear=null,gearMode=false,view='wingsuit'
- const unlocked=area=>!area||area.total>0&&area.found===area.total
+ const unlocked=area=>!area||(area.id?!!best(area.id):area.total>0&&area.found===area.total)
  function apply(){equip(equipped,activeGear)}
  try{
  const data=JSON.parse(localStorage.getItem(key))
@@ -97,6 +98,8 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  for(const [i,ids] of [[1,data?.coins],[2,data?.slices]]){
  if(!Array.isArray(ids))continue
  const known=new Set(ids)
+ // Twelve former sea-lane slices now follow the open-water slalom.
+ if(i===2)for(let j=0;j<12;j++)if(known.has('21:'+(58+j)))known.add('22:'+j)
  for(const area of groups[i])for(let n=0;n<area.total;n++){
  const id=area.index+':'+n
  if(known.has(id)){saved[i].add(id);area.found++}
@@ -111,7 +114,7 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  const rows=outfits.map(({name,cost,accent},i)=>{
  const row=document.createElement('button')
  row.style.setProperty('--tint',accent)
- row.innerHTML='<canvas width="144" height="144"></canvas><span>'+name+'<em>'+(cost?cost+' '+worlds[worldOf(i)].token+'s':'Starter')+'</em></span><span class="lock"></span>'
+ row.innerHTML='<canvas width="144" height="144"></canvas><span>'+name+'<em>'+(i>=19?sets[i-19].title+' master':cost?cost+' '+worlds[worldOf(i)].token+'s':'Starter')+'</em></span><span class="lock"></span>'
  row.onclick=()=>select(i)
 
  return row
@@ -126,19 +129,21 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  })
  const collection=$('collection')
  function showCollection(index){
- which=accessible(index,counts())?index:0
+ which=index===3||accessible(index,counts())?index:0
  offset=starts[which]
- collection.hidden=saved[0].size<threshold
+ collection.hidden=false
+ collection.options[1].disabled=collection.options[1].hidden=saved[0].size<threshold
+ dialog.classList.toggle('campaign',which===3)
  collection.options[2].disabled=collection.options[2].hidden=!accessible(2,counts())
  collection.value=String(which)
  dialog.classList.toggle('coins',which===1)
  dialog.classList.toggle('slices',which===2)
- const w=worlds[which]
- $('worldCount').textContent=saved[which].size
+ const w=worlds[which]||{total:medals.length,token:'level'}
+ $('worldCount').textContent=which===3?completed():saved[which].size
  $('worldTotal').textContent=w.total
  $('currency').textContent=w.token+'s'
- dialog.querySelector('.kitHelp').textContent='Complete a '+w.token+' set to unlock both pieces.'
- patterns=[null,...groups[which]]
+ dialog.querySelector('.kitHelp').textContent=which===3?'Finish a level to unlock its flight set.':'Complete a '+w.token+' set to unlock both pieces.'
+ patterns=[null,...(groups[which]??medals)]
  gearRows=patterns.map(a=>allGearRows[allPatterns.indexOf(a)])
  $('patterns').replaceChildren(...gearRows)
  $('looks').replaceChildren(...rows.slice(offset,starts[which+1]))
@@ -158,7 +163,7 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  row.style.setProperty('--tint',a?.color||look.accent)
  row.setAttribute('aria-pressed',a===area)
  row.toggleAttribute('data-worn',worn)
- row.querySelector('em').textContent=a?a.found+' / '+a.total+' '+worlds[which].token+'s':look.name
+ row.querySelector('em').textContent=a?.id?a.title:a?a.found+' / '+a.total+' '+worlds[which].token+'s':look.name
  row.querySelector('.lock').innerHTML=worn?check+'Equipped':unlocked(a)?'':lock
  if(!a){
  const ctx=row.querySelector('canvas').getContext('2d')
@@ -172,7 +177,7 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  const worn=area===activeGear
  action.disabled=worn||!unlocked(area)
  action.classList.toggle('worn',worn)
- action.innerHTML=worn?check+'Equipped':unlocked(area)?'Equip set':lock+(area.total-area.found)+' more '+area.name+' '+worlds[which].token+(area.total-area.found===1?'':'s')
+ action.innerHTML=worn?check+'Equipped':unlocked(area)?'Equip set':area.id?lock+'Finish '+area.title:lock+(area.total-area.found)+' more '+area.name+' '+worlds[which].token+(area.total-area.found===1?'':'s')
  preview(equipped,view,area)
  }
  function centerSelection(){
@@ -216,10 +221,10 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  row.toggleAttribute('data-worn',n===equipped)
  row.querySelector('.lock').innerHTML=n===equipped?check+'Equipped':!available(n)?lock:''
  })
- const left=cost-saved[which].size
+ const left=cost-(saved[which]?.size||0)
  action.disabled=!available(i)||i===equipped
  action.classList.toggle('worn',i===equipped)
- action.innerHTML=left>0?lock+left+(which?' more '+worlds[which].token:' more world ring')+(left===1?'':'s'):i===equipped?check+'Equipped':'Equip outfit'
+ action.innerHTML=i>=19&&!available(i)?lock+'Clear '+sets[i-19].title:left>0?lock+left+(which?' more '+worlds[which].token:' more world ring')+(left===1?'':'s'):i===equipped?check+'Equipped':'Equip outfit'
  preview(i)
  if(which===2&&dialog.open)rows[i].scrollIntoView({block:"nearest"})
  }

@@ -15,7 +15,7 @@ function run(){
  // contact or power release should be necessary. Test entering from either side.
  for(const l of [1,4,9,10,11,12,13]){
  build(l)
- for(let order=4;order<=32;order+=4){
+ for(let order=4;order<=gateCount()*4;order+=4){
  const p=gateAt()
  assert(p.order===order,'target '+l+' '+order)
  if(p.hoop){
@@ -41,7 +41,7 @@ function run(){
  flight=''
  if(p.kind==='check')assert(checkpoint===p,'checkpoint '+l+' '+order)
  }
- assert(passed===3&&won,'finish '+l)
+ assert(passed===checkpoints()&&won,'finish '+l)
  results.push(l)
  }
  build(9)

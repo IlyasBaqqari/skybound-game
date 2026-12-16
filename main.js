@@ -1,3 +1,6 @@
+import {waterPark,hasLagoon} from './wave-park.js'
+import {names,levelKey,canEnter,finish,best,clearTimes,nextLevel,courseInfo,levelList,progress,completed} from './campaign.js'
+import './progression.css'
 import {createTide} from './tide.js'
 import {streets,isleSites,islandFloor,islandColor,buildIsles,paintIsles,islandPaths,islandEffects,plantIsles,islandFlights,shadeBrasa,sliceGeometry,atLava,lavaY} from './isles.js'
 import {makePortal,portals,threshold,worlds} from './portal.js'
@@ -5,7 +8,7 @@ import {riftSites,riftFlights,basin,sandColor,paths,paintPaths,buildRift,coinSha
 import {flightGear} from './flight-gear.js'
 import {makeRunner,showDesign} from './outfits.js'
 import {wardrobe} from './wardrobe.js'
-import {chargeEffect,dashGhost} from './charge.js'
+import {chargeEffect,dashGhost,afterimages} from './charge.js'
 import {Abilities,types} from './abilities.js'
 import {courses,approachTerrain} from './speedways.js'
 import {outside,drawWipe} from './boundaries.js'
@@ -143,6 +146,7 @@ const runner=group(scene)
 const {body,limbs,wear,paint}=makeRunner()
 runner.add(body)
 const guide=dashGhost(body,limbs)
+const motionTrail=afterimages(scene,body)
 scene.add(guide)
 const shadow=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0x132946,transparent:true,opacity:.32}))
 shadow.rotation.x=-Math.PI/2;scene.add(shadow)
@@ -197,7 +201,8 @@ function localArea(){
  if(isles){
  for(const r of rings)if(r.position.distanceToSquared(pos)<34)return r.area
  if(atLava(pos.x,pos.z))return sliceAreas[4]
- return sliceAreas.find(a=>Math.hypot(pos.x-a.x,pos.z-a.z)<a.radius)||sliceAreas.at(-1)
+ if(pos.z>430&&pos.x<340&&pos.x>-114)return sliceAreas[22]
+ return sliceAreas.find(a=>Math.hypot(pos.x-a.x,pos.z-a.z)<a.radius)||sliceAreas[21]
  }
  if(rift){
  for(const r of rings)if(Math.hypot(pos.x-r.position.x,pos.z-r.position.z)<4)return r.area
@@ -282,6 +287,7 @@ const localX=gridAxis(-164,76),localZ=gridAxis(-320,-92)
 let xGrid=localX,zGrid=localZ,stride=xGrid.length
 const heights=new Float32Array(stride*zGrid.length)
 const flooded=new Uint8Array(heights.length)
+const park=waterPark()
 const fieldFloor={kind:'field',y:0}
 const route=[]
 let terrain
@@ -365,9 +371,9 @@ const waterLayers=[1.45,3.65].map((level,i)=>{
 waterMesh.renderOrder=-1
 scene.add(waterMesh,...waterLayers)
 function fillWater(geo){
- waterMaterial.uniforms.ocean.value=isles
- for(const layer of [waterMesh,...waterLayers])layer.visible=!mode
- if(mode)return
+ waterMaterial.uniforms.ocean.value=isles||hasLagoon(mode)
+ for(const layer of [waterMesh,...waterLayers])layer.visible=!mode||hasLagoon(mode)
+ if(mode&&!hasLagoon(mode))return
  // Flood only connected triangles from known water sources, never isolated
  // low meadows. Edges use the exact intersections with the terrain mesh.
  flooded.fill(0)
@@ -377,7 +383,7 @@ function fillWater(geo){
  flooded[k]=1;stack.push(k)
  }
  }
- if(rift||isles){for(let k=0;k<stride*zGrid.length;k++)flood(k)}
+ if(rift||isles||hasLagoon(mode)){for(let k=0;k<stride*zGrid.length;k++)flood(k)}
  else for(const [x,z] of [[-220,12]])flood(Math.round(axisIndex(x,-164,76))+stride*Math.round(axisIndex(z,-320,-92)))
  while(stack.length){
  const k=stack.pop()
@@ -419,7 +425,7 @@ function fillWater(geo){
 }
 let swimming=false,cutAway=false
 function wet(x,z){
- if(mode||height(x,z)>=waterline)return false
+ if(mode&&!hasLagoon(mode)||height(x,z)>=waterline)return false
  const u=axisIndex(x,-164,76),v=axisIndex(z,-320,-92)
  const i=Math.floor(u),j=Math.floor(v),k=i+j*stride
  return !!(flooded[k+1]||flooded[k+stride]||flooded[u-i+v-j<=1?k:k+1+stride])
@@ -427,7 +433,7 @@ function wet(x,z){
 // Use depth at the feet, including the interpolated shoreline.
 function deepWater(x,z){return wet(x,z)&&waterline-height(x,z)>=.93}
 function splash(drop){
- hover=powerHold=null;dash=null;boostJump=autoChute=false;abilities.charge=null
+ hover=powerHold=null;dash=null;boostJump=autoChute=false;abilities.charge=null;abilities.auto=null
  clearFlight();swimming=true;cutAway=false;ground=climb=pivot=null
  buffer=grace=edgeTime=wallTime=runTime=0
  pace=chain=0;hideFlow();vy=-Math.min(17,Math.sqrt(Math.max(0,drop))*1.9)
@@ -494,7 +500,11 @@ function landscape(){
  if(!mode)y=valleyFloor(x,z,Math.max(6.6,y))
  if(!mode&&Math.hypot(x-peakX,z-peakZ)<166)y=alpineHeight(x,z,y)
  if(!mode&&Math.hypot(x,z)>33)y=approachTerrain(x,z,y)
- y=mode>3?ridgeFloor(x,z):mode?0:y
+ y=hasLagoon(mode)?-7+2*Math.cos(x*.043)*Math.sin(z*.072):mode>3?ridgeFloor(x,z):mode?0:y
+ if(hasLagoon(mode))for(const [u,v,r,h] of [[-78,82,37,40],[-255,-88,58,61],[184,123,52,35],[129,-226,48,39],[-245,221,39,28]]){
+ const q=Math.hypot(x-u,z-v)/r
+ if(q<1)y=Math.max(y,h*(1-q)+Math.sin(x*.42)*2-4)
+ }
  heights[i]=y;coords.setY(i,y)
  const c=new T.Color(0x92c957).lerp(new T.Color(0x479b68),Math.min(1,y/48))
  if(y>46)c.lerp(new T.Color(0x72845b),T.MathUtils.smoothstep(y,46,70))
@@ -919,7 +929,8 @@ const runs=[]
 // Keep the exact record keys even when a level unloads the playground.
 const practiceRecords=new Set()
 const practiceKey=(name,dir)=>(isles?'skybound-isles-run-':rift?'skybound-rift-run-':'valley-')+name+(dir<0?'-reverse':'')
-const levelKey=level=>'skybound-trails-'+level
+const gateCount=()=>mode===11?8:route.length/4
+const checkpoints=()=>gateCount()/2-1
 let attempt=null,practiceGate=null
 function practice(name,skill,points){
  for(const dir of [1,-1])practiceRecords.add(practiceKey(name,dir))
@@ -943,11 +954,16 @@ function practice(name,skill,points){
 }
 // Trigger both ends on entry, without restarting the timer every tick.
 function checkPracticeGates(){
+ if(isles&&surfTime>0){
+ const point=attempt?.run.points[attempt.next]
+ if(point?.wave&&nearDeck(point)){practiceLanding(point);return}
+ }
+
  if(practiceGate&&withinDeck(practiceGate))return
  practiceGate=null
  for(const run of runs){
  for(const p of [run.points[0],run.points.at(-1)]){
- if(nearDeck(p)){practiceLanding(p);return}
+ if((!p.wave||surfTime>0)&&nearDeck(p)){practiceLanding(p);return}
  }
  }
 }
@@ -980,13 +996,22 @@ function practiceLanding(p){
 function practiceHUD(){
  const touch=matchMedia('(pointer:coarse),(max-width:650px)').matches
  const el=$('practice')
+ if(ground?.waterStart&&hasLagoon(mode)){
+ el.hidden=false;el.textContent=touch?'Face the flags · Tap ≋ to run up the ramp':'Face the flags · Shift to run up the ramp'
+ return
+ }
+ if((mode===14||mode===15)&&!flight&&ground){
+ el.hidden=false
+ el.textContent=mode===14?'Sprint beside the mint wall · Jump along it, then jump off':(touch?'Jump off the stripe · Wingsuit, then Glider':'Jump off the stripe · E for suit, Q for glider')
+ return
+ }
  if(worldIndex&&(descent.label||ground?.sailRun)){
  el.hidden=false;el.textContent=descent.label||ground.sailRun+' · Run off the end, then '+(touch?'tap Wingsuit':'press E')
  return
  }
  if(isles&&ground?.climbRoute){
  el.hidden=false
- el.textContent=ground.launch?'Hold '+(touch?'Power':'Shift')+' to full charge':isleSites[ground.climbRoute][0]+' · '+(ground.segment+1)+' / '+isleSites[ground.climbRoute][4]
+ el.textContent=ground.wallLine?'Sprint beside the mint stripe · Jump along the wall':ground.launch?(ground.dashTo?'Dash across the gap':'Super Jump · Full charge')+' · '+(touch?'Power':'Shift'):isleSites[ground.climbRoute][0]+' · '+(ground.segment+1)+' / '+isleSites[ground.climbRoute][4]
  return
  }
  if(rift&&ground?.gallery!==undefined&&(ground.launch||ground.gallery===14)){
@@ -1455,7 +1480,7 @@ function gateLanding(from){
  // The proximity trigger may have already fired just above this deck.
  for(const order of [nextGate,nextGate-4]){
  const p=gateAt(order)
- if(!p||p.hoop||from<p.y||pos.y>p.y||inside(p)||!withinDeck(p))continue
+ if(!p||p.wave||p.hoop||from<p.y||pos.y>p.y||inside(p)||!withinDeck(p))continue
  pos.x=T.MathUtils.clamp(pos.x,p.x-p.w/2+.38,p.x+p.w/2-.38)
  pos.z=T.MathUtils.clamp(pos.z,p.z-p.d/2+.38,p.z+p.d/2-.38)
  return p
@@ -1467,12 +1492,12 @@ function reachGate(p){
  nextGate+=4
  if(p.kind==='check'){
  checkpoint=p;passed++;update()
- toast((p.hoop?'Air checkpoint ':'Checkpoint ')+passed+' / 3')
+ toast((p.hoop?'Air checkpoint ':'Checkpoint ')+passed+' / '+checkpoints())
  }else if(p.kind==='finish'){
  won=true
- try{if(!best(mode)||best(mode)>elapsed)localStorage.setItem(levelKey(mode),elapsed)}catch{}
+ finish(mode,elapsed)
  menu()
- }else toast('Gate '+p.order/4+' / 8')
+ }else toast('Gate '+p.order/4+' / '+gateCount())
 }
 function checkProgress(){
  const p=gateAt()
@@ -1485,16 +1510,16 @@ function checkProgress(){
  p.slalom.cleared=true
  toast('Hoop cleared')
  }
- if(ground===p||nearDeck(p))reachGate(p)
+ if((!p.wave||surfTime>0)&&(ground===p||nearDeck(p)))reachGate(p)
 }
 function skyRace(level){
  const mirror=level===5?-1:1
  const sequence=[[0,0],[0,-12],[0,-24],[0,-36]]
- const targets=level===4?[[42,-238],[219,-60],[34,130],[-196,14]]:[[-50,-221],[148,-96],[41,113],[-182,12]]
- for(let j=0;j<4;j++){
+ const targets=level===4?[[42,-238],[219,-60],[34,130],[-196,14]]:[[-50,-221],[148,-96],[41,113],[-182,12],[-222,-188]]
+ for(let j=0;j<targets.length;j++){
  const [x,z]=targets[j]
- const a=[1.32,2.9,-1.75,-.3][j]
- for(let n=0;n<8&&sequence.length<=32;n++){
+ const a=[1.32,2.9,-1.75,-.3,-1.55][j]
+ for(let n=0;n<8&&sequence.length<=targets.length*8;n++){
  if(n===0){sequence.push([x,z]);continue}
  const turn=a+Math.sin(n*.83)*.49
  const [px,pz]=sequence.at(-1)
@@ -1502,12 +1527,13 @@ function skyRace(level){
  sequence.push([px+Math.sin(turn)*r,pz-Math.cos(turn)*r])
  }
  }
- const launchHeight=level===4?368:340
+ const launchHeight=level===4?368:419
  const descent=level===4?86:79
  start.y=launchHeight;start.heading=0
  platform(0,launchHeight,0,11,11,'alpine',false)
  townCenter={x:0,z:0}
- for(let i=1;i<=32;i++){
+ const end=courseInfo(level).outfit?40:32
+ for(let i=1;i<=end;i++){
  const [raw,z]=sequence[i],x=raw*mirror,stage=Math.floor((i+4)/8)
  const landing=i%8===4,launch=i%8===3,hub=i%8===0
  const y=launchHeight-descent*stage+(landing?0:Math.sin(i*Math.PI/4)*1.15)
@@ -1518,15 +1544,15 @@ function skyRace(level){
  for(const k of [-1,1])box(blocks,orange,x+k*4.8,y+.035,z,.4,.07,10)
  }
  if(launch&&i===11)lightning(x,y,z)
- if(hub)p.kind=i===32?'finish':'check'
- if(hub||landing)gate(p,landing?0xffb73d:i===32?orange:mint)
+ if(hub)p.kind=i===end?'finish':'check'
+ if(hub||landing)gate(p,landing?0xffb73d:i===end?orange:mint)
  if(landing){
  for(let ring=0;ring<3;ring++){
  const meshRing=mesh(blocks,new T.RingGeometry(3+ring*2,3.65+ring*2,48),ring%2?white:orange,x,y+.07,z)
  meshRing.rotation.x=-Math.PI/2
  }
  }
- if(i<32){
+ if(i<end){
  const [u,v]=sequence[i+1]
  p.heading=Math.atan2(x-u*mirror,z-v)
  const arrow=group(blocks,x,y+.10,z);arrow.rotation.y=p.heading
@@ -1535,19 +1561,20 @@ function skyRace(level){
  }
 }
 function superCourse(level){
- const turns=level===6?[0,1,2,1]:level===7?[0,-1,0,1]:[0,1,0,-1]
+ const turns=level===6?[0,1,2,1]:level===7?[0,-1,0,1]:[0,1,0,-1,-1]
  const skin=level===6?'alpine':level===7?'rock':'ruin'
  townCenter={x:0,z:0}
  start.y=22;start.heading=0
  platform(0,start.y,0,10,10,skin,false)
  let prev=start
- for(let i=1;i<=32;i++){
+ const end=courseInfo(level).outfit?40:32
+ for(let i=1;i<=end;i++){
  const leg=Math.floor((i-1)/8),step=(i-1)%8+1
  const move=level===6||level===8&&leg%2===0?'jump':'dash'
  const main=turns[leg],next=turns[leg+1]??main
  const angle=T.MathUtils.lerp(main,next,Math.max(0,step-5)/3)*Math.PI/2
  const launch=step===3,landing=step===4,hub=step===8
- const lift=move==='jump'?[3.5,12,22,32][leg]:[.2,.6,1.25,1.85][leg]
+ const lift=move==='jump'?[3.5,12,22,32,33][leg]:[.2,.6,1.25,1.85][leg]
  const gap=move==='dash'?[6,13,20,24][leg]:2
  const size=landing?13:launch?10:hub?11:8
  const distance=landing?(prev.w+size)/2+gap:13
@@ -1575,8 +1602,8 @@ function superCourse(level){
  }
  }
  if(hub){
- p.kind=i===32?'finish':'check'
- gate(p,i===32?orange:mint,Math.abs(next)===1)
+ p.kind=i===end?'finish':'check'
+ gate(p,i===end?orange:mint,Math.abs(next)===1)
  }
  prev=p
  }
@@ -1591,18 +1618,19 @@ function airRelay(level){
  start.heading=0
  platform(0,start.y,0,11,11,skin,false)
  let prev=start
- for(let i=1;i<=32;i++){
+ const end=courseInfo(level).outfit?40:32
+ for(let i=1;i<=end;i++){
  const leg=Math.floor((i-1)/8),n=(i-1)%8+1
- const kind=level===9?'dash':level===10?'jump':(leg+level)%2?'jump':'dash'
+ const kind=leg===4?'dash':level===9?'dash':level===10?'jump':(leg+level)%2?'jump':'dash'
  const boost=kind==='jump',launch=n===3,landing=n===4,hub=n===8
- const flightLeg=hard&&leg%2===0,flightEnd=flightLeg&&hub
- const wallGap=hard&&!flightLeg&&n===6
+ const flightLeg=hard&&leg%2===0&&leg<4,flightEnd=flightLeg&&hub
+ const wallGap=hard&&!flightLeg&&leg<4&&n===6
  const main=turns[leg],next=turns[leg+1]??main
  const bend=hard&&!flightLeg?Math.max(0,n-6)/2:Math.max(0,n-5)/3
  const angle=T.MathUtils.lerp(main,next,bend)*Math.PI/2
  const forwardX=Math.sin(angle),forwardZ=-Math.cos(angle)
- const rise=boost?(hard?[24,30,34,36]:[6,15,26,36])[leg]:(hard?[1.1,1.4,1.75,2]:[.3,.7,1.4,2])[leg]
- const gap=boost?2:(hard?[16,19,22,24]:[6,13,20,24])[leg]
+ const rise=boost?(hard?[24,30,34,36]:[6,15,26,36])[leg]:(hard?[1.1,1.4,1.75,2,2.75]:[.3,.7,1.4,2])[leg]
+ const gap=boost?2:(hard?[16,19,22,24,24]:[6,13,20,24])[leg]
  const size=flightEnd?18:landing?(hard?10:13):launch?10:hub||flightLeg&&n===7?11:hard?7.5:9
  const span=flightEnd?144:wallGap?24:landing?(prev.w+size)/2+gap:13
  const x=prev.x+forwardX*span,z=prev.z+forwardZ*span
@@ -1665,8 +1693,8 @@ function airRelay(level){
  }
  }
  if(hub){
- p.kind=i===32?'finish':'check'
- gate(p,i===32?orange:mint,Math.abs(next)%2===1)
+ p.kind=i===end?'finish':'check'
+ gate(p,i===end?orange:mint,Math.abs(next)%2===1)
  }
  prev=p
  }
@@ -1728,7 +1756,44 @@ function nearHoop(p){
  if(p.bonus&&Math.hypot(side/13,vertical/18)<=1)takeRing(p.bonus)
  return true
 }
+// Short rehearsals put the first wall and first flight between broad terraces.
+function lesson(air){
+ townCenter={x:0,z:0}
+ const y=air?118:21
+ start.y=y;start.heading=air?0:-Math.PI/2
+ platform(0,y,0,13,13,'rock',false)
+ let prev=start
+ for(let i=1;i<=16;i++){
+ const leg=i>8?1:0,n=(i-1)%8+1,transfer=n===4
+ const distance=transfer?(air?113:leg?24:20):n===5&&air?21:13
+ const angle=air?(n===8?Math.PI/4:leg?Math.PI/2:0):Math.PI*.5
+ const x=prev.x+Math.sin(angle)*distance,z=prev.z-Math.cos(angle)*distance
+ const w=air&&transfer?leg?24:30:transfer||n===3?11:9
+ const p=platform(x,prev.y-(air&&transfer?47:0),z,w,w,air?'alpine':'rock',!transfer&&n!==8)
+ prev.heading=-angle
+ const arrow=group(blocks,prev.x,prev.y+.12,prev.z)
+ arrow.rotation.y=-angle
+ for(const k of [-1,1])box(arrow,transfer?(air?orange:mint):navy,k*.6,0,-prev.w*.31,1.4,.06,.36).rotation.y=-k*.54
+ if(transfer&&air){
+ p.aerial=prev.takeoff=true
+ for(let r=3;r<=9;r+=3)mesh(blocks,new T.RingGeometry(r,r+.54,40),r===6?white:orange,x,p.y+.08,z).rotation.x=-Math.PI/2
+ }else if(transfer){
+ const side=leg?1:-1,wallZ=z+side*3.65
+ prev.railSide=side
+ const wall=platform(x-distance*.5,y+8,wallZ,distance-8,2,'masonry',false)
+ for(let k=-2;k<=2;k++){
+ box(blocks,mint,wall.x+k*2,y+1.7,wallZ-side*1.04,1.81,.29,.11)
+ collectible(wall.x+k*2,y+.64,wallZ-side*1.35)
+ }
+ }
+ if(n===8)p.kind=i===16?'finish':'check'
+ if(i%4===0)gate(p,i===8?mint:orange,!air||leg)
+ p.order=i;route.push(p);prev=p
+ }
+}
 function course(level){
+ if(level===16){townCenter={x:0,z:0};return}
+ if(level>=14){lesson(level===15);return}
  if(level===11){cloudCircuit();return}
  if(level>=9){airRelay(level);return}
  if(level>=6){superCourse(level);return}
@@ -1741,6 +1806,10 @@ function course(level){
  townCenter={x:a+side*19.5,z:b+19.5}
  exits[level-1].forEach(([x,z])=>points.push([a+side*x,b+26+z]))
  const profile=[1,1.9,2.5,3.3,4.1,4.7,5.3,6,6.7,7.7,8.7,9.5,9,8,7,6,5,4,3,2.2,2.2,2.2,2.2,2.2,3.3,4.4,5.5,6.6,7.7,8.8,9.9,11]
+ if(level===3){
+ points.push([45,102],[33,107],[24,117],[24,130],[32,141],[45,144],[57,139],[66,129])
+ profile.push(12,13,14,15.2,14,13,14,15.4)
+ }
  for(let i=0;i<points.length;i++){
  const [x,z]=points[i],y=profile[i],hub=i%8===7
  const size=hub?9:level===1?8:level===2?7.6:7.25
@@ -1749,12 +1818,12 @@ function course(level){
  const w=kind==='house'||level===3&&i===19?9.5:size,d=kind==='house'?8.5:size
  const p=platform(x,y,z,w,d,kind,!hub&&i!==5&&i!==18)
  if(hub){
- p.kind=i===31?'finish':'check'
+ p.kind=i===points.length-1?'finish':'check'
  for(const k of [-1,1]){
  box(blocks,navy,x+k*3,y+1.8,z,.22,3.6,.22)
- box(blocks,i===31?orange:mint,x+k*3,y+2.6,z,.28,2,.28)
+ box(blocks,i===points.length-1?orange:mint,x+k*3,y+2.6,z,.28,2,.28)
  }
- if(i===31)for(let j=0;j<12;j++)box(blocks,j%2?navy:white,x-2.75+j*.5,y+3.55,z,.5,.5,.12)
+ if(i===points.length-1)for(let j=0;j<12;j++)box(blocks,j%2?navy:white,x-2.75+j*.5,y+3.55,z,.5,.5,.12)
  }
  if(i===5||i===18)lightning(x,y,z)
  p.order=i+1;route.push(p)
@@ -1807,11 +1876,10 @@ function course(level){
  }
 
 }
-const names=['Meadow Run','Amber Crossing','Frostline Pass','Skyway Bend','Cloudfall Canyon','Glacier Rise','Relay Ridge','Split Spire','Violet Drift','Second Wind','Cloud Circuit','Razor Ridge','Storm Crest']
 let nextGate=4,summitStage=0,summitSave=null,mode=0,start,checkpoint,passed=0,score=0,elapsed=0,started=false,paused=false,won=false
 let wipe=0,returning=false,pendingLevel=null
 function changeMode(level){
- if(wipe)return
+ if(wipe||level&&level!==mode&&!canEnter(level))return
  resume()
  hideFlow()
  pendingLevel=level
@@ -1860,9 +1928,8 @@ function build(level){
  coin:(i,x,y,z)=>{area=coinAreas[i];collectible(x,y,z)}})
  }else if(!level){
  playground();cloudBatch(lowClouds)
- // Castle roof, mill roof, summit, lake pier, switchyard and town roof.
- for(const [kind,x,y,z] of [['jump',-259,66,-244],['jump',208,45,161],['jump',-38,162,-214],
- ['dash',-151,height(-151,12),12],['dash',-114,height(-114,35),35],['dash',164,20,-60]]){
+ // Blue pickups are instant springs until the Highland puzzle is solved.
+ for(const [kind,x,y,z] of [['jump',-259,66,-244],['jump',208,45,161],['jump',-38,162,-214]]){
  const top=platforms.find(p=>p.x===x&&p.z===z&&p.kind==='house')
  abilities.place(kind,x,top?.y??y,z)
  }
@@ -1870,6 +1937,11 @@ function build(level){
  else{
   document.querySelector('#route div').lastChild.textContent=names[level-1].toUpperCase()
  course(level)
+ }
+ park.build(level,isles,{blocks,group,box,mesh,platforms,route,platform,start,collectible,practice,gate,
+ token:(x,z)=>{area=sliceAreas[22];collectible(x,5,z)}})
+ if(level){
+ document.querySelector('.segments').innerHTML='<b></b>'.repeat(gateCount()/2)
  if(level>3)field()
  }
  if(!level){
@@ -1881,7 +1953,7 @@ function build(level){
  $('map').classList.remove('large')
  roads();vegetation()
  indexIsles()
- tide.load(isles,platforms,islandRoutes,height)
+ tide.load(level?-1:worldIndex,platforms,islandRoutes,rings,height,park.buoys)
  if(!mode)makeMap()
  batch(blocks)
  blocks.children[0].castShadow=blocks.children[0].receiveShadow=true
@@ -1905,8 +1977,8 @@ function format(t){
 }
 function update(){
  $('count').textContent=score;$('time').textContent=format(elapsed)
- $('status').textContent='Checkpoint '+passed+' / 3'
- document.querySelectorAll('b').forEach((b,i)=>b.classList.toggle('active',i<=passed))
+ $('status').textContent='Checkpoint '+passed+' / '+checkpoints()
+ document.querySelectorAll('.segments b').forEach((b,i)=>b.classList.toggle('active',i<=passed))
 }
 // Flight and hard landings use clearance above the surface directly below.
 const HARD_FALL=16, MIN_FLIGHT=10, OPEN_SUIT=.7, OPEN_CHUTE=2
@@ -1948,9 +2020,28 @@ function below(){
 const abilities=new Abilities(world)
 const tide=createTide(scene,waterline)
 const seaFloor={kind:'surf',y:waterline}
-let surfTime=0,surfYaw=0
+let surfTime=0,surfYaw=0,surfSpan=20,grade=0
+abilities.has=kind=>tide.has(kind)
+// Trial pads loan the required move in levels. World pads instead demonstrate
+// a locked power without changing the player's inventory.
+abilities.trial=item=>{
+ if(mode||tide.has(item.kind))return false
+ if(item.kind==='jump'){
+ ground=null;grace=wallTime=buffer=0;apex=pos.y;boostJump=true
+ vy=Math.sqrt(48*(item.pad?35:13))
+ abilities.burst('jump');chargeFX.fire('jump',.51)
+ return true
+ }
+ const target=item.pad?.dashTo
+ const angle=target?Math.atan2(pos.x-target.x,pos.z-target.z):yaw
+ const amount=target?Math.min(30,Math.hypot(target.x-pos.x,target.z-pos.z)):17
+ abilities.auto={kind:'dash',amount,angle,target}
+ powerHold='auto';abilities.charge=0
+ holdPower();hoverStep(0)
+ return true
+}
 function startSurf(seconds){
- surfTime=Math.max(surfTime,seconds)
+ surfTime=surfSpan=Math.max(surfTime,seconds)
  surfYaw=Math.hypot(vx,vz)>2?Math.atan2(-vx,-vz):yaw
  if(swimming){
  swimming=false;body.rotation.x=body.position.y=0
@@ -1959,7 +2050,7 @@ function startSurf(seconds){
  chargeFX.fire('surf',.75)
 }
 function endSurf(){
- surfTime=0
+ surfTime=grade=0;park.reset()
  if(ground===seaFloor)ground=null
  const slow=Math.min(1,RUN/Math.max(.001,Math.hypot(vx,vz)))
  vx*=slow;vz*=slow
@@ -1971,6 +2062,7 @@ let hover=null,dash=null,powerHold=null,boostJump=false,autoChute=false
 const JUMP_HEIGHT=2.1675
 // Starting a charge arrests a fall. Upward velocity finishes its arc.
 function holdPower(){
+ park.reset()
  hover={x:pos.x,z:pos.z,base:pos.y,rise:Math.max(0,vy),vx,vz,from:ground}
  ground=null
  vx=vy=vz=wallTime=grace=buffer=edgeTime=kickLock=0
@@ -1982,7 +2074,7 @@ function hoverStep(dt){
  const h=hover
  h.rise=Math.max(0,h.rise-24*dt)
  h.base+=h.rise*dt
- const lift=abilities.armed==='dash'?(h.from?.85:0)+(h.from?3.35:JUMP_HEIGHT)*T.MathUtils.smoothstep(abilities.charge,0,3):0
+ const lift=abilities.armed==='dash'?(h.from?.85:0)+(h.from?3.35:JUMP_HEIGHT)*T.MathUtils.smoothstep(abilities.charge,0,abilities.duration):0
  let nextY=h.base+lift
  // A charged rise must respect the same overhead arches as a normal jump.
  for(const p of localPlatforms()){
@@ -2003,17 +2095,20 @@ function hoverStep(dt){
  collectRings()
 }
 function choose(kind){
- if(kind==='surf'&&!tide.unlocked)return
+ if(!tide.has(kind))return
  if(!paused&&!wipe&&!crash&&!portal.busy&&!powerHold)abilities.choose(kind)
 }
 function pressJump(){
+ if(hover&&!abilities.auto&&!paused&&!wipe&&!portal.busy){
+ cancelHold();feedback('Cancelled',.42);return
+ }
  if(!paused&&!wipe&&!crash&&!flight&&!hover&&!portal.busy&&!dash)buffer=.19
 }
 function pressPower(source='keyboard'){
- if(!abilities.armed||paused||wipe||crash||climb||flight||dash||hover||portal.busy)return
+ if(park.riding||!abilities.armed||paused||wipe||crash||climb||flight||dash||hover||portal.busy)return
  if(abilities.armed==='surf'){
  if(surfTime>0)return
- abilities.stack.pop()
+ abilities.stack.pop();started=true
  startSurf(20)
  return
  }
@@ -2032,8 +2127,14 @@ function releasePower(source=powerHold){
  const h=hover
  hover=null
  abilities.charge=null
- chargeFX.fire(kind,fraction)
- abilities.stack.pop()
+ chargeFX.fire(kind,fraction);abilities.burst(kind)
+ const assisted=abilities.auto
+ if(!assisted)abilities.stack.pop()
+ else{
+ yaw=assisted.angle
+ for(const other of abilities.items)if(other.pad&&other.pad===assisted.target)other.receive=true
+ abilities.auto=null
+ }
  buffer=grace=edgeTime=wallTime=0
  // Each fired move owns a new fall, even during a long drop.
  apex=pos.y
@@ -2246,11 +2347,11 @@ let pace=0
 function pickups(dt){
  flowFlash=Math.max(0,flowFlash-dt)
  if(surfTime>0&&(surfTime-=dt)<=1e-8)endSurf()
- tide.step(dt,pos,ground===seaFloor,surfTime>0,isles&&!flight&&!dash&&!hover,startSurf)
+ tide.step(dt,pos,ground===seaFloor,surfTime>0,!mode&&!flight&&!dash&&!hover,startSurf)
  for(const b of bolts){
  b.cooldown-=dt
  if(b.cooldown<=0&&Math.abs(pos.y+1-b.y)<1.7&&Math.hypot(pos.x-b.o.position.x,pos.z-b.o.position.z)<1.6){
- abilities.points=Math.min(12,abilities.points+6);flowFlash=.78;b.cooldown=24
+ abilities.gain(6);tide.reveal();flowFlash=.78;b.cooldown=24
  }
  b.o.visible=b.cooldown<=0
  }
@@ -2260,8 +2361,9 @@ function requestRespawn(){
  if(!wipe&&!crash&&!won)wipe=1/120
 }
 function spawn(afterCrash=false){
+ park.reset();grade=0;abilities.flash=0
  chargeFX.reset();hover=powerHold=null;deferredRelease=false
- dash=null;boostJump=autoChute=false;abilities.charge=null
+ dash=null;boostJump=autoChute=false;abilities.charge=null;abilities.auto=null
  if(mode>=6){abilities.stack.length=0;for(const p of abilities.items){p.cooldown=0;p.claimed=false}}
  wipe=0;returning=false
  pivot=null;lastForward=null;sprintKey=''
@@ -2272,10 +2374,12 @@ function spawn(afterCrash=false){
  const p=afterCrash&&!mode&&summitSave&&nearSummit(pos.x,pos.z)?summitSave:afterCrash&&!mode&&safe?safe:checkpoint
  if(mode)nextGate=(checkpoint.order||0)+4
  if(p.kind==='portal'||p.surface?.kind==='portal')portal.suppressUntilExit()
+ for(const item of abilities.items)item.receive=false
  const heading=mode||p.kind==='portal'?p.heading||0:p===start?0:yaw
  pos.set(p.x,p.y,p.z+(p===start&&!worldIndex?1.25:0));camY=p.y
  apex=pos.y
  ground=p.surface||p
+ if(ground.waterStart)abilities.store('surf')
  safe={x:pos.x,y:pos.y,z:pos.z,surface:ground}
  vx=vz=vy=buffer=0;yaw=runner.rotation.y=heading;pitch=.225;grace=.11
  if(p.hoop){
@@ -2292,7 +2396,7 @@ function cancelHold(){
  pos.y=hover.base
  vx=hover.vx;vz=hover.vz;vy=hover.rise;hover=null
  }
- abilities.charge=null
+ abilities.charge=null;abilities.auto=null
 }
 function resetInput(){
  setTouchSprint(false)
@@ -2301,33 +2405,37 @@ function resetInput(){
  keys.clear();stickX=stickZ=buffer=0;drag=stickId=null;$('stick').firstChild.style.transform=''
 }
 function resume(){paused=false;$('overlay').hidden=true;resetInput()}
-function best(l){try{return Number(localStorage.getItem(levelKey(l)))}catch{return 0}}
+
 function menu(type){
  paused=true;resetInput()
- const choose=type==='levels'
+ const choose=type==='levels',tracking=type==='progress'
+ $('overlay').classList.toggle('tracking',tracking)
+ $('progressView').hidden=!tracking
+ $('progress').hidden=choose||tracking
+ $('progress').onclick=()=>menu('progress')
+ if(tracking)progress(closet.counts,tide.stats,abilities.capacity)
+ $('overlay').querySelector('section').scrollTop=0
  $('overlay').classList.toggle('selecting',choose)
  $('overlay').hidden=false;$('choices').replaceChildren()
  $('overlay').querySelector('strong').textContent=mode?names[mode-1].toUpperCase():'SKYBOUND'
- $('overlay').querySelector('h1').textContent=choose?'Select level':won?'Level complete':'Paused'
+ $('overlay').querySelector('h1').textContent=tracking?'Progress':choose?'Select level':won?'Level complete':'Paused'
  const touch=matchMedia('(pointer:coarse),(max-width:650px)').matches
- const powers=touch?'Use ↑ to jump. Tap the power beside it to fire, or hold for up to three seconds and release.':'Space jumps. Tap Shift for an instant power or hold Shift for up to three seconds and release.'
-
- const flightHelp=touch?'Above 10 m, tap Wingsuit or Glider. The glider takes two seconds to open.':'Above 10 m, E toggles the wingsuit and Q toggles the glider. Allow two seconds for it to open.'
- const advice=mode===11?'Jump from the orange edge and press E. Steer through each hoop. Mint hoops save your flight. Press Q after the last hoop to land.':
- mode>=6?'Blue strips grant Super Jump. Purple strips grant Super Dash. '+powers+' Q queues a glider at the top of a Super Jump.':
+ const powers=touch?'Tap Power next to Jump, or hold and release. Tap Jump to cancel.':'Tap Shift to fire, or hold and release. Space cancels a charge.'
+ const flightHelp=touch?'Above 10 m, tap Wingsuit or Glider.':'Above 10 m, E opens the wingsuit and Q opens the glider.'
+ const advice=mode===16?'Launch Super Run from each gold deck. Pass through the flags and ride the ramp to the next platform. '+powers:mode===14?'Aim parallel to the mint wall. Sprint, jump near the stripe and lean into the wall. Jump again to kick off.':mode===15?'Run off the stripe. '+flightHelp+' Open the glider before the large target.':mode===11?'Jump from the orange edge. Fly through each hoop and open the glider to land. '+flightHelp:
+ mode>=6?'Striped pads supply powers for this level. '+powers+'\nDash charges in 0.75s and Jump in 1.25s.':
  mode?'Reach the amber gates and mint checkpoints in order. '+flightHelp:
- (touch?'Toggle Sprint to run. Select a power at full Flow. ':'Double-tap W to sprint. At full Flow, 1 stores a jump and 2 stores a dash. ')+(tide.unlocked?(touch?'Wave Run lasts 20 seconds. ':'3 stores Wave Run. '):'')+powers+'\n'+flightHelp+'\n'+
- (isles?'Find 12 puzzle pieces to unlock Wave Run. Follow the sea lanes northwest to Vila Sol. Enter the crater along the ravine or climb the outer trail. The portal is in Cala Verde.':rift?'Follow white coins up the Sunspire. Travel home from Amber Gate in the southwest.':'At 200 rings, stand still on the portal west of Basecamp to travel.')
- $('overlay').querySelector('p').textContent=choose?'Reach the finish as fast as you can.':won?format(elapsed)+'  •  '+score+' / '+rings.length+' rings\nBest time '+format(best(mode)||elapsed):advice
- if(choose)names.forEach((name,i)=>{
- const btn=document.createElement('button')
- btn.innerHTML='<span>'+String(i+1).padStart(2,'0')+' &nbsp; '+name+'</span><small>'+(best(i+1)?format(best(i+1)):['Easy','Medium','Hard','Flight','Flight +','Jump','Dash','Both','Hover','Air jump','Wingsuit','Hard','Hard +'][i])+'</small>'
- btn.onclick=()=>changeMode(i+1);$('choices').append(btn)
- })
- $('resume').textContent=choose?'Back':won?mode===names.length?'Choose level':'Next level':'Resume'
- $('resume').onclick=()=>choose&&won?menu():choose||!won?resume():mode===names.length?menu('levels'):changeMode(mode+1)
- $('return').hidden=choose||won;$('return').onclick=()=>{resume();requestRespawn()}
- $('restart').hidden=choose;$('restart').onclick=()=>changeMode(mode)
+ (touch?'Toggle Sprint to run. ':'Double-tap W to sprint. ')+flightHelp+'\n'+
+ (tide.has('jump')?powers+' '+(abilities.single?'Full Flow banks a Super Jump.':'Choose a power at full Flow.'):'Complete the blue puzzle in Highland Park to unlock Super Jump and Flow.')+
+ '\n'+(touch?'Tap the puzzle icon.':'J opens the puzzle.')+' Green lightning lights the beacons for 10s.'
+ const prize=courseInfo(mode),next=nextLevel(mode)
+ $('overlay').querySelector('p').textContent=choose?completed()+' / '+names.length+' cleared · Finish each level to unlock the next.':won?format(elapsed)+'  •  '+score+' / '+rings.length+' rings\nBest time '+format(best(mode)||elapsed)+'\n'+prize.name+' flight set'+(prize.outfit?' + '+prize.outfit:'')+' unlocked':advice
+ if(choose)levelList(changeMode,format)
+ const advance=next&&canEnter(next)
+ $('resume').textContent=choose||tracking?'Back':won?(advance?'Next level':'Choose level'):'Resume'
+ $('resume').onclick=()=>tracking||choose&&won?menu():choose||!won?resume():advance?changeMode(next):menu('levels')
+ $('return').hidden=choose||tracking||won;$('return').onclick=()=>{resume();requestRespawn()}
+ $('restart').hidden=choose||tracking;$('restart').onclick=()=>changeMode(mode)
 }
 let portalPad
 const portal=makePortal(scene,destination=>{
@@ -2342,13 +2450,13 @@ const portal=makePortal(scene,destination=>{
 })
 const closet=wardrobe([...areas,trails],coinAreas,sliceAreas,(index,pattern)=>{
  wear(index)
- gear.apply(pattern)
+ gear.apply(pattern,index)
  showDesign(guide,index)
 },resume,()=>{
  try{
  for(const key of practiceRecords)localStorage.removeItem(key)
  for(const key of Object.keys(localStorage))if(key.startsWith('skybound-rift-run-')||key.startsWith('skybound-isles-run-'))localStorage.removeItem(key)
- names.forEach((_,i)=>localStorage.removeItem(levelKey(i+1)))
+ clearTimes()
  }catch{$('saveWarning').hidden=false}
  tide.reset()
  selectedWorld=0
@@ -2360,7 +2468,7 @@ function openOutfits(event){
  closet.open(event?.currentTarget===$('unlocked')||event?.code==='KeyO',selectedWorld)
 }
 function openChart(){
- if(!isles||wipe||paused||crash||portal.busy)return
+ if(mode||wipe||paused||crash||portal.busy)return
  paused=true;resetInput();tide.show()
 }
 $('puzzle').onclose=resume
@@ -2407,7 +2515,7 @@ window.onkeydown=e=>{
  }
  if(e.code==='KeyO'&&!e.repeat){openOutfits(e);return}
  if(wipe&&!paused)return
- if(e.code==='Escape'&&!e.repeat){if(paused&&!won)resume();else menu();return}
+ if(e.code==='Escape'&&!e.repeat){if(paused&&!$('progressView').hidden)menu();else if(paused&&!won)resume();else menu();return}
  if(paused)return
  if(e.code==='Space')e.preventDefault()
  if(e.repeat)return
@@ -2523,7 +2631,7 @@ function finishLanding(floor){
  if(boostJump)collectRings()
  hover=null
  boostJump=autoChute=false
- if(!ground&&!mode&&floor!==seaFloor&&floor.kind!=='tree'&&floor.kind!=='pad'&&floor.kind!=='field'&&crash===null){
+ if(!ground&&!mode&&floor.kind!=='ramp'&&floor!==seaFloor&&floor.kind!=='tree'&&floor.kind!=='pad'&&floor.kind!=='field'&&crash===null){
  safe={x:floor.x,y:floor.y,z:floor.z,surface:floor}
  }
  if(!ground){wallTime=runTime=0;kicked=false;contact=0;impact=Math.min(1,Math.abs(vy)/14)}
@@ -2551,8 +2659,11 @@ function mantle(dt){
 }
 function land(p){
  if(mode===11&&p!==start&&p.kind!=='finish'&&!p.takeoff){requestRespawn();return}
+ if(p.waveLanding){
+ endSurf();vx=vz=0
+ if(p.waterStart){abilities.store('surf');yaw=runner.rotation.y=p.heading;vx=vz=0}
+ }
  if(!mode){
- 
  if(p===seaFloor||p===fieldFloor||p.kind==='tree')return
  if(isles&&p.climbRoute){
  if(p.station&&p!==summitSave){
@@ -2624,6 +2735,22 @@ function step(dt){
  else checkPracticeGates()
  }
 }
+// Ride a continuous tangent. A jump or a head-on impact never starts a climb.
+function rideRamp(dt,dx,dz){
+ if(!surfTime)return false
+ if(park.flying&&park.catchReturn(pos,vy))yaw+=Math.PI
+ if(!park.riding&&(!ground||ground!==seaFloor||!park.enter(pos,vx,vz)))return false
+ const v=park.advance(pos,dt,dx,dz,buffer>0)
+ surfTime=Math.max(.001,surfTime-dt*Math.max(0,Math.sin(v.tilt))*1.65)
+ ground=null;grace=wallTime=edgeTime=buffer=0
+ apex=pos.y;camY=T.MathUtils.damp(camY,pos.y,18,dt)
+ vx=v.x;vz=v.z;vy=v.y;surfYaw=runner.rotation.y=Math.atan2(-vx,-vz)
+ phase+=dt*32
+ body.rotation.x=v.launch?0:v.tilt-.18
+ for(const {leg,arm,k} of limbs){leg.rotation.x=k*Math.sin(phase);arm.rotation.x=-k*Math.sin(phase)}
+ collectRings()
+ return true
+}
 function movePlayer(dt){
  const down=(a,b)=>Number(keys.has(a)||keys.has(b))
  yaw+=(down('KeyZ')-down('KeyX'))*dt*2.5
@@ -2645,19 +2772,25 @@ function movePlayer(dt){
  }
  if(attempt){
  const q=attempt.run.points[attempt.next]
- if(Math.hypot(pos.x-q.x,pos.z-q.z)>47)attempt=null
+ if(Math.hypot(pos.x-q.x,pos.z-q.z)>(q.wave?60:47))attempt=null
  else attempt.time+=dt
  }
  pickups(dt)
  abilities.tick(dt,pos,ground,!swimming&&!flight&&!hover)
- if(hover){hoverStep(dt);return}
+ if(hover){
+ if(abilities.auto)yaw=abilities.auto.angle
+ hoverStep(dt)
+ if(abilities.auto&&abilities.charge>=abilities.duration-1e-8)releasePower('auto')
+ return
+ }
  if(dash){dashStep();return}
  if(autoChute&&vy<=0)openQuickChute()
- if(swimming){swim(dt,dx,dz);collectRings();return}
+ if(swimming){if(hasLagoon(mode)){requestRespawn();return}swim(dt,dx,dz);collectRings();return}
  if(flight){fly(dt,x,z);if(!crash)collectRings();return}
+ if(rideRamp(dt,dx,dz))return
  if(ground){
  apex=pos.y
- if(!mode&&ground!==seaFloor&&ground.kind!=='tree'&&ground.kind!=='pad'){
+ if(!mode&&ground.kind!=='ramp'&&ground!==seaFloor&&ground.kind!=='tree'&&ground.kind!=='pad'){
  const p=ground
  if(p===fieldFloor||Math.abs(pos.x-p.x)<p.w/2-.14&&Math.abs(pos.z-p.z)<p.d/2-.14)safe={x:pos.x,y:pos.y,z:pos.z,surface:p}
  }
@@ -2677,13 +2810,17 @@ function movePlayer(dt){
  }
  const target=(sprint?T.MathUtils.lerp(JOG,RUN,pace):WALK)*Math.min(1,input)
  if(pivot)turn(dt)
+ else if(surfTime>0&&park.flying){
+ // Keep the launch vector. Steering only adds a small correction in the air.
+ if(input){vx+=dx*dt*2.4;vz+=dz*dt*2.4}
+ }
  else if(surfTime>0&&kickLock<=0){
  const heading=input?Math.atan2(-dx,-dz):yaw
  const angle=heading-surfYaw
  const turnLimit=(ground?4.7:3.65)*dt
  surfYaw+=T.MathUtils.clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-turnLimit,turnLimit)
- vx=-Math.sin(surfYaw)*SURF_SPEED;vz=-Math.cos(surfYaw)*SURF_SPEED
- speed=SURF_SPEED
+ speed=SURF_SPEED*(1+.18*Math.min(1,grade))
+ vx=-Math.sin(surfYaw)*speed;vz=-Math.cos(surfYaw)*speed
  }
  else if(kickLock<=0&&!ground){
  // Steering is a bounded acceleration perpendicular to travel. Opposing
@@ -2789,8 +2926,22 @@ function movePlayer(dt){
  move('x',vx*dt);move('z',vz*dt)
  vy-=24*dt;pos.y+=vy*dt
  fieldFloor.y=height(pos.x,pos.z)
+ // Measure the actual surface under a grounded stride. Only a gradual
+ // change in gradient can extend the normal slope limit.
+ const strideDistance=Math.hypot(pos.x-lastX,pos.z-lastZ)
+ const rise=fieldFloor.y-lastY
+ const slope=rise/Math.max(.001,strideDistance)
+ const uphill=surfTime>0&&ground===fieldFloor&&strideDistance>.02&&!climb
+ const curved=uphill&&grade>.4&&slope<Math.min(3.4,grade+.51)
+ if(uphill&&grade>.83&&slope<grade*.33){
+ const tilt=Math.atan(grade)
+ vy=speed*Math.sin(tilt);vx*=Math.cos(tilt);vz*=Math.cos(tilt)
+ ground=null;pos.y=lastY+vy*dt;apex=lastY;grace=0;kickLock=.38
+ }
+ grade=uphill&&ground&&(curved||slope<=1.15)?T.MathUtils.damp(grade,Math.max(0,slope),27,dt):0
+ if(grade>.04)surfTime=Math.max(.001,surfTime-Math.max(0,rise)*.085)
  // Steep faces require a jump or a traverse. Keep downhill movement free.
- if((!mode||mode>3)&&fieldFloor.y>Math.max(lastY,pos.y)+1.15*Math.hypot(pos.x-lastX,pos.z-lastZ)+.001&&(mode||worldIndex||highlandDetail(pos.x,pos.z).distance>3.2)){
+ if(!curved&&(!mode||mode>3)&&fieldFloor.y>Math.max(lastY,pos.y)+1.15*Math.hypot(pos.x-lastX,pos.z-lastZ)+.001&&(mode||worldIndex||highlandDetail(pos.x,pos.z).distance>3.2)){
  // Check beyond this physics tick so a steep hillside cannot become
  // an endless succession of tiny steps.
  const dist=Math.max(.001,Math.hypot(pos.x-lastX,pos.z-lastZ))
@@ -2818,6 +2969,7 @@ function movePlayer(dt){
  }
  if(!floor&&(pos.y<=fieldFloor.y||ground===fieldFloor&&vy<=0&&lastY-fieldFloor.y<.19))floor=fieldFloor
  if(floor){
+ if(park.flying)park.reset()
  if(!ground&&floor!==seaFloor&&apex-floor.y>=HARD_FALL){pos.y=floor.y;wreck();return}
  finishLanding(floor)
  if(won)return
@@ -2852,8 +3004,9 @@ function takeRing(r){
  }
 }
 function collectRings(){
- const radius=boostJump&&!dash?4:1.22
- const vertical=dash?4:1.65
+ const landed=ground&&contact<.36
+ const radius=boostJump&&!dash?4:landed?2.85:2.25
+ const vertical=dash?4:2.12
  for(const r of rings){
  if(!r.visible||Math.abs(pos.y+1-r.position.y)>vertical)continue
  if((pos.x-r.position.x)**2+(pos.z-r.position.z)**2<=radius*radius)takeRing(r)
@@ -2952,7 +3105,7 @@ function showDashAim(){
  const path=dash||plotDash(abilities.distance,yaw)
  const end=dashPath[path.count]
  guide.rotation.y=path.heading
- const progress=dash?path.count:T.MathUtils.smoothstep(abilities.charge,0,.15)*path.count
+ const progress=dash?path.count:T.MathUtils.smoothstep(abilities.charge,0,.1)*path.count
  const i=Math.floor(progress)
  guide.position.lerpVectors(dashPath[i],dashPath[Math.min(i+1,path.count)],progress-i)
  // Sample the actual path so dots follow slopes and disappear as we pass them.
@@ -2975,12 +3128,12 @@ function showDashAim(){
 
 function hud(){
  document.body.classList.toggle('aiming',!!hover)
- abilities.draw(yaw,chain,tide.unlocked)
+ abilities.draw(yaw,chain,surfTime,surfSpan)
  const actionButton=$('activate'),kind=abilities.armed
- actionButton.hidden=!kind||!!flight
+ actionButton.hidden=!kind||!!flight||!!abilities.auto
  if(kind){
  actionButton.style.setProperty('--power',types[kind].color)
- actionButton.textContent=kind==='dash'?'»':kind==='surf'?'≈':'⇈'
+ actionButton.textContent=kind==='dash'?'»':kind==='surf'?'≋':'⇈'
  actionButton.setAttribute('aria-label',types[kind].name)
  }
  practiceHUD()
@@ -2988,7 +3141,7 @@ function hud(){
  const marker=$('target')
  marker.hidden=true
  let pull=false
- if(mode&&nextGate<=32){
+ if(mode&&nextGate<=gateCount()*4){
  const goal=gateAt()
  const dist=Math.hypot(goal.x-pos.x,goal.z-pos.z)
  if(goal.aerial&&!crash&&dist>6){
@@ -3044,7 +3197,7 @@ function hud(){
  $('boost').style.opacity=crash?1:flowFlash>0?Math.sin(Math.PI*(flowFlash/.78)**3):0
  for(const b of bolts){b.o.position.y=b.y+.17*Math.sin(performance.now()*.004);b.o.rotation.y=yaw+.4*Math.sin(performance.now()*.003)}
 
- $('combo').textContent=surfTime>0?'Wave Run · '+Math.ceil(surfTime)+'s':actionTime>0?action:''
+ $('combo').textContent=surfTime>0?'':actionTime>0?action:''
  const ctx=radar,large=$('map').classList.contains('large')
  // Keep the island chart crisp when enlarged, and the small radar inexpensive.
  const resolution=large&&isles?2:1
@@ -3071,7 +3224,7 @@ function hud(){
  dot(p.x,p.z,Math.max(radius,(active?7:3)/scale),active?'#ffaf39':p.order<nextGate||p.kind==='check'?'#39efc3':'#dbedee')
  }
  $('place').style.color='white'
- $('place').textContent='Gate '+Math.min(8,nextGate/4)+' / 8 · '+Math.round(pos.y)+' m'
+ $('place').textContent='Gate '+Math.min(gateCount(),nextGate/4)+' / '+gateCount()+' · '+Math.round(pos.y)+' m'
  }else{
  if(descent.target){
  dot(descent.target.x,descent.target.z,large?9:5,'#ff7523')
@@ -3091,7 +3244,7 @@ function hud(){
  dot(r.position.x,r.position.z,1.55,'#102436')
  dot(r.position.x,r.position.z,1.12,r.area.color)
  }
- for(const a of isles?sliceAreas.slice(0,-1):rift?coinAreas.slice(0,-1):areas){
+ for(const a of isles?sliceAreas.filter(a=>a.index!==21):rift?coinAreas.slice(0,-1):areas){
  dot(a.x,a.z,large?11:3,'#132634');dot(a.x,a.z,large?7:2,a.color)
  }
  if(large){
@@ -3134,7 +3287,7 @@ function speedEffects(speed,dt){
  // A vertical charge stays on the centre line, even after chaining from a dash.
  const shoulderTarget=hover&&abilities.armed==='dash'?1.94-.42*abilities.fraction:0
  dashShoulder=hover&&!shoulderTarget?0:T.MathUtils.damp(dashShoulder,shoulderTarget,hover?21:10,dt)
- camera.fov=T.MathUtils.damp(camera.fov,hover?tight:base+boost+(surfTime?10:0)-portal.zoom,hover?21:10,dt)
+ camera.fov=T.MathUtils.damp(camera.fov,hover?tight:base+boost+(surfTime?21:0)-portal.zoom,hover?21:10,dt)
  camera.updateProjectionMatrix()
  const w=innerWidth,h=innerHeight
  if(wind.width!==w||wind.height!==h){wind.width=w;wind.height=h}
@@ -3192,7 +3345,7 @@ function frame(now){
  shadow.position.set(pos.x+.1,floor.y+.065,pos.z+.08)
  shadow.scale.set(.55,.39,1)
  }
- const speed=dash?43:Math.hypot(vx,vz)
+ const speed=dash?43:park.riding?24:Math.hypot(vx,vz)
  $('speed').textContent=speed.toFixed(1)
  speedEffects(speed,paused||portal.cinematic?0:dt)
  const normalFov=camera.fov
@@ -3231,6 +3384,7 @@ function frame(now){
  if(portal.cutaway)portal.frameCamera(camera)
  else if(portal.pull){camera.fov+=14*portal.pull;camera.updateProjectionMatrix()}
  drawEruption(isles,now*.001)
+ motionTrail(paused?0:dt,surfTime>0&&!crash&&!hover&&!dash)
  tide.draw(now*.001,pos,yaw,surfTime,crash?.burning?crash.time:null)
  scene.fog.density=isles?T.MathUtils.lerp(.0068,.00152,T.MathUtils.smoothstep(pos.y,60,176)):(rift?.00285:.0034)-.0021*T.MathUtils.smoothstep(pos.y,60,150)
  waterMaterial.uniforms.mist.value=scene.fog.density

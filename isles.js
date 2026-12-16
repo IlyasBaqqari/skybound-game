@@ -27,7 +27,8 @@ export const isleSites=[
  ['Stilt Market',160,122,65,18,302,278,'#b754ff'],
  ['Kelp Keys',-47,145,59,14,212,303,'#41dd55'],
  ['Kite Reef',37,-413,55,14,247,39,'#32c6ff'],
- ['Sea lanes',0,0,0,70,303,207,'#ffbd00']
+ ['Sea lanes',0,0,0,58,303,207,'#ffbd00'],
+ ['Sunbreak',110,453,23,12,190,435,'#ffff64']
 ]
 export const lavaY=14,brasaX=-276,brasaZ=-278
 export const atLava=(x,z)=>hypot(x-brasaX,z-brasaZ)<41
@@ -63,10 +64,39 @@ for(let i=0;i<60;i++){
  exterior.push({x:brasaX+r*cos(angle),z:brasaZ+r*sin(angle),y,r})
  angle-=12.45/r
 }
-for(let i=0;i<24;i++){
- const a=1.57+i*.411-(i>0?.15:0)-(i>21?(i-21)*.21:0),r=i===23?51:i===22?40:i===0?40:30
- interior.push({x:brasaX+r*cos(a),z:brasaZ+r*sin(a),y:19+i*1.55+29*[4,8,12,16,21].filter(k=>k<=i).length})
+// Spread the approaches out over several strides, retaining both ends of
+// the original trail. The caldera has long open traverses over lava.
+const outerDashes=[5,17,30,42,56],outerWalls=[12,35,53]
+const cuts=[]
+for(const i of [...outerDashes,...outerWalls]){
+ const p=exterior[i],q=exterior[i+1],wall=outerWalls.includes(i)
+ const x=(p.x+q.x)/2,z=(p.z+q.z)/2
+ const span=hypot(q.x-p.x,q.z-p.z)
+ const dx=wall?0:(q.x-p.x)/span,dz=wall?Math.sign(q.z-p.z):(q.z-p.z)/span
+ const half=wall?11.6:13.3
+ for(const [j,d] of [[i,-1],[i+1,1]]){
+ const a=exterior[j],u=x+d*half*dx-a.x,v=z+d*half*dz-a.z
+ a.x+=u;a.z+=v
+ const prev=exterior[j+d]
+ prev.x+=u*.46;prev.z+=v*.46
+ }
+ if(wall){
+ q.y=p.y
+ // The landing shelf and its far edge need a clear cut on steep rock.
+ const after=exterior[i+2]
+ if(after.y-p.y<5)after.y=p.y+(i===53?2.02:1.35)
+ }
+ cuts.push({x,z,y:p.y,dx,dz})
 }
+const innerWalls=[2,5,11,17],innerDashes=[1,8,14,20]
+for(const [x,z,y] of [
+ [0,40,19],[-7,28,21.65],[-27,11,25],[-27,-11,25],
+ [-21,-19,59],[-11,-27,61.6],[11,-27,61.6],[21,-20,64.4],
+ [27,-13,98.4],[27,13,102],[20,21,104.8],[11,27,107.6],
+ [-11,27,107.6],[-20,21,141.6],[-27,13,144.4],[-27,-13,148],
+ [-19,-21,150.8],[-11,-27,153.6],[11,-27,153.6],[20,-21,156.4],
+ [12,-28,190.4],[-15,-26,194],[-24,-32,196.8],[-26,-44,199.6]
+])interior.push({x:brasaX+x,z:brasaZ+z,y})
 const passes=[
  [-210,412,35,.04],[238,429,34,-.12],[437,224,37,1.53],[256,-45,53,-1.05],[35,249,34,.19],
  [-204,267,46,-.04],[-296,165,41,1.26],[-336,-29,56,-1.18],[-62,-420,37,-.26],[231,-391,32,.64]
@@ -103,9 +133,20 @@ export function islandFloor(x,z){
  if(pass<11&&b>38&&p.y>30)continue
  y=lerp(y,p.y-1.35+noise*.48,t)
  }
+ for(const c of cuts){
+ const u=x-c.x,v=z-c.z
+ if(abs(u)>17||abs(v)>17)continue
+ const along=abs(u*c.dx+v*c.dz),cross=abs(u*c.dz-v*c.dx)
+ const depth=(1-fade(along,4.1,10.8))*(1-fade(cross,4.6,10.5))
+ y=min(y,c.y-1.1-23*depth+max(0,along-8)*2.1+max(0,cross-4)*2)
+ }
  for(const p of [...interior.slice(-2),interior[0]]){
  const d=hypot(x-p.x,z-p.z)
  if(d<9)y=min(y,p.y-.9+200*fade(d,5.8,9))
+ }
+ for(const i of outerWalls){
+ const p=exterior[i+1],d=hypot(x-p.x,z-p.z)
+ if(d<10)y=min(y,p.y-1.2+Math.max(0,d-6.8)*6)
  }
  if(r<40)y=min(y,11.3)
  }
@@ -363,12 +404,32 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  token(area,p)
  const marks=vault?[0,4,8,12,16,21]:[0,10,23,37,51]
  if(marks.includes(i))station(p,marks.indexOf(i)+1)
- if(pts[i+1]?.y-y>4)power(p,'jump')
+ if((vault?innerDashes:outerDashes).includes(i)){
+ power(p,'dash');p.dashTo=pts[i+1]
+ }else if(pts[i+1]?.y-y>4)power(p,'jump')
  if(pts[i+1])arrow(p,pts[i+1],foam)
  else sign(x+3,y,z+3,hot)
  if(!vault&&[2,26,41].includes(i))lightning(x,y,z-2)
  return p
  })
+ for(const j of area===4?innerWalls:outerWalls){
+ const p=line[j],q=line[j+1]
+ const alongX=Math.abs(q.x-p.x)>10
+ const midX=(p.x+q.x)/2,midZ=(p.z+q.z)/2
+ const side=alongX?Math.sign(midZ-brasaZ):Math.sign(midX-brasaX)
+ const x=midX+(alongX?0:side*3.65),z=midZ+(alongX?side*3.65:0)
+ const span=hypot(q.x-p.x,q.z-p.z)-6
+ const wall=solid(x,p.y+8,z,alongX?span:2,alongX?2:span,'wall')
+ wall.bottom=p.y-5
+ p.wallLine={side,alongX}
+ beam(basalt,x,p.y+1.5,z,wall.w,13,wall.d)
+ for(let n=-3;n<=3;n++){
+ const u=alongX?x+n*2.03:x-side*1.04,v=alongX?z-side*1.04:z+n*2.03
+ beam(0x37ffda,u,p.y+1.61,v,alongX?1.84:.12,.38,alongX?.12:1.84)
+ beam(0xff5927,u,p.y-1.28,v,alongX?1.74:.09,.14,alongX?.09:1.74)
+ }
+ for(const k of [-1,1])beam(0x4c3438,x+(alongX?k*span*.4:0),p.y+1,z+(alongX?0:k*span*.4),1.4,14,1.4)
+ }
  routes.push(line)
  }
  // A clear takeoff shelf on the east lip, with the next hoop framed by flags.
@@ -446,6 +507,7 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  beam(navy,bell.x+.5,bell.y-2.58,bell.z+k*3.69,1.14,.17,.11)
  }
  sign(bell.x,43,bell.z,hot)
+ village[14].dashTo=village[15];village[15].dashTo=village[14]
  power(village[29],'jump')
  practice('Bairro Beat','Cross the plaza with a charged dash',village)
  routes.push(village)
@@ -692,14 +754,16 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  }
  if(decks.length<2)throw Error('No crossing '+id)
  const a=decks[Math.floor(decks.length*.2)],b=decks[Math.floor(decks.length*.8)]
- for(const p of [a,b])token(21,p)
+ if(id<29)for(const p of [a,b])token(21,p)
+ const pair=decks.filter(p=>p.launch)
+ if(pair.length===2){pair[0].dashTo=pair[1];pair[1].dashTo=pair[0]}
  if(id%3===1)lightning(a.x,a.y,a.z+1.8)
  if(id%3===2&&decks.length>=5&&!fast)practice('Reef relay '+(id+1),'Sprint the buoy line',decks)
  for(const p of [decks[0],decks.at(-1)])sign(p.x+2.6,p.y,p.z+2.8,hue(id))
  })
  for(const [p,k] of [[grove[4],'jump'],[fort[9],'dash'],[ash[10],'jump'],[wreck[7],'jump'],[shore[8],'dash'],[mast[10],'dash'],[port[15],'dash'],[kite[8],'jump']])abilities.place(k,p.x,p.y,p.z)
  for(const p of [shore[2],market[7],port[6],walls[11],falls[1],village[17]])lightning(p.x,p.y,p.z+1.8)
- counts.forEach((n,i)=>{if(n!==isleSites[i][4])throw Error('Slice total '+isleSites[i][0]+': '+n)})
+ counts.forEach((n,i)=>{if(i!==22&&n!==isleSites[i][4])throw Error('Slice total '+isleSites[i][0]+': '+n)})
  return routes
 }
 

@@ -377,6 +377,7 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  const p=pad(x,z,y,size,hub?'masonry':i%8<3?'rock':i%8===6?'timber':'span')
  p.summit=true
  if(jump||dash)power(p,jump?'jump':'dash')
+ if(dash)p.dashTo=ascent[i+1]
  if(hub){
  const n=stations.length
  p.name=['Pilgrim’s Gate','West altar','Dawn terrace','Cloud gallery','Solar crown'][n]
@@ -467,6 +468,7 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  return p
  }
  wall(-194,-238.5,63,2,26)
+ mills[6].dashTo=mills[7];mills[7].dashTo=mills[6]
  power(mills[6],'dash');power(mills[7],'dash')
  practice('Sirocco','Dash the bend or run the mint wall',mills)
  // The two halves of the fractured mesa. A dash launches from either rim.
@@ -479,12 +481,15 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  const cliffs=line(null,crags,'rock',false)
  for(const i of [4,12])power(cliffs[i],'jump')
  for(const i of [0,8])power(cliffs[i],'dash')
+ cliffs[0].dashTo=cliffs[1];cliffs[8].dashTo=cliffs[9]
+ const twin=[]
  for(const k of [-1,1]){
  const h=k===1?67:68
  const summit=pad(244+k*11,74,h,15,'rock',18,false)
- power(summit,'dash')
- arch(244+k*11,h,74,6,.2,indigo)
+ power(summit,'dash');twin.push(summit)
+ arch(244+k*16.8,h,74,10,PI/2,indigo)
  }
+ twin[0].dashTo=twin[1];twin[1].dashTo=twin[0]
  // Twin highland stair gardens with glazed stone water channels.
  region=6
  const gardens=[]
@@ -611,7 +616,7 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  }
  const vault=line(null,tomb,'masonry',false)
  wall(-82,-274,61,23,2)
- for(const i of [7,8])power(vault[i],'dash')
+ for(const i of [7,8]){power(vault[i],'dash');vault[i].dashTo=vault[15-i]}
  for(let j=0;j<3;j++)arch(-82,42,-252+j*16,11,0,j===1?teal:indigo)
  // The corkscrew haul road descends through the open pit to the flooded mine.
  region=9
@@ -669,7 +674,7 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  }
  const thread=line('Glass Thread',crystals,'salt')
  // The crossing of the figure eight is broken. Dash across either way.
- for(const j of [3,4,10,11])power(thread[j],'dash')
+ for(const j of [3,4,10,11]){power(thread[j],'dash');thread[j].dashTo=thread[j<7?7-j:21-j]}
  for(let i=0;i<95;i++){
  const x=76+rand()*94-47,z=246+rand()*92-46
  if(crystals.some(([u,v])=>hypot(x-u,z-v)<9)||abs(x-76)<9&&abs(z-246)<19)continue

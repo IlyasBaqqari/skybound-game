@@ -25,6 +25,10 @@ try{
  flight(){spawn();pos.y=camY=78;ground=null;grace=0;frame(previous)}
  }`})
  })
+ await page.addInitScript(()=>{
+ localStorage.setItem('skybound-highland-jigsaw-v1','255')
+ localStorage.setItem('skybound-rift-jigsaw-v1','255')
+ })
  await page.goto('http://localhost:3000')
  const run=(method,...args)=>page.evaluate(([method,args])=>window.test[method](...args),[method,args])
  const shot=async n=>{

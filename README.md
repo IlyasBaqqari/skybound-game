@@ -12,23 +12,31 @@ Open dist/index.html in a WebGL 2 browser. For development, use Node.js 22.12 or
 
 ## Flow powers
 
-The first two links of a chain light up yellow bars. Break the chain and the yellow bars disappear. At ×3, all three turn green and add three points to your bank. Each further link adds one. The 12-point meter stays full until you decide to spend it. Press **1** for Super Jump or **2** for Super Dash, or tap the matching choice. A respawn keeps banked points. Starting another course resets them.
+Each world has a hidden jigsaw. Press J or tap the puzzle counter to see your pieces. A new player starts without stored powers. Timed levels supply the moves they teach, even if you have yet to solve their puzzles.
 
-You can carry **three powers** in any combination. Your next move is highlighted on the left. Flow selections and pickups both add to the front of the line. A fourth power replaces the oldest one.
+| World | Pieces | Reward | Slots |
+| --- | --- | --- | --- |
+| Highland Park | 8 blue | Flow and Super Jump | 2 |
+| Saffron Rift | 8 purple | Super Dash | 3 |
+| Solara Isles | 12 yellow | Super Run | 4 |
 
-**Tap to jump.** Your jump starts immediately. A tap just before landing queues another normal jump. Rapid taps let you keep chaining Flow while saving all three powers.
+Before you finish the matching puzzle, Highland's blue pickups launch you 13 m immediately, the Rift's purple pads aim and fire a dash across their gap, and yellow pickups start an eight-second run. Each jigsaw has its own save. Green lightning highlights remaining pieces for ten seconds, even up close.
 
-**Use a stored power.** Tap Shift or the coloured power button for an instant move. For Super Jump and Super Dash, holding it on the ground or in the air immediately starts the hover, zoom and charge. Release any time up to three seconds for a longer move, or keep holding at maximum charge until ready. Press again after the move to use the next stored power.
+Once you unlock Flow, the first two jumps of a chain light up yellow bars. Reach ×3 to bank all three points, then earn one per link. While Super Jump is your only power, a full 12-point meter automatically banks a jump as soon as you have room. Once you have a choice, the meter stays full until you press **1** for Jump, **2** for Dash or **3** for Run, or tap an unlocked power. The newest charge fires first. Adding a power to a full stack replaces the oldest one.
+
+Tap Shift or the coloured power button beside Jump to use a stored move. Hold to charge a jump for **1.25 seconds** or a dash for **0.75 seconds**. Release early for a shorter move, or hold at full charge to aim. Press Space or tap Jump during the charge to cancel and keep your power. Outside a charge, Space always jumps.
 
 - **Blue Super Jump** adds 4.42 m on a quick release or up to 35 m at full charge. The view stays centred. Press Q on ascent to open the glider at the apex, or on descent for an immediate opening. Either way, you need more than 10 m of clearance when the glider opens. Collect rings within 4 m horizontally as you rise. Normal hard landing rules still apply.
 - **Purple Super Dash** covers 8–30 m. Holding the charge stops a fall or lets your jump finish rising, then lifts you up to another 2.17 m. Aim by dragging or using Z and X. The dotted line leads to your purple ghost at the predicted endpoint. Rings along the way count up to 4 m above or below you. Fall distance starts over where you fire, so a low dash can save a long fall.
-- Find blue pickups at Hollow Keep, Windmill Hill and High Peak, and purple ones near Mirror Lake, Switchyard and Sunset Town. They grant a move without spending points. Grey pickups recharge in 90 seconds of play.
+- **Yellow Super Run** lasts 20 seconds when stored. Its bar drains faster on uphill runs. Steer into a curve from water level to run up the transition. A vertical lip launches you straight up. Leave the controls neutral to drop back onto the same curve or jump off early to cross a gap.
+
+Rings, coins and orange slices collect within 2.25 m horizontally. For the first 0.36 seconds after landing, the radius grows to 2.85 m. A separate vertical check keeps collectibles on distant floors out of reach.
 
 ## Movement
 
 Steer in the air to curve your trajectory. Pressing back brakes gradually. Line up tight turns on the ground before takeoff. Running and swimming both start at 9 m/s. Sprinting takes you from 11 m/s to 15 m/s in about 1.7 seconds. Sprint has no cooldown or stamina limit. Faster jumps travel farther with a lower arc.
 
-Green lightning adds six Flow points, up to the twelve-point cap. A single green pulse confirms collection. Your running speed stays the same.
+Once Flow is unlocked, green lightning also adds six points, up to the twelve-point cap. A single green pulse confirms collection. Your running speed stays the same.
 
 Jump again within 180 ms of landing to chain jumps. Above 11 m/s the window extends to 320 ms. A small popup changes colour with each link. Jump near the edge of a platform or a downhill lip for extra height and distance. Grounded movement steps over rises up to 0.8 m. Keep pushing toward a ledge at head height to vault automatically. A reachable ledge takes priority over a wall kick, even if you press Space. Approach a tall wall at an angle and keep moving along it to run for up to 1.3 seconds. Press jump near the wall to launch away once per flight.
 
@@ -42,7 +50,7 @@ Stand still in the glow for **2.5 seconds** to travel. Movement cancels the coun
 
 Start at Amber Gate on the southwest plateau. The Silk Road practice route begins directly ahead. Follow the trails north to the rooftop bazaar and Palm Reach, or head east along the southern rim to the locks, salt gardens and Copper Mine. A missed jump can become a swim. Look for low docks leading back up from the water. Mint gates mark 16 timed ground routes with separate times in each direction.
 
-At the southwest foot of the **Sunspire**, follow the white coins and arrows around the mesa. The five pairs of green crystals mark checkpoints. Blue pads grant Super Jump for the next cliff, purple pads grant Super Dash for the longer crossings. Hold Shift at takeoff and release when charged. These pads recharge in two seconds. To try **Sunwake**, sprint off the east side of the observatory, press E once clear of the ledge and steer through five aerial hoops toward Sailport. Open the parachute with Q to land or aim for open water.
+At the southwest foot of the **Sunspire**, follow the white coins and arrows around the mesa. The five pairs of green crystals mark checkpoints. Blue pads grant Super Jump for the next cliff, purple pads grant Super Dash for the longer crossings. Locked moves activate automatically on these pads. With the power unlocked, hold Shift at takeoff and release when charged. These pads recharge in two seconds. To try **Sunwake**, sprint off the east side of the observatory, press E once clear of the ledge and steer through five aerial hoops toward Sailport. Open the parachute with Q to land or aim for open water.
 
 At **Starwatch** on the northern rim, start at the south arch. Follow the blue coins clockwise around the tower. Use the four Super Jump pads to reach the observatory at 194 m. Hold each jump to full charge, then steer onto the next terrace. For **Starlight**, follow the red arrows west off the runway, press E and bank through seven hoops towards Palm Reach. Your time starts at the first hoop and ends at the mint hoop. Use Q to land or splash down in the lagoon.
 
@@ -58,7 +66,7 @@ Open Outfits with O and switch collections using the world selector. All worlds 
 | 150 coins | Scarab |
 | 300 coins | Eclipse |
 
-Finish a coin colour to unlock the matching wingsuit and glider. The 14 destinations each have an illustrated set. The yellow Caravan trails coins unlock a fifteenth. Collecting everything across all three worlds gives you 52 flight patterns in addition to Match outfit.
+Finish a coin colour to unlock the matching wingsuit and glider. The 14 destinations each have an illustrated set. The yellow Caravan trails coins unlock a fifteenth. Collecting everything across all three worlds gives you 53 flight sets in addition to Match outfit.
 
 ## Solara Isles
 
@@ -66,21 +74,21 @@ Start at the southeast portal in **Cala Verde**. The playable region is 960 m ac
 
 Look for the tall tree in Sky Garden, the lighthouse at Gale Point and the golden tower of Sun Temple. Follow their spiralling routes, using the blue pads to clear the big climbs. At the top of the lighthouse, sprint east along the arrows for **Tailwind**. Press E when clear of the ledge and bank through the five hoops. The last hoop is mint. Use Q with room for the glider to open or land in open water.
 
-On the northwest island, take **Bairro Beat** across the brightly painted rooftops of Vila Sol. At the top of town, take the trail around **Mt Brasa** for 60 slices or follow the ravine into **Ember Vault** to collect 24 more on the inner walls. Pairs of mint crystals mark stations. Use a full Super Jump at each blue pad, then steer onto the next ledge. Touching lava burns the runner and returns you to a checkpoint. Both climbs lead to the rim. Sprint off the east ledge for the seven hoops of **Firebird**.
+On the northwest island, take **Bairro Beat** across the brightly painted rooftops of Vila Sol. At the top of town, take the trail around **Mt Brasa** for 60 slices or follow the ravine into **Ember Vault** to collect 24 more on the inner walls. Pairs of mint crystals mark stations. Alternate blue launches with purple dash crossings. Approach the mint walls at an angle and jump away near the far end. Touching lava burns the runner and returns you to a checkpoint. Both climbs lead to the rim. Sprint off the east ledge for the seven hoops of **Firebird**.
 
-### Tide puzzle and Wave Run
+### Super Run and the ocean routes
 
-Find 12 golden jigsaw pieces around Solara. From 100 metres away their pale beams mark the area. Within 50 metres, look for a floating, glowing piece. Each find reveals part of a beach illustration. Press J or tap the puzzle count to see it. Pieces stay collected between visits. This puzzle is separate from the 500 orange slices.
+Look for 12 golden pieces near the island climbs. Their beacons stay visible through mist and soften to a glow at 50 m. The completed beach picture unlocks Super Run. The puzzle is separate from the 500 slices.
 
-Yellow shoe pickups beside the sea crossings immediately start an eight-second Wave Run. You can use them before finishing the puzzle. They return after 38 seconds of play. Completing the puzzle unlocks **3** at full Flow in every world. Press 3 or select Wave Run to store it, then tap Shift or the yellow ≈ button to start a 20-second run. You can start from the water.
+Yellow pickups at the sea crossings start an eight-second run. You can start from the water. Super Run carries you at 22.5 m/s on flat ground. Turn the camera or steer with the usual movement controls, allowing extra room to bank. Space and the jump arrow still jump. When the timer runs out, deep water brings you back to swimming.
 
-Wave Run carries you at 22.5 m/s. Turn the camera or steer with the usual movement controls, allowing extra room to bank. Space and the jump arrow still jump. When the timer runs out, deep water brings you back to swimming. You can walk across shallows less than 0.93 m deep.
+Race **Sunbreak** along the southern coast for 12 slices or **Outer Reef** down the west coast. Enter either end, follow the floating flags and hit the yellow chargers to top up your run. Try a launch ramp beyond the last gate. The two directions have separate best times.
 
 Vila Sol rises from the waterfront towards the clock tower. Look for the purple launch strips on either side of the fountain square. At Sun Temple, cross from the last gallery onto the upper steps to reach the stone ring.
 
 ### Island wardrobe
 
-The 21 locations have 430 orange slices between them. Look for two more on each sea lane. Collect a complete colour to unlock a matching wingsuit and glider. There are 22 sets including the yellow Sea lanes set. The pink outer portal ring fills at 350 slices, ready for a future destination.
+The 22 locations have 442 orange slices between them. The sea lanes hold the remaining 58. Collect a complete colour to unlock a matching wingsuit and glider. There are 23 sets including the yellow Sea lanes set. The pink outer portal ring fills at 350 slices, ready for a future destination.
 
 | Unlock | Solara Isles outfit |
 | --- | --- |
@@ -113,11 +121,20 @@ All 15 Highland Park local runs start at either mint gate. Follow the highlighte
 
 ## Timed routes
 
-Meadow Run, Amber Crossing and Frostline Pass have eight gates each. Visit gates in order. A ground gate counts when you stand on its platform or come close at deck height. You can approach from any direction, even while charging a power. Airborne hoops count from either direction with an open wingsuit or parachute. Turquoise gates save progress. Near misses at deck height get a small landing assist. Rings are optional. Times are stored locally when available.
+Complete courses in sequence. Each finish unlocks a flight set, and each set ends with a longer master course that awards an outfit. Open **Pause → Progress** for puzzle counts, collectibles, unlocked gear and the next course. The wardrobe’s Level rewards collection lets you equip your prizes in any world.
 
-Skyway Bend and Cloudfall Canyon each include four flights. Touch the orange launch, jump toward the next target and press E for the suit, then Q for the glider. The guide shows horizontal range and drop to the landing zone. Glide with W released for the suggested chute timing. Continue along the ridge to the checkpoint and the next launch.
+| Set | Courses in order | Master outfit |
+| --- | --- | --- |
+| Footwork | Meadow Run → Amber Crossing → Wall Garden → Frostline Pass | Street Rebel |
+| Power Lines | Glacier Rise → Relay Ridge → Tidal Lift → Split Spire | Iron Knight |
+| Flight School | First Flight → Cloud Circuit → Skyway Bend → Cloudfall Canyon | Stardust |
+| Summit Trials | Violet Drift → Second Wind → Razor Ridge → Storm Crest | Neon Fox |
 
-Glacier Rise teaches Super Jump, Relay Ridge uses Super Dash, and Split Spire alternates both. Land on the striped launch pad to pick up the suggested power. Line up on the stripe for a dash and charge slightly beyond the gap. For jumps, charge above the height marked on the route panel and steer toward the landing.
+Visit gates in order. Ground gates count on the platform or close by at deck height from any direction, even during a charge. Airborne hoops require an open wingsuit or parachute. Turquoise gates save progress. Rings are optional. Best times are stored locally.
+
+Glacier Rise teaches Super Jump and Relay Ridge uses Super Dash. Land on the striped pad to pick up the suggested power. In **Tidal Lift**, face the flags and tap Shift to start each crossing. Steer through the slalom, aim up the curved ramp and land on the raised platform. Turn to face the next line. Split Spire starts on the water before combining jumps and dashes.
+
+Skyway Bend and Cloudfall Canyon include multiple flights. Jump toward the target and press E for the suit, then Q for the glider. The guide shows range and drop to the landing zone. Glide with W released for the suggested chute timing.
 
 ## Air trials
 
@@ -128,7 +145,7 @@ Glacier Rise teaches Super Jump, Relay Ridge uses Super Dash, and Split Spire al
 
 ## Continuing locally
 
-Open this folder in a local Codex conversation. The game, movement, race layouts and HUD logic live in main.js. Saffron Rift terrain, routes and coins live in rift.js. Solara Isles terrain, sea lanes, slices and volcano effects live in isles.js. Run `npm run test:isles` to check travel, rewards, the puzzle, water running, lava, flights and individual jumps in Solara Isles. Portal visuals, travel and the activation cutscene live in portal.js. Wardrobe saves, character models and flight patterns live in wardrobe.js, outfits.js and flight-gear.js. The Flow meter and pickups live in abilities.js. The jigsaw, shoreline pickups, water trail and eruption splash live in tide.js. The dash ghost, charge glow and release burst are in charge.js. The roads, valley terrain and lake crossing data are in valley.js. Sprint courses and their elevation profiles are in speedways.js. The boundary check and dot wipe are in boundaries.js. Run node drive.mjs with the dev server running for the bidirectional road test. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.
+Open this folder in a local Codex conversation. The game, movement, race layouts and HUD logic live in main.js. Saffron Rift terrain, routes and coins live in rift.js. Solara Isles terrain, sea lanes, slices and volcano effects live in isles.js. Run `npm run test:isles` to check travel, rewards, the puzzle, water running, lava, flights and individual jumps in Solara Isles. Portal visuals, travel and the activation cutscene live in portal.js. Wardrobe saves, character models and flight patterns live in wardrobe.js, outfits.js and flight-gear.js. The Flow meter and pickups live in abilities.js. The jigsaws, shoreline pickups, water trail and eruption splash live in tide.js. Look in wave-park.js for the ocean races, Tidal Lift and ramp physics. Course order, rewards and the progress screen live in campaign.js and progression.css. Use node water-routes.mjs and node progression.mjs for the pickup, water course and progression checks. The dash ghost, charge glow and release burst are in charge.js. The roads, valley terrain and lake crossing data are in valley.js. Sprint courses and their elevation profiles are in speedways.js. The boundary check and dot wipe are in boundaries.js. Run node drive.mjs with the dev server running for the bidirectional road test. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.
 
 ## Outfits
 

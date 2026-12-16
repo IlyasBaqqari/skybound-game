@@ -22,7 +22,35 @@ export function fabric(area){
  for(const sign of [1,-1]){
  ctx.save();ctx.scale(sign,1)
  ctx.beginPath();ctx.rect(0,0,256,192);ctx.clip()
- switch(area.name){
+ if(area.set!==undefined){
+ switch(area.set){
+ case 0:
+ fill(ink,'M0 0H256V34L135 136H45L0 174Z')
+ for(let j=0;j<3;j++)line(j===1?ice:color,16,'M0 '+(50+j*33)+'L120 '+(84+j*33)+'L264 '+(-35+j*33))
+ break
+ case 1:
+ fill(ink,'M0 0L84 64H256V150H78L0 192Z')
+ for(let i=0;i<3;i++){
+ const y=79+i*26
+ line(i===1?ice:color,5,'M0 103L58 '+y+'H199L227 '+(y-27)+'H256')
+ disc(color,146+i*19,y,8);disc(ink,146+i*19,y,4)
+ }
+ break
+ case 2:
+ fill(ink,'M0 0H256Q157 205 0 192Z')
+ for(let i=0;i<6;i++){
+ ctx.save();ctx.translate(38*i,25)
+ fill(i%2?ice:color,'M-37 142Q-11 31 49 -15Q43 64 -37 142')
+ ctx.restore()
+ }
+ break
+ case 3:
+ fill(ink,'M0 0H256L173 128L198 90L93 169L110 124L0 188Z')
+ fill(color,'M11 37L250 7L142 70L156 48L46 109Z')
+ fill(ice,'M46 54L165 32L77 82Z')
+ break
+ }
+ }else switch(area.name){
  case 'Cala Verde':
  for(const x of [0,178]){
  disc(ice,x,103,84);disc('#fc7421',x,103,74)
@@ -147,6 +175,11 @@ export function fabric(area){
  fill('#ff4e6d','M0 0L114 92 0 192ZM114 92L256 0V192Z')
  fill('#ffcd28','M114 92L184 44L256 92L184 144Z')
  line(ice,7,'M0 0L256 192M256 0L0 192')
+ break
+ case 'Sunbreak':
+ fill(ink,'M0 0H256V192H0Z')
+ disc(color,114,91,76)
+ for(let j=0;j<3;j++)line(j===1?ice:'#0acacc',15,'M0 '+(107+j*33)+'q52 -39 116 0t154 -4')
  break
  case 'Sea lanes':
  fill('#0062a6','M0 0H256V192H0Z')
@@ -346,7 +379,7 @@ export function flightGear(body,runner,paint){
  suit.visible=canopy.visible=false
  const cloth=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.74})
  const cable=new T.MeshStandardMaterial({color:0x172942})
- const wings=[],borders=[],panels=[]
+ const wings=[],borders=[],panels=[],cords=[]
  const add=(parent,geometry,material,x,y,z)=>{
  const mesh=new T.Mesh(geometry,material)
  mesh.position.set(x,y,z);parent.add(mesh);return mesh
@@ -363,6 +396,7 @@ export function flightGear(body,runner,paint){
  for(const depth of [-1,1]){
  const start=new T.Vector3(side*.36,1.35,depth*.12),end=new T.Vector3(side*2.7,4.6,depth*.84)
  const cord=add(canopy,new T.BoxGeometry(.028,start.distanceTo(end),.028),cable,0,0,0)
+ cords.push({cord,start,side,depth,length:start.distanceTo(end)})
  cord.position.lerpVectors(start,end,.5)
  cord.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),end.sub(start).normalize())
  }
@@ -382,12 +416,45 @@ export function flightGear(body,runner,paint){
  panel.rotation.z=-x*.205
  panels.push({panel,original})
  }
- function apply(area){
+ // Cut, camber and sweep belong to the equipped set across all worlds.
+ function apply(area,look=0){
  const map=area?fabric(area):null
  if(map!==cloth.map){cloth.map=map;cloth.needsUpdate=true}
- for(const wing of wings)wing.material=area?cloth:paint.shell
- for(const stripe of borders)stripe.material=area?cable:paint.plate
- for(const {panel,original} of panels)panel.material=area?cloth:original
+ const shape=area?(area.set!==undefined?3+area.set:area.coin?1:area.slice?2:0):look>=19?look-16:look>=10?2:look>=5?1:0
+ const variant=area?.variant??0
+ const [reach,tail,tip,sweep,bow,scallop]=[
+ [1.08,.30,-.93,0,.115,0],[1.21,.39,-1.13,.52,.164,.03],[1.29,.55,-.97,-.36,.072,.17],
+ [1.14,.32,-.86,.21,.097,.05],[1.28,.51,-1.04,.69,.125,.016],
+ [1.22,.33,-1.22,-.46,.176,.094],[1.39,.42,-1.16,.81,.143,.14]
+ ][shape]
+ const width=reach+variant*.042,drop=tip-variant*.042
+ wings.forEach((wing,i)=>{
+ const side=i?1:-1,geo=wing.geometry,edge=borders[i]
+ const v=geo.attributes.position
+ v.setXYZ(1,side*width,.16,0);v.setXYZ(2,side*tail,drop,0)
+ v.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere()
+ wing.material=area?cloth:paint.shell
+ edge.material=area?cable:paint.plate
+ if(shape){
+ edge.position.set(side*(width+tail)/2,(.16+drop)/2,0)
+ edge.rotation.z=-side*Math.atan2(width-tail,.16-drop)
+ edge.scale.y=Math.hypot(width-tail,.16-drop)/1.32
+ }else{edge.position.set(side*.64,-.4,0);edge.rotation.z=-side*.61;edge.scale.y=1}
+ })
+ const arch=bow+variant*.008
+ for(const [j,{panel,original}] of panels.entries()){
+ const i=j-6,x=i*.48,u=Math.abs(i)/6
+ panel.material=area?cloth:original
+ panel.position.set(x,5.55-x*x*arch,u*u*sweep)
+ panel.rotation.z=shape?-Math.atan(2*x*arch):-x*.205
+ panel.scale.z=1+(i%2?scallop:0)+u*(variant*.044-Math.abs(sweep)*.32)
+ }
+ for(const {cord,start,side,depth,length} of cords){
+ const end=new T.Vector3(side*2.7,shape?5.44-7.29*arch:4.6,depth*.84+sweep*.87)
+ cord.scale.y=start.distanceTo(end)/length
+ cord.position.lerpVectors(start,end,.5)
+ cord.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),end.sub(start).normalize())
+ }
  }
  return {suit,canopy,apply}
 }

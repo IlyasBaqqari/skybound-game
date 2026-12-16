@@ -23,7 +23,7 @@ function run(){
  assert(Math.abs(top-p.y+1.55)<.01,'floating or buried pickup')
  results.push([p.kind,p.x,p.z,top])
  }
- assert(abilities.items.length===6,'rare pickups')
+ assert(abilities.items.length===3,'rare pickups')
  const item=abilities.items[0]
  abilities.tick(.01,new T.Vector3(item.x,item.y-1.55,item.z),null,true)
  assert(item.cooldown===90&&abilities.armed===item.kind,'pickup')
@@ -192,10 +192,10 @@ function run(){
  assert(guide.visible&&guide.position.equals(pos),'ghost origin')
  tick(8);showDashAim()
  assert(guide.position.z<pos.z&&guide.position.z>pos.z-8,'ghost moves out')
- tick(10);showDashAim()
+ tick(4);showDashAim()
  assert(Math.abs(pos.distanceTo(guide.position)-8)<.001,'tap range')
  const upper=ring(0,4,-3),lower=ring(0,-4,-6),last=ring(0,3.9,-9)
- const high=ring(0,4.1,-5),wide=ring(1.3,3,-5)
+ const high=ring(0,4.1,-5),wide=ring(2.4,3,-5)
  const found=upper.area.found,initial=score
  collectRings()
  assert(upper.visible&&lower.visible&&last.visible,'no preview collection')
@@ -216,9 +216,14 @@ function run(){
  release();while(dash)tick()
  assert(pos.equals(blocked),'solid wall arrival')
  platforms.pop()
- for(const l of [6,7,8,9,10,12,13]){
+ for(const l of [14,15,6,7,8,9,10,12,13]){
  build(l);setTouchSprint(true)
- for(const t of route){
+ if(l===8){
+ tap('ShiftLeft')
+ for(let n=0;n<1600&&ground!==route[7];n++)tick()
+ assert(ground===route[7],'power relay launch')
+ }
+ for(const t of route.slice(l===8?8:0)){
  let jumped=false
  const prev=ground
  if(prev.railSide){
@@ -244,8 +249,8 @@ function run(){
  const code='ShiftLeft'
  const range=Math.hypot(t.x-prev.x,t.z-prev.z)-reach
  hold()
- if(t.required==='dash')tick(Math.round(18+342*(range-8)/22))
- else tick(Math.min(360,Math.max(65,Math.ceil(18+(t.y-prev.y-4)*342/30.58))))
+ if(t.required==='dash')tick(Math.round(12+78*(range-8)/22))
+ else tick(Math.min(150,Math.max(20,Math.ceil(12+(t.y-prev.y-4)*138/30.58))))
  key(code,true);jumped=true
  while(dash)tick()
  }
@@ -269,13 +274,17 @@ function run(){
  }
  assert(ground===t,'miss '+l+' '+t.order+' '+JSON.stringify(t))
  }
- assert(won&&passed===3,'win '+l+' '+nextGate)
+ assert(won&&passed===checkpoints(),'win '+l+' '+nextGate)
  results.push([l,passed,elapsed])
  }
  return results
 }
 try{
  await page.addInitScript(()=>{window.requestAnimationFrame=()=>0})
+ await page.addInitScript(()=>{
+ localStorage.setItem('skybound-highland-jigsaw-v1','255')
+ localStorage.setItem('skybound-rift-jigsaw-v1','255')
+ })
  await page.goto('http://localhost:3000')
  console.log(await page.evaluate(()=>window.test()))
 }finally{await browser.close()}

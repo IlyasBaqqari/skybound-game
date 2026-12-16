@@ -334,7 +334,7 @@ function run(){
  }
  assert(ground===target,'miss '+l+' '+target.order)
  }
- assert(won&&passed===3,'no win')
+ assert(won&&passed===checkpoints(),'no win')
  results.push([l,score,passed,elapsed])
  won=false;resume();pos.set(0,23,2);ground=null;vx=vy=vz=0;apex=23
  for(let i=0;i<500&&!ground;i++)tick()
@@ -364,7 +364,7 @@ function run(){
  }
  assert(ground===target,'miss '+l+' '+target.order+' '+JSON.stringify(target))
  }
- assert(won&&passed===3,'no win '+l)
+ assert(won&&passed===checkpoints(),'no win '+l)
  results.push([l,score,passed,elapsed])
  }
  // Test the extended landing zones without changing the physics collider.
@@ -382,6 +382,10 @@ function run(){
 }
 try{
  await page.addInitScript(()=>{window.requestAnimationFrame=()=>0})
+ await page.addInitScript(()=>{
+ localStorage.setItem('skybound-highland-jigsaw-v1','255')
+ localStorage.setItem('skybound-rift-jigsaw-v1','255')
+ })
  await page.goto('http://localhost:3000')
  console.log(await page.evaluate(()=>window.test()))
 }finally{await browser.close()}

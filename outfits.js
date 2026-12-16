@@ -21,12 +21,16 @@ export const outfits=[
  {name:'Lionfish',cost:250,accent:'#ff7972',shell:0xb72b3f,trim:0xf75823,base:0x4a1329,plate:0xffefd1,light:0xffc249},
  {name:'Firebird',cost:300,accent:'#ff7034',shell:0x8b142f,trim:0xff6321,base:0x331333,plate:0xffc444,light:0xffeb8b},
  {name:'Storm Macaw',cost:400,accent:'#45e3ff',shell:0x24227b,trim:0x197aff,base:0x111238,plate:0x2effc2,light:0xd9fffb},
- {name:'Sol Invictus',cost:500,accent:'#ffda72',shell:0xfff4dc,trim:0xff672d,base:0x341e50,plate:0xffb01f,light:0xff51ae}
+ {name:'Sol Invictus',cost:500,accent:'#ffda72',shell:0xfff4dc,trim:0xff672d,base:0x341e50,plate:0xffb01f,light:0xff51ae},
+ {name:'Street Rebel',cost:0,accent:'#ff4696',shell:0x322343,trim:0xff247a,base:0x101527,plate:0xfaded1,light:0x6cffee},
+ {name:'Iron Knight',cost:0,accent:'#ffd064',shell:0x859ac9,trim:0xaf2049,base:0x192440,plate:0xffc155,light:0x8cffff},
+ {name:'Stardust',cost:0,accent:'#90f5ff',shell:0xe8eaff,trim:0x8476fd,base:0x221946,plate:0x36dfe5,light:0xff99bb},
+ {name:'Neon Fox',cost:0,accent:'#ff7a32',shell:0xf43b1d,trim:0xff871b,base:0x211840,plate:0xfff0cb,light:0x2bfde9}
 ]
 export function showDesign(root,index){
  const forms={classic:index<3||index>=5&&index<8||index>=10&&index<13,wing:index===3||index===4,royal:index===4,
  scout:index>=5&&index<=7,guardian:index===8||index===9,eclipse:index===9,
- skipper:index>=10&&index<13,diver:index>=13&&index<16,bird:index>=16,sun:index===18,macaw:index===17}
+ skipper:index>=10&&index<13,diver:index>=13&&index<16,punk:index===19,knight:index===20,star:index===21,fox:index===22,bird:index>=16&&index<=18,sun:index===18,macaw:index===17}
  root.traverse(part=>{
  const form=part.userData.form
  if(form)part.visible=forms[form]
@@ -209,6 +213,59 @@ export function makeRunner(){
  box(sun,j%2?'light':'plate',.57*Math.cos(a),1.89+.57*Math.sin(a),.372,.064,j%2?.15:.25,.05,.024).rotation.z=a-1.57
  }
  box(sun,'light',0,1.874,-.37,.149,.149,.082,.025).rotation.z=.785
+ const punk=group(body,'punk'),knight=group(body,'knight'),star=group(body,'star'),fox=group(body,'fox')
+ // Studded jacket, spiked crest and an electric zigzag across the back.
+ box(punk,'base',0,1.63,0,.72,.65,.68,.18)
+ box(punk,'light',0,1.62,-.32,.69,.16,.1,.04)
+ box(punk,'trim',0,1.29,0,.84,.18,.62,.06)
+ for(let j=-3;j<=3;j++){
+ box(punk,'trim',0,2.01-.008*j*j,.11*j,.16,.49-.03*Math.abs(j),.095,.035).rotation.x=j*.24
+ box(punk,'plate',j*.093,.74,.242,.048,.047,.04)
+ }
+ box(punk,'light',-.03,1.085,.235,.106,.25,.035).rotation.z=-.67
+ box(punk,'light',.038,.934,.236,.105,.22,.038).rotation.z=-.68
+ box(punk,'light',0,1.014,.239,.221,.063,.04)
+ // Fluted visor, plume and a swallowtail tabard.
+ box(knight,'shell',0,1.64,0,.755,.716,.69,.16)
+ box(knight,'base',0,1.67,-.315,.73,.152,.15,.045)
+ box(knight,'plate',0,1.67,-.404,.066,.355,.052)
+ for(let j=-2;j<=2;j++)box(knight,'base',j*.094,1.455,-.349,.04,.132,.07)
+ for(let j=0;j<6;j++)box(knight,'trim',0,2.061+Math.sin(j*.69)*.108,j*.097,.142,.21,.153,.045).rotation.x=j*.34
+ box(knight,'trim',0,.964,.294,.632,.8,.106,.04)
+ box(knight,'plate',0,.953,.361,.207,.207,.042).rotation.z=.785
+ // Pressure helmet and luminous orbital life support.
+ box(star,'shell',0,1.69,0,.872,.842,.855,.29)
+ box(star,'glass',0,1.67,-.247,.83,.629,.54,.26)
+ box(star,'light',-.15,1.78,-.505,.22,.04,.041,.018).rotation.z=.36
+ loop(star,'plate',0,1.735,.08,.6,.028)
+ star.children.at(-1).rotation.x=1.22
+ box(star,'base',0,1,.315,.56,.61,.27,.09)
+ loop(star,'light',0,1.01,.459,.177,.027)
+ box(fox,'shell',0,1.61,0,.77,.651,.68,.16)
+ box(fox,'plate',0,1.416,-.34,.411,.21,.245,.079)
+ box(fox,'base',0,1.47,-.47,.135,.1,.054,.025)
+ for(const k of [-1,1]){
+ box(punk,'trim',k*.368,1.587,.048,.092,.273,.33,.04)
+ box(knight,'plate',k*.28,1.09,.35,.097,.52,.045).rotation.z=k*.36
+ box(knight,'trim',k*.154,.588,.334,.313,.42,.096).rotation.z=k*.24
+ box(star,'trim',k*.417,1.666,0,.113,.376,.29,.052)
+ box(star,'plate',k*.274,.982,.369,.122,.527,.18,.057)
+ box(fox,'base',k*.302,1.977,.003,.275,.543,.188,.062).rotation.z=-k*.31
+ box(fox,'light',k*.318,2.011,-.097,.14,.313,.034,.023).rotation.z=-k*.31
+ box(fox,'plate',k*.303,1.494,-.212,.34,.172,.302,.057).rotation.z=k*.502
+ box(fox,'base',k*.167,1.653,-.338,.268,.143,.094,.029).rotation.z=k*.235
+ box(fox,'light',k*.164,1.655,-.393,.152,.056,.031).rotation.z=k*.235
+ for(let j=0;j<3;j++)box(fox,j===2?'plate':'trim',k*(.102+j*.069),1.03-j*.203,.357+j*.11,.292,.384,.265,.106).rotation.x=-.46
+ }
+ for(const {arm,leg,k} of limbs){
+ const armor=group(arm,'knight'),jacket=group(arm,'punk')
+ for(let j=0;j<3;j++)box(armor,j===2?'plate':'shell',0,.088-j*.12,0,.38-j*.026,.154,.439,.052)
+ box(group(leg,'knight'),'shell',0,-.432,-.033,.287,.306,.37,.063)
+ box(jacket,'base',0,0,0,.32,.265,.38,.058)
+ for(let j=-1;j<=1;j++)box(jacket,'plate',k*.079,.134,j*.1,.063,.149,.056,.022).rotation.z=-k*.39
+ box(group(leg,'star'),'trim',0,-.485,0,.293,.114,.327,.045)
+ box(group(arm,'fox'),'base',0,-.387,0,.292,.245,.338,.054)
+ }
  function wear(index){
  const look=outfits[index]
  const colors={...look,glass:0x11172f,pack:index?look.trim:0x36435b,ear:index?look.trim:0xff8b2f}

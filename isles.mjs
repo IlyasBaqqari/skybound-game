@@ -107,7 +107,7 @@ try{
  }
  await open();await page.click('#gearTab')
  const designs=await page.evaluate(()=>[...document.querySelectorAll('#patterns canvas')].map(canvas=>canvas.toDataURL()))
- assert.equal(new Set(designs).size,23)
+ assert.equal(new Set(designs).size,24)
  assert.equal(await page.locator('#patterns .lock svg').count(),1)
  await page.locator('#patterns button').nth(5).click()
  await page.click('#equip');await shot('gear');await close()

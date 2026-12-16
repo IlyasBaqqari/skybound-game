@@ -10,6 +10,10 @@ try{
  const response=await route.fetch()
  await route.fulfill({response,body:await response.text()+'\nwindow.traverseIsles='+traverseIsles.toString()})
  })
+ await page.addInitScript(()=>{
+ localStorage.setItem('skybound-highland-jigsaw-v1','255')
+ localStorage.setItem('skybound-rift-jigsaw-v1','255')
+ })
  await page.goto('http://localhost:3000')
  const result=await page.evaluate(()=>window.traverseIsles())
  console.log(JSON.stringify(result))
@@ -37,7 +41,7 @@ function traverseIsles(){
  const charging=abilities.armed
  if(!charging)return false
  pressPower()
- const hold=charging==='dash'?.15+2.85*(d-8)/22:3
+ const hold=charging==='dash'?.1+.65*(d-8)/22:3
  for(let i=0;i<hold*120;i++)step(1/120)
  releasePower()
  }else{
@@ -58,11 +62,31 @@ function traverseIsles(){
  }
  return false
  }
+ function wallRun(a,b){
+ resetInput();checkpoint=a;spawn()
+ const {side,alongX}=a.wallLine
+ const dir=Math.sign(alongX?b.x-a.x:b.z-a.z)
+ const axis=alongX?'x':'z',across=alongX?'z':'x'
+ pos[across]+=side*2.34
+ pos[axis]+=dir*2.72
+ setTouchSprint(true);pace=1
+ yaw=Math.atan2(alongX?-dir:0,alongX?0:-dir)
+ keys.add('KeyW');vx=alongX?dir*15:0;vz=alongX?0:dir*15
+ pressJump()
+ let ran=false
+ for(let i=0;i<270;i++){
+ step(1/120);if(runTime>.05)ran=true
+ if(ground===b)return ran
+ if(crash)break
+ }
+ return false
+ }
  const trips=islandRoutes.map(line=>[line[0].climbRoute||line.at(-1).peakName||runs.find(r=>r.points===line)?.name,line])
  const crown=islandRoutes.find(line=>line.at(-1).peakName==='Solstice').at(-1)
  const shrine=[crown,...platforms.filter(p=>p.sundialStep!==undefined),platforms.find(p=>p.temple===8)]
  trips.push(['Sun Temple crown',shrine],['Sun Temple return',shrine.slice().reverse()])
  for(const run of runs){
+ if(run.points[0].wave)continue
  if(!islandRoutes.includes(run.points))trips.push([run.name,run.points])
  trips.push([run.name+' back',run.points.slice().reverse()])
  }
@@ -74,6 +98,11 @@ function traverseIsles(){
  for(let j=1;j<track.length;j++){
  const a=track[j-1],b=track[j]
  const d=Math.hypot(a.x-b.x,a.z-b.z)
+ if(a.wallLine){
+ if(wallRun(a,b))passed++
+ else failed.push([name,'wall',j-1,pos.toArray().map(Math.round),runTime])
+ continue
+ }
  if(a.launch&&(d>17||b.y-a.y>6)&&launch(a,b,0,0,true)){passed++;continue}
  if([[15,.85],[12,.65],[9,.55],[15,0],[9,0],[15,.18],[13,1.6]].some(([speed,offset])=>launch(a,b,speed,offset))){passed++;continue}
  failed.push([name,j-1,+d.toFixed(1),+(b.y-a.y).toFixed(1)])

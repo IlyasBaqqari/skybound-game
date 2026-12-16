@@ -6,18 +6,18 @@
 <div class="right"><div class="panel" id="score"><i></i><span id="count">0</span><small>/ 15</small></div><button id="pause" aria-label="Pause game"><svg viewBox="0 0 24 24"><path stroke-width="5" d="M8 5v14M16 5v14"/></svg></button></div>
 </header>
 <nav><button id="free" class="selected">Playground</button><button id="levels">Levels</button><button id="outfits" title="Outfits (O)" aria-label="Outfits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a4 4 0 0 0 8 0l6 3-2 5-3-1v11H7V10l-3 1-2-5z"/></svg><span>Outfits</span></button></nav><div id="route" class="panel"><div><svg viewBox="0 0 24 24"><path d="M4 22V3m0 1q4-3 8 0t8 0v10q-4 3-8 0t-8 0" fill="currentColor"/></svg>MEADOW RUN</div><div class="segments"><b></b><b></b><b></b><b></b></div><span id="status">Checkpoint 0 / 3</span></div>
-<button id="puzzleButton" hidden aria-label="Solara jigsaw (J)"><svg viewBox="0 0 24 24"><path d="M3 6h6a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v4H3v-4a3 3 0 1 0 0-6z"/></svg><span></span></button>
+<button id="puzzleButton" hidden aria-label="World jigsaw (J)"><svg viewBox="0 0 24 24"><path d="M3 6h6a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v4H3v-4a3 3 0 1 0 0-6z"/></svg><span></span></button>
 <dialog id="puzzle" aria-labelledby="puzzleTitle"><button id="closePuzzle" aria-label="Close puzzle">×</button><small>SOLARA ISLES</small><h2 id="puzzleTitle">Tide puzzle</h2><canvas width="800" height="600" id="picture"></canvas><p></p></dialog>
 <div id="puzzleProgress" hidden><canvas width="200" height="150"></canvas><b></b></div>
 <div id="help" class="panel"><kbd>W A S D</kbd> Move <kbd>W W</kbd> Sprint <kbd>Space</kbd> Jump <kbd>R</kbd> Respawn <kbd>Drag</kbd> Look</div>
 <button id="map" aria-label="Toggle local and full map (M)"><canvas id="radar" width="460" height="460"></canvas><span id="place"></span></button><div id="touch"><button id="sprint" aria-pressed="false">Sprint</button><button id="fly" hidden>Wingsuit</button><button id="glider" hidden>Glider</button><div id="stick"><div></div></div><button id="activate" hidden aria-label="Power">⇈</button><button id="jump" aria-label="Jump">↑</button></div>
 <div id="meter" class="panel"><div id="gauge"><div id="rail"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><path d="M5 9h14M12 9v6m-5 6 5-6 5 6"/></svg></div><div><span id="zone"></span><div id="alt"></div><span id="datum">GROUND</span></div></div><span id="combo"></span><span id="speed">0.0</span> m/s</div><div id="bank">
 <div id="flow" hidden></div>
-<div id="pick" hidden><button id="jumpChoice"><kbd>1</kbd> Super Jump</button><button id="dashChoice"><kbd>2</kbd> Super Dash</button><button id="surfChoice" hidden><kbd>3</kbd> Wave Run</button></div>
-<div id="ready" hidden><span id="stack" aria-label="Power order"><i></i><i></i><i></i></span><span id="readyText"></span><div id="charge"></div></div>
+<div id="pick" hidden><button id="jumpChoice"><kbd>1</kbd> Super Jump</button><button id="dashChoice"><kbd>2</kbd> Super Dash</button><button id="surfChoice" hidden><kbd>3</kbd> Super Run</button></div>
+<div id="ready" hidden><span id="stack" aria-label="Power order"><i></i><i></i><i></i><i></i></span><span id="readyText"></span><div id="charge"></div></div>
 <div id="points">FLOW <div id="cells"></div><span id="amount">0/12</span></div>
 </div><div id="toast"></div>
-<div id="overlay" hidden><section><strong>MEADOW RUN</strong><h1></h1><p></p><div id="choices"></div><button id="resume">Resume</button><button id="return">Respawn</button><button id="restart">Restart run</button></section></div>
+<div id="overlay" hidden><section><strong>MEADOW RUN</strong><h1></h1><p></p><div id="choices"></div><div id="progressView" hidden></div><button id="progress">Progress</button><button id="resume">Resume</button><button id="return">Respawn</button><button id="restart">Restart run</button></section></div>
 <button id="unlocked" aria-live="polite" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a4 4 0 0 0 8 0l6 3-2 5-3-1v11H7V10l-3 1-2-5z"/></svg><span id="reward"></span><kbd>O</kbd></button>
 <div id="portalTitle" hidden><span>200 rings · Saffron Rift</span>Portal now open</div><div id="zap"></div><div id="portalCount" hidden><span id="gateRings"></span><div></div><span id="needed"></span></div><div id="portalHint" hidden></div>
 <dialog id="worlds" aria-labelledby="chooseWorld">
@@ -26,7 +26,7 @@
 <button id="stay"></button></dialog>
 <dialog id="wardrobe" aria-label="Wardrobe">
 <div class="lockerHead"><div id="kitTabs"><button id="lookTab" aria-pressed="true">Outfits</button><button id="gearTab" aria-pressed="false">Flight gear</button></div>
-<div class="tally"><i></i><span id="worldCount"></span> / <span id="worldTotal">300</span> <span id="currency">rings</span><select id="collection" aria-label="Wardrobe world" hidden><option value="0">Highland Park</option><option value="1">Saffron Rift</option><option value="2">Solara Isles</option></select></div>
+<div class="tally"><i></i><span id="worldCount"></span> / <span id="worldTotal">300</span> <span id="currency">rings</span><select id="collection" aria-label="Wardrobe world" hidden><option value="0">Highland Park</option><option value="1">Saffron Rift</option><option value="2">Solara Isles</option><option value="3">Level rewards</option></select></div>
 <button id="closeLooks" aria-label="Close outfits" autofocus><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <div class="closet">
 <div id="stage">

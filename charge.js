@@ -156,3 +156,60 @@ export function dashGhost(body,limbs){
  }
  return ghost
 }
+
+// Keep four articulated poses in one draw call. The proxy boxes use the live
+// outfit's part transforms, including the changing arm and leg angles.
+export function afterimages(scene,body){
+ const geo=new T.BoxGeometry(1,1,1)
+ const opacity=new T.InstancedBufferAttribute(new Float32Array(512),1)
+ geo.setAttribute('density',opacity)
+ const material=new T.ShaderMaterial({
+ transparent:true,depthWrite:false,
+ vertexShader:`attribute float density;varying float d;
+ void main(){d=density;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying float d;
+ void main(){
+ float h=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+ if(h>d)discard;
+ gl_FragColor=vec4(1.,.74,.018,.75);
+ #include <colorspace_fragment>
+ }`
+ })
+ const ghosts=new T.InstancedMesh(geo,material,512)
+ ghosts.frustumCulled=false
+ ghosts.visible=false
+ scene.add(ghosts)
+ const poses=Array.from({length:5},()=>({mat:[],n:0,age:1}))
+ const size=new T.Vector3(),center=new T.Vector3()
+ let clock=0,index=0
+ return (dt,running)=>{
+ if(!running){ghosts.visible=false;clock=0;return}
+ if(!ghosts.visible)for(const p of poses)p.age=1
+ ghosts.visible=true
+ if((clock-=dt)<=0){
+ clock=.037
+ const pose=poses[index++%poses.length]
+ pose.n=pose.age=0
+ body.updateWorldMatrix(true,true)
+ body.traverseVisible(part=>{
+ if(!part.isMesh||pose.n>=100)return
+ const geom=part.geometry
+ if(!geom.boundingBox)geom.computeBoundingBox()
+ geom.boundingBox.getSize(size);geom.boundingBox.getCenter(center)
+ if(Math.min(size.x,size.y,size.z)<.084)return
+ const m=pose.mat[pose.n]??=new T.Matrix4()
+ m.makeTranslation(center).scale(size).premultiply(part.matrixWorld)
+ pose.n++
+ })
+ }
+ let n=0
+ for(const pose of poses){
+ if(pose.age>.245)continue
+ if(pose.age>.007)for(let i=0;i<pose.n;i++){
+ ghosts.setMatrixAt(n,pose.mat[i]);opacity.setX(n++,.37*(1-pose.age/.245))
+ }
+ pose.age+=dt
+ }
+ ghosts.count=n;opacity.needsUpdate=ghosts.instanceMatrix.needsUpdate=true
+ }
+}

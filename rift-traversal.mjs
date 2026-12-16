@@ -10,6 +10,10 @@ try{
  const response=await route.fetch()
  await route.fulfill({response,body:await response.text()+'\nwindow.traverseRift='+traverseRift.toString()})
  })
+ await page.addInitScript(()=>{
+ localStorage.setItem('skybound-highland-jigsaw-v1','255')
+ localStorage.setItem('skybound-rift-jigsaw-v1','255')
+ })
  await page.goto('http://localhost:3000')
  const result=await page.evaluate(()=>window.traverseRift())
  console.log(JSON.stringify(result))
@@ -37,7 +41,7 @@ function traverseRift(){
  const charging=abilities.armed
  if(!charging)return false
  pressPower()
- const hold=charging==='dash'?.15+2.85*(d-8)/22:2.93
+ const hold=charging==='dash'?.1+.65*(d-8)/22:2.93
  for(let i=0;i<hold*120;i++)step(1/120)
  releasePower()
  }else{
