@@ -996,8 +996,13 @@ function practiceLanding(p){
 function practiceHUD(){
  const touch=matchMedia('(pointer:coarse),(max-width:650px)').matches
  const el=$('practice')
- if(ground?.waterStart&&hasLagoon(mode)){
- el.hidden=false;el.textContent=touch?'Face the flags · Tap ≋ to run up the ramp':'Face the flags · Shift to run up the ramp'
+ const launch=!!ground?.waterStart&&hasLagoon(mode)
+ el.classList.toggle('launch',launch)
+ if(launch){
+ el.hidden=surfTime>0
+ const ready=abilities.armed==='surf'
+ if(touch||innerWidth<=970)el.textContent=ready?(touch?'Tap ≋ to run':'Shift to run'):'Collect Super Run'
+ else el.textContent=ready?'Face the flags · Press Shift to run':'Collect the yellow Super Run ahead'
  return
  }
  if((mode===14||mode===15)&&!flight&&ground){
@@ -1543,7 +1548,6 @@ function skyRace(level){
  if(launch){
  for(const k of [-1,1])box(blocks,orange,x+k*4.8,y+.035,z,.4,.07,10)
  }
- if(launch&&i===11)lightning(x,y,z)
  if(hub)p.kind=i===end?'finish':'check'
  if(hub||landing)gate(p,landing?0xffb73d:i===end?orange:mint)
  if(landing){
@@ -1825,7 +1829,6 @@ function course(level){
  }
  if(i===points.length-1)for(let j=0;j<12;j++)box(blocks,j%2?navy:white,x-2.75+j*.5,y+3.55,z,.5,.5,.12)
  }
- if(i===5||i===18)lightning(x,y,z)
  p.order=i+1;route.push(p)
  if(!hub&&p.order%4===0)gate(p,0xffb73d)
  const next=points[i+1]
@@ -1888,7 +1891,7 @@ function changeMode(level){
 function build(level){
  closet.hideNotice()
  descent.reset()
- abilities.reset()
+ abilities.reset(level)
  wipe=0;returning=false
  worldIndex=level?0:+selectedWorld
  rift=worldIndex===1;isles=worldIndex===2
@@ -1917,7 +1920,7 @@ function build(level){
  if(level<4)field()
  area=trails
  lowClouds.visible=!level&&!worldIndex
- if(!worldIndex)start=platform(0,0,0,6,6,'start',false,level?0:14)
+ if(!worldIndex&&level!==16)start=platform(0,0,0,6,6,'start',false,level?0:14)
  if(isles){
  mountainPath.length=0
  islandRoutes=buildIsles({blocks,box,mesh,rock,group,height,platforms,practice,abilities,lightning,rand,
@@ -1938,8 +1941,10 @@ function build(level){
   document.querySelector('#route div').lastChild.textContent=names[level-1].toUpperCase()
  course(level)
  }
- park.build(level,isles,{blocks,group,box,mesh,platforms,route,platform,start,collectible,practice,gate,
+ const launchDeck=park.build(level,isles,{blocks,group,box,mesh,platforms,route,platform,collectible,practice,gate,
+ runPickup:(x,y,z)=>abilities.placeRun(x,y,z,tide.runToken()),
  token:(x,z)=>{area=sliceAreas[22];collectible(x,5,z)}})
+ if(launchDeck)start=launchDeck
  if(level){
  document.querySelector('.segments').innerHTML='<b></b>'.repeat(gateCount()/2)
  if(level>3)field()
@@ -2364,7 +2369,7 @@ function spawn(afterCrash=false){
  park.reset();grade=0;abilities.flash=0
  chargeFX.reset();hover=powerHold=null;deferredRelease=false
  dash=null;boostJump=autoChute=false;abilities.charge=null;abilities.auto=null
- if(mode>=6){abilities.stack.length=0;for(const p of abilities.items){p.cooldown=0;p.claimed=false}}
+ if(mode){abilities.stack.length=0;for(const p of abilities.items){p.cooldown=0;p.claimed=false}}
  wipe=0;returning=false
  pivot=null;lastForward=null;sprintKey=''
  attempt=practiceGate=null;swimming=cutAway=false;clearFlight();crash=null;flowFlash=approach=surfTime=0;tide.clearTrail()
@@ -2379,7 +2384,6 @@ function spawn(afterCrash=false){
  pos.set(p.x,p.y,p.z+(p===start&&!worldIndex?1.25:0));camY=p.y
  apex=pos.y
  ground=p.surface||p
- if(ground.waterStart)abilities.store('surf')
  safe={x:pos.x,y:pos.y,z:pos.z,surface:ground}
  vx=vz=vy=buffer=0;yaw=runner.rotation.y=heading;pitch=.225;grace=.11
  if(p.hoop){
@@ -2422,7 +2426,7 @@ function menu(type){
  const touch=matchMedia('(pointer:coarse),(max-width:650px)').matches
  const powers=touch?'Tap Power next to Jump, or hold and release. Tap Jump to cancel.':'Tap Shift to fire, or hold and release. Space cancels a charge.'
  const flightHelp=touch?'Above 10 m, tap Wingsuit or Glider.':'Above 10 m, E opens the wingsuit and Q opens the glider.'
- const advice=mode===16?'Launch Super Run from each gold deck. Pass through the flags and ride the ramp to the next platform. '+powers:mode===14?'Aim parallel to the mint wall. Sprint, jump near the stripe and lean into the wall. Jump again to kick off.':mode===15?'Run off the stripe. '+flightHelp+' Open the glider before the large target.':mode===11?'Jump from the orange edge. Fly through each hoop and open the glider to land. '+flightHelp:
+ const advice=mode===16||mode===8&&nextGate<=8?'Collect the floating yellow Super Run on each launch deck. '+(touch?'Tap ≋':'Press Shift')+' to run through the flags and up the ramp.':mode===14?'Aim parallel to the mint wall. Sprint, jump near the stripe and lean into the wall. Jump again to kick off.':mode===15?'Run off the stripe. '+flightHelp+' Open the glider before the large target.':mode===11?'Jump from the orange edge. Fly through each hoop and open the glider to land. '+flightHelp:
  mode>=6?'Striped pads supply powers for this level. '+powers+'\nDash charges in 0.75s and Jump in 1.25s.':
  mode?'Reach the amber gates and mint checkpoints in order. '+flightHelp:
  (touch?'Toggle Sprint to run. ':'Double-tap W to sprint. ')+flightHelp+'\n'+
@@ -2661,7 +2665,7 @@ function land(p){
  if(mode===11&&p!==start&&p.kind!=='finish'&&!p.takeoff){requestRespawn();return}
  if(p.waveLanding){
  endSurf();vx=vz=0
- if(p.waterStart){abilities.store('surf');yaw=runner.rotation.y=p.heading;vx=vz=0}
+ if(p.waterStart)yaw=runner.rotation.y=p.heading
  }
  if(!mode){
  if(p===seaFloor||p===fieldFloor||p.kind==='tree')return
@@ -2895,7 +2899,7 @@ function movePlayer(dt){
  vx*=gain;vz*=gain
  }
  chain=fast?chain+1:0
- if(chain){showFlow(chain);abilities.link(chain)}
+ if(chain&&!mode){showFlow(chain);abilities.link(chain)}
  vy=T.MathUtils.lerp(10.3,8.65,T.MathUtils.smoothstep(speed,WALK,RUN))+(edge?2.3:0)
  // On marked sprint routes a runner can flatten the jump to meet the
  // next landing. Preserve velocity and use the normal gravity throughout.
@@ -3215,7 +3219,7 @@ function hud(){
  if(!mode)ctx.drawImage(chart,-230/atlasScale,-230/atlasScale,460/atlasScale,460/atlasScale)
  const dot=(x,z,r,c)=>{ctx.beginPath();ctx.arc(x,z,r,0,Math.PI*2);ctx.fillStyle=c;ctx.fill()}
  if(mode){
- ctx.beginPath();ctx.moveTo(0,0)
+ ctx.beginPath();ctx.moveTo(start.x,start.z)
  for(const p of route)ctx.lineTo(p.x,p.z)
  ctx.strokeStyle='#739ea9';ctx.lineWidth=2;ctx.stroke()
  for(const p of route){

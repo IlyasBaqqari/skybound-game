@@ -19,6 +19,9 @@ try{
  }
  await page.goto('http://localhost:3000')
  console.log('Highland',await run('start'))
+ await run('course');await shot('launch-deck')
+ console.log('First Tidal Lift',await run('surfrace',true))
+ await page.reload()
  await run('ui','levels')
  assert.equal(await page.locator('#choices button:enabled').count(),1)
  await shot('series')
@@ -146,13 +149,34 @@ function harness(){
  frame(previous)
  return tide.stats.map(p=>p.count)
  },
- surfrace(){
+ surfrace(fresh=false){
  build(16)
+ ok(!fresh||!abilities.capacity,'no puzzle unlocks')
+ ok(abilities.items.length===3,'a token per deck')
+ abilities.link(3);abilities.gain(12);hud()
+ ok(!abilities.points&&!abilities.armed&&$('points').hidden&&$('pick').hidden&&!bolts.length,'course has no Flow')
  for(let k=0;k<3;k++){
  const goal=route[k*8+7],r=park.ramps[k]
  const origin=ground,points=route.slice(k*8,k*8+7)
- ok(origin.waterStart&&abilities.armed==='surf','run supplied')
+ const item=abilities.items[k]
+ const collect=()=>{
+ hud()
+ ok(ground.waterStart&&!abilities.armed&&item.root.visible,'pickup waiting on deck '+k)
+ tap('ShiftLeft');ok(!surfTime,'no free run')
+ for(let n=0;n<240&&!abilities.armed;n++){
+ yaw=Math.atan2(pos.x-item.x,pos.z-item.z);stickZ=-1;tick()
+ }
+ stickZ=0;tick(60);yaw=ground.heading;hud()
+ ok(abilities.stack.join()==='surf'&&!item.root.visible&&!surfTime&&!$('activate').hidden,'stored run '+k)
+ }
+ collect()
+ if(fresh&&k===1){
+ tap('KeyR');tick(122)
+ ok(ground===origin,'checkpoint return')
+ collect()
+ }
  tap('ShiftLeft')
+ ok(surfTime===20&&!abilities.armed,'full duration')
  let j=0,peak=0,launched=false
  for(let n=0;n<1400;n++){
  while(j<7&&(points[j].x-pos.x)*r.dx+(points[j].z-pos.z)*r.dz<2)j++
@@ -165,6 +189,7 @@ function harness(){
  ok(launched&&peak>19&&(won||ground===goal),'ramp '+k)
  }
  ok(won&&passed===2,'finish water level')
+ if(fresh)clearTimes()
  return elapsed
  },
  course(){build(16);frame(previous)},

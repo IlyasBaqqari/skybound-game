@@ -216,6 +216,7 @@ export function createTide(scene,waterline){
  const fx=effects(scene,waterline,glow)
  return {
  items,
+ runToken,
  stats,
  has(kind){return complete(stats.find(p=>p.kind===kind))},
  get unlocked(){return complete(stats[2])},

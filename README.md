@@ -12,7 +12,7 @@ Open dist/index.html in a WebGL 2 browser. For development, use Node.js 22.12 or
 
 ## Flow powers
 
-Each world has a hidden jigsaw. Press J or tap the puzzle counter to see your pieces. A new player starts without stored powers. Timed levels supply the moves they teach, even if you have yet to solve their puzzles.
+Each world has a hidden jigsaw. Press J or tap the puzzle counter to see your pieces. A new player starts without stored powers. In timed levels, collect powers directly from the course. You have four slots and full use of each pickup regardless of your puzzle progress. Flow and green lightning are exclusive to the open world.
 
 | World | Pieces | Reward | Slots |
 | --- | --- | --- | --- |
@@ -132,7 +132,7 @@ Complete courses in sequence. Each finish unlocks a flight set, and each set end
 
 Visit gates in order. Ground gates count on the platform or close by at deck height from any direction, even during a charge. Airborne hoops require an open wingsuit or parachute. Turquoise gates save progress. Rings are optional. Best times are stored locally.
 
-Glacier Rise teaches Super Jump and Relay Ridge uses Super Dash. Land on the striped pad to pick up the suggested power. In **Tidal Lift**, face the flags and tap Shift to start each crossing. Steer through the slalom, aim up the curved ramp and land on the raised platform. Turn to face the next line. Split Spire starts on the water before combining jumps and dashes.
+Glacier Rise teaches Super Jump and Relay Ridge uses Super Dash. Land on the striped pad to pick up the suggested power. In **Tidal Lift**, walk into the floating yellow Super Run pickup on each deck. Face the flags and tap Shift or the yellow ≋ button to start each crossing. The pickup returns when you respawn. Steer through the slalom, aim up the curved ramp and land on the raised platform. Turn to face the next line. Split Spire starts on the water before combining jumps and dashes.
 
 Skyway Bend and Cloudfall Canyon include multiple flights. Jump toward the target and press E for the suit, then Q for the glider. The guide shows range and drop to the landing zone. Glide with W released for the suggested chute timing.
 

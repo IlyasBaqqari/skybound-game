@@ -15,13 +15,15 @@ export class Abilities{
  this.items=[]
  this.reset()
  }
- reset(){
+ reset(level=0){
+ this.inLevel=!!level
  this.auto=null;this.flash=0
  this.points=0
  this.stack=[]
  this.charge=null
  for(const item of this.items){
  item.root.removeFromParent()
+ if(item.shared)continue
  item.root.traverse(o=>{if(o.isMesh)o.geometry.dispose()})
  item.shell.dispose();item.ink.dispose()
  }
@@ -30,28 +32,30 @@ export class Abilities{
  link(n){
  if(n>=3)this.gain(n===3?3:1)
  }
+ get flowEnabled(){return !this.inLevel&&this.has('jump')}
  get single(){return this.has('jump')&&!this.has('dash')&&!this.has('surf')}
  get capacity(){return this.has('surf')?4:this.has('dash')?3:this.has('jump')?2:0}
  get armed(){return this.auto?.kind??this.stack.at(-1)??null}
  get duration(){return types[this.armed]?.duration||1}
  gain(n){
- if(!this.has('jump'))return
+ if(!this.flowEnabled)return
  this.points=Math.min(12,this.points+n)
  this.bankJump()
  }
  bankJump(){
- if(this.single&&this.points===12&&this.stack.length<this.capacity&&this.charge===null){
+ if(this.flowEnabled&&this.single&&this.points===12&&this.stack.length<this.capacity&&this.charge===null){
  this.store('jump');this.points=0
  }
  }
  burst(kind){this.last=kind;this.flash=.47}
  store(kind){
- const slots=Math.max(1,this.capacity)
+ // Timed courses always get the whole stack, independent of puzzle saves.
+ const slots=this.inLevel?4:Math.max(1,this.capacity)
  if(this.stack.length>=slots)this.stack.shift()
  this.stack.push(kind)
  }
  choose(kind){
- if(this.points!==12||this.charge!==null||!this.has(kind)||this.single)return
+ if(!this.flowEnabled||this.points!==12||this.charge!==null||!this.has(kind)||this.single)return
  this.points=0
  this.store(kind)
  }
@@ -83,6 +87,12 @@ export class Abilities{
  this.world.add(root)
  this.items.push({kind,x,y:y+1.55,z,root,shell,ink,pad:levelPad,cooldown:0})
  }
+ // These share the Solara token mesh and materials. The player must
+ // move into the pickup, even when spawning on its launch deck.
+ placeRun(x,y,z,root){
+ this.world.add(root)
+ this.items.push({kind:'surf',x,y:y+1.95,z,root,shared:true,cooldown:0})
+ }
  tick(dt,pos,ground,allowed){
  this.bankJump()
  this.flash=Math.max(0,this.flash-dt)
@@ -99,12 +109,12 @@ export class Abilities{
  if(item.pad){
  if(item.claimed)continue
  item.claimed=true
- }else if(Math.abs(pos.y+1.55-item.y)>1.7||Math.hypot(pos.x-item.x,pos.z-item.z)>1.55)continue
+ }else if(Math.abs(pos.y+1.55-item.y)>1.7||Math.hypot(pos.x-item.x,pos.z-item.z)>(item.kind==='surf'?2.15:1.55))continue
  if(this.trial?.(item)){
  item.cooldown=item.pad?2:26
  }else{
  this.store(item.kind)
- item.cooldown=item.pad?2:90
+ item.cooldown=item.pad?2:this.inLevel?Infinity:90
  }
  }
  }
@@ -112,14 +122,15 @@ export class Abilities{
  const time=performance.now()*.003
  for(const p of this.items){
  const inactive=p.cooldown>0
- p.root.visible=!p.pad||!(inactive||p.claimed)
+ p.root.visible=!(p.pad||this.inLevel)||!(inactive||p.claimed)
  p.root.position.set(p.x,p.y+(inactive?0:.18*Math.sin(time+p.x)),p.z)
  p.root.rotation.y=yaw
+ if(p.shared){p.root.rotation.y+=.55*Math.sin(time*.8);continue}
  p.shell.color.set(inactive?'#646e79':types[p.kind].color)
  p.ink.color.set(inactive?'#aeb7c2':'white')
  }
- const full=this.points===12,running=remaining>0&&this.charge===null,kind=running?'surf':this.armed
- $('points').hidden=!this.has('jump')
+ const full=this.flowEnabled&&this.points===12,running=remaining>0&&this.charge===null,kind=running?'surf':this.armed
+ $('points').hidden=!this.flowEnabled
  meter.classList.toggle('full',full)
  $('pick').hidden=!full||this.single||this.charge!==null
  $('surfChoice').hidden=!this.has('surf')
@@ -133,7 +144,7 @@ export class Abilities{
  $('aura').style.opacity=running?.4:this.charge!==null?.48+this.fraction*.32:this.flash*1.72
  }
  $('amount').textContent=this.points+'/12'
- const pending=chain<3?chain:0
+ const pending=this.flowEnabled&&chain<3?chain:0
  cells.forEach((c,i)=>{
  c.classList.toggle('on',i<this.points)
  c.classList.toggle('pending',i>=this.points&&i<this.points+pending)

@@ -11,7 +11,7 @@ export function waterPark(){
  function build(level,isles,kit){
  reset();ramps.length=tours.length=buoys.length=0
  if(!isles&&!hasLagoon(level))return
- const {blocks,group,box,mesh,platforms,route,platform,start,collectible,practice,gate,token}=kit
+ const {blocks,group,box,mesh,platforms,route,platform,collectible,practice,gate,token,runPickup}=kit
  function ramp(x,z,dx,dz,degrees,w=15){
  const max=degrees*PI/180,r=16
  ramps.push({x,z,dx,dz,r,max,w})
@@ -79,13 +79,13 @@ export function waterPark(){
  if(mixed)for(const p of climb)p.order+=8
  const legs=mixed?[[0,143,0,-1,68,22]]:[
  [-142,136,0,-1,57,17],[-142,-7,1,0,63,20],[1,-7,0,-1,68,22]]
- Object.assign(start,{x:legs[0][0],z:legs[0][1],y:5.72,heading:0})
- platform(start.x,start.y,start.z,15,15,'bridge',false)
+ const start=platform(legs[0][0],5.72,legs[0][1],15,15,'bridge',false)
  let last=start
  for(const [i,[x,z,dx,dz,angle,top]] of legs.entries()){
  const heading=Math.atan2(-dx,-dz),len=143
  const aim=(s,t=0)=>[x+dx*s-dz*t,z+dz*s+dx*t]
  last.heading=heading;last.waterStart=true
+ runPickup(x+dx*3.6,last.y,z+dz*3.6)
  const [rx,rz]=aim(len-28)
  ramp(rx,rz,dx,dz,angle,i===2?12:17)
  for(const k of [-1,1]){
@@ -107,6 +107,7 @@ export function waterPark(){
  last=p
  }
  if(climb)route.push(...climb)
+ return start
  }
  return {ramps,tours,buoys,build,reset,
  get riding(){return !!ride},

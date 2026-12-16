@@ -45,3 +45,21 @@
 
 /* Keep course instructions below the race timer. */
 @media(min-width:821px){body:not(.free) #practice{top:calc(var(--pad) + 58px);max-width:42vw;text-align:center}}
+/* Keep the yellow pickup clear of the prompt and minimap. */
+@media(max-width:540px){
+ #practice.launch{left:var(--pad);transform:none;top:174px;font-size:12px}
+}
+@media(min-width:541px) and (max-width:970px){
+ body:not(.free) #practice.launch{top:calc(var(--pad) + 54px);font-size:12px;padding:7px 9px}
+ body:not(.free) nav{top:calc(var(--pad) + 54px);transform:scale(.85);transform-origin:top left}
+ body:not(.free) nav button{padding:0 9px}
+ body:not(.free) #outfits span{display:none}
+ body:not(.free) #route{top:calc(var(--pad) + 96px);bottom:auto;transform:scale(.59);transform-origin:top left;left:var(--pad)}
+}
+@media(min-width:541px) and (max-width:740px) and (max-height:610px){
+ body:not(.free) #map:not(.large){right:111px;top:calc(var(--pad) + 54px)}
+}
+
+@media(min-width:541px) and (max-width:970px) and (max-height:380px){
+ body:not(.free) #sprint{left:148px;bottom:118px}
+}

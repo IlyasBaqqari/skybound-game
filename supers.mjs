@@ -218,7 +218,11 @@ function run(){
  platforms.pop()
  for(const l of [14,15,6,7,8,9,10,12,13]){
  build(l);setTouchSprint(true)
+ assert(!bolts.length,'no level bolts')
  if(l===8){
+ assert(!abilities.armed,'empty launch deck inventory')
+ stickZ=-1;tick(48);stickZ=0;tick(48)
+ assert(abilities.armed==='surf','picked up Super Run')
  tap('ShiftLeft')
  for(let n=0;n<1600&&ground!==route[7];n++)tick()
  assert(ground===route[7],'power relay launch')
