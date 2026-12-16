@@ -1,12 +1,13 @@
 import {celebrate,drawCelebration,victorySeconds} from './finish.js'
 import {waterSpray} from './spray.js'
-import {hasLesson,newLesson,clearLessons,teach} from './lessons.js'
+import {worldTour} from './tour.js'
+import {introduction,hasLesson,newLesson,clearLessons,teach} from './lessons.js'
 import {trial} from './trials.js'
 import {addBend,curves,inCurve,contactCurve,slideCurve} from './curves.js'
 import {foothills,foothillHeight} from './foothills.js'
 import {discoveries} from './discoveries.js'
 import {waterPark,hasLagoon,inTarn,lakeLevel,tidalHeight,paintAscent} from './wave-park.js'
-import {names,levelKey,canEnter,openedTrial,finish,best,clearTimes,nextLevel,courseInfo,levelList,progress,completed} from './campaign.js'
+import {onboarding,names,levelKey,canEnter,openedTrial,finish,best,clearTimes,nextLevel,courseInfo,levelList,progress,completed} from './campaign.js'
 import './progression.css'
 import {createTide} from './tide.js'
 import {streets,isleSites,islandFloor,islandColor,buildIsles,paintIsles,islandPaths,islandEffects,plantIsles,islandFlights,shadeBrasa,sliceGeometry,atLava,lavaY} from './isles.js'
@@ -1625,6 +1626,7 @@ function reachGate(p){
  celebrate()
  const firstClear=!best(mode)
  finish(mode,elapsed)
+ if(!journey.ready&&mode===journey.last)journey.record(score)
  closet.levelReward(courseInfo(mode),firstClear)
  }else toast('Gate '+p.order/4+' / '+gateCount())
 }
@@ -2035,6 +2037,7 @@ function course(level){
 let nextGate=4,summitStage=0,summitSave=null,mode=0,start,checkpoint,passed=0,score=0,elapsed=0,started=false,paused=false,won=false
 let wipe=0,returning=false,pendingLevel=null,pendingGuide=false
 function changeMode(level){
+ if(tour.active||!journey.ready&&level!==(journey.phase==='tour'?0:journey.next)&&level!==mode)return
  if(wipe||level&&level!==mode&&!canEnter(level))return
  resume()
  hideFlow()
@@ -2631,20 +2634,23 @@ $('autorun').onclick=()=>{
  showAutoRun()
 }
 function menu(type){
+ if(tour.active||$('lesson').open||type&&!journey.ready)return
  if(won)victoryLeft=0
  paused=true;resetInput()
  const choose=type==='levels',tracking=type==='progress'
- const finished=won&&!choose&&!tracking
+ const finalLesson=won&&!journey.ready&&mode===journey.last
+ const finished=won&&!choose&&!tracking&&journey.ready&&$('levelLoot').childElementCount>0
  $('levelLoot').hidden=!finished
+ $('overlay').classList.toggle('summary',won&&!finished&&!choose&&!tracking)
  $('overlay').classList.toggle('finished',finished)
  $('overlay').classList.toggle('tracking',tracking)
  $('progressView').hidden=!tracking
- $('modes').hidden=choose||tracking
+ $('modes').hidden=!journey.ready||choose||tracking
  $('free').setAttribute('aria-pressed',String(!mode))
  $('levels').setAttribute('aria-pressed',String(!!mode))
  $('autorun').hidden=choose||tracking||won
  showAutoRun()
- $('progress').hidden=choose||tracking
+ $('progress').hidden=!journey.ready||choose||tracking
  $('progress').onclick=()=>menu('progress')
  const guide=hasLesson(mode)?mode:[1,15,6,7,20,14][courseInfo(mode)?.set]
  $('review').hidden=choose||tracking||won||!mode
@@ -2670,15 +2676,15 @@ function menu(type){
  (touch?'Toggle Sprint to run. ':'Double-tap W to sprint. ')+flightHelp+'\n'+
  (abilities.flowEnabled?powers+' '+(abilities.single?'Full Flow stores '+types[abilities.single].name+'.':'Choose a power at full Flow.'):'Complete any puzzle to unlock Flow and two power slots.')+
  '\n'+(touch?'Tap the puzzle icon.':'J opens the puzzle.')+' Green lightning lights the beacons for 10s.'
- const next=nextLevel(mode),trial=won&&openedTrial(mode)
+ const next=journey.ready?nextLevel(mode):journey.next,trial=won&&openedTrial(mode)
  $('autorun').title='Hold back to stop, including at a portal'
  $('overlay').querySelector('p').textContent=choose?completed()+' / '+names.length+' cleared · Each skill check opens one Master Trial.':won?format(elapsed)+'  •  '+score+' / '+rings.length+' rings\nBest time '+format(best(mode)||elapsed)+(trial?'\nMaster Trial open · '+trial.title:''):advice
  if(choose)levelList(changeMode,format)
  const advance=next&&canEnter(next)
- $('resume').textContent=choose||tracking?'Back':won?(advance?'Next level':'Choose level'):'Resume'
- $('resume').onclick=()=>tracking||choose?menu():!won?resume():advance?changeMode(next):menu('levels')
+ $('resume').textContent=choose||tracking?'Back':finalLesson?'Continue':won?(advance?'Next level':'Choose level'):'Resume'
+ $('resume').onclick=()=>tracking||choose?menu():!won?resume():finalLesson?enterPlayground():advance?changeMode(next):menu('levels')
  $('return').hidden=choose||tracking||won;$('return').onclick=()=>{resume();requestRespawn()}
- $('restart').hidden=choose||tracking;$('restart').onclick=()=>changeMode(mode)
+ $('restart').hidden=choose||tracking||finalLesson;$('restart').onclick=()=>changeMode(mode)
 }
 let portalPad
 const portal=makePortal(scene,destination=>{
@@ -2690,6 +2696,7 @@ const portal=makePortal(scene,destination=>{
  camY=apex=pos.y
  yaw=runner.rotation.y=isles?.79:rift?-.785:-1.59
  pitch=rift?.068:.19
+ if(!journey.seen(destination))startTour()
 })
 const closet=wardrobe([...areas,trails],coinAreas,sliceAreas,(index,pattern)=>{
  wear(index)
@@ -2703,10 +2710,72 @@ const closet=wardrobe([...areas,trails],coinAreas,sliceAreas,(index,pattern)=>{
  }catch{$('saveWarning').hidden=false}
  tide.reset()
  selectedWorld=0
+ journey.reset()
+ updateAccess()
+ changeMode(1)
+},index=>journey.seen(index))
+const journey=onboarding(closet.counts,tide.stats)
+const tour=worldTour()
+function updateAccess(){
+ for(const id of ['modes','progress','outfits'])$(id).hidden=!journey.ready
+}
+function beginGuide(){
+ paused=true;resetInput()
+ const guide=()=>newLesson(mode)?teach(mode,names[mode-1],resume):resume()
+ if(journey.phase==='welcome')introduction('welcome',()=>{journey.advance('training');guide()})
+ else guide()
+}
+function enterPlayground(){
+ journey.advance('tour')
  changeMode(0)
-})
+}
+function startTour(){
+ paused=true;resetInput()
+ wipe=0
+ camera.fov=camera.aspect<1?72:56
+ tide.showPieces(false)
+ tour.start(worldIndex)
+}
+function playgroundCards(){
+ paused=true;resetInput()
+ if(journey.phase==='explore')introduction('explore',()=>{journey.advance('modes');playgroundCards()})
+ else introduction('modes',()=>{
+ journey.advance('ready')
+ updateAccess()
+ resume()
+ })
+}
+function advanceTour(dt){
+ tour.advance(dt)
+ if(tour.returning&&portal.busy)portal.tick(dt,pos,false,closet.counts)
+ if(tour.active)return
+ journey.visited(worldIndex)
+ tide.showPieces(true)
+ if(journey.ready){
+ resume()
+ if(worldIndex)closet.arrival(worldIndex)
+ }else playgroundCards()
+}
+function startGame(){
+ updateAccess()
+ if(journey.phase==='welcome'||journey.phase==='training'){
+ if(journey.next){
+ build(journey.next)
+ beginGuide()
+ }else{
+ // Closing the game on Wall Garden's result must not skip Continue.
+ build(journey.last)
+ won=true;elapsed=best(mode);score=journey.rings
+ menu()
+ }
+ return
+ }
+ build(0)
+ if(journey.phase==='tour')startTour()
+ else if(!journey.ready)playgroundCards()
+}
 function openOutfits(event){
- if(wipe||paused||crash||portal.busy)return
+ if(!journey.ready||wipe||paused||crash||portal.busy)return
  paused=true;resetInput()
  closet.open(event?.currentTarget===$('unlocked')||event?.code==='KeyO',selectedWorld)
 }
@@ -2718,7 +2787,7 @@ $('puzzle').onclose=()=>{if(!$('puzzle').open)resume()}
 $('puzzleButton').onclick=openChart
 $('outfits').onclick=$('unlocked').onclick=openOutfits
 $('levels').onclick=()=>{if(!wipe&&!portal.busy)menu('levels')}
-$('free').onclick=()=>{if(!wipe&&!portal.busy)mode?changeMode(0):resume()}
+$('free').onclick=()=>{if(journey.ready&&!wipe&&!portal.busy)mode?changeMode(0):resume()}
 $('pause').onclick=()=>{if(!wipe&&!portal.busy)menu()}
 window.onblur=()=>{if(!paused&&started&&!wipe&&!portal.busy)menu();resetInput()}
 let pivot=null
@@ -2746,7 +2815,7 @@ function turn(dt){
  if(p.t===1){pivot=null;contact=0}
 }
 window.onkeydown=e=>{
- if($('lesson').open)return
+ if(tour.active||$('lesson').open)return
  if(portal.busy)return
  if($('puzzle').open){
  if(e.code==='KeyJ'&&!e.repeat)$('puzzle').close()
@@ -2759,7 +2828,7 @@ window.onkeydown=e=>{
  }
  if(e.code==='KeyO'&&!e.repeat){openOutfits(e);return}
  if(wipe&&!paused)return
- if(e.code==='Escape'&&!e.repeat){if(paused&&$('modes').hidden)menu();else if(paused&&!won)resume();else menu();return}
+ if(e.code==='Escape'&&!e.repeat){if(paused&&$('overlay').matches('.tracking,.selecting'))menu();else if(paused&&!won)resume();else menu();return}
  if(paused)return
  if(e.code==='Space')e.preventDefault()
  if(e.repeat)return
@@ -2943,8 +3012,7 @@ function boundaries(dt){
  if(wipe>=.95){
  wipe=0
  if(pendingGuide){
- pendingGuide=false;paused=true;resetInput()
- teach(mode,names[mode-1],resume)
+ pendingGuide=false;beginGuide()
  }
  }
  return true
@@ -2971,7 +3039,7 @@ function step(dt){
  if(portal.cinematic){
  portal.tick(dt,pos,false,closet.counts)
  if(!portal.cinematic){
- closet.announce()
+ closet.afterReveal()
  if(deferredRelease){deferredRelease=false;releasePower()}
  }
  return
@@ -3681,7 +3749,8 @@ function frame(now){
  build(level)
  pendingGuide=newLesson(level)
  acc=0;wipe=.48
- }else if(!paused){
+ if(!level&&journey.phase==='tour')startTour()
+ }else if(tour.active){advanceTour(dt)}else if(!paused){
  acc+=dt
  while(acc>=1/120&&!paused){step(1/120);acc-=1/120}
  if(mode)$('time').textContent=format(elapsed)
@@ -3734,26 +3803,28 @@ function frame(now){
  camera.rotation.set(-angle,yaw+aimTurn,0,'YXZ')
  runner.visible=camera.position.distanceTo(aim)>1.18
  portal.draw(paused?0:dt,runner,shadow,camera)
- if(portal.cutaway)portal.frameCamera(camera)
+ if(tour.active)tour.frame(camera,aim,runner,shadow)
+ else if(portal.cutaway)portal.frameCamera(camera)
  else if(portal.pull){camera.fov+=14*portal.pull;camera.updateProjectionMatrix()}
  drawEruption(isles,now*.001)
  motionTrail(paused?0:dt,surfTime>0&&!crash&&!hover&&!dash)
  tide.draw(now*.001,pos,yaw,surfTime,crash?.burning?crash.time:null)
- scene.fog.density=mode?T.MathUtils.lerp(mode<=3?.0062:.0045,.00245,T.MathUtils.smoothstep(pos.y,40,220)):isles?T.MathUtils.lerp(.0068,.00152,T.MathUtils.smoothstep(pos.y,60,176)):(rift?.00285:.0034)-.0021*T.MathUtils.smoothstep(pos.y,60,150)
+ const altitude=tour.active?camera.position.y:pos.y
+ scene.fog.density=mode?T.MathUtils.lerp(mode<=3?.0062:.0045,.00245,T.MathUtils.smoothstep(pos.y,40,220)):isles?T.MathUtils.lerp(.0068,.00152,T.MathUtils.smoothstep(altitude,60,176)):(rift?.00285:.0034)-.0021*T.MathUtils.smoothstep(altitude,60,150)
  waterMaterial.uniforms.mist.value=scene.fog.density
  sky.position.copy(camera.position)
- const focus=portal.cutaway?portal.root.position:pos
+ const focus=tour.active?camera.position:portal.cutaway?portal.root.position:pos
  if(shadowCenter.distanceTo(focus)>24){
  shadowCenter.copy(focus);sun.target.position.copy(focus);sun.position.copy(focus).add(new T.Vector3(-32,65,30));renderer.shadowMap.needsUpdate=true
  }
  hud()
  if(portal.cutaway)dashTrail.visible=guide.visible=false
  drawCelebration(victoryLeft)
- drawWipe(portal.wipe||wipe)
+ drawWipe(tour.active?tour.wipe:portal.wipe||wipe)
  renderer.render(scene,camera)
  camera.fov=normalFov
  requestAnimationFrame(frame)
 }
-build(0)
+startGame()
 requestAnimationFrame(frame)
 

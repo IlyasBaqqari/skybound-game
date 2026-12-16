@@ -1,6 +1,8 @@
+import {existingPlayer} from './existing-player.mjs'
 import {chromium} from 'playwright'
 const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 const page=await browser.newPage({viewport:{width:960,height:590}})
+await page.addInitScript(existingPlayer)
 page.on('pageerror',console.error)
 page.on('console',m=>{if(m.type()==='error')console.error(m.text())})
 await page.addInitScript(()=>window.requestAnimationFrame=()=>0)

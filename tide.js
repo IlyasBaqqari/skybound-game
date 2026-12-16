@@ -290,6 +290,9 @@ export function createTide(scene,pause){
  show(){refresh();mini.hidden=true;dialog.showModal()},
  reset(){for(const p of stats){p.bits=0;try{localStorage.removeItem(p.key)}catch{}}},
  clearTrail:fx.reset,
+ showPieces(show){
+ for(const o of items)if(o.piece)o.root.visible=show&&o.i<theme.sites.length&&!(theme.bits&(1<<o.i))
+ },
  load(index,platforms,pieces,buoys){
  group.visible=index>=0;button.hidden=index<0;mini.hidden=true;scan=0
  for(const o of items)o.root.visible=false

@@ -1,9 +1,11 @@
+import {existingPlayer} from './existing-player.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 // Exercise the real controller from each takeoff. Do not mutate the player's save.
 const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 try{
  const page=await browser.newPage()
+ await page.addInitScript(existingPlayer)
  page.on('pageerror',console.error)
  await page.addInitScript(()=>window.requestAnimationFrame=f=>window.frame=f)
  await page.route('**/main.js*',async route=>{

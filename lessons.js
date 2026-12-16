@@ -34,7 +34,24 @@ function diagram(type){
  stroke('M6 -42h7',ink,5)+stroke('M-7 -27v8',ink,7)+'</g>'
  const arc=d=>stroke(d,'white',2.8,'stroke-dasharray="3 7" marker-end="url(#tip)"')
  let art=path('M0 120L68 70L113 88L201 44L330 110L377 54L428 89V180H0Z','#315c79')+path('M0 149L86 112L180 153L266 105L389 128L428 108V180H0Z','#244866')
- if(type==='glider'||type==='dive'){
+ if(type==='welcome'||type==='explore'){
+ art='<circle cx="320" cy="65" r="41" fill="#ffe592"/>'+art
+ art+=path('M0 126L74 74L97 94L154 31L204 111L278 78L361 144L428 94V175H0Z','#286073')
+ art+=path('M129 59L154 31L174 63L153 51L145 62L145 54Z',cream)
+ for(const [x,y] of [[26,120],[52,126],[79,115],[351,120],[391,107],[419,113]])art+=path('M'+x+' '+y+'l-15 4 15-39 15 39-12-4v25h-6Z',ink)
+ if(type==='welcome'){
+ art+=deck(0,129,126)+deck(310,119,120)+arc('M127 110Q210 5 306 94')
+ art+=runner(211,76,1,17)+ring(271,62,13,'#ffcf39',6)+stroke('M151 50h32M172 39h15',cream,3)
+ }else{
+ art+=path('M0 135Q149 74 249 112T428 104V170H0Z','#4bab8f')+path('M161 174Q80 150 236 134T230 107Q373 122 257 140T264 174',cream)
+ art+=deck(0,132,87)+runner(61,129)+ring(121,110,12,'#ffcf39',5)+ring(169,102,10,'#ffcf39',5)
+ art+=ring(337,106,26,'#ff8a35',7)+ring(337,106,18,cream,2)
+ }
+ }else if(type==='modes'){
+ art+=deck(0,146,428)+'<circle cx="214" cy="38" r="24" fill="#112640"/>'+stroke('M208 32v14M220 32v14',cream,5)
+ art+='<rect x="46" y="73" width="336" height="55" rx="16" fill="#112640"/><rect x="52" y="79" width="161" height="43" rx="11" fill="#f96821"/><g fill="white" text-anchor="middle" font-family="Barlow,sans-serif" font-size="19"><text x="132" y="107">Playground</text><text x="298" y="107">Levels</text></g>'
+ art+=path('M328 107l35 22-16 2 6 14-7 4-7-15-10 11Z',cream)
+ }else if(type==='glider'||type==='dive'){
  art+=deck(0,55,64)+arc('M48 40Q182 81 343 130')
  if(type==='glider'){
  art+=deck(321,145,110)+path('M122 43Q174 -24 226 43Q174 22 122 43',color)+stroke('M122 43L174 92L226 43',cream,2)+runner(174,117)+ring(268,98,39,color,4)
@@ -105,13 +122,27 @@ export function newLesson(id){return !!lessons[id]&&!read.includes(id)}
 export function clearLessons(){read=[];localStorage.removeItem(key)}
 export function teach(id,title,done){
  const [name,type,color,desktop,touch,notes]=lessons[id]
- card.style.setProperty('--ink',color)
  const mobile=matchMedia('(pointer:coarse)').matches
- card.innerHTML='<div>'+diagram(type)+'</div><article><small>'+title+' &nbsp; / &nbsp; Technique</small><h2 id="lessonName">'+name+'</h2><p>'+(mobile?touch:desktop)+'</p><p>'+notes+'</p><button>Got it &nbsp; ›</button></article>'
- card.onclose=()=>{
+ present(title+' &nbsp; / &nbsp; Technique',name,type,color,mobile?touch:desktop,notes,'Got it',()=>{
  if(!read.includes(id)){read.push(id);try{localStorage.setItem(key,JSON.stringify(read))}catch{}}
  done()
+ })
+}
+export function introduction(stage,done){
+ const pause=matchMedia('(pointer:coarse)').matches?'Tap Pause':'Press Esc or click Pause'
+ const cards={
+ welcome:['Footwork','Welcome to Skybound','#ffab56','Run, jump and find your own lines across three worlds.','Start with three short courses to learn the moves. Then the playground is yours.','Start training'],
+ explore:['Highland Park','Playground','#74fbc1','Explore at your own pace. Collect rings for outfits and find puzzle pieces to unlock Super Jump.','Gather 200 rings to open the portal to Saffron Rift.','Next'],
+ modes:['Pause menu','Switch modes','#88e8ff',pause+', then choose Levels for timed courses or Playground to explore.','Try Frostline Pass in Levels to earn Street Rebel and four flight sets.','Start exploring']
  }
- card.querySelector('button').onclick=()=>card.close()
+ const [label,name,color,first,second,button]=cards[stage]
+ present(label,name,stage,color,first,second,button,done)
+}
+function present(label,name,type,color,first,second,button,done){
+ card.style.setProperty('--ink',color)
+ card.innerHTML='<div>'+diagram(type)+'</div><article><small>'+label+'</small><h2 id="lessonName">'+name+'</h2><p>'+first+'</p><p>'+second+'</p><button>'+button+' &nbsp; ›</button></article>'
+ card.onclose=done
+ card.scrollTop=0
+  card.querySelector('button').onclick=()=>card.close()
  card.showModal()
 }

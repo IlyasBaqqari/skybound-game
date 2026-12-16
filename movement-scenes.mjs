@@ -1,8 +1,10 @@
+import {existingPlayer} from './existing-player.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 try{
  const page=await browser.newPage({viewport:{width:1080,height:685},hasTouch:true})
+ await page.addInitScript(existingPlayer)
  const errors=[]
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  page.on('console',m=>{if(m.type()==='error'){errors.push(m.text().slice(0,240));console.log(m.text().slice(0,270))}})

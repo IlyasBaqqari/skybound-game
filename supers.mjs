@@ -1,6 +1,8 @@
+import {existingPlayer} from './existing-player.mjs'
 import {chromium} from 'playwright'
 const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 const page=await browser.newPage()
+await page.addInitScript(existingPlayer)
 page.on('pageerror',console.error)
 await page.route('**/main.js*',async route=>{
 const response=await route.fetch()

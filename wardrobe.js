@@ -1,4 +1,4 @@
-import {medals,completed,mastered,best,sets,retained} from './campaign.js'
+import {medals,completed,mastered,earnedGear,gearCourse,sets,retained} from './campaign.js'
 import * as T from 'three'
 import {makeRunner,outfits} from './outfits.js'
 import {flightGear,fabric} from './flight-gear.js'
@@ -129,9 +129,9 @@ function studio(rows){
  }
  return show
 }
-export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
+export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver,visited){
  const dialog=$('wardrobe'),action=$('equip')
- let preferGear=false,selected=0,equipped=0,preview,noticeTimer,latest=null
+ let deferredNotice=false,preferGear=false,selected=0,equipped=0,preview,noticeTimer,latest=null
  const groups=[areas,coinAreas,sliceAreas],starts=[0,5,10,19]
  const saved=groups.map(()=>new Set())
  const counts=()=>saved.map(set=>set.size)
@@ -140,9 +140,11 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  const allPatterns=[null,...groups.flat(),...medals]
  let patterns,gearRows,offset=0,which=0
  const setOf=i=>sets.findIndex(s=>s.design===i-19)
- const available=i=>i>=19?mastered(setOf(i))||retained(outfits[i].name):accessible(worldOf(i),counts())&&saved[worldOf(i)].size>=outfits[i].cost
+ const awaitingVisit=i=>(i===starts[1]||i===starts[2])&&!visited(worldOf(i))
+ const available=i=>i>=19?mastered(setOf(i))||retained(outfits[i].name):
+ !awaitingVisit(i)&&accessible(worldOf(i),counts())&&saved[worldOf(i)].size>=outfits[i].cost
  let activeGear=null,selectedGear=null,latestGear=null,gearMode=false,view='wingsuit'
- const unlocked=area=>!area||(area.id?!!best(area.id)||retained(area.name):area.total>0&&area.found===area.total)
+ const unlocked=area=>!area||(area.id?earnedGear(area):area.total>0&&area.found===area.total)
  function apply(){equip(equipped,activeGear)}
  try{
  const data=JSON.parse(localStorage.getItem(key))
@@ -167,7 +169,7 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  const rows=outfits.map(({name,cost,accent},i)=>{
  const row=document.createElement('button')
  row.style.setProperty('--tint',accent)
- row.innerHTML='<canvas width="144" height="144"></canvas><span>'+name+'<em>'+(i>=19?sets[setOf(i)].title+' master':cost?cost+' '+worlds[worldOf(i)].token+'s':'Starter')+'</em></span><span class="lock"></span>'
+ row.innerHTML='<canvas width="144" height="144"></canvas><span>'+name+'<em>'+(i>=19?sets[setOf(i)].title+' master':cost?cost+' '+worlds[worldOf(i)].token+'s':i?'First visit':'Starter')+'</em></span><span class="lock"></span>'
  row.onclick=()=>select(i)
 
  return row
@@ -195,7 +197,7 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  $('worldCount').textContent=which===3?completed():saved[which].size
  $('worldTotal').textContent=w.total
  $('currency').textContent=w.token+'s'
- dialog.querySelector('.kitHelp').textContent=which===3?'Finish a level to unlock its flight set.':'Complete a '+w.token+' set to unlock both pieces.'
+ dialog.querySelector('.kitHelp').textContent=which===3?'Clear Frostline Pass for all four Footwork sets. Later levels each earn one.':'Complete a '+w.token+' set to unlock both pieces.'
  patterns=[null,...(groups[which]??medals)]
  gearRows=patterns.map(a=>allGearRows[allPatterns.indexOf(a)])
  $('patterns').replaceChildren(...gearRows)
@@ -216,7 +218,7 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  row.style.setProperty('--tint',a?.color||look.accent)
  row.setAttribute('aria-pressed',a===area)
  row.toggleAttribute('data-worn',worn)
- row.querySelector('em').textContent=a?.id?a.title:a?a.found+' / '+a.total+' '+worlds[which].token+'s':look.name
+ row.querySelector('em').textContent=a?.id?gearCourse(a):a?a.found+' / '+a.total+' '+worlds[which].token+'s':look.name
  row.querySelector('.lock').innerHTML=worn?check+'Equipped':unlocked(a)?'':lock
  if(!a){
  const ctx=row.querySelector('canvas').getContext('2d')
@@ -230,7 +232,7 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  const worn=area===activeGear
  action.disabled=worn||!unlocked(area)
  action.classList.toggle('worn',worn)
- action.innerHTML=worn?check+'Equipped':unlocked(area)?'Equip set':area.id?lock+'Finish '+area.title:lock+(area.total-area.found)+' more '+area.name+' '+worlds[which].token+(area.total-area.found===1?'':'s')
+ action.innerHTML=worn?check+'Equipped':unlocked(area)?'Equip set':area.id?lock+'Finish '+gearCourse(area):lock+(area.total-area.found)+' more '+area.name+' '+worlds[which].token+(area.total-area.found===1?'':'s')
  preview(equipped,view,area)
  }
  function centerSelection(){
@@ -278,7 +280,7 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  const left=cost-(saved[which]?.size||0)
  action.disabled=!available(i)||i===equipped
  action.classList.toggle('worn',i===equipped)
- action.innerHTML=i>=19&&!available(i)?lock+'Clear '+sets[setOf(i)].title:left>0?lock+left+(which?' more '+worlds[which].token:' more world ring')+(left===1?'':'s'):i===equipped?check+'Equipped':'Equip outfit'
+ action.innerHTML=awaitingVisit(i)?lock+'Visit '+worlds[which].name:i>=19&&!available(i)?lock+'Clear '+sets[setOf(i)].title:left>0?lock+left+(which?' more '+worlds[which].token:' more world ring')+(left===1?'':'s'):i===equipped?check+'Equipped':'Equip outfit'
  preview(i)
  if(which===2&&dialog.open)rows[i].scrollIntoView({block:"nearest"})
  }
@@ -310,10 +312,16 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  function levelReward(medal,fresh){
  const panel=$('levelLoot')
  panel.replaceChildren()
+ if(medal.set===0&&!medal.outfit)return
  function add(look,gear){
  const btn=document.createElement('button')
  const detail=gear?'Cleared '+medal.title:'Mastered '+sets[medal.set].title
- btn.append(prizeCard(look,gear,detail,fresh))
+ const card=prizeCard(look,gear,detail,fresh)
+ if(gear&&medal.set===0){
+ card.querySelector('b').textContent='4 Stripe sets'
+ card.querySelector('em').innerHTML=medals.filter(m=>m.set===0).map(m=>'<span style="color:'+m.color+'">●</span>').join(' ')+' &nbsp; Footwork'
+ }
+ btn.append(card)
  btn.title='View in Outfits'
  btn.onclick=()=>{
  showCollection(3)
@@ -328,6 +336,7 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  add(equipped,medal)
  }
  function hideNotice(){
+ deferredNotice=false
  clearTimeout(noticeTimer);$('unlocked').hidden=true
  }
  $('closeLooks').onclick=()=>dialog.close()
@@ -355,6 +364,7 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  view='wingsuit'
  hideNotice()
  for(const id of ['outfits','lookTab','gearTab'])$(id).classList.remove('newLook')
+ apply()
  startOver()
  }
  return {
@@ -378,10 +388,10 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  if(!r.ringId||currency.has(r.ringId))return
  currency.add(r.ringId);save()
  const opening=index<2&&currency.size===threshold
- const i=opening?starts[index+1]:outfits.findIndex((o,n)=>worldOf(n)===index&&o.cost===currency.size)
+ const i=outfits.findIndex((o,n)=>worldOf(n)===index&&o.cost===currency.size)
  const set=unlocked(r.area)?r.area:null
+ if(opening||i>0||set)hideNotice()
  if(i<1&&!set)return
- hideNotice()
  preferGear=i<1
  const rewards=[]
  const currencyName=worlds[index].token+'s'
@@ -398,9 +408,24 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  $('outfits').classList.add('newLook')
  $('reward').replaceChildren(...rewards)
  $('unlocked').style.setProperty('--look',set?.color||outfits[i].accent)
+ deferredNotice=opening
  if(!opening)announce()
  },
- hideNotice,announce,levelReward,
+ afterReveal(){
+ // A colour set can still finish on the same pickup as the portal.
+ if(deferredNotice){deferredNotice=false;announce()}
+ },
+ arrival(index){
+ const i=starts[index]
+ hideNotice()
+ latest=i;preferGear=false
+ $('lookTab').classList.add('newLook')
+ $('outfits').classList.add('newLook')
+ $('reward').replaceChildren(prizeCard(i,null,'First visit · '+worlds[index].name))
+ $('unlocked').style.setProperty('--look',outfits[i].accent)
+ announce()
+ },
+ hideNotice,levelReward,
  open(reward,index){
  hideNotice()
  $('outfits').classList.remove('newLook')

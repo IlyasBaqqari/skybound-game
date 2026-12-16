@@ -104,3 +104,10 @@
  #lesson small{font-size:11px}
  #lesson button{height:36px}
 }
+
+body.touring>:not(canvas,#worldIntro),body.touring #wind{visibility:hidden}
+body.touring #game{pointer-events:none}
+body.touring::after{content:"";position:fixed;inset:0;border-block:5vh solid #081523;pointer-events:none;z-index:12}
+#worldIntro{position:fixed;z-index:13;bottom:12%;left:6%;text-transform:uppercase;font:italic 800 clamp(38px,7vw,96px)/1 'Barlow Condensed';text-shadow:0 3px 4px #0a203580,0 4px 28px #081c36a8;pointer-events:none}
+#worldIntro span{display:flex;align-items:center;gap:12px;margin:0 0 5px 4px;font:700 clamp(13px,1.45vw,22px) Barlow;letter-spacing:3px}
+#worldIntro span::before{content:"";width:2.6em;height:5px;transform:skew(-28deg);background:#ff7829}

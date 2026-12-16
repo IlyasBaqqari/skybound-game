@@ -2,6 +2,12 @@
 
 Open dist/index.html in a WebGL 2 browser. For development, use Node.js 22.12 or later, run `npm ci`, then `npm run dev -- --port 3000`. Run `npm run build` to create the standalone game. With the development server running and Chromium at /usr/bin/chromium, run `npm test` for movement, flight, world travel, collectibles, equipment and level checks. After building, run `npm run test:bundle` with the same server running to verify an older save in the standalone game.
 
+## First run
+
+Start with Meadow Run, Amber Crossing and Wall Garden. Select Continue after Wall Garden to enter Highland Park. The two short Playground cards explain exploration and how to change modes. The wardrobe, Progress and mode buttons appear after the second card. Return to Levels whenever you want to take the Footwork skill check, Frostline Pass.
+
+Each world gets a short tour on the first visit. When control returns in Saffron Rift or Solara Isles, select the outfit card to view or equip the new starter look. The game remembers completed tours and training progress in this browser. Players with existing records or collectibles keep their progress and rewards.
+
 ## Controls
 
 - Move with WASD or the arrow keys. Drag to look, or turn with Z and X. Press M for the map.
@@ -66,7 +72,7 @@ Open Outfits with O and switch collections using the world selector. All worlds 
 
 | Unlock | Saffron Rift outfit |
 | --- | --- |
-| Portal opens at 200 Highland rings | Dune Scout |
+| First arrival in Saffron Rift, after the tour | Dune Scout |
 | 30 coins | Hibiscus |
 | 80 coins | Blue Lotus |
 | 150 coins | Scarab |
@@ -98,7 +104,7 @@ The 22 locations have 442 orange slices between them. The sea lanes hold the rem
 
 | Unlock | Solara Isles outfit |
 | --- | --- |
-| 200 Saffron Rift coins | Island Skipper |
+| First arrival in Solara Isles, after the tour | Island Skipper |
 | 50 slices | Guava |
 | 100 slices | Marlin |
 | 150 slices | Reef Diver |
@@ -129,7 +135,7 @@ All 15 Highland Park local runs start at either mint gate. Follow the highlighte
 
 There are 28 courses. Each new technique starts with an illustrated card. Read it before the clock starts, then use **Pause → Review technique** to revisit it. On each course, follow the arrows between gates. You can cut corners or skip intermediate landings for a faster time.
 
-Finish the first five sets in order. Each skill check awards an outfit and opens one independent Master Trial. Finish those five trials to unlock Grandmaster. Every course also unlocks a flight set. The gear shares a shape and pattern within each group, with a different colour for each run. Choose your reward on the finish screen or visit Level rewards in the wardrobe. **Pause → Progress** tracks both modes.
+Finish the first five sets in order. Each skill check awards an outfit and opens one independent Master Trial. Finish those five trials to unlock Grandmaster. Frostline Pass awards all four Footwork flight sets together. Each later course unlocks one flight set. The gear shares a shape and pattern within each group, with a different colour for each run. Choose your reward on the finish screen or visit Level rewards in the wardrobe. **Pause → Progress** tracks both modes.
 
 | Set | Courses in order | Outfit |
 | --- | --- | --- |
@@ -189,4 +195,4 @@ Open Outfits with O and select Flight gear to see each collection’s progress. 
 
 ## Reset progress
 
-Open Outfits (O) and select Reset progress below either wardrobe tab. Cancel or press Escape to keep your save. Confirming permanently removes this browser’s Skybound ring, coin, slice and puzzle collections, portal access, outfits and flight gear unlocks, level records and local course records in both directions. The screen wipes and you return to the initial Basecamp spawn in the starter outfit.
+Open Outfits (O) and select Reset progress below either wardrobe tab. Cancel or press Escape to keep your save. Confirming permanently removes this browser’s Skybound ring, coin, slice and puzzle collections, portal access, outfits and flight gear unlocks, level records and local course records in both directions. The screen wipes and you return to the welcome card at Meadow Run in the starter outfit. Training and first-visit tours start over.

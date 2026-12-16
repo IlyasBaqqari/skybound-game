@@ -1,6 +1,8 @@
+import {existingPlayer} from './existing-player.mjs'
 import { chromium } from 'playwright'
 const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 const page=await browser.newPage({hasTouch:process.argv.includes("--touch")})
+await page.addInitScript(existingPlayer)
 await page.addInitScript(()=>window.requestAnimationFrame=f=>window.frame=f)
 try{
  await page.goto('http://localhost:3000/dist/index.html')

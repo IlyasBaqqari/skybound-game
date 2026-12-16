@@ -18,7 +18,8 @@ try{
  await page.setViewportSize({width:w,height:h})
  const results=await page.evaluate(()=>{
  const sizes=[]
- for(const id of Object.keys(lessons)){
+ for(const id of [...Object.keys(lessons),'welcome','explore','modes']){
+ if(!lessons[id])introduction(id,()=>{});else
  teach(+id,names[id-1],()=>{})
  const pic=card.querySelector('svg').getBoundingClientRect(),a=card.querySelector('article').getBoundingClientRect()
  if(pic.bottom>a.top+1||card.scrollHeight>card.clientHeight+1||card.clientWidth>=card.clientHeight||pic.height<78)

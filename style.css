@@ -348,3 +348,9 @@ body{--hud-row:calc(var(--pad) + 65px)}
  #flightButtons{bottom:124px}
  #points{bottom:12px}
 }
+
+@media(min-width:541px) and (max-height:600px){
+ #overlay.summary:not(.finished,.selecting,.tracking) section{display:block;width:min(90vw,380px);padding:18px}
+ #overlay.summary:not(.finished,.selecting,.tracking) section>button{margin-top:9px}
+ #overlay.summary:not(.finished,.selecting,.tracking) section>p{margin:6px 0}
+}

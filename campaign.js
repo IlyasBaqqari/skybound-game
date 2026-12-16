@@ -29,13 +29,20 @@ export const courseInfo=id=>medals.find(m=>m.id===id)
 export const levelKey=id=>id===13?'skybound-master-storm':'skybound-trails-'+id
 // Carry already earned looks and prints across the syllabus change, even
 // when their new course is further down the track. Never grant new clears.
+const journeyKey='skybound-onboarding-v1'
 const prior='skybound-campaign-keepsakes-v1'
 let keepsakes=[],priorFlight=false
 try{
  const old=localStorage.getItem(prior)
  priorFlight=[15,4,11,5].every(id=>Number(localStorage.getItem(levelKey(id)))>0)
- if(old)keepsakes=JSON.parse(old)
- else{
+ if(old){
+ keepsakes=JSON.parse(old)
+ // Preserve gear earned before Footwork became the introduction.
+ if(!localStorage.getItem(journeyKey)){
+ for(const m of medals)if(m.set===0&&Number(localStorage.getItem(levelKey(m.id)))>0&&!keepsakes.includes(m.name))keepsakes.push(m.name)
+ localStorage.setItem(prior,JSON.stringify(keepsakes))
+ }
+ }else if(!localStorage.getItem(journeyKey)){
  const earned=id=>Number(localStorage.getItem('skybound-trails-'+id))>0
  const previous=[[1,2,14,3],[6,7,16,8],[15,11,4,5],[9,10,12,13]]
  for(const [i,ids] of previous.entries()){
@@ -60,12 +67,50 @@ export function finish(id,time){
 export function clearTimes(){
  memory.clear()
  keepsakes=[];priorFlight=false
- localStorage.removeItem(prior)
+ localStorage.setItem(prior,'[]')
  localStorage.removeItem('skybound-trails-13')
  for(const id of order)localStorage.removeItem(levelKey(id))
 }
 const regular=sets.slice(0,-1).flatMap(s=>s.ids)
 export const mastered=set=>set===1&&priorFlight||sets[set].ids.every(id=>best(id)>0)
+export const earnedGear=m=>retained(m.name)||(m.set===0?mastered(0):!!best(m.id))
+export const gearCourse=m=>m.set===0?courseInfo(sets[0].ids.at(-1)).title:m.title
+const training=sets[0].ids.slice(0,-1)
+export function onboarding(counts,puzzles){
+ const fresh=()=>({phase:'welcome',seen:0})
+ let data
+ try{data=JSON.parse(localStorage.getItem(journeyKey))}catch{}
+ function save(){
+ try{localStorage.setItem(journeyKey,JSON.stringify(data))}
+ catch{document.getElementById('saveWarning').hidden=false}
+ }
+ if(!data){
+ const visited=counts.map((n,i)=>n>0||!!puzzles[i].bits)
+ // Older builds did not store visits. A local trial time is also evidence.
+ try{
+ for(const key of Object.keys(localStorage)){
+ if(key.startsWith('skybound-rift-run-'))visited[1]=true
+ if(key.startsWith('skybound-isles-run-'))visited[2]=true
+ }
+ }catch{}
+ if(visited[2])visited[1]=true
+ data=completed()||keepsakes.length||visited.some(Boolean)
+ ?{phase:'ready',seen:1|(visited[1]?2:0)|(visited[2]?4:0)}:fresh()
+ save()
+ }
+ return {
+ get ready(){return data.phase==='ready'},
+ get phase(){return data.phase},
+ get next(){return training.find(id=>!best(id))},
+ last:training.at(-1),
+ get rings(){return data.rings||0},
+ record(rings){data.rings=rings;save()},
+ seen(i){return !!(data.seen&(1<<i))},
+ visited(i){data.seen|=1<<i;if(data.phase==='tour')data.phase='explore';save()},
+ advance(phase){data.phase=phase;save()},
+ reset(){data=fresh();save()}
+ }
+}
 export function canEnter(id){
  const trial=masters.ids.indexOf(id)
  if(trial===5)return masters.ids.slice(0,5).every(n=>best(n)>0)&&sets.slice(0,5).every((_,i)=>mastered(i))
@@ -101,7 +146,7 @@ export function levelList(enter,format){
  btn.className=time?'cleared':ok?'next':''
  btn.style.setProperty('--ink',m.color)
  btn.innerHTML='<i>'+String(order.indexOf(id)+1).padStart(2,'0')+'</i><span>'+m.title+'<em>'+desc+'</em></span><small>'+(time?format(time):ok?'Play ›':'Locked')+'</small>'
- btn.title=m.skill+' · '+m.name+' flight set'+(m.outfit?' + '+m.outfit:'')
+ btn.title=m.set===0?m.skill+' · Four flight sets and Street Rebel at '+gearCourse(m):m.skill+' · '+m.name+' flight set'+(m.outfit?' + '+m.outfit:'')
  btn.onclick=()=>{if(canEnter(id))enter(id)}
  panel.append(btn)
  }
@@ -114,7 +159,7 @@ export function progress(counts,puzzles,storage){
  el.innerHTML='<h3>Open worlds <span>'+storage+' power slots</span></h3><div class="worldStats">'+worlds.map(({name,total,token},i)=>{
  const p=puzzles[i],power=types[p.kind]
  return '<article><h4>'+name+'</h4>'+meter(token[0].toUpperCase()+token.slice(1)+'s',counts[i],total,'#ff9852')+meter(power.name,p.count,p.total,power.color)+'<em>'+(!accessible(i,counts)?'Portal locked':p.count===p.total?'Power unlocked':'Find the puzzle pieces')+'</em></article>'
- }).join('')+'</div><h3>Levels <span>'+completed()+' / '+order.length+' flight sets</span></h3><div class="seriesStats">'+sets.map((s,i)=>'<article>'+meter(s.title,s.ids.filter(id=>best(id)).length,s.ids.length,s.color)+'<em>'+(mastered(i)||retained(s.reward)?'✓ '+s.reward+' unlocked':'Master outfit · '+s.reward)+'</em></article>').join('')+'</div>'
+ }).join('')+'</div><h3>Levels <span>'+medals.filter(earnedGear).length+' / '+order.length+' flight sets</span></h3><div class="seriesStats">'+sets.map((s,i)=>'<article>'+meter(s.title,s.ids.filter(id=>best(id)).length,s.ids.length,s.color)+'<em>'+(mastered(i)||retained(s.reward)?'✓ '+s.reward+' unlocked':'Master outfit · '+s.reward)+'</em></article>').join('')+'</div>'
  const next=medals.find(m=>!best(m.id)&&canEnter(m.id))
  el.innerHTML+='<div class="nextCourse">'+(next?'Next up &nbsp; / &nbsp; '+next.title+' · '+next.skill:'All sets complete')+'</div>'
 }

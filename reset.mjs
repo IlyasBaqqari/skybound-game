@@ -1,3 +1,4 @@
+import {existingPlayer} from './existing-player.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 
@@ -5,6 +6,7 @@ import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 try{
  const page=await browser.newPage({viewport:{width:1024,height:720}})
+ await page.addInitScript(existingPlayer)
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  await page.addInitScript(()=>window.requestAnimationFrame=f=>window.frame=f)
@@ -34,13 +36,16 @@ try{
  const shot=async id=>{if(process.env.SHOTS)await page.screenshot({path:'/tmp/reset-'+id+'.png'})}
  const confirm=async()=>{
  await page.click('#confirmReset')
- await page.waitForFunction(()=>window.state().at(-1)===0,null,{polling:30})
+ await page.waitForFunction(()=>window.state().at(-1)===1,null,{polling:30})
  assert.equal(await advance(5),255)
- assert.equal((await state()).at(-1),0)
+ assert.equal((await state()).at(-1),1)
  await advance(1)
- assert.deepEqual((await state()).slice(0,9),[0,0,true,0,14,1.25,0xff570d,false,false])
+ const result=await state()
+ assert.deepEqual([...result.slice(0,3),...result.slice(6,9)],[1,0,true,0xff570d,false,false])
  assert.equal(await advance(6),-1)
- assert.deepEqual(await storage(),{'other-save':'keep','valley-other':'keep'})
+ assert.equal(await page.textContent('#lessonName'),'Welcome to Skybound')
+ assert(!await page.isVisible('#outfits'))
+ assert.deepEqual(await storage(),{'other-save':'keep','valley-other':'keep','skybound-campaign-keepsakes-v1':'[]','skybound-onboarding-v1':'{"phase":"welcome","seen":0}'})
  }
  await page.goto('http://localhost:3000')
  await page.evaluate(()=>window.seedProgress())
@@ -72,7 +77,11 @@ try{
  await page.click('#resetProgress')
  await confirm()
  await page.reload()
- assert.deepEqual((await state()).slice(0,8),[0,0,true,0,14,1.25,0xff570d,false])
+ assert.equal((await state())[0],1)
+ assert.equal(await page.textContent('#lessonName'),'Welcome to Skybound')
+ // Keep the UI and second reset checks independent of playing the courses.
+ await page.evaluate(()=>localStorage.removeItem('skybound-onboarding-v1'))
+ await page.reload()
  await page.click('#outfits')
  assert.equal(await page.textContent('#worldCount'),'0')
  assert.equal(await page.locator('#looks .lock svg').count(),5)
