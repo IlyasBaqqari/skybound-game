@@ -1,0 +1,38 @@
+# Working on Skybound
+
+## Start here
+
+- Use the current Git checkout of `IlyasBaqqari/skybound-game`. The old draft, mirror and ZIP workflow in `HANDOFF.md` predates Git. Treat that file as historical context.
+- Check `git status -sb`, `git remote -v` and recent commits before editing. Fetch origin when available and check for upstream changes. Preserve other contributors’ work and any uncommitted edits.
+- Read `README.md` for controls, progression and setup. Keep it current when player-facing behavior or setup changes.
+
+## Where to make changes
+
+- Start with `main.js` for the Three.js game loop, input, physics and HUD integration. Follow its imports to the relevant module. Edit source files at the repository root. Vite generates the tracked `dist/index.html`.
+- For world changes, check `valley.js`, `rift.js` or `isles.js` and their supporting modules. Check collision, traversal at speed, map markers and collectible totals together.
+- For levels, check `campaign.js`, `trials.js` and `lessons.js`. Preserve saved level IDs when reordering courses. Test progression from a fresh profile as well as a returning one.
+- For powers and unlocks, check `abilities.js`, `wardrobe.js` and `rewards.js`. Keep level inventory rules separate from Playground progression. Preserve existing save keys and collectible IDs or provide a migration. Use isolated test profiles for resets.
+
+## Build and verify
+
+Use Node.js 22.12 or later. Install dependencies with `npm ci` on a fresh checkout. Run `npm run dev -- --port 3000 --strictPort` in a separate terminal for browser tests. They expect localhost on port 3000 and Chromium at `/usr/bin/chromium`.
+
+Choose checks based on the change. Add a regression case for fixes where practical.
+
+| Change | Checks |
+| --- | --- |
+| Movement, worlds or shared systems | `npm test` |
+| Levels, onboarding or finishes | `npm run test:campaign` |
+| Power chains and timing | `npm run test:chains` |
+| Collectibles, puzzles or progression | `npm run test:isles` |
+| HUD, controls or flight | `npm run test:refinements` |
+
+For visual changes, inspect desktop and touch layouts in portrait and landscape. For gameplay changes, play the affected route and check respawns. For documentation-only edits, verify referenced paths and commands and run `git diff --cached --check` after staging.
+
+## Ship changes
+
+1. For game changes, run `npm run build` and then `npm run test:bundle` with Vite still running. Keep the standalone HTML playable offline. Commit the regenerated `dist/index.html` alongside its source changes. When delivering a playable file, use that exact build.
+2. Stage intended files explicitly and review the staged diff. This repository is public. Keep credentials, local saves, test captures, dependencies and backup archives out of Git.
+3. Make focused commits describing the change. For Codex-authored work, use `git -c user.name=Codex -c user.email=codex@openai.com commit` with a descriptive message. Preserve other authors’ credit and leave global Git settings alone.
+4. When publishing, verify the target branch and remote. Use a normal push and verify the remote commit matches the local one. If histories diverge, inspect the changes before integrating them. Preserve published history and the 31 original `snapshot/*` tags documented in `SNAPSHOTS.md` unless the user explicitly requests a rewrite.
+5. Report what changed, checks run, any remaining gaps and whether the commit reached GitHub.
