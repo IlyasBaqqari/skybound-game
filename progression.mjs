@@ -154,13 +154,14 @@ function harness(){
  surfrace(fresh=false){
  build(16)
  ok(!fresh||!abilities.capacity,'no puzzle unlocks')
- ok(abilities.items.length===3,'a token per deck')
+ const pickups=abilities.items.filter(i=>!i.refill)
+ ok(pickups.length===5,'a token per deck')
  abilities.link(3);abilities.gain(12);hud()
  ok(!abilities.points&&!abilities.armed&&$('points').hidden&&$('pick').hidden&&!bolts.length,'course has no Flow')
- for(let k=0;k<3;k++){
- const goal=route[k*8+7],r=park.ramps[k]
+ for(let k=0;k<5;k++){
+ const goal=route[k*8+7],r=park.ramps[k===4?3:k]
  const origin=ground,points=route.slice(k*8,k*8+7)
- const item=abilities.items[k]
+ const item=pickups[k]
  const collect=()=>{
  hud()
  ok(ground.waterStart&&!abilities.armed&&item.root.visible,'pickup waiting on deck '+k)
@@ -179,18 +180,24 @@ function harness(){
  }
  tap('ShiftLeft')
  ok(surfTime===20&&!abilities.armed,'full duration')
- let j=0,peak=0,launched=false
- for(let n=0;n<1400;n++){
- while(j<7&&(points[j].x-pos.x)*r.dx+(points[j].z-pos.z)*r.dz<2)j++
- const t=points[j]||r
- if(!park.riding&&!park.flying)yaw=Math.atan2(pos.x-t.x,pos.z-t.z)
+ let j=0,peak=0,launched=false,kick=false
+ const dx=k===3?0:r.dx,dz=k===3?-1:r.dz
+ for(let n=0;n<1900;n++){
+ while(j<7&&(points[j].x-pos.x)*dx+(points[j].z-pos.z)*dz<2)j++
+ const t=points[j]||(k===3?goal:r)
+ if(!park.riding&&!park.flying&&!kick)yaw=Math.atan2(pos.x-t.x,pos.z-t.z)
+ if(k===4&&park.tilt>1.15&&!kick){tap('Space');kick=true}
  tick()
- if(park.flying){launched=true;peak=Math.max(peak,vy)}
+ if(park.flying||superKicked){launched=true;peak=Math.max(peak,vy)}
+ if(k===3)ok(ground&&!wipe&&!crash,'continuous grip on ascent')
  if(won||ground===goal||wipe||crash)break
  }
- ok(launched&&peak>19&&(won||ground===goal),'ramp '+k)
+ if(k===3)ok(ground===goal&&abilities.items.filter(i=>i.refill&&i.cooldown>0).length===3,'three mountain refills')
+ else ok(launched&&peak>19&&(won||ground===goal),'ramp '+k)
+ if(k===4)ok(kick&&won,'kick onto bridge')
  }
- ok(won&&passed===2,'finish water level')
+ ok(won&&passed===4,'finish water level')
+ ok(score===32&&score===rings.length,'all mountain, lake and kick rings')
  if(fresh)clearTimes()
  return elapsed
  },

@@ -143,7 +143,7 @@ function sprite(t,color,size){
  const s=new T.Sprite(new T.SpriteMaterial({map:t,color,transparent:true,depthWrite:false}))
  s.scale.setScalar(size);return s
 }
-export function createTide(scene,waterline,pause){
+export function createTide(scene,pause){
  const group=new T.Group()
  scene.add(group)
  const stats=puzzles.map(p=>{
@@ -181,7 +181,7 @@ export function createTide(scene,waterline,pause){
  const touch=matchMedia('(pointer:coarse),(max-width:650px)').matches
  const count=stats.filter(complete).length
  const key=touch?'Power':'Shift'
- const controls=['Hold '+key+' to leap up to 35 m.','Hold '+key+' to aim and release to dash up to 30 m.','Tap '+key+' to run across water for 20 seconds.']
+ const controls=['Hold '+key+' to leap up to 35 m.','Hold '+key+' to aim and release to dash up to 30 m.','Yellow pickups now store a full run. Tap '+key+' to run for 20 seconds.']
  const bank=count===1?'Chain jumps to fill Flow and store '+power+' automatically.':(touch?'Select '+power:'Press '+(id+1))+' at full Flow to store it.'
  dialog.querySelector('p').textContent=finished?bank+' '+controls[id]:theme.sites.find((p,i)=>!(bits&(1<<i))).hint+' Green lightning reveals beacons for 10 seconds.'
  $('puzzlePrize').hidden=!finished
@@ -278,7 +278,7 @@ export function createTide(scene,waterline,pause){
  }
  return {root,icon,halo,beam,i,piece,rest:0}
  })
- const fx=effects(scene,waterline,glow)
+ const fx=effects(scene,glow)
  return {
  items,
  runToken,
@@ -332,7 +332,7 @@ export function createTide(scene,waterline,pause){
  try{localStorage.setItem(theme.key,String(theme.bits))}catch{$('saveWarning').hidden=false}
  refresh(o.i)
  }else{
- if(running&&!o.charger)continue
+ if(running&&!o.charger&&!complete())continue
  start(8);o.rest=o.charger?9:38
  }
  o.root.visible=false
@@ -362,7 +362,7 @@ export function createTide(scene,waterline,pause){
 
 // Pool trail and splash particles. Their ages follow simulation time so
 // opening a menu cannot advance a run or an impact.
-function effects(scene,waterline,glow){
+function effects(scene,glow){
  const halo=sprite(glow,gold,3.75)
  const flame=sprite(glow,0xff5300,6.2)
  scene.add(halo,flame)
@@ -393,14 +393,14 @@ function effects(scene,waterline,glow){
  prev.copy(pos)
  if((trail-=dt)<=0){
  trail=.016
- particles.push({age:0,x:pos.x,y:pos.y+.18,z:pos.z,a})
+ particles.push({age:0,x:pos.x,y:pos.y+.18,z:pos.z,a,wet})
  }
  if(wet&&(step-=dt)<=0){
  side*=-1;step=.105
- particles.push({ring:true,x:pos.x,z:pos.z,a,age:0})
+ particles.push({ring:true,x:pos.x,y:pos.y,z:pos.z,a,age:0})
  for(let i=0;i<12;i++){
  const angle=i*2.4
- particles.push({age:0,x:pos.x+side*.22*cos(a),y:waterline,z:pos.z-side*.22*sin(a),dx:sin(angle)*5.6-3*sin(a),dz:cos(angle)*5.6-3*cos(a),vy:2.8+i%5})
+ particles.push({age:0,x:pos.x+side*.22*cos(a),y:pos.y,z:pos.z-side*.22*sin(a),dx:sin(angle)*5.6-3*sin(a),dz:cos(angle)*5.6-3*cos(a),vy:2.8+i%5})
  }
  }
  },
@@ -413,14 +413,14 @@ function effects(scene,waterline,glow){
  if(p.ring){
  const radius=.23+4.9*t
  crest.rotation.set(-PI/2,p.a,0,'YXZ')
- crest.scale.set(radius,1.48*radius,1);crest.position.set(p.x,waterline+.066,p.z)
+ crest.scale.set(radius,1.48*radius,1);crest.position.set(p.x,p.y+.066,p.z)
  crest.updateMatrix();ripples.setMatrixAt(n++,crest.matrix)
  }else if(p.vy){
  const y=p.y+t*(p.vy-12*t)
- if(y>waterline)display(p.x+p.dx*t,y,p.z+p.dz*t,.115*k,.32*k,.115*k,p.vy%2?0xb2ffff:0xffffff)
+ if(y>p.y)display(p.x+p.dx*t,y,p.z+p.dz*t,.115*k,.32*k,.115*k,p.vy%2?0xb2ffff:0xffffff)
  }else{
  display(p.x,p.y+.32*t,p.z,.38*k,.16*k,.76*k,t<.13?0xffffb3:0xffd02a,p.a)
- if(Math.abs(p.y-waterline)<.29)for(const s of [-1,1]){
+ if(p.wet)for(const s of [-1,1]){
  const offset=s*(.22+t*4.5)
  display(p.x+offset*cos(p.a),p.y-.046,p.z-offset*sin(p.a),.205*k,.184*k,1.28*k,0xabfffa,p.a-s*.22)
  }

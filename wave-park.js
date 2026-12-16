@@ -2,6 +2,61 @@ import * as T from 'three'
 const {sin,cos,PI}=Math
 const yellow=0xffd32b,aqua=0x2ff3e2,ink=0x182f51,cream=0xfffde6
 export const hasLagoon=level=>level===8||level===16
+// An alpine tarn in its own catchment. The dry rim separates the high
+// water plane from the sea even on the coarsest part of the terrain mesh.
+const lake=184,shore=-272
+const {smoothstep:fade,lerp}=T.MathUtils
+function basinRadius(x,z){
+ return Math.hypot(Math.max(0,29-x,x-155),z-shore)
+}
+export function inTarn(x,z){return basinRadius(x,z)<26}
+export const lakeLevel=lake
+function lineX(z){
+ const t=fade(-z,158,266)
+ return 1+6*sin(2*PI*t)
+}
+export function tidalHeight(x,z,base){
+ if(z>-131)return base
+ const d=basinRadius(x,z)
+ const noise=sin(x*.13+z*.17)*cos(z*.12)+.32*sin(z*.39-x*.21)
+ const crag=sin(x*.09+z*.035)*.5+.5
+ const rim=lake+4+(18+crag*24+noise*9)*fade(d,24,40)
+ let y=Math.max(base,lerp(rim,base,fade(d+noise*4,43,115)))
+ // Carve an open run from the third landing into the western saddle.
+ const along=fade(-z,158,263),across=Math.abs(x-lineX(z))
+ const trail=21.84+along*(lake-21.52)
+ const bank=fade(across,6,22)
+ const shoulder=fade(-z,131,155)*(1-fade(across,18,62))*(1-fade(-z,277,311))
+ y=lerp(y,trail+(19+12*noise+crag*13)*bank,shoulder)
+ if(z>-159&&Math.abs(x-1)<17)y=Math.min(y,21.84*fade(-z,138,156))
+ if(d<31){
+ const ridge=lake+.35+fade(x,9,26)*(4+3*noise)
+ y=lerp(y,ridge,1-fade(d,26,31))
+ y=lerp(y,lake-8+noise*1.7,1-fade(d+noise*1.55,15,24))
+ // Islands on alternate sides of the flags break up the lake crossing.
+ for(const [u,v] of [[47,6],[89,-7],[143,17]]){
+ const r=Math.hypot(x-u,z-shore-v)
+ if(r<10)y=Math.max(y,lake+9+noise*2-r*1.85)
+ }
+ }
+ return y
+}
+export function paintAscent(c){
+ // Course marks live on the same triangles as the slope.
+ c.save()
+ for(const offset of [0,-5.7,5.7]){
+ c.beginPath()
+ for(let z=-157;z>=-266;z--)c.lineTo(lineX(z)+offset,z)
+ c.lineWidth=offset?.44:12.4
+ c.strokeStyle=offset?'#ffd641':'#187a88';c.stroke()
+ }
+ for(let z=-163;z>-265;z+=-6){
+ const x=lineX(z)
+ c.beginPath();c.moveTo(x-1.55,z+.66);c.lineTo(x,z);c.lineTo(x+1.55,z+.66)
+ c.strokeStyle='#e7fffc';c.lineWidth=.32;c.stroke()
+ }
+ c.restore()
+}
 // Every riding surface is a circular arc, measured from its tangent at sea level.
 // Only a grounded crossing of this tangent starts a ride.
 export function waterPark(){
@@ -12,22 +67,23 @@ export function waterPark(){
  reset();ramps.length=tours.length=buoys.length=0
  if(!isles&&!hasLagoon(level))return
  const {blocks,group,box,mesh,platforms,route,platform,collectible,practice,gate,token,runPickup}=kit
- function ramp(x,z,dx,dz,degrees,w=15){
+ function ramp(x,z,dx,dz,degrees,w=15,y=5){
  const max=degrees*PI/180,r=16
- ramps.push({x,z,dx,dz,r,max,w})
- const g=group(blocks,x,5,z);g.rotation.y=Math.atan2(-dz,dx)
+ ramps.push({x,z,dx,dz,r,max,w,y,open:isles})
+ const g=group(blocks,x,y,z);g.rotation.y=Math.atan2(-dz,dx)
  const n=Math.ceil(degrees/3)
  for(let j=0;j<n;j++){
  const a=max*j/n,b=max*(j+1)/n
  const u=r*(sin(a)+sin(b))/2,v=r*(1-(cos(a)+cos(b))/2),len=2*r*sin((b-a)/2)
  const panel=group(g,u,v,0);panel.rotation.z=(a+b)/2
- box(panel,j%6<3?0x167e92:0x147088,0,-.18,0,len+.009,.36,w)
+ const kickZone=y===lake&&a>=PI*.3
+ box(panel,kickZone?yellow:j%6<3?0x167e92:0x147088,0,-.18,0,len+.009,.36,w)
  for(const side of [-1,1]){
  box(panel,j%4>1?ink:yellow,0,.045,side*(w/2-.26),len,.11,.55)
  if(j%6===2)box(panel,cream,0,.02,side*.76,.26,.045,1.8).rotation.y=side*.55
  }
  const width=r*(sin(b)-sin(a))
- platforms.push({x:x+dx*u,z:z+dz*u,y:5+r*(1-cos(b)),w:dx?width:w,d:dz?width:w,kind:'ramp'})
+ platforms.push({x:x+dx*u,z:z+dz*u,y:y+r*(1-cos(b)),w:dx?width:w,d:dz?width:w,kind:'ramp'})
  }
  for(const side of [-1,1])for(let j=1;j<=5;j++){
  const a=max*j/5,h=r*(1-cos(a))+.98
@@ -35,7 +91,7 @@ export function waterPark(){
  }
  }
  function buoyGate(p,across,main){
- const g=group(blocks,p.x,5,p.z)
+ const g=group(blocks,p.x,p.y,p.z)
  if(across)g.rotation.y=Math.PI/2
  const c=main?yellow:aqua
  for(const k of [-1,1]){
@@ -105,22 +161,70 @@ export function waterPark(){
  buoyGate(p,!!dx,j===4)
  if(j!==1)collectible(a,5,b)
  }
- const [a,b]=aim(len),end=!mixed&&i===legs.length-1
+ const [a,b]=aim(len)
  const p=mixed?platforms.find(o=>o!==start&&o.x===0&&o.z===0&&o.y===22):platform(a,top,b,17,17,'alpine',false)
- Object.assign(p,{order:i*8+8,kind:end?'finish':'check',waveLanding:true,heading:mixed?0:heading})
- gate(p,end?yellow:aqua,!!dx);route.push(p)
+ Object.assign(p,{order:i*8+8,kind:'check',waveLanding:true,heading:mixed?0:heading})
+ gate(p,aqua,!!dx);route.push(p)
  last=p
  }
  if(climb)route.push(...climb)
+ else{
+ // A full charge falls short of the summit. Thread the fuel gates for
+ // seven extra seconds apiece, then bank east across the lake.
+ last.waterStart=true
+ runPickup(last.x,last.y,last.z-3.6)
+ for(let j=1;j<8;j++){
+ const z=-156-14*j,x=lineX(z),y=tidalHeight(x,z,0)
+ const p={x,y,z,w:13,d:9,wave:true,kind:'slopeGate',order:24+j}
+ route.push(p)
+ if(j%2===0)runPickup(x,y,z,true)
+ else collectible(x,y,z)
+ gate(p,j===4?yellow:aqua)
+ }
+ const dock=platform(1,2.72,shore,16,17,'bridge',false,lake-2)
+ Object.assign(dock,{order:32,kind:'check',heading:-PI/2,waterStart:true,waveLanding:true})
+ route.push(dock);gate(dock,aqua,true)
+ runPickup(dock.x+3.6,dock.y,dock.z)
+ const bends=[0,-6,-9,-1,8,5,0]
+ for(let j=1;j<8;j++){
+ const p={x:j===7?144:2+18*j,y:lake,z:shore+bends[j-1],w:11,d:11,wave:true,kind:'waterGate',order:32+j}
+ route.push(p)
+ buoyGate(p,true,j===4)
+ collectible(p.x,p.y,p.z)
+ }
+ ramp(147,shore,1,0,90,22,lake)
+ // Pass beneath the finish, then kick back onto the suspended span.
+ const finish={x:128,y:lake+16,z:shore,w:22,d:24,kind:'finish',bottom:lake+14,order:40}
+ route.push(finish);platforms.push(finish)
+ const span=group(blocks,finish.x,finish.y,shore)
+ box(span,ink,0,-1,0,22,2,24)
+ box(span,0x238193,0,-.12,0,22.1,.24,24.1)
+ for(const s of [-1,1]){
+ box(span,yellow,s*10.8,-.22,0,.49,.54,24.2)
+ for(const k of [-1,1]){
+ const x=k*9.8,z=s*11.3
+ box(span,ink,x,-6,z,.72,22,.72)
+ box(span,yellow,x,3.7,z,.86,3,.86)
+ box(span,cream,x,3.8,z-s*1.6,.18,1.6,3.2)
+ }
+ box(span,yellow,0,.018,s*10,20,.045,.33)
+ }
+ for(let i=0;i<16;i++)for(let j=0;j<3;j++)
+ box(span,(i+j)%2?cream:ink,5.8+j*.94,.029,i*1.125-8.4375,.94,.045,1.125)
+ // Ring line follows a kick from two-thirds of the way up the gold band.
+ for(const [x,h] of [[153,21.5],[145,25.5],[137,24.5]])collectible(x,lake+h,shore)
+ }
  return start
  }
  return {ramps,tours,buoys,build,reset,
  get riding(){return !!ride},
  get flying(){return !!air},
+ get vertical(){return air?.a>=1.56},
+ get tilt(){return ride?ride.sign*ride.a:0},
  enter(pos,vx,vz){
  for(const r of ramps){
  const u=(pos.x-r.x)*r.dx+(pos.z-r.z)*r.dz
- if(u<-.85||u>.48||Math.abs(pos.y-5)>.11||vx*r.dx+vz*r.dz<17)continue
+ if(u<-.85||u>.48||Math.abs(pos.y-r.y)>.11||vx*r.dx+vz*r.dz<17)continue
  const side=(pos.z-r.z)*r.dx-(pos.x-r.x)*r.dz
  if(Math.abs(side)>r.w/2-.38)continue
  ride={...r,side,a:0,sign:1};return true
@@ -132,12 +236,24 @@ export function waterPark(){
  const speed=24
  p.a=T.MathUtils.clamp(p.a+p.sign*speed*dt/p.r,0,p.max)
  p.side=T.MathUtils.clamp(p.side+dt*6*(dz*p.dx-dx*p.dz),.4-p.w/2,p.w/2-.4)
- pos.set(p.x+p.dx*p.r*sin(p.a)-p.dz*p.side,5+p.r*(1-cos(p.a)),p.z+p.dz*p.r*sin(p.a)+p.dx*p.side)
+ pos.set(p.x+p.dx*p.r*sin(p.a)-p.dz*p.side,p.y+p.r*(1-cos(p.a)),p.z+p.dz*p.r*sin(p.a)+p.dx*p.side)
  const forward=p.sign*speed*cos(p.a)
+ // Accept an anticipatory tap just below the gold band on the teaching ramp.
+ if(jump&&p.sign>0&&p.y===lake&&p.a>.6&&p.a<PI*.29){
+ p.pendingKick=true;jump=false
+ }
+ if(p.pendingKick&&p.a>=PI*.29)jump=true
  const launch=jump||p.a===p.max||p.a===0
  const v={x:forward*p.dx,y:p.sign*speed*sin(p.a),z:forward*p.dz,tilt:p.a*p.sign,launch}
  if(launch){
+ if(jump&&p.sign>0&&p.a>=PI*.29){
+ ride=air=null
+ return {...v,kick:true,nx:-p.dx,nz:-p.dz}
+ }
  if(jump)v.y=Math.max(11,v.y)+3
+ else if(p.sign>0&&(p.open||p.max>=1.56)){
+ v.x*=1.1;v.y*=1.1;v.z*=1.1
+ }
  if(p.sign>0)air=p
  ride=null
  }
@@ -148,7 +264,7 @@ export function waterPark(){
  catchReturn(pos,vy){
  if(!air||vy>=0)return false
  const p=air
- if(pos.y>5+p.r*(1-cos(p.a))+.24)return false
+ if(pos.y>p.y+p.r*(1-cos(p.a))+.24)return false
  air=null
  if(p.max<1.56||p.a!==p.max||Math.hypot(pos.x-p.x-p.dx*p.r+p.dz*p.side,pos.z-p.z-p.dz*p.r-p.dx*p.side)>1.2)return false
  p.sign=-1;ride=p

@@ -95,9 +95,9 @@ export class Abilities{
  }
  // These share the Solara token mesh and materials. The player must
  // move into the pickup, even when spawning on its launch deck.
- placeRun(x,y,z,root){
+ placeRun(x,y,z,root,refill=false){
  this.world.add(root)
- this.items.push({kind:'surf',x,y:y+1.95,z,root,shared:true,cooldown:0})
+ this.items.push({kind:'surf',x,y:y+1.95,z,root,shared:true,refill,cooldown:0})
  }
  tick(dt,pos,ground,allowed){
  this.bankSingle()
@@ -115,9 +115,9 @@ export class Abilities{
  if(item.pad){
  if(item.claimed)continue
  item.claimed=true
- }else if(Math.abs(pos.y+1.55-item.y)>1.7||Math.hypot(pos.x-item.x,pos.z-item.z)>(item.kind==='surf'?2.15:1.55))continue
+ }else if(Math.abs(pos.y+1.55-item.y)>(item.refill?3.2:1.7)||Math.hypot(pos.x-item.x,pos.z-item.z)>(item.refill?3.8:item.kind==='surf'?2.15:1.55))continue
  if(this.trial?.(item)){
- item.cooldown=item.pad?2:26
+ item.cooldown=item.refill?Infinity:item.pad?2:26
  }else{
  this.store(item.kind)
  item.cooldown=item.pad?2:this.inLevel?Infinity:90
