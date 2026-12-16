@@ -6,6 +6,10 @@
 - Check `git status -sb`, `git remote -v` and recent commits before editing. Fetch origin when available and check for upstream changes. Preserve other contributors’ work and any uncommitted edits.
 - Read `README.md` for controls, progression and setup. Keep it current when player-facing behavior or setup changes.
 
+## Plans
+
+For multi-stage work or proposals that need ongoing review, follow the [plans guide](documentation/plans/README.md). Check for an existing plan first. Create new plans from the [template](documentation/plans/TEMPLATE.md) at `documentation/plans/<id>-<plan-name>/PLAN.md`. Start IDs at 1 and separate lowercase words with hyphens. Keep decisions, reviews, progress and verification current across sessions.
+
 ## Where to make changes
 
 - Start with `main.js` for the Three.js game loop, input, physics and HUD integration. Follow its imports to the relevant module. Edit source files at the repository root. Vite generates the tracked `dist/index.html`.
