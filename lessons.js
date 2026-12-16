@@ -10,7 +10,7 @@ const lessons={
  1:['Find your rhythm','jump','#76fcb7','Move with WASD. Press Space to jump.','Move with the stick. Tap the jump arrow to jump.','Follow the arrows. Jump again as you land to chain Flow. Mint gates save your progress.'],
  2:['Jump from the edge','edge','#ffbc46','Double-tap W and hold the second press to sprint.','Tap Sprint and keep the stick forward.','Build speed, then jump at the orange stripe. An edge jump carries you higher and farther.'],
  14:['Run the wall','wall','#48fbd2','Double-tap W, hold it and jump beside the mint stripe.','Turn on Sprint and jump beside the mint stripe.','Approach almost parallel. Keep moving forward to follow the curve. Jump again to kick away.'],
- 15:['From suit to canopy','fly','#88efff','Press E to glide in the wingsuit. Press Q to open the glider.','Tap Wingsuit for speed. Tap Glider to slow down.','Launch above 10 m. Aim at the target and open the canopy early. Only the fully open glider protects your landing.'],
+ 15:['Switch before landing','transfer','#88efff','Jump, then press E for the suit. Press Q to open the glider.','Jump, tap Wingsuit, then tap Glider as you approach the target.','Fly towards the pad. Open the glider above 10 m. Allow 0.4 s for the canopy to fill before touching down.'],
  4:['Bank through turns','hoop','#48f3de','Use A and D to turn. Open the glider with Q.','Use the stick to turn. Tap Glider to slow down.','Follow the hoops in order. Passing through collects the gold ring. Switch to the glider after the final hoop.'],
  11:['Thread the hoops','hoop','#ffae70','Press E to deploy, then steer with A and D.','Deploy Wingsuit and steer with the stick.','Pass through each hoop in the suit or glider. Mint hoops save your flight. Open the glider before landing.'],
  6:['Super Jump','rise','#53caff','Hold Shift and release to launch. Space cancels the charge.','Hold Power and release to launch. Tap Jump to cancel.','Collect the blue pickup. A short tap works for a low ledge. A full charge lifts you 35 m.'],
@@ -58,10 +58,16 @@ function diagram(type){
  art+=arc('M'+(up?139:88)+' 54H363')
  for(const x of [185,294])mark(x,54,purple,true)
  }
- }else if(type==='fly'||type==='hoop'){
+ }else if(type==='transfer'){
+ art+=deck(0,55,55)+deck(329,144,104)+arc('M38 39Q99 48 183 87')+arc('M218 95Q317 129 362 136')
+ art+=path('M63 42L141 81L99 65L62 80L79 57Z',color)+runner(104,80,1,69)
+ art+=path('M234 56Q284 -14 334 56Q284 33 234 56',color)+stroke('M234 56L284 101L334 56 M258 49L284 101L310 49',cream,2)+runner(284,123)
+ art+=ring(198,91,13,'#ffc74d',4)+stroke('M194 85l6 6-6 6',cream,3)
+ for(let i=0;i<10;i++)art+=path('M'+(329+i*10)+' 144h10v10h-10Z',i%2?ink:cream)
+ }else if(type==='hoop'){
  art+=deck(0,64,55)+deck(348,146,80)+arc('M41 49Q180 92 273 116T378 137')
  art+=path('M95 41L185 88L114 66L84 81L106 57Z',color)+runner(167,89,1,68)
- if(type==='hoop')art+=ring(220,93,44,color,6)+ring(220,93,37,ink,2)
+ art+=ring(220,93,44,color,6)+ring(220,93,37,ink,2)
  art+=path('M283 68Q323 -4 364 68Q323 44 283 68',color)+stroke('M283 68L324 109L364 68',cream,1.6)+runner(323,131)
  }else if(type==='rise'||type==='double'){
  art+=deck(0,151,208)+deck(243,65,185)+runner(128,150)+arc('M154 141Q171 83 206 45Q227 22 276 51')

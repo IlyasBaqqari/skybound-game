@@ -54,7 +54,11 @@ function harness(){
  master(){
  for(const id of [1,2,14])finish(id,35)
  build(3);frame(previous);elapsed=56.67
- while(!won)reachGate(gateAt())
+ for(let n=0;n<gateCount();n++){
+ const p=gateAt()
+ pos.set(p.x,p.y,p.z);ground=p;checkProgress()
+ }
+ for(let n=0;n<200&&!paused;n++)step(1/120)
  }
  }
 }

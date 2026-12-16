@@ -218,7 +218,11 @@ function harness(){
  course(){build(16);frame(previous)},
  awards(){
  build(1)
- while(!won)reachGate(gateAt())
+ for(let n=0;n<gateCount();n++){
+ const p=gateAt()
+ pos.set(p.x,p.y,p.z);ground=p;checkProgress()
+ }
+ for(let n=0;n<200&&!paused;n++)step(1/120)
  ok(best(1)>0&&canEnter(2)&&!canEnter(14),'gate unlock')
  for(let i=2;i<=28;i++)finish(i,30+i)
  selectedWorld=0;build(0);frame(previous)

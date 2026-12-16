@@ -65,6 +65,18 @@ function harness(){
  while(ground?.waterStart&&!won)waterLeg()
  for(const t of route.slice(initial)){
  if(ground?.waterStart){initial=ground.order;waterLeg();if(won)break}
+ if(t.dive){
+ if(ground){yaw=ground.heading;stickZ=-1;tap('Space')}
+ for(let n=0;n<1000&&!won&&gateAt()===t;n++){
+ yaw=Math.atan2(pos.x-t.x,pos.z-t.z)
+ if(!flight&&pos.y-below()>10)toggleSuit()
+ if(flight)stickZ=0
+ tick()
+ assert(!wipe&&!crash,'canyon dive '+t.order)
+ }
+ assert(gateAt()!==t&&(!t.bonus||!t.bonus.visible),'canyon gate '+t.order)
+ continue
+ }
  let jumped=false
  const prev=ground;assert(!!prev,"lost ground before "+t.order)
  const rail=prev.rail||(prev.railSide?{nx:0,nz:prev.railSide}:null)
