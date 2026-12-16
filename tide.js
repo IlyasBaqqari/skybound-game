@@ -183,7 +183,8 @@ export function createTide(scene,pause){
  const key=touch?'Power':'Shift'
  const controls=['Hold '+key+' to leap up to 35 m.','Hold '+key+' to aim and release to dash up to 30 m.','Yellow pickups now store a full run. Tap '+key+' to run for 20 seconds.']
  const bank=count===1?'Chain jumps to fill Flow and store '+power+' automatically.':(touch?'Select '+power:'Press '+(id+1))+' at full Flow to store it.'
- dialog.querySelector('p').textContent=finished?bank+' '+controls[id]:theme.sites.find((p,i)=>!(bits&(1<<i))).hint+' Green lightning reveals beacons for 10 seconds.'
+ $('puzzleHint').textContent=finished?bank+' '+controls[id]:theme.sites.find((p,i)=>!(bits&(1<<i))).hint
+ $('puzzleTip').hidden=finished
  $('puzzlePrize').hidden=!finished
  $('puzzlePrize').textContent=count===1?'Flow unlocked  ·  2 power slots':(celebrate?'Extra slot  ·  ':'')+(count+1)+' power slots'
  if(last<0)return

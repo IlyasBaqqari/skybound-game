@@ -23,8 +23,15 @@ try{
  for(const i of [2,1,0]){
  await run('landmarks',i)
  await shot('columns'+i)
+ await page.click('#puzzleButton')
+ assert(await page.locator('#puzzleTip').isVisible())
+ assert.match(await page.textContent('#puzzleTip'),/Flow Charges/)
+ await shot('hint'+i)
+ await page.click('#closePuzzle')
+ await page.waitForTimeout(100)
  await run('solve',i)
  await page.waitForSelector('#puzzle[open]')
+ assert(!await page.locator('#puzzleTip').isVisible())
  if(i===2)await shot('before')
  await page.waitForTimeout(1480)
  await shot('prize'+i)
@@ -84,6 +91,7 @@ function harness(){
  },
  solve(i){
  for(const o of tide.items.filter(o=>o.piece&&o.root.visible)){
+ ok($('puzzleHint').textContent===tide.stats[i].sites[o.i].hint,'clue '+o.i)
  pos.copy(o.root.position);pos.y-=1.5
  tide.step(.01,pos,false,false,true,startSurf)
  ok(!o.root.visible,'piece '+o.i)

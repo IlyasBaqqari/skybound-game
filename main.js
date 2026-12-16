@@ -2675,7 +2675,7 @@ function menu(type){
  mode?'Reach the amber gates and mint checkpoints in order. '+flightHelp:
  (touch?'Toggle Sprint to run. ':'Double-tap W to sprint. ')+flightHelp+'\n'+
  (abilities.flowEnabled?powers+' '+(abilities.single?'Full Flow stores '+types[abilities.single].name+'.':'Choose a power at full Flow.'):'Complete any puzzle to unlock Flow and two power slots.')+
- '\n'+(touch?'Tap the puzzle icon.':'J opens the puzzle.')+' Green lightning lights the beacons for 10s.'
+ '\n'+(touch?'Tap the puzzle icon.':'J opens the puzzle.')+' Flow Charges brighten beacons for 10s.'
  const next=journey.ready?nextLevel(mode):journey.next,trial=won&&openedTrial(mode)
  $('autorun').title='Hold back to stop, including at a portal'
  $('overlay').querySelector('p').textContent=choose?completed()+' / '+names.length+' cleared · Each skill check opens one Master Trial.':won?format(elapsed)+'  •  '+score+' / '+rings.length+' rings\nBest time '+format(best(mode)||elapsed)+(trial?'\nMaster Trial open · '+trial.title:''):advice

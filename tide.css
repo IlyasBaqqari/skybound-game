@@ -9,6 +9,8 @@
 #puzzle small{font-size:13px;color:#ffdc53;letter-spacing:2px}
 #puzzle h2{font:italic 800 35px 'Barlow Condensed';text-transform:uppercase;margin:1px 0 12px}
 #puzzle p{margin:11px 0 0;font-size:15px;color:#e3faff}
+#puzzleTip{display:block;margin-top:5px;color:#78faac;font-size:.94em;line-height:1.35;font-weight:700;text-wrap:balance}
+#puzzleTip::before{content:"";display:inline-block;width:.72em;height:1.12em;margin-right:.35em;vertical-align:-.16em;background:currentColor;clip-path:polygon(78% 0,0 54%,42% 54%,21% 100%,100% 41%,61% 41%)}
 #puzzle canvas,#puzzleProgress canvas{width:100%;border-radius:12px}
 #closePuzzle{position:absolute;right:14px;top:14px;width:36px;height:36px;font-size:24px;background:#2a4868;padding:0}
 #puzzleProgress{position:fixed;top:12%;left:50%;transform:translateX(-50%);pointer-events:none;width:164px;padding:7px;z-index:3}
@@ -21,7 +23,7 @@
  #puzzle p{font-size:13px}
 }
 @media(min-width:541px) and (max-height:610px){
- #puzzle{padding:8px;width:min(85vw,85dvh)}
+ #puzzle{padding:8px;width:min(85vw,85dvh,calc(128dvh - 160px))}
  #puzzle h2{font-size:22px;margin-bottom:5px}
  #puzzle p{font-size:12px;line-height:1.25;margin:4px 0}
  #puzzle small{display:none}
