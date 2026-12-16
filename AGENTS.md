@@ -8,7 +8,7 @@
 
 ## Plans
 
-For multi-stage work or proposals that need ongoing review, follow the [plans guide](documentation/plans/README.md). Check for an existing plan first. Create new plans from the [template](documentation/plans/TEMPLATE.md) at `documentation/plans/<id>-<plan-name>/PLAN.md`. Start IDs at 1 and separate lowercase words with hyphens. Keep decisions, reviews, progress and verification current across sessions.
+For multi-stage work or proposals that need ongoing review, follow the [plans guide](documentation/plans/README.md). Check for an existing plan first. Create new plans from the [template](documentation/plans/TEMPLATE.md) at `documentation/plans/<id>-<plan-name>/PLAN.md`. Start IDs at 1 and separate lowercase words with hyphens. Keep decisions and reviews in `PLAN.md`. Read the adjacent `PROGRESS.md` before resuming. Every agent must append one entry per turn for each plan worked on using the [progress template](documentation/plans/PROGRESS_TEMPLATE.md), including checks and handover.
 
 ## Where to make changes
 

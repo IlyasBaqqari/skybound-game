@@ -42,4 +42,4 @@ List uncertainties, alternatives and how to recover if a change causes a regress
 
 ## Progress and handoff
 
-Record dated milestones, relevant commits, test results, remaining issues and the next action.
+Summarise the current milestone here. Keep the turn-by-turn record and latest handover in the adjacent `PROGRESS.md`.
