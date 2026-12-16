@@ -1,6 +1,6 @@
 # Skybound snapshot history
 
-This repository was rebuilt from the 31 source archives in `../Original Archive/`. Each archive became one commit, authored by GPT-6.3 Astra, the model that wrote the game. Each commit's author and commit dates are the archive's own modification time, which matches the newest file inside it. Each commit is tagged `snapshot/NN-Name` after its archive, and its message describes the features that snapshot added or changed.
+This repository was rebuilt from the 31 source archives in `../Original Archive/`. Each archive became one commit, credited to OpenAI Codex for the game development. Each commit's author and commit dates are the archive's own modification time, which matches the newest file inside it. Each commit is tagged `snapshot/NN-Name` after its archive, and its message describes the features that snapshot added or changed.
 
 - **Oldest:** `Skybound-source.zip`, 15 Dec 2026 00:35 UTC. Its earliest file, `vite.config.js`, dates from 14 Dec 2026 23:45 UTC.
 - **Newest:** `Skybound-Rewards-source.zip`, 16 Dec 2026 21:29 UTC. It is identical to `Original Archive/parkour/` and `Skybound-local/draft/`, and its `dist/index.html` is the same file as `Original Archive/Skybound.html`.
