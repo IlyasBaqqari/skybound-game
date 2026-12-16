@@ -1,3 +1,4 @@
+import {discoveries} from './discoveries.js'
 import {waterPark,hasLagoon} from './wave-park.js'
 import {names,levelKey,canEnter,finish,best,clearTimes,nextLevel,courseInfo,levelList,progress,completed} from './campaign.js'
 import './progression.css'
@@ -916,7 +917,6 @@ function castle(){
  path.forEach(([u,v,y,w,d],i)=>{
  const p=i===5||i===11?platform(x+u,y,z+v,w,d,'bridge',false,h):stonework(u,v,y,w,d,i===13)
  collectible(p.x,p.y,p.z)
- if(i===4)lightning(p.x,p.y,p.z)
  })
  practice('Hollow Keep','Follow the broken gallery',platforms.slice(-path.length))
  flag(x-6,h+20,z-5)
@@ -1108,7 +1108,6 @@ function speedways(){
  if(area!==trails||!end)collectible(x,y,z)
  }
  practice(name,'Sprint · Jump at the orange stripe',path)
- if(index===0||index===3||index===5||index===8)lightning(path[0].x,path[0].y,path[0].z)
  }
 }
 
@@ -1320,7 +1319,6 @@ function village(){
  platform(x,1,z,8,8,'rock',false,y)
  box(blocks,0x32c8dc,x,y+1.02,z,7.5,.04,7.5)
  platform(x,1.35,z,2,2,'rock',true,y+1.05)
- lightning(x+5,y,z-4)
  continue
  }
  const h=6.2+(i+1)*1.23+(1-j)*1.32
@@ -1380,7 +1378,6 @@ function summit(){
  box(g,mint,3*k,2.96,0,.27,1.4,.27)
  box(g,orange,k*2.43,3.16,0,1.1,.66,.06)
  }
- if(i===1||i===3)lightning(p.x,y,p.z)
  })
  for(let i=0;i<breaks.length;i++){
  const t=breaks[i],mid=highland.getPointAt(t)
@@ -1430,7 +1427,6 @@ function playground(){
  landmarks()
  area=areas[3];summit()
  area=areas[0]
- lightning(19,15.5,-7)
  platform(0,1.25,-6,3.5,2.7,'crate')
  platform(2.8,2.65,-15,6,6)
  platform(9,4.1,-23,6.5,7)
@@ -1500,7 +1496,9 @@ function reachGate(p){
  toast((p.hoop?'Air checkpoint ':'Checkpoint ')+passed+' / '+checkpoints())
  }else if(p.kind==='finish'){
  won=true
+ const firstClear=!best(mode)
  finish(mode,elapsed)
+ closet.levelReward(courseInfo(mode),firstClear)
  menu()
  }else toast('Gate '+p.order/4+' / '+gateCount())
 }
@@ -1923,11 +1921,11 @@ function build(level){
  if(!worldIndex&&level!==16)start=platform(0,0,0,6,6,'start',false,level?0:14)
  if(isles){
  mountainPath.length=0
- islandRoutes=buildIsles({blocks,box,mesh,rock,group,height,platforms,practice,abilities,lightning,rand,
+ islandRoutes=buildIsles({blocks,box,mesh,rock,group,height,platforms,practice,abilities,rand,
  slice:(i,x,y,z)=>{area=sliceAreas[i];collectible(x,y,z)}})
  }else if(rift){
  mountainPath.length=0
- buildRift({blocks,box,mesh,rock,group,height,platforms,practice,abilities,lightning,flag,stations:mountainPath,rand,
+ buildRift({blocks,box,mesh,rock,group,height,platforms,practice,abilities,flag,stations:mountainPath,rand,
  coin:(i,x,y,z)=>{area=coinAreas[i];collectible(x,y,z)}})
  }else if(!level){
  playground();cloudBatch(lowClouds)
@@ -1943,7 +1941,7 @@ function build(level){
  }
  const launchDeck=park.build(level,isles,{blocks,group,box,mesh,platforms,route,platform,collectible,practice,gate,
  runPickup:(x,y,z)=>abilities.placeRun(x,y,z,tide.runToken()),
- token:(x,z)=>{area=sliceAreas[22];collectible(x,5,z)}})
+ token:(x,z,y=5)=>{area=sliceAreas[22];collectible(x,y,z)}})
  if(launchDeck)start=launchDeck
  if(level){
  document.querySelector('.segments').innerHTML='<b></b>'.repeat(gateCount()/2)
@@ -1958,7 +1956,8 @@ function build(level){
  $('map').classList.remove('large')
  roads();vegetation()
  indexIsles()
- tide.load(level?-1:worldIndex,platforms,islandRoutes,rings,height,park.buoys)
+ const pieces=level?[]:discoveries(worldIndex,platforms,height,lightning)
+ tide.load(level?-1:worldIndex,platforms,pieces,park.buoys)
  if(!mode)makeMap()
  batch(blocks)
  blocks.children[0].castShadow=blocks.children[0].receiveShadow=true
@@ -1986,7 +1985,7 @@ function update(){
  document.querySelectorAll('.segments b').forEach((b,i)=>b.classList.toggle('active',i<=passed))
 }
 // Flight and hard landings use clearance above the surface directly below.
-const HARD_FALL=16, MIN_FLIGHT=10, OPEN_SUIT=.7, OPEN_CHUTE=2
+const HARD_FALL=16, MIN_FLIGHT=10, OPEN_SUIT=.7, OPEN_CHUTE=1.8
 let flight='',deploy=0,apex=0,safe=null,crash=null,flowFlash=0,approach=0
 const gear=flightGear(body,runner,paint)
 const {suit,canopy}=gear,bolts=[]
@@ -2023,7 +2022,7 @@ function below(){
 }
 // Flow is banked separately from the current chain and from pickup cooldowns.
 const abilities=new Abilities(world)
-const tide=createTide(scene,waterline)
+const tide=createTide(scene,waterline,()=>{paused=true;resetInput()})
 const seaFloor={kind:'surf',y:waterline}
 let surfTime=0,surfYaw=0,surfSpan=20,grade=0
 abilities.has=kind=>tide.has(kind)
@@ -2241,7 +2240,7 @@ function toggleGlider(){
  if(boostJump){openQuickChute();return}
  if(surfTime)endSurf()
  // Q can open the canopy from free fall as well as from the suit.
- cutAway=false;flight='chute';deploy=0;canopy.visible=true
+ cutAway=false;flight='chute';deploy=0;canopy.scale.setScalar(.01);canopy.visible=true
 }
 $('fly').onpointerdown=toggleSuit
 $('glider').onpointerdown=toggleGlider
@@ -2278,7 +2277,12 @@ function fly(dt,x,z){
  body.position.y=fromSuit?1.05*open*(1-brake):0;body.rotation.z=-roll*.35
  for(const {leg,arm,k} of limbs){arm.rotation.set(0,0,k*(1.62+brake*.92));leg.rotation.set(.2,0,k*.18)}
  suit.scale.setScalar(Math.max(.001,open*(1-brake)))
- canopy.scale.set(Math.max(.01,brake),Math.sqrt(brake),Math.max(.01,brake))
+ // The gathered canopy stays visibly narrow until the landing check switches.
+ if(flight==='land')canopy.scale.setScalar(1)
+ else if(flight==='chute'){
+ const spread=.07+.52*brake**2
+ canopy.scale.set(spread,.34+.63*Math.sqrt(brake),spread)
+ }
  camY=T.MathUtils.damp(camY,pos.y,12,dt)
  if(surface.y<pos.y)surface=gateLanding(from)||surface
  if(pos.y<=waterline&&surface.y<waterline&&deepWater(pos.x,pos.z)){
@@ -2413,6 +2417,9 @@ function resume(){paused=false;$('overlay').hidden=true;resetInput()}
 function menu(type){
  paused=true;resetInput()
  const choose=type==='levels',tracking=type==='progress'
+ const finished=won&&!choose&&!tracking
+ $('levelLoot').hidden=!finished
+ $('overlay').classList.toggle('finished',finished)
  $('overlay').classList.toggle('tracking',tracking)
  $('progressView').hidden=!tracking
  $('progress').hidden=choose||tracking
@@ -2430,10 +2437,10 @@ function menu(type){
  mode>=6?'Striped pads supply powers for this level. '+powers+'\nDash charges in 0.75s and Jump in 1.25s.':
  mode?'Reach the amber gates and mint checkpoints in order. '+flightHelp:
  (touch?'Toggle Sprint to run. ':'Double-tap W to sprint. ')+flightHelp+'\n'+
- (tide.has('jump')?powers+' '+(abilities.single?'Full Flow banks a Super Jump.':'Choose a power at full Flow.'):'Complete the blue puzzle in Highland Park to unlock Super Jump and Flow.')+
+ (abilities.flowEnabled?powers+' '+(abilities.single?'Full Flow stores '+types[abilities.single].name+'.':'Choose a power at full Flow.'):'Complete any puzzle to unlock Flow and two power slots.')+
  '\n'+(touch?'Tap the puzzle icon.':'J opens the puzzle.')+' Green lightning lights the beacons for 10s.'
- const prize=courseInfo(mode),next=nextLevel(mode)
- $('overlay').querySelector('p').textContent=choose?completed()+' / '+names.length+' cleared · Finish each level to unlock the next.':won?format(elapsed)+'  •  '+score+' / '+rings.length+' rings\nBest time '+format(best(mode)||elapsed)+'\n'+prize.name+' flight set'+(prize.outfit?' + '+prize.outfit:'')+' unlocked':advice
+ const next=nextLevel(mode)
+ $('overlay').querySelector('p').textContent=choose?completed()+' / '+names.length+' cleared · Finish each level to unlock the next.':won?format(elapsed)+'  •  '+score+' / '+rings.length+' rings\nBest time '+format(best(mode)||elapsed):advice
  if(choose)levelList(changeMode,format)
  const advance=next&&canEnter(next)
  $('resume').textContent=choose||tracking?'Back':won?(advance?'Next level':'Choose level'):'Resume'
@@ -2456,7 +2463,7 @@ const closet=wardrobe([...areas,trails],coinAreas,sliceAreas,(index,pattern)=>{
  wear(index)
  gear.apply(pattern,index)
  showDesign(guide,index)
-},resume,()=>{
+},()=>won?menu():resume(),()=>{
  try{
  for(const key of practiceRecords)localStorage.removeItem(key)
  for(const key of Object.keys(localStorage))if(key.startsWith('skybound-rift-run-')||key.startsWith('skybound-isles-run-'))localStorage.removeItem(key)
@@ -2475,7 +2482,7 @@ function openChart(){
  if(mode||wipe||paused||crash||portal.busy)return
  paused=true;resetInput();tide.show()
 }
-$('puzzle').onclose=resume
+$('puzzle').onclose=()=>{if(!$('puzzle').open)resume()}
 $('puzzleButton').onclick=openChart
 $('outfits').onclick=$('unlocked').onclick=openOutfits
 $('levels').onclick=()=>{if(!wipe&&!portal.busy)menu('levels')}
@@ -2999,7 +3006,7 @@ function movePlayer(dt){
 function takeRing(r){
  if(!r.visible)return
  r.visible=false;score++;update()
- if(r.area&&++r.area.found===r.area.total)toast(r.area.name+(isles?' · All slices':rift?' · All coins':' · All rings'))
+ if(r.area)r.area.found++
  if(score===rings.length)toast(isles?'All slices collected!':rift?'All coins collected!':'All rings collected!')
  if(!mode){
  if(!isles&&score===threshold){portal.reveal();drag=null}
@@ -3187,8 +3194,8 @@ function hud(){
  const label=compact||hover||dash||swimming||crash?'':boostJump&&(canQueue||autoChute||clearance>MIN_FLIGHT)?(autoChute?'Q · Cancel apex glider':'Q · Quick glider'):
  launch?'Jump · E to fly':flight==='opening'?'Wingsuit · '+(OPEN_SUIT-deploy).toFixed(1)+' s':
  flight==='glide'?(clearance<=MIN_FLIGHT?'E · Fold suit':pull?'Q · Open glider now':'E · Fold suit    Q · Glider'):
- flight==='chute'?'Glider · '+Math.max(0,OPEN_CHUTE-deploy).toFixed(1)+' s':
- flight==='land'?(safeDrop?'Q · Release safely':'Q · Release risky'):
+ flight==='chute'?'Glider · '+(Math.ceil((OPEN_CHUTE-deploy)*10)/10).toFixed(1)+' s':
+ flight==='land'?(safeDrop?'Glider open · Q to release':'Glider open · Risky release'):
  !ground&&clearance>MIN_FLIGHT?'E · Wingsuit    Q · Glider':''
  $('air').hidden=!label;$('air').textContent=!label?'':label+(ground?'':'   '+Math.max(0,Math.round(clearance))+' m')
  const flying=canFly()

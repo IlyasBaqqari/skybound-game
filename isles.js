@@ -150,6 +150,15 @@ export function islandFloor(x,z){
  }
  if(r<40)y=min(y,11.3)
  }
+ // Cut a pass through the cliff at Rainveil and give the harbour
+ // ship a navigable berth. Both cuts feed the terrain mesh and collision.
+ if(abs(x+105)<15&&abs(z+327)<17){
+ const rim=max(abs(x+105)*.89,abs(z+327)*.68)
+ y=min(y,36.7+43*fade(rim,6,12))
+ }
+ if(abs(x-425)<23&&abs(z-83)<30){
+ y=min(y,1+22*fade(max(abs(x-425),abs(z-83)*.72),10,21))
+ }
  // Painted alleys rise in terraces behind the beach.
  if(abs(x+249)<83&&abs(z+122)<54){
  const town=13+(.16*(-z-84))+.49*sin(x*.06)
@@ -262,7 +271,7 @@ export function paintIsles(c){
 const navy=0x164065,teal=0x00b9ad,wood=0x985238,sand=0xffd98e,foam=0xfff5d2,hot=0xff5425,basalt=0x593e51
 const paint=[0xee5144,0x02add1,0xffb91d,0xf84881,0x04bd94,0x5077da,0xeb7131,0x8d55bc]
 const hue=i=>paint[Math.abs(i)%paint.length]
-export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abilities,lightning,height,rand,slice}){
+export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abilities,height,rand,slice}){
  const routes=[],counts=isleSites.map(()=>0)
  const beam=(c,x,y,z,w,h,d)=>box(g,c,x,y,z,w,h,d)
  const cyl=(c,x,y,z,r,R,h,n=10)=>mesh(g,new T.CylinderGeometry(r,R,h,n),c,x,y,z)
@@ -409,7 +418,6 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  }else if(pts[i+1]?.y-y>4)power(p,'jump')
  if(pts[i+1])arrow(p,pts[i+1],foam)
  else sign(x+3,y,z+3,hot)
- if(!vault&&[2,26,41].includes(i))lightning(x,y,z-2)
  return p
  })
  for(const j of area===4?innerWalls:outerWalls){
@@ -592,7 +600,9 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  const falls=timed(8,'Rainveil',['coral','pier'],[[-81,-245],[-120,-273],[-126,-307],[-94,-317],[-61,-292],[-58,-252]],1.1)
  for(let i=0;i<8;i++){
  const x=-128+4.6*i,z=-324+sin(i)*1.7,y=height(x,z)
- beam(i%3?0x4fdfe5:0xa7ffff,x,y-8,z,4.9,28+sin(i)*3,1.65)
+ // Leave an opening in the water above the path into the recess.
+ if(i===5)beam(0xa7ffff,x,52,z,5,16,1.65)
+ else beam(i%3?0x4fdfe5:0xa7ffff,x,y-8,z,4.9,28+sin(i)*3,1.65)
  for(let j=0;j<3;j++)rock(g,0xe2ffff,x+rand()*3,29+rand()*2,z+3*j,3,1.6,2)
  }
  // Spiral towers with acceleration lanes between launch pads.
@@ -681,7 +691,8 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  for(const [j,x,z] of [[0,130,-251],[1,140,-248]]){
  const p=deck(x,shrine.y+.34+j*.25,z,6.7,'gallery',j,sand)
  p.sundialStep=j
- arrow(p,{x:144,z:-235},hot)
+ if(j===0)arrow(p,{x:140,z:-248},hot)
+ else arrow(p,{x:134,z:-242},0xffd51a)
  }
  mesh(g,new T.TorusGeometry(8,1.5,6,28),0xffc039,144,shrine.y+8,-235)
  for(let i=0;i<22;i++){
@@ -757,12 +768,49 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  if(id<29)for(const p of [a,b])token(21,p)
  const pair=decks.filter(p=>p.launch)
  if(pair.length===2){pair[0].dashTo=pair[1];pair[1].dashTo=pair[0]}
- if(id%3===1)lightning(a.x,a.y,a.z+1.8)
  if(id%3===2&&decks.length>=5&&!fast)practice('Reef relay '+(id+1),'Sprint the buoy line',decks)
  for(const p of [decks[0],decks.at(-1)])sign(p.x+2.6,p.y,p.z+2.8,hue(id))
  })
  for(const [p,k] of [[grove[4],'jump'],[fort[9],'dash'],[ash[10],'jump'],[wreck[7],'jump'],[shore[8],'dash'],[mast[10],'dash'],[port[15],'dash'],[kite[8],'jump']])abilities.place(k,p.x,p.y,p.z)
- for(const p of [shore[2],market[7],port[6],walls[11],falls[1],village[17]])lightning(p.x,p.y,p.z+1.8)
+ // Optional landmark routes use existing local construction styles. They
+ // sit off the racing line and work without any stored powers.
+ // Climb to Vila Sol’s clock from the last row of houses.
+ deck(-219.8,39.5,-149,3.8,'gallery',0,foam)
+ deck(-216.8,41.25,-146,3.1,'gallery',0,hot)
+ // Sea stairs beside the port ship and a collapsed gangway to the wreck.
+ for(const [x,y,z] of [[437,5.35,95],[432.8,6.65,91],
+ [-392,13.9,143],[-394,14.5,134],[-387,6.1,104],[-382,8,102],[-379,10,110],[-384,12,118],[-390,13.5,120]]){
+ deck(x,y,z,4.7,'pier',0,sand)
+ }
+ // A shelf just behind the falls, with a narrow wooden approach.
+ deck(-106,38.6,-330,7,'cliff',0,teal)
+ deck(-105,38.9,-324,4.6,'pier',0,teal)
+ // A canopy nest hung from the crown, and an escape from the lighthouse spiral.
+ deck(12,168.9,-61,6,'pier',0,sand)
+ tie([-1,148,-48],[12,168,-61],wood,.66)
+ deck(-342,128.1,336,5,'gallery',0,foam)
+ deck(-350,129.5,341,5,'gallery',0,foam)
+ deck(-351,130.2,351,5,'gallery',0,foam)
+ // A side balcony over the lava after the first long wall run.
+ deck(-264,65.8,-291,6,'gallery',0,hot)
+ for(const k of [-1,1])tie([-255,59,-298+2*k],[-264,65,-291+2*k],hot,.42)
+ // The market stalls and the fort both have a side climb.
+ deck(120,8.1,112,4.6,'barge',0,hot)
+ deck(124,10,111,3.8,'barge',1,sand)
+ deck(-420,25.1,-316,6,'temple',0,navy)
+ for(const s of [-1,1])beam(sand,-420+s*2.42,26,-318.2,1,2,1)
+ // Climb the back of the sundial. The final jump lands on its stone rim.
+ let previous
+ for(let j=0;j<8;j++){
+ const a=j*PI/7
+ const x=144-10*cos(a),z=-242-7*sin(a),y=shrine.y+2.3+1.85*j
+ const step=deck(x,y,z,3.9,'gallery',j,sand)
+ if(previous&&j%2)arrow(previous,step,0xffd51a)
+ previous=step
+ post(0xc96738,x,z,y-.37,height(x,z),1.65)
+ }
+ const ledge=deck(151,shrine.y+16,-239,4,'gallery',0,sand)
+ arrow(ledge,{x:144,z:-235},0xffd51a)
  counts.forEach((n,i)=>{if(i!==22&&n!==isleSites[i][4])throw Error('Slice total '+isleSites[i][0]+': '+n)})
  return routes
 }

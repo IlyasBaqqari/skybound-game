@@ -79,6 +79,8 @@ function harness(){
  tide.step(.01,pos,false,false,true,startSurf)
  ok(!o.root.visible,'collect piece '+o.i)
  }
+ ok(paused&&$('puzzle').open,'paused on completion')
+ $('puzzle').close();resume()
  }
  const spawnAt=p=>{
  resetInput();checkpoint=p;spawn()

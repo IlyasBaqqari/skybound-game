@@ -34,7 +34,7 @@ try{
  await page.tap('#closePuzzle');await page.waitForTimeout(80)
  await page.reload();await run('resume')
  await run('pieces',6,12)
- await page.tap('#puzzleButton');await shot('full')
+ await page.waitForSelector('#puzzle.celebrate[open]');await page.waitForTimeout(1400);await shot('full')
  await page.tap('#closePuzzle');await page.waitForTimeout(80)
  console.log('surf',await run('surf'))
  await shot('surf')

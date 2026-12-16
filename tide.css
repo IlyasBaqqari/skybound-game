@@ -74,3 +74,41 @@
  #meter:has(#combo:not(:empty)){padding-top:13px;height:47px}
  #combo:not(:empty){position:absolute;top:4px;font-size:11px;white-space:nowrap}
 }
+
+#puzzleArt{position:relative;overflow:hidden;border-radius:12px;isolation:isolate}
+#puzzleArt canvas{display:block}
+#lastTile,#sparks,#puzzleArt:after{position:absolute;inset:0;pointer-events:none}
+#puzzle:not(.celebrate) :is(#lastTile,#sparks,#puzzleDone){display:none}
+#puzzlePrize{margin:12px auto 4px;width:max-content;border-radius:14px;background:color-mix(in srgb,var(--prize) 14%,#091934);color:var(--prize);padding:6px 14px;font-size:15px;font-weight:800}
+#puzzle.celebrate{border-color:var(--prize);width:min(94vw,61dvh,508px);box-shadow:0 18px 80px #0008,0 0 50px color-mix(in srgb,var(--prize) 36%,transparent)}
+#puzzle.celebrate small{display:block;letter-spacing:1.2px;margin:7px 24px 4px;font-size:12px}
+#puzzleDone{margin:12px auto 0;width:100%;height:42px;color:#102039;background:var(--prize);font-size:17px;font-weight:800}
+#puzzleDone:focus{outline:none}
+#puzzleDone:focus-visible{outline:2px solid white;outline-offset:2px}
+#sparks i{position:absolute;left:50%;top:50%;width:6px;height:13px;background:var(--prize);border-radius:3px;opacity:0;box-shadow:0 0 10px var(--prize)}
+#sparks i:nth-child(2n){background:white}
+#sparks i:nth-child(3n){background:#ffac38}
+@media(prefers-reduced-motion:no-preference){
+ .celebrate #lastTile{animation:snapTile .95s cubic-bezier(.35,.01,.16,1) both}
+ .celebrate #puzzleArt:after{content:"";background:linear-gradient(110deg,transparent 25%,#ffffffaf 50%,transparent 75%);animation:puzzleSweep .85s .72s both}
+ .celebrate :is(#puzzleTitle,#puzzlePrize,p,#puzzleDone){animation:prizeReveal .46s .82s both}
+ .celebrate #sparks i{animation:prizeSpark 1.15s ease-out}
+}
+@keyframes snapTile{0%,18%{transform:translate(var(--entry),-38%) scale(1.6) rotate(-18deg);opacity:0}45%{opacity:1;filter:drop-shadow(0 0 16px white)}80%{transform:scale(.97)}100%{transform:none;filter:none}}
+@keyframes prizeReveal{from{opacity:0;transform:translateY(12px) scale(.95)}}
+@keyframes puzzleSweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@keyframes prizeSpark{0%{opacity:0}9%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(305deg)}}
+@media(max-width:520px){
+ #puzzle.celebrate{width:93vw;padding:13px}
+ #puzzle.celebrate h2{font-size:27px}
+ #puzzle.celebrate p{font-size:14px}
+}
+@media(max-height:555px) and (min-aspect-ratio:5/4){
+ #puzzle.celebrate{width:min(94vw,770px);display:grid;grid-template-columns:45% 1fr;align-content:center;column-gap:16px;padding:14px 18px}
+ #puzzle.celebrate:not([open]){display:none}
+ .celebrate #puzzleArt{grid-column:1;grid-row:1/6;align-self:center}
+ #puzzle.celebrate h2{font-size:25px;margin:2px}
+ #puzzle.celebrate small{font-size:10px}
+ #puzzle.celebrate p{margin:5px 0;font-size:13px}
+ #puzzle.celebrate #puzzlePrize{margin-top:5px;font-size:13px}
+}

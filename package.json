@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node physics.mjs && node reverse.mjs && node supers.mjs && node level-pickups.mjs && node wings.mjs && node gates.mjs && node outfits.mjs && node gear.mjs && node reset.mjs && node rift.mjs && node rift-traversal.mjs && npm run test:isles",
-    "test:isles": "node isle-traversal.mjs && node isles.mjs && node tide.mjs && node water-routes.mjs && node progression.mjs",
+    "test:isles": "node isle-traversal.mjs && node isles.mjs && node tide.mjs && node water-routes.mjs && node progression.mjs && node discovery.mjs && node reward-check.mjs",
     "test:bundle": "node portal-bundle.mjs",
     "dev": "vite",
     "build": "vite build"

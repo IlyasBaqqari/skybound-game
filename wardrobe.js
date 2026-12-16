@@ -41,12 +41,22 @@ function studio(rows){
  camera.updateProjectionMatrix()
  gl.render(scene,camera)
  }
+ // Prepare only the visible collection on entry to the outfit tab.
+ // A mid-run unlock never needs to draw the wardrobe's thumbnail list.
+ function thumbnails(){
+ const angle=model.rotation.y
+ model.rotation.y=-.44
+ gear.suit.visible=gear.canopy.visible=false
  rows.forEach((row,i)=>{
+ if(!row.isConnected||row.dataset.painted)return
  wear(i)
  const thumb=row.querySelector('canvas')
  render(thumb.width,thumb.height,1.43,1.48)
  thumb.getContext('2d').drawImage(canvas,0,0)
+ row.dataset.painted='true'
  })
+ model.rotation.y=angle
+ }
  function draw(){
  const scale=Math.min(2,devicePixelRatio*1.3)
  const w=Math.round(canvas.clientWidth*scale),h=Math.round(canvas.clientHeight*scale)
@@ -65,7 +75,7 @@ function studio(rows){
  e.preventDefault();model.rotation.y+=e.key==='ArrowRight'?.32:-.32;draw()
  }
  }
- return (index,next='outfit',pattern=null)=>{
+ function show(index,next='outfit',pattern=null){
  if(view!==next)model.rotation.y=next==='outfit'?-.44:next==='glider'?Math.PI-.17:0
  view=next
  wear(index);gear.apply(pattern,index)
@@ -76,6 +86,16 @@ function studio(rows){
  }
  draw()
  }
+ // Snapshot the actual rig. The image continues to work when the wardrobe
+ // is closed and its preview canvas has no layout dimensions.
+ show.thumbnails=thumbnails
+ show.portrait=(target,look,pattern)=>{
+ model.rotation.y=pattern?Math.PI-.12:-.46
+ show(look,pattern?'glider':'outfit',pattern)
+ render(target.width,target.height,pattern?3.18:1.12,pattern?7.28:2.66)
+ target.getContext('2d').drawImage(canvas,0,0)
+ }
+ return show
 }
 export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  const dialog=$('wardrobe'),action=$('equip')
@@ -201,6 +221,7 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  if(selectedGear===latestGear){latestGear=null;$('gearTab').classList.remove('newLook')}
  centerSelection()
  }else{
+ preview.thumbnails()
  const here=i=>i!==null&&worldOf(i)===which
  select(here(latest)?latest:here(equipped)?equipped:offset)
  if(selected===latest){latest=null;$('lookTab').classList.remove('newLook')}
@@ -239,6 +260,39 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  apply();save()
  if(gearMode)selectGear(activeGear)
  else select(equipped)
+ }
+ function prizeCard(i,set,reason,fresh=true){
+ const card=document.createElement('span')
+ card.className='prizeCard'
+ const tint=set?.color||outfits[i].accent
+ card.style.setProperty('--prize',tint)
+ card.innerHTML='<canvas width="208" height="208"></canvas><span><small></small><b></b><em></em></span>'
+ card.querySelector('small').textContent=(fresh?'Unlocked':'Earned')+' · '+(set?'Wingsuit + glider':i>=19?'Master outfit':'Outfit')
+ card.querySelector('b').textContent=set?.name||outfits[i].name
+ card.querySelector('em').textContent=reason
+ preview??=studio(rows)
+ preview.portrait(card.firstChild,i,set)
+ return card
+ }
+ function levelReward(medal,fresh){
+ const panel=$('levelLoot')
+ panel.replaceChildren()
+ function add(look,gear){
+ const btn=document.createElement('button')
+ const detail=gear?'Cleared '+medal.title:'Mastered '+sets[medal.set].title
+ btn.append(prizeCard(look,gear,detail,fresh))
+ btn.title='View in Outfits'
+ btn.onclick=()=>{
+ showCollection(3)
+ dialog.showModal()
+ if(gear){latestGear=gear;view='glider'}
+ else latest=look
+ tab(!!gear)
+ }
+ panel.append(btn)
+ }
+ if(medal.outfit&&mastered(medal.set))add(starts[3]+medal.set,null)
+ add(equipped,medal)
  }
  function hideNotice(){
  clearTimeout(noticeTimer);$('unlocked').hidden=true
@@ -297,22 +351,23 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  hideNotice()
  preferGear=i<1
  const rewards=[]
+ const currencyName=worlds[index].token+'s'
  if(i>0){
  latest=i
  $('lookTab').classList.add('newLook')
- rewards.push(outfits[i].name)
+ rewards.push(prizeCard(i,null,currency.size+' '+currencyName+' · '+worlds[index].name))
  }
  if(set){
  latestGear=set
  $('gearTab').classList.add('newLook')
- rewards.push(set.name+' flight gear')
+ rewards.push(prizeCard(equipped,set,'All '+set.total+' '+currencyName+' · '+set.name))
  }
  $('outfits').classList.add('newLook')
- $('reward').textContent=rewards.join(' + ')+' unlocked'
+ $('reward').replaceChildren(...rewards)
  $('unlocked').style.setProperty('--look',set?.color||outfits[i].accent)
  if(!opening)announce()
  },
- hideNotice,announce,
+ hideNotice,announce,levelReward,
  open(reward,index){
  hideNotice()
  $('outfits').classList.remove('newLook')

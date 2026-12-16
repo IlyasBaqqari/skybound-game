@@ -94,6 +94,24 @@ function traverseIsles(){
  const line=platforms.filter(p=>p.lane===id)
  if(!line[0].practice)trips.push(['Sea lane '+(id+1),line],['Sea lane '+(id+1)+' back',line.slice().reverse()])
  }
+ // Last jumps onto the puzzle landmarks, including the optional high paths.
+ function at(x,z){
+ const deck=platforms.filter(p=>Math.hypot(p.x-x,p.z-z)<.9).sort((p,q)=>q.y-p.y)[0]
+ if(!deck)throw Error('Missing ledge at '+[x,z])
+ return deck
+ }
+ const walk=(name,...steps)=>trips.push([name,steps.map(q=>Array.isArray(q)?at(...q):q)])
+ walk('Clock',islandRoutes[2][25],[-219.8,-149],[-216.8,-146],[-215,-151])
+ walk('Port ship',[437,95],[432.8,91],[425,83])
+ walk('Gale light',islandRoutes[12][17],[-342,336],[-350,341],[-351,351])
+ walk('Gangway',islandRoutes[13][10],[-392,143],[-394,134],[-397,111])
+ walk('Behind falls',islandRoutes[8][9],[-105,-324],[-106,-330])
+ walk('Nest',islandRoutes[9].at(-1),[12,-61])
+ walk('Lava balcony',islandRoutes[1][7],[-264,-291])
+ walk('Market roof',islandRoutes[18][2],[120,112],[124,111],platforms.find(p=>p.z===islandRoutes[18][3].z&&p.y>10&&p.w===8.25))
+ walk('West fort',islandRoutes[6][10],[-420,-316])
+ const steps=Array.from({length:8},(_,j)=>[144-10*Math.cos(j*Math.PI/7),-242-7*Math.sin(j*Math.PI/7)])
+ walk('Sundial',shrine.at(-2),...steps,[151,-239],[144,-235])
  for(const [name,track] of trips){
  for(let j=1;j<track.length;j++){
  const a=track[j-1],b=track[j]
@@ -104,7 +122,7 @@ function traverseIsles(){
  continue
  }
  if(a.launch&&(d>17||b.y-a.y>6)&&launch(a,b,0,0,true)){passed++;continue}
- if([[15,.85],[12,.65],[9,.55],[15,0],[9,0],[15,.18],[13,1.6]].some(([speed,offset])=>launch(a,b,speed,offset))){passed++;continue}
+ if([[15,.85],[12,.65],[9,.55],[15,0],[9,0],[15,.18],[13,1.6],[6,0],[4,0],[2,0]].some(([speed,offset])=>launch(a,b,speed,offset))){passed++;continue}
  failed.push([name,j-1,+d.toFixed(1),+(b.y-a.y).toFixed(1)])
  }
  }

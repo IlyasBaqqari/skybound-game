@@ -185,7 +185,7 @@ export function coinShape(){
 }
 
 const teal=0x118e97,tile=0x14ccc1,bronze=0x924632,indigo=0x392a54,gilt=0xffba34,ivory=0xffe4af,ember=0xe84032,umber=0x713c39
-export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,practice,abilities,lightning,flag,stations,rand}){
+export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,practice,abilities,flag,stations,rand}){
  let region=0
  const stone=(color,x,y,z,w,h,d)=>box(g,color,x,y,z,w,h,d)
  const cyl=(color,x,y,z,a,b,h,n=10)=>mesh(g,new T.CylinderGeometry(a,b,h,n),color,x,y,z)
@@ -311,7 +311,6 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  [-206,194,60],[-218,189,58.7],[-231,190,57.5],[-242,196,56.2],[-253,202,55],[-266,200,53.8],[-278,207,52.6,9]
  ],'span')
  for(let i=0;i<approach.length-1;i++)arrow(approach[i],approach[i+1],teal)
- lightning(-206,60,194)
  for(const k of [-1,1]){
  const x=-249+k*7,z=247+k*7
  sail(x,52,z,10,-.78,k>0?ember:teal)
@@ -393,7 +392,6 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  })
  function angleAt(i){return Math.atan2(ascent[i].z,ascent[i].x)}
  for(let i=0;i<55;i++)arrow(ledges[i],ledges[i+1],ascent[i].jump?0x31b7ff:ascent[i].dash?0xab48ff:teal)
- for(const i of [3,16,31,50])lightning(ledges[i].x,ledges[i].y,ledges[i].z)
  const crown=ascent[55].y+1.2
  pad(0,0,crown,17,'masonry',17,false)
  for(let i=0;i<8;i++){
@@ -496,6 +494,12 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  for(let i=0;i<14;i++){
  const n=i<7?i:13-i
  gardens.push([205+12*n,-229+(i<7?1:-1)*(25-3*n),69+1.52*n,8,'masonry'])
+ }
+ // A garden altar projects over the valley between the twin channels.
+ const altar=pad(285,-229,79.4,6,'masonry',7,false)
+ for(const side of [-1,1]){
+ cyl(teal,287,altar.y+1,-229+2.6*side,.35,.46,2)
+ gem(gilt,287,altar.y+2.55,-229+2.6*side,.67)
  }
  const jade=line('Jade Ribbon',gardens,'masonry')
  const rear=jade.at(-1)
@@ -696,6 +700,10 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  for(const k of [-1,1])stone(bronze,x,harbor[i][2]-.83,z+3.5*k,9,1.8,.54)
  }
  }
+ // A moored ferry in the centre of the harbour, reachable from the piers.
+ const ferry=pad(238,-76,8.2,8,'timber',11,false)
+ sail(241,ferry.y,-74,12,0,teal)
+ for(const side of [-1,1])stone(ember,238+3.8*side,ferry.y,-76,.35,.56,11)
  const port=line('Corsair',harbor.slice(0,8),'timber')
  jetty(195,-47,port[0],3)
  const starboard=line('Port Return',harbor.slice(8),'timber')
@@ -737,7 +745,6 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  const step=pad(x,z,max(5.38,h+1.1),6,'timber',6,false)
  if(p.y-step.y>2.6)power(step,'jump')
  }
- if(ux)lightning(path[3].x,path[3].y,path[3].z)
  }
  // Bridges only on the narrow cuts. Wide pools are for swimming or flight.
  for(const path of paths){

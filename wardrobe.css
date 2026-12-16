@@ -188,3 +188,55 @@
 .slices #looks,.slices #looks *{touch-action:pan-y}
 .slices #hills{filter:hue-rotate(-22deg) saturate(1.5)}
 @media(max-width:650px),(max-height:620px){.slices #looks{grid-auto-rows:49px}}
+
+/* The same item portraits appear at the finish and during free roam. */
+#unlocked{top:var(--pad);width:max-content;max-width:min(94vw,365px);padding:5px 12px 5px 6px;border-radius:18px;background:#0b1e36f7;z-index:5;box-shadow:0 8px 32px #0e1c3244}
+#unlocked kbd{flex-shrink:0}
+#reward{display:grid;gap:6px}
+.prizeCard{display:flex;align-items:center;gap:12px;text-align:left;color:#fff}
+.prizeCard canvas{width:65px;height:65px;border-radius:13px;flex-shrink:0;background:radial-gradient(circle at 50% 47%,color-mix(in srgb,var(--prize) 51%,#203351),#102339 82%)}
+.prizeCard :is(small,b,em){display:block;margin:0;font-family:Barlow,sans-serif;font-style:normal}
+.prizeCard small{color:var(--prize);text-transform:uppercase;letter-spacing:1.2px;font-size:10px;font-weight:800}
+.prizeCard b{font:italic 800 23px/1.08 'Barlow Condensed';text-transform:uppercase;letter-spacing:.5px;margin:2px 0}
+.prizeCard em{font-size:13px;color:#c6dbef}
+#overlay.finished section{width:min(94vw,530px);max-height:96dvh;overflow:auto;padding:22px;touch-action:pan-y}
+#overlay.finished p{margin:3px 0 14px;line-height:1.38}
+#overlay.finished h1{margin-bottom:0}
+#levelLoot{display:flex;justify-content:center;gap:10px}
+#levelLoot button{margin:0;padding:0;background:none;height:auto;max-width:240px;min-width:0}
+#levelLoot .prizeCard{width:100%;flex-direction:column;gap:0;text-align:center;overflow:hidden;padding:0 6px 13px;border-radius:16px;background:radial-gradient(ellipse at top,color-mix(in srgb,var(--prize) 40%,#112b46),#172e4d 72%);border:1px solid color-mix(in srgb,var(--prize) 75%,#0a2335);transition:transform .18s}
+#levelLoot button:hover .prizeCard{transform:translateY(-3px)}
+#levelLoot canvas{background:none;width:min(32vw,21dvh,163px);height:auto;filter:drop-shadow(0 7px 8px #05132466)}
+#levelLoot .prizeCard em{font-size:13px}
+#levelLoot .prizeCard b{font-size:clamp(20px,5vw,29px);margin:5px 0}
+#levelLoot .prizeCard small{font-size:10px;letter-spacing:.7px}
+@media(prefers-reduced-motion:no-preference){
+ #levelLoot button{animation:lootEntry .55s cubic-bezier(.15,.92,.2,1.18) both}
+ #levelLoot button+button{animation-delay:.12s}
+}
+@keyframes lootEntry{from{opacity:0;transform:translateY(18px) scale(.85)}}
+@media(max-width:790px),(pointer:coarse){
+ #unlocked{top:110px;max-width:92vw;padding:5px 12px 5px 5px}
+ #unlocked kbd{display:none}
+ #unlocked .prizeCard{gap:9px}
+ #unlocked .prizeCard canvas{width:54px;height:54px}
+ #unlocked .prizeCard b{font-size:20px}
+}
+@media(max-width:540px){
+ #overlay.finished section{padding:13px}
+ #levelLoot .prizeCard small{font-size:9px;letter-spacing:.2px}
+ #levelLoot .prizeCard em{font-size:11px}
+ #levelLoot .prizeCard{padding-inline:3px}
+}
+@media(max-height:540px) and (min-aspect-ratio:5/4){
+ #unlocked{top:8px}
+ #overlay.finished section{display:grid;grid-template-columns:1fr 1.3fr;gap:0 14px;width:min(95vw,800px);align-items:center;padding:14px}
+ #overlay.finished section>:not(#levelLoot){grid-column:1}
+ #overlay.finished section>button{height:36px;margin:4px 0}
+ #overlay.finished section>h1{font-size:26px}
+ #overlay.finished section>p{font-size:13px}
+ #levelLoot{grid-row:1/8;grid-column:2}
+ #levelLoot canvas{width:min(19vw,34dvh)}
+ #levelLoot .prizeCard b{font-size:20px}
+ #levelLoot .prizeCard small{letter-spacing:0}
+}

@@ -60,7 +60,12 @@ export function waterPark(){
  const charger=j%3===0||j===coords.length-1
  if(charger)buoys.push(p)
  buoyGate(p,!i,charger)
- if(i===0)token(x+(charger?(j===0?-3.1:3.1):0),z)
+ // Preserve the two end slice IDs, but make riders take the banks.
+ if(i===0){
+ if(j===0)token(355,454,5+16-Math.sqrt(60))
+ else if(j===coords.length-1)token(-117,457,5+16-Math.sqrt(60))
+ else token(x+(charger?3.1:0),z)
+ }
  return p
  })
  practice(name,'Super Run · Chain the yellow pickups between floating flags',points)

@@ -8,20 +8,43 @@ const puzzles=[
 ]
 const gold=0xffd51a
 
-// The shoe crest is shared by the beach illustration and shoreline pickups.
-function crest(c,x,y,size){
- c.save();c.translate(x,y);c.scale(size,size);c.rotate(-.21)
- c.lineJoin='round';c.lineCap='round'
- function fill(path,color,edge,w){
- const p=new Path2D(path);c.fillStyle=color;c.fill(p)
- if(edge){c.strokeStyle=edge;c.lineWidth=w;c.stroke(p)}
+// The puzzle and the floating pickup use the same front view and wake segments.
+const token={radius:.84,sides:6,ring:.967,rim:.052,width:.37,height:.084}
+function forEachWake(draw){
+ for(let row=-1;row<=1;row++)for(let col=-1;col<=1;col++)
+ draw(col*.298,row*.25,col===0?.52:-.52)
+}
+function drawRunToken(c){
+ c.save()
+ c.translate(403,257);c.scale(159,-159)
+ c.lineJoin='round'
+ const rim=new Path2D(),face=new Path2D()
+ rim.arc(0,0,token.ring,0,2*PI)
+ for(let i=0;i<token.sides;i++){
+ const angle=2*PI*i/token.sides
+ face.lineTo(token.radius*sin(angle),-token.radius*cos(angle))
  }
- fill('M-94 -13L-157 -53L-95 -43L-145 -89L-59 -62Z','#fffdeb','#123768',9)
- fill('M-97 27L-84 -68Q-59 -94 -44 -63L-28 -48L8 -76L71 -14Q126 -12 127 23L116 39L-98 39Z','#ffcb16','#113466',10)
- fill('M-92 6L-38 -5L-61 15L18 -5L-5 17L49 6L111 14L119 33L-94 33Z','#fa7717')
- fill('M-97 22L12 22Q62 35 124 14L124 35Q108 54 14 47L-99 43Z','#fff6c6','#113466',8)
- for(let i=0;i<3;i++)fill('M'+(17+14*i)+' '+(-61+14*i)+'l-21 16 8 8 22 -14z','#fffdf0')
- fill('M-140 79Q-80 35 -11 64Q54 88 139 47Q90 108 4 94Q-67 69 -140 79Z','#10efe6','#113466',7)
+ face.closePath()
+ function stroke(path,color,width){
+ c.strokeStyle=color;c.lineWidth=width;c.stroke(path)
+ }
+ stroke(rim,'#16416e',token.rim*3.55)
+ stroke(rim,'#fffffb',token.rim*2)
+ const shine=c.createLinearGradient(-.15,.79,.15,-.76)
+ for(const [stop,col] of [[0,'#fff698'],[.25,'#ffdb1a'],[.57,'#ffbc08'],[1,'#f8870b']])shine.addColorStop(stop,col)
+ stroke(face,'#14335b',.11)
+ c.fillStyle=shine;c.fill(face)
+ stroke(face,'#ffe964',.032)
+ function wake(color,extra,offset){
+ c.fillStyle=color
+ forEachWake((x,y,angle)=>{
+ c.save();c.translate(x,y+offset);c.rotate(angle)
+ c.fillRect(-token.width/2-extra,-token.height/2-extra,token.width+2*extra,token.height+2*extra)
+ c.restore()
+ })
+ }
+ wake('#bf5a0b',.018,-.022)
+ wake('#fffffb',0,0)
  c.restore()
 }
 function picture(index){
@@ -53,7 +76,7 @@ function picture(index){
  for(let i=0;i<3;i++)circle(87+i*15,129+(i%2)*15,13,'#e17831')
  c.restore()
  }
- if(index===2)crest(c,405,262,1.25)
+ if(index===2)drawRunToken(c)
  else{
  const desert=index===1
  const g=c.createLinearGradient(0,0,0,600)
@@ -120,7 +143,7 @@ function sprite(t,color,size){
  const s=new T.Sprite(new T.SpriteMaterial({map:t,color,transparent:true,depthWrite:false}))
  s.scale.setScalar(size);return s
 }
-export function createTide(scene,waterline){
+export function createTide(scene,waterline,pause){
  const group=new T.Group()
  scene.add(group)
  const stats=puzzles.map(p=>{
@@ -133,34 +156,61 @@ export function createTide(scene,waterline){
  const dialog=$('puzzle'),mini=$('puzzleProgress'),button=$('puzzleButton')
  $('closePuzzle').onclick=()=>dialog.close()
 
- function refresh(reveal=false){
+ $('puzzleDone').onclick=()=>dialog.close()
+ function refresh(last=-1){
  const {count:n,bits,power,total,tint}=theme
+ const id=stats.indexOf(theme),finished=complete(),celebrate=last>=0&&finished
  const accent='#'+tint.toString(16).padStart(6,'0')
- dialog.querySelector('small').textContent=theme.place.toUpperCase()
+ dialog.classList.toggle('celebrate',celebrate)
+ dialog.style.setProperty('--prize',accent)
+ dialog.querySelector('small').textContent=theme.place.toUpperCase()+(celebrate?' · PUZZLE COMPLETE':'')
  for(const el of [button,mini.querySelector('b'),dialog.querySelector('small')])el.style.color=accent
  button.querySelector('span').textContent=n+'/'+total
  const canvas=$('picture'),c=canvas.getContext('2d')
  c.fillStyle='#1f425e';c.fillRect(0,0,800,600)
- const art=theme.art??=picture(stats.indexOf(theme))
+ const art=theme.art??=picture(id)
+ const piece=$('lastTile'),overlay=piece.getContext('2d')
+ overlay.clearRect(0,0,800,600)
  for(let i=0;i<total;i++){
  const p=tile(i,total)
- if(bits&(1<<i)){c.save();c.clip(p);c.drawImage(art,0,0);c.restore()}
- c.strokeStyle=complete()?'#ffffff55':'#081c30aa';c.lineWidth=complete()?1.5:5;c.stroke(p)
+ const ctx=celebrate&&i===last?overlay:c
+ if(bits&(1<<i)){ctx.save();ctx.clip(p);ctx.drawImage(art,0,0);ctx.restore()}
+ ctx.strokeStyle=finished?'#ffffff55':'#081c30aa';ctx.lineWidth=finished?1.5:5;ctx.stroke(p)
  }
- $('puzzleTitle').textContent=complete()?power+' unlocked':power+' · '+n+' / '+total
+ $('puzzleTitle').textContent=finished?power+' unlocked':power+' · '+n+' / '+total
  const touch=matchMedia('(pointer:coarse),(max-width:650px)').matches
- const use=touch?'Tap Power to use.':'Press Shift to use.'
- dialog.querySelector('p').textContent=complete()?[
- 'Flow unlocked. Chain three jumps to start filling it. '+use,
- 'Three storage slots. Choose Super Dash at full Flow. '+use,
- 'Choose Super Run at full Flow. '+use+' Steer and jump across water for 20 seconds.'
- ][stats.indexOf(theme)]:'Find '+total+' pieces across '+theme.place+'. Green lightning highlights their beacons for 10 seconds.'
- if(!reveal)return
+ const count=stats.filter(complete).length
+ const key=touch?'Power':'Shift'
+ const controls=['Hold '+key+' to leap up to 35 m.','Hold '+key+' to aim and release to dash up to 30 m.','Tap '+key+' to run across water for 20 seconds.']
+ const bank=count===1?'Chain jumps to fill Flow and store '+power+' automatically.':(touch?'Select '+power:'Press '+(id+1))+' at full Flow to store it.'
+ dialog.querySelector('p').textContent=finished?bank+' '+controls[id]:theme.sites.find((p,i)=>!(bits&(1<<i))).hint+' Green lightning reveals beacons for 10 seconds.'
+ $('puzzlePrize').hidden=!finished
+ $('puzzlePrize').textContent=count===1?'Flow unlocked  ·  2 power slots':(celebrate?'Extra slot  ·  ':'')+(count+1)+' power slots'
+ if(last<0)return
+ clearTimeout(timer)
+ if(celebrate){
+ mini.hidden=true
+ pause()
+ piece.style.transformOrigin=((last%4+.5)*25)+'% '+((Math.floor(last/4)+.5)*400/total)+'%'
+ piece.style.setProperty('--entry',(last%4<2?-18:18)+'%')
+ const sparks=$('sparks')
+ sparks.replaceChildren()
+ for(let j=0;j<32;j++){
+ const spark=document.createElement('i')
+ const a=j*2.4,r=105+j%7*19
+ spark.style.cssText='--x:'+Math.cos(a)*r+'px;--y:'+Math.sin(a)*r+'px;animation-delay:'+(730+j%4*36)+'ms'
+ sparks.append(spark)
+ }
+ dialog.showModal()
+ dialog.scrollTop=0
+ $('puzzleDone').focus({preventScroll:true})
+ return
+ }
  mini.querySelector('canvas').getContext('2d').drawImage(canvas,0,0,200,150)
- mini.querySelector('b').textContent=complete()?power+' unlocked!':n+' / '+total+' pieces'
- mini.hidden=false;clearTimeout(timer)
+ mini.querySelector('b').textContent=n+' / '+total+' pieces'
+ mini.hidden=false
  mini.animate([{transform:'translate(-50%,-22px)',opacity:0},{transform:'translate(-50%,0)',opacity:1}],{duration:250})
- timer=setTimeout(()=>mini.hidden=true,complete()?4200:2350)
+ timer=setTimeout(()=>mini.hidden=true,2350)
  }
  const glow=texture(64,c=>{
  const g=c.createRadialGradient(32,32,0,32,32,32)
@@ -168,27 +218,43 @@ export function createTide(scene,waterline){
  c.fillStyle=g;c.fillRect(0,0,64,64)
  })
  // A bevelled hexagonal token with a raised triple wake on both faces.
- const disc=new T.CylinderGeometry(.84,.84,.31,6)
- const band=new T.TorusGeometry(.967,.052,8,48)
- const stripe=new T.BoxGeometry(.37,.084,.066)
+ const disc=new T.CylinderGeometry(token.radius,token.radius,.31,token.sides)
+ const band=new T.TorusGeometry(token.ring,token.rim,8,48)
+ const stripe=new T.BoxGeometry(token.width,token.height,.066)
  const lemon=new T.MeshStandardMaterial({color:gold,metalness:.4,roughness:.2,emissive:0xffa100,emissiveIntensity:.47})
  const pearl=new T.MeshBasicMaterial({color:0xfffffb})
  function runToken(){
  const root=new T.Group()
  const coin=new T.Mesh(disc,lemon)
  coin.rotation.x=PI/2;root.add(coin,new T.Mesh(band,pearl))
- for(const side of [-1,1])for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){
+ for(const side of [-1,1])forEachWake((x,y,angle)=>{
  const wave=new T.Mesh(stripe,pearl)
- wave.position.set(k*.298,j*.25,.18*side);wave.rotation.z=k===0?.52:-.52
+ wave.position.set(x,y,.18*side);wave.rotation.z=angle
  root.add(wave)
- }
+ })
  return root
  }
- const beamMap=texture(64,c=>{
- const g=c.createLinearGradient(0,0,0,64)
- g.addColorStop(0,'#ffffff00');g.addColorStop(.65,'#ffffccb0');g.addColorStop(1,'white')
- c.fillStyle=g;c.fillRect(0,0,64,64)
- })
+ // Open, vertical columns in world space. Keep occlusion from terrain,
+ // while fading the shaft independently of the world's atmospheric fog.
+ const shaft=new T.CylinderGeometry(.5,.5,43,24,1,true)
+ function column(){
+ const mat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,fog:false,color:gold,side:T.DoubleSide})
+ mat.forceSinglePass=true
+ mat.onBeforeCompile=shader=>{
+ shader.vertexShader='varying vec2 columnUV;\n'+shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\ncolumnUV=uv;')
+ shader.fragmentShader='varying vec2 columnUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+ #include <color_fragment>
+ float h=columnUV.y;
+ float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ float fade=1.-smoothstep(.24,1.,h);
+ if(noise>.25+.64*fade)discard;
+ diffuseColor.a*=fade*(.41+.24*pow(abs(sin(columnUV.x*25.13274)),12.));
+ `)
+ }
+ const beam=new T.Mesh(shaft,mat)
+ beam.position.y=21.5;beam.renderOrder=2
+ return beam
+ }
  const outline=new T.Shape()
  outline.moveTo(-.62,-.62);outline.lineTo(.62,-.62);outline.lineTo(.62,-.18)
  outline.bezierCurveTo(.14,-.41,.14,.41,.62,.18)
@@ -208,8 +274,7 @@ export function createTide(scene,waterline){
  let beam
  if(piece){
  const inset=new T.Mesh(plate,face);inset.scale.setScalar(.84);inset.position.z=.26;icon.add(inset)
- beam=sprite(beamMap,0xfff193,1);beam.scale.set(1.25,43,1);beam.position.y=21.5
- beam.material.fog=false;beam.renderOrder=2;root.add(beam)
+ beam=column();root.add(beam)
  }
  return {root,icon,halo,beam,i,piece,rest:0}
  })
@@ -225,39 +290,19 @@ export function createTide(scene,waterline){
  show(){refresh();mini.hidden=true;dialog.showModal()},
  reset(){for(const p of stats){p.bits=0;try{localStorage.removeItem(p.key)}catch{}}},
  clearTrail:fx.reset,
- load(index,platforms,lines,rings,height,buoys){
+ load(index,platforms,pieces,buoys){
  group.visible=index>=0;button.hidden=index<0;mini.hidden=true;scan=0
  for(const o of items)o.root.visible=false
  if(index<0)return
- theme=stats[index];refresh()
+ theme=stats[index];theme.sites=pieces;refresh()
  brass.color.set(theme.tint);brass.emissive.set(theme.tint)
  for(const o of items)if(o.piece)o.halo.material.color.set(theme.tint)
- if(index!==2){
- // Anchor each piece on a different climb. Leave the pickup clear of the
- // centre line so the puzzle calls for a detour, even on a familiar route.
- const sites=index?['Silk Bazaar','Palm Reach','Wind Dunes','Sunspire','Starwatch','Sand Vault','Jade Steps','Sailport']:
- ['Sunset Town','Pine Ridge','High Peak','Windmill Hill','Red Canyon','Orchard Farm','Sky Beacon','Hollow Keep']
- sites.forEach((name,i)=>{
- const route=rings.filter(r=>r.area.name===name)
- const start=Math.floor(route.length*[.67,.8,.61,.46,.59,.83,.65,.88][i])
- for(let k=0;k<route.length;k++){
- const {x,y,z}=route[(k+start)%route.length].position
- const p=platforms.find(p=>Math.abs(p.x-x)<.1&&Math.abs(p.z-z)<.1&&Math.abs(p.y-y+1.13)<.1)
- if(k<route.length-1&&(!p||p.launch))continue
- for(const [a,b] of [[1,1],[-1,1],[-1,-1],[1,-1],[0,0]]){
- const u=x+(p?a*Math.min(2.66,p.w*.35):0),v=z+(p?b*Math.min(2.66,p.d*.35):0)
- if(height(u,v)>y-.96||platforms.some(q=>q.y>y-.94&&q.y<y+3&&Math.abs(q.x-u)<q.w/2+.25&&Math.abs(q.z-v)<q.d/2+.25))continue
- const o=items[i];o.root.position.set(u,y+.37,v);o.rest=0
- o.root.visible=!(theme.bits&(1<<i))
- return
+ for(const [i,p] of pieces.entries()){
+ const o=items[i]
+ o.root.position.set(p.x,p.y+1.5,p.z)
+ o.root.visible=!(theme.bits&(1<<i));o.rest=0
  }
- }
- throw Error('Missing puzzle anchor at '+name)
- })
- return
- }
- // Fixed IDs keep the island discoveries intact between visits.
- const pieces=[lines[3][8],lines[5][13],lines[10][10],lines[12].at(-1),lines[13][8],lines[2][15],lines[0][39],lines[1][17],lines[9].at(-1),lines[18][9],lines[20][6],platforms.find(p=>p.temple===8)]
+ if(index!==2)return
  const shoals=[1,4,8,10,12,15,17,21,25,27,31,34].map(id=>{
  const lane=platforms.filter(p=>p.lane===id)
  const pad=lane.find(p=>!p.launch&&p.y<7.7)||lane[0]
@@ -267,10 +312,10 @@ export function createTide(scene,waterline){
  const offset=(pad.w/2-.72)/hypot(dx,dz)
  return {x:pad.x-dz*offset,y:pad.y,z:pad.z+dx*offset}
  })
- for(const [i,p] of [...pieces,...shoals,...buoys].entries()){
- const item=items[i];item.charger=!!p.wave
- item.root.position.set(p.x+(item.piece&&p.temple!==8?2.28:0),p.y+1.5,p.z+(p.temple===8?4:0))
- item.root.visible=!item.piece||!(theme.bits&(1<<i));item.rest=0
+ for(const [i,p] of [...shoals,...buoys].entries()){
+ const item=items[i+12];item.charger=!!p.wave
+ item.root.position.set(p.x,p.y+1.5,p.z)
+ item.root.visible=true;item.rest=0
  }
  },
  step(dt,pos,onSea,running,canCollect,start){
@@ -285,7 +330,7 @@ export function createTide(scene,waterline){
  if(o.piece){
  theme.bits|=1<<o.i
  try{localStorage.setItem(theme.key,String(theme.bits))}catch{$('saveWarning').hidden=false}
- refresh(true)
+ refresh(o.i)
  }else{
  if(running&&!o.charger)continue
  start(8);o.rest=o.charger?9:38
@@ -307,7 +352,7 @@ export function createTide(scene,waterline){
  o.beam.material.color.set(lit?0x36ff70:theme.tint)
  o.halo.material.color.set(lit?0x4dff80:theme.tint)
  o.beam.material.opacity=lit?.87+.11*sin(playTime*8):.34*T.MathUtils.smoothstep(dist,50,100)*(1-T.MathUtils.smoothstep(dist,195,435))
- o.beam.scale.x=lit?2.9:1.38
+ o.beam.scale.x=o.beam.scale.z=lit?2.9:1.65
  o.beam.visible=lit||dist>50&&dist<435
  }
  }

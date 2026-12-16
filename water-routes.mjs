@@ -58,7 +58,15 @@ function harness(){
  }
  const record=Number(localStorage.getItem(practiceKey(name,dir)))
  ok(record>10&&!attempt,name+' finish '+dir)
- if(name==='Sunbreak')ok(sliceAreas[22].found===12,'Sunbreak slices '+sliceAreas[22].found)
+ const end=line.at(-1)
+ const ramp=park.ramps.find(r=>Math.hypot(r.x-end.x,r.z-end.z)<30)
+ for(let t=0;t<490;t++){
+ yaw=Math.atan2(-ramp.dx,-ramp.dz);step(1/120)
+ if(park.flying&&vy<=0)break
+ }
+ ok(park.flying,'rode ramp '+name+' '+dir)
+ if(name==='Sunbreak')ok(sliceAreas[22].found===(dir===1?11:12),'bank slices '+sliceAreas[22].found)
+ if(name==='Outer Reef'&&dir===1)ok(!tide.items[8].root.visible,'aerial puzzle at crest')
  console.log(name,dir,record)
  }
  }

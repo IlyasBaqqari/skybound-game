@@ -32,19 +32,25 @@ export class Abilities{
  link(n){
  if(n>=3)this.gain(n===3?3:1)
  }
- get flowEnabled(){return !this.inLevel&&this.has('jump')}
- get single(){return this.has('jump')&&!this.has('dash')&&!this.has('surf')}
- get capacity(){return this.has('surf')?4:this.has('dash')?3:this.has('jump')?2:0}
+ get solved(){return Number(this.has('jump'))+Number(this.has('dash'))+Number(this.has('surf'))}
+ get flowEnabled(){return !this.inLevel&&this.solved>0}
+ get single(){
+ if(this.solved!==1)return null
+ return this.has('jump')?'jump':this.has('dash')?'dash':'surf'
+ }
+ get capacity(){const n=this.solved;return n?n+1:0}
  get armed(){return this.auto?.kind??this.stack.at(-1)??null}
  get duration(){return types[this.armed]?.duration||1}
  gain(n){
  if(!this.flowEnabled)return
  this.points=Math.min(12,this.points+n)
- this.bankJump()
+ this.bankSingle()
  }
- bankJump(){
- if(this.flowEnabled&&this.single&&this.points===12&&this.stack.length<this.capacity&&this.charge===null){
- this.store('jump');this.points=0
+ bankSingle(){
+ if(this.points!==12||this.inLevel||this.charge!==null||this.stack.length>=this.capacity)return
+ const only=this.single
+ if(only){
+ this.store(only);this.points=0
  }
  }
  burst(kind){this.last=kind;this.flash=.47}
@@ -94,7 +100,7 @@ export class Abilities{
  this.items.push({kind:'surf',x,y:y+1.95,z,root,shared:true,cooldown:0})
  }
  tick(dt,pos,ground,allowed){
- this.bankJump()
+ this.bankSingle()
  this.flash=Math.max(0,this.flash-dt)
  if(this.charge!==null)this.charge=Math.min(this.duration,this.charge+dt)
  for(const item of this.items){
@@ -133,6 +139,7 @@ export class Abilities{
  $('points').hidden=!this.flowEnabled
  meter.classList.toggle('full',full)
  $('pick').hidden=!full||this.single||this.charge!==null
+ $('jumpChoice').hidden=!this.has('jump')
  $('surfChoice').hidden=!this.has('surf')
  $('dashChoice').hidden=!this.has('dash')
  $('ready').hidden=!kind

@@ -14,15 +14,19 @@ Open dist/index.html in a WebGL 2 browser. For development, use Node.js 22.12 or
 
 Each world has a hidden jigsaw. Press J or tap the puzzle counter to see your pieces. A new player starts without stored powers. In timed levels, collect powers directly from the course. You have four slots and full use of each pickup regardless of your puzzle progress. Flow and green lightning are exclusive to the open world.
 
-| World | Pieces | Reward | Slots |
-| --- | --- | --- | --- |
-| Highland Park | 8 blue | Flow and Super Jump | 2 |
-| Saffron Rift | 8 purple | Super Dash | 3 |
-| Solara Isles | 12 yellow | Super Run | 4 |
+Solve puzzles in any order. The first completed picture unlocks **Flow and two power slots**. The second adds a third slot, and the last adds a fourth. Each world grants its own power.
+
+| World | Pieces | Power |
+| --- | --- | --- |
+| Highland Park | 8 blue | Super Jump |
+| Saffron Rift | 8 purple | Super Dash |
+| Solara Isles | 12 yellow | Super Run |
+
+The puzzle panel gives a clue for a missing piece. Look for the glowing columns above landmarks. Green lightning is placed on approaches to the finds. The final piece pauses play and snaps into the finished illustration. Press Continue to return to the same spot.
 
 Before you finish the matching puzzle, Highland's blue pickups launch you 13 m immediately, the Rift's purple pads aim and fire a dash across their gap, and yellow pickups start an eight-second run. Each jigsaw has its own save. Green lightning highlights remaining pieces for ten seconds, even up close.
 
-Once you unlock Flow, the first two jumps of a chain light up yellow bars. Reach ×3 to bank all three points, then earn one per link. While Super Jump is your only power, a full 12-point meter automatically banks a jump as soon as you have room. Once you have a choice, the meter stays full until you press **1** for Jump, **2** for Dash or **3** for Run, or tap an unlocked power. The newest charge fires first. Adding a power to a full stack replaces the oldest one.
+Once you unlock Flow, the first two jumps of a chain light up yellow bars. Reach ×3 to bank all three points, then earn one per link. While you have one power, a full 12-point meter automatically banks that power as soon as you have room. Once you have a choice, the meter stays full until you press **1** for Jump, **2** for Dash or **3** for Run, or tap an unlocked power. The newest charge fires first. Adding a power to a full stack replaces the oldest one.
 
 Tap Shift or the coloured power button beside Jump to use a stored move. Hold to charge a jump for **1.25 seconds** or a dash for **0.75 seconds**. Release early for a shorter move, or hold at full charge to aim. Press Space or tap Jump during the charge to cancel and keep your power. Outside a charge, Space always jumps.
 
@@ -82,7 +86,7 @@ Look for 12 golden pieces near the island climbs. Their beacons stay visible thr
 
 Yellow pickups at the sea crossings start an eight-second run. You can start from the water. Super Run carries you at 22.5 m/s on flat ground. Turn the camera or steer with the usual movement controls, allowing extra room to bank. Space and the jump arrow still jump. When the timer runs out, deep water brings you back to swimming.
 
-Race **Sunbreak** along the southern coast for 12 slices or **Outer Reef** down the west coast. Enter either end, follow the floating flags and hit the yellow chargers to top up your run. Try a launch ramp beyond the last gate. The two directions have separate best times.
+Race **Sunbreak** along the southern coast for 12 slices or **Outer Reef** down the west coast. Enter either end, follow the floating flags and hit the yellow chargers to top up your run. Ride both Sunbreak ramps to collect the last two slices. A centred launch on the north ramp of Outer Reef reaches a puzzle piece high over the water. The two directions have separate best times.
 
 Vila Sol rises from the waterfront towards the clock tower. Look for the purple launch strips on either side of the fountain square. At Sun Temple, cross from the last gallery onto the upper steps to reach the stone ring.
 
@@ -111,7 +115,7 @@ The local map covers about 128 m on foot and 249 m in flight. Press M or click t
 Take the northwest path from Basecamp to Pine Ridge. Follow the ochre trail and orange posts for about 695 m through five marked stations to the summit at 162 m. Jump onto the split timber crossings, use the isolated rocks to cross gullies and land on the launch pads. R returns you to a checkpoint if you get stuck.
 
 1. Jump out over the drop. Press E once you have more than 10 m of clearance. The wingsuit takes 0.7 seconds to deploy. Press E again to fold it. A low deployment can still end in a crash.
-2. Steer with A/D or drag. W dives faster, S brakes. Press Q to open your glider from free fall or the wingsuit with more than 10 m of clearance over land, water or a platform. Allow two full seconds for it to open. The altitude beside the flight prompt is clearance over the surface directly below you.
+2. Steer with A/D or drag. W dives faster, S brakes. Press Q to open your glider from free fall or the wingsuit with more than 10 m of clearance over land, water or a platform. Allow 1.8 seconds for it to open. The canopy stays narrow until the moment it can support a safe landing. The altitude beside the flight prompt is clearance over the surface directly below you.
 3. Press Q once more to release a fully opened chute. The gauge above the speed display shows clearance and changes colour below the 16 m fall limit. If the terrain drops away after you release, you can still fall too far. A safe release onto the marked landing zone counts as a parachute landing.
 4. Land under the open canopy to pack your gear. An unprotected fall of at least 16 m or contact before the chute opens triggers a ragdoll. You return to safe ground, a nearby High Peak station or your last level checkpoint.
 
@@ -121,7 +125,7 @@ All 15 Highland Park local runs start at either mint gate. Follow the highlighte
 
 ## Timed routes
 
-Complete courses in sequence. Each finish unlocks a flight set, and each set ends with a longer master course that awards an outfit. Open **Pause → Progress** for puzzle counts, collectibles, unlocked gear and the next course. The wardrobe’s Level rewards collection lets you equip your prizes in any world.
+Complete courses in sequence. Each finish unlocks a flight set, and each set ends with a longer master course that awards an outfit. Open **Pause → Progress** for puzzle counts, collectibles, unlocked gear and the next course. Select a reward portrait on the finish screen to try it on and equip it. You can also find these prizes under Level rewards in the wardrobe. New open-world outfits and flight gear appear at the top of the screen with the milestone that unlocked them.
 
 | Set | Courses in order | Master outfit |
 | --- | --- | --- |
@@ -145,7 +149,7 @@ Skyway Bend and Cloudfall Canyon include multiple flights. Jump toward the targe
 
 ## Continuing locally
 
-Open this folder in a local Codex conversation. The game, movement, race layouts and HUD logic live in main.js. Saffron Rift terrain, routes and coins live in rift.js. Solara Isles terrain, sea lanes, slices and volcano effects live in isles.js. Run `npm run test:isles` to check travel, rewards, the puzzle, water running, lava, flights and individual jumps in Solara Isles. Portal visuals, travel and the activation cutscene live in portal.js. Wardrobe saves, character models and flight patterns live in wardrobe.js, outfits.js and flight-gear.js. The Flow meter and pickups live in abilities.js. The jigsaws, shoreline pickups, water trail and eruption splash live in tide.js. Look in wave-park.js for the ocean races, Tidal Lift and ramp physics. Course order, rewards and the progress screen live in campaign.js and progression.css. Use node water-routes.mjs and node progression.mjs for the pickup, water course and progression checks. The dash ghost, charge glow and release burst are in charge.js. The roads, valley terrain and lake crossing data are in valley.js. Sprint courses and their elevation profiles are in speedways.js. The boundary check and dot wipe are in boundaries.js. Run node drive.mjs with the dev server running for the bidirectional road test. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.
+Open this folder in a local Codex conversation. The game, movement, race layouts and HUD logic live in main.js. Saffron Rift terrain, routes and coins live in rift.js. Solara Isles terrain, sea lanes, slices and volcano effects live in isles.js. Run `npm run test:isles` to check travel, rewards, the puzzle, water running, lava, flights and individual jumps in Solara Isles. Portal visuals, travel and the activation cutscene live in portal.js. Wardrobe saves, character models and flight patterns live in wardrobe.js, outfits.js and flight-gear.js. The Flow meter and pickups live in abilities.js. The jigsaws, shoreline pickups, water trail and eruption splash live in tide.js. Puzzle landmarks, clues and lightning positions are in discoveries.js. Run node discovery.mjs for all six puzzle orders and node reward-check.mjs for the unlock screens. Look in wave-park.js for the ocean races, Tidal Lift and ramp physics. Course order, rewards and the progress screen live in campaign.js and progression.css. Use node water-routes.mjs and node progression.mjs for the pickup, water course and progression checks. The dash ghost, charge glow and release burst are in charge.js. The roads, valley terrain and lake crossing data are in valley.js. Sprint courses and their elevation profiles are in speedways.js. The boundary check and dot wipe are in boundaries.js. Run node drive.mjs with the dev server running for the bidirectional road test. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.
 
 ## Outfits
 

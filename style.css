@@ -20,7 +20,7 @@ button:hover{background:#324767}
 #route{left:var(--pad);display:block;height:auto;padding:15px 19px;width:203px}
 #route div{gap:9px;font:italic 800 22px 'Barlow Condensed';letter-spacing:1px}
 #route .segments{gap:5px;margin:12px 0 6px}
-b{flex:1;background:#425570;height:6px;border-radius:3px}
+.segments b{flex:1;background:#425570;height:6px;border-radius:3px}
 b.active{background:var(--accent)}
 #status{font-size:14px;color:#deebfb}
 #help{height:48px;font-size:14px;white-space:nowrap;background:#13253dd9}

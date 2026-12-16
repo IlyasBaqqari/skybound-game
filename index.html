@@ -7,7 +7,7 @@
 </header>
 <nav><button id="free" class="selected">Playground</button><button id="levels">Levels</button><button id="outfits" title="Outfits (O)" aria-label="Outfits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a4 4 0 0 0 8 0l6 3-2 5-3-1v11H7V10l-3 1-2-5z"/></svg><span>Outfits</span></button></nav><div id="route" class="panel"><div><svg viewBox="0 0 24 24"><path d="M4 22V3m0 1q4-3 8 0t8 0v10q-4 3-8 0t-8 0" fill="currentColor"/></svg>MEADOW RUN</div><div class="segments"><b></b><b></b><b></b><b></b></div><span id="status">Checkpoint 0 / 3</span></div>
 <button id="puzzleButton" hidden aria-label="World jigsaw (J)"><svg viewBox="0 0 24 24"><path d="M3 6h6a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v4H3v-4a3 3 0 1 0 0-6z"/></svg><span></span></button>
-<dialog id="puzzle" aria-labelledby="puzzleTitle"><button id="closePuzzle" aria-label="Close puzzle">×</button><small>SOLARA ISLES</small><h2 id="puzzleTitle">Tide puzzle</h2><canvas width="800" height="600" id="picture"></canvas><p></p></dialog>
+<dialog id="puzzle" aria-labelledby="puzzleTitle"><button id="closePuzzle" aria-label="Close puzzle">×</button><small>SOLARA ISLES</small><h2 id="puzzleTitle">Tide puzzle</h2><div id="puzzleArt"><canvas width="800" height="600" id="picture"></canvas><canvas width="800" height="600" id="lastTile" aria-hidden="true"></canvas><div id="sparks" aria-hidden="true"></div></div><div id="puzzlePrize"></div><p></p><button id="puzzleDone">Continue</button></dialog>
 <div id="puzzleProgress" hidden><canvas width="200" height="150"></canvas><b></b></div>
 <div id="help" class="panel"><kbd>W A S D</kbd> Move <kbd>W W</kbd> Sprint <kbd>Space</kbd> Jump <kbd>R</kbd> Respawn <kbd>Drag</kbd> Look</div>
 <button id="map" aria-label="Toggle local and full map (M)"><canvas id="radar" width="460" height="460"></canvas><span id="place"></span></button><div id="touch"><button id="sprint" aria-pressed="false">Sprint</button><button id="fly" hidden>Wingsuit</button><button id="glider" hidden>Glider</button><div id="stick"><div></div></div><button id="activate" hidden aria-label="Power">⇈</button><button id="jump" aria-label="Jump">↑</button></div>
@@ -17,8 +17,8 @@
 <div id="ready" hidden><span id="stack" aria-label="Power order"><i></i><i></i><i></i><i></i></span><span id="readyText"></span><div id="charge"></div></div>
 <div id="points">FLOW <div id="cells"></div><span id="amount">0/12</span></div>
 </div><div id="toast"></div>
-<div id="overlay" hidden><section><strong>MEADOW RUN</strong><h1></h1><p></p><div id="choices"></div><div id="progressView" hidden></div><button id="progress">Progress</button><button id="resume">Resume</button><button id="return">Respawn</button><button id="restart">Restart run</button></section></div>
-<button id="unlocked" aria-live="polite" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a4 4 0 0 0 8 0l6 3-2 5-3-1v11H7V10l-3 1-2-5z"/></svg><span id="reward"></span><kbd>O</kbd></button>
+<div id="overlay" hidden><section><strong>MEADOW RUN</strong><h1></h1><p></p><div id="levelLoot" hidden></div><div id="choices"></div><div id="progressView" hidden></div><button id="progress">Progress</button><button id="resume">Resume</button><button id="return">Respawn</button><button id="restart">Restart run</button></section></div>
+<button id="unlocked" aria-live="polite" hidden><span id="reward"></span><kbd>O</kbd></button>
 <div id="portalTitle" hidden><span>200 rings · Saffron Rift</span>Portal now open</div><div id="zap"></div><div id="portalCount" hidden><span id="gateRings"></span><div></div><span id="needed"></span></div><div id="portalHint" hidden></div>
 <dialog id="worlds" aria-labelledby="chooseWorld">
 <div id="portalStatus"></div><h2 id="chooseWorld">World portal</h2>
