@@ -1294,7 +1294,7 @@ function excursions(){
  const lane=platforms.slice(-5)
  docks.push(...(j===1?lane.reverse():lane))
  }
- practice('Switchyard','Double-tap W to sprint between docks',docks)
+ practice('Switchyard','Sprint between docks',docks)
  flag(-84,11.92,66)
  // Cut directly across the lake via a broken line of grassy islets.
  area=areas[10]
@@ -2624,14 +2624,17 @@ function resume(){paused=false;$('overlay').hidden=true;resetInput()}
 
 let autoRun=false
 try{autoRun=localStorage.getItem('skybound-auto-run')==='on'}catch{}
+function autoAdvancing(){return autoRun&&!flight&&!surfTime}
 function showAutoRun(){
+ $('sprintKeyHint').textContent=autoRun?'W':'W W'
  $('autorun').setAttribute('aria-pressed',String(autoRun))
  $('autorun').textContent='Auto-run · '+(autoRun?'On  (hold back to stop)':'Off')
 }
+showAutoRun()
 $('autorun').onclick=()=>{
  autoRun=!autoRun
  try{localStorage.setItem('skybound-auto-run',autoRun?'on':'off')}catch{}
- showAutoRun()
+ menu()
 }
 function menu(type){
  if(tour.active||$('lesson').open||type&&!journey.ready)return
@@ -2654,7 +2657,7 @@ function menu(type){
  $('progress').onclick=()=>menu('progress')
  const guide=hasLesson(mode)?mode:[1,15,6,7,20,14][courseInfo(mode)?.set]
  $('review').hidden=choose||tracking||won||!mode
- $('review').onclick=()=>teach(guide,names[guide-1],()=>{})
+ $('review').onclick=()=>teach(guide,names[guide-1],()=>{},autoRun)
  if(tracking)progress(closet.counts,tide.stats,abilities.capacity)
  $('overlay').querySelector('section').scrollTop=0
  $('overlay').classList.toggle('selecting',choose)
@@ -2673,7 +2676,7 @@ function menu(type){
  mode===16||mode===20||mode===21||hasLagoon(mode)&&nextGate<=8?'Collect the floating yellow Super Run on each launch deck. '+(touch?'Tap ≋':'Press Shift')+' to run through the flags and up the ramp.':mode===14?'Aim parallel to the mint wall. Sprint, jump near the stripe and lean into the wall. Jump again to kick off.':mode===27?'Jump from the ledge and open the glider. Steer through the hoops to the terrace.':mode===28?'Open the wingsuit and fly through the hoops. Splash down inside the floating target.':mode===15?'Run off the stripe. '+flightHelp+' Open the glider before the large target.':mode===11?'Jump from the orange edge. Fly through each hoop and open the glider to land. '+flightHelp:
  mode>=6?'Striped pads supply powers for this level. '+powers+'\nDash charges in 0.75s and Jump in 1.25s.':
  mode?'Reach the amber gates and mint checkpoints in order. '+flightHelp:
- (touch?'Toggle Sprint to run. ':'Double-tap W to sprint. ')+flightHelp+'\n'+
+ (touch?'Toggle Sprint to run. ':autoRun?'Press W to toggle sprint. ':'Double-tap W to sprint. ')+flightHelp+'\n'+
  (abilities.flowEnabled?powers+' '+(abilities.single?'Full Flow stores '+types[abilities.single].name+'.':'Choose a power at full Flow.'):'Complete any puzzle to unlock Flow and two power slots.')+
  '\n'+(touch?'Tap the puzzle icon.':'J opens the puzzle.')+' Flow Charges brighten beacons for 10s.'
  const next=journey.ready?nextLevel(mode):journey.next,trial=won&&openedTrial(mode)
@@ -2721,7 +2724,7 @@ function updateAccess(){
 }
 function beginGuide(){
  paused=true;resetInput()
- const guide=()=>newLesson(mode)?teach(mode,names[mode-1],resume):resume()
+ const guide=()=>newLesson(mode)?teach(mode,names[mode-1],resume,autoRun):resume()
  if(journey.phase==='welcome')introduction('welcome',()=>{journey.advance('training');guide()})
  else guide()
 }
@@ -2795,10 +2798,16 @@ function setTouchSprint(active){
  touchSprint=active
  $('sprint').setAttribute('aria-pressed',String(active))
 }
-$('sprint').onclick=()=>setTouchSprint(!touchSprint)
+function toggleSprint(){setTouchSprint(!touchSprint)}
+$('sprint').onclick=toggleSprint
 function forwardPress(code,time){
  if(code!=='KeyW'&&code!=='ArrowUp')return
  if(keys.has(code))return
+ if(autoRun&&code==='KeyW'){
+ // Keep W available for manual steering during flight and Super Run.
+ if(autoAdvancing())toggleSprint()
+ return
+ }
  if(lastForward?.code===code&&time-lastForward.time<=270){
  sprintKey=code;lastForward=null
  }else lastForward={code,time}
@@ -3106,8 +3115,8 @@ function movePlayer(dt){
  const down=(a,b)=>Number(keys.has(a)||keys.has(b))
  yaw+=(down('KeyZ')-down('KeyX'))*dt*2.5
  const x=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+stickX
- const manualZ=down('KeyS','ArrowDown')-down('KeyW','ArrowUp')+stickZ
- const z=autoRun&&!flight&&!surfTime?(manualZ>.3?0:-1):manualZ
+ const back=down('KeyS','ArrowDown')+stickZ
+ const z=autoAdvancing()?(back>.3?0:-1):back-down('KeyW','ArrowUp')
  const input=Math.hypot(x,z)
  const dx=input?(x*Math.cos(yaw)+z*Math.sin(yaw))/input:0
  const dz=input?(z*Math.cos(yaw)-x*Math.sin(yaw))/input:0

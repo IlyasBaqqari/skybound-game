@@ -117,6 +117,22 @@ function run(){
  signal('KeyW',true);signal('KeyW');tick(60);assert(Math.abs(vz+9)<.01,'release sprint')
  keys.clear();tick(45);assert(!pace&&Math.hypot(vx,vz)<.1,'stop')
  results.push(['acceleration',early,mid,full])
+ setup(46,0,0)
+ menu();$('autorun').click();resume()
+ tick(60);assert(Math.abs(vz+9)<.01,'auto-run starts at base speed')
+ signal('KeyW')
+ window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW',repeat:true}))
+ signal('KeyW',true)
+ tick(260);assert(Math.abs(vz+15)<.05,'sprint stays on after W release')
+ signal('KeyW');signal('KeyW',true)
+ tick(60);assert(Math.abs(vz+9)<.01,'next W tap returns to auto-run')
+ signal('KeyS');signal('KeyW');tick(50)
+ assert(Math.abs(vz)<.02,'S still brakes with W down')
+ signal('KeyW',true);signal('KeyS',true)
+ menu();$('autorun').click();resume()
+ signal('KeyW');tick(60);assert(Math.abs(vz+9)<.01,'manual mode clears sprint toggle')
+ signal('KeyW',true)
+ results.push('Auto-run sprint toggle and manual mode passed')
  const base=platforms.find(p=>p.x===0&&p.z===-6)
  setup(0,base.y,-7,base);vz=-9;keys.add('KeyW');buffer=.15;tick()
  assert(vy>12&&vz< -10,'edge')
@@ -341,6 +357,19 @@ function run(){
  for(const l of [4,5]){
  build(l);resume();setTouchSprint(true)
  for(const target of route){
+ // Cloudfall ends with airborne gates and a water finish, without decks.
+ if(target.dive){
+ if(ground){yaw=ground.heading;stickZ=-1;buffer=.16}
+ for(let n=0;n<1000&&gateAt()===target;n++){
+ yaw=Math.atan2(pos.x-target.x,pos.z-target.z)
+ if(!flight&&pos.y-below()>10)toggleSuit()
+ if(flight)stickZ=0
+ tick()
+ assert(!wipe&&!crash,'canyon dive '+target.order)
+ }
+ assert(nextGate>target.order&&(target.pool?won&&swimming:!target.bonus.visible),'canyon target '+target.order)
+ continue
+ }
  let jumped=false
  for(let n=0;n<4800;n++){
  const aim=target.airLine?.[target.airIndex]||target

@@ -120,10 +120,15 @@ let read=[]
 try{read=JSON.parse(localStorage.getItem(key))||[]}catch{}
 export function newLesson(id){return !!lessons[id]&&!read.includes(id)}
 export function clearLessons(){read=[];localStorage.removeItem(key)}
-export function teach(id,title,done){
+const autoInstructions={
+ 2:'Press W to toggle sprint. Hold S to stop.',
+ 14:'Press W to toggle sprint and jump beside the mint stripe.'
+}
+export function teach(id,title,done,autoRun=false){
  const [name,type,color,desktop,touch,notes]=lessons[id]
  const mobile=matchMedia('(pointer:coarse)').matches
- present(title+' &nbsp; / &nbsp; Technique',name,type,color,mobile?touch:desktop,notes,'Got it',()=>{
+ const controls=mobile?touch:autoRun&&autoInstructions[id]||desktop
+ present(title+' &nbsp; / &nbsp; Technique',name,type,color,controls,notes,'Got it',()=>{
  if(!read.includes(id)){read.push(id);try{localStorage.setItem(key,JSON.stringify(read))}catch{}}
  done()
  })
