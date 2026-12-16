@@ -51,3 +51,30 @@ Checked local links, phase stops and staged whitespace. Documentation only. No g
 ### Handover
 
 Phase 1 is ready to start when requested. Inventory the test dependencies and establish baselines before moving files. Stop for review at the end of Phase 1. This commit is local to the cloud checkout.
+
+---
+plan_id: 1
+turn: 3
+agent: "Codex"
+model: "GPT-6.3 Astra"
+effort: "Light"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-16T23:42:13Z"
+revision: "0ef2c55"
+phase: "planning"
+status: "draft"
+---
+
+## Turn 3 — Publish the planning documents
+
+### Progress
+
+Prepared both plans for publication together. Implementation remains separate.
+
+### Verification
+
+Checked the planned files and upstream branch. Documentation only, so gameplay tests do not apply.
+
+### Handover
+
+Preserve the previous handover. Capture game design and engineering context before implementation.
