@@ -5,7 +5,7 @@ header,.right,.panel,#brand,#route div{display:flex;align-items:center}
 header{position:absolute;top:var(--pad);left:var(--pad);right:var(--pad);justify-content:space-between}
 #brand{font:italic 800 38px 'Barlow Condensed';letter-spacing:.5px;gap:9px;text-shadow:0 3px 3px #1a477444;filter:drop-shadow(0 2px 0 #24385944)}
 .panel,button{background:var(--dark);box-shadow:0 4px 10px #14335924,inset 0 1px 0 #ffffff24;border-radius:14px;padding:0 18px;height:54px;gap:10px}
-svg:not(#brand svg){width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+svg:not(#brand svg,#lesson svg){width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #clock,#help{position:absolute;left:50%;transform:translateX(-50%)}
 #clock,#score{font:bold 26px Barlow;font-variant-numeric:tabular-nums}
 #time{width:106px;text-align:center}
@@ -208,3 +208,6 @@ body.free #clock,body.free #route{display:none}
 #boost.injured.burning{background:radial-gradient(ellipse at center,transparent 20%,#fd48195c 55%,#ff981a 100%);box-shadow:inset 0 -9vh 22vh #ff3b05;animation:scorch .25s ease-in-out infinite alternate}
 #boost.burning::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 55% 115%,#fff568 12%,#ff811480 35%,transparent 70%) 0 0/11vw 100%;transform-origin:bottom;animation:scorch .39s infinite alternate}
 @keyframes scorch{to{filter:brightness(1.39);background-position:4vw 4vh}}
+
+#ready.running{min-width:138px;text-align:center;padding-bottom:13px}
+#ready.running #charge{height:7px;transition:background .12s linear}

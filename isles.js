@@ -73,7 +73,7 @@ for(const i of [...outerDashes,...outerWalls]){
  const x=(p.x+q.x)/2,z=(p.z+q.z)/2
  const span=hypot(q.x-p.x,q.z-p.z)
  const dx=wall?0:(q.x-p.x)/span,dz=wall?Math.sign(q.z-p.z):(q.z-p.z)/span
- const half=wall?11.6:13.3
+ const half=wall?11.6:i===5?13.7:14.65
  for(const [j,d] of [[i,-1],[i+1,1]]){
  const a=exterior[j],u=x+d*half*dx-a.x,v=z+d*half*dz-a.z
  a.x+=u;a.z+=v
@@ -394,7 +394,9 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  for(const [area,pts] of [[3,exterior],[4,interior]]){
  const line=pts.map(({x,y,z},i)=>{
  const vault=area===4
- const p=solid(x,y,z,8,8)
+ const gaps=vault?innerDashes:outerDashes
+ const size=gaps.includes(i)||gaps.includes(i-1)?6.6:8
+ const p=solid(x,y,z,size,size)
  p.climbRoute=area;p.segment=i
  const c=vault?0xff7227:0xffd052
  const gap=y-height(x,z)
@@ -407,19 +409,20 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  }
  if(!vault)for(const k of [-1,1])post(basalt,x+2.7*k,z,y-.3,height(x,z)-1,1.21)
  }else cyl(0x724452,x,y-3,z,5.02,6.3,5.8,8)
- beam(basalt,x,y-.59,z,8.2,.95,8.2)
- beam(vault?0x9e4d39:0xd88851,x,y-.12,z,8,.24,8)
- for(const k of [-1,1])beam(c,x+k*3.88,y+.016,z,.24,.04,8)
+ beam(basalt,x,y-.59,z,size+.2,.95,size+.2)
+ beam(vault?0x9e4d39:0xd88851,x,y-.12,z,size,.24,size)
+ for(const k of [-1,1])beam(c,x+k*(size/2-.12),y+.016,z,.24,.04,8)
  token(area,p)
  const marks=vault?[0,4,8,12,16,21]:[0,10,23,37,51]
  if(marks.includes(i))station(p,marks.indexOf(i)+1)
  if((vault?innerDashes:outerDashes).includes(i)){
- power(p,'dash');p.dashTo=pts[i+1]
+ power(p,'dash')
  }else if(pts[i+1]?.y-y>4)power(p,'jump')
  if(pts[i+1])arrow(p,pts[i+1],foam)
  else sign(x+3,y,z+3,hot)
  return p
  })
+ for(const i of area===4?innerDashes:outerDashes)line[i].dashTo=line[i+1]
  for(const j of area===4?innerWalls:outerWalls){
  const p=line[j],q=line[j+1]
  const alongX=Math.abs(q.x-p.x)>10
@@ -463,8 +466,8 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  [-305,-88,16.1,9],[-292,-84,17.6,11],[-278,-90,19.3,8],[-265,-94,20,11],
  [-252,-86,18.7,10],[-239,-81,17.8,8],[-226,-89,19,11],[-214,-96,20.7,8],
  [-201,-92,22.3,10],[-189,-101,23.4,9],[-191,-115,25,10],[-205,-120,26.3,9],
- [-218,-116,24.8,9],[-229,-108,23.5,8],[-241,-113,24.9,7],
- [-265,-117,25.4,7],[-277,-110,27,8],[-291,-114,28.6,11],[-304,-121,30,10],
+ [-218,-116,24.8,9],[-229,-108,23.5,8],[-239,-113,24.9,6.8],
+ [-267,-117,25.4,6.8],[-277,-110,27,8],[-291,-114,28.6,11],[-304,-121,30,10],
  [-300,-134,31.5,8],[-288,-143,32.9,10],[-274,-141,31.8,9],[-261,-134,33,10],
  [-248,-140,34.7,9],[-237,-150,36.2,10],[-224,-145,37.8,9],[-212,-137,36.3,10],
  [-201,-145,35.3,8],[-188,-150,37,10],[-178,-140,38.1,9]
@@ -750,6 +753,12 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  const length=curve(knots,45).reduce((s,p,j,a)=>s+(j?p.distanceTo(a[j-1]):0),0)
  const pts=curve(knots,Math.round(length/12.8))
  const mid=Math.floor(pts.length/2),fast=id%4===0
+ // Keep the dash just inside full reach even across a bend.
+ if(fast){
+ const a=pts[mid-1],b=pts[mid+1],half=b.clone().sub(a).normalize().multiplyScalar(14.75)
+ const centre=a.clone().lerp(b,.5)
+ a.copy(centre).sub(half);b.copy(centre).add(half)
+ }
  const decks=[]
  for(const [i,p] of pts.entries()){
  if(fast&&i===mid)continue
@@ -758,7 +767,7 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  if(height(x,z)>9.2)continue
  const boost=fast&&abs(i-mid)===1
  const style=styles[id%4][i%3]
- const pad=deck(x,max(height(x,z)+.64,boost?8.1:6.55+1.1*(1-cos(i*1.15))),z,boost?10:i%4?7.15:8.8,style,i,hue(id))
+ const pad=deck(x,max(height(x,z)+.64,boost?8.1:6.55+1.1*(1-cos(i*1.15))),z,boost?6.8:i%4?7.15:8.8,style,i,hue(id))
  pad.lane=id
  if(boost)power(pad,'dash')
  decks.push(pad)
@@ -771,7 +780,7 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  if(id%3===2&&decks.length>=5&&!fast)practice('Reef relay '+(id+1),'Sprint the buoy line',decks)
  for(const p of [decks[0],decks.at(-1)])sign(p.x+2.6,p.y,p.z+2.8,hue(id))
  })
- for(const [p,k] of [[grove[4],'jump'],[fort[9],'dash'],[ash[10],'jump'],[wreck[7],'jump'],[shore[8],'dash'],[mast[10],'dash'],[port[15],'dash'],[kite[8],'jump']])abilities.place(k,p.x,p.y,p.z)
+ for(const [p,k] of [[grove[4],'jump'],[ash[10],'jump'],[wreck[7],'jump'],[kite[8],'jump']])abilities.place(k,p.x,p.y,p.z)
  // Optional landmark routes use existing local construction styles. They
  // sit off the racing line and work without any stored powers.
  // Climb to Vila Sol’s clock from the last row of houses.

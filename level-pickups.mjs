@@ -23,7 +23,7 @@ try{
  assert.equal(await page.isVisible('#activate'),true)
  const b=await page.locator('#activate').boundingBox()
  await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2)
- assert.equal(await page.evaluate(()=>window.qa.timer()),20)
+ assert.equal(await page.evaluate(()=>window.qa.timer()),10.5)
  await page.evaluate(()=>window.qa.otherCourses())
  assert.deepEqual(errors,[])
  console.log('All levels, fresh inventory, touch pickup and return to open world passed')

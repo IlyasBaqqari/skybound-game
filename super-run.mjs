@@ -75,6 +75,13 @@ function harness(){
  ok(ground===fieldFloor&&!crash,'lost downhill grip')
  }
  ok(pos.y<=from.y+2&&steepest< -3,'downhill')
+ // Check the HUD and the drain rate independently of the length of the hill.
+ grade=-3;const before=surfTime;pickups(.1)
+ ok(before-surfTime<.095&&before-surfTime>=.0799,'downhill discount')
+ grade=0;hud()
+ const gold=$('charge').style.background
+ grade=3;hud()
+ ok(gold!==$('charge').style.background&&$('readyText').textContent==='Super Run','slope colour and no countdown')
  place(from.x,from.z,angle);startSurf(20)
  for(let i=0;i<900&&grade<2;i++)tick()
  pressJump();tick()

@@ -1,0 +1,102 @@
+// Illustrations and instructions share a vocabulary with the course markings.
+const lessons={
+ 24:['Two jumps, one climb','summit','#55cbff','Store both blue pickups. Hold and release Shift twice.','Store both blue pickups. Hold and release Power twice.','On the high climb, launch from the stripe. Start the second charge as you rise. Use full power for both.'],
+ 25:['Across the divide','twin','#cb8cff','Charge each Dash with Shift.','Charge each Dash with Power.','Near the end, save both pickups. Dash through the first hoop, then charge again in midair. The newest pickup fires first.'],
+ 13:['From ramp to pier','relay','#ffdb42','Tap Shift to run. Hold Shift in the air to aim Dash.','Tap Power to run. Hold it in the air to aim Dash.','On the final dock, collect purple then gold. Ride the ramp and dash through the violet hoop to the pier.'],
+ 26:['Three in reserve','triple','#c995ff','Hold Shift to charge each move.','Hold Power to charge each move.','Near the finish, bank two Dashes and a Jump. Launch up, then use both Dashes across the gap. The left slot fires first.'],
+ 1:['Find your rhythm','jump','#76fcb7','Move with WASD. Press Space to jump.','Move with the stick. Tap the jump arrow to jump.','Follow the arrows. Jump again as you land to chain Flow. Mint gates save your progress.'],
+ 2:['Jump from the edge','edge','#ffbc46','Double-tap W and hold the second press to sprint.','Tap Sprint and keep the stick forward.','Build speed, then jump at the orange stripe. An edge jump carries you higher and farther.'],
+ 14:['Run the wall','wall','#48fbd2','Double-tap W, hold it and jump beside the mint stripe.','Turn on Sprint and jump beside the mint stripe.','Approach almost parallel. Keep moving forward to follow the curve. Jump again to kick away.'],
+ 15:['From suit to canopy','fly','#88efff','Press E to glide in the wingsuit. Press Q to open the glider.','Tap Wingsuit for speed. Tap Glider to slow down.','Launch above 10 m. Aim at the target and open the canopy early. Only the fully open glider protects your landing.'],
+ 11:['Thread the hoops','hoop','#ffae70','Press E to deploy, then steer with A and D.','Deploy Wingsuit and steer with the stick.','Pass through each hoop in the suit or glider. Mint hoops save your flight. Open the glider before landing.'],
+ 6:['Super Jump','rise','#53caff','Hold Shift and release to launch. Space cancels the charge.','Hold Power and release to launch. Tap Jump to cancel.','Collect the blue pickup. A short tap works for a low ledge. A full charge lifts you 35 m.'],
+ 10:['Stack your height','double','#64caff','Jump with Space, then hold Shift near the apex.','Jump, then hold Power near the top of your jump.','Charging holds you in the air. Release to add a second jump and clear the tallest cliff.'],
+ 7:['Super Dash','dash','#c089ff','Hold Shift to aim. Release to dash or press Space to cancel.','Hold Power and drag to aim. Release to dash or tap Jump to cancel.','Start near the purple stripe. When the ghost is above the far landing, release. A full charge covers 30 m.'],
+ 20:['Super Run','run','#ffdb42','Collect the gold pickup and tap Shift.','Collect the gold pickup and tap the wave button.','You keep moving until the bar empties. Steer through the flags. Stay on the water as you enter the ramp and let it launch you.'],
+ 21:['Clear the booms','hurdle','#ffbe47','Press Space a few steps before each orange bar.','Tap Jump a few steps before each orange bar.','Aim between the flags. Turn early to bank through the bends and land on the water before the next ramp.'],
+ 16:['Climb and kick','kick','#ffac32','Press Space on the yellow wall.','Tap Jump on the yellow wall.','Climbing burns charge faster. Take both yellow refills on the mountain. At the lake, kick back from the wall onto the bridge.']
+}
+function diagram(type){
+ const color='currentColor',ink='#122746',cream='#fffbea'
+ const stroke=(d,c,w,extra='')=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" '+extra+'/>'
+ const path=(d,c)=>'<path d="'+d+'" fill="'+c+'"/>'
+ const ring=(x,y,r,c,w)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" stroke="'+c+'" stroke-width="'+w+'" fill="none"/>'
+ const deck=(x,y,w)=>path('M'+x+' '+y+'h'+w+'v105h-'+w+'Z',ink)+path('M'+x+' '+y+'h'+w+'v6h-'+w+'Z',color)
+ const runner=(x,y,s=1,turn=0)=>'<g transform="translate('+x+' '+y+') scale('+s+' 1) rotate('+turn+')">'+
+ stroke('M-3 -17L8 -12L11 0M-1 -14L-10 -3L-20 -7',ink,7)+
+ stroke('M-13 -18L-3 -28L6 -21L15 -27','#e9f9ff',5)+
+ stroke('M-3 -16L1 -30','#ff6922',13)+
+ path('M-5 -43Q-4 -51 5 -50Q16 -50 14 -39L9 -34H-2Z','#ff762e')+
+ stroke('M6 -42h7',ink,5)+stroke('M-7 -27v8',ink,7)+'</g>'
+ const arc=d=>stroke(d,'white',2.8,'stroke-dasharray="3 7" marker-end="url(#tip)"')
+ let art=path('M0 120L68 70L113 88L201 44L330 110L377 54L428 89V180H0Z','#315c79')+path('M0 149L86 112L180 153L266 105L389 128L428 108V180H0Z','#244866')
+ if(['twin','triple','summit','relay'].includes(type)){
+ const purple='#cb8cff',up=type==='triple'||type==='summit'
+ const mark=(x,y,hue,d)=>{
+ art+=ring(x,y,14,hue,3)+stroke(d?'M-5 -6L1 0L-5 6M2 -6L8 0L2 6':'M-6 6L0 0L6 6M-6 -2L0 -8L6 -2',hue,2.4,'transform="translate('+x+' '+y+')"')
+ }
+ if(type==='summit'){
+ art+=deck(0,149,140)+deck(289,45,140)+runner(98,149)+arc('M119 127Q127 92 164 90')+arc('M194 80Q215 14 297 33')
+ mark(180,88,color,false);mark(240,30,color,false)
+ }else if(type==='relay'){
+ art+=path('M0 144L68 136L153 142L257 128L423 142V170H0Z','#20b5b3')+deck(339,76,100)
+ art+=stroke('M0 138H76Q146 138 146 76',color,8)+runner(74,132)
+ art+=arc('M93 123Q181 12 228 52H348')
+ mark(249,52,purple,true)
+ }else{
+ art+=deck(0,up?146:89,100)+runner(63,up?146:89)+deck(350,85,82)
+ if(up){art+=arc('M81 123Q95 54 130 54');mark(110,78,'#55cbff',false)}
+ art+=arc('M'+(up?139:88)+' 54H363')
+ for(const x of [185,294])mark(x,54,purple,true)
+ }
+ }else if(type==='fly'||type==='hoop'){
+ art+=deck(0,64,55)+deck(348,146,80)+arc('M41 49Q180 92 273 116T378 137')
+ art+=path('M95 41L185 88L114 66L84 81L106 57Z',color)+runner(167,89,1,68)
+ if(type==='hoop')art+=ring(220,93,44,color,6)+ring(220,93,37,ink,2)
+ art+=path('M283 68Q323 -4 364 68Q323 44 283 68',color)+stroke('M283 68L324 109L364 68',cream,1.6)+runner(323,131)
+ }else if(type==='rise'||type==='double'){
+ art+=deck(0,151,208)+deck(243,65,185)+runner(128,150)+arc('M154 141Q171 83 206 45Q227 22 276 51')
+ art+=runner(202,75,1,12)
+ if(type==='double')art+=arc('M40 143Q65 83 108 105')
+ art+=stroke('M280 127l14 -12 14 12M280 107l14 -12 14 12',color,6)
+ }else if(type==='wall'){
+ art+=deck(0,147,96)+deck(342,103,86)+path('M78 77Q179 22 365 12V109Q166 139 78 178Z',ink)
+ art+=stroke('M86 136Q188 78 355 77',color,7)+arc('M54 129Q156 45 358 82')+runner(203,99,1,15)
+ }else if(['run','hurdle','kick'].includes(type)){
+ art+=path('M0 144Q22 131 42 144T84 144T126 144T168 144T210 144T252 144T294 144T336 144T378 144T428 144V180H0Z','#16c2c2')
+ art+=stroke('M216 141Q352 141 352 27',ink,21)+stroke('M216 136Q345 136 345 27',color,6)+runner(117,136,1,12)
+ if(type==='kick')art+=deck(129,67,77)+runner(334,102,1,-63)+arc('M328 65Q276 -8 197 46')
+ else if(type==='hurdle')art+=deck(205,118,16)+arc('M137 115Q196 37 262 114')
+ else art+=arc('M139 126Q329 156 332 34')
+ art+=stroke('M30 110H77M57 97H88M51 125H65',color,4)
+ }else{
+ const dash=type==='dash',edge=type==='edge'
+ art+=deck(0,139,128)+deck(dash||edge?309:275,120,160)+runner(101,137,1,10)
+ art+=arc(dash?'M131 79H324':edge?'M121 114Q209 -36 331 101':'M120 115Q197 2 295 103')
+ if(dash)art+='<g opacity=".7">'+runner(345,97,1,15)+'</g>'+stroke('M170 97l12 9 -12 9M189 97l12 9 -12 9',color,5)
+ else art+=ring(214,edge?41:58,12,'#ffdc53',5)
+ if(edge)art+=stroke('M24 117h38M40 100h33M105 136h21',color,5)
+ }
+ return '<svg viewBox="0 0 428 170" aria-hidden="true"><defs><marker id="tip" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path fill="white" d="M0 0L6 3L0 6Z"/></marker></defs>'+art+'</svg>'
+}
+export const hasLesson=id=>!!lessons[id]
+const key='skybound-lessons-1'
+const card=document.createElement('dialog')
+card.id='lesson';card.setAttribute('aria-labelledby','lessonName')
+document.body.append(card)
+let read=[]
+try{read=JSON.parse(localStorage.getItem(key))||[]}catch{}
+export function newLesson(id){return !!lessons[id]&&!read.includes(id)}
+export function clearLessons(){read=[];localStorage.removeItem(key)}
+export function teach(id,title,done){
+ const [name,type,color,desktop,touch,notes]=lessons[id]
+ card.style.setProperty('--ink',color)
+ const mobile=matchMedia('(pointer:coarse)').matches
+ card.innerHTML='<div>'+diagram(type)+'</div><article><small>'+title+' &nbsp; / &nbsp; Technique</small><h2 id="lessonName">'+name+'</h2><p>'+(mobile?touch:desktop)+'</p><p>'+notes+'</p><button>Got it &nbsp; ›</button></article>'
+ card.onclose=()=>{
+ if(!read.includes(id)){read.push(id);try{localStorage.setItem(key,JSON.stringify(read))}catch{}}
+ done()
+ }
+ card.querySelector('button').onclick=()=>card.close()
+ card.showModal()
+}

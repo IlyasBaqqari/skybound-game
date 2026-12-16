@@ -17,6 +17,8 @@ export class Abilities{
  }
  reset(level=0){
  this.inLevel=!!level
+ // Storage in the advanced trials is sized to the longest transfer.
+ this.trialSlots=level===26?3:[24,25,13].includes(level)?2:0
  this.auto=null;this.flash=0
  this.points=0
  this.stack=[]
@@ -55,8 +57,7 @@ export class Abilities{
  }
  burst(kind){this.last=kind;this.flash=.47}
  store(kind){
- // Timed courses always get the whole stack, independent of puzzle saves.
- const slots=this.inLevel?4:Math.max(1,this.capacity)
+ const slots=this.inLevel?(this.trialSlots||4):Math.max(1,this.capacity)
  if(this.stack.length>=slots)this.stack.shift()
  this.stack.push(kind)
  }
@@ -124,7 +125,7 @@ export class Abilities{
  }
  }
  }
- draw(yaw,chain=0,remaining=0,span=20){
+ draw(yaw,chain=0,remaining=0,span=20,grade=0){
  const time=performance.now()*.003
  for(const p of this.items){
  const inactive=p.cooldown>0
@@ -142,7 +143,7 @@ export class Abilities{
  $('jumpChoice').hidden=!this.has('jump')
  $('surfChoice').hidden=!this.has('surf')
  $('dashChoice').hidden=!this.has('dash')
- $('ready').hidden=!kind
+ $('ready').hidden=!kind&&!this.trialSlots
  const active=this.charge!==null?kind:this.flash?this.last:running?'surf':null
  $('aura').hidden=!active
  $('ready').classList.toggle('stored',!!kind&&!running&&this.charge===null)
@@ -156,16 +157,23 @@ export class Abilities{
  c.classList.toggle('on',i<this.points)
  c.classList.toggle('pending',i>=this.points&&i<this.points+pending)
  })
- if(kind){
- const info=types[kind]
+ if(kind||this.trialSlots){
+ const info=types[kind]||{color:'#b5c8db'}
  meter.style.setProperty('--ability',info.color)
+ const burn=T.MathUtils.clamp(grade,0,1)
+ $('charge').style.background=running?'hsl('+(49-33*burn)+' 100% '+(56-12*burn)+'%)':''
+ $('charge').style.boxShadow=running?'0 0 '+(3+7*burn)+'px currentColor':''
+ $('ready').classList.toggle('running',running)
 
  // Show the next move at the leading edge, with older charges behind it.
  const icons=$('stack').children
  for(let i=0;i<icons.length;i++){
  const stored=this.stack.at(-1-i),slot=icons[i]
- slot.hidden=!stored
- if(!stored)continue
+ slot.hidden=!stored&&i>=this.trialSlots
+ if(!stored){
+ slot.textContent='·';slot.title='Empty';slot.style.color='#849cb6'
+ continue
+ }
  slot.textContent=stored==='jump'?'↑':stored==='surf'?'≋':'»'
  slot.style.color=types[stored].color
  slot.title=types[stored].name
@@ -173,7 +181,7 @@ export class Abilities{
  const touch=matchMedia('(pointer:coarse),(max-width:650px)').matches
  const input=touch?'Power':'Shift'
  const pending=this.charge===null
- $('readyText').textContent=running?'Super Run · '+remaining.toFixed(1)+'s':this.auto?'Auto Dash':pending?(innerWidth<=540?info.name:info.name+' · '+input):this.distance.toFixed(1)+' m · Release'
+ $('readyText').textContent=!kind?'':running?'Super Run':this.auto?'Auto Dash':pending?(innerWidth<=540?info.name:info.name+' · '+input):this.distance.toFixed(1)+' m · Release'
  $('charge').style.transform='scaleX('+(running?remaining/span:pending?0:this.charge/this.duration)+')'
  }
  }

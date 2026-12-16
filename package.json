@@ -4,9 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node physics.mjs && node reverse.mjs && node supers.mjs && node level-pickups.mjs && node wings.mjs && node gates.mjs && node outfits.mjs && node gear.mjs && node reset.mjs && node rift.mjs && node rift-traversal.mjs && npm run test:isles",
+    "test:chains": "node chain-touch.mjs && TIMING=early node course-test.mjs 24 25 13 26 && TIMING=late node course-test.mjs 24 25 13 26",
+    "test:campaign": "node lesson-layout.mjs && node academy.mjs && node course-test.mjs && node wings.mjs && node gates.mjs && node progression.mjs && node reward-check.mjs",
+    "test": "node lesson-layout.mjs && node academy.mjs && node course-test.mjs && node audit-dash.mjs && node physics.mjs && node reverse.mjs && node supers.mjs && node level-pickups.mjs && node wings.mjs && node gates.mjs && node outfits.mjs && node gear.mjs && node reset.mjs && node rift.mjs && node rift-traversal.mjs && npm run test:isles",
     "test:isles": "node isle-traversal.mjs && node isles.mjs && node tide.mjs && node water-routes.mjs && node super-run.mjs && node progression.mjs && node discovery.mjs && node reward-check.mjs",
-    "test:bundle": "node portal-bundle.mjs",
+    "test:bundle": "node campaign-bundle.mjs && node portal-bundle.mjs",
     "dev": "vite",
     "build": "vite build"
   },

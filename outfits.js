@@ -25,12 +25,14 @@ export const outfits=[
  {name:'Street Rebel',cost:0,accent:'#ff4696',shell:0x322343,trim:0xff247a,base:0x101527,plate:0xfaded1,light:0x6cffee},
  {name:'Iron Knight',cost:0,accent:'#ffd064',shell:0x859ac9,trim:0xaf2049,base:0x192440,plate:0xffc155,light:0x8cffff},
  {name:'Stardust',cost:0,accent:'#90f5ff',shell:0xe8eaff,trim:0x8476fd,base:0x221946,plate:0x36dfe5,light:0xff99bb},
- {name:'Neon Fox',cost:0,accent:'#ff7a32',shell:0xf43b1d,trim:0xff871b,base:0x211840,plate:0xfff0cb,light:0x2bfde9}
+ {name:'Neon Fox',cost:0,accent:'#ff7a32',shell:0xf43b1d,trim:0xff871b,base:0x211840,plate:0xfff0cb,light:0x2bfde9},
+ {name:'Deep Current',cost:0,accent:'#49fdda',shell:0x156999,trim:0xff9d35,base:0x112440,plate:0x6fffe2,light:0x69faff},
+ {name:'Solar Seraph',cost:0,accent:'#ffd15f',shell:0x302352,trim:0xffc442,base:0x161031,plate:0xfff4d2,light:0x71fff5}
 ]
 export function showDesign(root,index){
  const forms={classic:index<3||index>=5&&index<8||index>=10&&index<13,wing:index===3||index===4,royal:index===4,
  scout:index>=5&&index<=7,guardian:index===8||index===9,eclipse:index===9,
- skipper:index>=10&&index<13,diver:index>=13&&index<16,punk:index===19,knight:index===20,star:index===21,fox:index===22,bird:index>=16&&index<=18,sun:index===18,macaw:index===17}
+ skipper:index>=10&&index<13,diver:index>=13&&index<16,punk:index===19,knight:index===20,star:index===21,fox:index===22,ray:index===23,seraph:index===24,bird:index>=16&&index<=18,sun:index===18,macaw:index===17}
  root.traverse(part=>{
  const form=part.userData.form
  if(form)part.visible=forms[form]
@@ -214,6 +216,40 @@ export function makeRunner(){
  }
  box(sun,'light',0,1.874,-.37,.149,.149,.082,.025).rotation.z=.785
  const punk=group(body,'punk'),knight=group(body,'knight'),star=group(body,'star'),fox=group(body,'fox')
+ // A finned racing suit and the Grandmaster's sunburst armour.
+ const ray=group(body,'ray'),seraph=group(body,'seraph')
+ box(ray,'shell',0,1.64,0,.81,.71,.79,.21)
+ box(ray,'glass',0,1.66,-.268,.83,.42,.38,.15)
+ box(ray,'light',0,1.64,-.455,.56,.061,.032,.016)
+ box(ray,'trim',0,1.985,.095,.097,.285,.42,.038).rotation.x=.48
+ for(let i=0;i<4;i++)box(ray,'plate',0,.83+.121*i,.263,.4+.064*i,.045,.086,.02)
+ box(seraph,'base',0,1.61,0,.77,.71,.71,.2)
+ box(seraph,'trim',0,1.82,0,.817,.204,.737,.08)
+ box(seraph,'plate',0,1.635,-.364,.109,.431,.125,.037)
+ loop(seraph,'trim',0,1.72,.42,.575,.038)
+ loop(seraph,'light',0,1.72,.423,.506,.017)
+ loop(seraph,'trim',0,1.07,.312,.21,.038)
+ box(seraph,'light',0,1.08,.321,.223,.223,.07,.032).rotation.z=Math.PI/4
+ for(const k of [-1,1]){
+ box(ray,'trim',k*.402,1.624,0,.1,.232,.35,.046)
+ for(let j=0;j<3;j++){
+ box(ray,'plate',k*(.327+j*.085),1.205-j*.107,.265+j*.074,.199,.096,.5,.029).rotation.z=k*.4
+ box(seraph,'plate',k*.231,1.448-j*.07,-.241,.28,.128,.227,.04).rotation.z=k*.55
+ box(seraph,j===1?'trim':'plate',k*(.431+j*.093),1.191-j*.15,.316,.154,.612-j*.07,.139,.036).rotation.z=-k*(.53+j*.135)
+ }
+ box(seraph,'light',k*.188,1.641,-.358,.214,.059,.075,.018).rotation.z=k*.24
+ box(seraph,'trim',k*.189,.63,.286,.204,.572,.106,.032).rotation.z=k*.19
+ }
+ for(let j=-4;j<5;j++){
+ const u=group(seraph);u.position.set(0,1.72,.42);u.rotation.z=j*.48
+ box(u,j%2?'plate':'trim',0,.658,0,.062,j%2?.123:.24,.055,.022)
+ }
+ for(const {arm,leg,k} of limbs){
+ const pauldron=group(arm,'seraph')
+ for(let j=0;j<3;j++)box(pauldron,j===1?'trim':'plate',k*.036,.139-j*.103,0,.36,.145,.41,.041).rotation.z=-k*.18
+ box(group(leg,'seraph'),'trim',0,-.392,-.074,.278,.37,.312,.04)
+ box(group(arm,'ray'),'light',0,-.366,.013,.3,.09,.333,.032)
+ }
  // Studded jacket, spiked crest and an electric zigzag across the back.
  box(punk,'base',0,1.63,0,.72,.65,.68,.18)
  box(punk,'light',0,1.62,-.32,.69,.16,.1,.04)

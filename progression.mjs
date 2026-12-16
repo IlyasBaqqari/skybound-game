@@ -42,16 +42,16 @@ try{
  await shot('rewards')
  await page.locator('#outfits').click()
  await page.selectOption('#collection','3')
- assert.equal(await page.locator('#looks button').count(),4)
- for(const i of [0,1,2,3]){
+ assert.equal(await page.locator('#looks button').count(),6)
+ for(const i of [0,1,2,3,4,5]){
  await page.locator('#looks button').nth(i).click()
  await page.click('#equip')
  await shot('master'+i)
  }
  await page.click('#gearTab')
  const patterns=page.locator('#patterns button')
- assert.equal(await patterns.count(),17)
- await patterns.nth(15).click();await page.click('#equip')
+ assert.equal(await patterns.count(),27)
+ await patterns.nth(26).click();await page.click('#equip')
  await page.click('#canopyView');await shot('flightgear')
  await page.reload()
  assert(await run('equipped'))
@@ -178,8 +178,10 @@ function harness(){
  ok(ground===origin,'checkpoint return')
  collect()
  }
+ const climbAttempt=skip=>{
+ if(skip)skip.cooldown=Infinity
  tap('ShiftLeft')
- ok(surfTime===20&&!abilities.armed,'full duration')
+ ok(surfTime===10.5&&!abilities.armed,'full duration')
  let j=0,peak=0,launched=false,kick=false
  const dx=k===3?0:r.dx,dz=k===3?-1:r.dz
  for(let n=0;n<1900;n++){
@@ -189,15 +191,27 @@ function harness(){
  if(k===4&&park.tilt>1.15&&!kick){tap('Space');kick=true}
  tick()
  if(park.flying||superKicked){launched=true;peak=Math.max(peak,vy)}
- if(k===3)ok(ground&&!wipe&&!crash,'continuous grip on ascent')
+ if(!skip&&k===3)ok(ground&&!wipe&&!crash,'continuous grip on ascent')
  if(won||ground===goal||wipe||crash)break
  }
- if(k===3)ok(ground===goal&&abilities.items.filter(i=>i.refill&&i.cooldown>0).length===3,'three mountain refills')
+ if(skip){
+ ok(wipe&&ground!==goal&&checkpoint===origin,'missing either refill ends the run')
+ tick(120)
+ ok(!wipe&&ground===origin,'return to mountain start')
+ return
+ }
+ if(k===3)ok(ground===goal&&abilities.items.filter(i=>i.refill&&i.cooldown>0).length===2,'two mountain refills')
  else ok(launched&&peak>19&&(won||ground===goal),'ramp '+k)
  if(k===4)ok(kick&&won,'kick onto bridge')
  }
+ if(fresh&&k===3)for(const item of abilities.items.filter(i=>i.refill)){
+ climbAttempt(item)
+ collect()
+ }
+ climbAttempt()
+ }
  ok(won&&passed===4,'finish water level')
- ok(score===32&&score===rings.length,'all mountain, lake and kick rings')
+ ok(score===33&&score===rings.length,'all mountain, lake and kick rings')
  if(fresh)clearTimes()
  return elapsed
  },
@@ -206,11 +220,11 @@ function harness(){
  build(1)
  while(!won)reachGate(gateAt())
  ok(best(1)>0&&canEnter(2)&&!canEnter(14),'gate unlock')
- for(let i=2;i<=16;i++)finish(i,30+i)
+ for(let i=2;i<=26;i++)finish(i,30+i)
  selectedWorld=0;build(0);frame(previous)
  },
  equipped(){
- return paint.shell.color.getHex()===0xf43b1d&&suit.children[0].material.map&&completed()===16&&abilities.capacity===4
+ return paint.shell.color.getHex()===0x302352&&suit.children[0].material.map&&completed()===26&&abilities.capacity===4
  }
  }
 }

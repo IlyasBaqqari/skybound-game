@@ -1,12 +1,13 @@
 // Measure distance to the playable corridor, including the space between
 // platforms. Flight legs get more room to bank and line up a landing.
-export function outside(pos,start,route){
+export function outside(pos,start,route,mode){
  let a=start
  for(const b of route){
  const dx=b.x-a.x,dz=b.z-a.z
- const t=Math.min(1,Math.max(0,((pos.x-a.x)*dx+(pos.z-a.z)*dz)/(dx*dx+dz*dz)))
- const r=b.aerial?66:34
- if((pos.x-a.x-t*dx)**2+(pos.z-a.z-t*dz)**2<r*r)return false
+ const t=Math.min(1,Math.max(0,((pos.x-a.x)*dx+(pos.z-a.z)*dz)/Math.max(.001,dx*dx+dz*dz)))
+ const r=b.aerial?66:b.wave?30:mode<=3?14:24
+ const below=pos.y<Math.min(a.y,b.y)-(b.aerial?28:mode<=3?4:10)
+ if(!below&&(pos.x-a.x-t*dx)**2+(pos.z-a.z-t*dz)**2<r*r)return false
  a=b
  }
  return true

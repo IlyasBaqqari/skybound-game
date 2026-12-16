@@ -23,7 +23,7 @@ export function fabric(area){
  ctx.save();ctx.scale(sign,1)
  ctx.beginPath();ctx.rect(0,0,256,192);ctx.clip()
  if(area.set!==undefined){
- switch(area.set){
+ switch(area.design){
  case 0:
  fill(ink,'M0 0H256V34L135 136H45L0 174Z')
  for(let j=0;j<3;j++)line(j===1?ice:color,16,'M0 '+(50+j*33)+'L120 '+(84+j*33)+'L264 '+(-35+j*33))
@@ -49,6 +49,27 @@ export function fabric(area){
  fill(color,'M11 37L250 7L142 70L156 48L46 109Z')
  fill(ice,'M46 54L165 32L77 82Z')
  break
+ case 4:
+ fill(ink,'M0 0H256V55Q180 33 119 114T0 136Z')
+ for(let j=0;j<3;j++)line(j===0?ice:j===1?color:ink,10,'M0 '+(67+j*35)+'q50 44 117 -9T260 '+(32+j*32))
+ disc(ice,181,119,14);disc(ink,224,144,7)
+ break
+ case 5:{
+ const gold=area.variant===5?'#ffe182':'#ffcf70'
+ fill('#160f33','M0 0H256V192H0Z')
+ for(let j=0;j<6;j++){
+ const a=j*27
+ fill(j%2?gold:color,'M0 101L256 '+a+'L224 '+(a+15)+'Z')
+ }
+ line(ice,4,'M0 182L120 138L246 182')
+ disc(ink,0,93,68);disc(gold,0,93,58);disc(ink,0,93,49)
+ fill(color,'M0 27L17 79L57 94L14 107L0 161Z')
+ for(const x of [96,168,228]){
+ ctx.save();ctx.translate(x,37);ctx.rotate(.785)
+ ctx.fillStyle=ice;ctx.fillRect(-7,-7,14,14);ctx.restore()
+ }
+ break
+ }
  }
  }else switch(area.name){
  case 'Cala Verde':
@@ -420,12 +441,13 @@ export function flightGear(body,runner,paint){
  function apply(area,look=0){
  const map=area?fabric(area):null
  if(map!==cloth.map){cloth.map=map;cloth.needsUpdate=true}
- const shape=area?(area.set!==undefined?3+area.set:area.coin?1:area.slice?2:0):look>=19?look-16:look>=10?2:look>=5?1:0
- const variant=area?.variant??0
+ const shape=area?(area.set!==undefined?3+area.design:area.coin?1:area.slice?2:0):look>=19?look-16:look>=10?2:look>=5?1:0
+ const variant=area?.set===undefined?(area?.variant??0):0
  const [reach,tail,tip,sweep,bow,scallop]=[
  [1.08,.30,-.93,0,.115,0],[1.21,.39,-1.13,.52,.164,.03],[1.29,.55,-.97,-.36,.072,.17],
  [1.14,.32,-.86,.21,.097,.05],[1.28,.51,-1.04,.69,.125,.016],
- [1.22,.33,-1.22,-.46,.176,.094],[1.39,.42,-1.16,.81,.143,.14]
+ [1.22,.33,-1.22,-.46,.176,.094],[1.39,.42,-1.16,.81,.143,.14],
+ [1.34,.62,-1.05,-.57,.105,.095],[1.53,.43,-1.29,1.09,.164,.246]
  ][shape]
  const width=reach+variant*.042,drop=tip-variant*.042
  wings.forEach((wing,i)=>{

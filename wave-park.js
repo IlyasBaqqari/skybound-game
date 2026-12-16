@@ -1,7 +1,7 @@
 import * as T from 'three'
 const {sin,cos,PI}=Math
 const yellow=0xffd32b,aqua=0x2ff3e2,ink=0x182f51,cream=0xfffde6
-export const hasLagoon=level=>level===8||level===16
+export const hasLagoon=level=>[8,13,16,20,21,26].includes(level)
 // An alpine tarn in its own catchment. The dry rim separates the high
 // water plane from the sea even on the coarsest part of the terrain mesh.
 const lake=184,shore=-272
@@ -69,14 +69,14 @@ export function waterPark(){
  const {blocks,group,box,mesh,platforms,route,platform,collectible,practice,gate,token,runPickup}=kit
  function ramp(x,z,dx,dz,degrees,w=15,y=5){
  const max=degrees*PI/180,r=16
- ramps.push({x,z,dx,dz,r,max,w,y,open:isles})
+ ramps.push({x,z,dx,dz,r,max,w,y,open:isles,bank:y===lake||level===26&&degrees===90})
  const g=group(blocks,x,y,z);g.rotation.y=Math.atan2(-dz,dx)
  const n=Math.ceil(degrees/3)
  for(let j=0;j<n;j++){
  const a=max*j/n,b=max*(j+1)/n
  const u=r*(sin(a)+sin(b))/2,v=r*(1-(cos(a)+cos(b))/2),len=2*r*sin((b-a)/2)
  const panel=group(g,u,v,0);panel.rotation.z=(a+b)/2
- const kickZone=y===lake&&a>=PI*.3
+ const kickZone=(y===lake||level===26&&degrees===90)&&a>=PI*.3
  box(panel,kickZone?yellow:j%6<3?0x167e92:0x147088,0,-.18,0,len+.009,.36,w)
  for(const side of [-1,1]){
  box(panel,j%4>1?ink:yellow,0,.045,side*(w/2-.26),len,.11,.55)
@@ -133,51 +133,79 @@ export function waterPark(){
  ramp(-463,198,0,1,74)
  return
  }
- // Curved entries, free flight, then a timed landing. Power Lines uses
- // the third entry as its opening, ahead of the existing mixed climb.
- const mixed=level===8
+ // Split Spire and the final trials alternate water legs and ridge routes.
+ const mixed=[8,13,26].includes(level)
  const climb=mixed?route.splice(0):null
- if(mixed)for(const p of climb)p.order+=8
- const legs=mixed?[[0,143,0,-1,68,22]]:[
- [-142,136,0,-1,57,17],[-142,-7,1,0,63,20],[1,-7,0,-1,68,22]]
+ const bay=[[-142,136,0,-1,57,17],[-142,-7,1,0,63,20],[1,-7,0,-1,68,22]]
+ const legs=mixed?(level===26?[[-112,143,0,-1,57,17],[-112,0,1,0,90,22]]:[[0,143,0,-1,68,22]]):
+ level===20?bay.slice(0,2):bay
+ if(mixed)for(const p of climb)p.order+=8*legs.length
  const start=platform(legs[0][0],5.72,legs[0][1],15,15,'bridge',false)
  let last=start
+ const closing=level===13?climb.at(-1):null
+ if(closing)legs.push([closing.x,closing.z,-1,0,68,22])
  for(const [i,[x,z,dx,dz,angle,top]] of legs.entries()){
+ const relay=level===13&&i===1
+ if(relay){
+ route.push(...climb)
+ last=closing
+ last.relayLaunch=true
+ }
+ const first=route.length
  const heading=Math.atan2(-dx,-dz),len=143
  const aim=(s,t=0)=>[x+dx*s-dz*t,z+dz*s+dx*t]
  last.heading=heading;last.waterStart=true
- runPickup(x+dx*3.6,last.y,z+dz*3.6)
- const [rx,rz]=aim(len-28)
+ if(relay){
+ // Collect violet first. The gold token sits beyond it on the same line.
+ kit.dashPickup(x+dx*.7,last.y,z+dz*.7,last)
+ runPickup(x+dx*4.9,last.y,z+dz*4.9)
+ }else runPickup(x+dx*3.6,last.y,z+dz*3.6)
+ const reverse=level===26&&i===1
+ const [rx,rz]=aim(reverse?132:relay?95:len-28)
  ramp(rx,rz,dx,dz,angle,i===2?12:17)
+ if(relay){
+ mesh(blocks,new T.TorusGeometry(6,.24,6,36),0xc270ff,x-124,26,z).rotation.y=heading
+ for(const u of [116,123,130])collectible(x-u,26,z)
+ }
  for(const k of [-1,1]){
  const [u,v]=aim(4,k*2)
  box(blocks,yellow,u,last.y+.051,v,dx?3:.4,.095,dz?3:.4)
  }
  for(let j=1;j<8;j++){
- const bend=Math.sin((j-1)*PI/6)*[0,9,-11][i]
- const [a,b]=aim(16+j*13,bend)
- const p={x:a,z:b,y:5,w:10,d:10,kind:'waterGate',wave:true,order:i*8+j,heading}
+ const bend=level===21?Math.sin((j-1)*PI/3)*[6,-8,10][i]:Math.sin((j-1)*PI/6)*(level===20?0:[0,9,-11][i])
+ const [a,b]=aim(reverse&&j===7?127:relay&&j>4?68+(j-4)*8:16+j*13,bend)
+ const p={x:a,z:b,y:5,w:10,d:10,kind:'waterGate',wave:true,order:first+j,heading}
  route.push(p)
  buoyGate(p,!!dx,j===4)
+ if((level===21||level===13||level===26)&&j===4){
+ const [u,v]=aim(68,bend)
+ const boom={x:u,z:v,y:6.05,w:dx?.72:16,d:dx?16:.72,kind:'hurdle'}
+ platforms.push(boom);p.boom=boom
+ for(let n=-4;n<=4;n++){
+ const [a,b]=aim(68,bend+n*1.76)
+ box(blocks,n%2?cream:0xff670e,a,5.76,b,dx?.67:1.76,.58,dz?.67:1.76)
+ }
+ }
  if(j!==1)collectible(a,5,b)
  }
  const [a,b]=aim(len)
- const p=mixed?platforms.find(o=>o!==start&&o.x===0&&o.z===0&&o.y===22):platform(a,top,b,17,17,'alpine',false)
- Object.assign(p,{order:i*8+8,kind:'check',waveLanding:true,heading:mixed?0:heading})
- gate(p,aqua,!!dx);route.push(p)
+ const final=relay||i===legs.length-1&&[20,21].includes(level)
+ const p=mixed&&!relay&&(closing||i===legs.length-1)?platforms.find(o=>o!==start&&o.x===0&&o.z===0&&o.y===22):platform(a,top,b,17,17,'alpine',false)
+ Object.assign(p,{order:first+8,kind:final?'finish':'check',waveLanding:true,heading:mixed&&!relay?0:heading})
+ gate(p,final?yellow:aqua,!!dx);route.push(p)
  last=p
  }
- if(climb)route.push(...climb)
- else{
+ if(climb&&!closing)route.push(...climb)
+ else if(level===16){
  // A full charge falls short of the summit. Thread the fuel gates for
  // seven extra seconds apiece, then bank east across the lake.
  last.waterStart=true
  runPickup(last.x,last.y,last.z-3.6)
  for(let j=1;j<8;j++){
- const z=-156-14*j,x=lineX(z),y=tidalHeight(x,z,0)
+ const z=[0,-171,-184,-196,-210,-224,-237,-251][j],x=lineX(z),y=tidalHeight(x,z,0)
  const p={x,y,z,w:13,d:9,wave:true,kind:'slopeGate',order:24+j}
  route.push(p)
- if(j%2===0)runPickup(x,y,z,true)
+ if(j===3||j===5)runPickup(x,y,z,true)
  else collectible(x,y,z)
  gate(p,j===4?yellow:aqua)
  }
@@ -239,7 +267,7 @@ export function waterPark(){
  pos.set(p.x+p.dx*p.r*sin(p.a)-p.dz*p.side,p.y+p.r*(1-cos(p.a)),p.z+p.dz*p.r*sin(p.a)+p.dx*p.side)
  const forward=p.sign*speed*cos(p.a)
  // Accept an anticipatory tap just below the gold band on the teaching ramp.
- if(jump&&p.sign>0&&p.y===lake&&p.a>.6&&p.a<PI*.29){
+ if(jump&&p.sign>0&&p.bank&&p.a>.6&&p.a<PI*.29){
  p.pendingKick=true;jump=false
  }
  if(p.pendingKick&&p.a>=PI*.29)jump=true

@@ -12,7 +12,7 @@ Open dist/index.html in a WebGL 2 browser. For development, use Node.js 22.12 or
 
 ## Flow powers
 
-Each world has a hidden jigsaw. Press J or tap the puzzle counter to see your pieces. A new player starts without stored powers. In timed levels, collect powers directly from the course. You have four slots and full use of each pickup regardless of your puzzle progress. Flow and green lightning are exclusive to the open world.
+Each world has a hidden jigsaw. Press J or tap the puzzle counter to see your pieces. A new player starts without stored powers. In timed levels, collect powers directly from the course. You have full use of each pickup regardless of your puzzle progress. The advanced trials show two or three slots according to the longest sequence in that course. You can still chain Flow and see your combo in timed levels. The meter and green lightning only appear in the open world.
 
 Solve puzzles in any order. The first completed picture unlocks **Flow and two power slots**. The second adds a third slot, and the last adds a fourth. Each world grants its own power.
 
@@ -32,7 +32,7 @@ Tap Shift or the coloured power button beside Jump to use a stored move. Hold to
 
 - **Blue Super Jump** adds 4.42 m on a quick release or up to 35 m at full charge. The view stays centred. Press Q on ascent to open the glider at the apex, or on descent for an immediate opening. Either way, you need more than 10 m of clearance when the glider opens. Collect rings within 4 m horizontally as you rise. Normal hard landing rules still apply.
 - **Purple Super Dash** covers 8–30 m. Holding the charge stops a fall or lets your jump finish rising, then lifts you up to another 2.17 m. Aim by dragging or using Z and X. The dotted line leads to your purple ghost at the predicted endpoint. Rings along the way count up to 4 m above or below you. Fall distance starts over where you fire, so a low dash can save a long fall.
-- **Yellow Super Run** lasts 20 seconds when stored. Its bar drains faster on uphill runs. Stay grounded to hold a steep downhill line or climb a slope. A sheer wall blocks a head-on run. Enter a half-pipe from the water to follow the curve. Ride off a vertical lip for a boosted launch, then keep holding forward or release the controls to catch the ramp on the way down.
+- **Yellow Super Run** has 20 seconds of charge on flat ground outside Tidal Lift. Its bar turns orange as the slope burns through charge faster. Descents save up to 20% of the usual drain. Stay grounded to hold a steep downhill line or climb a slope. A sheer wall blocks a head-on run. Enter a half-pipe from the water to follow the curve. Ride off a vertical lip for a boosted launch, then keep holding forward or release the controls to catch the ramp on the way down.
 - **Super wall kick** works during Super Run. Press Space or tap Jump while climbing a steep face, on the upper part of a ramp or at a high wall. The kick turns you away from the surface and launches you about 14 m upward. Land before kicking again.
 
 Rings, coins and orange slices collect within 2.25 m horizontally. For the first 0.36 seconds after landing, the radius grows to 2.85 m. A separate vertical check keeps collectibles on distant floors out of reach.
@@ -43,7 +43,7 @@ Steer in the air to curve your trajectory. Pressing back brakes gradually. Line 
 
 Once Flow is unlocked, green lightning also adds six points, up to the twelve-point cap. A single green pulse confirms collection. Your running speed stays the same.
 
-Jump again within 180 ms of landing to chain jumps. Above 11 m/s the window extends to 320 ms. A small popup changes colour with each link. Jump near the edge of a platform or a downhill lip for extra height and distance. Grounded movement steps over rises up to 0.8 m. Keep pushing toward a ledge at head height to vault automatically. A reachable ledge takes priority over a wall kick, even if you press Space. Approach a tall wall at an angle and keep moving along it to run for up to 1.3 seconds. Press jump near the wall to launch away once per flight.
+Jump again within 180 ms of landing to chain jumps. Above 11 m/s the window extends to 320 ms. A small popup changes colour with each link. Jump near the edge of a platform or a downhill lip for extra height and distance. Grounded movement steps over rises up to 0.8 m. Keep pushing toward a ledge at head height to vault automatically. A reachable ledge takes priority over a wall kick, even if you press Space. Sprint and jump alongside a tall wall to run for up to 1.3 seconds. Follow the mint markings and keep pressing forward to follow an inside bend. Press jump near the wall to launch away once per flight.
 
 ## The world portal
 
@@ -126,20 +126,36 @@ All 15 Highland Park local runs start at either mint gate. Follow the highlighte
 
 ## Timed routes
 
-Complete courses in sequence. Each finish unlocks a flight set, and each set ends with a longer master course that awards an outfit. Open **Pause → Progress** for puzzle counts, collectibles, unlocked gear and the next course. Select a reward portrait on the finish screen to try it on and equip it. You can also find these prizes under Level rewards in the wardrobe. New open-world outfits and flight gear appear at the top of the screen with the milestone that unlocked them.
+Each new technique starts with an illustrated card. Read it before the clock starts, then use **Pause → Review technique** to revisit it. On each course, follow the arrows between gates. You can cut corners or skip intermediate landings for a faster time.
 
-| Set | Courses in order | Master outfit |
+Finish the first five sets in order. Each skill check awards an outfit and opens one independent Master Trial. Finish those five trials to unlock Grandmaster. Every course also unlocks a flight set. The gear shares a shape and pattern within each group, with a different colour for each run. Choose your reward on the finish screen or visit Level rewards in the wardrobe. **Pause → Progress** tracks both modes.
+
+| Set | Courses in order | Outfit |
 | --- | --- | --- |
 | Footwork | Meadow Run → Amber Crossing → Wall Garden → Frostline Pass | Street Rebel |
-| Power Lines | Glacier Rise → Relay Ridge → Tidal Lift → Split Spire | Iron Knight |
-| Flight School | First Flight → Cloud Circuit → Skyway Bend → Cloudfall Canyon | Stardust |
-| Summit Trials | Violet Drift → Second Wind → Razor Ridge → Storm Crest | Neon Fox |
+| Flight School | First Flight → Skyway Bend → Cloud Circuit → Cloudfall Canyon | Stardust |
+| Super Jump | Glacier Rise → Second Wind → Bell Tower → Updraft Keep | Iron Knight |
+| Super Dash | Relay Ridge → Violet Drift → Prism Cut → Razor Ridge | Neon Fox |
+| Super Run | Skipping Stones → Breakwater Bend → Tidal Lift → Split Spire | Deep Current |
+| Master Trials | Switchback, Jetstream, Crown Ascent, Night Express, Storm Crest → Grandmaster | Solar Seraph |
 
 Visit gates in order. Ground gates count on the platform or close by at deck height from any direction, even during a charge. Airborne hoops require an open wingsuit or parachute. Turquoise gates save progress. Rings are optional. Best times are stored locally.
 
-Glacier Rise teaches Super Jump and Relay Ridge uses Super Dash. Land on the striped pad to pick up the suggested power. In **Tidal Lift**, walk into the floating yellow Super Run pickup on each deck. Face the flags and tap Shift or the yellow ≋ button to start each crossing. The pickup returns when you respawn. Steer through the slalom, aim up the curved ramp and land on the raised platform. After the third crossing, follow the blue trail up the mountain. Three yellow pickups each restore up to seven seconds on an active run. At the fourth checkpoint, collect a fresh charge to cross the lake. Follow the flags around the islands, pass beneath the bridge and jump on the yellow part of the final curved wall to kick back onto the finish. Aim halfway up the band for the three airborne rings. Split Spire starts on the water before combining jumps and dashes.
+Glacier Rise teaches Super Jump and Relay Ridge uses Super Dash. Land on the striped pad to pick up the suggested power. In **Tidal Lift**, walk into the floating yellow Super Run pickup on each deck. Face the flags and tap Shift or the yellow ≋ button to start each crossing. The pickup returns when you respawn. Steer through the slalom, aim up the curved ramp and land on the raised platform. After the third crossing, follow the blue trail up the mountain. Tidal Lift gives you 10.5 seconds of charge per deck on flat ground. Take both yellow refills during the climb. Each restores up to seven seconds, and missing either sends you back to the last checkpoint when you run out. At the fourth checkpoint, collect a fresh charge to cross the lake. Follow the flags around the islands, pass beneath the bridge and jump on the yellow part of the final curved wall to kick back onto the finish. Aim halfway up the band for the three airborne rings. Split Spire starts on the water before combining jumps and dashes.
 
 Skyway Bend and Cloudfall Canyon include multiple flights. Jump toward the target and press E for the suit, then Q for the glider. The guide shows range and drop to the landing zone. Glide with W released for the suggested chute timing.
+
+## Master Trial chains
+
+The leftmost icon is the next power. The most recent pickup goes first. Keep the power from each coloured approach pad until you reach the last stripe. Aim through the matching hoops and use a full charge for each Jump or Dash. You can hold the next charge as you rise. A checkpoint retry resets the pickups for another attempt.
+
+| Course | Slots | Challenges near the finish |
+| --- | --- | --- |
+| Switchback and Jetstream | — | Footwork and flight only |
+| Crown Ascent | 2 | Chain two Super Jumps for the 61 m climb |
+| Night Express | 2 | Double Dash, then Jump into Dash |
+| Storm Crest | 2 | Jump into Dash, then launch from the water ramp and Dash to the pier |
+| Grandmaster | 3 | Double Dash, Jump into Dash, then Jump into two Dashes |
 
 ## Air trials
 
@@ -150,7 +166,7 @@ Skyway Bend and Cloudfall Canyon include multiple flights. Jump toward the targe
 
 ## Continuing locally
 
-Open this folder in a local Codex conversation. The game, movement, race layouts and HUD logic live in main.js. Saffron Rift terrain, routes and coins live in rift.js. Solara Isles terrain, sea lanes, slices and volcano effects live in isles.js. Run `npm run test:isles` to check travel, rewards, the puzzle, water running, lava, flights and individual jumps in Solara Isles. Portal visuals, travel and the activation cutscene live in portal.js. Wardrobe saves, character models and flight patterns live in wardrobe.js, outfits.js and flight-gear.js. The Flow meter and pickups live in abilities.js. The jigsaws, shoreline pickups, water trail and eruption splash live in tide.js. Puzzle landmarks, clues and lightning positions are in discoveries.js. Run node discovery.mjs for all six puzzle orders and node reward-check.mjs for the unlock screens. Look in wave-park.js for the ocean races, Tidal Lift and ramp physics. Course order, rewards and the progress screen live in campaign.js and progression.css. Use node water-routes.mjs, node super-run.mjs and node progression.mjs for the pickup, water course and progression checks. The dash ghost, charge glow and release burst are in charge.js. The roads, valley terrain and lake crossing data are in valley.js. Sprint courses and their elevation profiles are in speedways.js. The boundary check and dot wipe are in boundaries.js. Run node drive.mjs with the dev server running for the bidirectional road test. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.
+Open this folder in a local Codex conversation. The game, movement, race layouts and HUD logic live in main.js. Saffron Rift terrain, routes and coins live in rift.js. Solara Isles terrain, sea lanes, slices and volcano effects live in isles.js. Run `npm run test:isles` to check travel, rewards, the puzzle, water running, lava, flights and individual jumps in Solara Isles. Portal visuals, travel and the activation cutscene live in portal.js. Wardrobe saves, character models and flight patterns live in wardrobe.js, outfits.js and flight-gear.js. The Flow meter and pickups live in abilities.js. The jigsaws, shoreline pickups, water trail and eruption splash live in tide.js. Puzzle landmarks, clues and lightning positions are in discoveries.js. Run node discovery.mjs for all six puzzle orders and node reward-check.mjs for the unlock screens. Look in wave-park.js for the ocean races, Tidal Lift and ramp physics. Course order, rewards and the progress screen live in campaign.js and progression.css. The technique cards live in lessons.js. See foothills.js for the opening valleys, curves.js for wall bends and trials.js for the advanced routes. Run `npm run test:campaign` to test course traversal, the cards, progression and unlocks. Run `npm run test:chains` to check both early and late follow-up inputs. Use node water-routes.mjs, node super-run.mjs and node progression.mjs for the pickup, water course and progression checks. The dash ghost, charge glow and release burst are in charge.js. The roads, valley terrain and lake crossing data are in valley.js. Sprint courses and their elevation profiles are in speedways.js. The boundary check and dot wipe are in boundaries.js. Run node drive.mjs with the dev server running for the bidirectional road test. The page and controls use index.html and style.css. The development server must be running on port 3000 for physics.mjs. Run node smoke.mjs http://localhost:3000/dist/index.html after building to check each scene in the standalone bundle.
 
 ## Outfits
 

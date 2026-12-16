@@ -1,4 +1,4 @@
-import {medals,completed,mastered,best,sets} from './campaign.js'
+import {medals,completed,mastered,best,sets,retained} from './campaign.js'
 import * as T from 'three'
 import {makeRunner,outfits} from './outfits.js'
 import {flightGear,fabric} from './flight-gear.js'
@@ -107,9 +107,10 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  const currencyOf=area=>area.slice?2:area.coin?1:0
  const allPatterns=[null,...groups.flat(),...medals]
  let patterns,gearRows,offset=0,which=0
- const available=i=>i>=19?mastered(i-19):accessible(worldOf(i),counts())&&saved[worldOf(i)].size>=outfits[i].cost
+ const setOf=i=>sets.findIndex(s=>s.design===i-19)
+ const available=i=>i>=19?mastered(setOf(i))||retained(outfits[i].name):accessible(worldOf(i),counts())&&saved[worldOf(i)].size>=outfits[i].cost
  let activeGear=null,selectedGear=null,latestGear=null,gearMode=false,view='wingsuit'
- const unlocked=area=>!area||(area.id?!!best(area.id):area.total>0&&area.found===area.total)
+ const unlocked=area=>!area||(area.id?!!best(area.id)||retained(area.name):area.total>0&&area.found===area.total)
  function apply(){equip(equipped,activeGear)}
  try{
  const data=JSON.parse(localStorage.getItem(key))
@@ -134,7 +135,7 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  const rows=outfits.map(({name,cost,accent},i)=>{
  const row=document.createElement('button')
  row.style.setProperty('--tint',accent)
- row.innerHTML='<canvas width="144" height="144"></canvas><span>'+name+'<em>'+(i>=19?sets[i-19].title+' master':cost?cost+' '+worlds[worldOf(i)].token+'s':'Starter')+'</em></span><span class="lock"></span>'
+ row.innerHTML='<canvas width="144" height="144"></canvas><span>'+name+'<em>'+(i>=19?sets[setOf(i)].title+' master':cost?cost+' '+worlds[worldOf(i)].token+'s':'Starter')+'</em></span><span class="lock"></span>'
  row.onclick=()=>select(i)
 
  return row
@@ -245,7 +246,7 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  const left=cost-(saved[which]?.size||0)
  action.disabled=!available(i)||i===equipped
  action.classList.toggle('worn',i===equipped)
- action.innerHTML=i>=19&&!available(i)?lock+'Clear '+sets[i-19].title:left>0?lock+left+(which?' more '+worlds[which].token:' more world ring')+(left===1?'':'s'):i===equipped?check+'Equipped':'Equip outfit'
+ action.innerHTML=i>=19&&!available(i)?lock+'Clear '+sets[setOf(i)].title:left>0?lock+left+(which?' more '+worlds[which].token:' more world ring')+(left===1?'':'s'):i===equipped?check+'Equipped':'Equip outfit'
  preview(i)
  if(which===2&&dialog.open)rows[i].scrollIntoView({block:"nearest"})
  }
@@ -291,7 +292,7 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver){
  }
  panel.append(btn)
  }
- if(medal.outfit&&mastered(medal.set))add(starts[3]+medal.set,null)
+ if((fresh||medal.outfit)&&mastered(medal.set))add(starts[3]+medal.design,null)
  add(equipped,medal)
  }
  function hideNotice(){

@@ -376,7 +376,7 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  const p=pad(x,z,y,size,hub?'masonry':i%8<3?'rock':i%8===6?'timber':'span')
  p.summit=true
  if(jump||dash)power(p,jump?'jump':'dash')
- if(dash)p.dashTo=ascent[i+1]
+ 
  if(hub){
  const n=stations.length
  p.name=['Pilgrim’s Gate','West altar','Dawn terrace','Cloud gallery','Solar crown'][n]
@@ -390,6 +390,7 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  if([7,22,39,52].includes(i))sail(x+2.32,y,z+2.32,6,i,ember)
  return p
  })
+ for(const i of dashes)ledges[i].dashTo=ledges[i+1]
  function angleAt(i){return Math.atan2(ascent[i].z,ascent[i].x)}
  for(let i=0;i<55;i++)arrow(ledges[i],ledges[i+1],ascent[i].jump?0x31b7ff:ascent[i].dash?0xab48ff:teal)
  const crown=ascent[55].y+1.2
@@ -478,14 +479,13 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  }
  const cliffs=line(null,crags,'rock',false)
  for(const i of [4,12])power(cliffs[i],'jump')
- for(const i of [0,8])power(cliffs[i],'dash')
- cliffs[0].dashTo=cliffs[1];cliffs[8].dashTo=cliffs[9]
+ // Keep the short outer steps clear. Dash across the split between the summits.
  const twin=[]
  for(const k of [-1,1]){
  const h=k===1?67:68
- const summit=pad(244+k*11,74,h,15,'rock',18,false)
+ const summit=pad(244+k*14.7,74,h,8.6,'rock',18,false)
  power(summit,'dash');twin.push(summit)
- arch(244+k*16.8,h,74,10,PI/2,indigo)
+ arch(244+k*17.8,h,74,10,PI/2,indigo)
  }
  twin[0].dashTo=twin[1];twin[1].dashTo=twin[0]
  // Twin highland stair gardens with glazed stone water channels.
@@ -674,7 +674,10 @@ export function buildRift({blocks:g,box,mesh,rock,group,height,platforms,coin,pr
  const crystals=[]
  for(let i=0;i<14;i++){
  const a=i*PI/7
- crystals.push([76+32*cos(a),246+16*sin(a*2),37.1+4.5*(1-cos(a)),7.5,'salt'])
+ const gap=[3,4,10,11].includes(i)
+ const x=gap?11*Math.sign(cos(a)):32*cos(a)
+ const z=gap?9.8*Math.sign(sin(a*2)):16*sin(a*2)
+ crystals.push([76+x,246+z,37.1+4.5*(1-cos(a)),gap?6.4:7.5,'salt'])
  }
  const thread=line('Glass Thread',crystals,'salt')
  // The crossing of the figure eight is broken. Dash across either way.

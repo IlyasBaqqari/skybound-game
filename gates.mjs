@@ -35,8 +35,14 @@ function run(){
  pos.set(p.x+p.w/2+1,p.y+.6,p.z)
  ground=null;apex=pos.y;vy=1
  }
+ if(p.wave){
+ checkProgress()
+ assert(nextGate===order,'water gate needs Super Run')
+ startSurf(20)
+ }
  vx=vz=0
  tick()
+ if(p.wave)endSurf()
  assert(nextGate===order+4,'proximity '+l+' '+order)
  flight=''
  if(p.kind==='check')assert(checkpoint===p,'checkpoint '+l+' '+order)

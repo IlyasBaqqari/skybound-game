@@ -216,72 +216,8 @@ function run(){
  release();while(dash)tick()
  assert(pos.equals(blocked),'solid wall arrival')
  platforms.pop()
- for(const l of [14,15,6,7,8,9,10,12,13]){
- build(l);setTouchSprint(true)
- assert(!bolts.length,'no level bolts')
- if(l===8){
- assert(!abilities.armed,'empty launch deck inventory')
- stickZ=-1;tick(48);stickZ=0;tick(48)
- assert(abilities.armed==='surf','picked up Super Run')
- tap('ShiftLeft')
- for(let n=0;n<1600&&ground!==route[7];n++)tick()
- assert(ground===route[7],'power relay launch')
- }
- for(const t of route.slice(l===8?8:0)){
- let jumped=false
- const prev=ground
- if(prev.railSide){
- // Line up parallel to the glowing rail before the edge jump.
- for(let n=0;n<170;n++){
- const dx=prev.x-pos.x,dz=prev.z+prev.railSide*2.35-pos.z
- yaw=Math.atan2(-dx,-dz);stickZ=-Math.min(.7,Math.hypot(dx,dz)/3)
- tick()
- }
- stickZ=0;tick(40)
- }
- if(t.required){
- const dir=prev.heading
- const reach=t.required==='dash'?4.3:0
- const x=prev.x-reach*Math.sin(dir),z=prev.z-reach*Math.cos(dir)
- for(let n=0;n<220;n++){
- const dx=x-pos.x,dz=z-pos.z
- yaw=Math.atan2(-dx,-dz);stickZ=-Math.min(.8,Math.hypot(dx,dz)/3)
- tick()
- }
- stickZ=0;yaw=dir;tick(45)
- assert(ground===prev&&abilities.armed===t.required,'takeoff '+l+' '+t.order)
- const code='ShiftLeft'
- const range=Math.hypot(t.x-prev.x,t.z-prev.z)-reach
- hold()
- if(t.required==='dash')tick(Math.round(12+78*(range-8)/22))
- else tick(Math.min(150,Math.max(20,Math.ceil(12+(t.y-prev.y-4)*138/30.58))))
- key(code,true);jumped=true
- while(dash)tick()
- }
- for(let n=0;n<3600;n++){
- const dx=t.x-pos.x,dz=t.z-pos.z,d=Math.hypot(dx,dz)
- yaw=Math.atan2(-dx,-dz)
- stickZ=-Math.min(1,d/4)
- if(t.aerial){
- const drop=pos.y-t.y
- if(!jumped&&Math.hypot(pos.x-prev.x,pos.z-prev.z)>4&&d<145){tap('Space');jumped=true}
- if(jumped&&!flight&&pos.y-below()>10)toggleSuit()
- if(flight)stickZ=0
- if(flight==='glide'&&d<drop*2.15+14)toggleGlider()
- if(flight==='land')stickZ=T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
- }else if(prev.railSide){
- yaw=Math.atan2(-dx,-(dz+(d>6?prev.railSide*2.34:0)))
- if(!jumped&&d<21){tap('Space');jumped=true}
- }else if(!jumped&&d<(Math.hypot(vx,vz)>12?12.5:10.7)){tap('Space');jumped=true}
- tick()
- if(ground===t||crash)break
- }
- assert(ground===t,'miss '+l+' '+t.order+' '+JSON.stringify(t))
- }
- assert(won&&passed===checkpoints(),'win '+l+' '+nextGate)
- results.push([l,passed,elapsed])
- }
- return results
+ // Full level traversal lives in course-test.mjs (including walls and water).
+  return results
 }
 try{
  await page.addInitScript(()=>{window.requestAnimationFrame=()=>0})

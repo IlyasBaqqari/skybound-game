@@ -117,7 +117,9 @@ function run(){
  const base=platforms.find(p=>p.x===0&&p.z===-6)
  setup(0,base.y,-7,base);vz=-9;keys.add('KeyW');buffer=.15;tick()
  assert(vy>12&&vz< -10,'edge')
- setup(22.65,2,-10,null);keys.add('KeyW');vz=-10;tick(65)
+ setup(22.65,2,-10,null);keys.add('KeyW');vz=-10;tick(25)
+ assert(!runTime,'wall run needs sprint')
+ setup(22.65,2,-10,null);setTouchSprint(true);keys.add('KeyW');vz=-10;tick(65)
  assert(runTime>.45&&vy> -1,'wall run')
  buffer=.15;tick(8);assert(kicked&&vx< -7&&vy>9,'wall leap')
  setup(22.65,2,-10,null);keys.add('KeyD');tick(5);buffer=.1;tick(8)
@@ -256,7 +258,7 @@ function run(){
  const i=k===1?0:2,p=court.points[i]
  setup(153+k*7.45,p.y,14+11*k,p)
  if(i===0)land(p)
- vz=-k*14;buffer=.14
+ setTouchSprint(true);vz=-k*14;buffer=.14
  let longest=0
  for(let j=0;j<360;j++){
  const dz=court.points[i+1].z-pos.z
@@ -321,22 +323,10 @@ function run(){
  tick(25);assert(wipe&&pos.x===0&&ground===start,'bounds reset')
  tick(70);assert(!wipe,'bounds reveal');setTouchSprint(true)
 
- for(const target of route){
- let jumped=false
- for(let n=0;n<420;n++){
- const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
- // Align with the next roof on the ground before committing to a jump.
- const scale=Math.min(1,RUN/(WALK+(RUN-WALK)*pace))/Math.max(1,d)
- stickX=dx*scale;stickZ=dz*scale
- if(!jumped&&d<(Math.hypot(vx,vz)>12?12.3:9.8)&&(dx*vx+dz*vz)>.9*d*Math.hypot(vx,vz)){buffer=.14;jumped=true}
- tick()
- if(ground===target)break
- }
- assert(ground===target,'miss '+l+' '+target.order)
- }
- assert(won&&passed===checkpoints(),'no win')
- results.push([l,score,passed,elapsed])
- won=false;resume();pos.set(0,23,2);ground=null;vx=vy=vz=0;apex=23
+ // course-test.mjs traverses all the turns and sprint walls. Isolate
+ // checkpoint recovery here, including a fall onto the opening terrace.
+ checkpoint=route[7];passed=1;nextGate=12
+ pos.set(0,23,2);ground=null;vx=vy=vz=0;apex=23
  for(let i=0;i<500&&!ground;i++)tick()
  assert(ground===checkpoint&&wipe,'checkpoint wipe')
  tick(90);pos.set(280,0,-280);tick(66)
@@ -378,6 +368,8 @@ function run(){
  assert(ground===target&&nextGate===order+4,'near landing '+order)
  }
  assert(checkpoint===route[7],'saved extended checkpoint')
+ contact=.04;buffer=.12;stickZ=-1;vz=-9;yaw=0;tick();hud()
+ assert(!flow.hidden&&chain===1&&$('points').hidden&&!abilities.points,'level combo with no bank')
  return results
 }
 try{
