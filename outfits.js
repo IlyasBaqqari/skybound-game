@@ -27,12 +27,12 @@ export const outfits=[
  {name:'Stardust',cost:0,accent:'#90f5ff',shell:0xe8eaff,trim:0x8476fd,base:0x221946,plate:0x36dfe5,light:0xff99bb},
  {name:'Neon Fox',cost:0,accent:'#ff7a32',shell:0xf43b1d,trim:0xff871b,base:0x211840,plate:0xfff0cb,light:0x2bfde9},
  {name:'Deep Current',cost:0,accent:'#49fdda',shell:0x156999,trim:0xff9d35,base:0x112440,plate:0x6fffe2,light:0x69faff},
- {name:'Solar Seraph',cost:0,accent:'#ffd15f',shell:0x302352,trim:0xffc442,base:0x161031,plate:0xfff4d2,light:0x71fff5}
+ {name:'Void Ronin',cost:0,accent:'#50fff4',shell:0x262451,trim:0xff1565,base:0x10132c,plate:0xd2dfff,light:0x10ebfa}
 ]
 export function showDesign(root,index){
  const forms={classic:index<3||index>=5&&index<8||index>=10&&index<13,wing:index===3||index===4,royal:index===4,
  scout:index>=5&&index<=7,guardian:index===8||index===9,eclipse:index===9,
- skipper:index>=10&&index<13,diver:index>=13&&index<16,punk:index===19,knight:index===20,star:index===21,fox:index===22,ray:index===23,seraph:index===24,bird:index>=16&&index<=18,sun:index===18,macaw:index===17}
+ skipper:index>=10&&index<13,diver:index>=13&&index<16,punk:index===19,knight:index===20,star:index===21,fox:index===22,ray:index===23,ronin:index===24,bird:index>=16&&index<=18,sun:index===18,macaw:index===17}
  root.traverse(part=>{
  const form=part.userData.form
  if(form)part.visible=forms[form]
@@ -217,37 +217,58 @@ export function makeRunner(){
  box(sun,'light',0,1.874,-.37,.149,.149,.082,.025).rotation.z=.785
  const punk=group(body,'punk'),knight=group(body,'knight'),star=group(body,'star'),fox=group(body,'fox')
  // A finned racing suit and the Grandmaster's sunburst armour.
- const ray=group(body,'ray'),seraph=group(body,'seraph')
+ const ray=group(body,'ray'),ronin=group(body,'ronin')
  box(ray,'shell',0,1.64,0,.81,.71,.79,.21)
  box(ray,'glass',0,1.66,-.268,.83,.42,.38,.15)
  box(ray,'light',0,1.64,-.455,.56,.061,.032,.016)
  box(ray,'trim',0,1.985,.095,.097,.285,.42,.038).rotation.x=.48
  for(let i=0;i<4;i++)box(ray,'plate',0,.83+.121*i,.263,.4+.064*i,.045,.086,.02)
- box(seraph,'base',0,1.61,0,.77,.71,.71,.2)
- box(seraph,'trim',0,1.82,0,.817,.204,.737,.08)
- box(seraph,'plate',0,1.635,-.364,.109,.431,.125,.037)
- loop(seraph,'trim',0,1.72,.42,.575,.038)
- loop(seraph,'light',0,1.72,.423,.506,.017)
- loop(seraph,'trim',0,1.07,.312,.21,.038)
- box(seraph,'light',0,1.08,.321,.223,.223,.07,.032).rotation.z=Math.PI/4
  for(const k of [-1,1]){
  box(ray,'trim',k*.402,1.624,0,.1,.232,.35,.046)
- for(let j=0;j<3;j++){
- box(ray,'plate',k*(.327+j*.085),1.205-j*.107,.265+j*.074,.199,.096,.5,.029).rotation.z=k*.4
- box(seraph,'plate',k*.231,1.448-j*.07,-.241,.28,.128,.227,.04).rotation.z=k*.55
- box(seraph,j===1?'trim':'plate',k*(.431+j*.093),1.191-j*.15,.316,.154,.612-j*.07,.139,.036).rotation.z=-k*(.53+j*.135)
+ for(let j=0;j<3;j++)box(ray,'plate',k*(.327+j*.085),1.205-j*.107,.265+j*.074,.199,.096,.5,.029).rotation.z=k*.4
  }
- box(seraph,'light',k*.188,1.641,-.358,.214,.059,.075,.018).rotation.z=k*.24
- box(seraph,'trim',k*.189,.63,.286,.204,.572,.106,.032).rotation.z=k*.19
+ // Void Ronin. A flared helmet, broken ivory crest, illuminated mask
+ // and a crimson scarf with two offset tails, visible from behind.
+ box(ronin,'base',0,1.62,0,.74,.66,.66,.19)
+ box(ronin,'shell',0,1.84,.025,.86,.39,.79,.16)
+ box(ronin,'base',0,1.749,-.064,1.02,.091,.84,.038)
+ box(ronin,'trim',0,1.786,-.087,.94,.038,.82,.015)
+ box(ronin,'glass',0,1.61,-.307,.68,.24,.185,.08)
+ box(ronin,'plate',0,1.48,-.353,.4,.213,.147,.067)
+ box(ronin,'trim',0,1.301,0,.787,.183,.706,.078).rotation.z=.09
+ box(ronin,'base',0,1.01,.241,.555,.56,.145,.066)
+ for(const z of [-.47,.44]){
+ box(ronin,'plate',0,1.822,z,.166,.166,.06,.015).rotation.z=.785
+ box(ronin,'light',0,1.822,z*1.06,.092,.092,.044,.012).rotation.z=.785
  }
- for(let j=-4;j<5;j++){
- const u=group(seraph);u.position.set(0,1.72,.42);u.rotation.z=j*.48
- box(u,j%2?'plate':'trim',0,.658,0,.062,j%2?.123:.24,.055,.022)
+ for(const k of [-1,1]){
+ const path=new T.Shape()
+ path.moveTo(.03,1.823);path.lineTo(.294,1.957);path.lineTo(.638,2.276)
+ path.lineTo(.535,1.986);path.lineTo(.332,1.841);path.lineTo(.08,1.775)
+ const horn=new T.Mesh(new T.ExtrudeGeometry(path,{depth:.08,bevelSize:.009,bevelThickness:.009,bevelSegments:1}),paint.plate)
+ horn.scale.x=k;horn.position.z=-.46;ronin.add(horn)
+ box(ronin,'light',k*.163,1.634,-.407,.233,.054,.035,.015).rotation.z=k*.19
+ box(ronin,'base',k*.057,1.467,-.432,.032,.105,.026).rotation.z=k*.18
+ box(ronin,'plate',k*.232,1.51,-.374,.114,.206,.092,.025).rotation.z=-k*.42
+ for(let i=0;i<3;i++){
+ box(ronin,i===2?'base':'shell',k*(.36+.027*i),1.685-.118*i,.098,.143,.17,.58,.036).rotation.z=k*.23
+ box(ronin,i===1?'light':'base',k*.16,1.183-.126*i,-.218,.35,.065,.056,.016).rotation.z=k*.24
+ box(ronin,'shell',k*.187,.73-.078*i,.035,.339,.106,.54,.023).rotation.z=k*.14
+ }
+ box(ronin,'light',k*.182,1.081,.33,.34,.053,.03).rotation.z=k*.76
+ }
+ for(const [i,x] of [.29,.52].entries()){
+ const tail=group(ronin)
+ tail.position.set(x,1.086+i*.16,.488);tail.rotation.set(-.46,.39,.46+i*.37)
+ box(tail,'trim',0,0,0,.165,.87,.066,.025)
+ box(tail,'plate',0,-.341,.005,.168,.045,.07)
  }
  for(const {arm,leg,k} of limbs){
- const pauldron=group(arm,'seraph')
- for(let j=0;j<3;j++)box(pauldron,j===1?'trim':'plate',k*.036,.139-j*.103,0,.36,.145,.41,.041).rotation.z=-k*.18
- box(group(leg,'seraph'),'trim',0,-.392,-.074,.278,.37,.312,.04)
+ const gauntlet=group(arm,'ronin'),shin=group(leg,'ronin')
+ for(let j=0;j<3;j++)box(gauntlet,j===1?'plate':'base',k*.06,.021-j*.092,0,.373,.124,.469,.025).rotation.z=-k*.29
+ box(gauntlet,'light',0,-.407,0,.287,.043,.371,.014)
+ box(shin,'base',0,-.408,0,.277,.323,.337,.045)
+ box(shin,'trim',0,-.308,0,.28,.061,.343,.017)
  box(group(arm,'ray'),'light',0,-.366,.013,.3,.09,.333,.032)
  }
  // Studded jacket, spiked crest and an electric zigzag across the back.

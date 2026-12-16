@@ -72,7 +72,10 @@ function harness(){
  approach(prev.x+rail.nx*2.36,prev.z+rail.nz*2.36)
  yaw=prev.heading
  }
- if(t.sequence){
+ if(t.liftOff){
+ assert(abilities.armed==='jump','launch jump')
+ yaw=prev.heading;key('ShiftLeft');tick(152);key('ShiftLeft',true);jumped=true
+ }else if(t.sequence){
  const aim=prev.heading
  approach(prev.x-4*Math.sin(aim),prev.z-4*Math.cos(aim))
  yaw=aim
@@ -102,15 +105,16 @@ function harness(){
  }
  let ran=0
  for(let n=0;n<4400;n++){
- const dx=t.x-pos.x,dz=t.z-pos.z,d=Math.hypot(dx,dz)
+ const guide=t.airLine?.[t.airIndex]||t
+ const dx=guide.x-pos.x,dz=guide.z-pos.z,d=Math.hypot(dx,dz)
  if(!rail)yaw=Math.atan2(-dx,-dz)
  stickZ=-Math.min(1,d/4)
  if(t.aerial){
  const drop=pos.y-t.y
  if(!jumped&&Math.hypot(pos.x-prev.x,pos.z-prev.z)>4){tap('Space');jumped=true}
- if(jumped&&!flight&&pos.y-below()>10)toggleSuit()
+ if(jumped&&!flight&&(!t.liftOff||vy<=1)&&pos.y-below()>10)toggleSuit()
  if(flight)stickZ=0
- if(flight==='glide'&&d<drop*2.15+14)toggleGlider()
+ if(flight==='glide'&&guide===t&&d<drop*2.15+14)toggleGlider()
  if(flight==='land')stickZ=T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
  }else if(rail){
  if(!jumped&&Math.hypot(pos.x-prev.x,pos.z-prev.z)>3.42){tap('Space');jumped=true}
@@ -121,6 +125,7 @@ function harness(){
  if(ground===t||crash||wipe||won)break
  }
  assert(won||ground===t,'miss '+t.order+' aim '+[t.x,t.y,t.z].map(Math.round))
+ if(t.airLine)assert(t.airLine.every(h=>!h.bonus.visible),'air rings '+t.order)
  if(rail)assert(ran>.18,'no wall run '+t.order)
  }
  assert(won&&passed===checkpoints(),'finish')

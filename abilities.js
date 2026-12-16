@@ -7,6 +7,30 @@ export const types={
 }
 const $=id=>document.getElementById(id)
 const meter=$('bank')
+// Front faces of the pickups. Two chevrons or three angular wake stripes.
+const glyphs={
+ jump:'M4.5 10.6 12 4.5l7.5 6.1M4.5 19.5l7.5-6.1 7.5 6.1',
+ dash:'M4.5 4.5l6.1 7.5-6.1 7.5M13.4 4.5l6.1 7.5-6.1 7.5',
+ surf:'M3 5l6 3.4 6-3.4 6 3.4M3 10.3l6 3.4 6-3.4 6 3.4M3 15.6l6 3.4 6-3.4 6 3.4'
+}
+export function powerIcon(kind){
+ return '<svg class="actionMark" viewBox="0 0 24 24" aria-hidden="true"><path d="'+glyphs[kind]+'"/></svg>'
+}
+for(const [kind,info] of Object.entries(types)){
+ const button=$(kind+'Choice')
+ button.insertAdjacentHTML('afterbegin',powerIcon(kind))
+ button.setAttribute('aria-label',info.name)
+ button.style.setProperty('--choice',info.color)
+}
+function drawSlot(slot,power,next){
+ const key=power||'empty'
+ if(slot.dataset.power===key)return
+ slot.dataset.power=key
+ slot.style.setProperty('--tint',types[power]?.color||'#849cb6')
+ slot.setAttribute('role','img')
+ slot.setAttribute('aria-label',power?(next?'Next power, ':'')+types[power].name:'Empty slot')
+ slot.innerHTML=power?powerIcon(power):''
+}
 const cells=Array.from({length:12},()=>$('cells').appendChild(document.createElement('i')))
 export class Abilities{
  constructor(world){
@@ -143,7 +167,9 @@ export class Abilities{
  $('jumpChoice').hidden=!this.has('jump')
  $('surfChoice').hidden=!this.has('surf')
  $('dashChoice').hidden=!this.has('dash')
- $('ready').hidden=!kind&&!this.trialSlots
+ const slots=this.inLevel?this.trialSlots:this.capacity
+ $('ready').hidden=!kind&&!slots
+ $('ready').classList.toggle('charging',this.charge!==null)
  const active=this.charge!==null?kind:this.flash?this.last:running?'surf':null
  $('aura').hidden=!active
  $('ready').classList.toggle('stored',!!kind&&!running&&this.charge===null)
@@ -157,9 +183,10 @@ export class Abilities{
  c.classList.toggle('on',i<this.points)
  c.classList.toggle('pending',i>=this.points&&i<this.points+pending)
  })
- if(kind||this.trialSlots){
+ if(kind||slots){
  const info=types[kind]||{color:'#b5c8db'}
  meter.style.setProperty('--ability',info.color)
+ $('ready').style.setProperty('--next',types[this.stack.at(-1)]?.color||info.color)
  const burn=T.MathUtils.clamp(grade,0,1)
  $('charge').style.background=running?'hsl('+(49-33*burn)+' 100% '+(56-12*burn)+'%)':''
  $('charge').style.boxShadow=running?'0 0 '+(3+7*burn)+'px currentColor':''
@@ -168,20 +195,11 @@ export class Abilities{
  // Show the next move at the leading edge, with older charges behind it.
  const icons=$('stack').children
  for(let i=0;i<icons.length;i++){
- const stored=this.stack.at(-1-i),slot=icons[i]
- slot.hidden=!stored&&i>=this.trialSlots
- if(!stored){
- slot.textContent='·';slot.title='Empty';slot.style.color='#849cb6'
- continue
+ const stored=this.stack.at(-1-i)
+ icons[i].hidden=!stored&&i>=slots
+ drawSlot(icons[i],stored,i===0)
  }
- slot.textContent=stored==='jump'?'↑':stored==='surf'?'≋':'»'
- slot.style.color=types[stored].color
- slot.title=types[stored].name
- }
- const touch=matchMedia('(pointer:coarse),(max-width:650px)').matches
- const input=touch?'Power':'Shift'
  const pending=this.charge===null
- $('readyText').textContent=!kind?'':running?'Super Run':this.auto?'Auto Dash':pending?(innerWidth<=540?info.name:info.name+' · '+input):this.distance.toFixed(1)+' m · Release'
  $('charge').style.transform='scaleX('+(running?remaining/span:pending?0:this.charge/this.duration)+')'
  }
  }

@@ -16,12 +16,14 @@ try{
  return r.abort()
  })
  await page.goto(url)
+ await page.locator('#pause').tap()
+ await page.locator('#levels').tap()
+ assert.equal(await page.locator('#choices').isVisible(),true)
  const check=await page.evaluate(()=>{
- document.querySelector('#levels').click()
  const canPlay=id=>!document.querySelector('[data-level="'+id+'"]').disabled
  return [document.querySelectorAll('#choices button').length,...[17,22,23,24,25,13,26].map(canPlay)]
  })
- assert.deepEqual(check,[26,true,true,true,false,false,false,false])
+ assert.deepEqual(check,[28,true,true,true,false,false,false,false])
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('skybound-campaign-keepsakes-v1')).length),20)
  await page.evaluate(()=>{
  document.querySelector('[data-level="1"]').click()

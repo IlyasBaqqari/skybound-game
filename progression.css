@@ -51,13 +51,7 @@
 }
 @media(min-width:541px) and (max-width:970px){
  body:not(.free) #practice.launch{top:calc(var(--pad) + 54px);font-size:12px;padding:7px 9px}
- body:not(.free) nav{top:calc(var(--pad) + 54px);transform:scale(.85);transform-origin:top left}
- body:not(.free) nav button{padding:0 9px}
- body:not(.free) #outfits span{display:none}
- body:not(.free) #route{top:calc(var(--pad) + 96px);bottom:auto;transform:scale(.59);transform-origin:top left;left:var(--pad)}
-}
-@media(min-width:541px) and (max-width:740px) and (max-height:610px){
- body:not(.free) #map:not(.large){right:111px;top:calc(var(--pad) + 54px)}
+ body:not(.free) #route{top:calc(var(--pad) + 64px);bottom:auto;transform:scale(.59);transform-origin:top left;left:var(--pad)}
 }
 
 @media(min-width:541px) and (max-width:970px) and (max-height:380px){

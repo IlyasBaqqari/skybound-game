@@ -50,8 +50,8 @@ try{
  }
  await page.click('#gearTab')
  const patterns=page.locator('#patterns button')
- assert.equal(await patterns.count(),27)
- await patterns.nth(26).click();await page.click('#equip')
+ assert.equal(await patterns.count(),29)
+ await patterns.nth(28).click();await page.click('#equip')
  await page.click('#canopyView');await shot('flightgear')
  await page.reload()
  assert(await run('equipped'))
@@ -220,11 +220,11 @@ function harness(){
  build(1)
  while(!won)reachGate(gateAt())
  ok(best(1)>0&&canEnter(2)&&!canEnter(14),'gate unlock')
- for(let i=2;i<=26;i++)finish(i,30+i)
+ for(let i=2;i<=28;i++)finish(i,30+i)
  selectedWorld=0;build(0);frame(previous)
  },
  equipped(){
- return paint.shell.color.getHex()===0x302352&&suit.children[0].material.map&&completed()===26&&abilities.capacity===4
+ return paint.shell.color.getHex()===0x262451&&suit.children[0].material.map&&completed()===28&&abilities.capacity===4
  }
  }
 }

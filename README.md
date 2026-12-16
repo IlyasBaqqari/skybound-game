@@ -7,8 +7,9 @@ Open dist/index.html in a WebGL 2 browser. For development, use Node.js 22.12 or
 - Move with WASD or the arrow keys. Drag to look, or turn with Z and X. Press M for the map.
 - Double-tap W or Up within 270 ms and keep holding the second press to sprint. Release to slow down. At the open-world boundary your runner automatically turns inland.
 - Space jumps. Tap either Shift key to fire the stored power instantly, or hold Shift to charge and release to fire. E toggles the wingsuit and Q toggles the glider.
-- On touch screens, use the stick to move and swipe to look. Tap Sprint to toggle it. The jump arrow always jumps. Tap or hold the coloured power button beside it to use the top power in your stack. Wingsuit and Glider appear when available.
-- R respawns you at your last checkpoint. Escape pauses the game.
+- On touch screens, use the stick to move and swipe to look. Tap Sprint to toggle it. In portrait orientation, speed and altitude sit at the top left. The powers appear vertically along the right edge, with storage and the charge bar above Jump. Landscape screens show the choices in a horizontal row. The jump arrow always jumps. Tap or hold the coloured power button beside it to use the top power in your stack. Wingsuit and Glider appear when available.
+- R respawns you at your last checkpoint. Escape pauses the game. Choose Playground or Levels in Pause. Tap the shirt beside the collectible count to change outfits.
+- Switch on **Auto-run** in Pause to move forward automatically. Hold S, Down or pull the stick back to stop, including when using a portal. The setting is saved locally. Flight keeps manual controls.
 
 ## Flow powers
 
@@ -116,7 +117,7 @@ The local map covers about 128 m on foot and 249 m in flight. Press M or click t
 Take the northwest path from Basecamp to Pine Ridge. Follow the ochre trail and orange posts for about 695 m through five marked stations to the summit at 162 m. Jump onto the split timber crossings, use the isolated rocks to cross gullies and land on the launch pads. R returns you to a checkpoint if you get stuck.
 
 1. Jump out over the drop. Press E once you have more than 10 m of clearance. The wingsuit takes 0.7 seconds to deploy. Press E again to fold it. A low deployment can still end in a crash.
-2. Steer with A/D or drag. W dives faster, S brakes. Press Q to open your glider from free fall or the wingsuit with more than 10 m of clearance over land, water or a platform. Allow 1.8 seconds for it to open. The canopy stays narrow until the moment it can support a safe landing. The altitude beside the flight prompt is clearance over the surface directly below you.
+2. Steer with A/D or drag. W dives faster, S brakes. Press Q to open your glider from free fall or the wingsuit with more than 10 m of clearance over land, water or a platform. Allow 0.4 seconds for it to open. Braking starts only when the canopy fills. The canopy stays narrow until the moment it can support a safe landing. The altitude beside the flight prompt is clearance over the surface directly below you.
 3. Press Q once more to release a fully opened chute. The gauge above the speed display shows clearance and changes colour below the 16 m fall limit. If the terrain drops away after you release, you can still fall too far. A safe release onto the marked landing zone counts as a parachute landing.
 4. Land under the open canopy to pack your gear. An unprotected fall of at least 16 m or contact before the chute opens triggers a ragdoll. You return to safe ground, a nearby High Peak station or your last level checkpoint.
 
@@ -126,28 +127,30 @@ All 15 Highland Park local runs start at either mint gate. Follow the highlighte
 
 ## Timed routes
 
-Each new technique starts with an illustrated card. Read it before the clock starts, then use **Pause → Review technique** to revisit it. On each course, follow the arrows between gates. You can cut corners or skip intermediate landings for a faster time.
+There are 28 courses. Each new technique starts with an illustrated card. Read it before the clock starts, then use **Pause → Review technique** to revisit it. On each course, follow the arrows between gates. You can cut corners or skip intermediate landings for a faster time.
 
 Finish the first five sets in order. Each skill check awards an outfit and opens one independent Master Trial. Finish those five trials to unlock Grandmaster. Every course also unlocks a flight set. The gear shares a shape and pattern within each group, with a different colour for each run. Choose your reward on the finish screen or visit Level rewards in the wardrobe. **Pause → Progress** tracks both modes.
 
 | Set | Courses in order | Outfit |
 | --- | --- | --- |
 | Footwork | Meadow Run → Amber Crossing → Wall Garden → Frostline Pass | Street Rebel |
-| Flight School | First Flight → Skyway Bend → Cloud Circuit → Cloudfall Canyon | Stardust |
+| Flight School | Breeze Basin → Blue Plunge → First Flight → Skyway Bend → Cloud Circuit → Cloudfall Canyon | Stardust |
 | Super Jump | Glacier Rise → Second Wind → Bell Tower → Updraft Keep | Iron Knight |
 | Super Dash | Relay Ridge → Violet Drift → Prism Cut → Razor Ridge | Neon Fox |
 | Super Run | Skipping Stones → Breakwater Bend → Tidal Lift → Split Spire | Deep Current |
-| Master Trials | Switchback, Jetstream, Crown Ascent, Night Express, Storm Crest → Grandmaster | Solar Seraph |
+| Master Trials | Switchback, Jetstream, Crown Ascent, Night Express, Storm Crest → Grandmaster | Void Ronin |
 
-Visit gates in order. Ground gates count on the platform or close by at deck height from any direction, even during a charge. Airborne hoops require an open wingsuit or parachute. Turquoise gates save progress. Rings are optional. Best times are stored locally.
+Visit gates in order. Ground gates count on the platform or close by at deck height from any direction, even during a charge. Airborne hoops require an open wingsuit or parachute. Passing through a hoop awards the ring inside it, even on an off-centre line. Turquoise gates save progress. Rings are optional. Best times are stored locally.
 
 Glacier Rise teaches Super Jump and Relay Ridge uses Super Dash. Land on the striped pad to pick up the suggested power. In **Tidal Lift**, walk into the floating yellow Super Run pickup on each deck. Face the flags and tap Shift or the yellow ≋ button to start each crossing. The pickup returns when you respawn. Steer through the slalom, aim up the curved ramp and land on the raised platform. After the third crossing, follow the blue trail up the mountain. Tidal Lift gives you 10.5 seconds of charge per deck on flat ground. Take both yellow refills during the climb. Each restores up to seven seconds, and missing either sends you back to the last checkpoint when you run out. At the fourth checkpoint, collect a fresh charge to cross the lake. Follow the flags around the islands, pass beneath the bridge and jump on the yellow part of the final curved wall to kick back onto the finish. Aim halfway up the band for the three airborne rings. Split Spire starts on the water before combining jumps and dashes.
+
+Start with **Breeze Basin**. Use the glider alone to turn through the broad gates and land on the marked pad. **Blue Plunge** teaches wingsuit turns and ends with a dive into the water. **First Flight** combines the two for a landing on solid ground. Later courses tighten the hoops. Look one turn ahead and bank as you pass each ring.
 
 Skyway Bend and Cloudfall Canyon include multiple flights. Jump toward the target and press E for the suit, then Q for the glider. The guide shows range and drop to the landing zone. Glide with W released for the suggested chute timing.
 
 ## Master Trial chains
 
-The leftmost icon is the next power. The most recent pickup goes first. Keep the power from each coloured approach pad until you reach the last stripe. Aim through the matching hoops and use a full charge for each Jump or Dash. You can hold the next charge as you rise. A checkpoint retry resets the pickups for another attempt.
+In both modes the filled leftmost icon shows the next power. The charge bar turns mint when the dash ghost reaches a marked landing. The charge bar sits above storage. In the open world, completing puzzles grows storage from two to four slots. The most recent pickup goes first. Keep the power from each coloured approach pad until you reach the last stripe. Aim through the matching hoops and use a full charge for each Jump or Dash. You can hold the next charge as you rise. A checkpoint retry resets the pickups for another attempt.
 
 | Course | Slots | Challenges near the finish |
 | --- | --- | --- |
@@ -157,12 +160,14 @@ The leftmost icon is the next power. The most recent pickup goes first. Keep the
 | Storm Crest | 2 | Jump into Dash, then launch from the water ramp and Dash to the pier |
 | Grandmaster | 3 | Double Dash, Jump into Dash, then Jump into two Dashes |
 
+On **Night Express**, aim across diagonal gaps and check the ghost’s feet against the raised platforms before releasing. On the marked high launches in Crown Ascent, Night Express and Grandmaster, charge a Super Jump and open your wingsuit at the apex to line up the first turn.
+
 ## Air trials
 
 - **Violet Drift** has four raised dash landings. Hold Shift at the front stripe. Aim with the camera. Release Shift when the purple ghost is over the landing.
 - **Second Wind** is designed for midair Super Jumps. Hold Shift as you jump from the blue strip. Charge fully for the last 36 m climb.
-- **Cloud Circuit** starts at 245 m. Run off the orange edge, press E, steer with A and D, and fly through seven hoops. Mint hoops save your position and restart you in the air. Press Q and land under canopy on the final target. Opening the chute earlier allows a slower approach. Fly through the middle of the wider hoops to collect gold rings. A low approach reduces your descent speed slightly.
-- **Razor Ridge** and **Storm Crest** combine airborne boosts, hovering, sprint jumps, mint wall runs and two parachute landings each. Storm Crest has optional flying hoops on the descents.
+- **Cloud Circuit** starts at 245 m. Run off the orange edge, press E, steer with A and D, and fly through seven hoops. Mint hoops save your position and restart you in the air. Press Q and land under canopy on the final target. Opening the chute earlier allows a slower approach. A low approach reduces your descent speed slightly.
+- **Razor Ridge** and **Storm Crest** combine airborne boosts, hovering, sprint jumps, mint wall runs and two parachute landings each. Follow the curved line of hoops between launches and landings.
 
 ## Continuing locally
 

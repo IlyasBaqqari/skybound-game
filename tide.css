@@ -1,7 +1,7 @@
 #surfChoice{color:#ffdf40}
 #activate{position:absolute;bottom:38px;right:121px;width:66px;height:66px;padding:0;border:2px solid var(--power);box-shadow:0 0 14px color-mix(in srgb,var(--power) 60%,transparent);background:color-mix(in srgb,var(--power) 45%,#112642);border-radius:50%;font-size:32px}
 #activate:active{background:var(--power)}
-#puzzleButton{position:absolute;right:var(--pad);top:calc(var(--pad) + 263px);color:#ffe063;height:39px;display:flex;gap:6px;padding:0 12px;font-size:14px}
+#puzzleButton{position:absolute;left:var(--pad);top:var(--hud-row);color:#ffe063;height:39px;display:flex;gap:6px;padding:0 12px;font-size:14px}
 #puzzleButton svg{width:21px;stroke-width:2px}
 #puzzle,#puzzleProgress{padding:20px;border-radius:22px;color:white;background:#10243b;border:1px solid #537694;text-align:center;box-shadow:0 8px 45px #0a1b4480}
 #puzzle{width:min(92vw,76dvh,650px);max-height:96dvh;overflow:auto;margin:auto;touch-action:pan-y}
@@ -13,25 +13,9 @@
 #closePuzzle{position:absolute;right:14px;top:14px;width:36px;height:36px;font-size:24px;background:#2a4868;padding:0}
 #puzzleProgress{position:fixed;top:12%;left:50%;transform:translateX(-50%);pointer-events:none;width:164px;padding:7px;z-index:3}
 #puzzleProgress b{display:block;height:auto;margin:6px 0;background:none;font-size:15px;color:#ffde48}
-.isles #map.large{width:min(770px,96vw,92dvh)}
-@media(pointer:coarse),(max-width:650px){
- #puzzleButton{top:calc(var(--pad) + 292px)}
- #readyText{font-size:12px}
- #pick kbd{display:none}
- #pick button{font-size:13px;padding:0 8px}
- #pick{gap:4px}
-}
-@media(max-width:650px){#puzzleButton{top:258px;padding:0 9px;height:36px;font-size:12px}}
+@media(max-width:650px){#puzzleButton{padding:0 9px;height:36px;font-size:12px}}
 @media(max-width:540px){
  #activate{bottom:40px;right:98px;height:60px;width:60px}
- #pick,#ready{position:fixed;transform:translateX(-50%)}
- #pick{flex-direction:column;bottom:198px;left:65px;gap:6px}
- #pick button{width:103px;justify-content:center}
- #bank{transform:none;left:0;width:100%}
- #flow{bottom:320px}
- #puzzleButton{left:16px;right:auto;top:115px}
- #map.large{max-height:92dvh}
- #map:not(.large){display:grid}
  #puzzle{padding:12px}
  #puzzle h2{font-size:24px}
  #puzzle p{font-size:13px}
@@ -42,34 +26,15 @@
  #puzzle p{font-size:12px;line-height:1.25;margin:4px 0}
  #puzzle small{display:none}
  #closePuzzle{right:5px;top:5px;width:25px;height:25px;font-size:16px}
- #puzzleButton{right:16px;top:75px;height:34px;font-size:12px}
- #map:not(.large){display:grid;top:75px;right:112px;width:58px;height:34px;font-size:13px;padding:0;gap:0}
- #map:not(.large) :is(canvas,span){display:none}
- #map:not(.large)::after{content:'Map'}
- #map.large,.isles #map.large{width:min(94vw,86dvh)}
  #practice{top:36%}
  #route{top:119px}
- #pick button{font-size:12px;height:30px}
  #puzzleProgress{width:125px}
 }
 @media(min-width:541px) and (max-width:740px) and (max-height:610px){
- #puzzleButton{right:111px;top:63px}
- #map:not(.large){right:198px;top:63px}
  #route{top:101px}
- #pick{flex-direction:column;position:absolute;bottom:75px;left:4px}
 }
 .aiming #puzzleButton{display:none}
-/* Leave the thumb row for Jump and Power, even above the flight threshold. */
-#touch:has(#activate:not([hidden])) :is(#fly,#glider){bottom:122px;right:30px}
-#touch:has(#activate:not([hidden])) #fly{right:114px}
-@media(max-width:740px) and (pointer:coarse),(max-width:650px),(min-height:611px) and (pointer:coarse){
- #touch:has(#activate:not([hidden])):has(:is(#fly,#glider):not([hidden])) ~ #meter{bottom:171px}
-}
 @media(max-width:540px){
- #touch:has(#activate:not([hidden])) :is(#fly,#glider){bottom:114px;right:14px;width:74px}
- #touch:has(#activate:not([hidden])) #fly{right:94px}
- #ready{left:50%;bottom:158px;flex-direction:column;gap:2px;padding:5px 6px 8px}
- #readyText{font-size:11px}
  #meter{width:89px;min-width:0;right:11px;bottom:135px;height:40px;gap:3px}
  #meter:has(#combo:not(:empty)){padding-top:13px;height:47px}
  #combo:not(:empty){position:absolute;top:4px;font-size:11px;white-space:nowrap}
@@ -112,3 +77,4 @@
  #puzzle.celebrate p{margin:5px 0;font-size:13px}
  #puzzle.celebrate #puzzlePrize{margin-top:5px;font-size:13px}
 }
+

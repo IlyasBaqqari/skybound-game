@@ -16,7 +16,7 @@ const plans={
  22:[44,[0,'edge','wall'],[1,'curve','edge'],[2,'wall','edge'],[1,'edge','wall'],[2,'wall','edge'],[3,'curve','edge']],
  23:[186,[0,'flight','edge'],[1,'wall','edge'],[2,'flight','wall'],[3,'edge','wall'],[2,'wall','edge'],[1,'flight','edge']],
  24:[74,[0,20,'wall'],[-1,'flight',22],[0,28,'wall'],[1,31,'edge'],[2,'flight',14],[2,'wall',pair],[1,'flight',30]],
- 25:[104,[0,-21,'wall'],[1,27,-23],[2,'flight','edge'],[3,'wall',-22],[2,32,'wall'],[3,'flight',-22],[4,crossing,'wall'],[5,vault,-24]],
+ 25:[104,[0,-21,-23],[1,-22,-23],[2,'flight',-22],[3,'wall',-22],[2,-24,'wall'],[3,'flight',-22],[4,crossing,'wall'],[5,vault,-24]],
  13:[22, [0,26,'wall'], [1,-22,32], [2,'flight','wall'], [1,30,-23], [0,vault,'edge'], [0,'flight',-22], [-1,'wall','edge']],
  26:[22, [0,30,'wall'], [0,-22,35], [1,'flight',-23], [2,'curve',30], [3,'wall',crossing], [2,vault,-23], [2,'flight','wall'], [1,finale,35]]
 }
@@ -45,22 +45,24 @@ export function trial(level,kit){
  const check=i===8,end=check&&j===legs.length-1
  const angle=(next!==undefined&&i>=7?T.MathUtils.lerp(direction,next,(i-6)/2):direction)*Math.PI/2
  const dx=Math.round(Math.sin(angle)*1e5)/1e5,dz=-Math.round(Math.cos(angle)*1e5)/1e5
+ const liftOff=flight&&((level===24&&j===6)||(level===25&&j===5)||(level===26&&j===6))
+ const diagonal=level===25&&power==='dash'&&!combo&&i===6&&j%2
  const size=dock?24:combo?16:flight?20:check?11:power||rail||bend?10:i===3||i===5?10:master?7.8:8.6
  const gap=combo?move.gap:power==='dash'?-move:2.6
  const len=dock?(prev.y-5.72)*2.45:power?(prev.w+size)*.5+gap:flight?122:rail?25:move==='edge'?17.2:prev.aerial?20:12.8
  const side=(i+j)%2?1:-1
- let x=prev.x+len*dx,z=prev.z+len*dz
- const y=dock?5.72:prev.y+(combo?move.rise:flight?-49:power==='jump'?move:power==='dash'?1.2+.42*(j%4):rail||bend?0:.85*Math.sin(i*Math.PI*.5))
+ let x=prev.x+len*dx-(diagonal?dz*7:0),z=prev.z+len*dz+(diagonal?dx*7:0)
+ const y=dock?5.72:prev.y+(combo?move.rise:liftOff?-14:flight?-49:power==='jump'?move:power==='dash'?level===25?1.4+.64*((i+j)%4):1.2+.42*(j%4):rail||bend?0:.85*Math.sin(i*Math.PI*.5))
  if(bend){
  const exit=addBend(prev,angle,1,kit)
  x=exit.x;z=exit.z;direction++
  }else if(rail)wall(prev,{x,z},side)
  const p=platform(x,y,z,size,size,dock?'bridge':check?'alpine':i===2||i===7?'rock':style,!check&&!power&&!flight&&!bend&&!rail)
  route.push(p);p.order=route.length
- prev.heading=-angle
+ prev.heading=diagonal?Math.atan2(prev.x-x,prev.z-z):-angle
  const tint=power==='jump'?blue:power?violet:flight||move==='edge'?amber:rail||bend?mint:ink
  const g=group(blocks,prev.x,prev.y+.094,prev.z)
- g.rotation.y=-angle
+ g.rotation.y=prev.heading
  const half=prev===start?6:prev.w/2
  for(const k of [-1,1])box(g,tint,k*.62,0,-half*.56,1.61,.05,.39).rotation.y=-k*.51
  if(move)box(g,tint,0,0,-half+.46,half*1.87,.07,.39)
@@ -106,7 +108,7 @@ export function trial(level,kit){
  box(g,ink,s*5,-1,-middle,.62,16,.62)
  box(g,tint,s*5,5.7,-middle,.7,2,.7)
  }
- for(const f of [.33,.66])collectible(prev.x+dx*(half+f*gap),prev.y+2,prev.z+dz*(half+f*gap))
+ for(const f of [.33,.66])collectible(prev.x-Math.sin(prev.heading)*(half+f*gap),prev.y+2,prev.z-Math.cos(prev.heading)*(half+f*gap))
  }else{
  for(let h=4;h<move;h+=5){
  box(g,tint,0,h,-half-gap+.06,5,.21,.1)
@@ -116,14 +118,14 @@ export function trial(level,kit){
  }
  if(flight){
  prev.takeoff=p.aerial=true
- if(master){
- for(const f of [.35,.68]){
- const guide=new T.TorusGeometry(13,.23,6,48)
- const hoop=mesh(blocks,guide,amber,prev.x+dx*len*f,prev.y+2-(prev.y-y)*.78*f,prev.z+dz*len*f)
- hoop.rotation.y=-angle
- collectible(hoop.position.x,hoop.position.y,hoop.position.z)
+ if(liftOff){
+ p.liftOff=true
+ prev.launch='Super Jump → Wingsuit'
+ abilities.place('jump',prev.x,prev.y,prev.z,prev)
+ for(const k of [-1,1])box(g,blue,k*4.45,0,0,.45,.06,10)
+ for(let h=5;h<=30;h+=5)collectible(prev.x,prev.y+h,prev.z)
  }
- }
+ kit.slalom(prev,p,j%2?1:-1)
  for(let k=1;k<4;k++)mesh(blocks,new T.RingGeometry(2*k,2*k+.44,40),k===2?0xffffff:amber,x,y+.06,z).rotation.x=-Math.PI/2
  }
  if(check)p.kind=end&&!dock?'finish':'check'

@@ -27,10 +27,40 @@ function studio(rows){
  const light=new T.DirectionalLight(c,p)
  light.position.set(x,y,z);scene.add(light)
  }
+ // Yaw, lean, roll, arm swings, arm spread, and stride for each silhouette.
+ const portraits=[
+ [-.44,0,0,-.22,.25,.18,.21,.18],
+ [.51,-.16,.055,.92,-.83,.48,.34,.71],
+ [-.59,.04,-.075,.4,.11,1.04,.12,-.32],
+ [.14,-.036,0,.15,.15,.46,.46,.04],
+ [.57,-.11,.105,-.55,.96,.28,.73,-.54],
+ [-.38,.09,-.08,.6,-.25,.72,.48,.3],
+ [-.24,-.14,-.09,-.26,.42,1.19,1.03,.35],
+ [.45,.06,.14,-.31,.57,.21,1.38,-.4],
+ [-.27,-.09,0,.46,.46,.28,.28,-.34],
+ [.32,.03,-.085,.01,.4,1.25,.85,.5],
+ [-.62,-.24,.065,.88,-1.04,.23,.57,.89],
+ [.61,-.12,-.08,-.51,.17,.89,.61,.42],
+ [-.3,-.12,-.068,-.5,.84,.36,.98,.56]
+ ]
+ function pose(i){
+ const family=i<3?0:i<5?1:i<8?2:i<10?3:i<13?4:i<16?5:i<19?6:i-12
+ const [angle,lean,roll,left,right,l,r,stride]=portraits[family]
+ model.rotation.y=angle
+ body.rotation.set(lean,0,roll)
+ body.position.set(Math.sin(roll)*1.23,0,-Math.sin(lean)*1.25)
  for(const {leg,arm,k} of limbs){
- leg.rotation.z=.073*k;arm.rotation.z=.18*k
- leg.rotation.x=.13*k;arm.rotation.x=-.16*k
+ leg.rotation.set(stride*k,0,k*.12)
+ arm.rotation.set(k<0?left:right,0,k*(k<0?l:r))
  }
+ }
+ function neutral(){
+ body.rotation.set(0,0,0);body.position.set(0,0,0)
+ for(const {leg,arm,k} of limbs){
+ leg.rotation.set(.13*k,0,.073*k);arm.rotation.set(-.16*k,0,.18*k)
+ }
+ }
+ neutral()
  model.rotation.y=-.44
  function render(w,h,focus,span){
  if(!w||!h)return
@@ -49,13 +79,13 @@ function studio(rows){
  gear.suit.visible=gear.canopy.visible=false
  rows.forEach((row,i)=>{
  if(!row.isConnected||row.dataset.painted)return
- wear(i)
+ wear(i);pose(i)
  const thumb=row.querySelector('canvas')
- render(thumb.width,thumb.height,1.43,1.48)
+ render(thumb.width,thumb.height,i===18?1.53:1.32,i===18?2.36:[4,8,9,16,17,19,22,24].includes(i)?2.15:1.84)
  thumb.getContext('2d').drawImage(canvas,0,0)
  row.dataset.painted='true'
  })
- model.rotation.y=angle
+ neutral();model.rotation.y=angle
  }
  function draw(){
  const scale=Math.min(2,devicePixelRatio*1.3)
@@ -92,8 +122,10 @@ function studio(rows){
  show.portrait=(target,look,pattern)=>{
  model.rotation.y=pattern?Math.PI-.12:-.46
  show(look,pattern?'glider':'outfit',pattern)
+ if(!pattern)pose(look)
  render(target.width,target.height,pattern?3.18:1.12,pattern?7.28:2.66)
  target.getContext('2d').drawImage(canvas,0,0)
+ if(!pattern){neutral();model.rotation.y=-.44}
  }
  return show
 }

@@ -74,7 +74,7 @@ function harness(){
  },
  layouts(){
  const issues=[]
- for(let id=1;id<=26;id++)if(hasLesson(id)){
+ for(let id=1;id<=28;id++)if(hasLesson(id)){
  teach(id,names[id-1],()=>{})
  const el=$('lesson'),pic=el.querySelector('svg').getBoundingClientRect(),a=el.querySelector('article').getBoundingClientRect()
  if(pic.bottom>a.top+1||el.scrollHeight>el.clientHeight+1||el.clientWidth>el.clientHeight)issues.push([id,el.clientWidth,el.clientHeight,el.scrollHeight])
@@ -88,7 +88,7 @@ function harness(){
  build(i);frame(previous)
  },
  gate(){
- const groups=[[1,2,14,3],[15,4,11,5],[6,10,17,18],[7,9,19,12],[20,21,16,8]],trials=[22,23,24,25,13]
+ const groups=[[1,2,14,3],[27,28,15,4,11,5],[6,10,17,18],[7,9,19,12],[20,21,16,8]],trials=[22,23,24,25,13]
  for(const [i,group] of groups.entries()){
  for(const id of group){
  check(canEnter(id)&&!canEnter(trials[i])&&!canEnter(26),'premature unlock at '+id)

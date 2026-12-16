@@ -53,8 +53,6 @@
  #looks canvas{max-height:50px}
 }
 @media(max-width:610px){
- #outfits{padding:0 11px}
- #outfits span{display:none}
  #wardrobe{width:min(440px,96vw);border-radius:19px}
  .lockerHead{margin-bottom:10px;gap:12px}
  .tally{font-size:13px}
@@ -235,7 +233,7 @@
  #overlay.finished section>button{height:36px;margin:4px 0}
  #overlay.finished section>h1{font-size:26px}
  #overlay.finished section>p{font-size:13px}
- #levelLoot{grid-row:1/8;grid-column:2}
+ #levelLoot{grid-row:1/9;grid-column:2}
  #levelLoot canvas{width:min(19vw,34dvh)}
  #levelLoot .prizeCard b{font-size:20px}
  #levelLoot .prizeCard small{letter-spacing:0}

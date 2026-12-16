@@ -81,7 +81,7 @@ function harness(){
  grade=0;hud()
  const gold=$('charge').style.background
  grade=3;hud()
- ok(gold!==$('charge').style.background&&$('readyText').textContent==='Super Run','slope colour and no countdown')
+ ok(gold!==$('charge').style.background&&$('ready').classList.contains('running')&&!$('ready').textContent.trim(),'slope colour and no countdown')
  place(from.x,from.z,angle);startSurf(20)
  for(let i=0;i<900&&grade<2;i++)tick()
  pressJump();tick()

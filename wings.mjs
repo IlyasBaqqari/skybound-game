@@ -11,6 +11,21 @@ function run(){
  const results=[]
  const tick=(n=1)=>{for(let i=0;i<n;i++)step(1/120)}
  const assert=(condition,name)=>{if(!condition)throw Error(name+' '+JSON.stringify({pos,vx,vy,vz,contact,ground,climb,wallTime}))}
+ for(const id of [27,28]){
+ build(id)
+ let jumped=false
+ for(let n=0;n<8000&&!won;n++){
+ const p=gateAt(),d=Math.hypot(pos.x-p.x,pos.z-p.z)
+ yaw=Math.atan2(pos.x-p.x,pos.z-p.z)
+ stickZ=!flight?-1:id===27&&flight==='land'?T.MathUtils.clamp((7-3*d/Math.max(1,pos.y-p.y))/5,-1,1):0
+ if(!jumped&&pos.z< -5){buffer=.16;jumped=true}
+ if(!flight&&jumped&&pos.y-below()>10)(id===27?toggleGlider:toggleSuit)()
+ tick()
+ assert(!wipe&&!crash,'course '+id+' target '+nextGate+' flight '+flight)
+ }
+ assert(won&&score===5,'finish '+id+' '+score)
+ results.push([id,elapsed,passed,score])
+ }
  build(11)
  for(const test of ['glide','respawn','chute','keyboard','late']){
  if(test!=='glide')build(11)

@@ -7,13 +7,13 @@ page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.log(m
 await page.addInitScript(()=>{
  window.requestAnimationFrame=f=>window.frame=f
  // Give this isolated render profile access to all scenes.
- for(let id=1;id<=26;id++)localStorage.setItem('skybound-trails-'+id,'65')
+ for(let id=1;id<=28;id++)localStorage.setItem('skybound-trails-'+id,'65')
  localStorage.setItem('skybound-master-storm','65')
- localStorage.setItem('skybound-lessons-1',JSON.stringify(Array.from({length:26},(_,i)=>i+1)))
+ localStorage.setItem('skybound-lessons-1',JSON.stringify(Array.from({length:28},(_,i)=>i+1)))
 })
 try{
  await page.goto(process.argv[2]||'http://localhost:3000')
- for(const i of [0,...Array.from({length:26},(_,i)=>i+1),0]){
+ for(const i of [0,...Array.from({length:28},(_,i)=>i+1),0]){
  await page.evaluate(i=>{
  const switching=i!==0||!document.body.classList.contains('free')
  if(i){document.querySelector('#levels').click();document.querySelectorAll('#choices button')[i-1].click()}

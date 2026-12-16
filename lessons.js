@@ -1,5 +1,8 @@
 // Illustrations and instructions share a vocabulary with the course markings.
 const lessons={
+ 27:['Ride the breeze','glider','#6efab9','Jump and press Q once clear of the ledge.','Jump off the ledge and tap Glider.','Steer through the hoops. Push forward for range or pull back to slow down. Land on the striped terrace.'],
+ 28:['Dive into the bay','dive','#64d6ff','Jump, then press E to spread your wings.','Jump, then tap Wingsuit.','Bank through the hoops and fly into the water target. Deep water is safe at speed.'],
+
  24:['Two jumps, one climb','summit','#55cbff','Store both blue pickups. Hold and release Shift twice.','Store both blue pickups. Hold and release Power twice.','On the high climb, launch from the stripe. Start the second charge as you rise. Use full power for both.'],
  25:['Across the divide','twin','#cb8cff','Charge each Dash with Shift.','Charge each Dash with Power.','Near the end, save both pickups. Dash through the first hoop, then charge again in midair. The newest pickup fires first.'],
  13:['From ramp to pier','relay','#ffdb42','Tap Shift to run. Hold Shift in the air to aim Dash.','Tap Power to run. Hold it in the air to aim Dash.','On the final dock, collect purple then gold. Ride the ramp and dash through the violet hoop to the pier.'],
@@ -8,6 +11,7 @@ const lessons={
  2:['Jump from the edge','edge','#ffbc46','Double-tap W and hold the second press to sprint.','Tap Sprint and keep the stick forward.','Build speed, then jump at the orange stripe. An edge jump carries you higher and farther.'],
  14:['Run the wall','wall','#48fbd2','Double-tap W, hold it and jump beside the mint stripe.','Turn on Sprint and jump beside the mint stripe.','Approach almost parallel. Keep moving forward to follow the curve. Jump again to kick away.'],
  15:['From suit to canopy','fly','#88efff','Press E to glide in the wingsuit. Press Q to open the glider.','Tap Wingsuit for speed. Tap Glider to slow down.','Launch above 10 m. Aim at the target and open the canopy early. Only the fully open glider protects your landing.'],
+ 4:['Bank through turns','hoop','#48f3de','Use A and D to turn. Open the glider with Q.','Use the stick to turn. Tap Glider to slow down.','Follow the hoops in order. Passing through collects the gold ring. Switch to the glider after the final hoop.'],
  11:['Thread the hoops','hoop','#ffae70','Press E to deploy, then steer with A and D.','Deploy Wingsuit and steer with the stick.','Pass through each hoop in the suit or glider. Mint hoops save your flight. Open the glider before landing.'],
  6:['Super Jump','rise','#53caff','Hold Shift and release to launch. Space cancels the charge.','Hold Power and release to launch. Tap Jump to cancel.','Collect the blue pickup. A short tap works for a low ledge. A full charge lifts you 35 m.'],
  10:['Stack your height','double','#64caff','Jump with Space, then hold Shift near the apex.','Jump, then hold Power near the top of your jump.','Charging holds you in the air. Release to add a second jump and clear the tallest cliff.'],
@@ -30,7 +34,12 @@ function diagram(type){
  stroke('M6 -42h7',ink,5)+stroke('M-7 -27v8',ink,7)+'</g>'
  const arc=d=>stroke(d,'white',2.8,'stroke-dasharray="3 7" marker-end="url(#tip)"')
  let art=path('M0 120L68 70L113 88L201 44L330 110L377 54L428 89V180H0Z','#315c79')+path('M0 149L86 112L180 153L266 105L389 128L428 108V180H0Z','#244866')
- if(['twin','triple','summit','relay'].includes(type)){
+ if(type==='glider'||type==='dive'){
+ art+=deck(0,55,64)+arc('M48 40Q182 81 343 130')
+ if(type==='glider'){
+ art+=deck(321,145,110)+path('M122 43Q174 -24 226 43Q174 22 122 43',color)+stroke('M122 43L174 92L226 43',cream,2)+runner(174,117)+ring(268,98,39,color,4)
+ }else art+=path('M120 65L213 103L158 91L105 106L132 78Z',color)+runner(180,102,1,69)+path('M190 146Q224 132 246 146T302 146T358 146T428 146V175H190Z','#24bdd4')+stroke('M311 131l-10 -16M360 132l11 -16',cream,4)
+ }else if(['twin','triple','summit','relay'].includes(type)){
  const purple='#cb8cff',up=type==='triple'||type==='summit'
  const mark=(x,y,hue,d)=>{
  art+=ring(x,y,14,hue,3)+stroke(d?'M-5 -6L1 0L-5 6M2 -6L8 0L2 6':'M-6 6L0 0L6 6M-6 -2L0 -8L6 -2',hue,2.4,'transform="translate('+x+' '+y+')"')

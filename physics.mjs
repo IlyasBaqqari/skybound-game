@@ -55,7 +55,8 @@ function run(){
  for(const target of run.points.slice(1)){
  let jumped=false
  for(let n=0;n<300;n++){
- const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
+ const aim=target.airLine?.[target.airIndex]||target
+ const dx=aim.x-pos.x,dz=aim.z-pos.z,d=Math.hypot(dx,dz)
  const prev=run.points[target.stage-1],length=Math.hypot(target.x-prev.x,target.z-prev.z)
  const aimX=dx+6*(target.x-prev.x)/length,aimZ=dz+6*(target.z-prev.z)/length
  stickX=aimX/Math.hypot(aimX,aimZ);stickZ=aimZ/Math.hypot(aimX,aimZ)
@@ -183,7 +184,8 @@ function run(){
  tick();assert(flight==='glide','wingsuit')
  for(let i=0;i<900&&!crash;i++)tick()
  assert(crash,'unsafe landing');tick(125);assert(crash&&wipe,'wingsuit wipe')
- setup(0,20,27,null);toggleSuit();tick(143);toggleGlider()
+ setup(0,12,27,null);vy=-37;toggleGlider()
+ tick(18);assert(flight==='chute'&&vy< -40,'unbraked until deployment')
  for(let i=0;i<230&&!crash;i++)tick()
  assert(crash,'late chute');tick(125);assert(crash&&wipe,'chute wipe')
  setup(22.65,2,-10,null);keys.add('KeyD');vx=12;tick(15)
@@ -241,7 +243,8 @@ function run(){
  for(const target of run.points.slice(1)){
  let jumped=false
  for(let n=0;n<260;n++){
- const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
+ const aim=target.airLine?.[target.airIndex]||target
+ const dx=aim.x-pos.x,dz=aim.z-pos.z,d=Math.hypot(dx,dz)
  const scale=Math.min(8.8/(WALK+(RUN-WALK)*pace), d/3)/Math.max(.01,d)
  stickX=dx*scale;stickZ=dz*scale
  if(!jumped&&d<8.4){buffer=.18;jumped=true}
@@ -279,7 +282,8 @@ function run(){
  for(const target of climbRoute){
  let jumped=false
  for(let i=0;i<350;i++){
- const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
+ const aim=target.airLine?.[target.airIndex]||target
+ const dx=aim.x-pos.x,dz=aim.z-pos.z,d=Math.hypot(dx,dz)
  const scale=Math.min(8.6/(WALK+(RUN-WALK)*pace),d/3)/Math.max(.01,d)
  stickX=dx*scale;stickZ=dz*scale
  if(!jumped&&d<7.45){buffer=.15;jumped=true}
@@ -311,7 +315,7 @@ function run(){
  toggleSuit();assert(flight==='opening','summit launch')
  tick(181);assert(flight==='glide','flight')
  keys.clear();tick(320)
- toggleGlider();assert(canopy.scale.x<.1,'packed on release');tick(215);assert(flight==='chute'&&canopy.scale.x<.6,'still gathered before safe landing')
+ toggleGlider();assert(canopy.scale.x<.1,'packed on release');tick(47);assert(flight==='chute'&&canopy.scale.x<.6,'still gathered before safe landing')
  tick(1);assert(flight==='land'&&canopy.scale.x===1,'safe exactly at full span')
  for(let n=0;n<8000&&flight;n++)tick()
  assert(!crash&&(ground||swimming)&&!canopy.visible&&!suit.visible,'safe landing')
@@ -337,7 +341,8 @@ function run(){
  for(const target of route){
  let jumped=false
  for(let n=0;n<4800;n++){
- const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
+ const aim=target.airLine?.[target.airIndex]||target
+ const dx=aim.x-pos.x,dz=aim.z-pos.z,d=Math.hypot(dx,dz)
  const drop=pos.y-target.y
  yaw=Math.atan2(-dx,-dz);stickX=0;stickZ=-1
  if(target.aerial){
@@ -345,7 +350,7 @@ function run(){
  if(!jumped&&Math.max(Math.abs(pos.x-prev.x),Math.abs(pos.z-prev.z))>4){buffer=.16;jumped=true}
  if(!ground&&!flight&&pos.y-below()>10)toggleSuit()
  if(flight)stickZ=0
- if(flight==='glide'&&d<drop*2.15+14)toggleGlider()
+ if(flight==='glide'&&aim===target&&d<drop*2.15+14)toggleGlider()
  if(flight==='land')stickZ=T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
  }else if(!jumped&&d<9.8){buffer=.14;jumped=true}
  tick()
