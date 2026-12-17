@@ -250,3 +250,30 @@ Compared commit 59319b5 with c511d2b. Source, tests, package.json and dist match
 ### Handover
 
 Await explicit Phase 3B approval. Then establish the reference before changing game code. Existing tests provide starting points. Add reproducible tick replays, full-screen comparisons and timing, allocation and leak measurements. Document the finish check for each level across the separate suites. The offline smoke test loads scenes. The previous offline onboarding debugger probe is ignored and depends on build-specific names. Make verification repeatable without relying on that local file. Record commands, results and checkpoint commits as each batch passes.
+
+---
+plan_id: 1
+turn: 10
+agent: "Codex"
+model: "GPT-6.3 Astra"
+effort: "Extra High"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-17T22:48:29Z"
+revision: "f65e12e"
+phase: "planning"
+status: "paused"
+---
+
+## Turn 10 — Streamline Phase 3B verification
+
+### Progress
+
+Consolidated the final execution order, seven safeguards and acceptance criteria in [Phase 3B](PLAN.md#phase-3b). It supersedes Review 1 and earlier verification instructions. Use targeted movement replays, representative visuals and three performance scenes. Run focused checks between batches and the full suite at integration.
+
+### Verification
+
+Checked the existing test commands, coverage for levels outside the 24-case harness and the local branch. Documentation only. No game tests or benchmarks run.
+
+### Handover
+
+Await explicit Phase 3B implementation approval. Then begin batch 1 on the local checkout. Preserve the unrelated .gitignore edit. Do not push. Stop before Phase 4.
