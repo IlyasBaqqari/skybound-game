@@ -196,3 +196,30 @@ Fetched origin and confirmed three local commits ahead with no incoming changes.
 ### Handover
 
 Await explicit approval of Phase 3B. If approved, start with the baseline and probe dependencies. Phase 4 remains separate.
+
+---
+plan_id: 1
+turn: 8
+agent: "Codex"
+model: "GPT-6.3 Astra"
+effort: "Extra High"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-17T22:42:31Z"
+revision: "4b7dfcd"
+phase: "planning"
+status: "paused"
+---
+
+## Turn 8 — Require Phase 3B safeguards
+
+### Progress
+
+Made all seven safeguards mandatory in [Plan 1](PLAN.md#mandatory-safeguards). Added a measurement protocol, rollback rules and evidence requirements. The reference must precede extraction. Game parity takes priority over the size target.
+
+### Verification
+
+Fetched origin and checked the current branch, test commands and existing acceptance counts. Documentation only. No game code changed or benchmarks run. The existing .gitignore edit remains separate.
+
+### Handover
+
+Await explicit implementation approval. Start by freezing the unchanged reference and establishing measurement variation. Phase 4 remains separate.

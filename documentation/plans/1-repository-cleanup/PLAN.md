@@ -3,7 +3,7 @@ model: "GPT-6.3 Astra"
 effort: "Light"
 metadata_source: "User-supplied model and effort labels"
 created_at: "2026-12-16T23:24:54Z"
-updated_at: "2026-12-17T22:37:51Z"
+updated_at: "2026-12-17T22:42:31Z"
 id: 1
 status: paused
 ---
@@ -61,10 +61,41 @@ Preserve save keys, level and collectible IDs, seeded world generation, controls
 
 ### Phase 3B — Reduce main.js to startup and coordination (proposed)
 
-- [ ] Follow [Review 1](#review-1--reduce-mainjs-to-startup-and-coordination) in order. Move world and course construction first. Establish repeatable movement checks before moving physics. Aim for fewer than 500 lines in `src/main.js` with one game loop and clear ownership of state.
-- [ ] Report the actual line count, responsibilities left in the entry point and evidence for each acceptance check. The completed checks below cover Phases 1–3 only.
+**Preserving the game takes priority over the 500-line target.** Apply all seven safeguards below to the [Review 1 extraction sequence](#review-1--reduce-mainjs-to-startup-and-coordination). These requirements take precedence over its timing and minimum checks. Capture the reference in batch 1, before moving any code. Batch 4 must verify the earlier moves against it before input or physics can move.
 
-**Await explicit Phase 3B approval. Its batches form one phase. Stop before Phase 4.**
+This phase changes code organisation only. Preserve existing gameplay, visuals, controls, timing, difficulty, progression and offline behaviour, including known quirks. Exclude unrelated fixes, tuning and performance changes. Keep physics constants, calculation order, collision order, random calls, seeds and the 120 Hz simulation unchanged. Do not trade quality for speed.
+
+#### Mandatory safeguards
+
+- [ ] **1. Freeze a reference.** Record the pre-refactor Git revision, standalone HTML hash, locked dependencies, browser, OS, hardware, graphics driver, viewport, pixel ratio and refresh rate. Confirm the starting game matches Phase 3 (`c511d2b`) or reconcile differences before continuing. Capture gameplay traces, screenshots, synthetic saves and performance samples for the scenarios below. Keep reproducible checks in `tests/` and raw captures under ignored `test-artifacts/`. Never overwrite the reference with candidate results.
+- [ ] **2. Replay identical inputs.** Use isolated profiles, fixed seeds and a controlled clock. Replay the same keyboard, pointer and touch events at the same ticks without corrective steering. Cover all movement cases in Review 1, power chains, boundary turns, portal travel, pause, blur and retries. Compare position, velocity, orientation, collision contacts, grounded state, inventory, timers, gate order, finishes and respawns every tick. Require identical events and outcomes. Require exact numeric matches wherever baseline runs repeat exactly. Document any unavoidable measurement noise before testing the candidate. Prove the check detects a changed input and report the first divergent tick.
+- [ ] **3. Compare full screens.** Capture each of the three worlds and all 28 levels on desktop, portrait touch and landscape touch at matching spawn states and animation times. Include the WebGL canvas and HTML HUD. Also compare representative moving, charging, flight, map, menu, tour and finish states. Match fonts, camera, lighting, fog, effects, prompts, layout and touch targets. Diff images automatically and inspect every difference. Require identical pixels for repeatable captures. Accept only documented capture noise reproduced on the unchanged build. A warning from `test:views` alone cannot clear a difference.
+- [ ] **4. Benchmark performance and detect leaks.** Follow the measurement protocol below. Require no degradation beyond established baseline variation, no new avoidable per-frame allocations, no duplicate listeners or animation loops and no new resource leaks.
+- [ ] **5. Extract incrementally.** Change one responsibility at a time. Run the relevant Review 1 checks, replays, image comparisons and benchmarks after each move. Preserve all 41 probe scripts and their assertion coverage when migrating access. Verify the probes can still fail. Never skip failing cases, weaken assertions, widen tolerances or change expected outcomes to obtain a pass. Keep probes and instrumentation out of the shipped game.
+- [ ] **6. Verify saves and recovery.** Test fresh, legacy, partially progressed and completed profiles using isolated copies. Load the same data in both builds, perform identical actions, save, reload and compare keys, values and visible results. Verify level and collectible IDs, records in both directions, puzzles, gear, unlocks, rewards, portal access and onboarding. Check checkpoint retries, crash recovery and inventory boundaries between modes. Confirm reset and cancellation match the reference. Never touch player saves.
+- [ ] **7. Keep rollback points.** Record a known-good starting commit. Make a focused Git commit after each verified extraction, including its tests and regenerated standalone HTML. Log the revision and checks. On any regression, stop further extraction, isolate the first failing change and fix it or reverse only that batch. Preserve other edits and published history. Rerun failed and affected checks against the original reference before continuing.
+
+#### Measurement protocol
+
+Use the same machine, browser, rendering settings, power conditions and scripted routes for both builds. Measure the actual standalone game with rendering enabled and real elapsed time. Keep frozen clocks and screenshot readbacks out of timing runs. Warm up each scene consistently. Measure cold loads separately.
+
+| Scenario | Required measurements |
+| --- | --- |
+| Cold launch, level restart and world travel | Time to first playable frame and time from transition request to restored control |
+| Paused menu, Highland town sprint, Rift flight, Isles volcano climb and a busy timed course | Median, p95 and p99 frame time, missed frame deadlines, CPU time, draw calls, triangles and allocations over equal intervals |
+| Repeated world, level, menu and retry cycles | Retained JS heap, detached DOM nodes, listeners, active loops, scene objects, geometries, textures and shader programs at the same settled state |
+
+Run at least five unchanged trials per scenario to establish and record normal variation for each metric before evaluating the candidate. Then alternate baseline and candidate for at least five paired trials. Report results per scenario and device. Compare like-for-like frames for draw counts. Investigate any consistent slowdown or worse tail latency. Repeat noisy measurements under controlled conditions. Inconclusive data cannot count as a pass.
+
+For leak checks, warm caches first, then repeat Highland → Rift → Isles → level → Highland at least ten times with pause, menu, respawn and retry actions. Sample after each return using the same settling and garbage collection procedure. Confirm counts return to their stable range and no new retained objects accumulate across cycles. Inspect allocation profiles for new work in frame and simulation loops.
+
+#### Phase 3B release decision
+
+- [ ] Run the complete [Review 1 acceptance checks](#review-1--reduce-mainjs-to-startup-and-coordination) on the integrated result. Require **1,645 traversal passes** (359 Rift and 1,286 Isles), **1,100 matching collectible IDs and positions**, 154 mobile HUD states, 24 course cases and eight timing cases. Play or replay **all 28 levels through the finish**, including courses outside the 24-case harness. Loading a scene alone is insufficient.
+- [ ] Verify the exact rebuilt `dist/index.html` with networking disabled. Complete onboarding, reload a returning save, travel between worlds and verify rewards and controls. Confirm no external dependencies or test hooks.
+- [ ] Record baseline and candidate revisions, actual line count, remaining entry responsibilities, evidence for every safeguard, benchmark ranges and any discrepancies in the handoff. **Any regression, unexplained difference or missing required evidence blocks completion.** Keep Phase 3B incomplete until resolved. The checked items in the original acceptance section cover Phases 1–3 only.
+
+**Await explicit Phase 3B implementation approval. Stop before Phase 4.**
 
 ### Phase 4 — Stabilisation
 
@@ -90,6 +121,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 | 2026-12-16T23:24:54Z | Project owner | Keep plans in numbered directories under documentation/plans | Stable links preserve the review history during the move. |
 | 2026-12-16T23:30:08Z | Project owner | Keep this plan focused on repository restructuring. | The restructure can be completed and verified independently. |
 | 2026-12-16T23:31:24Z | Project owner | Execute one phase at a time. | Review each phase before proceeding. |
+| 2026-12-17T22:42:31Z | Project owner | Require all seven safeguards for Phase 3B. | Preserve the existing game even if the line target takes longer. |
 
 ## Reviews
 
@@ -99,7 +131,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 
 ## Progress and handoff
 
-Phases 1–3 are complete. See the [baseline](BASELINE.md) and [Turn 6 handover](PROGRESS.md#turn-6--extract-the-hud-map-camera-and-shared-flight-trials). The rebuilt standalone file passed the offline checks. All three fixed views and 1,100 collectible records matched the baseline. Physics remains in the entry module pending replay coverage. The next proposed step is Phase 3B. See the [Turn 7 handover](PROGRESS.md#turn-7--propose-phase-3b). Implementation is paused pending explicit approval. Phase 4 retains its original scope and requires separate approval.
+Phases 1–3 are complete. See the [baseline](BASELINE.md) and [Turn 6 handover](PROGRESS.md#turn-6--extract-the-hud-map-camera-and-shared-flight-trials). The rebuilt standalone file passed the offline checks. All three fixed views and 1,100 collectible records matched the baseline. Physics remains in the entry module pending replay coverage. The next proposed step is Phase 3B. See the [Turn 8 handover](PROGRESS.md#turn-8--require-phase-3b-safeguards). Implementation is paused pending explicit approval. Phase 4 retains its original scope and requires separate approval.
 
 ---
 model: "GPT-6.3 Astra"
