@@ -1,3 +1,4 @@
+import './playwright-path.mjs'
 import {existsSync} from 'node:fs'
 import {chromium} from 'playwright'
 

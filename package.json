@@ -4,6 +4,7 @@
   "description": "",
   "main": "src/main.js",
   "scripts": {
+    "test:install": "node --import ./tests/helpers/playwright-path.mjs node_modules/playwright/cli.js install chromium --only-shell",
     "test:views": "node tests/worlds/world-views.mjs",
     "test:refinements": "node tests/ui/refinements.mjs && node tests/ui/mobile-hud.mjs && node tests/gameplay/wings.mjs",
     "test:chains": "node tests/gameplay/chain-touch.mjs && TIMING=early node tests/gameplay/course-test.mjs 24 25 13 26 && TIMING=late node tests/gameplay/course-test.mjs 24 25 13 26",

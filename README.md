@@ -4,7 +4,9 @@ Open `dist/index.html` in a WebGL 2 browser. For development, use Node.js 22.12 
 
 ### Browser tests
 
-With Vite running, use a second terminal at the repository root. The tests use `SKYBOUND_CHROMIUM` if set, then `/usr/bin/chromium` if present, otherwise Playwright’s headless shell. Install the shell with `npx playwright install chromium --only-shell` if needed. For a different port, start Vite with that port and set `SKYBOUND_PORT` in the test terminal, for example `SKYBOUND_PORT=3100 npm test`.
+After `npm ci`, run `npm run test:install` to install Chromium’s headless shell and FFmpeg in this checkout’s Git-ignored `.playwright/` directory. Repeat on each machine and after upgrading Playwright. The installer and tests set the browser path for their own process only.
+
+With Vite running, use a second terminal at the repository root. The tests use `SKYBOUND_CHROMIUM` if set, then `/usr/bin/chromium` if present, otherwise the project-local headless shell. For a different port, start Vite with that port and set `SKYBOUND_PORT` in the test terminal, for example `SKYBOUND_PORT=3100 npm test`.
 
 - Run `npm test` for movement, flight, world travel, collectibles, equipment and levels.
 - After building, run `npm run test:bundle` to check fresh and returning saves in the standalone game.
