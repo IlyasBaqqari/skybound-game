@@ -1,14 +1,10 @@
 import {existingPlayer} from './existing-player.mjs'
-import {chromium} from 'playwright'
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+import {baseURL,injectMain,launchBrowser} from './tests/helpers/browser.mjs'
+const browser=await launchBrowser()
 const page=await browser.newPage()
-await page.addInitScript(existingPlayer)
+await page.addInitScript(existingPlayer,{puzzles:'all'})
 page.on('pageerror',console.error)
-await page.route('**/main.js*',async route=>{
-const response=await route.fetch()
-const source=await response.text()
-await route.fulfill({response,body:source+'\nwindow.test='+run.toString()})
-})
+await injectMain(page,'window.test='+run.toString())
 function run(){
  abilities.sliceCount=()=>450
  const results=[]
@@ -224,11 +220,6 @@ function run(){
 }
 try{
  await page.addInitScript(()=>{window.requestAnimationFrame=()=>0})
- await page.addInitScript(()=>{
- localStorage.setItem('skybound-highland-jigsaw-v1','255')
- localStorage.setItem('skybound-rift-jigsaw-v1','255')
- localStorage.setItem('skybound-solara-jigsaw-v1','4095')
- })
- await page.goto('http://localhost:3000')
+ await page.goto(baseURL)
  console.log(await page.evaluate(()=>window.test()))
 }finally{await browser.close()}

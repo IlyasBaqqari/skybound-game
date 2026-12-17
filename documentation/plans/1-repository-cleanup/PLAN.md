@@ -3,9 +3,9 @@ model: "GPT-6.3 Astra"
 effort: "Light"
 metadata_source: "User-supplied model and effort labels"
 created_at: "2026-12-16T23:24:54Z"
-updated_at: "2026-12-16T23:36:07Z"
+updated_at: "2026-12-17T19:35:37Z"
 id: 1
-status: ready
+status: paused
 ---
 
 # Organise Skybound for the next world
@@ -42,8 +42,8 @@ Preserve save keys, level and collectible IDs, seeded world generation, controls
 
 ### Phase 1 — Regression safety nets
 
-- [ ] **Baseline.** Record the source revision, Node and Chromium versions, build size, test results and fixed camera views in all three worlds.
-- [ ] **Make tests portable.** Centralise browser launch, port and save fixtures. Preserve per-test viewport, touch and timing options. Inventory scripts that inject code through Playwright routes. Move one representative test first and verify its assertions still execute. Keep test hooks out of production builds.
+- [x] **Baseline.** Record the source revision, Node and Chromium versions, build size, test results and fixed camera views in all three worlds.
+- [x] **Make tests portable.** Centralise browser launch, port and save fixtures. Preserve per-test viewport, touch and timing options. Inventory scripts that inject code through Playwright routes. Move one representative test first and verify its assertions still execute. Keep test hooks out of production builds.
 
 **Stop here. Verify this phase, update the handoff and report back.**
 
@@ -91,4 +91,4 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 
 ## Progress and handoff
 
-Ready for Phase 1. Based on `412e74f`. No migration has started. Next, inventory test injections and capture the regression baseline. The directory layout is proposed and can change during review.
+Phase 1 is complete. See the [baseline and probe inventory](BASELINE.md) and [Turn 4 handover](PROGRESS.md#turn-4--establish-the-regression-baseline-and-portable-fixtures). All suites passed after test-only corrections. The production build is unchanged. Phase 2 requires explicit approval. The plan-wide acceptance checks remain open until the restructure is verified.

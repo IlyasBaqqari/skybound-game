@@ -1,14 +1,10 @@
 import {existingPlayer} from './existing-player.mjs'
-import {chromium} from 'playwright'
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+import {baseURL,injectMain,launchBrowser} from './tests/helpers/browser.mjs'
+const browser=await launchBrowser()
 const page=await browser.newPage()
 await page.addInitScript(existingPlayer)
 page.on('pageerror',console.error)
-await page.route('**/main.js*',async route=>{
-const response=await route.fetch()
-const source=await response.text()
-await route.fulfill({response,body:source+'\nwindow.test='+run.toString()})
-})
+await injectMain(page,'window.test='+run.toString())
 function run(){
  const results=[]
  for(const [id,line] of routes.entries())for(const dir of [-1,1]){
@@ -31,7 +27,7 @@ function run(){
 }
 try{
  await page.addInitScript(()=>{window.requestAnimationFrame=()=>0})
- await page.goto('http://localhost:3000')
+ await page.goto(baseURL)
  const failures=await page.evaluate(()=>window.test())
  if(failures.length)throw Error(JSON.stringify(failures))
  console.log('Every road passed in both directions')

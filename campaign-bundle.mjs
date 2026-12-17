@@ -1,15 +1,14 @@
-import {chromium} from 'playwright'
+import {baseURL,launchBrowser} from './tests/helpers/browser.mjs'
+import {campaignSave} from './existing-player.mjs'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+const browser=await launchBrowser()
 try{
  const page=await browser.newPage({viewport:{width:740,height:360},isMobile:true,hasTouch:true})
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
- await page.addInitScript(()=>{
- for(let i=1;i<=16;i++)localStorage.setItem('skybound-trails-'+i,'40')
- window.requestAnimationFrame=f=>window.nextFrame=f
- })
- const url='http://localhost:3000/standalone/'
+ await page.addInitScript(campaignSave,{levels:16,time:'40'})
+ await page.addInitScript(()=>window.requestAnimationFrame=f=>window.nextFrame=f)
+ const url=baseURL+'/standalone/'
  await page.route('**/*',r=>{
  if(r.request().url()===url)return r.fulfill({path:'dist/index.html',contentType:'text/html'})
  errors.push(r.request().url())

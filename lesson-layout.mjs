@@ -1,8 +1,8 @@
 // Isolate the card illustrations and styles from rendering the landscape.
-import { chromium } from 'playwright'
+import {baseURL,launchBrowser} from './tests/helpers/browser.mjs'
 import { readFileSync } from 'node:fs'
 const read=p=>readFileSync(p,'utf8')
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']})
+const browser=await launchBrowser({webgl:false})
 try{
  const page=await browser.newPage()
  const cdp=await page.context().newCDPSession(page)
@@ -10,7 +10,7 @@ try{
  read('node_modules/@fontsource/'+p+'.css').replaceAll('./files/','/node_modules/@fontsource/'+p.split('/')[0]+'/files/'))
  const styles=[...fonts,...['progression','style','tide'].map(p=>read(p+'.css'))].join('\n')
  await page.route('**/cards',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset=utf-8><style>'+styles+'</style><body><script>'+read('lessons.js').replaceAll('export ','')+read('campaign.js').match(/const names=\[[^\]]+\]/)[0]+'</script>'}))
- await page.goto('http://localhost:3000/cards')
+ await page.goto(baseURL+'/cards')
  await page.evaluate(async()=>{teach(1,'Meadow Run',()=>{});await document.fonts.ready;card.close()})
  let bad=0
  for(const [w,h,touch] of [[360,640,true],[320,568,true],[740,360,true],[640,320,true],[844,390,true],[932,430,true],[1280,480,false],[900,540,false],[1440,900,false]]){

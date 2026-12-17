@@ -1,16 +1,13 @@
-import {chromium} from 'playwright'
+import {baseURL,injectMain,launchBrowser} from './tests/helpers/browser.mjs'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+const browser=await launchBrowser()
 try{
  const page=await browser.newPage({viewport:{width:880,height:520}})
  const errors=[]
  page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
  await page.addInitScript(()=>window.requestAnimationFrame=f=>window.nextFrame=f)
- await page.route('**/main.js*',async r=>{
- const response=await r.fetch()
- await r.fulfill({response,body:await response.text()+'\nwindow.qa=('+harness.toString()+')()'})
- })
- await page.goto('http://localhost:3000')
+ await injectMain(page,'window.qa=('+harness.toString()+')()')
+ await page.goto(baseURL)
  const run=(key,arg)=>page.evaluate(([key,arg])=>window.qa[key](arg),[key,arg])
  const click=async selector=>page.locator(selector).click({timeout:15000})
  const shot=async id=>{

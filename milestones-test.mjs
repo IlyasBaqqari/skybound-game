@@ -1,18 +1,15 @@
-import {chromium} from 'playwright'
+import {baseURL,injectMain,launchBrowser} from './tests/helpers/browser.mjs'
 import assert from 'node:assert/strict'
 import {existingPlayer} from './existing-player.mjs'
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+const browser=await launchBrowser()
 try{
  const page=await browser.newPage({viewport:{width:1200,height:820}})
  await page.addInitScript(existingPlayer)
  await page.addInitScript(()=>window.requestAnimationFrame=f=>window.tick=f)
  const errors=[]
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
- await page.route('**/main.js*',async r=>{
- const response=await r.fetch()
- await r.fulfill({response,body:await response.text()+'\nwindow.qa=('+harness.toString()+')()'})
- })
- await page.goto('http://localhost:3000')
+ await injectMain(page,'window.qa=('+harness.toString()+')()')
+ await page.goto(baseURL)
  const run=(key,...args)=>page.evaluate(([k,a])=>window.qa[k](...a),[key,args])
  const click=id=>page.locator('#'+id).click({timeout:6000})
  const close=async id=>{await click(id);await page.waitForFunction(()=>!window.qa.paused(),null,{polling:20})}

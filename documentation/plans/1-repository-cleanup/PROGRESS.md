@@ -78,3 +78,32 @@ Checked the planned files and upstream branch. Documentation only, so gameplay t
 ### Handover
 
 Preserve the previous handover. Capture game design and engineering context before implementation.
+
+---
+plan_id: 1
+turn: 4
+agent: "Codex"
+model: "Astra-6.3"
+effort: "High"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-17T19:27:02Z"
+revision: "89c8d9a"
+phase: "1"
+status: "completed"
+---
+
+## Turn 4 — Establish the regression baseline and portable fixtures
+
+### Progress
+
+Completed Phase 1 against a clean main matching origin at `89c8d9a`. Recorded the [baseline and injection inventory](BASELINE.md). Moved the gate test first and confirmed its assertions with a failing in-memory control. Centralised Chromium launch, localhost port, entry-module injection and common saves. Added repeatable three-world captures. Corrected test assumptions about dialog events, the reset destination and clearance over curved ramps. Game code, saved progress formats, seeded generation and the standalone HTML are unchanged.
+
+### Verification
+
+Ran a locked install and two builds. Both matched the tracked HTML byte for byte. All 47 original browser scripts use the shared launcher, and all 40 original entry probes use the page-scoped helper. The default port and port 3100 both worked. Verified the 24 course outcomes, eight timed chain cases, 359 Rift and 1,286 Isles traversal cases, 154 mobile states and all 1,100 collectible IDs and positions.
+
+Passed `npm test` including Isles and the campaign, chains, refinements, bundle and views scripts. The standalone smoke check opened every level from disk. Three fixed-clock reference PNGs matched repeated captures byte for byte. Captures remain local under `test-artifacts/`. Only macOS arm64 was exercised.
+
+### Handover
+
+No Phase 1 blockers. Stop here and wait for explicit Phase 2 approval under the [plan](PLAN.md). The next authorised phase would move files by responsibility in small batches and compare against this baseline. Keep the injection helper aligned with the entry path. The plan-wide offline onboarding playthrough remains outstanding. No changes published to GitHub.

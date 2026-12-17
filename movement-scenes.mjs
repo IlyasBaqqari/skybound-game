@@ -1,17 +1,15 @@
 import {existingPlayer} from './existing-player.mjs'
-import {chromium} from 'playwright'
+import {baseURL,injectMain,launchBrowser} from './tests/helpers/browser.mjs'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+const browser=await launchBrowser()
 try{
  const page=await browser.newPage({viewport:{width:1080,height:685},hasTouch:true})
- await page.addInitScript(existingPlayer)
+ await page.addInitScript(existingPlayer,{puzzles:'all'})
  const errors=[]
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  page.on('console',m=>{if(m.type()==='error'){errors.push(m.text().slice(0,240));console.log(m.text().slice(0,270))}})
  await page.addInitScript(()=>window.requestAnimationFrame=f=>window.frame=f)
- await page.route('**/main.js*',async route=>{
- const response=await route.fetch()
- await route.fulfill({response,body:await response.text()+`
+ await injectMain(page,`
  abilities.sliceCount=()=>450
  window.test={
  tick(n){for(let i=0;i<n;i++)step(1/120)},
@@ -26,14 +24,8 @@ try{
  const screen=p=>p.clone().add(new T.Vector3(0,1,0)).project(camera).toArray()
  return {framing:screen(pos),ghost:guide.visible&&screen(guide.position),hover:!!hover,stack:abilities.stack,hasDash:!!dash,jump:boostJump,ground:!!ground,charge:abilities.charge,vy,touchSprint,flight}},
  flight(){spawn();pos.y=camY=78;ground=null;grace=0;frame(previous)}
- }`})
- })
- await page.addInitScript(()=>{
- localStorage.setItem('skybound-highland-jigsaw-v1','255')
- localStorage.setItem('skybound-rift-jigsaw-v1','255')
- localStorage.setItem('skybound-solara-jigsaw-v1','4095')
- })
- await page.goto('http://localhost:3000')
+ }`)
+ await page.goto(baseURL)
  const run=(method,...args)=>page.evaluate(([method,args])=>window.test[method](...args),[method,args])
  const shot=async n=>{
  await page.waitForTimeout(175)

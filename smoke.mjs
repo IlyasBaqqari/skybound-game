@@ -1,18 +1,14 @@
-import {chromium} from 'playwright'
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+import {baseURL,launchBrowser} from './tests/helpers/browser.mjs'
+import {campaignSave} from './existing-player.mjs'
+const browser=await launchBrowser()
 const page=await browser.newPage({viewport:{width:900,height:570}})
 let errors=[]
 page.on('pageerror',e=>{console.error(e);errors.push(e)})
 page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.log(m.text())}})
-await page.addInitScript(()=>{
- window.requestAnimationFrame=f=>window.frame=f
- // Give this isolated render profile access to all scenes.
- for(let id=1;id<=28;id++)localStorage.setItem('skybound-trails-'+id,'65')
- localStorage.setItem('skybound-master-storm','65')
- localStorage.setItem('skybound-lessons-1',JSON.stringify(Array.from({length:28},(_,i)=>i+1)))
-})
+await page.addInitScript(()=>window.requestAnimationFrame=f=>window.frame=f)
+await page.addInitScript(campaignSave,{levels:28,time:'65',allLessons:true})
 try{
- await page.goto(process.argv[2]||'http://localhost:3000')
+ await page.goto(process.argv[2]||baseURL)
  for(const i of [0,...Array.from({length:28},(_,i)=>i+1),0]){
  await page.evaluate(i=>{
  const switching=i!==0||!document.body.classList.contains('free')

@@ -1,7 +1,7 @@
 import {existingPlayer} from './existing-player.mjs'
-import {chromium} from 'playwright'
+import {baseURL,injectMain,launchBrowser} from './tests/helpers/browser.mjs'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+const browser=await launchBrowser()
 try{
  const page=await browser.newPage({viewport:{width:1150,height:750}})
  await page.addInitScript(existingPlayer)
@@ -9,9 +9,7 @@ try{
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,140))})
  await page.addInitScript(()=>window.requestAnimationFrame=f=>window.frame=f)
- await page.route('**/main.js*',async route=>{
- const response=await route.fetch()
- await route.fulfill({response,body:await response.text()+`
+ await injectMain(page,`
  window.sim={
  tick(n){for(let i=0;i<n;i++)step(1/120)},
  pad(offset=0){
@@ -63,11 +61,11 @@ try{
  return !buried.length&&coinAreas.every(a=>rings.filter(r=>r.area===a).length===a.total)
  },
  level(i){build(i)},
+ resetPending(){return pendingLevel===1},
  resetFrames(){const render=renderer.render;renderer.render=()=>{};try{for(let j=0;j<12;j++)frame(previous+100)}finally{renderer.render=render}},
  appearance(){return [paint.shell.color.getHex(),!!suit.children[0].material.map]},
  }
- `})
- })
+ `)
  page.on('console',m=>{if(['log','error','warning'].includes(m.type()))console.log(m.text().slice(0,1600))})
  page.setDefaultTimeout(6500)
  const run=(method,...args)=>page.evaluate(([method,args])=>window.sim[method](...args),[method,args])
@@ -77,7 +75,7 @@ try{
  await page.waitForTimeout(400)
  await page.screenshot({path:'/tmp/rift-'+name+'.jpg',quality:90})
  }
- await page.goto('http://localhost:3000')
+ await page.goto(baseURL)
  await run('earn',199)
  await run('pad')
  await run('tick',380)
@@ -163,8 +161,14 @@ try{
  await run('pad');await run('tick',345);await page.click('#travel');await run('tick',110)
  assert.deepEqual(await run('stats'),[true,300,300,300,true,200,300])
  await open();await page.click('#resetProgress');await page.click('#confirmReset')
- await page.waitForTimeout(120)
- await page.evaluate(()=>window.sim.resetFrames())
+ await page.waitForFunction(()=>window.sim.resetPending(),null,{polling:25})
+ await run('resetFrames')
+ // Reset returns to Meadow Run. Check that first, then inspect Highland
+ // with only onboarding skipped, as in the dedicated reset test.
+ assert.equal(await page.textContent('#lessonName'),'Welcome to Skybound')
+ assert.deepEqual((await run('stats')).slice(4),[false,0,0])
+ await page.evaluate(()=>localStorage.removeItem('skybound-onboarding-v1'))
+ await page.reload()
  assert.deepEqual(await run('stats'),[false,0,300,300,false,0,0])
  assert.deepEqual(errors,[])
  console.log('Both worlds, travel, coin milestones, shared wardrobe and reset passed')

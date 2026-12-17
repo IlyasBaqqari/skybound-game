@@ -1,7 +1,7 @@
 import {existingPlayer} from './existing-player.mjs'
-import {chromium} from 'playwright'
+import {baseURL,injectMain,launchBrowser} from './tests/helpers/browser.mjs'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+const browser=await launchBrowser()
 try{
  const page=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:1200,height:830}})
  await page.addInitScript(existingPlayer)
@@ -9,11 +9,8 @@ try{
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  page.on('console',m=>{if(m.type()==='log')console.log(m.text());if(m.type()==='error'){errors.push(m.text());console.log(m.text().slice(0,340))}})
  await page.addInitScript(()=>window.requestAnimationFrame=f=>window.nextFrame=f)
- await page.route('**/main.js*',async route=>{
- const res=await route.fetch()
- await route.fulfill({response:res,body:await res.text()+'\nwindow.qa=('+harness.toString()+')()'})
- })
- await page.goto('http://localhost:3000')
+ await injectMain(page,'window.qa=('+harness.toString()+')()')
+ await page.goto(baseURL)
  const run=(m,arg)=>page.evaluate(([m,arg])=>window.qa[m](arg),[m,arg])
  const failures=[]
  const screens=[[320,568],[360,640],[375,667],[390,844],[412,915],[430,932],[540,720],[568,740],[568,320],[640,360],[667,375],[740,360],[768,1024],[820,1180],[1024,1366],[740,410],[812,375],[844,390],[896,414],[932,430],[1024,768],[1280,720]]

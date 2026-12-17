@@ -1,26 +1,28 @@
 import {existingPlayer} from './existing-player.mjs'
-import {chromium} from 'playwright'
+import {baseURL,injectMain,launchBrowser} from './tests/helpers/browser.mjs'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+const browser=await launchBrowser()
 try{
  const page=await browser.newPage({viewport:{width:960,height:640}})
  await page.addInitScript(existingPlayer)
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  await page.addInitScript(()=>{window.requestAnimationFrame=()=>0})
- await page.route('**/main.js*',async r=>{
- const response=await r.fetch()
- await r.fulfill({response,body:await response.text()+'\nwindow.probe=('+harness.toString()+')()'})
- })
- await page.goto('http://localhost:3000')
+ await injectMain(page,'window.probe=('+harness.toString()+')()')
+ await page.goto(baseURL)
  const run=(id,arg)=>page.evaluate(([key,x])=>window.probe[key](x),[id,arg])
  const shot=async id=>{if(process.env.SHOTS)await page.screenshot({path:'/tmp/finish-'+id+'.jpg',quality:90})}
  await run('lesson')
  await shot('lesson')
- await page.evaluate(()=>document.querySelector('#lesson button').click())
- await page.waitForFunction(()=>!document.querySelector('#lesson').open,{},{polling:100})
+ // teach() records the lesson in the queued close event, after .open turns false.
+ const dismiss=()=>page.evaluate(()=>new Promise(resolve=>{
+  const lesson=document.querySelector('#lesson')
+  lesson.addEventListener('close',()=>resolve(),{once:true})
+  lesson.querySelector('button').click()
+ }))
+ await dismiss()
  await run('again')
- await page.evaluate(()=>document.querySelector('#lesson button').click())
+ await dismiss()
  await run('landing')
  await shot('burst')
  await run('results')

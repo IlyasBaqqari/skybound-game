@@ -1,7 +1,7 @@
 import {existingPlayer} from './existing-player.mjs'
-import {chromium} from 'playwright'
+import {baseURL,injectMain,launchBrowser} from './tests/helpers/browser.mjs'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+const browser=await launchBrowser()
 try{
  const page=await browser.newPage({viewport:{width:1150,height:750}})
  await page.addInitScript(existingPlayer)
@@ -9,16 +9,13 @@ try{
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,140))})
  await page.addInitScript(()=>window.requestAnimationFrame=f=>window.frame=f)
- await page.route('**/main.js*',async route=>{
- const response=await route.fetch()
- await route.fulfill({response,body:await response.text()+`
+ await injectMain(page,`
  window.stats=()=>[mode,score,rings.length,rings.filter(r=>!r.visible).length,paint.shell.color.getHex(),paused]
  window.earn=n=>{for(const r of rings.slice(0,n)){takeRing(r);takeRing(r)}while(portal.cinematic)step(1/120)}
  window.change=level=>build(level)
  window.draw=()=>frame(previous)
  window.checkWorld=()=>[new Set(rings.map(r=>r.ringId)).size,[...areas,trails].reduce((a,r)=>a+r.found,0)]
- `})
- })
+ `)
  const stats=()=>page.evaluate(()=>window.stats())
  const shot=async id=>{
  if(process.env.SHOTS)await page.screenshot({path:'/tmp/look-'+id+'.png'})
@@ -28,7 +25,7 @@ try{
  const option=i=>page.locator('#looks button').nth(i)
  const open=async()=>{await page.click('#outfits');await page.waitForSelector('#wardrobe[open]')}
  const close=async()=>{await page.click('#closeLooks');await page.waitForFunction(()=>!window.stats()[5],null,{polling:25})}
- await page.goto('http://localhost:3000')
+ await page.goto(baseURL)
  await draw()
  assert.deepEqual(await stats(),[0,0,300,0,0xff570d,false])
  assert.deepEqual(await page.evaluate(()=>window.checkWorld()),[300,0])

@@ -1,18 +1,16 @@
 import {existingPlayer} from './existing-player.mjs'
-import {chromium} from 'playwright'
+import {baseURL,injectMain,launchBrowser} from './tests/helpers/browser.mjs'
 import assert from 'node:assert/strict'
 
 // Use a fresh, isolated browser profile. Never touch a player's real save.
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+const browser=await launchBrowser()
 try{
  const page=await browser.newPage({viewport:{width:1024,height:720}})
  await page.addInitScript(existingPlayer)
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  await page.addInitScript(()=>window.requestAnimationFrame=f=>window.frame=f)
- await page.route('**/main.js*',async route=>{
- const response=await route.fetch()
- await route.fulfill({response,body:await response.text()+`
+ await injectMain(page,`
  window.seedProgress=()=>{
  for(const r of rings)if(['Basecamp','Pine Ridge'].includes(r.area.name))takeRing(r)
  localStorage.setItem('skybound-solara-jigsaw-v1','511')
@@ -28,8 +26,7 @@ try{
  const mask=document.querySelector('canvas[style*="z-index: 20"]')
  return mask.hidden?-1:mask.getContext('2d').getImageData(10,10,1,1).data[3]
  }
- `})
- })
+ `)
  const state=()=>page.evaluate(()=>window.state())
  const storage=()=>page.evaluate(()=>({...localStorage}))
  const advance=n=>page.evaluate(n=>window.advance(n),n)
@@ -47,7 +44,7 @@ try{
  assert(!await page.isVisible('#outfits'))
  assert.deepEqual(await storage(),{'other-save':'keep','valley-other':'keep','skybound-campaign-keepsakes-v1':'[]','skybound-onboarding-v1':'{"phase":"welcome","seen":0}'})
  }
- await page.goto('http://localhost:3000')
+ await page.goto(baseURL)
  await page.evaluate(()=>window.seedProgress())
  await page.click('#outfits')
  await page.locator('#looks button').nth(1).click()

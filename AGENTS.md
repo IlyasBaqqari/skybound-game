@@ -19,7 +19,7 @@ For multi-stage work or proposals that need ongoing review, follow the [plans gu
 
 ## Build and verify
 
-Use Node.js 22.12 or later. Install dependencies with `npm ci` on a fresh checkout. Run `npm run dev -- --port 3000 --strictPort` in a separate terminal for browser tests. They expect localhost on port 3000 and Chromium at `/usr/bin/chromium`.
+Use Node.js 22.12 or later. Install dependencies with `npm ci` on a fresh checkout. Run `npm run dev -- --port 3000 --strictPort` in a separate terminal for browser tests. Set `SKYBOUND_PORT` for tests when using a different Vite port. The shared launcher uses `SKYBOUND_CHROMIUM`, system Chromium at `/usr/bin/chromium` or the Playwright shell installed with `npx playwright install chromium --only-shell`, in that order. Run `npm run test:views` for the three fixed world views. Keep generated captures in the ignored `test-artifacts/` directory.
 
 Choose checks based on the change. Add a regression case for fixes where practical.
 

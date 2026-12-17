@@ -1,7 +1,7 @@
 import {existingPlayer} from './existing-player.mjs'
-import {chromium} from 'playwright'
+import {baseURL,injectMain,launchBrowser} from './tests/helpers/browser.mjs'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+const browser=await launchBrowser()
 try{
  const page=await browser.newPage({viewport:{width:1010,height:656}})
  await page.addInitScript(existingPlayer)
@@ -9,9 +9,7 @@ try{
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  page.on('console',m=>{if(m.type()==='error'){errors.push(m.text().slice(0,240));console.log(errors.at(-1))}})
  await page.addInitScript(()=>window.requestAnimationFrame=f=>window.frame=f)
- await page.route('**/main.js*',async route=>{
- const response=await route.fetch()
- await route.fulfill({response,body:await response.text()+`
+ await injectMain(page,`
  window.atlas={
  tick(n){for(let i=0;i<n;i++)step(1/120)},
  pad(offset=0){
@@ -44,11 +42,23 @@ try{
  stats(){return [worldIndex,score,rings.length,new Set(rings.map(r=>r.ringId)).size,...closet.counts]},
  check(){
  const issues=[]
+ let bankSlices=0
  for(const r of rings){
  const {x,y,z}=r.position
- if(height(x,z)>y-.83||platforms.some(p=>p.y>y-1&&p.y<y+1.5&&Math.abs(p.x-x)<p.w/2&&Math.abs(p.z-z)<p.d/2))
+ // A ramp collider uses the high edge of each panel. Riders follow the
+ // circular surface, so measure clearance at the slice's actual position.
+ for(const bank of park.ramps){
+ const u=(x-bank.x)*bank.dx+(z-bank.z)*bank.dz
+ const side=(z-bank.z)*bank.dx-(x-bank.x)*bank.dz
+ if(u<0||u>bank.r*Math.sin(bank.max)||Math.abs(side)>bank.w/2)continue
+ const surface=bank.y+bank.r-Math.sqrt(bank.r**2-u**2)
+ if(Math.abs(y-surface-1.13)>.001)issues.push([r.area.name,x,z,'ramp clearance'])
+ bankSlices++
+ }
+ if(height(x,z)>y-.83||platforms.some(p=>p.kind!=='ramp'&&p.y>y-1&&p.y<y+1.5&&Math.abs(p.x-x)<p.w/2&&Math.abs(p.z-z)<p.d/2))
  issues.push([r.area.name,x|0,z|0])
  }
+ if(bankSlices!==2)issues.push(['Expected two ramp slices',bankSlices])
  return {issues,n:platforms.length,sites:sliceAreas.filter(a=>rings.filter(r=>r.area===a).length!==a.total).map(a=>a.name)}
  },
  lava(){
@@ -60,9 +70,8 @@ try{
  if(wipe||crash||ground!==p)throw Error('checkpoint')
  },
  level(){build(2);return [paint.shell.color.getHex(),!!suit.children[0].material.map]}
- }`})
- })
- await page.goto('http://localhost:3000')
+ }`)
+ await page.goto(baseURL)
  const run=(key,...args)=>page.evaluate(([key,a])=>window.atlas[key](...a),[key,args])
  const shot=async(name,...args)=>{
  if(process.env.QUICK&&name!=='volcano'&&name!=='inside')return

@@ -1,22 +1,15 @@
 import {existingPlayer} from './existing-player.mjs'
-import {chromium} from 'playwright'
+import {baseURL,injectMain,launchBrowser} from './tests/helpers/browser.mjs'
 import assert from 'node:assert/strict'
 // Exercise the real controller from each takeoff. Do not mutate the player's save.
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+const browser=await launchBrowser()
 try{
  const page=await browser.newPage()
- await page.addInitScript(existingPlayer)
+ await page.addInitScript(existingPlayer,{puzzles:'jumpDash'})
  page.on('pageerror',console.error)
  await page.addInitScript(()=>window.requestAnimationFrame=f=>window.frame=f)
- await page.route('**/main.js*',async route=>{
- const response=await route.fetch()
- await route.fulfill({response,body:await response.text()+'\nwindow.traverseRift='+traverseRift.toString()})
- })
- await page.addInitScript(()=>{
- localStorage.setItem('skybound-highland-jigsaw-v1','255')
- localStorage.setItem('skybound-rift-jigsaw-v1','255')
- })
- await page.goto('http://localhost:3000')
+ await injectMain(page,'window.traverseRift='+traverseRift.toString())
+ await page.goto(baseURL)
  const result=await page.evaluate(()=>window.traverseRift())
  console.log(JSON.stringify(result))
  assert.equal(result.failed.length,0)

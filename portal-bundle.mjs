@@ -1,9 +1,9 @@
 import {existingPlayer} from './existing-player.mjs'
-import {chromium} from 'playwright'
+import {baseURL,injectMain,launchBrowser} from './tests/helpers/browser.mjs'
 import assert from 'node:assert/strict'
 // Import a pre-coins save into an isolated copy of the single-file build.
 // Drive from the default spawn to the portal using regular movement keys.
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+const browser=await launchBrowser()
 try{
  const page=await browser.newPage({viewport:{width:640,height:460}})
  await page.addInitScript(existingPlayer)
@@ -11,15 +11,12 @@ try{
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,140))})
  await page.addInitScript(()=>window.requestAnimationFrame=f=>window.nextFrame=f)
- await page.route('**/main.js*',async route=>{
- const response=await route.fetch()
- await route.fulfill({response,body:await response.text()+`
+ await injectMain(page,`
  localStorage.setItem('skybound-highland-outfits-v1',JSON.stringify({rings:rings.slice(0,200).map(r=>r.ringId),look:2}))
- `})
- })
- await page.goto('http://localhost:3000/')
- await page.route('http://localhost:3000/bundle/',r=>r.fulfill({path:'dist/index.html',contentType:'text/html'}))
- await page.goto('http://localhost:3000/bundle/')
+ `)
+ await page.goto(baseURL+'/')
+ await page.route(baseURL+'/bundle/',r=>r.fulfill({path:'dist/index.html',contentType:'text/html'}))
+ await page.goto(baseURL+'/bundle/')
  const advance=n=>page.evaluate(n=>{
  window.mockTime??=performance.now()
  for(let i=0;i<n;i++)window.nextFrame(window.mockTime+=100)

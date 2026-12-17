@@ -1,12 +1,12 @@
-import {chromium} from 'playwright'
+import {baseURL,launchBrowser} from './tests/helpers/browser.mjs'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+const browser=await launchBrowser()
 try{
  const page=await browser.newPage({viewport:{width:360,height:640},isMobile:true,hasTouch:true})
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  await page.addInitScript(()=>window.requestAnimationFrame=f=>window.nextFrame=f)
- const url='http://localhost:3000/first-run/'
+ const url=baseURL+'/first-run/'
  await page.route('**/*',r=>{
  if(r.request().url()===url)return r.fulfill({path:process.argv[2]||'dist/index.html',contentType:'text/html'})
  errors.push(r.request().url())

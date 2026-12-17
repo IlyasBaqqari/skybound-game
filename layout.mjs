@@ -1,11 +1,11 @@
 import {existingPlayer} from './existing-player.mjs'
-import { chromium } from 'playwright'
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+import {baseURL,launchBrowser} from './tests/helpers/browser.mjs'
+const browser=await launchBrowser()
 const page=await browser.newPage({hasTouch:process.argv.includes("--touch")})
 await page.addInitScript(existingPlayer)
 await page.addInitScript(()=>window.requestAnimationFrame=f=>window.frame=f)
 try{
- await page.goto('http://localhost:3000/dist/index.html')
+ await page.goto(baseURL+'/dist/index.html')
  for(const [width,height] of [[1440,900],[1280,720],[960,590],[390,844],[375,667],[844,390]]){
  await page.setViewportSize({width,height})
  const rects=await page.evaluate(()=>['gauge','meter','map','jump','help'].map(id=>document.getElementById(id).getBoundingClientRect().toJSON()))
