@@ -1,4 +1,4 @@
-import {existingPlayer} from '../../existing-player.mjs'
+import {existingPlayer} from '../helpers/existing-player.mjs'
 import {baseURL,injectMain,launchBrowser} from '../helpers/browser.mjs'
 const browser=await launchBrowser()
 const page=await browser.newPage()

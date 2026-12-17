@@ -3,7 +3,7 @@ model: "GPT-6.3 Astra"
 effort: "Light"
 metadata_source: "User-supplied model and effort labels"
 created_at: "2026-12-16T23:24:54Z"
-updated_at: "2026-12-17T19:35:37Z"
+updated_at: "2026-12-17T19:59:11Z"
 id: 1
 status: paused
 ---
@@ -49,7 +49,7 @@ Preserve save keys, level and collectible IDs, seeded world generation, controls
 
 ### Phase 2 — Filesystem reorganisation
 
-- [ ] **Move files by responsibility.** Use Git moves in small batches. Update npm scripts, imports, HTML, CSS URLs, test paths and agent guidance in each batch. Check module initialisation order and standalone asset embedding. Keep the entry filename stable while moving it to `src/main.js`.
+- [x] **Move files by responsibility.** Use Git moves in small batches. Update npm scripts, imports, HTML, CSS URLs, test paths and agent guidance in each batch. Check module initialisation order and standalone asset embedding. Keep the entry filename stable while moving it to `src/main.js`.
 
 **Stop here. Verify this phase, update the handoff and report back.**
 
@@ -72,9 +72,9 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 
 ## Acceptance checks
 
-- [ ] From a clean checkout, run `npm ci`, `npm run build` and Vite on port 3000. Run `npm test` and the campaign, chains, refinements and bundle suites. Compare failures against the baseline.
-- [ ] Open the standalone build offline, finish onboarding and load an existing save. Verify world travel, rewards, movement and HUD layouts on desktop and both mobile orientations.
-- [ ] Compare fixed views, route outcomes and collectible IDs. Investigate any changes before accepting a move. Verify the root instructions and npm commands resolve to the new paths.
+- [x] From a clean checkout, run `npm ci`, `npm run build` and Vite on port 3000. Run `npm test` and the campaign, chains, refinements and bundle suites. Compare failures against the baseline.
+- [x] Open the standalone build offline, finish onboarding and load an existing save. Verify world travel, rewards, movement and HUD layouts on desktop and both mobile orientations.
+- [x] Compare fixed views, route outcomes and collectible IDs. Investigate any changes before accepting a move. Verify the root instructions and npm commands resolve to the new paths.
 
 ## Decisions
 
@@ -91,4 +91,4 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 
 ## Progress and handoff
 
-Phase 1 is complete. See the [baseline and probe inventory](BASELINE.md) and [Turn 4 handover](PROGRESS.md#turn-4--establish-the-regression-baseline-and-portable-fixtures). All suites passed after test-only corrections. The production build is unchanged. Phase 2 requires explicit approval. The plan-wide acceptance checks remain open until the restructure is verified.
+Phases 1 and 2 are complete. See the [baseline](BASELINE.md) and [Turn 5 handover](PROGRESS.md#turn-5--reorganise-files-by-responsibility). The standalone HTML and all three fixed views matched the baseline. Repeat the acceptance checks after future changes. Stop here pending explicit Phase 3 approval.

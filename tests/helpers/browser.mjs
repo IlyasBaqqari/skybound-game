@@ -17,7 +17,7 @@ export function launchBrowser({webgl=true}={}){
 // Append inside the served module so probes share its lexical scope.
 // Only the requesting Playwright page sees the extra code.
 export async function injectMain(page,script){
- await page.route('**/main.js*',async route=>{
+ await page.route('**/src/main.js*',async route=>{
   const response=await route.fetch()
   await route.fulfill({response,body:await response.text()+'\n'+script})
  })

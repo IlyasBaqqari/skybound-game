@@ -190,7 +190,26 @@ On **Night Express**, aim across diagonal gaps and check the ghost’s feet agai
 
 ## Continuing locally
 
-Open this folder in a local Codex conversation. The game, movement, race layouts and HUD logic live in main.js. Saffron Rift terrain, routes and coins live in rift.js. Solara Isles terrain, sea lanes, slices and volcano effects live in isles.js. Run `npm run test:isles` to check travel, rewards, the puzzle, water running, lava, flights and individual jumps in Solara Isles. Portal visuals, travel and the activation cutscene live in portal.js. Wardrobe saves, character models and flight patterns live in wardrobe.js, outfits.js and flight-gear.js. The Flow meter and pickups live in abilities.js. The jigsaws, shoreline pickups, water trail and eruption splash live in tide.js. Puzzle landmarks, clues and Flow Charge positions are in discoveries.js. Run node discovery.mjs for all six puzzle orders and node reward-check.mjs for the unlock screens. Look in wave-park.js for the ocean races, Tidal Lift and ramp physics. Course order, rewards and the progress screen live in campaign.js and progression.css. The technique cards live in lessons.js. See foothills.js for the opening valleys, curves.js for wall bends and trials.js for the advanced routes. Run `npm run test:campaign` to test course traversal, the cards, progression and unlocks. Run `npm run test:chains` to check both early and late follow-up inputs. Use node water-routes.mjs, node super-run.mjs and node progression.mjs for the pickup, water course and progression checks. The dash ghost, charge glow and release burst are in charge.js. The roads, valley terrain and lake crossing data are in valley.js. Sprint courses and their elevation profiles are in speedways.js. The boundary check and dot wipe are in boundaries.js. Run node drive.mjs with the dev server running for the bidirectional road test. The page and controls use index.html and style.css. Use the same test server for physics.mjs. With the default port, run `node smoke.mjs http://localhost:3000/dist/index.html` after building to check each scene in the standalone bundle.
+Start in [src/main.js](src/main.js) for the game loop, movement, race layouts and HUD. [index.html](index.html) loads that module. Stylesheets live in [styles](styles/) and SVGs in [assets/icons](assets/icons/).
+
+| Area | Where to look |
+| --- | --- |
+| World terrain and routes | [Highland Park](src/worlds/highland-park/), [Saffron Rift](src/worlds/saffron-rift/) and [Solara Isles](src/worlds/solara-isles/) |
+| Portals and first visits | [Shared world modules](src/worlds/shared/) |
+| Course order, opening valleys, trials and technique cards | [Levels](src/levels/) |
+| Boundaries, screen wipes and curved walls | [Core](src/core/) |
+| Flow powers and pickups | [Player abilities](src/player/abilities.js) |
+| Jigsaws, clues, Flow Charges and rewards | [Progression](src/progression/) |
+| Wardrobe, runner models and flight gear | [Wardrobe](src/ui/wardrobe.js) and [cosmetics](src/cosmetics/) |
+| Dash ghost, charging, water spray and finish celebration | [Effects](src/effects/) |
+
+Run focused checks from the repository root with Vite running. See [Browser tests](#browser-tests) for setup.
+
+- `npm run test:campaign` covers courses, lessons, progression and unlocks. `npm run test:chains` checks early and late inputs.
+- `npm run test:isles` covers travel, traversal, lava, flights, puzzles and rewards. For individual checks use `node tests/gameplay/water-routes.mjs`, `node tests/gameplay/super-run.mjs`, `node tests/progression/discovery.mjs`, `node tests/progression/progression.mjs` or `node tests/progression/reward-check.mjs`.
+- `node tests/worlds/drive.mjs` checks roads in both directions. `node tests/gameplay/physics.mjs` checks movement.
+- `npm run test:refinements` checks controls, mobile HUD layouts and flight.
+- After building, run `node tests/bundle/smoke.mjs http://localhost:3000/dist/index.html` to load every scene at the default port.
 
 ## Outfits
 

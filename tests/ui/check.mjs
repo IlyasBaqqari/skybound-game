@@ -1,0 +1,18 @@
+import {existingPlayer} from '../helpers/existing-player.mjs'
+import {baseURL,launchBrowser} from '../helpers/browser.mjs'
+const b=await launchBrowser()
+const p=await b.newPage({viewport:{width:1200,height:740}})
+await p.addInitScript(existingPlayer)
+p.on('pageerror',console.error)
+p.on('console',m=>{if(m.type()==='error')console.log(m.text())})
+await p.goto(process.argv[2]||baseURL)
+await p.waitForTimeout(1200)
+await p.screenshot({path:'test-artifacts/play.jpg'})
+await p.evaluate(()=>document.getElementById('levels').click())
+await p.locator('#choices button').first().evaluate(el=>el.click())
+await p.waitForTimeout(400)
+await p.screenshot({path:'test-artifacts/level.jpg'})
+await p.setViewportSize({width:390,height:844})
+await p.waitForTimeout(400)
+await p.screenshot({path:"test-artifacts/phone.jpg"})
+await b.close()

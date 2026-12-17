@@ -33,7 +33,7 @@ The gameplay suite including Isles, campaign, chains, refinements, bundle and fi
 
 ## Reproducible world views
 
-Run `npm run test:views` with Vite running. The test uses a returning player without collectibles, freezes animation and renders the WebGL canvas at each spawn at 960 × 600, pixel ratio 1 and time 1,000 ms. The HTML HUD is outside the canvas. The [reference manifest](../../../tests/world-views.json) records the camera, spawn, count and SHA-256 digests of the PNG and the ordered JSON rows `[ringId, x, y, z]`.
+Run `npm run test:views` with Vite running. The test uses a returning player without collectibles, freezes animation and renders the WebGL canvas at each spawn at 960 × 600, pixel ratio 1 and time 1,000 ms. The HTML HUD is outside the canvas. The [reference manifest](../../../tests/worlds/world-views.json) records the camera, spawn, count and SHA-256 digests of the PNG and the ordered JSON rows `[ringId, x, y, z]`.
 
 | World | Spawn (x, y, z) | Unique items |
 | --- | --- | ---: |
