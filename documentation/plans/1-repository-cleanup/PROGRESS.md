@@ -223,3 +223,30 @@ Fetched origin and checked the current branch, test commands and existing accept
 ### Handover
 
 Await explicit implementation approval. Start by freezing the unchanged reference and establishing measurement variation. Phase 4 remains separate.
+
+---
+plan_id: 1
+turn: 9
+agent: "Codex"
+model: "GPT-6.3 Astra"
+effort: "Extra High"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-17T22:44:13Z"
+revision: "59319b5"
+phase: "planning"
+status: "paused"
+---
+
+## Turn 9 — Check local handover readiness
+
+### Progress
+
+The owner wants local work only. Do not push. Use the current checkout on `codex/phase-1-regression-baseline`. Preserve the unrelated .gitignore edit. Read [Phase 3B safeguards](PLAN.md#mandatory-safeguards) before the extraction sequence in Review 1.
+
+### Verification
+
+Compared commit 59319b5 with c511d2b. Source, tests, package.json and dist match. The standalone SHA-256 is `2b52adf2c63590996189043af3dcf6b43ed6b5accbecbcc206e18a152e0a5d83`. BASELINE.md describes the older Phase 1 build. Confirmed 41 entry probes. Inspected tracked tests without running gameplay or benchmarks.
+
+### Handover
+
+Await explicit Phase 3B approval. Then establish the reference before changing game code. Existing tests provide starting points. Add reproducible tick replays, full-screen comparisons and timing, allocation and leak measurements. Document the finish check for each level across the separate suites. The offline smoke test loads scenes. The previous offline onboarding debugger probe is ignored and depends on build-specific names. Make verification repeatable without relying on that local file. Record commands, results and checkpoint commits as each batch passes.
