@@ -17,8 +17,12 @@ import {flightGear} from './cosmetics/flight-gear.js'
 import {makeRunner,showDesign} from './cosmetics/outfits.js'
 import {wardrobe} from './ui/wardrobe.js'
 import {chargeEffect,dashGhost,afterimages} from './effects/charge.js'
-import {Abilities,types,powerIcon} from './player/abilities.js'
+import {HARD_FALL,MIN_FLIGHT,OPEN_SUIT,OPEN_CHUTE} from './player/flight-limits.js'
+import {toast,formatTime,drawProgress,showFlow,hideFlow,drawPowerButton,drawPractice,drawTarget,drawFlight,drawFeedback} from './ui/hud.js'
+import {buildAtlas,drawMap} from './ui/map.js'
+import {Abilities,types} from './player/abilities.js'
 import {courses,approachTerrain} from './worlds/highland-park/speedways.js'
+import {FollowCamera,baseFov} from './core/camera.js'
 import {outside,drawWipe} from './core/boundaries.js'
 import {roads as routes,nearRoad,riverX,waterline,footbridges,bankDistance,lakeRadius,crossing,relief,valleyFloor,yards} from './worlds/highland-park/valley.js'
 import * as T from 'three'
@@ -32,12 +36,13 @@ import '../styles/tide.css'
 
 const $=id=>document.getElementById(id)
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(56,1,.17,940)
+const chase=new FollowCamera(camera,{height,localPlatforms,inside})
 const renderer=new T.WebGLRenderer({antialias:true})
 renderer.domElement.id='game'
 document.body.append(renderer.domElement)
 function resize(){
  camera.aspect=innerWidth/innerHeight
- camera.fov=camera.aspect<1?72:56
+ camera.fov=baseFov(camera.aspect)
  camera.updateProjectionMatrix()
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
  renderer.setSize(innerWidth,innerHeight)
@@ -200,7 +205,7 @@ const sliceAreas=isleSites.map(([name,x,z,radius,total,,,color],index)=>{
  const material=new T.MeshStandardMaterial({emissive:color,emissiveIntensity:.09,roughness:.31,vertexColors:true})
  return {name,x,z,radius,total,color,material,geometry:makeSlice(color),index,slice:true,found:0}
 })
-let area=trails,rift=false,isles=false,selectedWorld=0,worldIndex=0,limit=320,atlasScale=.68
+let area=trails,rift=false,isles=false,selectedWorld=0,worldIndex=0,limit=320
 let islandRoutes=[]
 const drawEruption=islandEffects(scene)
 function nearSummit(x,z){return isles?Math.hypot(x+276,z+278)<136:rift?Math.hypot(x,z)<116:Math.hypot(x-peakX,z-peakZ)<144}
@@ -1035,107 +1040,6 @@ function practiceLanding(p){
  attempt={run,dir,next:p.stage+dir,time:0}
  toast(run.skill)
  }
-}
-function practiceHUD(){
- if(won){$('practice').hidden=true;return}
- const touch=matchMedia('(pointer:coarse),(max-width:650px)').matches
- const el=$('practice')
- const launch=!!ground?.waterStart&&hasLagoon(mode)
- el.classList.toggle('launch',launch)
- if(mode===13&&nextGate>64){
- el.classList.add('launch')
- el.hidden=false
- el.textContent=launch?abilities.armed==='surf'?'Run to the ramp · Save Dash':"Collect purple, then gold":park.flying||hover||dash?'Full Dash through the violet hoop':'Ride the ramp, then Dash'
- return
- }
- if(mode===26&&nextGate===16&&surfTime){
- el.hidden=false;el.classList.add('launch')
- el.textContent=superKicked?'Land on the bridge':(touch?'Tap Jump':'Press Space')+' on the yellow wall'
- return
- }
- if(mode===16&&nextGate>24&&!won){
- el.classList.add('launch')
- const key=touch?'Tap ≋':'Press Shift'
- const kick=touch?'Tap Jump':'Press Space'
- el.hidden=false
- if(!surfTime)el.textContent=abilities.armed==='surf'?key+' to run':launch?'Collect Super Run':'Retry from the checkpoint'
- else if(nextGate<=32)el.textContent=touch?'Yellow pickups refill your run':'Climb the blue trail · Yellow pickups refill your run'
- else if(superKicked)el.textContent='Land on the finish bridge'
- else if(park.flying||park.tilt<0)el.textContent='Ride back down and try again'
- else if(nextGate<=36)el.textContent='Weave through the lake flags'
- else el.textContent=kick+' on the yellow wall'
- return
- }
- if(launch){
- el.hidden=surfTime>0
- const ready=abilities.armed==='surf'
- if(touch||innerWidth<=970)el.textContent=ready?(touch?'Tap ≋ to run':'Shift to run'):'Collect Super Run'
- else el.textContent=ready?'Face the flags · Press Shift to run':'Collect the yellow Super Run ahead'
- return
- }
- if(mode&&gateAt()?.liftOff&&boostJump&&!flight){
- el.hidden=false;el.classList.add('launch')
- el.textContent=touch?'At the apex · Tap Wingsuit':'At the apex · Press E'
- return
- }
- if(mode&&ground?.relay){
- el.hidden=false;el.classList.add('launch')
- const seq=ground.relay.sequence
- const launch=ground.order+1===ground.relay.order
- const complete=seq.every((move,i)=>move===abilities.stack.at(-1-i))
- el.textContent=launch?complete?ground.launch+' · Full charge':'Pick up the earlier power first':ground.launch
- return
- }
- if(mode&&ground?.launch){
- el.hidden=false;el.classList.add('launch')
- el.textContent=ground.launch+' · '+(touch?'Hold Power':'Hold Shift')
- return
- }
- if(mode&&(ground?.rail||ground?.railSide)){
- el.hidden=false;el.classList.add('launch')
- el.textContent=ground.curve?'Sprint along the curve · Hold forward':'Sprint and jump beside the mint stripe'
- return
- }
- if(mode===5&&gateAt()?.dive){
- const pool=gateAt().pool
- el.hidden=!!flight&&!pool;el.classList.add('launch')
- el.textContent=pool?'Dive into the chequered bay':touch?'Final dive · Tap Wingsuit':'Final dive · E for wingsuit'
- return
- }
- if((mode===27||mode===28)&&!flight){
- el.classList.add('launch');el.hidden=false
- el.textContent=mode===27?(touch?'Jump, then tap Glider':'Jump, then Q for glider'):(touch?'Jump, then tap Wingsuit':'Jump, then E for wingsuit')
- return
- }
- if(ground?.takeoff&&!flight&&mode){
- el.classList.add('launch')
- el.hidden=false;el.textContent=touch?'Wingsuit, then Glider':'E for suit · Q for glider'
- return
- }
- if((mode===14||mode===15)&&!flight&&ground){
- el.hidden=false
- el.textContent=mode===14?'Sprint beside the mint wall · Jump along it, then jump off':(touch?'Jump off the stripe · Wingsuit, then Glider':'Jump off the stripe · E for suit, Q for glider')
- return
- }
- if(worldIndex&&(descent.label||ground?.sailRun)){
- el.hidden=false;el.textContent=descent.label||ground.sailRun+' · Run off the end, then '+(touch?'tap Wingsuit':'press E')
- return
- }
- if(isles&&ground?.climbRoute){
- el.hidden=false
- el.textContent=ground.wallLine?'Sprint beside the mint stripe · Jump along the wall':ground.launch?(ground.dashTo?'Dash across the gap':'Super Jump · Full charge')+' · '+(touch?'Power':'Shift'):isleSites[ground.climbRoute][0]+' · '+(ground.segment+1)+' / '+isleSites[ground.climbRoute][4]
- return
- }
- if(rift&&ground?.gallery!==undefined&&(ground.launch||ground.gallery===14)){
- el.hidden=false
- el.textContent=ground.launch?'Starwatch · Hold '+(touch?'Power':'Shift')+' to full charge':'Starlight · Follow the west runway'
- return
- }
- el.hidden=!attempt
- if(!attempt)return
- const {run,time,next,dir}=attempt
- const progress=dir===1?next:run.points.length-1-next
- el.textContent=run.name+(dir<0?' ← ':' → ')+progress+'/'+run.points.length+'   '+time.toFixed(1)+'s'
 }
 function smallSpans(){
  for(const [x,z,w,d,y] of footbridges){
@@ -2052,7 +1956,7 @@ function build(level){
  wipe=0;returning=false
  worldIndex=level?0:+selectedWorld
  rift=worldIndex===1;isles=worldIndex===2
- limit=isles?480:320;atlasScale=isles?.455:.68
+ limit=isles?480:320
  xGrid=isles?wideGrid:localX;zGrid=isles?wideGrid:localZ;stride=xGrid.length
  islandRoutes=[]
  descent=isles?isleAir:riftAir
@@ -2130,7 +2034,13 @@ function build(level){
  indexIsles()
  const pieces=level?[]:discoveries(worldIndex,platforms,height,lightning)
  tide.load(level?-1:worldIndex,platforms,pieces,park.buoys)
- if(!mode)makeMap()
+ atlas=mode?null:buildAtlas(chart,{
+  isles,rift,height,wet,atLava,platforms,runs,portalPad,mountainPath,
+  paths:isles?islandPaths:rift?paths:routes,
+  summit:isles?islandRoutes[0]:rift?platforms.filter(p=>p.summit):traverse,
+  areas:isles?sliceAreas:rift?coinAreas:[...areas,trails],
+  labels:isles?isleSites.map(site=>site.slice(5,7)):rift?riftSites.map(site=>site.slice(6)):undefined
+ })
  batch(blocks)
  blocks.children[0].castShadow=blocks.children[0].receiveShadow=true
  shadowCenter.set(999,999,999)
@@ -2144,22 +2054,8 @@ const pos=runner.position,keys=new Set()
 let wallTime=0,kicked=false
 let chain=0,impact=0,contact=1
 let vx,vz,vy,yaw,pitch,ground,grace,buffer,phase=0,camY,stickX=0,stickZ=0,drag,stickId
-let toastTimer
-function toast(msg){
- $('toast').textContent=msg;clearTimeout(toastTimer)
- toastTimer=setTimeout(()=>$('toast').textContent='',1400)
-}
-function format(t){
- const pad=n=>String(Math.floor(n)).padStart(2,'0')
- return pad(t/60)+':'+pad(t%60)+'.'+pad(t*100%100)
-}
-function update(){
- $('count').textContent=score;$('time').textContent=format(elapsed)
- $('status').textContent='Checkpoint '+passed+' / '+checkpoints()
- document.querySelectorAll('.segments b').forEach((b,i)=>b.classList.toggle('active',i<=passed))
-}
-// Flight and hard landings use clearance above the surface directly below.
-const HARD_FALL=16, MIN_FLIGHT=10, OPEN_SUIT=.7, OPEN_CHUTE=.4
+function update(){drawProgress(score,elapsed,passed,checkpoints())}
+
 let flight='',deploy=0,apex=0,safe=null,crash=null,flowFlash=0,approach=0
 const gear=flightGear(body,runner,paint)
 const {suit,canopy}=gear,bolts=[]
@@ -2199,7 +2095,7 @@ const abilities=new Abilities(world)
 const tide=createTide(scene,()=>{paused=true;resetInput()},()=>abilities.capacity)
 const seaFloor={kind:'surf',y:waterline}
 let surfTime=0,surfYaw=0,surfSpan=20,grade=0
-let superKicked=false,bankPitch=0
+let superKicked=false
 abilities.has=kind=>tide.has(kind)
 abilities.sliceCount=()=>closet.slices
 // Trial pads loan the required move in levels. World pads instead demonstrate
@@ -2578,7 +2474,7 @@ function requestRespawn(){
 }
 function spawn(afterCrash=false){
  victoryLeft=0; spray.clear()
- superKicked=false;bankPitch=0
+ superKicked=false;chase.bankPitch=0
  park.reset();grade=0;abilities.flash=0
  chargeFX.reset();hover=powerHold=null;deferredRelease=false
  dash=null;boostJump=autoChute=false;abilities.charge=null;abilities.auto=null
@@ -2684,8 +2580,8 @@ function menu(type){
  '\n'+(touch?'Tap the puzzle icon.':'J opens the puzzle.')+' Flow Charges brighten beacons for 10s.'
  const next=journey.ready?nextLevel(mode):journey.next,trial=won&&openedTrial(mode)
  $('autorun').title='Hold back to stop, including at a portal'
- $('overlay').querySelector('p').textContent=choose?completed()+' / '+names.length+' cleared · Each skill check opens one Master Trial.':won?format(elapsed)+'  •  '+score+' / '+rings.length+' rings\nBest time '+format(best(mode)||elapsed)+(trial?'\nMaster Trial open · '+trial.title:''):advice
- if(choose)levelList(changeMode,format)
+ $('overlay').querySelector('p').textContent=choose?completed()+' / '+names.length+' cleared · Each skill check opens one Master Trial.':won?formatTime(elapsed)+'  •  '+score+' / '+rings.length+' rings\nBest time '+formatTime(best(mode)||elapsed)+(trial?'\nMaster Trial open · '+trial.title:''):advice
+ if(choose)levelList(changeMode,formatTime)
  const advance=next&&canEnter(next)
  $('resume').textContent=choose||tracking?'Back':finalLesson?'Continue':won?(advance?'Next level':'Choose level'):'Resume'
  $('resume').onclick=()=>tracking||choose?menu():!won?resume():finalLesson?enterPlayground():advance?changeMode(next):menu('levels')
@@ -2738,7 +2634,7 @@ function enterPlayground(){
 function startTour(){
  paused=true;resetInput()
  wipe=0
- camera.fov=camera.aspect<1?72:56
+ camera.fov=baseFov(camera.aspect)
  tide.showPieces(false)
  tour.start(worldIndex)
 }
@@ -3428,84 +3324,12 @@ function collectRings(){
  }
 }
 const chart=document.createElement('canvas')
-chart.width=chart.height=1840
-function makeMap(){
- const ctx=chart.getContext('2d')
- ctx.setTransform(4,0,0,4,0,0)
- for(let x=0;x<460;x+=.75)for(let z=0;z<460;z+=.75){
- const u=(x-230)/atlasScale,v=(z-230)/atlasScale
- const y=height(u,v)
- ctx.fillStyle=isles?(atLava(u,v)?'#ff6426':y<5?(y< -4?'#1267a2':'#20bcce'):y<9?'#ffd17e':y<23?'#6ac765':y<50?'#268f61':y<112?'#814f45':'#54374d'):wet(u,v)?'#31c8e6':rift?['#398e91','#b46a48','#d88857','#ebac6c','#dc8058','#be5641','#7e4058','#563856'][Math.min(7,Math.floor(y/16))]:Math.hypot(u+216,v-135)<65?'#966247':['#315750','#386459','#427661','#578966','#74a77a','#99ba9a','#bbd5ce'][Math.max(0,Math.min(6,Math.floor(y/19)))]
- ctx.fillRect(x,z,.75,.75)
- }
- ctx.save();ctx.translate(230,230);ctx.scale(atlasScale,atlasScale)
- ctx.strokeStyle='#ffdfaa99';ctx.lineWidth=2.4;ctx.setLineDash([5,7])
- ctx.setLineDash([]);ctx.lineWidth=4
- for(const path of isles?islandPaths:rift?paths:routes){
- ctx.beginPath();for(const p of path)ctx.lineTo(p.x,p.z);ctx.stroke()
- }
- ctx.setLineDash([]);ctx.beginPath()
- for(const p of isles?islandRoutes[0]:rift?platforms.filter(p=>p.summit):traverse)ctx.lineTo(p.x,p.z)
- ctx.strokeStyle='#674332';ctx.lineWidth=4;ctx.stroke()
- ctx.strokeStyle='#ffdf98';ctx.lineWidth=2;ctx.stroke()
- ctx.strokeStyle='#7af2ce';ctx.lineWidth=1.35;ctx.setLineDash([2,2])
- for(const run of runs){
- ctx.beginPath();for(const p of run.points)ctx.lineTo(p.x,p.z);ctx.stroke()
- }
- ctx.setLineDash([])
- for(const p of platforms){
- if(p.kind==='tree'||p.kind==='start')continue
- ctx.fillStyle=p.kind==='house'?'#ffac77':p.kind==='pad'?'#52ffc9':p.kind==='bridge'?'#e8bc78':'#a5ccd2'
- ctx.strokeStyle='#193543';ctx.lineWidth=.85
- ctx.strokeRect(p.x-p.w/2,p.z-p.d/2,p.w,p.d)
- ctx.fillRect(p.x-p.w/2,p.z-p.d/2,p.w,p.d)
- }
- ctx.restore()
-}
-// Badge centres in chart coordinates, offset so the paths remain visible.
-const labels=[[224,196],[346,145],[120,131],[204,52],[387,369],[70,292],[182,424],[390,34],[63,34],[140,259],[276,282],[359,207],[283,396],[52,187],[66,414]]
-function mapBadges(ctx,resolution){
- ctx.save();ctx.setTransform(resolution,0,0,resolution,0,0)
- ctx.textAlign='center';ctx.textBaseline='middle'
- ;(isles?sliceAreas:rift?coinAreas:[...areas,trails]).forEach((a,i)=>{
- const [x,y]=isles?isleSites[i].slice(5):rift?riftSites[i].slice(6):labels[i]
- ctx.font='700 14px Barlow'
- const w=Math.max(77,ctx.measureText(a.name).width+18)
- ctx.fillStyle='#102039f2'
- ctx.beginPath();ctx.roundRect(x-w/2,y-20,w,40,9);ctx.fill()
- ctx.fillStyle='white';ctx.fillText(a.name,x,y-8)
- ctx.font='700 14px Barlow'
- const count=a.found+' / '+a.total
- ctx.beginPath();ctx.arc(x-ctx.measureText(count).width/2-4,y+9,4.5,0,2*Math.PI)
- if(worldIndex){ctx.fillStyle=a.color;ctx.fill()}else{ctx.strokeStyle=a.color;ctx.lineWidth=3;ctx.stroke()}
- ctx.fillStyle=a.found===a.total?'#50ffd2':'#dfedf5';ctx.fillText(count,x+8,y+9)
- })
- ctx.restore()
-}
+let atlas
 const radar=$('radar').getContext('2d')
 $('map').onclick=()=>{
  const expanded=$('map').classList.toggle('large')
  $('map').setAttribute('aria-expanded',String(expanded))
 }
-const flow=$('flow')
-let popup
-function hideFlow(){
- popup?.cancel()
- flow.hidden=true
-}
-function showFlow(n){
- hideFlow()
- flow.hidden=false
- flow.textContent='×'+n+'  FLOW'
- flow.style.color='hsl('+((n*47+128)%360)+' 100% 72%)'
- popup=flow.animate([
- {opacity:0,transform:'translate(-50%,8px) scale(.75)'},
- {opacity:1,transform:'translate(-50%,-2px) scale(1.08)',offset:.14},
- {opacity:1,transform:'translate(-50%,-5px)',offset:.63},
- {opacity:0,transform:'translate(-50%,-18px)'}
- ],{duration:950,easing:'ease-out',fill:'forwards'})
-}
-
 const dashTrail=group(scene)
 guide.renderOrder=dashTrail.renderOrder=3
 const dotShape=new T.SphereGeometry(.086,8,6)
@@ -3545,166 +3369,38 @@ function showDashAim(){
  }
 }
 
-function flightButton(button,on,label){
- if(button.title===label)return
- button.title=label
- button.setAttribute('aria-label',label)
- button.setAttribute('aria-pressed',String(on))
-}
 function hud(){
  document.body.classList.toggle('aiming',!!hover)
  abilities.draw(yaw,chain,surfTime,surfSpan,runIncline())
- const actionButton=$('activate'),kind=abilities.armed
- actionButton.hidden=!kind||!!flight||!!abilities.auto
- if(kind&&actionButton.dataset.power!==kind){
- actionButton.dataset.power=kind
- actionButton.style.setProperty('--power',types[kind].color)
- actionButton.innerHTML=powerIcon(kind)
- actionButton.setAttribute('aria-label',types[kind].name)
- }
- practiceHUD()
- showDashAim()
- const marker=$('target')
- marker.hidden=true
- let pull=false
- if(mode&&nextGate<=gateCount()*4){
- const dest=gateAt()
- const goal=dest.airLine?.[dest.airIndex]||dest
- const dist=Math.hypot(goal.x-pos.x,goal.z-pos.z)
- if(goal.aerial&&!crash&&dist>6){
- const drop=pos.y-goal.y
- const heading=Math.atan2(pos.x-goal.x,pos.z-goal.z)
- const angle=yaw-heading
- const point=new T.Vector3(goal.x,goal.y+(goal.hoop?0:4),goal.z)
- camera.updateMatrixWorld()
- point.project(camera)
- const ahead=Math.cos(angle)>0
- const side=Math.sign(Math.sin(angle))
- const x=ahead?T.MathUtils.clamp(point.x,-.76,.76):side*.76
- marker.hidden=false
- marker.style.left=(50+50*x)+'%'
- marker.style.top=(ahead?T.MathUtils.clamp(42-50*point.y,32,73):50)+'%'
- marker.textContent=(ahead&&Math.abs(point.x)<.76?'◆':side>0?'▶':'◀')+' '+Math.round(dist)+' m · ↓ '+Math.round(drop)+' m'
- pull=!goal.pool&&!goal.hoop&&flight==='glide'&&(dist<drop*2.15+14||drop<18)
- }
- const hint=goal.pool?'Splashdown':goal.kind==='finish'?'Land to finish':goal.kind==='check'?'Checkpoint':goal.hoop?'Hoop':'Gate'
- $('status').textContent=hint+' · '+Math.round(dist)+' m'
- }
- const clearance=pos.y-below()
- const surfaceLevel=waterAt(pos.x,pos.z)
- const afloat=deepWater(pos.x,pos.z)&&below()===surfaceLevel
- const safeDrop=clearance<HARD_FALL||afloat
- const goalHeight=flight?HARD_FALL:MIN_FLIGHT
- const gauge=$('gauge')
- const base=ground&&ground!==fieldFloor?Math.max(height(pos.x,pos.z),wet(pos.x,pos.z)?surfaceLevel:-Infinity):pos.y-clearance
- const value=swimming?Math.max(0,surfaceLevel-pos.y):Math.max(0,pos.y-base)
- const color=swimming||afloat?'#62e4ff':flight?(safeDrop?'#65ffd0':'#ff8757'):value>MIN_FLIGHT?'#6affd9':'#ffcb65'
- gauge.style.setProperty('--tint',color)
- gauge.style.setProperty('--fill',Math.min(100,value/goalHeight*100)+'%')
- $('alt').textContent=(value<100?value.toFixed(1):Math.round(value))+' m'
- $('zone').textContent=swimming?'DEPTH':afloat?'WATER':flight?(safeDrop?'SAFE <16 m':'RISK ≥16 m'):'FLY >10 m'
- $('datum').textContent=swimming?'SURFACE':afloat?'SURFACE':ground&&ground!==fieldFloor?'TERRAIN':'GROUND'
- const suitOn=flight==='opening'||flight==='glide',chuteOn=flight==='chute'||flight==='land'
- const launch=ground&&(ground.takeoff||!mode&&pos.y>=161&&!ground.launch&&!ground.sailRun&&ground.gallery===undefined||(mode===4||mode===5)&&ground.order%8===3)
- const canQueue=boostJump&&vy>0&&clearance+vy*vy/48>MIN_FLIGHT
+ drawPowerButton(abilities.armed,flight,abilities.auto)
+ const gate=mode?gateAt():null
  const compact=matchMedia('(pointer:coarse),(max-width:650px)').matches
- const label=compact||hover||dash||swimming||crash||won||mode===5&&gateAt()?.dive&&!flight?'':mode&&gateAt()?.liftOff&&boostJump?'E · Wingsuit at the apex':
- mode===28&&!flight?'Jump · E for wingsuit':mode===28&&flight==='glide'?(gateAt()?.pool?'Dive into the water':'Steer through the hoops'):
- boostJump&&(canQueue||autoChute||clearance>MIN_FLIGHT)?(autoChute?'Q · Cancel apex glider':'Q · Quick glider'):
- mode===27&&!flight?'Jump · Q to glide':launch&&!ground?.launch?'Jump · E to fly':flight==='opening'?'Wingsuit · '+(OPEN_SUIT-deploy).toFixed(1)+' s':
- flight==='glide'?(clearance<=MIN_FLIGHT?'E · Fold suit':pull?'Q · Open glider now':'E · Fold suit    Q · Glider'):
- flight==='chute'?'Glider · '+(Math.ceil((OPEN_CHUTE-deploy)*10)/10).toFixed(1)+' s':
- flight==='land'?(safeDrop?'Glider open · Q to release':'Glider open · Risky release'):
- !ground&&clearance>MIN_FLIGHT?'E · Wingsuit    Q · Glider':''
- $('air').hidden=!label;$('air').textContent=!label?'':label+(ground?'':'   '+Math.max(0,Math.round(clearance))+' m')
- const flying=canFly()
- $('fly').hidden=mode===27||!flying||!suitOn&&clearance<=MIN_FLIGHT
- $('glider').hidden=mode===28||!flying||!autoChute&&!canQueue&&!chuteOn&&clearance<=MIN_FLIGHT
- flightButton($('fly'),suitOn,suitOn?'Fold wingsuit':'Wingsuit')
- flightButton($('glider'),chuteOn||autoChute,chuteOn?'Release glider':autoChute?'Cancel glider':'Glider')
- $('boost').classList.toggle('injured',!!crash)
- $('boost').classList.toggle('burning',!!crash?.burning)
- $('boost').style.opacity=crash?1:flowFlash>0?Math.sin(Math.PI*(flowFlash/.78)**3):0
+ const context={mode,gate,won,ground,flight,boostJump,compact,usingPower:!!(hover||dash)}
+ drawPractice(context,{
+  nextGate,surfTime,superKicked,park,
+  armed:abilities.armed,stack:abilities.stack,launch:!!ground?.waterStart&&hasLagoon(mode),
+  attempt,worldIndex,descentLabel:descent.label,
+  climbSite:isles&&ground?.climbRoute&&sliceAreas[ground.climbRoute]
+ })
+ showDashAim()
+ const pull=drawTarget({gate,pos,yaw,camera,crash,flight})
+ const floor=below()
+ const surfaceLevel=waterAt(pos.x,pos.z)
+ const elevated=ground&&ground!==fieldFloor
+ drawFlight(context,{
+  deploy,autoChute,vy,swimming,crash,pull,canFly:canFly(),
+  y:pos.y,clearance:pos.y-floor,surfaceLevel,
+  afloat:deepWater(pos.x,pos.z)&&floor===surfaceLevel,
+  terrain:elevated?Math.max(height(pos.x,pos.z),wet(pos.x,pos.z)?surfaceLevel:-Infinity):null
+ })
+ drawFeedback({crash,flowFlash,action,actionTime,surfTime,runMessage})
  for(const b of bolts){b.o.position.y=b.y+.17*Math.sin(performance.now()*.004);b.o.rotation.y=yaw+.4*Math.sin(performance.now()*.003)}
 
- $('combo').textContent=actionTime>0&&(!surfTime||runMessage)?action:''
- const ctx=radar,large=$('map').classList.contains('large')
- // Keep the island chart crisp when enlarged, and the small radar inexpensive.
- const resolution=large?2:1
- if(ctx.canvas.width!==460*resolution)ctx.canvas.width=ctx.canvas.height=460*resolution
- ctx.setTransform(resolution,0,0,resolution,0,0)
- ctx.fillStyle='#263f4d';ctx.fillRect(0,0,460,460)
- ctx.save()
- ctx.translate(230,230)
- // The 460px radar follows the player. M keeps the whole route in view.
- const overviewScale=mode>3 ? .70 : mode ? 1.51 : atlasScale
- const scale=large?overviewScale:isles?(flight?2.65:5.45):mode===11?1.6:flight?1.85:3.6
- ctx.scale(scale,scale)
- if(!large)ctx.translate(-pos.x,-pos.z)
- else if(mode&&mode<=3)ctx.translate(...[[0,0],[-54,16],[60,-32],[-42,94]][mode])
- if(!mode)ctx.drawImage(chart,-230/atlasScale,-230/atlasScale,460/atlasScale,460/atlasScale)
- const dot=(x,z,r,c)=>{ctx.beginPath();ctx.arc(x,z,r,0,Math.PI*2);ctx.fillStyle=c;ctx.fill()}
- if(mode){
- ctx.beginPath();ctx.moveTo(start.x,start.z)
- for(const p of route){
- if(p.airLine)for(const h of p.airLine)ctx.lineTo(h.x,h.z)
- ctx.lineTo(p.x,p.z)
- }
- ctx.strokeStyle='#86b8c2';ctx.lineWidth=Math.max(2,3/scale);ctx.stroke()
- for(const p of route){
- if(p.airLine)for(const [i,h] of p.airLine.entries()){
- const goal=p.order===nextGate&&i===p.airIndex
- dot(h.x,h.z,(goal?11:5)/scale,goal?'#ffaf39':p.order<nextGate||i<p.airIndex?'#39efc3':'#dbedee')
- }
- const active=p.order===nextGate&&!p.airLine?.[p.airIndex]
- const radius=active?5:p.order%4?2.5:4
- dot(p.x,p.z,Math.max(radius,(active?7:3)/scale),active?'#ffaf39':p.order<nextGate||p.kind==='check'?'#39efc3':'#dbedee')
- }
- $('place').style.color='white'
- $('place').textContent='Gate '+Math.min(gateCount(),nextGate/4)+' / '+gateCount()+' · '+Math.round(pos.y)+' m'
- }else{
- if(descent.target){
- dot(descent.target.x,descent.target.z,large?9:5,'#ff7523')
- }else if(attempt){
- const q=attempt.run.points[attempt.next]
- dot(q.x,q.z,large?8:4,'#ff7523')
- }else if(!large)for(const r of runs){
- for(const q of [r.points[0],r.points.at(-1)])dot(q.x,q.z,3,'#22ffbc')
- }
- for(const p of mountainPath)dot(p.x,p.z,large?6:3,p.summit<=summitStage?'#6bffd8':p.summit===summitStage+1?'#ff8732':'#fff')
- for(const p of abilities.items){
- dot(p.x,p.z,large?9:3.6,'#12213f')
- dot(p.x,p.z,large?6:2.6,p.cooldown?'#919caa':types[p.kind].color)
- }
- if(!large)for(const r of rings){
- if(!r.visible||Math.abs(pos.x-r.position.x)>130||Math.abs(pos.z-r.position.z)>130)continue
- dot(r.position.x,r.position.z,1.55,'#102436')
- dot(r.position.x,r.position.z,1.12,r.area.color)
- }
- for(const a of isles?sliceAreas.filter(a=>a.index!==21):rift?coinAreas.slice(0,-1):areas){
- dot(a.x,a.z,large?11:3,'#132634');dot(a.x,a.z,large?7:2,a.color)
- }
- if(large){
- for(const run of runs)for(const p of [run.points[0],run.points.at(-1)]){
- dot(p.x,p.z,6,'#102039');dot(p.x,p.z,4,'#38ffba')
- }
- mapBadges(ctx,resolution)
- }
- const {x:gx,z:gz}=portalPad
- const pr=large?8:3.4
- dot(gx,gz,pr,'#121b38');dot(gx,gz,pr*.79,portal.active?'#ff972a':'#d9e0ef');dot(gx,gz,pr*.44,'#172942')
- if(large){
- ctx.fillStyle='#142037';ctx.fillRect(gx-32,gz+19,64,21)
- ctx.textAlign='center';ctx.fillStyle='#ffcf87';ctx.font='bold 16px Barlow';ctx.fillText('Portal',gx,gz+35)
- }
- const here=localArea()
- $('place').textContent=large?(isles?'Solara Isles  ·  Slices   ':rift?'Saffron Rift  ·  Coins   ':'World rings   ')+score+' / '+rings.length:here.name+(!isles&&here===(rift?coinAreas:areas)[3]?' '+summitStage+'/5':'')+' · '+here.found+'/'+here.total
- $('place').style.color=large?'white':here.color
- }
- const arrow=(large?.57:1.43)/scale
- ctx.translate(pos.x,pos.z);ctx.rotate(-yaw);ctx.scale(arrow,arrow)
- ctx.beginPath();ctx.moveTo(0,-24);ctx.lineTo(-16,17);ctx.lineTo(0,10);ctx.lineTo(16,17);ctx.closePath()
- ctx.strokeStyle='#11253b';ctx.lineWidth=6;ctx.stroke();ctx.fillStyle='white';ctx.fill();ctx.restore()
+ drawMap(radar,$('place'),{pos,yaw,flight,large:$('map').classList.contains('large')},
+  mode?{mode,start,route,nextGate,total:gateCount()}:{
+   atlas,here:localArea(),target:descent.target,attempt,summitStage,items:abilities.items,
+   rings,score,portalActive:portal.active
+  })
 }
 
 // Screen-space streaks stay at the periphery and behind all controls.
@@ -3712,21 +3408,14 @@ const wind=document.createElement('canvas')
 wind.id='wind'
 document.body.prepend(wind)
 const air=wind.getContext('2d')
-let airflow=0,drift=0,zoomPose=0,dashShoulder=0
+let airflow=0,drift=0
 function speedEffects(speed,dt){
  chargeFX.draw(dt,abilities)
- const base=camera.aspect<1?72:56
  const intensity=T.MathUtils.smoothstep(speed,8.6,17)
- const boost=3*T.MathUtils.smoothstep(speed,0,9)+15*intensity
- // Fast lens pull, then a gradual squeeze over the three-second charge.
- const portrait=camera.aspect<1
- const tight=(portrait?46:34)-(portrait?16:13)*abilities.fraction
- zoomPose=T.MathUtils.damp(zoomPose,hover?1:0,hover?21:10,dt)
- // A vertical charge stays on the centre line, even after chaining from a dash.
- const shoulderTarget=hover&&abilities.armed==='dash'?1.94-.42*abilities.fraction:0
- dashShoulder=hover&&!shoulderTarget?0:T.MathUtils.damp(dashShoulder,shoulderTarget,hover?21:10,dt)
- camera.fov=T.MathUtils.damp(camera.fov,hover?tight:base+boost+(surfTime?21:0)-portal.zoom,hover?21:10,dt)
- camera.updateProjectionMatrix()
+ chase.updateLens(dt,{
+  speed,intensity,hover,armed:abilities.armed,fraction:abilities.fraction,
+  running:surfTime>0,zoom:portal.zoom
+ })
  const w=innerWidth,h=innerHeight
  if(wind.width!==w||wind.height!==h){wind.width=w;wind.height=h}
  const previousFlow=airflow
@@ -3773,7 +3462,7 @@ function frame(now){
  }else if(tour.active){advanceTour(dt)}else if(!paused){
  acc+=dt
  while(acc>=1/120&&!paused){step(1/120);acc-=1/120}
- if(mode)$('time').textContent=format(elapsed)
+ if(mode)$('time').textContent=formatTime(elapsed)
  rings.forEach((r,i)=>r.rotation.y=isles?yaw+.61*Math.sin(now*.0024+i):rift?now*.002+i:Math.sin(now*.002+i)*.76)
  }
  fieldFloor.y=height(pos.x,pos.z)
@@ -3789,38 +3478,10 @@ function frame(now){
  $('speed').textContent=speed.toFixed(1)
  speedEffects(speed,paused||portal.cinematic?0:dt)
  const normalFov=camera.fov
- const distance=(flight?11:camera.aspect<1?7.8:6.4)*(1+1.12*portal.pull+.105*zoomPose)
- // Offset the camera just enough to keep the ghost in sight at full zoom.
- const incline=park.riding?park.tilt:Math.atan(grade)
- bankPitch=T.MathUtils.damp(bankPitch,surfTime?incline:0,12,paused?0:dt)
- const angle=T.MathUtils.lerp(pitch-bankPitch*.82,.074,zoomPose)+.014*dashShoulder
- const orbit=bankPitch>.1?Math.max(-1.12,angle):Math.max(-.19,Math.min(1.42,angle))
- const radius=distance*Math.cos(orbit)
- camera.position.set(pos.x+radius*Math.sin(yaw),camY+1.73-impact*.14+distance*Math.sin(orbit),pos.z+radius*Math.cos(yaw))
- // Preserve a clear sightline past the raised arms and the flame at every
- // distance. The narrower portrait camera turns farther back towards the runner.
- const shoulder=dashShoulder
- const aimTurn=shoulder*T.MathUtils.lerp(.073,.041,T.MathUtils.smoothstep(camera.aspect,.48,1.4))
- camera.position.x+=shoulder*Math.cos(yaw)
- camera.position.z-=shoulder*Math.sin(yaw)
- camera.position.y-=zoomPose*.715
- const aim=new T.Vector3(pos.x,pos.y+1.4,pos.z)
- const full=camera.position.clone()
- for(let i=1;i<=22;i++){
- const sample=aim.clone().lerp(full,i/22)
- if(sample.y<height(sample.x,sample.z)+.25||localPlatforms(sample).some(p=>p.kind!=='tree'&&!(p.bottom!==undefined?sample.y<p.bottom:p.kind==='bridge'&&sample.y<p.y-1)&&sample.y<p.y+.16&&inside(p,sample))){
- const fraction=Math.max(.07,(i-1)/22)
- camera.position.copy(aim).lerp(full,fraction)
- // In a tight space, keep the runner from filling the entire view.
- if(zoomPose>.01){
- const widen=2*Math.atan(Math.tan(normalFov*Math.PI/360)/fraction)*180/Math.PI
- camera.fov=T.MathUtils.lerp(normalFov,Math.min(85,widen),zoomPose)
- camera.updateProjectionMatrix()
- }
- break
- }
- }
- camera.rotation.set(-angle,yaw+aimTurn,0,'YXZ')
+ const aim=chase.follow(paused?0:dt,{
+  pos,camY,yaw,pitch,impact,flight,pull:portal.pull,
+  incline:surfTime?(park.riding?park.tilt:Math.atan(grade)):0
+ })
  runner.visible=camera.position.distanceTo(aim)>1.18
  portal.draw(paused?0:dt,runner,shadow,camera)
  if(tour.active)tour.frame(camera,aim,runner,shadow)
@@ -3842,6 +3503,7 @@ function frame(now){
  drawCelebration(victoryLeft)
  drawWipe(tour.active?tour.wipe:portal.wipe||wipe)
  renderer.render(scene,camera)
+ // Obstructions and cinematics only override the lens for this render.
  camera.fov=normalFov
  requestAnimationFrame(frame)
 }

@@ -192,14 +192,15 @@ On **Night Express**, aim across diagonal gaps and check the ghost’s feet agai
 
 ## Continuing locally
 
-Start in [src/main.js](src/main.js) for the game loop, movement, race layouts and HUD. [index.html](index.html) loads that module. Stylesheets live in [styles](styles/) and SVGs in [assets/icons](assets/icons/).
+Start in [src/main.js](src/main.js) for the game loop, input, movement and race layouts. [index.html](index.html) loads that module. Stylesheets live in [styles](styles/) and SVGs in [assets/icons](assets/icons/).
 
 | Area | Where to look |
 | --- | --- |
 | World terrain and routes | [Highland Park](src/worlds/highland-park/), [Saffron Rift](src/worlds/saffron-rift/) and [Solara Isles](src/worlds/solara-isles/) |
-| Portals and first visits | [Shared world modules](src/worlds/shared/) |
+| Portals, first visits and timed flight trials | [Shared world modules](src/worlds/shared/) |
+| HUD prompts, gauges and navigation | [HUD](src/ui/hud.js) and [map](src/ui/map.js) |
 | Course order, opening valleys, trials and technique cards | [Levels](src/levels/) |
-| Boundaries, screen wipes and curved walls | [Core](src/core/) |
+| Follow camera, boundaries, screen wipes and curved walls | [Core](src/core/) |
 | Flow powers and pickups | [Player abilities](src/player/abilities.js) |
 | Jigsaws, clues, Flow Charges and rewards | [Progression](src/progression/) |
 | Wardrobe, runner models and flight gear | [Wardrobe](src/ui/wardrobe.js) and [cosmetics](src/cosmetics/) |
@@ -210,7 +211,7 @@ Run focused checks from the repository root with Vite running. See [Browser test
 - `npm run test:campaign` covers courses, lessons, progression and unlocks. `npm run test:chains` checks early and late inputs.
 - `npm run test:isles` covers travel, traversal, lava, flights, puzzles and rewards. For individual checks use `node tests/gameplay/water-routes.mjs`, `node tests/gameplay/super-run.mjs`, `node tests/progression/discovery.mjs`, `node tests/progression/progression.mjs` or `node tests/progression/reward-check.mjs`.
 - `node tests/worlds/drive.mjs` checks roads in both directions. `node tests/gameplay/physics.mjs` checks movement.
-- `npm run test:refinements` checks controls, mobile HUD layouts and flight.
+- `npm run test:refinements` checks the camera, controls, mobile HUD layouts and flight.
 - After building, run `node tests/bundle/smoke.mjs http://localhost:3000/dist/index.html` to load every scene at the default port.
 
 ## Outfits

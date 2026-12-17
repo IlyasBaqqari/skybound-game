@@ -1,6 +1,6 @@
 import * as T from 'three'
+import {flightTrials} from '../shared/flight-trials.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {flightTrial} from '../saffron-rift/rift.js'
 const {cos,sin,PI,hypot,abs,min,max}=Math
 const {smoothstep:fade,lerp}=T.MathUtils
 // Local orders double as persistent IDs. Label coordinates are on the 460px atlas.
@@ -918,9 +918,8 @@ export function islandEffects(scene){
 }
 // Two descending hoop runs cross the ocean, ending with room to deploy a canopy.
 export function islandFlights(scene){
- const runs=[
- flightTrial(scene,'Firebird',[-204,202,-278],[[-148,181,-278],[-76,159,-258],[-25,138,-210],[-45,117,-147],[-96,95,-100],[-129,72,-42],[-103,50,22]],'skybound-isles-run-'),
- flightTrial(scene,'Tailwind',[-299,129,338],[[-244,108,338],[-187,90,313],[-128,70,281],[-69,50,277],[-13,31,302]],'skybound-isles-run-')
- ]
- return {reset(){runs.forEach(t=>t.reset())},get label(){return runs.find(t=>t.label)?.label},get target(){return runs.find(t=>t.target)?.target},step(...args){runs.forEach(t=>t.step(...args))}}
+ return flightTrials(scene,'skybound-isles-run-',[
+  {name:'Firebird',launch:[-204,202,-278],course:[[-148,181,-278],[-76,159,-258],[-25,138,-210],[-45,117,-147],[-96,95,-100],[-129,72,-42],[-103,50,22]]},
+  {name:'Tailwind',launch:[-299,129,338],course:[[-244,108,338],[-187,90,313],[-128,70,281],[-69,50,277],[-13,31,302]]}
+ ])
 }

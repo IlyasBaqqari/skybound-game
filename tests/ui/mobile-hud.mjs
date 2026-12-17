@@ -27,6 +27,7 @@ try{
  assert.deepEqual(errors,[])
 }finally{await browser.close()}
 function harness(){
+ const flow=$('flow')
  abilities.has=()=>true
  abilities.sliceCount=()=>450
  return {check(state){

@@ -141,7 +141,7 @@ function harness(){
  place(x,z,a,floor===fieldFloor?height(x,z):floor===seaFloor?lakeLevel:floor.y,floor)
  if(floor!==checkpoint){
  startSurf(20)
- if(name==='climb'){grade=2.2;bankPitch=Math.atan(grade)}
+ if(name==='climb'){grade=2.2;chase.bankPitch=Math.atan(grade)}
  if(name==='return'){pos.y=camY=lakeLevel+22;ground=null;superKicked=true}
  }
  nextGate=name==='climb'?28:name==='lake'?36:name==='base'?28:40

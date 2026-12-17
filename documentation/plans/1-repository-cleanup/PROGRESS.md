@@ -139,3 +139,33 @@ Moved tests and fixtures into responsibility folders, then moved styles and icon
 ### Handover
 
 Phase 2 is complete on `codex/phase-1-regression-baseline`. No blockers. Local commit only. Wait for explicit approval before starting [Phase 3](PLAN.md).
+
+---
+plan_id: 1
+turn: 6
+agent: "Codex"
+model: "GPT-6.3 Astra"
+effort: "Extra High"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-17T21:55:05Z"
+revision: "b145ea2"
+phase: "3"
+status: "completed"
+---
+
+## Turn 6 — Extract the HUD, map, camera and shared flight trials
+
+### Progress
+
+Fetched origin and confirmed the branch was two commits ahead with no upstream changes. Left the existing .gitignore edit unstaged. Extracted HUD formatting and prompts, map drawing and the follow camera in sequence. Both the HUD and simulation use the same flight limits. The entry module still owns input, physics, frame order and rendering. Moved the timed flight builder used by Saffron Rift and Solara Isles into shared world code. Kept routes and record prefixes in each world. Updated the README, browser fixtures and standalone HTML. Added camera and map regression checks.
+
+### Verification
+
+- Tested on macOS arm64 with Node 26.13.1, Chromium 160.0.8195.19 and Vite on port 3000. A clean staged export with `npm ci --offline` reproduced the 1,128,642-byte build exactly. Checked README links, npm paths and the staged diff.
+- Ran `npm run test:views` before editing and after each extraction. Three PNGs, spawn points, camera settings and 1,100 collectible IDs and positions matched [Phase 1](BASELINE.md). A temporary probe matched 66 original HUD, camera and map samples across desktop and both touch orientations. Inspected the layouts. Blue Plunge already repeats the wingsuit hint on desktop and retains that behaviour.
+- Passed `npm test` including Isles, plus campaign, chains, refinements and bundle. Matched 24 course outcomes, eight timed chains, 359 Rift and 1,286 Isles traversals. All 154 mobile states passed. The new camera test initially checked uphill banking during a charged jump. Releasing the charge before testing the slope corrected the fixture.
+- Loaded all 28 levels from disk and returned to Basecamp. A temporary offline debugger probe simulated the first three gate sequences with rendering enabled. The reduced-resolution run timed out waiting for a lesson. At native resolution the full sequence passed through the Highland tour, Playground cards and reload. No test hooks shipped.
+
+### Handover
+
+Phase 3 is complete on `codex/phase-1-regression-baseline`. Local changes only. No blockers. Wait for explicit approval before starting [Phase 4](PLAN.md).

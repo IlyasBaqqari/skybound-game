@@ -3,7 +3,7 @@ model: "GPT-6.3 Astra"
 effort: "Light"
 metadata_source: "User-supplied model and effort labels"
 created_at: "2026-12-16T23:24:54Z"
-updated_at: "2026-12-17T19:59:11Z"
+updated_at: "2026-12-17T21:55:05Z"
 id: 1
 status: paused
 ---
@@ -55,7 +55,7 @@ Preserve save keys, level and collectible IDs, seeded world generation, controls
 
 ### Phase 3 — Architectural refactoring
 
-- [ ] **Extract behaviour incrementally.** Start with HUD formatting and map drawing, then camera calculations. Pass state explicitly and keep one owner for input, simulation and rendering. Leave physics in place until replay checks cover it. Extract shared world builders only after two worlds demonstrate the same need.
+- [x] **Extract behaviour incrementally.** Start with HUD formatting and map drawing, then camera calculations. Pass state explicitly and keep one owner for input, simulation and rendering. Leave physics in place until replay checks cover it. Extract shared world builders only after two worlds demonstrate the same need.
 
 **Stop here. Verify this phase, update the handoff and report back.**
 
@@ -91,4 +91,4 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 
 ## Progress and handoff
 
-Phases 1 and 2 are complete. See the [baseline](BASELINE.md) and [Turn 5 handover](PROGRESS.md#turn-5--reorganise-files-by-responsibility). The standalone HTML and all three fixed views matched the baseline. Repeat the acceptance checks after future changes. Stop here pending explicit Phase 3 approval.
+Phases 1–3 are complete. See the [baseline](BASELINE.md) and [Turn 6 handover](PROGRESS.md#turn-6--extract-the-hud-map-camera-and-shared-flight-trials). The rebuilt standalone file passed the offline checks. All three fixed views and 1,100 collectible records matched the baseline. Physics remains in the entry module pending replay coverage. Stop here pending explicit Phase 4 approval.

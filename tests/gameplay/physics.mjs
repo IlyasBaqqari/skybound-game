@@ -6,6 +6,7 @@ await page.addInitScript(existingPlayer,{puzzles:'jumpDash'})
 page.on('pageerror',console.error)
 await injectMain(page,'window.test='+run.toString())
 function run(){
+ const flow=$('flow')
  const results=[]
  const tick=(n=1)=>{for(let i=0;i<n;i++)step(1/120)}
  const assert=(condition,name)=>{if(!condition)throw Error(name+' '+JSON.stringify({pos,vx,vy,vz,contact,ground,climb,wallTime}))}
@@ -88,9 +89,12 @@ function run(){
  tick(60);assert(!wipe,'manual wipe complete '+source)
  }
  hud();const local=radar.getImageData(0,0,460,460).data
+ assert(radar.canvas.width===460&&$('place').textContent.startsWith('Basecamp '),'local map after respawn')
  $("map").click();hud();const overview=radar.getImageData(0,0,460,460).data
  assert(local.some((v,i)=>v!==overview[i]),"map toggle")
- $("map").click()
+ assert(radar.canvas.width===920&&$('place').textContent==='World rings   '+score+' / '+rings.length,'overview count and scale')
+ $("map").click();hud()
+ assert(radar.canvas.width===460&&$('map').getAttribute('aria-expanded')==='false','return to local map')
  const fov=camera.fov
  speedEffects(15,1)
  assert(camera.fov>fov+12&&airflow>.7,'sprint effects')

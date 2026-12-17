@@ -6,7 +6,7 @@
   "scripts": {
     "test:install": "node --import ./tests/helpers/playwright-path.mjs node_modules/playwright/cli.js install chromium --only-shell",
     "test:views": "node tests/worlds/world-views.mjs",
-    "test:refinements": "node tests/ui/refinements.mjs && node tests/ui/mobile-hud.mjs && node tests/gameplay/wings.mjs",
+    "test:refinements": "node tests/gameplay/camera.mjs && node tests/ui/refinements.mjs && node tests/ui/mobile-hud.mjs && node tests/gameplay/wings.mjs",
     "test:chains": "node tests/gameplay/chain-touch.mjs && TIMING=early node tests/gameplay/course-test.mjs 24 25 13 26 && TIMING=late node tests/gameplay/course-test.mjs 24 25 13 26",
     "test:campaign": "node tests/progression/onboarding-test.mjs && node tests/gameplay/finish-test.mjs && node tests/ui/lesson-layout.mjs && node tests/gameplay/academy.mjs && node tests/gameplay/course-test.mjs && node tests/gameplay/wings.mjs && node tests/gameplay/gates.mjs && node tests/progression/progression.mjs && node tests/progression/reward-check.mjs",
     "test": "node tests/progression/onboarding-test.mjs && node tests/ui/lesson-layout.mjs && node tests/gameplay/academy.mjs && node tests/gameplay/course-test.mjs && node tests/gameplay/audit-dash.mjs && node tests/gameplay/physics.mjs && node tests/gameplay/reverse.mjs && node tests/gameplay/supers.mjs && node tests/gameplay/level-pickups.mjs && node tests/gameplay/wings.mjs && node tests/gameplay/gates.mjs && node tests/progression/outfits.mjs && node tests/progression/gear.mjs && node tests/progression/reset.mjs && node tests/worlds/rift.mjs && node tests/worlds/rift-traversal.mjs && npm run test:isles",
