@@ -169,3 +169,30 @@ Fetched origin and confirmed the branch was two commits ahead with no upstream c
 ### Handover
 
 Phase 3 is complete on `codex/phase-1-regression-baseline`. Local changes only. No blockers. Wait for explicit approval before starting [Phase 4](PLAN.md).
+
+---
+plan_id: 1
+turn: 7
+agent: "Codex"
+model: "GPT-6.3 Astra"
+effort: "Extra High"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-17T22:37:51Z"
+revision: "c511d2b"
+phase: "planning"
+status: "in-review"
+---
+
+## Turn 7 — Propose Phase 3B
+
+### Progress
+
+Added [Review 1](PLAN.md#review-1--reduce-mainjs-to-startup-and-coordination) and a proposed Phase 3B before stabilisation. Preserved the original phases and decisions. Proposed fewer than 500 entry lines, construction first, a replay prerequisite for physics and focused checks between batches.
+
+### Verification
+
+Fetched origin and confirmed three local commits ahead with no incoming changes. Checked the 3,512-line inventory, 41 entry probes, build order, simulation timing and test commands against the checkout. Documentation only. No game tests or rebuild required. Left the existing .gitignore edit alone.
+
+### Handover
+
+Await explicit approval of Phase 3B. If approved, start with the baseline and probe dependencies. Phase 4 remains separate.
