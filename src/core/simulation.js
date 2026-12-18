@@ -1,5 +1,6 @@
 import {atLava,lavaY} from '../worlds/solara-isles/isles.js'
 import {toast} from '../ui/hud.js'
+import {tuning} from './tuning.js'
 
 export function createSimulation({
  portal,pos,closet,powerState,charging,boundaries,race,effects,menu,session,player,
@@ -35,7 +36,7 @@ export function createSimulation({
   movePlayer(dt)
   const water=waterAt(pos.x,pos.z)
   spray.step(dt,pos,water,player.ground===fieldFloor&&pos.y<water-.015&&wet(pos.x,pos.z),player.swimming&&pos.y>=water-1.1,player.vx,player.vz)
-  if(region.isles&&atLava(pos.x,pos.z)&&pos.y<=lavaY&&!transition.wipe&&!player.crash){
+  if(region.isles&&!tuning.noLavaBurn&&atLava(pos.x,pos.z)&&pos.y<=lavaY&&!transition.wipe&&!player.crash){
    pos.y=lavaY;player.camY=pos.y;wreck(true)
   }
   if(!transition.wipe&&!player.crash&&!race.won){

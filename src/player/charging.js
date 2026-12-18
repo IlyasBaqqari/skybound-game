@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {tuning} from '../core/tuning.js'
 
 export function createCharging({
  park,powerState,pos,player,avatar,abilities,collision,collectRings,tide,session,transition,
@@ -46,7 +47,7 @@ export function createCharging({
  }
 
  function choose(kind){
-  if(!tide.has(kind))return
+  if(!tuning.flowAlwaysEnabled&&!tide.has(kind))return
   if(!session.paused&&!transition.wipe&&!player.crash&&!portal.busy&&!powerState.powerHold)abilities.choose(kind)
  }
 
@@ -60,9 +61,10 @@ export function createCharging({
  function pressPower(source='keyboard'){
   if(park.riding||!abilities.armed||session.paused||transition.wipe||player.crash||player.climb||player.flight||powerState.dash||powerState.hover||portal.busy)return
   if(abilities.armed==='surf'){
-   const capacity=session.mode===16?10.5:20
-   if(powerState.surfTime>=capacity)return
-   abilities.stack.pop();race.started=true
+   const capacity=session.mode===16?10.5*(tuning.surfDuration/20):tuning.surfDuration
+   if(powerState.surfTime>=capacity&&!tuning.infiniteSurf)return
+   if(!tuning.infinitePowers)abilities.stack.pop()
+   race.started=true
    startSurf(capacity)
    return
   }
@@ -85,8 +87,8 @@ export function createCharging({
   chargeFX.fire(kind,fraction);abilities.burst(kind)
   const assisted=abilities.auto
   if(session.mode===13&&powerState.surfTime)endSurf()
-  if(!assisted)abilities.stack.pop()
-  else{
+  if(!assisted&&!tuning.infinitePowers)abilities.stack.pop()
+  else if(assisted){
    player.yaw=assisted.angle
    for(const other of abilities.items)if(other.pad&&other.pad===assisted.target)other.receive=true
    abilities.auto=null

@@ -63,6 +63,7 @@ import {createSpeedEffects} from './effects/speed.js'
 import {createInstruments} from './ui/instruments.js'
 import {createRender} from './core/render.js'
 import {createWorldBuilder} from './worlds/shared/build.js'
+import {tuning} from './core/tuning.js'
 
 // Live state is shared by reference. Position stays on the runner.
 const session={mode:0,paused:false}
@@ -328,7 +329,7 @@ function frame(now){
   }
   acc=0
  }else if(tour.active){advanceTour(dt)}else if(!session.paused){
-  acc+=dt
+  acc+=dt*tuning.timeScale
   while(acc>=1/120&&!session.paused){step(1/120);acc-=1/120}
   animate(now)
  }
@@ -338,11 +339,11 @@ function frame(now){
 }
 
 startGame()
-if(import.meta.env.DEV){
+if(import.meta.env.DEV&&import.meta.env.MODE==='devtools'){
  import('./dev/tools.js').then(({mountDevTools})=>mountDevTools({
-  $,session,region,player,pos,controls,race,rings,platforms,collections,abilities,tide,closet,
-  journey,portal,practiceRecords,surface,build,menu,resume,showAutoRun,updateAccess,beginGuide,
-  startTour,playgroundCards,startGame,update,hud,recovery
+  $,session,region,player,pos,powerState,controls,race,rings,platforms,collections,abilities,tide,
+  closet,journey,portal,practiceRecords,surface,water,collision,build,menu,resume,showAutoRun,
+  updateAccess,beginGuide,startTour,playgroundCards,startGame,update,hud,recovery
  }))
 }
 requestAnimationFrame(frame)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {tuning} from '../core/tuning.js'
 
 export const sliceSlotCost=450
 export const types={
@@ -62,25 +63,31 @@ export class Abilities{
  if(n>=3)this.gain(n===3?3:1)
  }
  get solved(){return Number(this.has('jump'))+Number(this.has('dash'))+Number(this.has('surf'))}
- get flowEnabled(){return !this.inLevel&&this.solved>0}
+ get flowEnabled(){return !this.inLevel&&(this.solved>0||tuning.flowAlwaysEnabled)}
  get single(){
+ if(tuning.flowAlwaysEnabled)return null
  if(this.solved!==1)return null
  return this.has('jump')?'jump':this.has('dash')?'dash':'surf'
  }
  get capacity(){
  // Storage milestones add together even if the slice reward comes first.
  const solved=this.solved
- return Number(solved>=1)+Number(solved>=3)+Number(this.sliceCount()>=sliceSlotCost)
+ const base=Number(solved>=1)+Number(solved>=3)+Number(this.sliceCount()>=sliceSlotCost)
+ return Math.min(4,base+tuning.extraSlots+(tuning.flowAlwaysEnabled&&base===0?1:0))
  }
  get armed(){return this.auto?.kind??this.stack.at(-1)??null}
- get duration(){return types[this.armed]?.duration||1}
+ get duration(){
+ const base=types[this.armed]?.duration||1
+ const scale=this.armed==='jump'?tuning.jumpChargeScale:this.armed==='dash'?tuning.dashChargeScale:1
+ return Math.max(.12,base*scale)
+ }
  gain(n){
  if(!this.flowEnabled)return
- this.points=Math.min(12,this.points+n)
+ this.points=Math.min(tuning.flowMax,this.points+n*tuning.flowGainScale)
  this.bankSingle()
  }
  bankSingle(){
- if(this.points!==12||this.inLevel||this.charge!==null||this.stack.length>=this.capacity)return
+ if(this.points<tuning.flowMax||this.inLevel||this.charge!==null||this.stack.length>=this.capacity)return
  const only=this.single
  if(only){
  this.store(only);this.points=0
@@ -93,19 +100,20 @@ export class Abilities{
  this.stack.push(kind)
  }
  choose(kind){
- if(!this.flowEnabled||this.points!==12||this.charge!==null||!this.has(kind)||this.single)return
- this.points=0
+ if(!this.flowEnabled||this.points<tuning.flowMax||this.charge!==null||!(tuning.flowAlwaysEnabled||this.has(kind))||this.single)return
+ this.points=tuning.alwaysFullFlow?tuning.flowMax:0
  this.store(kind)
  }
  get fraction(){
  // Give quick releases the exact minimum distance.
- return Math.max(0,((this.charge||0)-.1)/(this.duration-.1))
+ return Math.max(0,((this.charge||0)-.1)/Math.max(.02,this.duration-.1))
  }
  get distance(){
  if(!this.armed)return 0
  if(this.auto)return this.auto.amount
  const {base,max}=types[this.armed]
- return T.MathUtils.lerp(base,max,this.fraction)
+ const scale=this.armed==='jump'?tuning.jumpHeightScale:this.armed==='dash'?tuning.dashDistanceScale:1
+ return T.MathUtils.lerp(base,max,this.fraction)*scale
  }
  place(kind,x,y,z,levelPad=null){
  const root=new T.Group()
@@ -132,6 +140,7 @@ export class Abilities{
  this.items.push({kind:'surf',x,y:y+1.95,z,root,shared:true,refill,cooldown:0})
  }
  tick(dt,pos,ground,allowed){
+ if(tuning.alwaysFullFlow&&this.flowEnabled)this.points=tuning.flowMax
  this.bankSingle()
  this.flash=Math.max(0,this.flash-dt)
  if(this.charge!==null)this.charge=Math.min(this.duration,this.charge+dt)
@@ -167,13 +176,14 @@ export class Abilities{
  p.shell.color.set(inactive?'#646e79':types[p.kind].color)
  p.ink.color.set(inactive?'#aeb7c2':'white')
  }
- const full=this.flowEnabled&&this.points===12,running=remaining>0&&this.charge===null,kind=running?'surf':this.armed
+ const maxFlow=tuning.flowMax
+ const full=this.flowEnabled&&this.points>=maxFlow,running=remaining>0&&this.charge===null,kind=running?'surf':this.armed
  $('points').hidden=!this.flowEnabled
  meter.classList.toggle('full',full)
  $('pick').hidden=!full||this.single||this.charge!==null
- $('jumpChoice').hidden=!this.has('jump')
- $('surfChoice').hidden=!this.has('surf')
- $('dashChoice').hidden=!this.has('dash')
+ $('jumpChoice').hidden=!(tuning.flowAlwaysEnabled||this.has('jump'))
+ $('surfChoice').hidden=!(tuning.flowAlwaysEnabled||this.has('surf'))
+ $('dashChoice').hidden=!(tuning.flowAlwaysEnabled||this.has('dash'))
  const slots=this.inLevel?this.trialSlots:this.capacity
  $('ready').hidden=!kind&&!slots
  $('ready').classList.toggle('charging',this.charge!==null)
@@ -184,11 +194,14 @@ export class Abilities{
  $('aura').style.color=types[active].color
  $('aura').style.opacity=running?.4:this.charge!==null?.48+this.fraction*.32:this.flash*1.72
  }
- $('amount').textContent=this.points+'/12'
+ const shownPoints=Math.round(this.points*10)/10
+ $('amount').textContent=shownPoints+'/'+maxFlow
  const pending=this.flowEnabled&&chain<3?chain:0
+ const filledCells=Math.round(cells.length*this.points/maxFlow)
+ const pendingCells=Math.round(cells.length*(this.points+pending)/maxFlow)
  cells.forEach((c,i)=>{
- c.classList.toggle('on',i<this.points)
- c.classList.toggle('pending',i>=this.points&&i<this.points+pending)
+ c.classList.toggle('on',i<filledCells)
+ c.classList.toggle('pending',i>=filledCells&&i<pendingCells)
  })
  if(kind||slots){
  const info=types[kind]||{color:'#b5c8db'}

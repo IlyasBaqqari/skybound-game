@@ -1,5 +1,6 @@
 import {threshold,worlds} from '../worlds/shared/portal.js'
 import {toast} from '../ui/hud.js'
+import {tuning} from '../core/tuning.js'
 
 export function createPickups({
  effects,powerState,runIncline,session,race,park,recovery,endSurf,tide,pos,player,seaFloor,
@@ -9,9 +10,9 @@ export function createPickups({
 
  function pickups(dt){
   effects.flowFlash=Math.max(0,effects.flowFlash-dt)
-  if(powerState.surfTime>0){
+  if(powerState.surfTime>0&&!tuning.infiniteSurf){
    const downhill=Math.max(0,-runIncline())
-   powerState.surfTime-=dt*(1-.2*downhill)
+   powerState.surfTime-=dt*(1-.2*downhill)*tuning.surfDrainScale
    if(powerState.surfTime<=1e-8){
     if(session.mode===16&&race.nextGate>24&&!park.flying&&!powerState.superKicked)requestRespawn()
     endSurf()
@@ -21,7 +22,7 @@ export function createPickups({
   for(const b of bolts){
    b.cooldown-=dt
    if(b.cooldown<=0&&Math.abs(pos.y+1-b.y)<1.7&&Math.hypot(pos.x-b.o.position.x,pos.z-b.o.position.z)<1.6){
-    abilities.gain(6);tide.reveal();effects.flowFlash=.78;b.cooldown=24
+    abilities.gain(tuning.flowBoltGain);tide.reveal();effects.flowFlash=.78;b.cooldown=24
    }
    b.o.visible=b.cooldown<=0
   }
@@ -42,7 +43,7 @@ export function createPickups({
  function collectRings(){
   if(race.won)return
   const landed=player.ground&&player.contact<.36
-  const radius=powerState.boostJump&&!powerState.dash?4:landed?2.85:2.25
+  const radius=(powerState.boostJump&&!powerState.dash?4:landed?2.85:2.25)*tuning.pickupRadiusScale
   const vertical=powerState.dash?4:2.12
   for(const r of rings){
    if(!r.visible||Math.abs(pos.y+1-r.position.y)>vertical)continue

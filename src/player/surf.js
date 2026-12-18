@@ -1,4 +1,5 @@
 import {RUN} from './speeds.js'
+import {tuning} from '../core/tuning.js'
 import * as T from 'three'
 
 export function createSurf({
@@ -83,7 +84,7 @@ export function createSurf({
   if(park.flying&&park.catchReturn(pos,player.vy))player.yaw+=Math.PI
   if(!park.riding&&(!player.ground||player.ground!==seaFloor||!park.enter(pos,player.vx,player.vz)))return false
   const v=park.advance(pos,dt,dx,dz,player.buffer>0)
-  powerState.surfTime=Math.max(.001,powerState.surfTime-dt*Math.max(0,Math.sin(v.tilt))*1.65)
+  if(!tuning.infiniteSurf)powerState.surfTime=Math.max(.001,powerState.surfTime-dt*Math.max(0,Math.sin(v.tilt))*1.65*tuning.surfDrainScale)
   player.ground=null;player.grace=player.wallTime=player.edgeTime=player.buffer=0
   player.apex=pos.y;player.camY=T.MathUtils.damp(player.camY,pos.y,18,dt)
   if(v.kick){

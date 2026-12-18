@@ -1,9 +1,14 @@
 import { best, clearTimes, medals, order, setKeepsakes, setTime, sets } from '../levels/campaign.js'
 import { clearLessons, lessonIds, newLesson, readLessons, setLessons } from '../levels/lessons.js'
 import { outfits } from '../cosmetics/outfits.js'
+import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
 import { portals, worlds } from '../worlds/shared/portal.js'
+import { activeTuningOverrides, tuning } from '../core/tuning.js'
 
 const STORAGE_PREFIXES = ['skybound-', 'valley-']
+const DEV_KEY_PREFIX = 'skybound-dev-'
+const isGameSaveKey = (k) =>
+  !k.startsWith(DEV_KEY_PREFIX) && STORAGE_PREFIXES.some((p) => k.startsWith(p))
 
 export function createDevState(ctx) {
   const {
@@ -12,6 +17,7 @@ export function createDevState(ctx) {
     region,
     player,
     pos,
+    powerState,
     controls,
     race,
     rings,
@@ -24,6 +30,8 @@ export function createDevState(ctx) {
     portal,
     practiceRecords,
     surface,
+    water,
+    collision,
     build,
     resume,
     showAutoRun,
@@ -299,7 +307,7 @@ export function createDevState(ctx) {
 
   function fillFlow() {
     if (!abilities.flowEnabled) return false
-    abilities.points = 12
+    abilities.points = tuning.flowMax
     abilities.bankSingle()
     hud()
     return true
@@ -309,6 +317,7 @@ export function createDevState(ctx) {
     abilities.stack.length = 0
     abilities.points = 0
     abilities.charge = null
+    powerState.surfTime = 0
     hud()
   }
 
@@ -323,41 +332,218 @@ export function createDevState(ctx) {
     updateAccess()
   }
 
-  function findSafeGroundY(x, z, hintY) {
-    let bestY = surface.height(x, z)
-    let bestDiff = Infinity
+  // ---- Safe teleport validation & placement ----
+
+  const UNSAFE_KINDS = new Set(['ramp', 'tree', 'pad', 'bend'])
+
+  function isWalkablePlatform(p) {
+    if (!p || UNSAFE_KINDS.has(p.kind) || p.wall || p.rail || p.railSide) return false
+    if (p.radius) return p.radius >= 1.6
+    return p.w >= 2.2 && p.d >= 2.2
+  }
+
+  function isPlatformOverlappingHoriz(p, x, z, pad = 0.42) {
+    if (p.kind === 'bend') return collision.inside(p, { x, y: p.y, z })
+    if (p.radius) return Math.hypot(x - p.x, z - p.z) < p.radius + pad
+    if (p.w == null || p.d == null) return false
+    return Math.abs(x - p.x) < p.w / 2 + pad && Math.abs(z - p.z) < p.d / 2 + pad
+  }
+
+  function isSafeStandingSpot(x, y, z, floorPlatform = null) {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return false
+    const limit = region.limit - 10
+    if (Math.abs(x) >= limit || Math.abs(z) >= limit) return false
+
+    // Never stand on or near lava; only allow elevated walkable decks over the caldera.
+    if (region.isles && atLava(x, z)) {
+      if (!floorPlatform || y <= lavaY + 3) return false
+    }
+
+    const groundY = surface.height(x, z)
+    const waterY = water.waterAt(x, z)
+    const isWet = water.wet(x, z)
+
+    if (floorPlatform) {
+      if (!isWalkablePlatform(floorPlatform)) return false
+      if (y < groundY - 0.15) return false
+      if (isWet && y <= waterY + 0.15 && water.deepWater(x, z)) return false
+    } else {
+      if (isWet && groundY <= waterY + 0.4) return false
+      if (water.deepWater(x, z)) return false
+      // Ensure terrain isn't a sheer slope where the runner slides or gets blocked.
+      const sx = Math.abs(surface.height(x + 1.2, z) - surface.height(x - 1.2, z))
+      const sz = Math.abs(surface.height(x, z + 1.2) - surface.height(x, z - 1.2))
+      if (sx > 1.8 || sz > 1.8) return false
+    }
+
+    // Verify no solid geometry embeds the runner or blocks headroom.
+    const nearby = collision.localPlatforms({ x, z })
+    for (const p of nearby) {
+      if (p === floorPlatform) continue
+      if (!isPlatformOverlappingHoriz(p, x, z, 0.42)) continue
+      if (p.bottom !== undefined) {
+        if (y + 0.1 < p.y && y + 2.15 > p.bottom) return false
+      } else {
+        if (y < p.y - 0.08) return false
+      }
+    }
+    return true
+  }
+
+  function resolveSafeSpotAt(x, z, hintY) {
+    const nearby = collision.localPlatforms({ x, z })
+    const candidates = []
+    for (const p of nearby) {
+      if (!isWalkablePlatform(p)) continue
+      if (!isPlatformOverlappingHoriz(p, x, z, -0.55)) continue
+      if (isSafeStandingSpot(x, p.y, z, p)) {
+        candidates.push({ x, y: p.y, z, surface: p })
+      }
+    }
+    if (candidates.length) {
+      if (hintY !== undefined) {
+        candidates.sort((a, b) => Math.abs(a.y - hintY) - Math.abs(b.y - hintY))
+      } else {
+        candidates.sort((a, b) => b.y - a.y)
+      }
+      return candidates[0]
+    }
+    const gy = surface.height(x, z)
+    if (isSafeStandingSpot(x, gy, z, null)) {
+      return { x, y: gy, z, surface: null }
+    }
+    return null
+  }
+
+  function findSafeSpotNear(targetPos, { minDist = 4.2, preferLower = false } = {}) {
+    const px = targetPos.x
+    const py = targetPos.y
+    const pz = targetPos.z
+    const hintY = py - 1.13
+
+    // 1. Check rings of offsets at safe pickup clearance (outside 2.85 m landing radius).
+    for (const dist of [minDist, minDist + 1.4, minDist + 3.0, minDist + 5.0]) {
+      const steps = 12
+      let bestSpot = null
+      let bestScore = Infinity
+      for (let i = 0; i < steps; i++) {
+        const a = (i * Math.PI * 2) / steps
+        const cx = px + Math.cos(a) * dist
+        const cz = pz + Math.sin(a) * dist
+        const spot = resolveSafeSpotAt(cx, cz, hintY)
+        if (!spot) continue
+        const dy = Math.abs(spot.y - hintY)
+        if (dy > 4.5) continue
+        const score = dy + (preferLower ? spot.y * 0.02 : 0)
+        if (score < bestScore) {
+          bestScore = score
+          bestSpot = spot
+        }
+      }
+      if (bestSpot) return bestSpot
+    }
+
+    // 2. Fallback: find the nearest safe walkable platform deck near target.
+    let bestPlat = null
+    let bestDist = Infinity
     for (const p of platforms) {
-      if (p.w == null || p.d == null) continue
-      const hw = p.w / 2 + 0.6
-      const hd = p.d / 2 + 0.6
-      if (Math.abs(x - p.x) <= hw && Math.abs(z - p.z) <= hd) {
-        if (hintY !== undefined) {
-          const diff = Math.abs(p.y - hintY)
-          if (diff < bestDiff && p.y <= hintY + 2) {
-            bestDiff = diff
-            bestY = p.y
-          }
-        } else if (p.y > bestY) {
-          bestY = p.y
+      if (!isWalkablePlatform(p)) continue
+      const d = Math.hypot(p.x - px, p.z - pz)
+      if (d > 48 || Math.abs(p.y - hintY) > 12) continue
+      if (!isSafeStandingSpot(p.x, p.y, p.z, p)) continue
+      if (d < bestDist) {
+        bestDist = d
+        bestPlat = { x: p.x, y: p.y, z: p.z, surface: p }
+      }
+    }
+    if (bestPlat) return bestPlat
+
+    // 3. Final fallback: safe spot right under target if it's on a tiny isolated deck.
+    return resolveSafeSpotAt(px, pz, hintY)
+  }
+
+  function findSafeLandmarkSpot(area) {
+    // 1. Try exact landmark center if it is outside lava and completely safe.
+    const centerSpot = resolveSafeSpotAt(area.x, area.z)
+    if (centerSpot) return centerSpot
+
+    // 2. Prefer safe platforms or flat ground along this landmark's own collectibles.
+    //    This guarantees volcanic/tower landmarks (Mt Brasa, Ember Vault, Sunspire, Starwatch, etc.)
+    //    land on their real playable trails or entry stations rather than inside hazards.
+    const areaRings = rings.filter((r) => r.area === area)
+    if (areaRings.length) {
+      const scored = []
+      for (const r of areaRings) {
+        const spot = findSafeSpotNear(r.position, { minDist: 4.2, preferLower: true })
+        if (!spot) continue
+        // Prefer lower entry/trailhead spots with comfortable platforms.
+        const platBonus = spot.surface ? -8 : 0
+        const score = spot.y + platBonus
+        scored.push({ spot, lookAt: r.position, score })
+      }
+      if (scored.length) {
+        scored.sort((a, b) => a.score - b.score)
+        const chosen = scored[0]
+        const yaw = Math.atan2(chosen.spot.x - chosen.lookAt.x, chosen.spot.z - chosen.lookAt.z)
+        return { ...chosen.spot, yaw }
+      }
+    }
+
+    // 3. Spiral outward across the landmark radius looking for safe platforms or dry flat ground.
+    const maxRadius = Math.max(40, area.radius || 55)
+    for (let rad = 8; rad <= maxRadius; rad += 8) {
+      const steps = Math.max(12, Math.round(rad / 3))
+      for (let i = 0; i < steps; i++) {
+        const a = (i * Math.PI * 2) / steps
+        const cx = area.x + Math.cos(a) * rad
+        const cz = area.z + Math.sin(a) * rad
+        const spot = resolveSafeSpotAt(cx, cz)
+        if (spot) {
+          const yaw = Math.atan2(spot.x - area.x, spot.z - area.z)
+          return { ...spot, yaw }
         }
       }
     }
-    return bestY
+
+    // 4. Nearest safe walkable platform anywhere in the world to the landmark center.
+    let nearest = null
+    let bestD = Infinity
+    for (const p of platforms) {
+      if (!isWalkablePlatform(p)) continue
+      if (!isSafeStandingSpot(p.x, p.y, p.z, p)) continue
+      const d = Math.hypot(p.x - area.x, p.z - area.z)
+      if (d < bestD) {
+        bestD = d
+        nearest = {
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          surface: p,
+          yaw: Math.atan2(p.x - area.x, p.z - area.z),
+        }
+      }
+    }
+    return nearest
   }
 
-  function teleportTo(x, y, z, yaw) {
+  function teleportTo(x, y, z, yaw, surfaceRef = null) {
     recovery.clearFlight()
+    powerState.surfTime = 0
+    powerState.hover = null
+    powerState.dash = null
+    powerState.boostJump = false
+    powerState.autoChute = false
     player.vx = player.vy = player.vz = 0
     player.crash = null
     player.swimming = false
-    player.ground = null
+    player.ground = surfaceRef
     player.wall = null
     player.climb = null
     player.pivot = null
     player.chain = 0
     pos.set(x, y, z)
     player.camY = player.apex = y
-    player.safe = { x, y, z, surface: null }
+    player.safe = { x, y, z, surface: surfaceRef }
     if (yaw !== undefined) player.yaw = yaw
     resume()
   }
@@ -365,77 +551,47 @@ export function createDevState(ctx) {
   function teleportToPortal() {
     if (session.mode) return false
     const [px, py, pz] = portals[region.worldIndex]
+    const spot = findSafeSpotNear({ x: px, y: py + 1.13, z: pz }, { minDist: 7.2 })
+    if (spot) {
+      const yaw = Math.atan2(spot.x - px, spot.z - pz)
+      teleportTo(spot.x, spot.y + 0.08, spot.z, yaw, spot.surface)
+      return true
+    }
     const tx = px + 7.2
-    const tz = pz
-    const ty = Math.max(surface.height(tx, tz), py) + 0.4
-    const yaw = Math.atan2(tx - px, tz - pz)
-    teleportTo(tx, ty, tz, yaw)
+    const ty = Math.max(surface.height(tx, pz), py) + 0.25
+    teleportTo(tx, ty, pz, Math.atan2(tx - px, 0))
     return true
-  }
-
-  function teleportNearTarget(targetPos) {
-    const px = targetPos.x
-    const py = targetPos.y
-    const pz = targetPos.z
-    // Pick a nearby offset that shares a supporting platform when possible.
-    let chosen = null
-    for (const [dx, dz] of [
-      [0, 4.2],
-      [4.2, 0],
-      [0, -4.2],
-      [-4.2, 0],
-      [3.2, 3.2],
-      [-3.2, -3.2],
-    ]) {
-      const cx = px + dx
-      const cz = pz + dz
-      const cy = findSafeGroundY(cx, cz, py - 1)
-      if (Math.abs(cy - (py - 1.13)) < 3.5) {
-        chosen = [cx, cy + 0.25, cz]
-        break
-      }
-    }
-    if (!chosen) {
-      const cx = px
-      const cz = pz + 4.2
-      const cy = Math.max(surface.height(cx, cz), py - 1.1)
-      chosen = [cx, cy + 0.25, cz]
-    }
-    const yaw = Math.atan2(chosen[0] - px, chosen[2] - pz)
-    teleportTo(chosen[0], chosen[1], chosen[2], yaw)
   }
 
   function teleportToNearestCollectible() {
     const remaining = rings.filter((r) => r.visible)
     if (!remaining.length) return false
-    let closest = remaining[0]
-    let bestDist = pos.distanceToSquared(closest.position)
-    for (const r of remaining) {
-      const d = pos.distanceToSquared(r.position)
-      if (d < bestDist) {
-        bestDist = d
-        closest = r
-      }
+    remaining.sort((a, b) => pos.distanceToSquared(a.position) - pos.distanceToSquared(b.position))
+    for (const r of remaining.slice(0, 24)) {
+      const spot = findSafeSpotNear(r.position, { minDist: 4.2 })
+      if (!spot) continue
+      const yaw = Math.atan2(spot.x - r.position.x, spot.z - r.position.z)
+      teleportTo(spot.x, spot.y + 0.08, spot.z, yaw, spot.surface)
+      return true
     }
-    teleportNearTarget(closest.position)
-    return true
+    return false
   }
 
   function teleportToNearestPuzzlePiece() {
     if (session.mode) return false
     const remaining = tide.items.filter((o) => o.piece && o.root.visible)
     if (!remaining.length) return false
-    let closest = remaining[0]
-    let bestDist = pos.distanceToSquared(closest.root.position)
+    remaining.sort(
+      (a, b) => pos.distanceToSquared(a.root.position) - pos.distanceToSquared(b.root.position),
+    )
     for (const o of remaining) {
-      const d = pos.distanceToSquared(o.root.position)
-      if (d < bestDist) {
-        bestDist = d
-        closest = o
-      }
+      const spot = findSafeSpotNear(o.root.position, { minDist: 4.2 })
+      if (!spot) continue
+      const yaw = Math.atan2(spot.x - o.root.position.x, spot.z - o.root.position.z)
+      teleportTo(spot.x, spot.y + 0.08, spot.z, yaw, spot.surface)
+      return true
     }
-    teleportNearTarget(closest.root.position)
-    return true
+    return false
   }
 
   function getCurrentWorldLandmarks() {
@@ -444,15 +600,42 @@ export function createDevState(ctx) {
       region.worldIndex === 0
         ? collections.areas
         : region.worldIndex === 1
-          ? collections.coinAreas.slice(0, -1)
-          : collections.sliceAreas.slice(0, -1)
-    return list.map((a) => ({ name: a.name, x: a.x, z: a.z, color: a.color }))
+          ? collections.coinAreas.filter((a) => a.radius > 0)
+          : collections.sliceAreas.filter((a) => a.radius > 0)
+    return list.map((a) => ({
+      name: a.name,
+      x: a.x,
+      z: a.z,
+      radius: a.radius,
+      color: a.color,
+      area: a,
+    }))
   }
 
   function teleportToLandmark(landmark) {
     if (!landmark || session.mode) return false
-    const y = findSafeGroundY(landmark.x, landmark.z) + 0.5
-    teleportTo(landmark.x, y, landmark.z)
+    const spot = findSafeLandmarkSpot(landmark.area || landmark)
+    if (!spot) return false
+    teleportTo(spot.x, spot.y + 0.08, spot.z, spot.yaw, spot.surface)
+    return true
+  }
+
+  function teleportToCoords(x, y, z) {
+    const nx = Number(x)
+    const nz = Number(z)
+    if (!Number.isFinite(nx) || !Number.isFinite(nz)) return false
+    if (y === '' || y === null || y === undefined) {
+      const spot = resolveSafeSpotAt(nx, nz)
+      if (spot) {
+        teleportTo(spot.x, spot.y + 0.08, spot.z, undefined, spot.surface)
+        return true
+      }
+      teleportTo(nx, surface.height(nx, nz) + 0.25, nz)
+      return true
+    }
+    const ny = Number(y)
+    if (!Number.isFinite(ny)) return false
+    teleportTo(nx, ny, nz)
     return true
   }
 
@@ -578,9 +761,7 @@ export function createDevState(ctx) {
   function exportSaveJson() {
     const snapshot = {}
     try {
-      const keys = Object.keys(localStorage)
-        .filter((k) => STORAGE_PREFIXES.some((p) => k.startsWith(p)))
-        .sort()
+      const keys = Object.keys(localStorage).filter(isGameSaveKey).sort()
       for (const k of keys) snapshot[k] = localStorage.getItem(k)
     } catch {}
     return JSON.stringify(snapshot, null, 2)
@@ -592,10 +773,10 @@ export function createDevState(ctx) {
       throw new Error('Expected a JSON object mapping localStorage keys to strings.')
     }
     for (const key of Object.keys(localStorage)) {
-      if (STORAGE_PREFIXES.some((p) => key.startsWith(p))) localStorage.removeItem(key)
+      if (isGameSaveKey(key)) localStorage.removeItem(key)
     }
     for (const [key, value] of Object.entries(parsed)) {
-      if (STORAGE_PREFIXES.some((p) => key.startsWith(p)) && value !== null) {
+      if (isGameSaveKey(key) && value !== null) {
         localStorage.setItem(key, String(value))
       }
     }
@@ -604,7 +785,7 @@ export function createDevState(ctx) {
   function hardWipeAllStorage() {
     try {
       for (const key of Object.keys(localStorage)) {
-        if (STORAGE_PREFIXES.some((p) => key.startsWith(p))) localStorage.removeItem(key)
+        if (isGameSaveKey(key)) localStorage.removeItem(key)
       }
     } catch {}
   }
@@ -614,6 +795,7 @@ export function createDevState(ctx) {
     return {
       mode: session.mode,
       worldIndex: region.worldIndex,
+      pos: { x: pos.x, y: pos.y, z: pos.z },
       counts: closet.counts,
       wardrobe: closet.state(),
       puzzles: tide.stats.map((p) => ({
@@ -628,12 +810,14 @@ export function createDevState(ctx) {
       capacity: abilities.capacity,
       flowEnabled: abilities.flowEnabled,
       flowPoints: abilities.points,
+      flowMax: tuning.flowMax,
       stack: [...abilities.stack],
       journey: journey.state,
       lessons: readLessons(),
       autoRun: controls.autoRun,
       clearedCount: order.filter((id) => best(id) > 0).length,
       highlandCatalogReady: !!highlandCatalog,
+      overrides: activeTuningOverrides(),
       outfits,
       medals,
       sets,
@@ -661,11 +845,14 @@ export function createDevState(ctx) {
     clearPowers,
     jumpToWorld,
     jumpToLevel,
+    teleportTo,
     teleportToPortal,
     teleportToNearestCollectible,
     teleportToNearestPuzzlePiece,
     getCurrentWorldLandmarks,
     teleportToLandmark,
+    teleportToCoords,
+    findSafeLandmarkSpot,
     applyPreset,
     exportSaveJson,
     importSaveJson,

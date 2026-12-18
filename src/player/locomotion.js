@@ -4,6 +4,7 @@ import {atLava,lavaY} from '../worlds/solara-isles/isles.js'
 import {HARD_FALL} from './flight-limits.js'
 import {toast,showFlow} from '../ui/hud.js'
 import {waterline} from '../worlds/highland-park/valley.js'
+import {tuning} from '../core/tuning.js'
 import * as T from 'three'
 
 export function createLocomotion({
@@ -88,7 +89,7 @@ export function createLocomotion({
    if(!input||alignment<0||player.ground&&speed<2)player.pace=Math.max(0,player.pace-5*dt)
    else if(speed>6&&alignment>.55)player.pace=Math.min(1,player.pace+dt/RAMP_SECONDS)
   }
-  const target=(sprint?T.MathUtils.lerp(JOG,RUN,player.pace):WALK)*Math.min(1,input)
+  const target=(sprint?T.MathUtils.lerp(JOG,RUN,player.pace):WALK)*tuning.speedScale*Math.min(1,input)
   if(player.pivot)turn(dt)
   else if(powerState.surfTime>0&&park.flying){
    // Keep the launch vector. Steering only adds a small correction in the air.
@@ -99,7 +100,7 @@ export function createLocomotion({
    const angle=heading-powerState.surfYaw
    const turnLimit=(player.ground?4.7:3.65)*dt
    powerState.surfYaw+=T.MathUtils.clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-turnLimit,turnLimit)
-   speed=SURF_SPEED*(1+.18*T.MathUtils.clamp(powerState.grade,0,1))
+   speed=SURF_SPEED*tuning.surfSpeedScale*(1+.18*T.MathUtils.clamp(powerState.grade,0,1))
    player.vx=-Math.sin(powerState.surfYaw)*speed;player.vz=-Math.cos(powerState.surfYaw)*speed
   }
   else if(player.kickLock<=0&&!player.ground){
@@ -159,7 +160,7 @@ export function createLocomotion({
    player.wall=bend;player.wallTime=.16
    const {tx,tz,nx,nz,p}=bend
    const tangent=player.vx*tx+player.vz*tz,along=dx*tx+dz*tz
-   if(sprint&&Math.abs(tangent)>4.2&&Math.abs(tangent)>=speed*.55&&along*Math.sign(tangent)>.55&&player.runTime<1.3){
+   if(sprint&&Math.abs(tangent)>4.2&&Math.abs(tangent)>=speed*.55&&along*Math.sign(tangent)>.55&&player.runTime<1.3*tuning.wallRunDurationScale){
     const carry=Math.sign(tangent)*Math.max(9,Math.abs(tangent))
     // Keep the camera and the runner tangent to the inside of the arc.
     player.yaw-=p.side*carry*dt/(p.r-.27)
@@ -171,7 +172,7 @@ export function createLocomotion({
    player.wall=hit;player.wallTime=.16
    const tangent=player.wall.axis==='x'?player.vz:player.vx
    const along=player.wall.axis==='x'?dz:dx
-   if(sprint&&Math.abs(tangent)>4.2&&along*Math.sign(tangent)>.55&&Math.abs(tangent)>=speed*.55&&player.wall.inward<.84&&player.runTime<1.3){
+   if(sprint&&Math.abs(tangent)>4.2&&along*Math.sign(tangent)>.55&&Math.abs(tangent)>=speed*.55&&player.wall.inward<.84&&player.runTime<1.3*tuning.wallRunDurationScale){
     player.runTime+=dt
     player.vy=Math.max(player.vy,2.4-3.4*player.runTime)
     const pull=player.wall.p.striped?-player.wall.n*Math.max(0,player.wall.gap-.31)*10:0
@@ -192,7 +193,7 @@ export function createLocomotion({
    }
   }
   if(player.buffer>0&&player.grace>0){
-   const fast=player.contact<(speed>11?.32:.18)&&speed>6.6&&alignment>.65
+   const fast=player.contact<(speed>11?.32:.18)*tuning.chainWindowScale&&speed>6.6&&alignment>.65
    const edge=player.edgeTime>0&&alignment>.3
    const v=Math.hypot(player.vx,player.vz)
    if(!powerState.surfTime&&v>0&&(fast||edge)){
@@ -201,7 +202,7 @@ export function createLocomotion({
    }
    player.chain=fast?player.chain+1:0
    if(player.chain){showFlow(player.chain);if(!session.mode)abilities.link(player.chain)}
-   player.vy=T.MathUtils.lerp(10.3,8.65,T.MathUtils.smoothstep(speed,WALK,RUN))+(edge?2.3:0)
+   player.vy=(T.MathUtils.lerp(10.3,8.65,T.MathUtils.smoothstep(speed,WALK,RUN))+(edge?2.3:0))*tuning.jumpPowerScale
    // Flatten a high-speed jump onto the next close landing. Aiming
    // across the inside of a bend still leaves the player a free jump.
    const line=player.ground?.fastLine&&runs[player.ground.practice-1]
@@ -226,7 +227,7 @@ export function createLocomotion({
    feedback(player.runTime?'Wall leap':'Wall kick')
   }
   player.wallTime=Math.max(0,player.wallTime-dt)
-  if(player.contact>.34||speed<4)player.chain=0
+  if(player.contact>.34*tuning.chainWindowScale||speed<4)player.chain=0
   player.impact=Math.max(0,player.impact-dt*5)
   player.buffer=Math.max(0,player.buffer-dt);player.grace-=dt
   const lastY=pos.y,lastX=pos.x,lastZ=pos.z
@@ -247,7 +248,7 @@ export function createLocomotion({
   }
   move('x',player.vx*stride);move('z',player.vz*stride)
   if(curves.length)slideCurve(pos,lastX,lastZ)
-  player.vy-=24*dt;pos.y+=player.vy*dt
+  player.vy-=24*tuning.gravityScale*dt;pos.y+=player.vy*dt
   fieldFloor.y=height(pos.x,pos.z)
   const strideDistance=Math.hypot(pos.x-lastX,pos.z-lastZ)
   const level=waterAt(pos.x,pos.z)
@@ -258,7 +259,7 @@ export function createLocomotion({
   // airborne approach never enters ground grip. Water ramps have their own arc.
   const grip=follow&&strideDistance>.001&&Math.abs(slope)<=9
   powerState.grade=grip?T.MathUtils.damp(powerState.grade,slope,19,dt):0
-  if(grip&&rise>0)powerState.surfTime=Math.max(.001,powerState.surfTime-rise*.085)
+  if(grip&&rise>0&&!tuning.infiniteSurf)powerState.surfTime=Math.max(.001,powerState.surfTime-rise*.085*tuning.surfDrainScale)
   if(!grip&&(!session.mode||session.mode>3)&&fieldFloor.y>Math.max(lastY,pos.y)+1.15*strideDistance+.001&&(session.mode||region.worldIndex||highlandDetail(pos.x,pos.z).distance>3.2)){
    // Check beyond this physics tick so a steep hillside cannot become
    // an endless succession of tiny steps.
@@ -279,7 +280,7 @@ export function createLocomotion({
    const walking=player.ground&&player.vy<=0&&(p.road&&Math.abs(lastY-p.y)<.55||p.y>lastY&&canStep(p,lastY))&&fieldFloor.y<=p.y+.02
    if((walking||lastY>=p.y&&pos.y<=p.y)&&(!floor||p.y>floor.y))floor=p
   }
-  if(region.isles&&atLava(pos.x,pos.z)&&pos.y<=lavaY)return
+  if(region.isles&&!tuning.noLavaBurn&&atLava(pos.x,pos.z)&&pos.y<=lavaY)return
   if(!floor&&!player.ground)floor=gateLanding(lastY)
   if(player.vy<=0&&(pos.y<=level||grip)&&(!floor||floor.y<level)&&overWater){
    if(powerState.surfTime>0){seaFloor.y=level;floor=seaFloor}
@@ -288,7 +289,7 @@ export function createLocomotion({
   if(!floor&&(grip||pos.y<=fieldFloor.y||player.ground===fieldFloor&&player.vy<=0&&lastY-fieldFloor.y<.19))floor=fieldFloor
   if(floor){
    if(park.flying)park.reset()
-   if(!player.ground&&floor!==seaFloor&&player.apex-floor.y>=HARD_FALL){pos.y=floor.y;wreck();return}
+   if(!tuning.noCrash&&!player.ground&&floor!==seaFloor&&player.apex-floor.y>=HARD_FALL){pos.y=floor.y;wreck();return}
    finishLanding(floor)
   }else player.ground=null
   const velocity=Math.hypot(player.vx,player.vz)
