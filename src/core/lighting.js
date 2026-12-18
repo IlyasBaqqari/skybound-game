@@ -1,10 +1,10 @@
 import * as T from 'three'
 
 export function createLighting({scene,renderer}){
-scene.fog=new T.FogExp2(0xbceafa,.0034)
-const sky=new T.Mesh(new T.SphereGeometry(820,32,24),new T.ShaderMaterial({
- uniforms:{desert:{value:false},island:{value:false}},side:T.BackSide,vertexShader:'varying vec3 dir; varying float h; void main(){dir=position;h=position.y/820.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`uniform bool desert,island; varying vec3 dir; varying float h;void main(){
+ scene.fog=new T.FogExp2(0xbceafa,.0034)
+ const sky=new T.Mesh(new T.SphereGeometry(820,32,24),new T.ShaderMaterial({
+  uniforms:{desert:{value:false},island:{value:false}},side:T.BackSide,vertexShader:'varying vec3 dir; varying float h; void main(){dir=position;h=position.y/820.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`uniform bool desert,island; varying vec3 dir; varying float h;void main(){
  vec3 sky=mix(vec3(.72,.94,1.),vec3(.022,.34,.89),smoothstep(-.18,.25,h));
  if(island){
  sky=mix(vec3(.345,.831,.855),sky,smoothstep(.0,.32,h));
@@ -21,16 +21,16 @@ const sky=new T.Mesh(new T.SphereGeometry(820,32,24),new T.ShaderMaterial({
  gl_FragColor=vec4(sky,1.);
  #include <colorspace_fragment>
  }`}))
-scene.add(sky,new T.HemisphereLight(0xfffaff,0xb7d6ff,1.85))
-const sun=new T.DirectionalLight(0xfff3d9,2.1)
-sun.position.set(-32,55,18);scene.add(sun,sun.target)
-renderer.shadowMap.enabled=true
-renderer.shadowMap.type=T.PCFShadowMap
-renderer.shadowMap.autoUpdate=false
-sun.castShadow=true
-Object.assign(sun.shadow.camera,{left:-80,right:80,top:80,bottom:-80,far:180})
-sun.shadow.mapSize.set(2048,2048)
-sun.shadow.normalBias=.038
-sun.shadow.bias=-.00035
+ scene.add(sky,new T.HemisphereLight(0xfffaff,0xb7d6ff,1.85))
+ const sun=new T.DirectionalLight(0xfff3d9,2.1)
+ sun.position.set(-32,55,18);scene.add(sun,sun.target)
+ renderer.shadowMap.enabled=true
+ renderer.shadowMap.type=T.PCFShadowMap
+ renderer.shadowMap.autoUpdate=false
+ sun.castShadow=true
+ Object.assign(sun.shadow.camera,{left:-80,right:80,top:80,bottom:-80,far:180})
+ sun.shadow.mapSize.set(2048,2048)
+ sun.shadow.normalBias=.038
+ sun.shadow.bias=-.00035
  return {sky,sun}
 }

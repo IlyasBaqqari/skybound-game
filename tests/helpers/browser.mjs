@@ -17,9 +17,24 @@ export function launchBrowser({webgl=true}={}){
 
 // Append inside the served module so probes share its lexical scope.
 // Only the requesting Playwright page sees the extra code.
+const bindings=`
+import {T,hasLesson,teach,newLesson,lakeLevel,names,levelKey,canEnter,finish,best,clearTimes,completed,lavaY,OPEN_SUIT,OPEN_CHUTE,toast,formatTime,courses,routes,nearRoad,riverX,bankDistance,lakeRadius,RUN,WALK} from '/tests/helpers/probe-imports.js'
+const {sky}=lighting
+const {guide,motionTrail}=avatar
+const {gold,areas,coinAreas,sliceAreas}=collections
+const {highland,pathLength,breaks,mountainPath,highlandDetail}=mountain
+const {waterMesh,wet}=water
+const {collectible}=decks
+const {below,edgeReady}=collision
+const {clearFlight,requestRespawn,spawn}=recovery
+const {gateAt,gateLanding,checkProgress}=gates
+const {choose,pressJump,pressPower,releasePower}=charging
+const {finishLanding,land}=landing
+const {toggleSuit,toggleGlider,fly}=flightGearControls
+`
 export async function injectMain(page,script){
  await page.route('**/src/main.js*',async route=>{
   const response=await route.fetch()
-  await route.fulfill({response,body:await response.text()+'\n'+script})
+  await route.fulfill({response,body:await response.text()+bindings+script})
  })
 }

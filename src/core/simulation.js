@@ -2,42 +2,47 @@ import {atLava,lavaY} from '../worlds/solara-isles/isles.js'
 import {toast} from '../ui/hud.js'
 
 export function createSimulation({
- portal,pos,closet,powerState,releasePower,boundaries,race,effects,menu,session,player,
- navigation,controls,keys,resetInput,movePlayer,waterAt,spray,fieldFloor,wet,region,
- transition,wreck,trials,suit,checkProgress,checkPracticeGates
+ portal,pos,closet,powerState,charging,boundaries,race,effects,menu,session,player,
+ navigation,controls,keys,resetInput,movePlayer,water,spray,fieldFloor,region,transition,
+ recovery,trials,suit,gates,checkPracticeGates
 }){
-function step(dt){
- if(portal.cinematic){
- portal.tick(dt,pos,false,closet.counts)
- if(!portal.cinematic){
- closet.afterReveal()
- if(powerState.deferredRelease){powerState.deferredRelease=false;releasePower()}
+ const {releasePower}=charging
+ const {waterAt,wet}=water
+ const {wreck}=recovery
+ const {checkProgress}=gates
+
+ function step(dt){
+  if(portal.cinematic){
+   portal.tick(dt,pos,false,closet.counts)
+   if(!portal.cinematic){
+    closet.afterReveal()
+    if(powerState.deferredRelease){powerState.deferredRelease=false;releasePower()}
+   }
+   return
+  }
+  if(boundaries(dt))return
+  if(race.won){
+   effects.victoryLeft=Math.max(0,effects.victoryLeft-dt)
+   if(!effects.victoryLeft){menu();return}
+  }
+  if(!session.mode){
+   const still=player.ground===navigation.portalPad&&!player.crash&&!powerState.hover&&!player.climb&&!player.pivot&&!player.buffer&&Math.hypot(player.vx,player.vz)<.08&&
+    !controls.stickX&&!['KeyA','KeyD','ArrowLeft','ArrowRight'].some(k=>keys.has(k))&&
+    (controls.autoRun?keys.has('KeyS')||keys.has('ArrowDown')||controls.stickZ>.3:!controls.stickZ&&!['KeyW','KeyS','ArrowUp','ArrowDown'].some(k=>keys.has(k)))
+   portal.tick(dt,pos,still,closet.counts)
+   if(portal.busy){resetInput();return}
+  }
+  movePlayer(dt)
+  const water=waterAt(pos.x,pos.z)
+  spray.step(dt,pos,water,player.ground===fieldFloor&&pos.y<water-.015&&wet(pos.x,pos.z),player.swimming&&pos.y>=water-1.1,player.vx,player.vz)
+  if(region.isles&&atLava(pos.x,pos.z)&&pos.y<=lavaY&&!transition.wipe&&!player.crash){
+   pos.y=lavaY;player.camY=pos.y;wreck(true)
+  }
+  if(!transition.wipe&&!player.crash&&!race.won){
+   if(region.worldIndex)trials.descent.step(dt,pos,player.flight==='glide'||player.flight==='land'||player.flight==='chute'&&suit.visible,toast)
+   if(session.mode)checkProgress()
+   else checkPracticeGates()
+  }
  }
- return
- }
- if(boundaries(dt))return
- if(race.won){
- effects.victoryLeft=Math.max(0,effects.victoryLeft-dt)
- if(!effects.victoryLeft){menu();return}
- }
- if(!session.mode){
- const still=player.ground===navigation.portalPad&&!player.crash&&!powerState.hover&&!player.climb&&!player.pivot&&!player.buffer&&Math.hypot(player.vx,player.vz)<.08&&
- !controls.stickX&&!['KeyA','KeyD','ArrowLeft','ArrowRight'].some(k=>keys.has(k))&&
- (controls.autoRun?keys.has('KeyS')||keys.has('ArrowDown')||controls.stickZ>.3:!controls.stickZ&&!['KeyW','KeyS','ArrowUp','ArrowDown'].some(k=>keys.has(k)))
- portal.tick(dt,pos,still,closet.counts)
- if(portal.busy){resetInput();return}
- }
- movePlayer(dt)
- const water=waterAt(pos.x,pos.z)
- spray.step(dt,pos,water,player.ground===fieldFloor&&pos.y<water-.015&&wet(pos.x,pos.z),player.swimming&&pos.y>=water-1.1,player.vx,player.vz)
- if(region.isles&&atLava(pos.x,pos.z)&&pos.y<=lavaY&&!transition.wipe&&!player.crash){
- pos.y=lavaY;player.camY=pos.y;wreck(true)
- }
- if(!transition.wipe&&!player.crash&&!race.won){
- if(region.worldIndex)trials.descent.step(dt,pos,player.flight==='glide'||player.flight==='land'||player.flight==='chute'&&suit.visible,toast)
- if(session.mode)checkProgress()
- else checkPracticeGates()
- }
-}
  return {step}
 }

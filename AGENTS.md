@@ -12,9 +12,9 @@ For multi-stage work or proposals that need ongoing review, follow the [plans gu
 
 ## Where to make changes
 
-- Start with `src/main.js` for the Three.js game loop, input, physics and HUD integration. Follow its imports to the relevant module. Edit modules under `src/`, CSS under `styles/` and SVGs under `assets/icons/`. Vite generates the tracked `dist/index.html`.
-- For world changes, check the corresponding directory under `src/worlds/` and its supporting modules. Check collision, traversal at speed, map markers and collectible totals together.
-- For levels, check `campaign.js`, `trials.js` and `lessons.js` in `src/levels/`. Preserve saved level IDs when reordering courses. Test progression from a fresh profile as well as a returning one.
+- Use `src/main.js` for startup, wiring, resize and frame scheduling. Follow `src/core/input.js` for bindings, `src/core/simulation.js` for tick order, `src/player/` for movement and collision, `src/core/render.js` for rendering and `src/ui/instruments.js` for the HUD. Keep player state shared by reference and test access in `tests/helpers/`. Edit modules under `src/`, CSS under `styles/` and SVGs under `assets/icons/`. Vite generates the tracked `dist/index.html`.
+- For world changes, check the corresponding directory under `src/worlds/` and `src/worlds/shared/build.js`. Check collision, traversal at speed, map markers and collectible totals together.
+- For levels, check `layout.js`, `gates.js`, `campaign.js`, `trials.js` and `lessons.js` in `src/levels/`. Preserve saved level IDs when reordering courses. Test progression from a fresh profile as well as a returning one.
 - For powers and unlocks, check `src/player/abilities.js`, `src/ui/wardrobe.js` and `src/progression/rewards.js`. Keep level inventory rules separate from Playground progression. Preserve existing save keys and collectible IDs or provide a migration. Use isolated test profiles for resets.
 
 ## Build and verify

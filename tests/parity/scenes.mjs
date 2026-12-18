@@ -6,12 +6,14 @@ import assert from 'node:assert/strict'
 // Keep the real animation clock. Drive exactly one game frame per browser frame.
 function prepare(){
  window.show=(index)=>{
+  window.requests=0
   region.selectedWorld=index
   build(index===3?11:0)
   const spawnPoint=pos.toArray()
   session.paused=true
   previous=performance.now()
   frame(previous)
+  if(window.requests!==1)throw Error('Expected one scheduled frame after build')
   let objects=0
   scene.traverse(()=>objects++)
   return {spawnPoint,objects,platforms:platforms.length,rings:rings.length,...renderer.info.memory}
@@ -54,6 +56,8 @@ function prepare(){
  }
 }
 
+const cyclesToRun=Number(process.argv[3]??2)
+assert.ok(Number.isInteger(cyclesToRun)&&cyclesToRun>=2)
 const dir='test-artifacts/3b/'+(process.argv[2]||'candidate')
 await mkdir(dir,{recursive:true})
 const browser=await launchBrowser()
@@ -63,7 +67,11 @@ try{
  await page.addInitScript(()=>{
   window.realFrame=requestAnimationFrame.bind(window)
   window.loops=new Set()
-  window.requestAnimationFrame=fn=>window.loops.add(fn)
+  window.requests=0
+  window.requestAnimationFrame=fn=>{
+   window.loops.add(fn)
+   return ++window.requests
+  }
  })
  await injectMain(page,';('+prepare.toString()+')()')
  await page.goto(baseURL)
@@ -80,7 +88,7 @@ try{
   const row={...await page.evaluate(i=>window.sample(i),i),...await settled()}
   scenes.push(row);console.log(i,row)
  }
- for(let n=0;n<2;n++){
+ for(let n=0;n<cyclesToRun;n++){
   const cycle=[]
   for(const i of [0,1,2,3,0]){
    const row=await page.evaluate(i=>window.show(i),i)
@@ -88,8 +96,9 @@ try{
   }
   cycles.push(cycle);console.log('Highland return',cycle.at(-1))
   assert.deepEqual(cycle.map(r=>r.rings).slice(0,3),[300,300,500])
+  assert.ok(cycle.every(row=>row.loops===1))
   if(n)for(const [i,row] of cycle.entries()){
-   for(const key of ['spawnPoint','objects','platforms','rings','geometries','textures','loops'])
+   for(const key of ['spawnPoint','objects','platforms','rings','geometries','textures','loops','listeners'])
     assert.deepEqual(row[key],cycles[0][i][key],key+' at '+i)
   }
  }

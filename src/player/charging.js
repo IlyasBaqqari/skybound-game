@@ -1,103 +1,111 @@
 import * as T from 'three'
 
 export function createCharging({
- park,powerState,pos,player,body,abilities,localPlatforms,inside,HEAD_HEIGHT,runner,
- limbs,collectRings,tide,session,transition,portal,cancelHold,feedback,race,startSurf,
- chargeFX,endSurf,plotDash
+ park,powerState,pos,player,avatar,abilities,collision,collectRings,tide,session,transition,
+ portal,cancelHold,feedback,race,startSurf,chargeFX,endSurf,plotDash
 }){
-const JUMP_HEIGHT=2.1675
-// Starting a charge arrests a fall. Upward velocity finishes its arc.
-function holdPower(){
- park.reset()
- powerState.hover={x:pos.x,z:pos.z,base:pos.y,rise:Math.max(0,player.vy),vx:player.vx,vz:player.vz,from:player.ground}
- player.ground=null
- player.vx=player.vy=player.vz=player.wallTime=player.grace=player.buffer=player.edgeTime=player.kickLock=0
- player.pivot=null
- powerState.autoChute=powerState.boostJump=false
- body.rotation.x=body.rotation.z=0
-}
-function hoverStep(dt){
- const h=powerState.hover
- h.rise=Math.max(0,h.rise-24*dt)
- h.base+=h.rise*dt
- const lift=abilities.armed==='dash'?(h.from?.85:0)+(h.from?3.35:JUMP_HEIGHT)*T.MathUtils.smoothstep(abilities.charge,0,abilities.duration):0
- let nextY=h.base+lift
- // A charged rise must respect the same overhead arches as a normal jump.
- for(const p of localPlatforms()){
- if(p.bottom===undefined||!inside(p)||pos.y+HEAD_HEIGHT>p.bottom+.001)continue
- if(nextY+HEAD_HEIGHT>=p.bottom){
- nextY=p.bottom-HEAD_HEIGHT
- h.rise=0
+ const {body,runner,limbs}=avatar
+ const {localPlatforms,inside,HEAD_HEIGHT}=collision
+
+ const JUMP_HEIGHT=2.1675
+ // Starting a charge arrests a fall. Upward velocity finishes its arc.
+
+ function holdPower(){
+  park.reset()
+  powerState.hover={x:pos.x,z:pos.z,base:pos.y,rise:Math.max(0,player.vy),vx:player.vx,vz:player.vz,from:player.ground}
+  player.ground=null
+  player.vx=player.vy=player.vz=player.wallTime=player.grace=player.buffer=player.edgeTime=player.kickLock=0
+  player.pivot=null
+  powerState.autoChute=powerState.boostJump=false
+  body.rotation.x=body.rotation.z=0
  }
+
+ function hoverStep(dt){
+  const h=powerState.hover
+  h.rise=Math.max(0,h.rise-24*dt)
+  h.base+=h.rise*dt
+  const lift=abilities.armed==='dash'?(h.from?.85:0)+(h.from?3.35:JUMP_HEIGHT)*T.MathUtils.smoothstep(abilities.charge,0,abilities.duration):0
+  let nextY=h.base+lift
+  // A charged rise must respect the same overhead arches as a normal jump.
+  for(const p of localPlatforms()){
+   if(p.bottom===undefined||!inside(p)||pos.y+HEAD_HEIGHT>p.bottom+.001)continue
+   if(nextY+HEAD_HEIGHT>=p.bottom){
+    nextY=p.bottom-HEAD_HEIGHT
+    h.rise=0
+   }
+  }
+  pos.set(h.x,nextY,h.z)
+  player.apex=Math.max(player.apex,pos.y)
+  runner.rotation.y=player.yaw
+  player.camY=T.MathUtils.damp(player.camY,pos.y,9,dt)
+  for(const {arm,leg,k} of limbs){
+   arm.rotation.set(-.25,0,k*(.68+.38*abilities.fraction))
+   leg.rotation.x=k*.26
+  }
+  collectRings()
  }
- pos.set(h.x,nextY,h.z)
- player.apex=Math.max(player.apex,pos.y)
- runner.rotation.y=player.yaw
- player.camY=T.MathUtils.damp(player.camY,pos.y,9,dt)
- for(const {arm,leg,k} of limbs){
- arm.rotation.set(-.25,0,k*(.68+.38*abilities.fraction))
- leg.rotation.x=k*.26
+
+ function choose(kind){
+  if(!tide.has(kind))return
+  if(!session.paused&&!transition.wipe&&!player.crash&&!portal.busy&&!powerState.powerHold)abilities.choose(kind)
  }
- collectRings()
-}
-function choose(kind){
- if(!tide.has(kind))return
- if(!session.paused&&!transition.wipe&&!player.crash&&!portal.busy&&!powerState.powerHold)abilities.choose(kind)
-}
-function pressJump(){
- if(powerState.hover&&!abilities.auto&&!session.paused&&!transition.wipe&&!portal.busy){
- cancelHold();feedback('Cancelled',.42);return
+
+ function pressJump(){
+  if(powerState.hover&&!abilities.auto&&!session.paused&&!transition.wipe&&!portal.busy){
+   cancelHold();feedback('Cancelled',.42);return
+  }
+  if(!session.paused&&!transition.wipe&&!player.crash&&!player.flight&&!powerState.hover&&!portal.busy&&!powerState.dash)player.buffer=.19
  }
- if(!session.paused&&!transition.wipe&&!player.crash&&!player.flight&&!powerState.hover&&!portal.busy&&!powerState.dash)player.buffer=.19
-}
-function pressPower(source='keyboard'){
- if(park.riding||!abilities.armed||session.paused||transition.wipe||player.crash||player.climb||player.flight||powerState.dash||powerState.hover||portal.busy)return
- if(abilities.armed==='surf'){
- const capacity=session.mode===16?10.5:20
- if(powerState.surfTime>=capacity)return
- abilities.stack.pop();race.started=true
- startSurf(capacity)
- return
+
+ function pressPower(source='keyboard'){
+  if(park.riding||!abilities.armed||session.paused||transition.wipe||player.crash||player.climb||player.flight||powerState.dash||powerState.hover||portal.busy)return
+  if(abilities.armed==='surf'){
+   const capacity=session.mode===16?10.5:20
+   if(powerState.surfTime>=capacity)return
+   abilities.stack.pop();race.started=true
+   startSurf(capacity)
+   return
+  }
+  if(player.swimming)return
+  powerState.powerHold=source
+  abilities.charge=0
+  holdPower()
+  hoverStep(0)
  }
- if(player.swimming)return
- powerState.powerHold=source
- abilities.charge=0
- holdPower()
- hoverStep(0)
-}
-function releasePower(source=powerState.powerHold){
- if(!powerState.hover||source!==powerState.powerHold||abilities.charge===null)return
- if(portal.cinematic){powerState.deferredRelease=true;return}
- if(session.paused||transition.wipe)return
- powerState.powerHold=null
- const kind=abilities.armed,amount=abilities.distance,fraction=abilities.fraction
- const h=powerState.hover
- powerState.hover=null
- abilities.charge=null
- chargeFX.fire(kind,fraction);abilities.burst(kind)
- const assisted=abilities.auto
- if(session.mode===13&&powerState.surfTime)endSurf()
- if(!assisted)abilities.stack.pop()
- else{
- player.yaw=assisted.angle
- for(const other of abilities.items)if(other.pad&&other.pad===assisted.target)other.receive=true
- abilities.auto=null
+
+ function releasePower(source=powerState.powerHold){
+  if(!powerState.hover||source!==powerState.powerHold||abilities.charge===null)return
+  if(portal.cinematic){powerState.deferredRelease=true;return}
+  if(session.paused||transition.wipe)return
+  powerState.powerHold=null
+  const kind=abilities.armed,amount=abilities.distance,fraction=abilities.fraction
+  const h=powerState.hover
+  powerState.hover=null
+  abilities.charge=null
+  chargeFX.fire(kind,fraction);abilities.burst(kind)
+  const assisted=abilities.auto
+  if(session.mode===13&&powerState.surfTime)endSurf()
+  if(!assisted)abilities.stack.pop()
+  else{
+   player.yaw=assisted.angle
+   for(const other of abilities.items)if(other.pad&&other.pad===assisted.target)other.receive=true
+   abilities.auto=null
+  }
+  player.buffer=player.grace=player.edgeTime=player.wallTime=0
+  // Each fired move owns a new fall, even during a long drop.
+  player.apex=pos.y
+  if(kind==='jump'){
+   // Quick releases carry approach momentum. After a long hover take a fresh line.
+   const carry=1-T.MathUtils.smoothstep(fraction,0,.65)
+   player.vx=h.vx*carry;player.vz=h.vz*carry
+   player.vy=Math.sqrt(48*amount)+.1
+   powerState.boostJump=true
+  }else{
+   powerState.dash=plotDash(amount,player.yaw)
+   runner.rotation.y=player.yaw
+   player.vy=0
+  }
+  collectRings()
  }
- player.buffer=player.grace=player.edgeTime=player.wallTime=0
- // Each fired move owns a new fall, even during a long drop.
- player.apex=pos.y
- if(kind==='jump'){
- // Quick releases carry approach momentum. After a long hover take a fresh line.
- const carry=1-T.MathUtils.smoothstep(fraction,0,.65)
- player.vx=h.vx*carry;player.vz=h.vz*carry
- player.vy=Math.sqrt(48*amount)+.1
- powerState.boostJump=true
- }else{
- powerState.dash=plotDash(amount,player.yaw)
- runner.rotation.y=player.yaw
- player.vy=0
- }
- collectRings()
-}
  return {holdPower,hoverStep,choose,pressJump,pressPower,releasePower}
 }

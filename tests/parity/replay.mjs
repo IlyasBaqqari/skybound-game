@@ -49,6 +49,15 @@ function replay(name,changed){
  return rows
 }
 
+// A direct write from a page-only probe must reach the very next tick.
+function verifyWrite(){
+ build(0)
+ const y=pos.y
+ player.buffer=.19
+ step(1/120)
+ if(player.ground||player.vy<=0||pos.y<=y||player.buffer)throw Error('Jump buffer write missed the next tick')
+}
+
 function pose(name){
  if(name==='flight'){
   build(11);player.pitch=.34
@@ -71,7 +80,7 @@ try{
    performance.now=()=>1000
    window.requestAnimationFrame=()=>0
   })
-  await injectMain(page,'window.replay='+replay.toString()+';window.pose='+pose.toString())
+  await injectMain(page,'window.replay='+replay.toString()+';window.pose='+pose.toString()+';window.verifyWrite='+verifyWrite.toString())
   await page.goto(baseURL)
   if(name==='flight'&&only!=='views'){
    for(const test of ['jump','kick','dash','flight']){
@@ -88,6 +97,7 @@ try{
     }
     console.log(test,rows.length,'ticks')
    }
+   await page.evaluate(()=>window.verifyWrite())
    if(only==='ticks')break
    await page.reload()
   }
