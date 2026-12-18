@@ -124,6 +124,6 @@ export function createSession({
   else if(!journey.ready)playgroundCards()
  }
  return {
-  portal,closet,journey,tour,beginGuide,enterPlayground,advanceTransition,advanceTour,startGame
+  portal,closet,journey,tour,updateAccess,startTour,playgroundCards,beginGuide,enterPlayground,advanceTransition,advanceTour,startGame
  }
 }

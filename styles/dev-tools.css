@@ -1,0 +1,848 @@
+#devToolsTrigger {
+    position: fixed;
+    z-index: 10;
+    left: 50%;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 14px 0 12px;
+    border-radius: 999px;
+    background: #102039f5;
+    border: 1px solid #ff7628a6;
+    color: #fff;
+    font: italic 800 17px/1 'Barlow Condensed', sans-serif;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    box-shadow:
+        0 10px 28px #06142694,
+        0 0 0 1px #ff762833,
+        inset 0 1px 0 #ffffff2a;
+    backdrop-filter: blur(8px);
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background 0.14s ease,
+        border-color 0.14s ease,
+        transform 0.14s ease;
+}
+#devToolsTrigger:hover {
+    background: #1a3254f5;
+    border-color: #ff9c59;
+    transform: translateX(-50%) translateY(-1px);
+}
+#devToolsTrigger svg {
+    width: 17px;
+    height: 17px;
+    color: #ff8e47;
+    flex: none;
+}
+#devToolsTrigger em {
+    font: 700 10px/1 Barlow, sans-serif;
+    font-style: normal;
+    letter-spacing: 1px;
+    padding: 3px 6px;
+    border-radius: 999px;
+    background: #ff7628;
+    color: #102039;
+}
+
+#devTools {
+    color: #fff;
+    background: #10203a;
+    border: 1px solid #526582;
+    box-shadow: 0 22px 84px #06182cb0;
+    max-width: none;
+    width: min(940px, 96vw);
+    height: min(740px, 92dvh);
+    max-height: 94dvh;
+    padding: 0;
+    border-radius: 26px;
+    margin: auto;
+    font: 600 15px Barlow, sans-serif;
+    overflow: hidden;
+    flex-direction: column;
+}
+#devTools[open] {
+    display: flex;
+}
+#devTools::backdrop {
+    background: #061b36ad;
+    backdrop-filter: blur(7px);
+}
+#devTools * {
+    touch-action: pan-y;
+    user-select: text;
+}
+#devTools button {
+    user-select: none;
+}
+
+.dtHead {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 22px 14px;
+    border-bottom: 1px solid #ffffff16;
+    background: linear-gradient(180deg, #162b4a, #10203a);
+    flex: none;
+}
+.dtBrand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    margin-right: auto;
+}
+.dtBadge {
+    font: 800 11px/1 Barlow, sans-serif;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    padding: 4px 8px;
+    border-radius: 7px;
+    background: #ff7628;
+    color: #102039;
+    flex: none;
+}
+.dtHead h2 {
+    margin: 0;
+    font: italic 800 28px/1 'Barlow Condensed', sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    white-space: nowrap;
+}
+.dtStats {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+}
+.dtChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #0b192d;
+    border: 1px solid #ffffff1a;
+    color: #c7dbf0;
+    font-size: 11.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.dtChip b {
+    color: #fff;
+}
+.dtClose {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 50%;
+    background: #253956;
+    box-shadow: none;
+    flex: none;
+}
+.dtClose:hover {
+    background: #385170;
+}
+
+.dtNavWrap {
+    padding: 12px 22px 0;
+    flex: none;
+}
+.dtTabs {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 13px;
+    background: #09172c;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.dtTabs::-webkit-scrollbar {
+    display: none;
+}
+.dtTabs button {
+    flex: 1 0 auto;
+    height: 35px;
+    padding: 0 14px;
+    border-radius: 9px;
+    background: transparent;
+    color: #b6c9e3;
+    font-size: 14px;
+    font-weight: 700;
+    box-shadow: none;
+    white-space: nowrap;
+}
+.dtTabs button:hover {
+    color: #fff;
+    background: #1b314f;
+}
+.dtTabs button[aria-selected='true'] {
+    background: #fa7125;
+    color: #fff;
+}
+
+.dtBody {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 22px 20px;
+    scrollbar-width: thin;
+    scrollbar-color: #385472 transparent;
+    overscroll-behavior: contain;
+}
+
+.dtFoot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 22px;
+    border-top: 1px solid #ffffff16;
+    background: #0c1a30;
+    flex: none;
+}
+.dtStatus {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+    color: #b8d1eb;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.dtDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #60f3cb;
+    box-shadow: 0 0 8px #60f3cb88;
+    flex: none;
+}
+.dtFootActions {
+    display: flex;
+    gap: 8px;
+    flex: none;
+}
+.dtBtn {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 10px;
+    background: #233956;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: none;
+    border: 1px solid #ffffff14;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+.dtBtn:hover {
+    background: #304c70;
+}
+.dtBtn.primary {
+    background: #f8641a;
+    border-color: transparent;
+}
+.dtBtn.primary:hover {
+    background: #ff7e3a;
+}
+.dtBtn.mint {
+    background: #143f4d;
+    border-color: #3be0c266;
+    color: #7fffe2;
+}
+.dtBtn.mint:hover {
+    background: #1b5263;
+}
+.dtBtn.danger {
+    background: #481d2b;
+    border-color: #ff5c7466;
+    color: #ff99a8;
+}
+.dtBtn.danger:hover {
+    background: #632438;
+}
+.dtBtn.sm {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 12px;
+    border-radius: 8px;
+}
+.dtBtn[aria-pressed='true'] {
+    background: #143f4d;
+    border-color: #53f6d8;
+    color: #7fffe2;
+}
+.dtBtn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.dtToolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+.dtFilterBar {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+}
+.dtFilterBar button {
+    height: 31px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: #172d49;
+    color: #b8cde3;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: none;
+    border: 1px solid #ffffff14;
+}
+.dtFilterBar button:hover {
+    background: #223f63;
+    color: #fff;
+}
+.dtFilterBar button[aria-pressed='true'] {
+    background: #fa7125;
+    color: #fff;
+    border-color: transparent;
+}
+.dtSearch {
+    margin-left: auto;
+    height: 33px;
+    min-width: 190px;
+    padding: 0 12px;
+    border-radius: 9px;
+    border: 1px solid #ffffff22;
+    background: #0b192d;
+    color: #fff;
+    font: 600 13px Barlow, sans-serif;
+}
+.dtSearch::placeholder {
+    color: #7e98b5;
+}
+
+.dtPresetGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+.dtPresetCard {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 13px 14px;
+    border-radius: 15px;
+    background: #172d49;
+    border: 1px solid #ffffff16;
+    border-left: 4px solid var(--ink, #ff7628);
+    text-align: left;
+}
+.dtPresetTop {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.dtPresetTop h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #fff;
+    flex: 1;
+    min-width: 0;
+}
+.dtPresetBadge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink, #ff7628) 20%, #0b192d);
+    color: var(--ink, #ff7628);
+    border: 1px solid color-mix(in srgb, var(--ink, #ff7628) 45%, transparent);
+    white-space: nowrap;
+}
+.dtPresetDesc {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.38;
+    color: #bed3e8;
+    white-space: normal;
+}
+.dtPresetFoot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 2px;
+    flex-wrap: wrap;
+}
+.dtTag {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: #0d1d34;
+    color: #9fb8d4;
+}
+.dtPresetFoot .dtBtn {
+    margin-left: auto;
+}
+
+.dtStack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.dtCard {
+    background: #172d49;
+    border: 1px solid #ffffff16;
+    border-radius: 16px;
+    padding: 15px 16px;
+    text-align: left;
+}
+.dtCardHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+.dtCardHead h3 {
+    margin: 0;
+    font: italic 800 22px/1 'Barlow Condensed', sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--ink, #fff);
+}
+.dtCardSub {
+    font-size: 13px;
+    color: #b4cae2;
+    font-variant-numeric: tabular-nums;
+}
+
+.dtSliderRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.dtSliderRow input[type='range'] {
+    flex: 1;
+    accent-color: var(--ink, #ff7628);
+    cursor: pointer;
+}
+.dtNumInput {
+    width: 72px;
+    height: 32px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid #ffffff26;
+    background: #0b192d;
+    color: #fff;
+    font: 700 14px Barlow, sans-serif;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+.dtMilestones {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+.dtMilestones button {
+    height: 27px;
+    padding: 0 9px;
+    border-radius: 7px;
+    background: #0e1e36;
+    color: #c2d6eb;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: none;
+    border: 1px solid #ffffff14;
+    font-variant-numeric: tabular-nums;
+}
+.dtMilestones button:hover {
+    background: #223d60;
+    color: #fff;
+}
+.dtMilestones button.hit {
+    background: color-mix(in srgb, var(--ink, #ff7628) 24%, #10203a);
+    border-color: var(--ink, #ff7628);
+    color: #fff;
+}
+
+.dtAreasToggle {
+    margin-top: 8px;
+    border-top: 1px solid #ffffff12;
+    padding-top: 8px;
+}
+.dtAreasToggle summary {
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 700;
+    color: #93ffe4;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.dtAreasToggle summary::-webkit-details-marker {
+    display: none;
+}
+.dtAreaGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 10px;
+}
+.dtAreaRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 9px;
+    background: #0f213a;
+    border: 1px solid #ffffff10;
+    font-size: 13px;
+}
+.dtSwatch {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--swatch, #ffbb00);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--swatch, #ffbb00) 60%, transparent);
+    flex: none;
+}
+.dtAreaName {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.dtAreaCount {
+    font-size: 12px;
+    color: #a9c1dc;
+    font-variant-numeric: tabular-nums;
+}
+.dtAreaRow.done .dtAreaCount {
+    color: #60f3cb;
+}
+.dtMiniBtns {
+    display: inline-flex;
+    gap: 3px;
+}
+.dtMiniBtns button {
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 6px;
+    background: #1e3552;
+    color: #d6e6f7;
+    font-size: 11px;
+    font-weight: 700;
+    box-shadow: none;
+}
+.dtMiniBtns button:hover {
+    background: #2f4d73;
+    color: #fff;
+}
+
+.dtPuzzleGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+.dtPieceTiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    margin: 10px 0 12px;
+}
+.dtPieceTiles button {
+    height: 34px;
+    padding: 0;
+    border-radius: 8px;
+    background: #0c1b30;
+    color: #7d98b5;
+    border: 1px solid #ffffff16;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: none;
+}
+.dtPieceTiles button[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--ink) 28%, #10203a);
+    border-color: var(--ink);
+    color: #fff;
+    box-shadow: 0 0 10px color-mix(in srgb, var(--ink) 35%, transparent);
+}
+.dtBtnRow {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.dtSlotBar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: #132742;
+    border: 1px solid #ffffff16;
+}
+.dtSlotPill {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #0b192d;
+    color: #84a0bd;
+    border: 1px solid #ffffff14;
+}
+.dtSlotPill.on {
+    background: #123e4d;
+    color: #7fffe2;
+    border-color: #4ee8cb88;
+}
+
+.dtPhaseRow {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+.dtCheckRow {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.dtCheck {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: #0e1f37;
+    border: 1px solid #ffffff14;
+    font-size: 13px;
+    cursor: pointer;
+}
+.dtCheck input {
+    accent-color: #ff7628;
+    width: 15px;
+    height: 15px;
+    margin: 0;
+}
+
+.dtSetGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+.dtSetCard {
+    background: #172d49;
+    border: 1px solid #ffffff16;
+    border-radius: 15px;
+    padding: 12px;
+}
+.dtSetCard.trials {
+    background: linear-gradient(145deg, #332b49, #182942);
+    border-color: #b5966499;
+}
+.dtSetHead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+}
+.dtSetHead h4 {
+    margin: 0 auto 0 0;
+    font-size: 16px;
+    color: var(--ink, #fff);
+}
+.dtCourseRow {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 7px;
+    border-radius: 8px;
+    background: #0f213a;
+    margin-top: 5px;
+    font-size: 13px;
+}
+.dtCourseRow input[type='checkbox'] {
+    accent-color: var(--ink, #60f3cb);
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    cursor: pointer;
+}
+.dtCourseInfo {
+    flex: 1;
+    min-width: 0;
+}
+.dtCourseInfo b {
+    display: block;
+    font-size: 13px;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.dtCourseInfo small {
+    display: block;
+    margin: 0;
+    font-size: 11px;
+    color: #9bb6d3;
+}
+.dtTimeInput {
+    width: 60px;
+    height: 26px;
+    padding: 0 5px;
+    border-radius: 6px;
+    border: 1px solid #ffffff20;
+    background: #091628;
+    color: #60f3cb;
+    font: 700 12px Barlow, sans-serif;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.dtTimeInput::placeholder {
+    color: #5c7694;
+}
+
+.dtTwoCol {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.dtSelect {
+    width: 100%;
+    height: 38px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid #ffffff24;
+    background: #0b192d;
+    color: #fff;
+    font: 600 14px Barlow, sans-serif;
+}
+.dtField {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+.dtField label {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #9eb8d4;
+}
+.dtRow {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.dtRow .dtSelect {
+    flex: 1;
+}
+
+.dtTextarea {
+    width: 100%;
+    min-height: 310px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid #ffffff20;
+    background: #091628;
+    color: #cce3fa;
+    font: 500 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+    resize: vertical;
+}
+.dtNote {
+    margin: 8px 0 0;
+    font-size: 12px;
+    color: #98b4d0;
+    line-height: 1.4;
+}
+
+@media (max-width: 860px) {
+    .dtStats {
+        display: none;
+    }
+}
+@media (max-width: 780px) {
+    .dtPresetGrid,
+    .dtPuzzleGrid,
+    .dtSetGrid,
+    .dtTwoCol,
+    .dtAreaGrid {
+        grid-template-columns: 1fr;
+    }
+    .dtHead {
+        padding: 14px 16px 12px;
+        gap: 10px;
+    }
+    .dtHead h2 {
+        font-size: 23px;
+    }
+    .dtStats {
+        display: none;
+    }
+    .dtNavWrap {
+        padding: 10px 14px 0;
+    }
+    .dtBody {
+        padding: 12px 14px 16px;
+    }
+    .dtFoot {
+        padding: 10px 14px;
+        flex-wrap: wrap;
+    }
+    .dtSearch {
+        margin-left: 0;
+        width: 100%;
+    }
+}
+@media (max-height: 520px) {
+    #devTools {
+        height: 96dvh;
+        border-radius: 18px;
+    }
+    .dtHead {
+        padding: 10px 16px;
+    }
+    .dtHead h2 {
+        font-size: 21px;
+    }
+    .dtNavWrap {
+        padding: 8px 16px 0;
+    }
+    .dtBody {
+        padding: 10px 16px;
+    }
+    .dtFoot {
+        padding: 8px 16px;
+    }
+    #devToolsTrigger {
+        height: 34px;
+        font-size: 15px;
+    }
+}

@@ -378,6 +378,28 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver,visit
  return {
  get counts(){return counts()},
  get slices(){return saved[2].size},
+ state(){return {rings:[...saved[0]],coins:[...saved[1]],slices:[...saved[2]],look:equipped,gear:activeGear?.name||null}},
+ sync({rings:nextRings,coins,slices,look,gear}={}){
+  if(Array.isArray(nextRings))saved[0]=new Set(nextRings)
+  for(const [i,ids] of [[1,coins],[2,slices]]){
+   if(!Array.isArray(ids))continue
+   saved[i].clear()
+   const known=new Set(ids)
+   for(const area of groups[i]){
+    area.found=0
+    for(let n=0;n<area.total;n++){
+     const id=area.index+':'+n
+     if(known.has(id)){saved[i].add(id);area.found++}
+    }
+   }
+  }
+  if(look!==undefined&&Number.isInteger(look)&&outfits[look])equipped=look
+  if(gear!==undefined)activeGear=gear?allPatterns.slice(1).find(a=>a.name===gear)??null:null
+  hideNotice()
+  for(const id of ['outfits','lookTab','gearTab'])$(id).classList.remove('newLook')
+  save()
+  apply()
+ },
  rewards(index){
  hideNotice()
  preview??=studio(rows)

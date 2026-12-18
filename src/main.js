@@ -193,7 +193,7 @@ const {
  cancelHold,resetInput,resume,autoAdvancing,showAutoRun,setTouchSprint,forwardPress
 }=createControls({powerState,player,pos,abilities,controls,keys,$,session})
 const {
- portal,closet,journey,tour,beginGuide,enterPlayground,advanceTransition,advanceTour,startGame
+ portal,closet,journey,tour,updateAccess,startTour,playgroundCards,beginGuide,enterPlayground,advanceTransition,advanceTour,startGame
 }=createSession({
  scene,region,build:value=>build(value),pos,navigation,player,avatar,collections,gear,race,
  menu:value=>menu(value),resume,practiceRecords,$,tide,changeMode:value=>changeMode(value),
@@ -338,4 +338,11 @@ function frame(now){
 }
 
 startGame()
+if(import.meta.env.DEV){
+ import('./dev/tools.js').then(({mountDevTools})=>mountDevTools({
+  $,session,region,player,pos,controls,race,rings,platforms,collections,abilities,tide,closet,
+  journey,portal,practiceRecords,surface,build,menu,resume,showAutoRun,updateAccess,beginGuide,
+  startTour,playgroundCards,startGame,update,hud,recovery
+ }))
+}
 requestAnimationFrame(frame)

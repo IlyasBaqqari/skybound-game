@@ -119,6 +119,12 @@ document.body.append(card)
 let read=[]
 try{read=JSON.parse(localStorage.getItem(key))||[]}catch{}
 export function newLesson(id){return !!lessons[id]&&!read.includes(id)}
+export const lessonIds=Object.keys(lessons).map(Number)
+export const readLessons=()=>[...read]
+export function setLessons(ids){
+ read=[...new Set(ids.map(Number).filter(id=>lessons[id]))]
+ try{if(read.length)localStorage.setItem(key,JSON.stringify(read));else localStorage.removeItem(key)}catch{}
+}
 export function clearLessons(){read=[];localStorage.removeItem(key)}
 const autoInstructions={
  2:'Press W to toggle sprint. Hold S to stop.',

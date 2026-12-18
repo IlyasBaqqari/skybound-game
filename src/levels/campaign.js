@@ -64,6 +64,21 @@ export function finish(id,time){
  memory.set(id,score)
  try{localStorage.setItem(levelKey(id),score)}catch{document.getElementById('saveWarning').hidden=false}
 }
+export function setTime(id,time){
+ if(time>0){
+  const score=Math.max(.001,Number(time))
+  memory.set(id,score)
+  try{localStorage.setItem(levelKey(id),score)}catch{document.getElementById('saveWarning').hidden=false}
+ }else{
+  memory.delete(id)
+  try{localStorage.removeItem(levelKey(id));if(id===13)localStorage.removeItem('skybound-trails-13')}catch{}
+ }
+}
+export function setKeepsakes(list){
+ keepsakes=Array.isArray(list)?[...list]:[]
+ priorFlight=false
+ try{localStorage.setItem(prior,JSON.stringify(keepsakes))}catch{}
+}
 export function clearTimes(){
  memory.clear()
  keepsakes=[];priorFlight=false
@@ -104,6 +119,8 @@ export function onboarding(counts,puzzles){
  get next(){return training.find(id=>!best(id))},
  last:training.at(-1),
  get rings(){return data.rings||0},
+ get state(){return {...data}},
+ set(next){data={phase:next.phase??data.phase,seen:next.seen??data.seen,...(next.rings?{rings:next.rings}:{})};save()},
  record(rings){data.rings=rings;save()},
  seen(i){return !!(data.seen&(1<<i))},
  visited(i){data.seen|=1<<i;if(data.phase==='tour')data.phase='explore';save()},
