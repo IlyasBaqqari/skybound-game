@@ -1,0 +1,101 @@
+import {inCurve} from '../core/curves.js'
+import {atLava,lavaY} from '../worlds/solara-isles/isles.js'
+import {HARD_FALL} from './flight-limits.js'
+import * as T from 'three'
+
+export function createCollision({region,platforms,pos,wet,waterAt,height,player,effects,seaFloor,fieldFloor}){
+// Static island colliders are shared by the runner, camera and dash preview.
+// Preserve insertion order when several decks overlap the same cell.
+const cells=new Map(),emptyCell=[]
+const cellIndex=(x,z)=>Math.floor(x/16)+128*Math.floor(z/16)
+function indexIsles(){
+ cells.clear()
+ if(!region.isles)return
+ for(const p of platforms){
+ const w=p.w*.5+1,d=p.d*.5+1
+ for(let x=Math.floor((p.x-w)/16);x<=Math.floor((p.x+w)/16);x++){
+ for(let z=Math.floor((p.z-d)/16);z<=Math.floor((p.z+d)/16);z++){
+ const key=x+128*z
+ if(!cells.has(key))cells.set(key,[])
+ cells.get(key).push(p)
+ }
+ }
+ }
+}
+function localPlatforms(point=pos){
+ return region.isles?cells.get(cellIndex(point.x,point.z))||emptyCell:platforms
+}
+function below(){
+ let top=region.isles&&atLava(pos.x,pos.z)?lavaY:wet(pos.x,pos.z)?waterAt(pos.x,pos.z):height(pos.x,pos.z)
+ for(const p of localPlatforms())if(p.y<=pos.y&&p.y>top&&inside(p))top=p.y
+ return top
+}
+function inside(p,point=pos){if(p.kind==='bend')return inCurve(p,point);if(p.radius)return Math.hypot(point.x-p.x,point.z-p.z)<p.radius;return Math.abs(point.x-p.x)<p.w/2+.23&&Math.abs(point.z-p.z)<p.d/2+.23}
+const STEP_HEIGHT=.8, HEAD_HEIGHT=1.96
+function canStep(p,feet=pos.y){
+ return player.ground&&player.vy<=0&&p.kind!=='tree'&&p.y>=feet&&p.y<=feet+(p.autoStep?1.1:STEP_HEIGHT)+.0001
+}
+function underDeck(p,y){
+ return p.bottom!==undefined?y+HEAD_HEIGHT<p.bottom:p.kind==='bridge'&&p.y-y>2.6
+}
+function shiftAxis(point,axis,delta,allowStep){
+ if(!delta)return false
+ const old=point[axis]
+ point[axis]=T.MathUtils.clamp(old+delta,-region.limit,region.limit)
+ let blocked=false
+ for(const p of localPlatforms(point)){
+ if(p.kind==='bend'||p.y<=point.y+.001||allowStep&&canStep(p)||!inside(p,point)||underDeck(p,point.y))continue
+ const cross=axis==='x'?'z':'x'
+ const extent=p.radius?Math.sqrt(Math.max(0,p.radius**2-(point[cross]-p[cross])**2))+.001:(axis==='x'?p.w:p.d)/2+.231
+ const edge=p[axis]-Math.sign(delta)*extent
+ if((edge-old)*Math.sign(delta)>=-.002){
+ point[axis]=edge
+ blocked=true
+ }
+ }
+ return blocked
+}
+function move(axis,delta){
+ if(!shiftAxis(pos,axis,delta,true))return
+ effects.approach=Math.max(effects.approach,Math.hypot(player.vx,player.vz))
+ if(axis==='x')player.vx=0
+ else player.vz=0
+}
+function nearbyWall(dx,dz,sprinting=false){
+ let best=Infinity,hit=null
+ for(const p of localPlatforms()){
+ if(p.kind==='bend'||p.kind==='tree'||p.y<pos.y+.025||underDeck(p,pos.y))continue
+ const x=pos.x-p.x,z=pos.z-p.z
+ const ex=Math.abs(x)-p.w/2,ez=Math.abs(z)-p.d/2
+ const axis=ex>ez?'x':'z',gap=Math.max(ex,ez)
+ const n=Math.sign(axis==='x'?x:z)
+ if(gap<.18||gap>.92||Math.min(ex,ez)>.18)continue
+ const inward=-n*(axis==='x'?dx:dz)
+ // Extend the catch slightly for a parallel sprint on a high wall.
+ // Never extend vault reach or pull a head-on approach onto a wall.
+ const assist=sprinting&&p.striped&&p.y-pos.y>HEAD_HEIGHT&&Math.abs(inward)<.55&&Math.abs(axis==='x'?player.vz:player.vx)>4.2
+ if(inward<-.2||!assist&&(gap>.56||gap>.42&&inward<.2))continue
+ // At a corner prefer a reachable lip to a closer sheer wall.
+ const reachable=p.y-pos.y<=HEAD_HEIGHT&&player.apex-pos.y<HARD_FALL
+ const rank=gap+(reachable?0:1)
+ if(rank>=best)continue
+ best=rank;hit={p,axis,n,inward,reachable,gap}
+ }
+ return hit
+}
+function edgeReady(speed){
+ if(speed<3||!player.ground)return false
+ const x=pos.x+player.vx/speed*1.18,z=pos.z+player.vz/speed*1.18
+ if(player.ground===seaFloor)return false
+ if(player.ground===fieldFloor){
+ const ahead=height(x+player.vx/speed*2,z+player.vz/speed*2)
+ return ahead<pos.y-.7
+ }
+ if(player.ground.kind==='start')return false
+ return Math.abs(x-player.ground.x)>player.ground.w/2||Math.abs(z-player.ground.z)>player.ground.d/2
+}
+ return {
+ indexIsles,localPlatforms,below,inside,STEP_HEIGHT,HEAD_HEIGHT,canStep,shiftAxis,move,
+ nearbyWall,edgeReady
+}
+}

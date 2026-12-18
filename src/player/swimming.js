@@ -1,0 +1,46 @@
+import {hideFlow} from '../ui/hud.js'
+import {waterline} from '../worlds/highland-park/valley.js'
+import * as T from 'three'
+
+export function createSwimming({
+ spray,pos,waterAt,powerState,abilities,clearFlight,player,effects,body,WALK,move,height,
+ deepWater,fieldFloor,finishLanding,runner,limbs
+}){
+function splash(drop){
+ spray.impact(pos,waterAt(pos.x,pos.z),drop)
+ powerState.hover=powerState.powerHold=null;powerState.dash=null;powerState.boostJump=powerState.autoChute=false;abilities.charge=null;abilities.auto=null
+ clearFlight();player.swimming=true;player.cutAway=false;player.ground=player.climb=player.pivot=null
+ player.buffer=player.grace=player.edgeTime=player.wallTime=player.runTime=0
+ player.pace=player.chain=0;hideFlow();player.vy=-Math.min(17,Math.sqrt(Math.max(0,drop))*1.9)
+ pos.y=player.apex=waterAt(pos.x,pos.z)
+ effects.actionTime=0
+}
+function swim(dt,dx,dz){
+ if(player.buffer>0&&pos.y>=waterline-1){
+ player.swimming=false;player.buffer=0;player.vy=8;player.apex=pos.y;body.position.y=body.rotation.x=0;return
+ }
+ player.buffer=0
+ player.vx=dx*WALK;player.vz=dz*WALK
+ move('x',player.vx*dt);move('z',player.vz*dt)
+ const bed=height(pos.x,pos.z)
+ if(!deepWater(pos.x,pos.z)){
+ player.swimming=false;fieldFloor.y=bed;finishLanding(fieldFloor);player.apex=bed
+ body.rotation.x=body.position.y=0
+ return
+ }
+ const surface=waterline-.92
+ player.vy=Math.min(3.8,player.vy+dt*22)
+ pos.y=Math.max(bed,pos.y+player.vy*dt)
+ if(pos.y<=bed)player.vy=Math.max(0,player.vy)
+ if(player.vy>=0&&pos.y>=surface){pos.y=Math.max(surface,bed);player.vy=0}
+ player.camY=T.MathUtils.damp(player.camY,Math.max(pos.y,waterline-1.6),7,dt)
+ if(dx||dz)runner.rotation.y=Math.atan2(-dx,-dz)
+ player.phase+=dt*5
+ body.rotation.x=-.58;body.position.y=.17+.07*Math.sin(player.phase)
+ for(const {leg,arm,k} of limbs){
+ leg.rotation.x=k*.38*Math.sin(player.phase)
+ arm.rotation.z=k*(.98+.42*Math.sin(player.phase));arm.rotation.x=.9*Math.cos(player.phase)
+ }
+}
+ return {splash,swim}
+}

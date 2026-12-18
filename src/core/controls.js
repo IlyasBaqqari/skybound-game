@@ -1,4 +1,14 @@
-export function createControls({cancelHold,player,controls,keys,$,session,powerState}){
+export function createControls({powerState,player,pos,abilities,controls,keys,$,session}){
+function cancelHold(){
+ powerState.powerHold=null
+ if(powerState.hover){
+ // Cancelling a charge must not keep the extra height of a dash.
+ player.ground=powerState.hover.from
+ pos.y=powerState.hover.base
+ player.vx=powerState.hover.vx;player.vz=powerState.hover.vz;player.vy=powerState.hover.rise;powerState.hover=null
+ }
+ abilities.charge=null;abilities.auto=null
+}
 function resetInput(){
  setTouchSprint(false)
  cancelHold()
@@ -32,5 +42,5 @@ function forwardPress(code,time){
  controls.sprintKey=code;controls.lastForward=null
  }else controls.lastForward={code,time}
 }
- return {resetInput,resume,autoAdvancing,showAutoRun,setTouchSprint,forwardPress}
+ return {cancelHold,resetInput,resume,autoAdvancing,showAutoRun,setTouchSprint,forwardPress}
 }
