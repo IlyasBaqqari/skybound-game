@@ -17,7 +17,7 @@ try{
 
 function harness(){
  function ok(v,label){
- if(!v)throw Error(label+' '+JSON.stringify({pos,ground:ground?.kind,vy,surfTime,next:attempt?.next}))
+ if(!v)throw Error(label+' '+JSON.stringify({pos,ground:ground?.kind,vy,surfTime,next:trials.attempt?.next}))
  }
  function loot(){
  const r=rings.find(r=>r.visible)
@@ -47,7 +47,7 @@ function harness(){
  pos.copy(line[0]);ground=null;apex=camY=5;grace=vy=vx=vz=0
  yaw=Math.atan2(pos.x-line[1].x,pos.z-line[1].z)
  step(1/120)
- ok(attempt?.dir===dir&&surfTime>7.9,name+' launch')
+ ok(trials.attempt?.dir===dir&&surfTime>7.9,name+' launch')
  for(const p of line.slice(1)){
  let n=0
  while(Math.hypot(pos.x-p.x,pos.z-p.z)>.45&&n++<360){
@@ -56,7 +56,7 @@ function harness(){
  ok(n<360&&!crash&&surfTime>0,name+' gate '+p.stage)
  }
  const record=Number(localStorage.getItem(practiceKey(name,dir)))
- ok(record>10&&!attempt,name+' finish '+dir)
+ ok(record>10&&!trials.attempt,name+' finish '+dir)
  const end=line.at(-1)
  const ramp=park.ramps.find(r=>Math.hypot(r.x-end.x,r.z-end.z)<30)
  for(let t=0;t<490;t++){

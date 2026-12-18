@@ -19,7 +19,7 @@ function run(){
  if(!jumped&&pos.z< -5){buffer=.16;jumped=true}
  if(!flight&&jumped&&pos.y-below()>10)(id===27?toggleGlider:toggleSuit)()
  tick()
- assert(!wipe&&!crash,'course '+id+' target '+race.nextGate+' flight '+flight)
+ assert(!transition.wipe&&!crash,'course '+id+' target '+race.nextGate+' flight '+flight)
  }
  assert(race.won&&race.score===5,'finish '+id+' '+race.score)
  results.push([id,race.elapsed,race.passed,race.score])
@@ -44,7 +44,7 @@ function run(){
  if(flight==='glide'&&(!p.hoop&&d<drop*2.15+14||test==='chute'&&race.passed>0))toggleGlider()
  if(flight==='land')stickZ=T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
  tick()
- assert(!crash&&!wipe,'lost '+test+' '+race.nextGate+' '+flight+' '+drop)
+ assert(!crash&&!transition.wipe,'lost '+test+' '+race.nextGate+' '+flight+' '+drop)
  if(test==='respawn'&&race.passed===2&&!restored){
  requestRespawn();tick(120)
  assert(flight==='glide'&&race.nextGate===20&&!ground,'air respawn')

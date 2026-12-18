@@ -21,7 +21,7 @@ function run(){
  setup(first.x-3*Math.sin(angle),first.y,first.z-3*Math.cos(angle),first)
  if(sprint)setTouchSprint(true)
  else bolts.forEach(b=>b.cooldown=200)
- land(first);assert(attempt?.dir===-1,'reverse start '+name)
+ land(first);assert(trials.attempt?.dir===-1,'reverse start '+name)
  let slow=100
  for(const target of track.slice(1)){
  let jumped=false
@@ -38,7 +38,7 @@ function run(){
  }
  assert(ground===target,name+' stage '+target.stage)
  }
- assert(!attempt,'incomplete '+name)
+ assert(!trials.attempt,'incomplete '+name)
  
  results.push([name,Math.round(slow)])
  }
@@ -46,7 +46,7 @@ function run(){
  for(const name of ['Breakwater','Switchyard','Hollow Keep']){
  const run=runs.find(r=>r.name===name)
  const track=run.points.slice().reverse(),first=track[0]
- setup(first.x,first.y,first.z,first);land(first);assert(attempt?.dir===-1,'reverse start '+name)
+ setup(first.x,first.y,first.z,first);land(first);assert(trials.attempt?.dir===-1,'reverse start '+name)
  for(const target of track.slice(1)){
  let jumped=false
  for(let n=0;n<260;n++){
@@ -59,7 +59,7 @@ function run(){
  }
  assert(ground===target,name+' stage '+target.stage)
  }
- assert(!attempt,'incomplete '+name)
+ assert(!trials.attempt,'incomplete '+name)
  results.push([name,run.points.length])
  }
  const court=runs.find(r=>r.name==='Sunken Court')
@@ -67,7 +67,7 @@ function run(){
  const path=dir>0?court.points:court.points.slice().reverse()
  const first=path[0]
  setup(first.x,first.y,first.z,first);land(first)
- assert(attempt?.dir===dir,'court direction')
+ assert(trials.attempt?.dir===dir,'court direction')
  setTouchSprint(true)
  for(let i=1;i<4;i++){
  const a=path[i-1],b=path[i],wall=i!==2
@@ -89,7 +89,7 @@ function run(){
  }
  assert(ground===b,'court '+dir+' stage '+i)
  }
- assert(!attempt,'court complete')
+ assert(!trials.attempt,'court complete')
  results.push([court.name,dir])
  }
  return results

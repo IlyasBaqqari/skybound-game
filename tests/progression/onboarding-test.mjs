@@ -161,8 +161,8 @@ function harness(){
  const counts=closet.counts
  portal.update(counts)
  portal.tick(.1,{x:100,y:0,z:100},false,counts)
- portal.tick(5,portalPad,true,counts)
- portal.tick(1,portalPad,true,counts)
+ portal.tick(5,navigation.portalPad,true,counts)
+ portal.tick(1,navigation.portalPad,true,counts)
  document.querySelector('[data-world="'+i+'"]').click()
  if(region.worldIndex!==i)throw Error('No travel')
  }

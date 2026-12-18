@@ -35,7 +35,7 @@ try{
 function harness(){
  const tick=n=>{for(let i=0;i<n&&!session.paused;i++)step(1/120)}
  function ok(pass,reason){
- if(!pass)throw Error(reason+' '+JSON.stringify({nextGate:race.nextGate,won:race.won,ground:ground?.order,pos,flight,vy,wipe,paused:session.paused}))
+ if(!pass)throw Error(reason+' '+JSON.stringify({nextGate:race.nextGate,won:race.won,ground:ground?.order,pos,flight,vy,wipe:transition.wipe,paused:session.paused}))
  }
  return {
  lesson(){
@@ -101,7 +101,7 @@ function harness(){
  }
  }
  tick(1)
- ok(!wipe&&!crash,'missed hoop at '+order)
+ ok(!transition.wipe&&!crash,'missed hoop at '+order)
  }
  ok(race.won&&swimming,'no water finish')
  const start=pos.clone(),clock=race.elapsed

@@ -16,7 +16,7 @@ try{
  render(){resize();speedEffects(0,.9);frame(previous);return this.state()},
  pose(x,y,z,a,b){
  if(!region.rift){region.selectedWorld=true;build(0)}
- pos.set(x,y,z);ground=null;camY=y;yaw=a;pitch=b;descent.step(.01,pos,false,toast)
+ pos.set(x,y,z);ground=null;camY=y;yaw=a;pitch=b;trials.descent.step(.01,pos,false,toast)
  frame(previous)
  },
  load(kind){spawn();abilities.stack.length=0;for(const power of ['jump','dash',kind])abilities.store(power);abilities.points=12;hud()},

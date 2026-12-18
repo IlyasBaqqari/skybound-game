@@ -79,8 +79,8 @@ function traverseRift(){
  keys.add('KeyW');setTouchSprint(true)
  for(let i=0;i<3200;i++){
  if(!ground&&!flight)toggleSuit()
- if(descent.target){
- const t=descent.target
+ if(trials.descent.target){
+ const t=trials.descent.target
  const error=yaw-Math.atan2(pos.x-t.x,pos.z-t.z)
  stickX=Math.max(-1,Math.min(1,Math.atan2(Math.sin(error),Math.cos(error))*3.9))
  }
@@ -89,7 +89,7 @@ function traverseRift(){
  if(crash||swimming)break
  }
  if(localStorage.getItem('skybound-rift-run-'+name))passed++
- else failed.push([name,pos.toArray(),descent.label])
+ else failed.push([name,pos.toArray(),trials.descent.label])
  }
  return {passed,failed}
 }

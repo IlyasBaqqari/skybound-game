@@ -26,7 +26,7 @@ try{
 
 function harness(){
  const tick=(n=1)=>{for(let i=0;i<n;i++)step(1/120)}
- const ok=(condition,label)=>{if(!condition)throw Error(label+' '+JSON.stringify({pos,ground:ground?.kind,yaw,vy,surfTime,grade,wipe,crash:!!crash,nextGate:race.nextGate}))}
+ const ok=(condition,label)=>{if(!condition)throw Error(label+' '+JSON.stringify({pos,ground:ground?.kind,yaw,vy,surfTime,grade,wipe:transition.wipe,crash:!!crash,nextGate:race.nextGate}))}
  function place(x,z,angle,y=height(x,z),floor=fieldFloor){
  resetInput();spawn()
  ground=floor
@@ -57,7 +57,7 @@ function harness(){
  let max=0
  for(let i=0;i<950;i++){
  tick()
- if(ground!==fieldFloor||wipe||crash||!surfTime)break
+ if(ground!==fieldFloor||transition.wipe||crash||!surfTime)break
  max=Math.max(max,grade)
  if(pos.y-from.y>98){
  samples.push({angle,from,end:pos.clone(),max});break
@@ -110,7 +110,7 @@ function harness(){
  let high=0,returned=false
  for(let i=0;i<700;i++){
  tick();high=Math.max(high,pos.y)
- ok(!wipe&&!crash,'unassisted launch')
+ ok(!transition.wipe&&!crash,'unassisted launch')
  if(high>lakeLevel+29&&ground===seaFloor){returned=true;break}
  }
  ok(returned&&vx<0,'vertical return to lake')
@@ -127,7 +127,7 @@ function harness(){
  let peak=pos.y
  for(let i=0;i<350&&!race.won;i++){
  if(i%12===0&&vy>0)pressJump()
- ok(!wipe,"outside on launch")
+ ok(!transition.wipe,"outside on launch")
  tick();peak=Math.max(peak,pos.y)
  }
  console.log('Kick',tilt,peak-origin.y,'m',pos.x)

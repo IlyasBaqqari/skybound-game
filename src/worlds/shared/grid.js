@@ -1,0 +1,25 @@
+export function createGrid({region}){
+const gridAxis=(a,b)=>{
+ const out=[]
+ for(let x=-400;x<=400;x+=x>=a&&x<b?1:2)out.push(x)
+ return out
+}
+const wideGrid=Array.from({length:481},(_,i)=>i*2.25-540)
+const localX=gridAxis(-164,76),localZ=gridAxis(-320,-92)
+const grid={xGrid:localX,zGrid:localZ,stride:localX.length}
+
+const heights=new Float32Array(grid.stride*grid.zGrid.length)
+const flooded=new Uint8Array(heights.length)
+function axisIndex(x,a,b){
+ if(region.isles)return (x+540)/2.25
+ return x<a?(x+400)/2:(a+400)/2+(x<b?x-a:b-a+(x-b)/2)
+}
+function height(x,z){
+
+ const u=axisIndex(x,-164,76),v=axisIndex(z,-320,-92),i=Math.floor(u),j=Math.floor(v)
+ const a=u-i,b=v-j,k=i+grid.stride*j
+ return a+b<=1?heights[k]*(1-a-b)+heights[k+1]*a+heights[k+grid.stride]*b:
+ heights[k+grid.stride+1]*(a+b-1)+heights[k+1]*(1-b)+heights[k+grid.stride]*(1-a)
+}
+ return {wideGrid,localX,localZ,grid,heights,flooded,axisIndex,height}
+}

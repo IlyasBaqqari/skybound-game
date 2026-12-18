@@ -43,8 +43,8 @@ function replay(name,changed){
   step(1/120)
   rows.push(JSON.stringify([pos.toArray(),vx,vy,vz,yaw,ground?.kind,platforms.indexOf(ground),
    contact,grace,buffer,pace,kicked,runTime,wallTime,chain,climb?.time,abilities.stack,
-   abilities.charge,hover?.time,dash?.index,flight,deploy,swimming,!!crash,wipe,actionTime,race.score]))
-  if(crash||wipe)throw Error(name+' failed at '+i)
+   abilities.charge,hover?.time,dash?.index,flight,deploy,swimming,!!crash,transition.wipe,actionTime,race.score]))
+  if(crash||transition.wipe)throw Error(name+' failed at '+i)
  }
  return rows
 }

@@ -13,7 +13,7 @@ try{
  window.atlas={
  tick(n){for(let i=0;i<n;i++)step(1/120)},
  pad(offset=0){
- resetInput();ground=portalPad;pos.set(ground.x+offset,ground.y,ground.z)
+ resetInput();ground=navigation.portalPad;pos.set(ground.x+offset,ground.y,ground.z)
  camY=apex=pos.y;vx=vz=vy=0
  },
  travel(){
@@ -67,7 +67,7 @@ try{
  this.tick(20)
  if(!crash?.burning||swimming)throw Error('lava')
  this.tick(380)
- if(wipe||crash||ground!==p)throw Error('checkpoint')
+ if(transition.wipe||crash||ground!==p)throw Error('checkpoint')
  },
  level(){build(2);return [paint.shell.color.getHex(),!!suit.children[0].material.map]}
  }`)

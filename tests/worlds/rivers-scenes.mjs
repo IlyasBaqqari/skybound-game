@@ -14,7 +14,7 @@ function look([x,y,z,angle,pitchVal,level,gear]){
  swimming=x===68;session.paused=true;pos.set(x,y,z);camY=y;yaw=runner.rotation.y=angle;pitch=pitchVal
  clearFlight()
  if(gear){flight=gear;ground=null;deploy=3;suit.visible=true;canopy.visible=gear==='land';fly(.001,0,0)}
- if(level===1)wipe=.19
+ if(level===1)transition.wipe=.19
  frame(performance.now())
 }
 try{

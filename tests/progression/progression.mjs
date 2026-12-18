@@ -190,13 +190,13 @@ function harness(){
  if(k===4&&park.tilt>1.15&&!kick){tap('Space');kick=true}
  tick()
  if(park.flying||superKicked){launched=true;peak=Math.max(peak,vy)}
- if(!skip&&k===3)ok(ground&&!wipe&&!crash,'continuous grip on ascent')
- if(race.won||ground===goal||wipe||crash)break
+ if(!skip&&k===3)ok(ground&&!transition.wipe&&!crash,'continuous grip on ascent')
+ if(race.won||ground===goal||transition.wipe||crash)break
  }
  if(skip){
- ok(wipe&&ground!==goal&&race.checkpoint===origin,'missing either refill ends the run')
+ ok(transition.wipe&&ground!==goal&&race.checkpoint===origin,'missing either refill ends the run')
  tick(120)
- ok(!wipe&&ground===origin,'return to mountain start')
+ ok(!transition.wipe&&ground===origin,'return to mountain start')
  return
  }
  if(k===3)ok(ground===goal&&abilities.items.filter(i=>i.refill&&i.cooldown>0).length===2,'two mountain refills')

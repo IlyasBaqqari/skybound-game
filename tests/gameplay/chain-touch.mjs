@@ -30,7 +30,7 @@ try{
 }finally{await browser.close()}
 function harness(){
  const tick=n=>{for(let i=0;i<n;i++)step(1/120)}
- const ok=(v,m)=>{if(!v)throw Error(session.mode+' '+m+' '+JSON.stringify({pos,nextGate:race.nextGate,stack:abilities.stack,hover:!!hover,wipe,vy}))}
+ const ok=(v,m)=>{if(!v)throw Error(session.mode+' '+m+' '+JSON.stringify({pos,nextGate:race.nextGate,stack:abilities.stack,hover:!!hover,wipe:transition.wipe,vy}))}
  let target
  function bank(t){
  for(const p of route.filter(p=>p.relay===t)){
@@ -54,7 +54,7 @@ function harness(){
  spawn()
  bank(g)
  requestRespawn();tick(120)
- ok(!wipe&&ground===race.checkpoint&&!abilities.armed,'checkpoint retry')
+ ok(!transition.wipe&&ground===race.checkpoint&&!abilities.armed,'checkpoint retry')
  bank(g)
  }
  if(id===13){
@@ -73,7 +73,7 @@ function harness(){
  fly(index){
  ok(!hover&&abilities.stack.length===2-index,'release')
  tick([116,110,179][index]);hud()
- if(index===2)ok(!wipe&&ground===target&&race.nextGate===target.order+4,'land')
+ if(index===2)ok(!transition.wipe&&ground===target&&race.nextGate===target.order+4,'land')
  }
  }
 }

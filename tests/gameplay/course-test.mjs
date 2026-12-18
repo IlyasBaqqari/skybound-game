@@ -23,7 +23,7 @@ function harness(){
  const tick=(n=1)=>{for(let j=0;j<n&&!race.won;j++)step(1/120)}
  const key=(code,up=false)=>window.dispatchEvent(new KeyboardEvent(up?'keyup':'keydown',{code}))
  const tap=code=>{key(code);key(code,true)}
- const assert=(b,msg)=>{if(!b)throw Error(session.mode+' '+msg+' '+JSON.stringify({pos,vy,ground:ground?.order||ground?.kind,runTime,yaw,flight,crash:!!crash,wipe,armed:abilities.armed,nextGate:race.nextGate}))}
+ const assert=(b,msg)=>{if(!b)throw Error(session.mode+' '+msg+' '+JSON.stringify({pos,vy,ground:ground?.order||ground?.kind,runTime,yaw,flight,crash:!!crash,wipe:transition.wipe,armed:abilities.armed,nextGate:race.nextGate}))}
  function approach(x,z){
  for(let n=0;n<160;n++){
  const dx=x-pos.x,dz=z-pos.z
@@ -56,7 +56,7 @@ function harness(){
  while(dash)tick()
  }
  if(r.bank&&park.tilt>1.13&&!kick){tap('Space');kick=true}
- tick();if(wipe||crash)break
+ tick();if(transition.wipe||crash)break
  }
  assert(ground===t||race.won,'water landing '+t.order)
  initial+=8
@@ -71,7 +71,7 @@ function harness(){
  if(!flight&&pos.y-below()>10)toggleSuit()
  if(flight)stickZ=0
  tick()
- assert(!wipe&&!crash,'canyon dive '+t.order)
+ assert(!transition.wipe&&!crash,'canyon dive '+t.order)
  }
  assert(gateAt()!==t&&(!t.bonus||!t.bonus.visible),'canyon gate '+t.order)
  continue
@@ -96,7 +96,7 @@ function harness(){
  key('ShiftLeft')
  tick(kind==='jump'?150:90)
  key('ShiftLeft',true)
- if(kind==='dash')while(dash&&!wipe)tick()
+ if(kind==='dash')while(dash&&!transition.wipe)tick()
  if(index<t.sequence.length-1)tick(kind==='jump'?(early?68:late?239:118):(early?6:late?52:24))
  }
  assert(!abilities.armed,'charge consumption')
@@ -112,7 +112,7 @@ function harness(){
  if(t.required==='dash')tick(Math.min(90,Math.round(12+78*(range-8)/22)))
  else tick(Math.min(150,Math.max(20,Math.ceil(12+(t.y-prev.y-4)*138/30.58))))
  key('ShiftLeft',true);jumped=true
- while(dash&&!wipe&&!race.won)tick()
+ while(dash&&!transition.wipe&&!race.won)tick()
  }
  let ran=0
  for(let n=0;n<4400;n++){
@@ -133,7 +133,7 @@ function harness(){
  }else if(!jumped&&d<(session.mode===2&&[5,17].includes(t.order)?14.35:Math.hypot(vx,vz)>12?12:10)&&dx*vx+dz*vz>d*Math.hypot(vx,vz)*.88){tap('Space');jumped=true}
  tick()
  ran=Math.max(ran,runTime)
- if(ground===t||crash||wipe||race.won)break
+ if(ground===t||crash||transition.wipe||race.won)break
  }
  assert(race.won||ground===t,'miss '+t.order+' aim '+[t.x,t.y,t.z].map(Math.round))
  if(t.airLine)assert(t.airLine.every(h=>!h.bonus.visible),'air rings '+t.order)

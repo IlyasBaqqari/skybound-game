@@ -67,7 +67,7 @@ function run(){
  }
  assert(ground===target,'miss '+name+' '+target.stage)
  }
- assert(!attempt,'finish '+name)
+ assert(!trials.attempt,'finish '+name)
  assert(slow>(sprint?10:8),'pace lost '+name)
  results.push([name,Math.round(slow)])
  }
@@ -84,9 +84,9 @@ function run(){
  }else{
  menu();$('return').click()
  }
- tick(28);assert(wipe>0&&!session.paused&&pos.z===25,'manual wipe starts '+source)
- tick(30);assert(wipe>.47&&wipe<.55&&ground===race.start&&pos.z===1.25,'manual spawn under cover '+source)
- tick(60);assert(!wipe,'manual wipe complete '+source)
+ tick(28);assert(transition.wipe>0&&!session.paused&&pos.z===25,'manual wipe starts '+source)
+ tick(30);assert(transition.wipe>.47&&transition.wipe<.55&&ground===race.start&&pos.z===1.25,'manual spawn under cover '+source)
+ tick(60);assert(!transition.wipe,'manual wipe complete '+source)
  }
  hud();const local=radar.getImageData(0,0,460,460).data
  assert(radar.canvas.width===460&&$('place').textContent.startsWith('Basecamp '),'local map after respawn')
@@ -190,9 +190,9 @@ function run(){
  setup(0,0,28);tick();const origin=pos.clone()
  ground=null;pos.y=32;apex=32
  tick(160);assert(crash,'hard fall')
- tick(124);assert(crash&&wipe>0,'impact wipe')
- tick(66);assert(!crash&&wipe&&pos.distanceTo(origin)<.01,'safe return')
- tick(70);assert(!wipe,'wipe clears')
+ tick(124);assert(crash&&transition.wipe>0,'impact wipe')
+ tick(66);assert(!crash&&transition.wipe&&pos.distanceTo(origin)<.01,'safe return')
+ tick(70);assert(!transition.wipe,'wipe clears')
  setup(0,10,27,null);toggleSuit();assert(!flight,'at minimum')
  setup(0,10.1,27,null);vy=-15;toggleSuit();assert(flight==='opening','over minimum')
  tick(130);hud();assert(crash&&$('boost').classList.contains('injured'),'failed suit')
@@ -201,11 +201,11 @@ function run(){
  tick(83);assert(flight==='opening','0.7 second delay')
  tick();assert(flight==='glide','wingsuit')
  for(let i=0;i<900&&!crash;i++)tick()
- assert(crash,'unsafe landing');tick(125);assert(crash&&wipe,'wingsuit wipe')
+ assert(crash,'unsafe landing');tick(125);assert(crash&&transition.wipe,'wingsuit wipe')
  setup(0,12,27,null);vy=-37;toggleGlider()
  tick(18);assert(flight==='chute'&&vy< -40,'unbraked until deployment')
  for(let i=0;i<230&&!crash;i++)tick()
- assert(crash,'late chute');tick(125);assert(crash&&wipe,'chute wipe')
+ assert(crash,'late chute');tick(125);assert(crash&&transition.wipe,'chute wipe')
  setup(22.65,2,-10,null);keys.add('KeyD');vx=12;tick(15)
  assert(!runTime,'head on collision')
  // An early release resets the fall origin, not the landing tolerance.
@@ -271,7 +271,7 @@ function run(){
  }
  assert(ground===target,'miss '+name+' '+target.stage)
  }
- assert(!attempt,'did not finish '+name)
+ assert(!trials.attempt,'did not finish '+name)
  results.push([name,run.points.length])
  }
  const court=runs.find(r=>r.name==='Sunken Court')
@@ -341,18 +341,18 @@ function run(){
  for(let l=1;l<=3;l++){
  build(l)
  pos.set(280,0,280);tick(35)
- assert(wipe&&pos.x===280,'bounds wipe')
- tick(25);assert(wipe&&pos.x===0&&ground===race.start,'bounds reset')
- tick(70);assert(!wipe,'bounds reveal');setTouchSprint(true)
+ assert(transition.wipe&&pos.x===280,'bounds wipe')
+ tick(25);assert(transition.wipe&&pos.x===0&&ground===race.start,'bounds reset')
+ tick(70);assert(!transition.wipe,'bounds reveal');setTouchSprint(true)
 
  // course-test.mjs traverses all the turns and sprint walls. Isolate
  // checkpoint recovery here, including a fall onto the opening terrace.
  race.checkpoint=route[7];race.passed=1;race.nextGate=12
  pos.set(0,23,2);ground=null;vx=vy=vz=0;apex=23
  for(let i=0;i<500&&!ground;i++)tick()
- assert(ground===race.checkpoint&&wipe,'checkpoint wipe')
+ assert(ground===race.checkpoint&&transition.wipe,'checkpoint wipe')
  tick(90);pos.set(280,0,-280);tick(66)
- assert(wipe&&ground===race.checkpoint,'bounds checkpoint')
+ assert(transition.wipe&&ground===race.checkpoint,'bounds checkpoint')
  }
  for(const l of [4,5]){
  build(l);resume();setTouchSprint(true)
@@ -365,7 +365,7 @@ function run(){
  if(!flight&&pos.y-below()>10)toggleSuit()
  if(flight)stickZ=0
  tick()
- assert(!wipe&&!crash,'canyon dive '+target.order)
+ assert(!transition.wipe&&!crash,'canyon dive '+target.order)
  }
  assert(race.nextGate>target.order&&(target.pool?race.won&&swimming:!target.bonus.visible),'canyon target '+target.order)
  continue

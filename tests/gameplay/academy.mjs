@@ -69,7 +69,7 @@ function harness(){
  function check(v,label){if(!v)throw Error(label)}
  return {
  enter(id){
- changeMode(id);wipe=.47;frame(previous);wipe=.949;step(1/120);frame(previous)
+ changeMode(id);transition.wipe=.47;frame(previous);transition.wipe=.949;step(1/120);frame(previous)
  },
  layouts(){
  const issues=[]

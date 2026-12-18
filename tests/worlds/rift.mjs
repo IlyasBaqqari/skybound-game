@@ -13,8 +13,8 @@ try{
  window.sim={
  tick(n){for(let i=0;i<n;i++)step(1/120)},
  pad(offset=0){
- ground=portalPad
- pos.set(portalPad.x+offset,portalPad.y,portalPad.z)
+ ground=navigation.portalPad
+ pos.set(navigation.portalPad.x+offset,navigation.portalPad.y,navigation.portalPad.z)
  camY=apex=pos.y;vx=vz=vy=0
  },
  passThrough(){
@@ -24,7 +24,7 @@ try{
  step(1/120)
  if(portal.zoom>0||portal.busy)throw Error('Running through charged the portal')
  }
- if(pos.x>portalPad.x-4)throw Error('Could not run across the portal')
+ if(pos.x>navigation.portalPad.x-4)throw Error('Could not run across the portal')
  resetInput()
  },
  earn(n){for(const r of rings.slice(0,n))takeRing(r)},
@@ -61,7 +61,7 @@ try{
  return !buried.length&&coinAreas.every(a=>rings.filter(r=>r.area===a).length===a.total)
  },
  level(i){build(i)},
- resetPending(){return pendingLevel===1},
+ resetPending(){return transition.pendingLevel===1},
  resetFrames(){const render=renderer.render;renderer.render=()=>{};try{for(let j=0;j<12;j++)frame(previous+100)}finally{renderer.render=render}},
  appearance(){return [paint.shell.color.getHex(),!!suit.children[0].material.map]},
  }
