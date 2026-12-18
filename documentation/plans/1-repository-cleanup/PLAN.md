@@ -3,7 +3,7 @@ model: "GPT-6.3 Astra"
 effort: "Light"
 metadata_source: "User-supplied model and effort labels"
 created_at: "2026-12-16T23:24:54Z"
-updated_at: "2026-12-18T00:54:18Z"
+updated_at: "2026-12-18T01:05:45Z"
 id: 1
 status: paused
 ---
@@ -12,13 +12,13 @@ status: paused
 
 ## Summary
 
-Phases 1–3B are complete locally. [Phase 3B](#phase-3b) reduced the entry point from 3,512 to 341 lines. See [Turn 11](PROGRESS.md#turn-11--extract-the-game-systems) for local commits and verification. **Paused before Phase 4 pending separate approval.** Do not push.
+Phases 1–3B are complete. [Phase 3C](#phase-3c) is proposed for review before Phase 4. **Implementation awaits explicit approval.** See [Turn 12](PROGRESS.md#turn-12--propose-phase-3c).
 
 ## Mandatory execution rule
 
 **Implement one phase per user approval, in order. Stop after each phase.**
 
-1. Read the latest handoff first. Resume an incomplete phase before moving on. A general request to implement the plan does not authorise Phase 3B.
+1. Read the latest handoff first. Resume an incomplete phase before moving on. A general request to implement the plan does not authorise Phase 3C.
 2. Keep edits within the active phase. Do not start, prepare or delegate later phases in parallel.
 3. Run relevant checks. If blocked, mark the phase incomplete and report the blocker. Never skip ahead.
 4. Record the phase number, changes, checks, open issues and next proposed step in the handoff. Report back and end the turn.
@@ -95,7 +95,36 @@ Keep logs local and report concise results. Reuse passing evidence for an unchan
 - [x] Run `npm run build` then `npm run test:bundle`. Open the exact standalone file offline, complete onboarding, reload a returning save and verify travel, rewards and controls. Repeat the four replays, representative visuals and three performance comparisons on the final result. Reuse matching checks already run on that revision.
 - [x] Report `wc -l src/main.js`, remaining owners, reference and final revisions, safeguard evidence and discrepancies. Verify a landmark, course or movement rule can be edited without changing the entry point. Any regression, unexplained difference or missing required check blocks completion. After corrections rerun affected checks. Repeat the full suite only if the impact cannot be isolated.
 
-**Update the handoff and stop. Phase 4 requires separate approval.**
+**Phase 3B checkpoint complete. Stop for review.**
+
+### Phase 3C
+
+**Proposed amendment — simplify system wiring and world construction.** Judge the result by how many decisions a function makes and how many dependencies a caller must understand. Line counts are historical context only. The earlier Phase 3B size target does not carry forward.
+
+#### Complexity targets for review
+
+Measured at `61a0e9b`. Recheck the starting revision before implementation. These are proposed review thresholds, not new repository-wide lint failures.
+
+| Measure | Starting point | Proposed target |
+| --- | --- | --- |
+| Coupling in `src/main.js` | The entry passes 49 properties to `createWorldBuilder`, 37 to `createLocomotion` and 29 each to `createRender` and `createInstruments`. | Bring each of these four calls down to at most 15 direct dependencies. Count positional inputs and named properties, expanding spreads. Count a cohesive subsystem interface once. Document its responsibilities and consumers. |
+| Branching | No entry function exceeds 10. ESLint scores `buildRift` at 140 and `buildIsles` at 80. | Keep entry functions at or below 10. Aim for at most 20 per world coordinator and 10 per new helper. Report the highest scores across all extracted functions so moving branches into a single helper is visible. |
+| Dependency direction | Some callbacks defer access to systems created later. | No new import cycles or reverse imports into the entry point. Identify remaining deferred callbacks and explain why each is needed. |
+
+Use the default ESLint cyclomatic complexity rule for comparable readings. Run `npx eslint src --rule 'complexity: [warn, 10]'` before and after each stage. For exact scores below the threshold, repeat on affected files with the threshold set to zero. Inspect call sites separately. Review exceptions with the owner when meeting a threshold would obscure ordering, fragment a coherent algorithm or hide dependencies in a generic object. Record the rationale here before sign-off.
+
+#### Proposed stages
+
+- [ ] **1. Simplify startup.** Move defaults and internal setup to the owning systems. Pass focused interfaces for rendering, player movement, world construction and HUD updates. Keep startup order, resize and frame scheduling visible in the entry. Preserve one authoritative player state, one input registration path and one game loop. Avoid global state bags, service locators and a replacement monolith.
+- [ ] **2. Organise Rift and Isles.** Work on one world at a time. Follow Highland Park’s separation of terrain, landmarks, routes and construction where it fits. Keep world-specific rules local. Preserve seeds, random call order, platform identity, pickup ownership, map markers and route records. Verify a landmark or route can change without editing startup or another world.
+- [ ] **3. Review remaining hotspots and format.** Inspect outfits, flight gear, wardrobe, tide, wave park and locomotion. Prioritise unrelated decisions that change independently. For example, review whether `fabric` (148) selects independent designs and whether `movePlayer` (259) contains separable rules. A high score alone does not justify splitting ordered physics or cohesive artwork. Record what stayed together and why. Keep mechanical Prettier changes in a separate commit from structural changes. Use the existing style configuration without exceptions to influence metrics.
+
+#### Verification and handoff
+
+- [ ] Carry forward [all seven Phase 3B safeguards](#mandatory-safeguards) and the [release checks](#phase-3b-release-decision), replacing line-based acceptance with the complexity review above. Freeze a fresh reference separately from prior captures. No gameplay fixes, visual changes, new worlds or performance tuning.
+- [ ] Verify each extraction with affected movement replays, input and save checks. After generator changes compare fixed views, ordered collectible IDs and positions, traversal, map and respawn behaviour. Preserve probe assertions. Stop at the first unexplained divergence and isolate the change before continuing.
+- [ ] Run the full integration suite, rendered performance and leak comparisons, build, bundle and offline checks. Run `npm run lint` and `npm run format:check` after the formatting pass. Compare the standalone build immediately before and after formatting and investigate any byte difference.
+- [ ] Report before and after dependency counts, complexity scores, exceptions, verification results and rollback commits. Update the handoff and stop. Phase 4 requires separate approval.
 
 ### Phase 4 — Stabilisation
 
@@ -106,7 +135,7 @@ Keep logs local and report concise results. Reuse passing evidence for an unchan
 
 ## Risks and open questions
 
-Moving a seeded generator can change random call order. Compare spawn coordinates and collectible locations after each generator move against the frozen reference. If a test loses access to state, stop and restore the fixture before continuing. Defer repository-wide formatting to avoid hiding functional changes in large diffs.
+Moving a seeded generator can change random call order. Compare spawn coordinates and collectible locations after each generator move against the frozen reference. If a test loses access to state, stop and restore the fixture before continuing. Keep formatting separate from functional changes so each diff remains reviewable.
 
 ## Completed checks for Phases 1–3
 
@@ -124,6 +153,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 | 2026-12-17T22:42:31Z | Project owner | Require all seven safeguards for Phase 3B. | Preserve the existing game even if the line target takes longer. |
 | 2026-12-17T22:48:29Z | Project owner | Keep all seven safeguards with targeted verification. | The current Phase 3B section replaces earlier test scope and frequency. |
 | 2026-12-18T00:54:18Z | Project owner | Approved the full local Phase 3B implementation. | Keep all safeguards, preserve unrelated edits, stop before Phase 4 and do not push. |
+| 2026-12-18T01:05:45Z | Project owner | Request a Phase 3C amendment using complexity targets. | Formatting changes physical size without changing control flow. Implementation remains pending. |
 
 ## Reviews
 
@@ -133,7 +163,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 
 ## Progress and handoff
 
-[Turn 11](PROGRESS.md#turn-11--extract-the-game-systems) records the verified local build at `e966ea7`. Phase 3B is complete. Await explicit Phase 4 approval.
+[Turn 11](PROGRESS.md#turn-11--extract-the-game-systems) records the verified local build at `e966ea7`. Phase 3B is complete. [Turn 12](PROGRESS.md#turn-12--propose-phase-3c) adds the proposed Phase 3C review. Await approval before implementation.
 
 <details>
 <summary>Historical Review 1 — superseded in full. Retained for context only.</summary>

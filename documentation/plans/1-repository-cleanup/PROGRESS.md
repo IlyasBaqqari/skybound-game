@@ -329,3 +329,30 @@ Integrated checks use the locked offline install and Vite on port 3000. The entr
 ### Handover
 
 [Phase 3B](PLAN.md#phase-3b) complete locally. Await separate approval before Phase 4. Do not push. Keep the unrelated .gitignore edit untouched. Local measurements and screenshots remain in ignored test-artifacts/3b/.
+
+---
+plan_id: 1
+turn: 12
+agent: "Codex"
+model: "GPT-6.3 Astra"
+effort: "High"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-18T01:05:45Z"
+revision: "61a0e9b"
+phase: "3C planning"
+status: "in-review"
+---
+
+## Turn 12 — Propose Phase 3C
+
+### Progress
+
+Added the owner-requested [Phase 3C amendment](PLAN.md#phase-3c) before Phase 4. Proposed three stages and measurable targets for dependency count, branching and dependency direction. Preserved the historical Phase 3B record. The numerical thresholds are proposals for review.
+
+### Verification
+
+Fetched origin and checked the branch. Measured entry call properties from the JavaScript syntax tree and ran ESLint complexity analysis without writing files. Checked documentation links, scripts and staged whitespace. No game changes or gameplay tests.
+
+### Handover
+
+Await explicit Phase 3C approval. If approved, remeasure the current checkout and establish parity references before stage 1. Phase 4 remains separate. Preserve the unrelated .gitignore edit.
