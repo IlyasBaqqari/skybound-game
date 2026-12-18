@@ -23,80 +23,80 @@ function harness(){
  const tick=(n=1)=>{for(let j=0;j<n&&!race.won;j++)step(1/120)}
  const key=(code,up=false)=>window.dispatchEvent(new KeyboardEvent(up?'keyup':'keydown',{code}))
  const tap=code=>{key(code);key(code,true)}
- const assert=(b,msg)=>{if(!b)throw Error(session.mode+' '+msg+' '+JSON.stringify({pos,vy,ground:ground?.order||ground?.kind,runTime,yaw,flight,crash:!!crash,wipe:transition.wipe,armed:abilities.armed,nextGate:race.nextGate}))}
+ const assert=(b,msg)=>{if(!b)throw Error(session.mode+' '+msg+' '+JSON.stringify({pos,vy:player.vy,ground:player.ground?.order||player.ground?.kind,runTime:player.runTime,yaw:player.yaw,flight:player.flight,crash:!!player.crash,wipe:transition.wipe,armed:abilities.armed,nextGate:race.nextGate}))}
  function approach(x,z){
  for(let n=0;n<160;n++){
  const dx=x-pos.x,dz=z-pos.z
- yaw=Math.atan2(-dx,-dz);stickZ=-Math.min(.8,Math.hypot(dx,dz)/2)
+ player.yaw=Math.atan2(-dx,-dz);controls.stickZ=-Math.min(.8,Math.hypot(dx,dz)/2)
  tick()
  }
- stickZ=0;tick(40)
+ controls.stickZ=0;tick(40)
  }
  return (l,timing)=>{
  const early=timing==='early',late=timing==='late'
  build(l);setTouchSprint(true)
  let initial=0
  function waterLeg(){
- const origin=ground
+ const origin=player.ground
  const item=abilities.items.find(i=>i.kind==='surf'&&Math.hypot(i.x-pos.x,i.z-pos.z)<8)
  const r=park.ramps[origin.relayLaunch?1:initial/8]
  const pts=route.slice(initial,initial+7),t=route[initial+7]
- approach(item.x,item.z);yaw=ground.heading
+ approach(item.x,item.z);player.yaw=player.ground.heading
  tap('ShiftLeft')
  let j=0,hopped=false,kick=false
- for(let n=0;n<1600&&ground!==t&&!race.won;n++){
+ for(let n=0;n<1600&&player.ground!==t&&!race.won;n++){
  while(j<7&&(pts[j].x-pos.x)*r.dx+(pts[j].z-pos.z)*r.dz<1)j++
  const b=pts[j]||r
- if(!park.riding&&!park.flying&&!kick)yaw=Math.atan2(pos.x-b.x,pos.z-b.z)
+ if(!park.riding&&!park.flying&&!kick)player.yaw=Math.atan2(pos.x-b.x,pos.z-b.z)
  const boom=pts[3].boom
  if(boom&&!hopped&&(boom.x-pos.x)*r.dx+(boom.z-pos.z)*r.dz<8.8){tap('Space');hopped=true}
- if(origin.relayLaunch&&park.flying&&vy<(early?16:late?-6:6)){
+ if(origin.relayLaunch&&park.flying&&player.vy<(early?16:late?-6:6)){
  assert(abilities.armed==='dash','stored launch dash')
  key('ShiftLeft');tick(90);key('ShiftLeft',true)
- while(dash)tick()
+ while(powerState.dash)tick()
  }
  if(r.bank&&park.tilt>1.13&&!kick){tap('Space');kick=true}
- tick();if(transition.wipe||crash)break
+ tick();if(transition.wipe||player.crash)break
  }
- assert(ground===t||race.won,'water landing '+t.order)
+ assert(player.ground===t||race.won,'water landing '+t.order)
  initial+=8
  }
- while(ground?.waterStart&&!race.won)waterLeg()
+ while(player.ground?.waterStart&&!race.won)waterLeg()
  for(const t of route.slice(initial)){
- if(ground?.waterStart){initial=ground.order;waterLeg();if(race.won)break}
+ if(player.ground?.waterStart){initial=player.ground.order;waterLeg();if(race.won)break}
  if(t.dive){
- if(ground){yaw=ground.heading;stickZ=-1;tap('Space')}
+ if(player.ground){player.yaw=player.ground.heading;controls.stickZ=-1;tap('Space')}
  for(let n=0;n<1000&&!race.won&&gateAt()===t;n++){
- yaw=Math.atan2(pos.x-t.x,pos.z-t.z)
- if(!flight&&pos.y-below()>10)toggleSuit()
- if(flight)stickZ=0
+ player.yaw=Math.atan2(pos.x-t.x,pos.z-t.z)
+ if(!player.flight&&pos.y-below()>10)toggleSuit()
+ if(player.flight)controls.stickZ=0
  tick()
- assert(!transition.wipe&&!crash,'canyon dive '+t.order)
+ assert(!transition.wipe&&!player.crash,'canyon dive '+t.order)
  }
  assert(gateAt()!==t&&(!t.bonus||!t.bonus.visible),'canyon gate '+t.order)
  continue
  }
  let jumped=false
- const prev=ground;assert(!!prev,"lost ground before "+t.order)
+ const prev=player.ground;assert(!!prev,"lost ground before "+t.order)
  const rail=prev.rail||(prev.railSide?{nx:0,nz:prev.railSide}:null)
  if(rail){
  approach(prev.x+rail.nx*2.36,prev.z+rail.nz*2.36)
- yaw=prev.heading
+ player.yaw=prev.heading
  }
  if(t.liftOff){
  assert(abilities.armed==='jump','launch jump')
- yaw=prev.heading;key('ShiftLeft');tick(152);key('ShiftLeft',true);jumped=true
+ player.yaw=prev.heading;key('ShiftLeft');tick(152);key('ShiftLeft',true);jumped=true
  }else if(t.sequence){
  const aim=prev.heading
  approach(prev.x-4*Math.sin(aim),prev.z-4*Math.cos(aim))
- yaw=aim
+ player.yaw=aim
  assert(abilities.stack.length===t.sequence.length&&abilities.trialSlots>=t.sequence.length,'storage at '+t.order)
  for(const [index,kind] of t.sequence.entries()){
  assert(abilities.armed===kind,'chain order '+t.order)
  key('ShiftLeft')
  tick(kind==='jump'?150:90)
  key('ShiftLeft',true)
- if(kind==='dash')while(dash&&!transition.wipe)tick()
+ if(kind==='dash')while(powerState.dash&&!transition.wipe)tick()
  if(index<t.sequence.length-1)tick(kind==='jump'?(early?68:late?239:118):(early?6:late?52:24))
  }
  assert(!abilities.armed,'charge consumption')
@@ -105,37 +105,37 @@ function harness(){
  const dir=prev.heading
  const reach=t.required==='dash'?4.2:0
  approach(prev.x-reach*Math.sin(dir),prev.z-reach*Math.cos(dir))
- yaw=dir
- assert(ground===prev&&abilities.armed===t.required,'takeoff '+t.order)
+ player.yaw=dir
+ assert(player.ground===prev&&abilities.armed===t.required,'takeoff '+t.order)
  const range=Math.hypot(t.x-prev.x,t.z-prev.z)-reach
  key('ShiftLeft')
  if(t.required==='dash')tick(Math.min(90,Math.round(12+78*(range-8)/22)))
  else tick(Math.min(150,Math.max(20,Math.ceil(12+(t.y-prev.y-4)*138/30.58))))
  key('ShiftLeft',true);jumped=true
- while(dash&&!transition.wipe&&!race.won)tick()
+ while(powerState.dash&&!transition.wipe&&!race.won)tick()
  }
  let ran=0
  for(let n=0;n<4400;n++){
  const guide=t.airLine?.[t.airIndex]||t
  const dx=guide.x-pos.x,dz=guide.z-pos.z,d=Math.hypot(dx,dz)
- if(!rail)yaw=Math.atan2(-dx,-dz)
- stickZ=-Math.min(1,d/4)
+ if(!rail)player.yaw=Math.atan2(-dx,-dz)
+ controls.stickZ=-Math.min(1,d/4)
  if(t.aerial){
  const drop=pos.y-t.y
  if(!jumped&&Math.hypot(pos.x-prev.x,pos.z-prev.z)>4){tap('Space');jumped=true}
- if(jumped&&!flight&&(!t.liftOff||vy<=1)&&pos.y-below()>10)toggleSuit()
- if(flight)stickZ=0
- if(flight==='glide'&&guide===t&&d<drop*2.15+14)toggleGlider()
- if(flight==='land')stickZ=T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
+ if(jumped&&!player.flight&&(!t.liftOff||player.vy<=1)&&pos.y-below()>10)toggleSuit()
+ if(player.flight)controls.stickZ=0
+ if(player.flight==='glide'&&guide===t&&d<drop*2.15+14)toggleGlider()
+ if(player.flight==='land')controls.stickZ=T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
  }else if(rail){
  if(!jumped&&Math.hypot(pos.x-prev.x,pos.z-prev.z)>3.42){tap('Space');jumped=true}
- if(d<6)yaw=Math.atan2(-dx,-dz)
- }else if(!jumped&&d<(session.mode===2&&[5,17].includes(t.order)?14.35:Math.hypot(vx,vz)>12?12:10)&&dx*vx+dz*vz>d*Math.hypot(vx,vz)*.88){tap('Space');jumped=true}
+ if(d<6)player.yaw=Math.atan2(-dx,-dz)
+ }else if(!jumped&&d<(session.mode===2&&[5,17].includes(t.order)?14.35:Math.hypot(player.vx,player.vz)>12?12:10)&&dx*player.vx+dz*player.vz>d*Math.hypot(player.vx,player.vz)*.88){tap('Space');jumped=true}
  tick()
- ran=Math.max(ran,runTime)
- if(ground===t||crash||transition.wipe||race.won)break
+ ran=Math.max(ran,player.runTime)
+ if(player.ground===t||player.crash||transition.wipe||race.won)break
  }
- assert(race.won||ground===t,'miss '+t.order+' aim '+[t.x,t.y,t.z].map(Math.round))
+ assert(race.won||player.ground===t,'miss '+t.order+' aim '+[t.x,t.y,t.z].map(Math.round))
  if(t.airLine)assert(t.airLine.every(h=>!h.bonus.visible),'air rings '+t.order)
  if(rail)assert(ran>.18,'no wall run '+t.order)
  }

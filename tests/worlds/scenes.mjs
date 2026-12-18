@@ -11,9 +11,9 @@ function look([x,y,z,angle,pitchVal,level,gear]){
  if(session.mode!==level)build(level);
  if(y===null)y=height(x,z)
  if(gear==='trail'){const v=highland.getPointAt(x),d=highland.getTangentAt(x);x=v.x;z=v.z;y=height(x,z);angle=Math.atan2(-d.x,-d.z);gear=null}
- session.paused=true;pos.set(x,y,z);camY=y;yaw=runner.rotation.y=angle;pitch=pitchVal
+ session.paused=true;pos.set(x,y,z);player.camY=y;player.yaw=runner.rotation.y=angle;player.pitch=pitchVal
  clearFlight()
- if(gear){flight=gear;ground=null;deploy=3;suit.visible=true;canopy.visible=gear==='land';fly(.001,0,0)}
+ if(gear){player.flight=gear;player.ground=null;player.deploy=3;suit.visible=true;canopy.visible=gear==='land';fly(.001,0,0)}
  frame(performance.now())
 }
 try{

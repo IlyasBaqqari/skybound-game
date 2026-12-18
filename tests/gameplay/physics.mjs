@@ -9,20 +9,20 @@ function run(){
  const flow=$('flow')
  const results=[]
  const tick=(n=1)=>{for(let i=0;i<n;i++)step(1/120)}
- const assert=(condition,name)=>{if(!condition)throw Error(name+' '+JSON.stringify({pos,vx,vy,vz,contact,ground,climb,wallTime}))}
+ const assert=(condition,name)=>{if(!condition)throw Error(name+' '+JSON.stringify({pos,vx:player.vx,vy:player.vy,vz:player.vz,contact:player.contact,ground:player.ground,climb:player.climb,wallTime:player.wallTime}))}
  function setup(x,y,z,p=fieldFloor){
- resetInput();spawn();yaw=0;pos.set(x,y+(Math.hypot(x,z)<54&&(!p||p===fieldFloor)?14:0),z);ground=p;grace=p?.14:0
+ resetInput();spawn();player.yaw=0;pos.set(x,y+(Math.hypot(x,z)<54&&(!p||p===fieldFloor)?14:0),z);player.ground=p;player.grace=p?.14:0
  }
  function trial(sprint,edge){
  const base=platforms.find(p=>p.x===0&&p.z===-6)
  setup(0,edge?base.y:0,edge?-6.95:21,edge?base:fieldFloor)
- keys.add('KeyW');if(sprint){setTouchSprint(true);pace=1}
- vz=sprint?-15:-9
+ keys.add('KeyW');if(sprint){setTouchSprint(true);player.pace=1}
+ player.vz=sprint?-15:-9
  const z=pos.z,y=pos.y
- let peak=0;buffer=.15
+ let peak=0;player.buffer=.15
  for(let i=0;i<160;i++){
  tick();peak=Math.max(peak,pos.y-y)
- if(pos.y<=y&&vy<=0)break
+ if(pos.y<=y&&player.vy<=0)break
  }
  return [z-pos.z,peak]
  }
@@ -58,14 +58,14 @@ function run(){
  const dx=aim.x-pos.x,dz=aim.z-pos.z,d=Math.hypot(dx,dz)
  const prev=run.points[target.stage-1],length=Math.hypot(target.x-prev.x,target.z-prev.z)
  const aimX=dx+6*(target.x-prev.x)/length,aimZ=dz+6*(target.z-prev.z)/length
- stickX=aimX/Math.hypot(aimX,aimZ);stickZ=aimZ/Math.hypot(aimX,aimZ)
- if(ground&&!jumped&&edgeReady(Math.hypot(vx,vz))){buffer=.14;jumped=true}
+ controls.stickX=aimX/Math.hypot(aimX,aimZ);controls.stickZ=aimZ/Math.hypot(aimX,aimZ)
+ if(player.ground&&!jumped&&edgeReady(Math.hypot(player.vx,player.vz))){player.buffer=.14;jumped=true}
  tick()
- if(target.stage>1)slow=Math.min(slow,Math.hypot(vx,vz))
- if(ground===target)break
- if(crash||swimming)break
+ if(target.stage>1)slow=Math.min(slow,Math.hypot(player.vx,player.vz))
+ if(player.ground===target)break
+ if(player.crash||player.swimming)break
  }
- assert(ground===target,'miss '+name+' '+target.stage)
+ assert(player.ground===target,'miss '+name+' '+target.stage)
  }
  assert(!trials.attempt,'finish '+name)
  assert(slow>(sprint?10:8),'pace lost '+name)
@@ -73,8 +73,8 @@ function run(){
  }
 
  build(0)
- setup(313,height(313,10),10);vx=15;setTouchSprint(true);keys.add('KeyD');tick(45)
- assert(pos.x<313&&vx< -12&&Math.cos(yaw)<-.98,'edge pivot')
+ setup(313,height(313,10),10);player.vx=15;setTouchSprint(true);keys.add('KeyD');tick(45)
+ assert(pos.x<313&&player.vx< -12&&Math.cos(player.yaw)<-.98,'edge pivot')
  build(0)
  for(const source of ['key','menu']){
  setup(0,0,25)
@@ -85,7 +85,7 @@ function run(){
  menu();$('return').click()
  }
  tick(28);assert(transition.wipe>0&&!session.paused&&pos.z===25,'manual wipe starts '+source)
- tick(30);assert(transition.wipe>.47&&transition.wipe<.55&&ground===race.start&&pos.z===1.25,'manual spawn under cover '+source)
+ tick(30);assert(transition.wipe>.47&&transition.wipe<.55&&player.ground===race.start&&pos.z===1.25,'manual spawn under cover '+source)
  tick(60);assert(!transition.wipe,'manual wipe complete '+source)
  }
  hud();const local=radar.getImageData(0,0,460,460).data
@@ -97,124 +97,124 @@ function run(){
  assert(radar.canvas.width===460&&$('map').getAttribute('aria-expanded')==='false','return to local map')
  const fov=camera.fov
  speedEffects(15,1)
- assert(camera.fov>fov+12&&airflow>.7,'sprint effects')
+ assert(camera.fov>fov+12&&effects.airflow>.7,'sprint effects')
  speedEffects(0,1)
- assert(Math.abs(camera.fov-fov)<.1&&airflow<.005,'slowdown')
+ assert(Math.abs(camera.fov-fov)<.1&&effects.airflow<.005,'slowdown')
  const normal=trial(false,false),fast=trial(true,false)
  assert(fast[0]>normal[0]&&fast[1]<normal[1],'sprint arc')
  results.push({normal,fast})
  setup(46,0,0);keys.add('KeyW')
- tick(300);assert(Math.abs(vz+9)<.01,'base speed')
- keys.add('ShiftRight');tick(5);assert(-vz<9.1,'shift no longer sprints')
+ tick(300);assert(Math.abs(player.vz+9)<.01,'base speed')
+ keys.add('ShiftRight');tick(5);assert(-player.vz<9.1,'shift no longer sprints')
  keys.clear()
  const signal=(code,up=false)=>window.dispatchEvent(new KeyboardEvent(up?'keyup':'keydown',{code}))
  signal('KeyW');signal('KeyW',true);signal('KeyW')
- tick(30);const early=-vz
- tick(75);const mid=-vz
- tick(155);const full=-vz
+ tick(30);const early=-player.vz
+ tick(75);const mid=-player.vz
+ tick(155);const full=-player.vz
  assert(early>10.8&&early<mid&&mid<full&&Math.abs(full-15)<.05,'acceleration '+[early,mid,full])
- tick(380);assert(Math.abs(vz+15)<.1,'sustained speed')
- signal('KeyW',true);signal('KeyW');tick(60);assert(Math.abs(vz+9)<.01,'release sprint')
- keys.clear();tick(45);assert(!pace&&Math.hypot(vx,vz)<.1,'stop')
+ tick(380);assert(Math.abs(player.vz+15)<.1,'sustained speed')
+ signal('KeyW',true);signal('KeyW');tick(60);assert(Math.abs(player.vz+9)<.01,'release sprint')
+ keys.clear();tick(45);assert(!player.pace&&Math.hypot(player.vx,player.vz)<.1,'stop')
  results.push(['acceleration',early,mid,full])
  setup(46,0,0)
  menu();$('autorun').click();resume()
- tick(60);assert(Math.abs(vz+9)<.01,'auto-run starts at base speed')
+ tick(60);assert(Math.abs(player.vz+9)<.01,'auto-run starts at base speed')
  signal('KeyW')
  window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW',repeat:true}))
  signal('KeyW',true)
- tick(260);assert(Math.abs(vz+15)<.05,'sprint stays on after W release')
+ tick(260);assert(Math.abs(player.vz+15)<.05,'sprint stays on after W release')
  signal('KeyW');signal('KeyW',true)
- tick(60);assert(Math.abs(vz+9)<.01,'next W tap returns to auto-run')
+ tick(60);assert(Math.abs(player.vz+9)<.01,'next W tap returns to auto-run')
  signal('KeyS');signal('KeyW');tick(50)
- assert(Math.abs(vz)<.02,'S still brakes with W down')
+ assert(Math.abs(player.vz)<.02,'S still brakes with W down')
  signal('KeyW',true);signal('KeyS',true)
  menu();$('autorun').click();resume()
- signal('KeyW');tick(60);assert(Math.abs(vz+9)<.01,'manual mode clears sprint toggle')
+ signal('KeyW');tick(60);assert(Math.abs(player.vz+9)<.01,'manual mode clears sprint toggle')
  signal('KeyW',true)
  results.push('Auto-run sprint toggle and manual mode passed')
  const base=platforms.find(p=>p.x===0&&p.z===-6)
- setup(0,base.y,-7,base);vz=-9;keys.add('KeyW');buffer=.15;tick()
- assert(vy>12&&vz< -10,'edge')
- setup(22.65,2,-10,null);keys.add('KeyW');vz=-10;tick(25)
- assert(!runTime,'wall run needs sprint')
- setup(22.65,2,-10,null);setTouchSprint(true);keys.add('KeyW');vz=-10;tick(65)
- assert(runTime>.45&&vy> -1,'wall run')
- buffer=.15;tick(8);assert(kicked&&vx< -7&&vy>9,'wall leap')
- setup(22.65,2,-10,null);keys.add('KeyD');tick(5);buffer=.1;tick(8)
- assert(kicked&&vx< -7,'kick')
+ setup(0,base.y,-7,base);player.vz=-9;keys.add('KeyW');player.buffer=.15;tick()
+ assert(player.vy>12&&player.vz< -10,'edge')
+ setup(22.65,2,-10,null);keys.add('KeyW');player.vz=-10;tick(25)
+ assert(!player.runTime,'wall run needs sprint')
+ setup(22.65,2,-10,null);setTouchSprint(true);keys.add('KeyW');player.vz=-10;tick(65)
+ assert(player.runTime>.45&&player.vy> -1,'wall run')
+ player.buffer=.15;tick(8);assert(player.kicked&&player.vx< -7&&player.vy>9,'wall leap')
+ setup(22.65,2,-10,null);keys.add('KeyD');tick(5);player.buffer=.1;tick(8)
+ assert(player.kicked&&player.vx< -7,'kick')
  setup(0,.4,-4.41,null);keys.add('KeyW');tick(45)
- assert(ground===base,'climb')
+ assert(player.ground===base,'climb')
  // A Space press beside a reachable lip must be consumed by the vault.
  const lip={x:35,z:17,w:5,d:4,kind:'deck',y:16.8}
  platforms.push(lip)
- setup(35,1,19.4,null);vz=-14;keys.add('KeyW');buffer=.15;tick()
- assert(climb&&climb.p===lip&&!kicked&&!buffer,'prioritize vault')
- tick(22);assert(ground===lip&&vz< -11,'carry through vault')
- setup(35,.5,19.4,null);vz=-12;keys.add('KeyW');buffer=.15;tick()
- assert(kicked&&!climb&&vz>8,'kick above reach')
+ setup(35,1,19.4,null);player.vz=-14;keys.add('KeyW');player.buffer=.15;tick()
+ assert(player.climb&&player.climb.p===lip&&!player.kicked&&!player.buffer,'prioritize vault')
+ tick(22);assert(player.ground===lip&&player.vz< -11,'carry through vault')
+ setup(35,.5,19.4,null);player.vz=-12;keys.add('KeyW');player.buffer=.15;tick()
+ assert(player.kicked&&!player.climb&&player.vz>8,'kick above reach')
  lip.y=14.8
- setup(35,0,20);setTouchSprint(true);keys.add('KeyW');pace=1;vz=-15;tick(13)
- assert(ground===lip&&vz< -14.8&&!climb,'automatic step')
+ setup(35,0,20);setTouchSprint(true);keys.add('KeyW');player.pace=1;player.vz=-15;tick(13)
+ assert(player.ground===lip&&player.vz< -14.8&&!player.climb,'automatic step')
  platforms.pop()
  // Running downhill at the lip of High Peak should also prime an edge jump.
  let ridge=false
  for(let z=-204;z<-150;z+=2){
- setup(-38,height(-38,z),z);vz=9
+ setup(-38,height(-38,z),z);player.vz=9
  if(edgeReady(9)){ridge=true;break}
  }
  assert(ridge,'terrain edge')
- setup(0,0,21);keys.add('KeyW');vz=-9;buffer=.15;tick()
- for(let n=0;n<150&&!ground;n++)tick()
- buffer=.15;tick();assert(chain===1&&-vz>10,'momentum chain')
+ setup(0,0,21);keys.add('KeyW');player.vz=-9;player.buffer=.15;tick()
+ for(let n=0;n<150&&!player.ground;n++)tick()
+ player.buffer=.15;tick();assert(player.chain===1&&-player.vz>10,'momentum chain')
  const tint=flow.style.color
  assert(!flow.hidden&&flow.textContent.includes('×1'),'first combo')
- for(let n=0;n<150&&!ground;n++)tick()
- buffer=.14;tick();assert(chain===2&&flow.style.color!==tint,'combo colour')
- setup(35,0,22);vz=-9
+ for(let n=0;n<150&&!player.ground;n++)tick()
+ player.buffer=.14;tick();assert(player.chain===2&&flow.style.color!==tint,'combo colour')
+ setup(35,0,22);player.vz=-9
  for(const code of ['KeyS','KeyD','KeyA']){
  signal(code);signal(code,true);signal(code);signal(code,true)
- assert(!pivot&&!sprintKey,'no manual pivot '+code)
+ assert(!player.pivot&&!controls.sprintKey,'no manual pivot '+code)
  }
- $('sprint').click();assert(touchSprint,'mobile toggle')
- $('sprint').click();assert(!touchSprint,'stop sprint')
+ $('sprint').click();assert(controls.touchSprint,'mobile toggle')
+ $('sprint').click();assert(!controls.touchSprint,'stop sprint')
  const charge=bolts.find(b=>b.o.position.x===19)
  abilities.points=0
  setup(19,15.5,-7,platforms.find(p=>p.x===19&&p.z===-6));tick()
- assert(abilities.points===6&&charge.cooldown>20&&flowFlash>0,'lightning adds six Flow')
+ assert(abilities.points===6&&charge.cooldown>20&&effects.flowFlash>0,'lightning adds six Flow')
  keys.add('KeyW');tick(55)
- assert(Math.abs(vz+9)<.1&&flowFlash>0,'no forced sprint')
- tick(60);assert(!flowFlash,'flash ends')
- setup(0,.4,-4.41,null);keys.add('KeyW');vz=-12;tick(25)
- assert(ground===base&&-vz>9,'vault carries speed')
+ assert(Math.abs(player.vz+9)<.1&&effects.flowFlash>0,'no forced sprint')
+ tick(60);assert(!effects.flowFlash,'flash ends')
+ setup(0,.4,-4.41,null);keys.add('KeyW');player.vz=-12;tick(25)
+ assert(player.ground===base&&-player.vz>9,'vault carries speed')
  setup(0,0,28);tick();const origin=pos.clone()
- ground=null;pos.y=32;apex=32
- tick(160);assert(crash,'hard fall')
- tick(124);assert(crash&&transition.wipe>0,'impact wipe')
- tick(66);assert(!crash&&transition.wipe&&pos.distanceTo(origin)<.01,'safe return')
+ player.ground=null;pos.y=32;player.apex=32
+ tick(160);assert(player.crash,'hard fall')
+ tick(124);assert(player.crash&&transition.wipe>0,'impact wipe')
+ tick(66);assert(!player.crash&&transition.wipe&&pos.distanceTo(origin)<.01,'safe return')
  tick(70);assert(!transition.wipe,'wipe clears')
- setup(0,10,27,null);toggleSuit();assert(!flight,'at minimum')
- setup(0,10.1,27,null);vy=-15;toggleSuit();assert(flight==='opening','over minimum')
- tick(130);hud();assert(crash&&$('boost').classList.contains('injured'),'failed suit')
- tick(180);hud();assert(!crash&&!$('boost').classList.contains('injured'),'clear red')
+ setup(0,10,27,null);toggleSuit();assert(!player.flight,'at minimum')
+ setup(0,10.1,27,null);player.vy=-15;toggleSuit();assert(player.flight==='opening','over minimum')
+ tick(130);hud();assert(player.crash&&$('boost').classList.contains('injured'),'failed suit')
+ tick(180);hud();assert(!player.crash&&!$('boost').classList.contains('injured'),'clear red')
  setup(0,64,27,null);toggleSuit()
- tick(83);assert(flight==='opening','0.7 second delay')
- tick();assert(flight==='glide','wingsuit')
- for(let i=0;i<900&&!crash;i++)tick()
- assert(crash,'unsafe landing');tick(125);assert(crash&&transition.wipe,'wingsuit wipe')
- setup(0,12,27,null);vy=-37;toggleGlider()
- tick(18);assert(flight==='chute'&&vy< -40,'unbraked until deployment')
- for(let i=0;i<230&&!crash;i++)tick()
- assert(crash,'late chute');tick(125);assert(crash&&transition.wipe,'chute wipe')
- setup(22.65,2,-10,null);keys.add('KeyD');vx=12;tick(15)
- assert(!runTime,'head on collision')
+ tick(83);assert(player.flight==='opening','0.7 second delay')
+ tick();assert(player.flight==='glide','wingsuit')
+ for(let i=0;i<900&&!player.crash;i++)tick()
+ assert(player.crash,'unsafe landing');tick(125);assert(player.crash&&transition.wipe,'wingsuit wipe')
+ setup(0,12,27,null);player.vy=-37;toggleGlider()
+ tick(18);assert(player.flight==='chute'&&player.vy< -40,'unbraked until deployment')
+ for(let i=0;i<230&&!player.crash;i++)tick()
+ assert(player.crash,'late chute');tick(125);assert(player.crash&&transition.wipe,'chute wipe')
+ setup(22.65,2,-10,null);keys.add('KeyD');player.vx=12;tick(15)
+ assert(!player.runTime,'head on collision')
  // An early release resets the fall origin, not the landing tolerance.
  for(const h of [15.9,16.1]){
- setup(0,h,27,null);apex=120;flight='land';vy=-3
+ setup(0,h,27,null);player.apex=120;player.flight='land';player.vy=-3
  hud();assert($('zone').textContent.includes(h<16?'SAFE':'RISK'),'drop gauge')
- toggleGlider();assert(!flight&&cutAway&&apex===h+14,'cut away')
- for(let i=0;i<240&&!ground&&!crash;i++)tick()
- assert(h<16?!!ground:!!crash,'cutaway landing '+h)
+ toggleGlider();assert(!player.flight&&player.cutAway&&player.apex===h+14,'cut away')
+ for(let i=0;i<240&&!player.ground&&!player.crash;i++)tick()
+ assert(h<16?!!player.ground:!!player.crash,'cutaway landing '+h)
  }
  // Each generated water vertex lies on or above the rendered bed, and
  // is part of the basin flooded from Mirror Lake.
@@ -231,28 +231,28 @@ function run(){
  results.push(['shore vertices',water.count])
  const depths=[]
  for(const drop of [3,75]){
- setup(60,waterline+drop,106,null);apex=pos.y
- for(let n=0;n<500&&!swimming&&!crash;n++)tick()
- assert(swimming&&!crash,'lake entry')
+ setup(60,waterline+drop,106,null);player.apex=pos.y
+ for(let n=0;n<500&&!player.swimming&&!player.crash;n++)tick()
+ assert(player.swimming&&!player.crash,'lake entry')
  keys.add('KeyD');let min=pos.y
  for(let n=0;n<215;n++){tick();min=Math.min(min,pos.y)}
- hud();assert($('air').hidden&&Math.abs(vx-9)<.01,'swimming speed and HUD')
+ hud();assert($('air').hidden&&Math.abs(player.vx-9)<.01,'swimming speed and HUD')
  keys.clear();tick(100)
- assert(swimming&&pos.x>73&&pos.y>=4&&pos.y<5,'swim and rise')
+ assert(player.swimming&&pos.x>73&&pos.y>=4&&pos.y<5,'swim and rise')
  depths.push(waterline-min)
  keys.clear();keys.add('KeyW')
- for(let i=0;i<1300&&swimming;i++)tick()
- assert(ground&&!swimming,'exit beach')
+ for(let i=0;i<1300&&player.swimming;i++)tick()
+ assert(player.ground&&!player.swimming,'exit beach')
  }
  assert(depths[1]>depths[0]+2,'depth scaling')
  results.push(['swimming',depths])
- setup(riverX(112),72,112,null);apex=72
- for(let i=0;i<500&&!swimming&&!crash;i++)tick()
- assert(swimming&&!crash,'canyon splash')
+ setup(riverX(112),72,112,null);player.apex=72
+ for(let i=0;i<500&&!player.swimming&&!player.crash;i++)tick()
+ assert(player.swimming&&!player.crash,'canyon splash')
  for(const [x,z,y,length] of [[-250,137,24,70]]){
  setup(x,height(x,z),z);keys.add('KeyD')
  for(let i=0;i<(length+5)*120/9;i++)tick()
- assert(!swimming&&pos.x>=x+length,'cross bridge '+z)
+ assert(!player.swimming&&pos.x>=x+length,'cross bridge '+z)
  }
  for(const name of ['Breakwater','Switchyard']){
  const run=runs.find(r=>r.name===name)
@@ -263,13 +263,13 @@ function run(){
  for(let n=0;n<260;n++){
  const aim=target.airLine?.[target.airIndex]||target
  const dx=aim.x-pos.x,dz=aim.z-pos.z,d=Math.hypot(dx,dz)
- const scale=Math.min(8.8/(WALK+(RUN-WALK)*pace), d/3)/Math.max(.01,d)
- stickX=dx*scale;stickZ=dz*scale
- if(!jumped&&d<8.4){buffer=.18;jumped=true}
+ const scale=Math.min(8.8/(WALK+(RUN-WALK)*player.pace), d/3)/Math.max(.01,d)
+ controls.stickX=dx*scale;controls.stickZ=dz*scale
+ if(!jumped&&d<8.4){player.buffer=.18;jumped=true}
  tick()
- if(ground===target&&d<1.1){stickX=stickZ=0;tick(35);break}
+ if(player.ground===target&&d<1.1){controls.stickX=controls.stickZ=0;tick(35);break}
  }
- assert(ground===target,'miss '+name+' '+target.stage)
+ assert(player.ground===target,'miss '+name+' '+target.stage)
  }
  assert(!trials.attempt,'did not finish '+name)
  results.push([name,run.points.length])
@@ -279,22 +279,22 @@ function run(){
  const i=k===1?0:2,p=court.points[i]
  setup(153+k*7.45,p.y,14+11*k,p)
  if(i===0)land(p)
- setTouchSprint(true);vz=-k*14;buffer=.14
+ setTouchSprint(true);player.vz=-k*14;player.buffer=.14
  let longest=0
  for(let j=0;j<360;j++){
  const dz=court.points[i+1].z-pos.z
- stickZ=Math.sign(dz)*Math.min(1,Math.abs(dz)*.45)
- tick();longest=Math.max(longest,runTime)
- if(ground===court.points[i+1])break
+ controls.stickZ=Math.sign(dz)*Math.min(1,Math.abs(dz)*.45)
+ tick();longest=Math.max(longest,player.runTime)
+ if(player.ground===court.points[i+1])break
  }
- assert(longest>.5&&ground===court.points[i+1],'court '+k+' wall '+longest)
+ assert(longest>.5&&player.ground===court.points[i+1],'court '+k+' wall '+longest)
  }
  const board=platforms.find(p=>p.x===66&&p.z===173)
  setup(66,board.y,178,board);keys.add('KeyW')
  for(let n=0;n<320&&pos.z>164;n++)tick()
- buffer=.16
- for(let n=0;n<440&&!swimming&&!crash;n++)tick()
- assert(swimming,'jump into lake')
+ player.buffer=.16
+ for(let n=0;n<440&&!player.swimming&&!player.crash;n++)tick()
+ assert(player.swimming,'jump into lake')
  setup(-255,46,-221)
  const climbRoute=runs.find(r=>r.name==='Hollow Keep').points
  for(const target of climbRoute){
@@ -302,13 +302,13 @@ function run(){
  for(let i=0;i<350;i++){
  const aim=target.airLine?.[target.airIndex]||target
  const dx=aim.x-pos.x,dz=aim.z-pos.z,d=Math.hypot(dx,dz)
- const scale=Math.min(8.6/(WALK+(RUN-WALK)*pace),d/3)/Math.max(.01,d)
- stickX=dx*scale;stickZ=dz*scale
- if(!jumped&&d<7.45){buffer=.15;jumped=true}
+ const scale=Math.min(8.6/(WALK+(RUN-WALK)*player.pace),d/3)/Math.max(.01,d)
+ controls.stickX=dx*scale;controls.stickZ=dz*scale
+ if(!jumped&&d<7.45){player.buffer=.15;jumped=true}
  tick()
- if(ground===target&&d<1.3){stickX=stickZ=0;tick(35);break}
+ if(player.ground===target&&d<1.3){controls.stickX=controls.stickZ=0;tick(35);break}
  }
- assert(ground===target,'castle '+target.x+' '+target.z)
+ assert(player.ground===target,'castle '+target.x+' '+target.z)
  }
  results.push(['keep',pos.y])
  // Use real movement from the forest trailhead up to the last overlook.
@@ -317,57 +317,57 @@ function run(){
  for(let n=0;n<22000&&race.summitStage<5;n++){
  const point=highland.getPointAt(Math.min(1,(s+2)/pathLength))
  const dx=point.x-pos.x,dz=point.z-pos.z,d=Math.hypot(dx,dz)
- stickX=dx/Math.max(.5,d);stickZ=dz/Math.max(.5,d)
+ controls.stickX=dx/Math.max(.5,d);controls.stickZ=dz/Math.max(.5,d)
  s=highlandDetail(pos.x,pos.z).t*pathLength
- if(ground&&breaks.some((t,i)=>i%3!==2&&Math.abs(t*pathLength-s-(i%3===0?8:7.2))<.12))buffer=.16
- if(ground&&ground!==fieldFloor&&ground.kind!=='pad'&&contact>.08&&breaks.some((t,i)=>i%3!==2&&Math.abs(t*pathLength-s)<5))buffer=.16
+ if(player.ground&&breaks.some((t,i)=>i%3!==2&&Math.abs(t*pathLength-s-(i%3===0?8:7.2))<.12))player.buffer=.16
+ if(player.ground&&player.ground!==fieldFloor&&player.ground.kind!=='pad'&&player.contact>.08&&breaks.some((t,i)=>i%3!==2&&Math.abs(t*pathLength-s)<5))player.buffer=.16
  tick()
- assert(!crash,'mountain fall '+s)
+ assert(!player.crash,'mountain fall '+s)
  }
  assert(race.summitStage===5,'climb '+s+'/'+pathLength+' stage '+race.summitStage)
  results.push(['summit',s,pos.y])
  resetInput();spawn()
- ground=fieldFloor
- yaw=-2.32;keys.add('KeyW');tick(22);buffer=.18
+ player.ground=fieldFloor
+ player.yaw=-2.32;keys.add('KeyW');tick(22);player.buffer=.18
  for(let n=0;n<140&&pos.y-below()<12;n++)tick()
- toggleSuit();assert(flight==='opening','summit launch')
- tick(181);assert(flight==='glide','flight')
+ toggleSuit();assert(player.flight==='opening','summit launch')
+ tick(181);assert(player.flight==='glide','flight')
  keys.clear();tick(320)
- toggleGlider();assert(canopy.scale.x<.1,'packed on release');tick(47);assert(flight==='chute'&&canopy.scale.x<.6,'still gathered before safe landing')
- tick(1);assert(flight==='land'&&canopy.scale.x===1,'safe exactly at full span')
- for(let n=0;n<8000&&flight;n++)tick()
- assert(!crash&&(ground||swimming)&&!canopy.visible&&!suit.visible,'safe landing')
+ toggleGlider();assert(canopy.scale.x<.1,'packed on release');tick(47);assert(player.flight==='chute'&&canopy.scale.x<.6,'still gathered before safe landing')
+ tick(1);assert(player.flight==='land'&&canopy.scale.x===1,'safe exactly at full span')
+ for(let n=0;n<8000&&player.flight;n++)tick()
+ assert(!player.crash&&(player.ground||player.swimming)&&!canopy.visible&&!suit.visible,'safe landing')
  results.push(['landing',pos.toArray()])
  for(let l=1;l<=3;l++){
  build(l)
  pos.set(280,0,280);tick(35)
  assert(transition.wipe&&pos.x===280,'bounds wipe')
- tick(25);assert(transition.wipe&&pos.x===0&&ground===race.start,'bounds reset')
+ tick(25);assert(transition.wipe&&pos.x===0&&player.ground===race.start,'bounds reset')
  tick(70);assert(!transition.wipe,'bounds reveal');setTouchSprint(true)
 
  // course-test.mjs traverses all the turns and sprint walls. Isolate
  // checkpoint recovery here, including a fall onto the opening terrace.
  race.checkpoint=route[7];race.passed=1;race.nextGate=12
- pos.set(0,23,2);ground=null;vx=vy=vz=0;apex=23
- for(let i=0;i<500&&!ground;i++)tick()
- assert(ground===race.checkpoint&&transition.wipe,'checkpoint wipe')
+ pos.set(0,23,2);player.ground=null;player.vx=player.vy=player.vz=0;player.apex=23
+ for(let i=0;i<500&&!player.ground;i++)tick()
+ assert(player.ground===race.checkpoint&&transition.wipe,'checkpoint wipe')
  tick(90);pos.set(280,0,-280);tick(66)
- assert(transition.wipe&&ground===race.checkpoint,'bounds checkpoint')
+ assert(transition.wipe&&player.ground===race.checkpoint,'bounds checkpoint')
  }
  for(const l of [4,5]){
  build(l);resume();setTouchSprint(true)
  for(const target of route){
  // Cloudfall ends with airborne gates and a water finish, without decks.
  if(target.dive){
- if(ground){yaw=ground.heading;stickZ=-1;buffer=.16}
+ if(player.ground){player.yaw=player.ground.heading;controls.stickZ=-1;player.buffer=.16}
  for(let n=0;n<1000&&gateAt()===target;n++){
- yaw=Math.atan2(pos.x-target.x,pos.z-target.z)
- if(!flight&&pos.y-below()>10)toggleSuit()
- if(flight)stickZ=0
+ player.yaw=Math.atan2(pos.x-target.x,pos.z-target.z)
+ if(!player.flight&&pos.y-below()>10)toggleSuit()
+ if(player.flight)controls.stickZ=0
  tick()
- assert(!transition.wipe&&!crash,'canyon dive '+target.order)
+ assert(!transition.wipe&&!player.crash,'canyon dive '+target.order)
  }
- assert(race.nextGate>target.order&&(target.pool?race.won&&swimming:!target.bonus.visible),'canyon target '+target.order)
+ assert(race.nextGate>target.order&&(target.pool?race.won&&player.swimming:!target.bonus.visible),'canyon target '+target.order)
  continue
  }
  let jumped=false
@@ -375,20 +375,20 @@ function run(){
  const aim=target.airLine?.[target.airIndex]||target
  const dx=aim.x-pos.x,dz=aim.z-pos.z,d=Math.hypot(dx,dz)
  const drop=pos.y-target.y
- yaw=Math.atan2(-dx,-dz);stickX=0;stickZ=-1
+ player.yaw=Math.atan2(-dx,-dz);controls.stickX=0;controls.stickZ=-1
  if(target.aerial){
  const prev=route[target.order-2]
- if(!jumped&&Math.max(Math.abs(pos.x-prev.x),Math.abs(pos.z-prev.z))>4){buffer=.16;jumped=true}
- if(!ground&&!flight&&pos.y-below()>10)toggleSuit()
- if(flight)stickZ=0
- if(flight==='glide'&&aim===target&&d<drop*2.15+14)toggleGlider()
- if(flight==='land')stickZ=T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
- }else if(!jumped&&d<9.8){buffer=.14;jumped=true}
+ if(!jumped&&Math.max(Math.abs(pos.x-prev.x),Math.abs(pos.z-prev.z))>4){player.buffer=.16;jumped=true}
+ if(!player.ground&&!player.flight&&pos.y-below()>10)toggleSuit()
+ if(player.flight)controls.stickZ=0
+ if(player.flight==='glide'&&aim===target&&d<drop*2.15+14)toggleGlider()
+ if(player.flight==='land')controls.stickZ=T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
+ }else if(!jumped&&d<9.8){player.buffer=.14;jumped=true}
  tick()
- assert(!crash,'fall '+l+' '+target.order)
- if(ground===target)break
+ assert(!player.crash,'fall '+l+' '+target.order)
+ if(player.ground===target)break
  }
- assert(ground===target,'miss '+l+' '+target.order+' '+JSON.stringify(target))
+ assert(player.ground===target,'miss '+l+' '+target.order+' '+JSON.stringify(target))
  }
  assert(race.won&&race.passed===checkpoints(),'no win '+l)
  results.push([l,race.score,race.passed,race.elapsed])
@@ -399,13 +399,13 @@ function run(){
  const target=route[order-1]
  const offset=order===4?1.5:2.2
  pos.set(target.x+target.w/2+offset,target.y+.02,target.z)
- apex=pos.y;ground=null;vy=-4
+ player.apex=pos.y;player.ground=null;player.vy=-4
  tick()
- assert(ground===target&&race.nextGate===order+4,'near landing '+order)
+ assert(player.ground===target&&race.nextGate===order+4,'near landing '+order)
  }
  assert(race.checkpoint===route[7],'saved extended checkpoint')
- contact=.04;buffer=.12;stickZ=-1;vz=-9;yaw=0;tick();hud()
- assert(!flow.hidden&&chain===1&&$('points').hidden&&!abilities.points,'level combo with no bank')
+ player.contact=.04;player.buffer=.12;controls.stickZ=-1;player.vz=-9;player.yaw=0;tick();hud()
+ assert(!flow.hidden&&player.chain===1&&$('points').hidden&&!abilities.points,'level combo with no bank')
  return results
 }
 try{

@@ -23,11 +23,11 @@ function traverseIsles(){
  function launch(a,b,speed,offset,boost=false){
  resetInput()
  race.checkpoint=a;spawn()
- abilities.stack.length=0;flowFlash=0
+ abilities.stack.length=0;effects.flowFlash=0
  for(const item of abilities.items){item.cooldown=0;item.claimed=false}
  const d=Math.hypot(b.x-a.x,b.z-a.z)
  const x=(b.x-a.x)/d,z=(b.z-a.z)/d
- yaw=Math.atan2(-x,-z)
+ player.yaw=Math.atan2(-x,-z)
  const edge=Math.min(a.w/Math.abs(x),a.d/Math.abs(z))*.5
  const start=offset===0?0:edge-offset
  pos.x+=x*start;pos.z+=z*start
@@ -41,19 +41,19 @@ function traverseIsles(){
  releasePower()
  }else{
  keys.add('KeyW')
- if(speed>9){setTouchSprint(true);pace=(speed-11)/4}
- vx=speed*x;vz=speed*z
- if(!edgeReady(speed)&&offset===0)contact=.13
+ if(speed>9){setTouchSprint(true);player.pace=(speed-11)/4}
+ player.vx=speed*x;player.vz=speed*z
+ if(!edgeReady(speed)&&offset===0)player.contact=.13
  pressJump()
  }
  for(let i=0;i<440;i++){
  if(boost&&a.launch.includes('Jump')){
- if(vy<15&&Math.hypot(b.x-pos.x,b.z-pos.z)>1)keys.add('KeyW')
+ if(player.vy<15&&Math.hypot(b.x-pos.x,b.z-pos.z)>1)keys.add('KeyW')
  else keys.delete('KeyW')
  }
  step(1/120)
- if(ground===b)return true
- if(crash||swimming||ground&&ground!==a||pos.y<a.y-6)break
+ if(player.ground===b)return true
+ if(player.crash||player.swimming||player.ground&&player.ground!==a||pos.y<a.y-6)break
  }
  return false
  }
@@ -64,15 +64,15 @@ function traverseIsles(){
  const axis=alongX?'x':'z',across=alongX?'z':'x'
  pos[across]+=side*2.34
  pos[axis]+=dir*2.72
- setTouchSprint(true);pace=1
- yaw=Math.atan2(alongX?-dir:0,alongX?0:-dir)
- keys.add('KeyW');vx=alongX?dir*15:0;vz=alongX?0:dir*15
+ setTouchSprint(true);player.pace=1
+ player.yaw=Math.atan2(alongX?-dir:0,alongX?0:-dir)
+ keys.add('KeyW');player.vx=alongX?dir*15:0;player.vz=alongX?0:dir*15
  pressJump()
  let ran=false
  for(let i=0;i<270;i++){
- step(1/120);if(runTime>.05)ran=true
- if(ground===b)return ran
- if(crash)break
+ step(1/120);if(player.runTime>.05)ran=true
+ if(player.ground===b)return ran
+ if(player.crash)break
  }
  return false
  }
@@ -113,7 +113,7 @@ function traverseIsles(){
  const d=Math.hypot(a.x-b.x,a.z-b.z)
  if(a.wallLine){
  if(wallRun(a,b))passed++
- else failed.push([name,'wall',j-1,pos.toArray().map(Math.round),runTime])
+ else failed.push([name,'wall',j-1,pos.toArray().map(Math.round),player.runTime])
  continue
  }
  if(a.launch&&(d>17||b.y-a.y>6)&&launch(a,b,0,0,true)){passed++;continue}
@@ -125,18 +125,18 @@ function traverseIsles(){
  for(const name of ['Firebird','Tailwind']){
  race.checkpoint=platforms.find(p=>p.sailRun===name)
  resetInput();spawn()
- yaw=-Math.PI/2
+ player.yaw=-Math.PI/2
  keys.add('KeyW');setTouchSprint(true)
  for(let i=0;i<3200;i++){
- if(!ground&&!flight)toggleSuit()
+ if(!player.ground&&!player.flight)toggleSuit()
  if(trials.descent.target){
  const t=trials.descent.target
- const error=yaw-Math.atan2(pos.x-t.x,pos.z-t.z)
- stickX=Math.max(-1,Math.min(1,Math.atan2(Math.sin(error),Math.cos(error))*3.9))
+ const error=player.yaw-Math.atan2(pos.x-t.x,pos.z-t.z)
+ controls.stickX=Math.max(-1,Math.min(1,Math.atan2(Math.sin(error),Math.cos(error))*3.9))
  }
  step(1/120)
  if(localStorage.getItem('skybound-isles-run-'+name))break
- if(crash||swimming)break
+ if(player.crash||player.swimming)break
  }
  if(localStorage.getItem('skybound-isles-run-'+name))passed++
  else failed.push([name,pos.toArray(),trials.descent.label])

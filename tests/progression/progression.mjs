@@ -63,7 +63,7 @@ try{
 }finally{await browser.close()}
 
 function harness(){
- const ok=(condition,msg)=>{if(!condition)throw Error(msg+' '+JSON.stringify({x:pos.x,y:pos.y,z:pos.z,ground:ground?.kind,armed:abilities.armed,time:surfTime,vy,nextGate:race.nextGate}))}
+ const ok=(condition,msg)=>{if(!condition)throw Error(msg+' '+JSON.stringify({x:pos.x,y:pos.y,z:pos.z,ground:player.ground?.kind,armed:abilities.armed,time:powerState.surfTime,vy:player.vy,nextGate:race.nextGate}))}
  const tick=(n=1)=>{for(let i=0;i<n;i++)step(1/120)}
  const key=(code,up=false)=>window.dispatchEvent(new KeyboardEvent(up?'keyup':'keydown',{code}))
  const tap=code=>{key(code);key(code,true)}
@@ -93,10 +93,10 @@ function harness(){
  ok(abilities.items.length===3&&abilities.items.every(o=>o.kind==='jump'),'only blue pickups')
  const o=abilities.items[0]
  abilities.tick(0,new T.Vector3(o.x,o.y-1.55,o.z),null,true)
- ok(!abilities.armed&&vy>20&&vy<26,'instant small jump')
+ ok(!abilities.armed&&player.vy>20&&player.vy<26,'instant small jump')
  spawn()
  const b=bolts[0];pos.copy(b.o.position);pos.y--
- pickups(.01);tide.draw(0,pos,yaw,0,null)
+ pickups(.01);tide.draw(0,pos,player.yaw,0,null)
  ok(!abilities.points&&tide.scan===10&&tide.items[0].beam.visible&&tide.items[0].beam.material.color.getHex()===0x36ff70,'green reveal')
  tide.step(10.01,pos,false,false,false,startSurf);ok(!tide.scan,'end reveal')
  return tide.stats.map(p=>p.count)
@@ -109,8 +109,8 @@ function harness(){
  key('ShiftLeft');tick(149);ok(abilities.fraction<.9999,'jump timing')
  tick();ok(abilities.fraction>.999,'full jump')
  tap('Space');key('ShiftLeft',true)
- ok(!hover&&abilities.stack.length===1&&!boostJump,'cancel jump')
- tap('ShiftLeft');ok(boostJump&&abilities.stack.length===0,'tap jump')
+ ok(!powerState.hover&&abilities.stack.length===1&&!powerState.boostJump,'cancel jump')
+ tap('ShiftLeft');ok(powerState.boostJump&&abilities.stack.length===0,'tap jump')
  },
  rift(){
  region.selectedWorld=1;build(0)
@@ -121,9 +121,9 @@ function harness(){
  const target=o.pad.dashTo
  ok(target,'auto aim')
  spawnAt(o.pad);o.claimed=false;o.cooldown=0
- tick();ok(!!hover&&abilities.auto,'automatic charge')
- tick(90);ok(!!dash,'automatic release')
- while(dash)tick()
+ tick();ok(!!powerState.hover&&abilities.auto,'automatic charge')
+ tick(90);ok(!!powerState.dash,'automatic release')
+ while(powerState.dash)tick()
  if(Math.hypot(pos.x-target.x,pos.z-target.z)>3.8||pos.y<target.y)misses.push([o.x,o.z,target.x,target.z,pos.x,pos.z,pos.y,target.y])
  }
  console.log('Automatic targets',JSON.stringify(misses))
@@ -134,7 +134,7 @@ function harness(){
  ok(abilities.fraction<.9999,'dash timing')
  tick();ok(abilities.fraction>.999,'full dash')
  tap('Space');key('ShiftRight',true)
- ok(!dash&&!hover&&abilities.armed==='dash','cancel dash')
+ ok(!powerState.dash&&!powerState.hover&&abilities.armed==='dash','cancel dash')
  return pads.length
  },
  isles(){
@@ -144,7 +144,7 @@ function harness(){
  ok(abilities.capacity===2,'second puzzle storage reward')
  for(const code of ['Digit1','Digit2','Digit1','Digit3']){abilities.gain(12);tap(code)}
  ok(abilities.stack.join()==='jump,surf','two newest stored powers')
- spawn();ground=seaFloor;pos.set(315,5,454);apex=camY=5;yaw=1.57
+ spawn();player.ground=seaFloor;pos.set(315,5,454);player.apex=player.camY=5;player.yaw=1.57
  tap('ShiftLeft')
  for(let j=0;j<20;j++){tick(4);motionTrail(.034,true)}
  frame(previous)
@@ -159,48 +159,48 @@ function harness(){
  ok(!abilities.points&&!abilities.armed&&$('points').hidden&&$('pick').hidden&&!bolts.length,'course has no Flow')
  for(let k=0;k<5;k++){
  const goal=route[k*8+7],r=park.ramps[k===4?3:k]
- const origin=ground,points=route.slice(k*8,k*8+7)
+ const origin=player.ground,points=route.slice(k*8,k*8+7)
  const item=pickups[k]
  const collect=()=>{
  hud()
- ok(ground.waterStart&&!abilities.armed&&item.root.visible,'pickup waiting on deck '+k)
- tap('ShiftLeft');ok(!surfTime,'no free run')
+ ok(player.ground.waterStart&&!abilities.armed&&item.root.visible,'pickup waiting on deck '+k)
+ tap('ShiftLeft');ok(!powerState.surfTime,'no free run')
  for(let n=0;n<240&&!abilities.armed;n++){
- yaw=Math.atan2(pos.x-item.x,pos.z-item.z);stickZ=-1;tick()
+ player.yaw=Math.atan2(pos.x-item.x,pos.z-item.z);controls.stickZ=-1;tick()
  }
- stickZ=0;tick(60);yaw=ground.heading;hud()
- ok(abilities.stack.join()==='surf'&&!item.root.visible&&!surfTime&&!$('activate').hidden,'stored run '+k)
+ controls.stickZ=0;tick(60);player.yaw=player.ground.heading;hud()
+ ok(abilities.stack.join()==='surf'&&!item.root.visible&&!powerState.surfTime&&!$('activate').hidden,'stored run '+k)
  }
  collect()
  if(fresh&&k===1){
  tap('KeyR');tick(122)
- ok(ground===origin,'checkpoint return')
+ ok(player.ground===origin,'checkpoint return')
  collect()
  }
  const climbAttempt=skip=>{
  if(skip)skip.cooldown=Infinity
  tap('ShiftLeft')
- ok(surfTime===10.5&&!abilities.armed,'full duration')
+ ok(powerState.surfTime===10.5&&!abilities.armed,'full duration')
  let j=0,peak=0,launched=false,kick=false
  const dx=k===3?0:r.dx,dz=k===3?-1:r.dz
  for(let n=0;n<1900;n++){
  while(j<7&&(points[j].x-pos.x)*dx+(points[j].z-pos.z)*dz<2)j++
  const t=points[j]||(k===3?goal:r)
- if(!park.riding&&!park.flying&&!kick)yaw=Math.atan2(pos.x-t.x,pos.z-t.z)
+ if(!park.riding&&!park.flying&&!kick)player.yaw=Math.atan2(pos.x-t.x,pos.z-t.z)
  if(k===4&&park.tilt>1.15&&!kick){tap('Space');kick=true}
  tick()
- if(park.flying||superKicked){launched=true;peak=Math.max(peak,vy)}
- if(!skip&&k===3)ok(ground&&!transition.wipe&&!crash,'continuous grip on ascent')
- if(race.won||ground===goal||transition.wipe||crash)break
+ if(park.flying||powerState.superKicked){launched=true;peak=Math.max(peak,player.vy)}
+ if(!skip&&k===3)ok(player.ground&&!transition.wipe&&!player.crash,'continuous grip on ascent')
+ if(race.won||player.ground===goal||transition.wipe||player.crash)break
  }
  if(skip){
- ok(transition.wipe&&ground!==goal&&race.checkpoint===origin,'missing either refill ends the run')
+ ok(transition.wipe&&player.ground!==goal&&race.checkpoint===origin,'missing either refill ends the run')
  tick(120)
- ok(!transition.wipe&&ground===origin,'return to mountain start')
+ ok(!transition.wipe&&player.ground===origin,'return to mountain start')
  return
  }
- if(k===3)ok(ground===goal&&abilities.items.filter(i=>i.refill&&i.cooldown>0).length===2,'two mountain refills')
- else ok(launched&&peak>19&&(race.won||ground===goal),'ramp '+k)
+ if(k===3)ok(player.ground===goal&&abilities.items.filter(i=>i.refill&&i.cooldown>0).length===2,'two mountain refills')
+ else ok(launched&&peak>19&&(race.won||player.ground===goal),'ramp '+k)
  if(k===4)ok(kick&&race.won,'kick onto bridge')
  }
  if(fresh&&k===3)for(const item of abilities.items.filter(i=>i.refill)){
@@ -219,7 +219,7 @@ function harness(){
  build(1)
  for(let n=0;n<gateCount();n++){
  const p=gateAt()
- pos.set(p.x,p.y,p.z);ground=p;checkProgress()
+ pos.set(p.x,p.y,p.z);player.ground=p;checkProgress()
  }
  for(let n=0;n<200&&!session.paused;n++)step(1/120)
  ok(best(1)>0&&canEnter(2)&&!canEnter(14),'gate unlock')

@@ -9,18 +9,18 @@ function run(){
  const results=[]
  for(const [id,line] of routes.entries())for(const dir of [-1,1]){
  const road=dir===1?line:line.slice().reverse()
- spawn();resetInput();yaw=0
+ spawn();resetInput();player.yaw=0
  const {x,z}=road[0]
- pos.set(x,height(x,z),z);apex=pos.y;ground=fieldFloor
+ pos.set(x,height(x,z),z);player.apex=pos.y;player.ground=fieldFloor
  setTouchSprint(true);let j=1
  for(let n=0;n<road.length*26&&j<road.length;n++){
  const p=road[j],dx=p.x-pos.x,dz=p.z-pos.z,d=Math.hypot(dx,dz)
  if(d<1.5){j++;continue}
- stickX=dx/d;stickZ=dz/d
+ controls.stickX=dx/d;controls.stickZ=dz/d
  step(1/120)
- if(crash||swimming)break
+ if(player.crash||player.swimming)break
  }
- if(j<road.length)results.push([id,dir,j,...pos.toArray().map(Math.round),ground?.kind,swimming])
+ if(j<road.length)results.push([id,dir,j,...pos.toArray().map(Math.round),player.ground?.kind,player.swimming])
  }
  return results
 

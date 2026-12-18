@@ -83,7 +83,7 @@ function harness(){
  console.log('World',i,'pieces',list.length,'bolts',bolts.length)
  tide.reveal()
  const v=list[0].root.position
- ground=null;camY=apex=v.y+9;pos.set(v.x,camY,v.z+53);yaw=0;pitch=.07
+ player.ground=null;player.camY=player.apex=v.y+9;pos.set(v.x,player.camY,v.z+53);player.yaw=0;player.pitch=.07
  frame(previous)
  },
  solve(i){

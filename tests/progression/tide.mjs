@@ -59,29 +59,29 @@ try{
 }finally{await browser.close()}
 
 function harness(){
- const assert=(cond,msg)=>{if(!cond)throw Error(msg+' '+JSON.stringify({pos,vy,surfTime,ground,swimming}))}
+ const assert=(cond,msg)=>{if(!cond)throw Error(msg+' '+JSON.stringify({pos,vy:player.vy,surfTime:powerState.surfTime,ground:player.ground,swimming:player.swimming}))}
  const tick=n=>{for(let i=0;i<n;i++)step(1/120)}
  function place(x,y,z){
- resetInput();spawn();ground=null;grace=0;pos.set(x,y,z)
- camY=apex=y;vx=vy=vz=0;pitch=.23;yaw=0
+ resetInput();spawn();player.ground=null;player.grace=0;pos.set(x,y,z)
+ player.camY=player.apex=y;player.vx=player.vy=player.vz=0;player.pitch=.23;player.yaw=0
  }
  const key=code=>{for(const t of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(t,{code}))}
  return {
  tick,
  update(){hud()},
- state(){return {surf:surfTime,armed:abilities.armed,dash:!!dash,jump:boostJump,ground:!!ground}},
+ state(){return {surf:powerState.surfTime,armed:abilities.armed,dash:!!powerState.dash,jump:powerState.boostJump,ground:!!player.ground}},
  fill(){abilities.points=12;hud()},
  power(kind){spawn();abilities.stack.length=0;abilities.store(kind);abilities.points=12;hud()},
  render(x,y,z,a,b){
- if(x!=null){place(x,y,z);yaw=runner.rotation.y=a;pitch=b}
+ if(x!=null){place(x,y,z);player.yaw=runner.rotation.y=a;player.pitch=b}
  resize();frame(previous)
  },
  arches(){
  region.selectedWorld=1;build(0)
  const arch=platforms.find(p=>p.arch&&p.x===-227)
  place(arch.x,arch.y+.91,arch.z);tick(46)
- assert(ground===arch,'land on arch')
- place(-230,52,256);ground=fieldFloor;yaw=-Math.PI/2;keys.add('KeyW');tick(85)
+ assert(player.ground===arch,'land on arch')
+ place(-230,52,256);player.ground=fieldFloor;player.yaw=-Math.PI/2;keys.add('KeyW');tick(85)
  assert(pos.x>-226,'pass through arch')
  return platforms.filter(p=>p.arch).length
  },
@@ -92,7 +92,7 @@ function harness(){
  assert(top.length===9,'temple tiers')
  for(const p of top){
  place(p.x+p.w/2-.8,p.y+1,p.z);tick(46)
- assert(ground===p,'land tier '+p.temple)
+ assert(player.ground===p,'land tier '+p.temple)
  }
  const issues=[]
  for(const o of tide.items){
@@ -110,7 +110,7 @@ function harness(){
  const y=height(x,401)
  if(y>4.3&&y<4.96){
  place(x,y+.5,401);tick(47)
- assert(!swimming&&ground===fieldFloor,'stand in shallows');shoal=true;break
+ assert(!player.swimming&&player.ground===fieldFloor,'stand in shallows');shoal=true;break
  }
  }
  assert(shoal,'shoal fixture')
@@ -118,11 +118,11 @@ function harness(){
  assert(!abilities.armed&&abilities.points===12,'locked puzzle')
  const p=tide.items[12].root.position
  place(p.x,p.y-1.5,p.z);tick(1)
- assert(surfTime===8&&!abilities.armed,'instant eight-second pickup')
- tick(55);assert(Math.abs(Math.hypot(vx,vz)-22.5)<.1,'pickup speed')
+ assert(powerState.surfTime===8&&!abilities.armed,'instant eight-second pickup')
+ tick(55);assert(Math.abs(Math.hypot(player.vx,player.vz)-22.5)<.1,'pickup speed')
  place(460,5,425);tick(2)
- assert(swimming,'deep water')
- return [top.length,issues,swimming]
+ assert(player.swimming,'deep water')
+ return [top.length,issues,player.swimming]
  },
  pieces(start,end){
  for(const o of tide.items.slice(start,end)){
@@ -137,28 +137,28 @@ function harness(){
  surf(){
  place(458,5,421);tick(1);this.fill()
  key('Digit3');assert(abilities.armed==='surf'&&!abilities.points,'banked')
- key('ShiftRight');assert(surfTime===20&&!abilities.armed&&!swimming,'start while swimming')
- tick(40);assert(ground===seaFloor&&Math.abs(vz+22.5)<.01,'surface')
- key('Space');tick(12);assert(pos.y>5.5&&!ground,'water jump')
- tick(87);assert(ground===seaFloor,'back on surface')
- keys.add('KeyA');tick(12);keys.clear();assert(vx<0&&vz<0,'heavy steering')
- tick(72);assert(ground===seaFloor&&Math.hypot(vx,vz)>22.49,'no input still running')
- return [surfTime,Math.hypot(vx,vz)]
+ key('ShiftRight');assert(powerState.surfTime===20&&!abilities.armed&&!player.swimming,'start while swimming')
+ tick(40);assert(player.ground===seaFloor&&Math.abs(player.vz+22.5)<.01,'surface')
+ key('Space');tick(12);assert(pos.y>5.5&&!player.ground,'water jump')
+ tick(87);assert(player.ground===seaFloor,'back on surface')
+ keys.add('KeyA');tick(12);keys.clear();assert(player.vx<0&&player.vz<0,'heavy steering')
+ tick(72);assert(player.ground===seaFloor&&Math.hypot(player.vx,player.vz)>22.49,'no input still running')
+ return [powerState.surfTime,Math.hypot(player.vx,player.vz)]
  },
  expire(){
  // Measure the flat-water duration clear of the coast and recharge buoys.
- pos.set(168,5,290);yaw=surfYaw=0;ground=seaFloor
- const remaining=Math.round(surfTime*120)
- for(let i=0;i<remaining-1;i++){yaw+=2*1/120;tick(1)}
- assert(surfTime>0,'still running')
- tick(2);assert(!surfTime&&swimming,'timer expiration')
+ pos.set(168,5,290);player.yaw=powerState.surfYaw=0;player.ground=seaFloor
+ const remaining=Math.round(powerState.surfTime*120)
+ for(let i=0;i<remaining-1;i++){player.yaw+=2*1/120;tick(1)}
+ assert(powerState.surfTime>0,'still running')
+ tick(2);assert(!powerState.surfTime&&player.swimming,'timer expiration')
  },
  burn(){
  const p=region.islandRoutes[1][4]
- place(-276,15,-278);land(p);ground=null;vy=-10;apex=80;tick(45)
- assert(crash?.burning&&!swimming,'burning')
+ place(-276,15,-278);land(p);player.ground=null;player.vy=-10;player.apex=80;tick(45)
+ assert(player.crash?.burning&&!player.swimming,'burning')
  },
- sink(){tick(134);assert(crash?.burning&&body.position.y<-.55,'sinking')},
- respawn(){tick(180);assert(!crash&&ground===region.islandRoutes[1][4],'volcano respawn')}
+ sink(){tick(134);assert(player.crash?.burning&&body.position.y<-.55,'sinking')},
+ respawn(){tick(180);assert(!player.crash&&player.ground===region.islandRoutes[1][4],'volcano respawn')}
  }
 }

@@ -30,12 +30,12 @@ try{
 }finally{await browser.close()}
 function harness(){
  const tick=n=>{for(let i=0;i<n;i++)step(1/120)}
- const ok=(v,m)=>{if(!v)throw Error(session.mode+' '+m+' '+JSON.stringify({pos,nextGate:race.nextGate,stack:abilities.stack,hover:!!hover,wipe:transition.wipe,vy}))}
+ const ok=(v,m)=>{if(!v)throw Error(session.mode+' '+m+' '+JSON.stringify({pos,nextGate:race.nextGate,stack:abilities.stack,hover:!!powerState.hover,wipe:transition.wipe,vy:player.vy}))}
  let target
  function bank(t){
  for(const p of route.filter(p=>p.relay===t)){
  pos.set(p.x,p.y,p.z)
- ground=null;apex=p.y;finishLanding(p)
+ player.ground=null;player.apex=p.y;finishLanding(p)
  }
  hud()
  ok(t.sequence.join()===abilities.stack.slice().reverse().join(),'stack order')
@@ -54,7 +54,7 @@ function harness(){
  spawn()
  bank(g)
  requestRespawn();tick(120)
- ok(!transition.wipe&&ground===race.checkpoint&&!abilities.armed,'checkpoint retry')
+ ok(!transition.wipe&&player.ground===race.checkpoint&&!abilities.armed,'checkpoint retry')
  bank(g)
  }
  if(id===13){
@@ -63,17 +63,17 @@ function harness(){
  ok(abilities.armed==='dash','dash after water retry')
  }
  }
- const p=ground
- yaw=p.heading;pos.x-=4*Math.sin(yaw);pos.z-=4*Math.cos(yaw);hud()
+ const p=player.ground
+ player.yaw=p.heading;pos.x-=4*Math.sin(player.yaw);pos.z-=4*Math.cos(player.yaw);hud()
  },
  hold(power){
  tick(power==='jump'?155:95)
- ok(hover&&abilities.fraction===1,'charging')
+ ok(powerState.hover&&abilities.fraction===1,'charging')
  },
  fly(index){
- ok(!hover&&abilities.stack.length===2-index,'release')
+ ok(!powerState.hover&&abilities.stack.length===2-index,'release')
  tick([116,110,179][index]);hud()
- if(index===2)ok(!transition.wipe&&ground===target&&race.nextGate===target.order+4,'land')
+ if(index===2)ok(!transition.wipe&&player.ground===target&&race.nextGate===target.order+4,'land')
  }
  }
 }

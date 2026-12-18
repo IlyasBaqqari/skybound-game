@@ -12,13 +12,13 @@ window.shot=level=>{
  if(!level){menu('levels');return}
  build(level)
  if(level===9||level===10){
- const p=route[2];pos.set(p.x,p.y,p.z);camY=p.y;ground=p;step(1/120)
+ const p=route[2];pos.set(p.x,p.y,p.z);player.camY=p.y;player.ground=p;step(1/120)
  if(level===9){
  pressPower()
  for(let i=0;i<229;i++)step(1/120)
  }
  }
- if(level===11)pitch=.34
+ if(level===11)player.pitch=.34
 }
 `)
 await page.goto(baseURL)

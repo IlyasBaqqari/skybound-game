@@ -13,13 +13,13 @@ try{
  window.sim={
  tick(n){for(let i=0;i<n;i++)step(1/120)},
  pad(offset=0){
- ground=navigation.portalPad
+ player.ground=navigation.portalPad
  pos.set(navigation.portalPad.x+offset,navigation.portalPad.y,navigation.portalPad.z)
- camY=apex=pos.y;vx=vz=vy=0
+ player.camY=player.apex=pos.y;player.vx=player.vz=player.vy=0
  },
  passThrough(){
  this.pad(4.6)
- yaw=0;keys.add('KeyA');setTouchSprint(true)
+ player.yaw=0;keys.add('KeyA');setTouchSprint(true)
  for(let i=0;i<95;i++){
  step(1/120)
  if(portal.zoom>0||portal.busy)throw Error('Running through charged the portal')
@@ -28,9 +28,9 @@ try{
  resetInput()
  },
  earn(n){for(const r of rings.slice(0,n))takeRing(r)},
- reveal(){return [portal.cinematic,portal.cutaway,portal.active,portal.wipe>0,...pos.toArray(),vx,vy,vz]},
+ reveal(){return [portal.cinematic,portal.cutaway,portal.active,portal.wipe>0,...pos.toArray(),player.vx,player.vy,player.vz]},
  stats(){return [region.rift,race.score,rings.length,new Set(rings.map(r=>r.ringId)).size,portal.active,...closet.counts.slice(0,2)]},
- view(x,y,z,a,b){if(x!=null){pos.set(x,y,z);camY=y;yaw=a;pitch=b}frame(previous)},
+ view(x,y,z,a,b){if(x!=null){pos.set(x,y,z);player.camY=y;player.yaw=a;player.pitch=b}frame(previous)},
  inspectTerrain(){
  const clear=platforms.filter(p=>p.summit)
  const issues=[]

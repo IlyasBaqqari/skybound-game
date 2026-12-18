@@ -8,9 +8,9 @@ await injectMain(page,'window.test='+run.toString())
 function run(){
  const results=[]
  const tick=(n=1)=>{for(let i=0;i<n;i++)step(1/120)}
- const assert=(condition,name)=>{if(!condition)throw Error(name+' '+JSON.stringify({pos,vx,vy,vz,contact,ground,climb,wallTime}))}
+ const assert=(condition,name)=>{if(!condition)throw Error(name+' '+JSON.stringify({pos,vx:player.vx,vy:player.vy,vz:player.vz,contact:player.contact,ground:player.ground,climb:player.climb,wallTime:player.wallTime}))}
  function setup(x,y,z,p=fieldFloor){
- resetInput();spawn();yaw=0;pos.set(x,y+(Math.hypot(x,z)<54&&(!p||p===fieldFloor)?14:0),z);ground=p;grace=p?.14:0
+ resetInput();spawn();player.yaw=0;pos.set(x,y+(Math.hypot(x,z)<54&&(!p||p===fieldFloor)?14:0),z);player.ground=p;player.grace=p?.14:0
  }
  for(const sprint of [true,false])for(const {name} of courses){
  const run=runs.find(r=>r.name===name)
@@ -29,14 +29,14 @@ function run(){
  const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
  const prev=run.points[target.stage+1],length=Math.hypot(target.x-prev.x,target.z-prev.z)
  const aimX=dx+6*(target.x-prev.x)/length,aimZ=dz+6*(target.z-prev.z)/length
- stickX=aimX/Math.hypot(aimX,aimZ);stickZ=aimZ/Math.hypot(aimX,aimZ)
- if(ground&&!jumped&&edgeReady(Math.hypot(vx,vz))){buffer=.14;jumped=true}
+ controls.stickX=aimX/Math.hypot(aimX,aimZ);controls.stickZ=aimZ/Math.hypot(aimX,aimZ)
+ if(player.ground&&!jumped&&edgeReady(Math.hypot(player.vx,player.vz))){player.buffer=.14;jumped=true}
  tick()
- if(target!==track[1])slow=Math.min(slow,Math.hypot(vx,vz))
- if(ground===target)break
- if(crash||swimming)break
+ if(target!==track[1])slow=Math.min(slow,Math.hypot(player.vx,player.vz))
+ if(player.ground===target)break
+ if(player.crash||player.swimming)break
  }
- assert(ground===target,name+' stage '+target.stage)
+ assert(player.ground===target,name+' stage '+target.stage)
  }
  assert(!trials.attempt,'incomplete '+name)
  
@@ -52,12 +52,12 @@ function run(){
  for(let n=0;n<260;n++){
  const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
  const scale=Math.min(8.5/(WALK), d/3)/Math.max(.01,d)
- stickX=dx*scale;stickZ=dz*scale
- if(!jumped&&d<8.4){buffer=.18;jumped=true}
+ controls.stickX=dx*scale;controls.stickZ=dz*scale
+ if(!jumped&&d<8.4){player.buffer=.18;jumped=true}
  tick()
- if(ground===target&&d<1.1){stickX=stickZ=0;tick(35);break}
+ if(player.ground===target&&d<1.1){controls.stickX=controls.stickZ=0;tick(35);break}
  }
- assert(ground===target,name+' stage '+target.stage)
+ assert(player.ground===target,name+' stage '+target.stage)
  }
  assert(!trials.attempt,'incomplete '+name)
  results.push([name,run.points.length])
@@ -72,22 +72,22 @@ function run(){
  for(let i=1;i<4;i++){
  const a=path[i-1],b=path[i],wall=i!==2
  const x=wall?153+Math.sign(a.x-153)*7.45:b.x
- if(!wall){stickX=stickZ=0;setTouchSprint(false);tick(60)}else setTouchSprint(true)
+ if(!wall){controls.stickX=controls.stickZ=0;setTouchSprint(false);tick(60)}else setTouchSprint(true)
  if(wall){
  for(let j=0;j<180;j++){
- stickX=T.MathUtils.clamp((x-pos.x)/3,-.6,.6)
- stickZ=T.MathUtils.clamp((a.z-pos.z)/3,-.6,.6);tick()
+ controls.stickX=T.MathUtils.clamp((x-pos.x)/3,-.6,.6)
+ controls.stickZ=T.MathUtils.clamp((a.z-pos.z)/3,-.6,.6);tick()
  }
  }
  let jumped=false
  for(let j=0;j<450;j++){
  const dx=x-pos.x,dz=b.z-pos.z,d=Math.hypot(dx,dz)
- stickX=dx/Math.max(2,d);stickZ=dz/Math.max(2,d)
- if(!jumped&&d<(wall?24:10)){buffer=.14;jumped=true}
+ controls.stickX=dx/Math.max(2,d);controls.stickZ=dz/Math.max(2,d)
+ if(!jumped&&d<(wall?24:10)){player.buffer=.14;jumped=true}
  tick()
- if(ground===b)break
+ if(player.ground===b)break
  }
- assert(ground===b,'court '+dir+' stage '+i)
+ assert(player.ground===b,'court '+dir+' stage '+i)
  }
  assert(!trials.attempt,'court complete')
  results.push([court.name,dir])

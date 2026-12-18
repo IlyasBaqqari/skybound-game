@@ -26,13 +26,13 @@ try{
 
 function harness(){
  const tick=(n=1)=>{for(let i=0;i<n;i++)step(1/120)}
- const ok=(condition,label)=>{if(!condition)throw Error(label+' '+JSON.stringify({pos,ground:ground?.kind,yaw,vy,surfTime,grade,wipe:transition.wipe,crash:!!crash,nextGate:race.nextGate}))}
+ const ok=(condition,label)=>{if(!condition)throw Error(label+' '+JSON.stringify({pos,ground:player.ground?.kind,yaw:player.yaw,vy:player.vy,surfTime:powerState.surfTime,grade:powerState.grade,wipe:transition.wipe,crash:!!player.crash,nextGate:race.nextGate}))}
  function place(x,z,angle,y=height(x,z),floor=fieldFloor){
  resetInput();spawn()
- ground=floor
+ player.ground=floor
  if(floor===fieldFloor||floor===seaFloor)floor.y=y
- pos.set(x,y,z);yaw=runner.rotation.y=angle
- camY=apex=y;grace=0
+ pos.set(x,y,z);player.yaw=runner.rotation.y=angle
+ player.camY=player.apex=y;player.grace=0
  }
  return {
  overworld(){
@@ -40,13 +40,13 @@ function harness(){
  const p=tide.items[12].root.position
  tide.stats[2].bits=4095;abilities.points=7
  place(p.x,p.z,0,p.y-1.5,null);tick()
- ok(abilities.armed==='surf'&&!surfTime&&abilities.points===7,'bank on unlock')
+ ok(abilities.armed==='surf'&&!powerState.surfTime&&abilities.points===7,'bank on unlock')
  pressPower()
- ok(surfTime===20&&!abilities.armed,'full run')
+ ok(powerState.surfTime===20&&!abilities.armed,'full run')
  const charger=tide.items.find(o=>o.charger)
- pos.copy(charger.root.position);pos.y-=1.5;ground=seaFloor;surfTime=5;tick()
- ok(abilities.armed==='surf'&&surfTime<5,'also store while running')
- pressPower();ok(!abilities.armed&&surfTime===20,'manual recharge')
+ pos.copy(charger.root.position);pos.y-=1.5;player.ground=seaFloor;powerState.surfTime=5;tick()
+ ok(abilities.armed==='surf'&&powerState.surfTime<5,'also store while running')
+ pressPower();ok(!abilities.armed&&powerState.surfTime===20,'manual recharge')
  // Track individual spokes of the actual Brasa mesh with no steering.
  const samples=[]
  for(let angle=0;angle<6.28;angle+=.16){
@@ -57,8 +57,8 @@ function harness(){
  let max=0
  for(let i=0;i<950;i++){
  tick()
- if(ground!==fieldFloor||transition.wipe||crash||!surfTime)break
- max=Math.max(max,grade)
+ if(player.ground!==fieldFloor||transition.wipe||player.crash||!powerState.surfTime)break
+ max=Math.max(max,powerState.grade)
  if(pos.y-from.y>98){
  samples.push({angle,from,end:pos.clone(),max});break
  }
@@ -70,21 +70,21 @@ function harness(){
  place(end.x,end.z,angle+Math.PI);startSurf(20)
  let steepest=0
  for(let i=0;i<950&&pos.y>from.y+2;i++){
- tick();steepest=Math.min(steepest,grade)
- ok(ground===fieldFloor&&!crash,'lost downhill grip')
+ tick();steepest=Math.min(steepest,powerState.grade)
+ ok(player.ground===fieldFloor&&!player.crash,'lost downhill grip')
  }
  ok(pos.y<=from.y+2&&steepest< -3,'downhill')
  // Check the HUD and the drain rate independently of the length of the hill.
- grade=-3;const before=surfTime;pickups(.1)
- ok(before-surfTime<.095&&before-surfTime>=.0799,'downhill discount')
- grade=0;hud()
+ powerState.grade=-3;const before=powerState.surfTime;pickups(.1)
+ ok(before-powerState.surfTime<.095&&before-powerState.surfTime>=.0799,'downhill discount')
+ powerState.grade=0;hud()
  const gold=$('charge').style.background
- grade=3;hud()
+ powerState.grade=3;hud()
  ok(gold!==$('charge').style.background&&$('ready').classList.contains('running')&&!$('ready').textContent.trim(),'slope colour and no countdown')
  place(from.x,from.z,angle);startSurf(20)
- for(let i=0;i<900&&grade<2;i++)tick()
+ for(let i=0;i<900&&powerState.grade<2;i++)tick()
  pressJump();tick()
- ok(superKicked&&vy>23&&vx*Math.sin(angle)+vz*Math.cos(angle)>0,'volcano kick')
+ ok(powerState.superKicked&&player.vy>23&&player.vx*Math.sin(angle)+player.vz*Math.cos(angle)>0,'volcano kick')
  console.log('Stored pickups, steep descent and uphill wall kick passed')
  },
  tidal(){
@@ -101,7 +101,7 @@ function harness(){
  tick();ok(pos.y<lakeLevel+3&&pos.x<47,'flat wall traversal')
  }
  pressJump();tick()
- ok(superKicked&&vx< -17&&vy>23,'flat wall kick')
+ ok(powerState.superKicked&&player.vx< -17&&player.vy>23,'flat wall kick')
  }
  platforms.pop()
  // A missed kick must return down the arc even if forward stays held.
@@ -110,10 +110,10 @@ function harness(){
  let high=0,returned=false
  for(let i=0;i<700;i++){
  tick();high=Math.max(high,pos.y)
- ok(!transition.wipe&&!crash,'unassisted launch')
- if(high>lakeLevel+29&&ground===seaFloor){returned=true;break}
+ ok(!transition.wipe&&!player.crash,'unassisted launch')
+ if(high>lakeLevel+29&&player.ground===seaFloor){returned=true;break}
  }
- ok(returned&&vx<0,'vertical return to lake')
+ ok(returned&&player.vx<0,'vertical return to lake')
  // Sample the lower and upper edges of the painted zone.
  for(const tilt of [.7,.95,1.2,1.54]){
  place(137,-272,-Math.PI/2,lakeLevel,seaFloor)
@@ -123,10 +123,10 @@ function harness(){
  pressJump();tick()
  for(let i=0;i<35&&park.riding;i++)tick()
  const origin=pos.clone()
- ok(superKicked&&vx< -17&&Math.sin(yaw)>.99,'reverse direction')
+ ok(powerState.superKicked&&player.vx< -17&&Math.sin(player.yaw)>.99,'reverse direction')
  let peak=pos.y
  for(let i=0;i<350&&!race.won;i++){
- if(i%12===0&&vy>0)pressJump()
+ if(i%12===0&&player.vy>0)pressJump()
  ok(!transition.wipe,"outside on launch")
  tick();peak=Math.max(peak,pos.y)
  }
@@ -141,8 +141,8 @@ function harness(){
  place(x,z,a,floor===fieldFloor?height(x,z):floor===seaFloor?lakeLevel:floor.y,floor)
  if(floor!==race.checkpoint){
  startSurf(20)
- if(name==='climb'){grade=2.2;chase.bankPitch=Math.atan(grade)}
- if(name==='return'){pos.y=camY=lakeLevel+22;ground=null;superKicked=true}
+ if(name==='climb'){powerState.grade=2.2;chase.bankPitch=Math.atan(powerState.grade)}
+ if(name==='return'){pos.y=player.camY=lakeLevel+22;player.ground=null;powerState.superKicked=true}
  }
  race.nextGate=name==='climb'?28:name==='lake'?36:name==='base'?28:40
  toast('');frame(previous)

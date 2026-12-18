@@ -23,11 +23,11 @@ function traverseRift(){
  function launch(a,b,speed,offset,boost=false){
  resetInput()
  race.checkpoint=a;spawn()
- abilities.stack.length=0;flowFlash=0
+ abilities.stack.length=0;effects.flowFlash=0
  for(const item of abilities.items){item.cooldown=0;item.claimed=false}
  const d=Math.hypot(b.x-a.x,b.z-a.z)
  const x=(b.x-a.x)/d,z=(b.z-a.z)/d
- yaw=Math.atan2(-x,-z)
+ player.yaw=Math.atan2(-x,-z)
  const edge=Math.min(a.w/Math.abs(x),a.d/Math.abs(z))*.5
  const start=offset===0?0:edge-offset
  pos.x+=x*start;pos.z+=z*start
@@ -41,19 +41,19 @@ function traverseRift(){
  releasePower()
  }else{
  keys.add('KeyW')
- if(speed>9){setTouchSprint(true);pace=(speed-11)/4}
- vx=speed*x;vz=speed*z
- if(!edgeReady(speed)&&offset===0)contact=.13
+ if(speed>9){setTouchSprint(true);player.pace=(speed-11)/4}
+ player.vx=speed*x;player.vz=speed*z
+ if(!edgeReady(speed)&&offset===0)player.contact=.13
  pressJump()
  }
  for(let i=0;i<440;i++){
  if(boost&&a.launch.includes('Jump')){
- if(vy<15&&Math.hypot(b.x-pos.x,b.z-pos.z)>1)keys.add('KeyW')
+ if(player.vy<15&&Math.hypot(b.x-pos.x,b.z-pos.z)>1)keys.add('KeyW')
  else keys.delete('KeyW')
  }
  step(1/120)
- if(ground===b)return true
- if(crash||swimming||ground&&ground!==a||pos.y<a.y-6)break
+ if(player.ground===b)return true
+ if(player.crash||player.swimming||player.ground&&player.ground!==a||pos.y<a.y-6)break
  }
  return false
  }
@@ -75,18 +75,18 @@ function traverseRift(){
  for(const name of ['Sunwake','Starlight']){
  race.checkpoint=platforms.find(p=>p.sailRun===name)
  resetInput();spawn()
- yaw=name==='Sunwake'?-Math.PI/2:Math.PI/2
+ player.yaw=name==='Sunwake'?-Math.PI/2:Math.PI/2
  keys.add('KeyW');setTouchSprint(true)
  for(let i=0;i<3200;i++){
- if(!ground&&!flight)toggleSuit()
+ if(!player.ground&&!player.flight)toggleSuit()
  if(trials.descent.target){
  const t=trials.descent.target
- const error=yaw-Math.atan2(pos.x-t.x,pos.z-t.z)
- stickX=Math.max(-1,Math.min(1,Math.atan2(Math.sin(error),Math.cos(error))*3.9))
+ const error=player.yaw-Math.atan2(pos.x-t.x,pos.z-t.z)
+ controls.stickX=Math.max(-1,Math.min(1,Math.atan2(Math.sin(error),Math.cos(error))*3.9))
  }
  step(1/120)
  if(localStorage.getItem('skybound-rift-run-'+name))break
- if(crash||swimming)break
+ if(player.crash||player.swimming)break
  }
  if(localStorage.getItem('skybound-rift-run-'+name))passed++
  else failed.push([name,pos.toArray(),trials.descent.label])

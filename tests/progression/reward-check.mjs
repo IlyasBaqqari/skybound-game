@@ -55,7 +55,7 @@ function harness(){
  build(3);frame(previous);race.elapsed=56.67
  for(let n=0;n<gateCount();n++){
  const p=gateAt()
- pos.set(p.x,p.y,p.z);ground=p;checkProgress()
+ pos.set(p.x,p.y,p.z);player.ground=p;checkProgress()
  }
  for(let n=0;n<200&&!session.paused;n++)step(1/120)
  }

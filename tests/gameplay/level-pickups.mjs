@@ -35,15 +35,15 @@ function harness(){
  fresh(){build(16);check(!abilities.capacity,'fresh save');tick(90)},
  draw(){resize();frame(previous)},
  walk(){
- stickZ=-1;tick(60);stickZ=0;tick(60);frame(previous)
- check(!surfTime&&abilities.armed==='surf'&&ground===race.start,'stored run')
+ controls.stickZ=-1;tick(60);controls.stickZ=0;tick(60);frame(previous)
+ check(!powerState.surfTime&&abilities.armed==='surf'&&player.ground===race.start,'stored run')
  },
- timer(){return surfTime},
+ timer(){return powerState.surfTime},
  otherCourses(){
  build(8)
  // Land on the pads in order with no powers unlocked in the playground.
  for(const p of abilities.items.filter(i=>i.pad)){
- ground=null;pos.set(p.x,p.pad.y,p.z);finishLanding(p.pad)
+ player.ground=null;pos.set(p.x,p.pad.y,p.z);finishLanding(p.pad)
  check(!abilities.auto&&abilities.armed===p.kind,'pickup '+p.kind)
  }
  check(abilities.stack.join()==='dash,jump,dash,jump','four slots')
@@ -51,7 +51,7 @@ function harness(){
  pressPower();tick(150)
  check(Math.abs(abilities.distance-(kind==='jump'?35:30))<1e-6,'full '+kind+' at '+abilities.distance)
  releasePower()
- check(kind==='jump'?boostJump:dash,'release '+kind)
+ check(kind==='jump'?powerState.boostJump:powerState.dash,'release '+kind)
  }
  for(let l=1;l<=names.length;l++){
  build(l)

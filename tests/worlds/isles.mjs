@@ -13,8 +13,8 @@ try{
  window.atlas={
  tick(n){for(let i=0;i<n;i++)step(1/120)},
  pad(offset=0){
- resetInput();ground=navigation.portalPad;pos.set(ground.x+offset,ground.y,ground.z)
- camY=apex=pos.y;vx=vz=vy=0
+ resetInput();player.ground=navigation.portalPad;pos.set(player.ground.x+offset,player.ground.y,player.ground.z)
+ player.camY=player.apex=pos.y;player.vx=player.vz=player.vy=0
  },
  travel(){
  this.pad(7);this.tick(5);this.pad();this.tick(360)
@@ -29,16 +29,16 @@ try{
  for(const [x,y,z] of [[roof.x,roof.y,roof.z],[464,waterline,445],[-276,lavaY,-278]]){
  for(const activate of [toggleSuit,toggleGlider]){
  for(const h of [10,10.01]){
- clearFlight();ground=null;grace=0;pos.set(x,y+h,z)
+ clearFlight();player.ground=null;player.grace=0;pos.set(x,y+h,z)
  if(Math.abs(below()-y)>.001)throw Error('Incorrect surface height '+below()+' '+y)
  activate()
- if(!!flight!==(h>10))throw Error('Incorrect flight threshold')
+ if(!!player.flight!==(h>10))throw Error('Incorrect flight threshold')
  }
  }
  }
  clearFlight();this.pad()
  },
- view(x,y,z,a,b){if(x!=null){pos.set(x,y,z);camY=y;yaw=a;runner.rotation.y=a;pitch=b;ground=null}frame(previous)},
+ view(x,y,z,a,b){if(x!=null){pos.set(x,y,z);player.camY=y;player.yaw=a;runner.rotation.y=a;player.pitch=b;player.ground=null}frame(previous)},
  stats(){return [region.worldIndex,race.score,rings.length,new Set(rings.map(r=>r.ringId)).size,...closet.counts]},
  check(){
  const issues=[]
@@ -63,11 +63,11 @@ try{
  },
  lava(){
  const p=region.islandRoutes[1][4];land(p)
- pos.set(-276,15,-278);apex=31;ground=null;vy=-10
+ pos.set(-276,15,-278);player.apex=31;player.ground=null;player.vy=-10
  this.tick(20)
- if(!crash?.burning||swimming)throw Error('lava')
+ if(!player.crash?.burning||player.swimming)throw Error('lava')
  this.tick(380)
- if(transition.wipe||crash||ground!==p)throw Error('checkpoint')
+ if(transition.wipe||player.crash||player.ground!==p)throw Error('checkpoint')
  },
  level(){build(2);return [paint.shell.color.getHex(),!!suit.children[0].material.map]}
  }`)

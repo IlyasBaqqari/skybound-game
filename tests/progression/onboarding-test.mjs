@@ -144,7 +144,7 @@ function harness(){
  race.elapsed=34
  for(let n=0;n<gateCount();n++){
  const p=gateAt()
- pos.set(p.x,p.y,p.z);ground=p;checkProgress()
+ pos.set(p.x,p.y,p.z);player.ground=p;checkProgress()
  }
  for(let i=0;i<210&&!session.paused;i++)step(1/120)
  if(!race.won||!session.paused)throw Error('No win '+session.mode+' '+race.nextGate)

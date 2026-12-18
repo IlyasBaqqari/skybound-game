@@ -16,14 +16,14 @@ try{
  render(){resize();speedEffects(0,.9);frame(previous);return this.state()},
  pose(x,y,z,a,b){
  if(!region.rift){region.selectedWorld=true;build(0)}
- pos.set(x,y,z);ground=null;camY=y;yaw=a;pitch=b;trials.descent.step(.01,pos,false,toast)
+ pos.set(x,y,z);player.ground=null;player.camY=y;player.yaw=a;player.pitch=b;trials.descent.step(.01,pos,false,toast)
  frame(previous)
  },
  load(kind){spawn();abilities.stack.length=0;for(const power of ['jump','dash',kind])abilities.store(power);abilities.points=12;hud()},
  state(){
  const screen=p=>p.clone().add(new T.Vector3(0,1,0)).project(camera).toArray()
- return {framing:screen(pos),ghost:guide.visible&&screen(guide.position),hover:!!hover,stack:abilities.stack,hasDash:!!dash,jump:boostJump,ground:!!ground,charge:abilities.charge,vy,touchSprint,flight}},
- flight(){spawn();pos.y=camY=78;ground=null;grace=0;frame(previous)}
+ return {framing:screen(pos),ghost:guide.visible&&screen(guide.position),hover:!!powerState.hover,stack:abilities.stack,hasDash:!!powerState.dash,jump:powerState.boostJump,ground:!!player.ground,charge:abilities.charge,vy:player.vy,touchSprint:controls.touchSprint,flight:player.flight}},
+ flight(){spawn();pos.y=player.camY=78;player.ground=null;player.grace=0;frame(previous)}
  }`)
  await page.goto(baseURL)
  const run=(method,...args)=>page.evaluate(([method,args])=>window.test[method](...args),[method,args])

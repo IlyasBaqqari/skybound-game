@@ -35,7 +35,7 @@ function harness(){
  abilities.points=state==='empty'?0:12
  abilities.stack=state==='empty'?[]:['surf','dash',state==='jump'?'jump':'dash']
  abilities.charge=['jump','dash'].includes(state)?abilities.duration*.76:null
- surfTime=running?12:0
+ powerState.surfTime=running?12:0
  $('map').classList.toggle('large',state==='map')
  hud()
  const issues=[]

@@ -64,13 +64,13 @@ function harness(){
  },
  settings(){
  menu()
- check(!$('autorun').hidden&&!autoRun,'default off')
+ check(!$('autorun').hidden&&!controls.autoRun,'default off')
  $('autorun').click();resume();const z=pos.z;tick(25)
- check(pos.z<z-.5&&autoRun,'moving')
+ check(pos.z<z-.5&&controls.autoRun,'moving')
  keys.add('KeyS');tick(80)
- check(Math.hypot(vx,vz)<.2,'brake')
+ check(Math.hypot(player.vx,player.vz)<.2,'brake')
  menu();$('autorun').click();resume()
- check(!autoRun,'off')
+ check(!controls.autoRun,'off')
  },
  storage(n){
  abilities.has=k=>['jump','dash','surf'].indexOf(k)<n
@@ -102,7 +102,7 @@ function harness(){
  count=droplets.count
  }
  tick(340);keys.add('KeyW');tick(40)
- check(swimming&&droplets.count>0,'swim wake')
+ check(player.swimming&&droplets.count>0,'swim wake')
  spray.clear();spray.step(.01,pos,5,true,false,0,4)
  check(droplets.count>0&&droplets.count<10,'shallow splash')
  },

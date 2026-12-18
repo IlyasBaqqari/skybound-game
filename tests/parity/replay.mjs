@@ -21,16 +21,16 @@ async function compare(name,data){
 
 function replay(name,changed){
  build(0)
- yaw=0
+ player.yaw=0
  pos.set(35,14,23)
- ground=fieldFloor
+ player.ground=fieldFloor
  if(name==='kick'){
-  pos.set(22.65,16,-10);ground=null;grace=0;vz=-10
+  pos.set(22.65,16,-10);player.ground=null;player.grace=0;player.vz=-10
  }
  if(name==='flight'){
-  pos.set(46,40,26);ground=null;grace=0
+  pos.set(46,40,26);player.ground=null;player.grace=0
  }
- apex=pos.y
+ player.apex=pos.y
  if(name==='dash')abilities.stack.push('dash')
  if(name==='jump'||name==='kick'){keys.add('KeyW');setTouchSprint(true)}
  const rows=[]
@@ -41,22 +41,22 @@ function replay(name,changed){
   if(name==='flight'&&i===0)toggleSuit()
   if(name==='flight'&&i===120)toggleGlider()
   step(1/120)
-  rows.push(JSON.stringify([pos.toArray(),vx,vy,vz,yaw,ground?.kind,platforms.indexOf(ground),
-   contact,grace,buffer,pace,kicked,runTime,wallTime,chain,climb?.time,abilities.stack,
-   abilities.charge,hover?.time,dash?.index,flight,deploy,swimming,!!crash,transition.wipe,actionTime,race.score]))
-  if(crash||transition.wipe)throw Error(name+' failed at '+i)
+  rows.push(JSON.stringify([pos.toArray(),player.vx,player.vy,player.vz,player.yaw,player.ground?.kind,platforms.indexOf(player.ground),
+   player.contact,player.grace,player.buffer,player.pace,player.kicked,player.runTime,player.wallTime,player.chain,player.climb?.time,abilities.stack,
+   abilities.charge,powerState.hover?.time,powerState.dash?.index,player.flight,player.deploy,player.swimming,!!player.crash,transition.wipe,effects.actionTime,race.score]))
+  if(player.crash||transition.wipe)throw Error(name+' failed at '+i)
  }
  return rows
 }
 
 function pose(name){
  if(name==='flight'){
-  build(11);pitch=.34
+  build(11);player.pitch=.34
  }else if(name==='map')$('map').click()
  else{
   abilities.stack.push('dash');pressPower()
   for(let i=0;i<54;i++)step(1/120)
-  if(!hover)throw Error('no charge')
+  if(!powerState.hover)throw Error('no charge')
  }
  previous=1000
  frame(1000)

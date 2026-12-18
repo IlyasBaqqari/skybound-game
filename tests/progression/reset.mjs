@@ -20,7 +20,7 @@ try{
  names.forEach((_,i)=>localStorage.setItem(levelKey(i+1),'60'))
  }
  window.enterLevel=()=>build(11)
- window.state=()=>[session.mode,race.score,ground===race.start,pos.x,pos.y,pos.z,paint.shell.color.getHex(),!!suit.children[0].material.map,session.paused,transition.wipe,transition.pendingLevel]
+ window.state=()=>[session.mode,race.score,player.ground===race.start,pos.x,pos.y,pos.z,paint.shell.color.getHex(),!!suit.children[0].material.map,session.paused,transition.wipe,transition.pendingLevel]
  window.advance=n=>{
  for(let j=0;j<n;j++)frame(previous+100)
  const mask=document.querySelector('canvas[style*="z-index: 20"]')

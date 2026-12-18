@@ -21,8 +21,8 @@ try{
  return [wing.map?.uuid||null,canopy.children.at(-1).material===wing,paint.shell.color.getHex()]
  }
  window.air=state=>{
- pos.set(0,223,-57);camY=pos.y;ground=null
- flight=state;deploy=3;suit.visible=true;canopy.visible=state==='land';fly(.001,0,0);if(crash||!flight)throw Error("flight preview interrupted")
+ pos.set(0,223,-57);player.camY=pos.y;player.ground=null
+ player.flight=state;player.deploy=3;suit.visible=true;canopy.visible=state==='land';fly(.001,0,0);if(player.crash||!player.flight)throw Error("flight preview interrupted")
  frame(previous)
  }
  window.clearGear=()=>{clearFlight();spawn()}
