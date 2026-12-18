@@ -3,7 +3,7 @@ model: "GPT-6.3 Astra"
 effort: "Light"
 metadata_source: "User-supplied model and effort labels"
 created_at: "2026-12-16T23:24:54Z"
-updated_at: "2026-12-17T22:48:29Z"
+updated_at: "2026-12-18T00:54:18Z"
 id: 1
 status: paused
 ---
@@ -12,7 +12,7 @@ status: paused
 
 ## Summary
 
-Phases 1–3 are complete. **Next is [Phase 3B](#phase-3b), pending explicit implementation approval.** Its requirements below are final and supersede earlier proposals and handovers. Read the latest [progress entry](PROGRESS.md) for the current checkpoint. Work locally only. Do not push.
+Phases 1–3B are complete locally. [Phase 3B](#phase-3b) reduced the entry point from 3,512 to 341 lines. See [Turn 11](PROGRESS.md#turn-11--extract-the-game-systems) for local commits and verification. **Paused before Phase 4 pending separate approval.** Do not push.
 
 ## Mandatory execution rule
 
@@ -67,13 +67,13 @@ One explicit approval covers all batches below. Keep gameplay, controls, timing,
 
 #### Mandatory safeguards
 
-- [ ] **1. Freeze the reference before changing game code.** Record the starting commit, standalone hash, browser and machine. Confirm the game matches Phase 3 (`c511d2b`) or explain any intervening changes. Reuse the [existing baseline](BASELINE.md), Playwright helpers and isolated saves. Establish the reference set in items 2–4 during batch 1. Keep baseline and candidate results separate under ignored `test-artifacts/`. Use small repeatable scripts in `tests/` where coverage is missing.
-- [ ] **2. Replay critical movement.** Use four short fixed-input scenarios covering sprint and jump landing, wall kick, charged dash, and wingsuit to glider landing. Use identical starting states and inputs by tick without steering corrections. Compare position, velocity, contact, power and flight state each tick. Expect exact matches for deterministic values and events. Prove a changed input is detected. Use existing tests for swimming, ramps, retries, touch and other mechanics. Add a targeted trace if a changed branch lacks coverage or diverges.
-- [ ] **3. Compare representative visuals.** Use `npm run test:views` for all three world spawns. Add three full-screen comparisons including the HUD, one each for a desktop flight level, portrait touch with the map expanded and landscape touch during a charge. Fix viewport, pixel ratio, fonts, pose and animation time. Inspect mismatches and accept only capture noise reproducible on the unchanged game.
-- [ ] **4. Check performance and leaks.** Sample a Highland town sprint, Rift flight and Isles volcano climb. Use the same machine, browser, settings, route, warm-up and duration with real time and rendering enabled. Record median and p95 frame times, draw calls at matched frames and settled JS heap. Compare two reference runs with the final candidate. Repeat the world and level switch cycle below twice, checking for retained resources, duplicate listeners or multiple animation loops. Investigate unexpected growth, new per-frame allocations or slowdowns beyond reference variation with paired reruns of the affected scene. Profile only if needed. A sustained regression or inconclusive comparison blocks sign-off.
-- [ ] **5. Extract incrementally.** Move one responsibility at a time. Run the focused checks below between batches. Preserve the 41 entry probes and their assertions. Migrate their reads and writes alongside each owner using page-only helpers. Prove a write affects the next tick. Never weaken expectations, refresh references to hide failures or ship test hooks.
-- [ ] **6. Protect saves and recovery.** Use existing fresh and returning fixtures, including legacy records. Verify saved IDs and keys, progression, puzzles, equipment, rewards, portal access, retries, mode-specific inventory, reload and reset. Use isolated profiles only.
-- [ ] **7. Keep local rollback points.** Commit each verified batch with its tests and regenerated standalone HTML. Record the commit, remaining line count and results. Stop on divergence, identify the first failing tick or change, then fix or reverse only the affected batch. Preserve unrelated edits and history. Retest against the original reference before proceeding.
+- [x] **1. Freeze the reference before changing game code.** Record the starting commit, standalone hash, browser and machine. Confirm the game matches Phase 3 (`c511d2b`) or explain any intervening changes. Reuse the [existing baseline](BASELINE.md), Playwright helpers and isolated saves. Establish the reference set in items 2–4 during batch 1. Keep baseline and candidate results separate under ignored `test-artifacts/`. Use small repeatable scripts in `tests/` where coverage is missing.
+- [x] **2. Replay critical movement.** Use four short fixed-input scenarios covering sprint and jump landing, wall kick, charged dash, and wingsuit to glider landing. Use identical starting states and inputs by tick without steering corrections. Compare position, velocity, contact, power and flight state each tick. Expect exact matches for deterministic values and events. Prove a changed input is detected. Use existing tests for swimming, ramps, retries, touch and other mechanics. Add a targeted trace if a changed branch lacks coverage or diverges.
+- [x] **3. Compare representative visuals.** Use `npm run test:views` for all three world spawns. Add three full-screen comparisons including the HUD, one each for a desktop flight level, portrait touch with the map expanded and landscape touch during a charge. Fix viewport, pixel ratio, fonts, pose and animation time. Inspect mismatches and accept only capture noise reproducible on the unchanged game.
+- [x] **4. Check performance and leaks.** Sample a Highland town sprint, Rift flight and Isles volcano climb. Use the same machine, browser, settings, route, warm-up and duration with real time and rendering enabled. Record median and p95 frame times, draw calls at matched frames and settled JS heap. Compare two reference runs with the final candidate. Repeat the world and level switch cycle below twice, checking for retained resources, duplicate listeners or multiple animation loops. Investigate unexpected growth, new per-frame allocations or slowdowns beyond reference variation with paired reruns of the affected scene. Profile only if needed. A sustained regression or inconclusive comparison blocks sign-off.
+- [x] **5. Extract incrementally.** Move one responsibility at a time. Run the focused checks below between batches. Preserve the 41 entry probes and their assertions. Migrate their reads and writes alongside each owner using page-only helpers. Prove a write affects the next tick. Never weaken expectations, refresh references to hide failures or ship test hooks.
+- [x] **6. Protect saves and recovery.** Use existing fresh and returning fixtures, including legacy records. Verify saved IDs and keys, progression, puzzles, equipment, rewards, portal access, retries, mode-specific inventory, reload and reset. Use isolated profiles only.
+- [x] **7. Keep local rollback points.** Commit each verified batch with its tests and regenerated standalone HTML. Record the commit, remaining line count and results. Stop on divergence, identify the first failing tick or change, then fix or reverse only the affected batch. Preserve unrelated edits and history. Retest against the original reference before proceeding.
 
 #### Execution order and focused checks
 
@@ -90,10 +90,10 @@ Keep logs local and report concise results. Reuse passing evidence for an unchan
 
 #### Phase 3B release decision
 
-- [ ] Run the complete suite once on the integrated result with a locked install and Vite on port 3000. Run `npm test` (includes Isles), `npm run test:campaign`, `npm run test:chains`, `npm run test:refinements` and `npm run test:views`. Require 359 Rift and 1,286 Isles traversal passes, 1,100 matching collectible IDs and positions, 154 mobile HUD states, 24 course cases and eight timing cases.
-- [ ] Account for finishes across all 28 levels using the existing tests. Supplement the 24 course cases with flight levels 11, 27 and 28 and Tidal Lift (16). Check any missing finish directly. Scene loading alone cannot establish playability.
-- [ ] Run `npm run build` then `npm run test:bundle`. Open the exact standalone file offline, complete onboarding, reload a returning save and verify travel, rewards and controls. Repeat the four replays, representative visuals and three performance comparisons on the final result. Reuse matching checks already run on that revision.
-- [ ] Report `wc -l src/main.js`, remaining owners, reference and final revisions, safeguard evidence and discrepancies. Verify a landmark, course or movement rule can be edited without changing the entry point. Any regression, unexplained difference or missing required check blocks completion. After corrections rerun affected checks. Repeat the full suite only if the impact cannot be isolated.
+- [x] Run the complete suite once on the integrated result with a locked install and Vite on port 3000. Run `npm test` (includes Isles), `npm run test:campaign`, `npm run test:chains`, `npm run test:refinements` and `npm run test:views`. Require 359 Rift and 1,286 Isles traversal passes, 1,100 matching collectible IDs and positions, 154 mobile HUD states, 24 course cases and eight timing cases.
+- [x] Account for finishes across all 28 levels using the existing tests. Supplement the 24 course cases with flight levels 11, 27 and 28 and Tidal Lift (16). Check any missing finish directly. Scene loading alone cannot establish playability.
+- [x] Run `npm run build` then `npm run test:bundle`. Open the exact standalone file offline, complete onboarding, reload a returning save and verify travel, rewards and controls. Repeat the four replays, representative visuals and three performance comparisons on the final result. Reuse matching checks already run on that revision.
+- [x] Report `wc -l src/main.js`, remaining owners, reference and final revisions, safeguard evidence and discrepancies. Verify a landmark, course or movement rule can be edited without changing the entry point. Any regression, unexplained difference or missing required check blocks completion. After corrections rerun affected checks. Repeat the full suite only if the impact cannot be isolated.
 
 **Update the handoff and stop. Phase 4 requires separate approval.**
 
@@ -123,6 +123,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 | 2026-12-16T23:31:24Z | Project owner | Execute one phase at a time. | Review each phase before proceeding. |
 | 2026-12-17T22:42:31Z | Project owner | Require all seven safeguards for Phase 3B. | Preserve the existing game even if the line target takes longer. |
 | 2026-12-17T22:48:29Z | Project owner | Keep all seven safeguards with targeted verification. | The current Phase 3B section replaces earlier test scope and frequency. |
+| 2026-12-18T00:54:18Z | Project owner | Approved the full local Phase 3B implementation. | Keep all safeguards, preserve unrelated edits, stop before Phase 4 and do not push. |
 
 ## Reviews
 
@@ -132,7 +133,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 
 ## Progress and handoff
 
-[Turn 10](PROGRESS.md#turn-10--streamline-phase-3b-verification) records the final verification scope. Await explicit approval to implement [Phase 3B](#phase-3b). Then start with batch 1.
+[Turn 11](PROGRESS.md#turn-11--extract-the-game-systems) records the verified local build at `e966ea7`. Phase 3B is complete. Await explicit Phase 4 approval.
 
 <details>
 <summary>Historical Review 1 — superseded in full. Retained for context only.</summary>

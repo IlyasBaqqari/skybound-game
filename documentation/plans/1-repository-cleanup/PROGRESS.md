@@ -288,21 +288,44 @@ metadata_source: "User-supplied model and effort labels"
 logged_at: "2026-12-18T00:32:17Z"
 revision: "5e6f999"
 phase: "3B"
-status: "in-progress"
+status: "completed"
 ---
 
 ## Turn 11 — Extract the game systems
 
 ### Progress
 
-Resumed after the reference checkout and world captures. Explicit approval covers all six local batches only.
+Resumed after the reference checkout and world captures. Explicit approval covers all six local batches only. Fetched origin at the start. No upstream changes. Preserved the unrelated .gitignore edit. Each code checkpoint includes its standalone build. No push.
+
+| Batch | Local commit | main.js lines | Focused checks |
+| --- | --- | ---: | --- |
+| 1. Reference | `8b36991` | 3,512 | Locked install, unchanged build, repeatability and negative control below |
+| 2. Construction | `4912258` | 2,688 | Fixed views, Highland physics and map, 24 course cases, wings, water routes, four replays, bundle |
+| 3. Scene lifecycle | `17a2548` | 1,853 | Fixed views, replays, HUD captures, three scenes, two switch cycles, bundle. Both Highland returns had 2,035 objects and 166 listeners |
+| 4. Controls and session | `1becb26` | 1,435 | Touch chains, supers including pause and blur, replays and HUD, onboarding, refinements, mobile HUD, reset, physics, bundle |
+| 5. Simulation | `7b94ffd` | 337 | Replays after collision and recovery, powers and flight, then locomotion and tick coordination. Checked physics, gates, supers, wings, Super Run, water routes and bundle |
+| 6. Integration | `e966ea7` | 341 | Grouped factory dependencies, moved test imports to page-only helpers, updated README and AGENTS, added repeatable offline check |
+
+The controls batch stopped at a touch probe whose parameter shadowed the new power binding. Renamed the binding to `powerState` and reran the focused checks with unchanged expectations. The offline fixture needed to open Pause before Levels and yield during long rendered tours. The source map is generated under ignored test-artifacts and must reproduce the exact standalone HTML. No shipped hooks.
 
 ### Verification
 
-Phase 3 game files unchanged. Locked offline install, Apple M4 macOS arm64, Node 26.13.1, Chromium 160.0.8195.19. Standalone SHA-256 `2b52adf2c63590996189043af3dcf6b43ed6b5accbecbcc206e18a152e0a5d83`.
+The starting game files matched Phase 3 at `c511d2b`. Locked offline install, Apple M4 macOS arm64, Node 26.13.1, Chromium 160.0.8195.19. Reference standalone SHA-256 `2b52adf2c63590996189043af3dcf6b43ed6b5accbecbcc206e18a152e0a5d83`.
 
 Batch 1, 3,512 lines. All 41 original injectMain probes inventoried for live reads and writes. Ran npm run test:views and node tests/parity/replay.mjs with reference and repeat labels. All three world views, 1,100 IDs and positions, 1,620 ticks and three full-screen PNGs matched. Delaying jump one tick diverged at tick 60. Ran node tests/parity/scenes.mjs with ref1 and ref2. Median / p95 frame times in ms were 233/250 and 217/233 for town, 267/267 and 250/267 for Rift, 467/533 and 450/450 for Brasa. Draw calls 77, 290 and 319. Settled heaps 11.88, 13.89 and 16.56 MB. Both cycles returned to 2,035 objects, 142 geometries, six textures, 166 listeners and one frame callback, with about 0.26 MB heap increase between returns. Local evidence under test-artifacts/3b/.
 
+Integrated checks use the locked offline install and Vite on port 3000. The entry point owns initial state and dependencies, resize, the frame clock, fixed-step scheduling and render dispatch. The three example changes are isolated in `src/worlds/highland-park/landmarks.js` (Sunken Court), `src/levels/flight-school.js` (flight paths) and `src/player/locomotion.js` (movement). There are no imports back into main. Source inspection found a single input binding call and one frame chain. All 41 prior probes plus two new probes resolve through the page helper. A direct jump-buffer write changed the next tick. Compared allocation expressions in 30 simulation and display functions with the reference. No additional constructor, literal or callback allocations there.
+
+- `npm test` passed including 359 Rift traversals, 1,286 Isles traversals, puzzles, inventory, gear, fresh and returning profiles, retry, reload and reset. The 24 course outcomes matched the saved Phase 3 log.
+- Finish coverage by saved ID: `tests/gameplay/course-test.mjs` covers 1–10, 12–15 and 17–26. `tests/gameplay/wings.mjs` finishes 11, 27 and 28. `tests/progression/progression.mjs` finishes 16 with four checkpoints, also checked by `tests/gameplay/super-run.mjs`.
+- `npm run test:views` matched the three reference world PNGs, spawns, cameras and 1,100 IDs and positions. `node tests/parity/replay.mjs final` matched all four traces and the inspected Cloud Circuit desktop, portrait map and landscape dash PNGs byte for byte.
+- `node tests/bundle/offline.mjs` opened the exact standalone file offline. It placed the runner at the training gates, advanced the simulation through the results, ran the Highland tour and both cards, reloaded and verified Footwork rewards. The isolated returning save with 200 ring IDs enabled keyboard travel to Rift and the Dune Scout reward. Full course traversal is covered separately above.
+- `npm run test:campaign`, `npm run test:chains` and `npm run test:refinements` passed. All eight timing cases matched the Phase 3 log. All 154 mobile HUD states passed.
+- `npm run build` and `npm run test:bundle` passed, including fresh touch, legacy campaign and portal saves. The 1,157,046-byte build has SHA-256 `dd6591ecc70e2c078b980a7f6e2644ae47c769346a9e3979ac70c8efbc1ab7c3`. The offline test's source map build reproduced those bytes.
+- `node tests/parity/scenes.mjs final` used the same machine and rendered 640 × 400 scenes, ten warm-up frames and three real seconds per sample. Final median / p95 frame times in ms were 217/217, 250/267 and 467/483. Draw counts were unchanged. Settled heaps were 11.90, 13.92 and 16.58 MB. The scene counts, spawns, colliders, geometries, textures, listener and callback counts matched the reference at all ten switches. The two Highland returns differed by 0.29 MB, prompting a longer paired check. These short headless measurements are relative comparisons only.
+- Repeated the rendered comparison for five cycles each on the frozen `8b36991` checkout on port 3100 and the candidate on port 3000, sequentially with the same browser and instrumentation. Used `node tests/parity/scenes.mjs paired-final 5` and the matching reference probe with the same loop count. Median times were identical at 216.6, 250 and 450 ms, with p95 differences within 0.1 ms. All 25 sets of scene and resource counts matched. Highland heap rose from 14.72 to 15.22 MB in the reference and 14.72 to 15.18 MB in the candidate. The small initial difference did not accumulate. No sustained slowdown or additional retention detected.
+- Checked documentation links, staged diffs, tracked standalone hash and local branch. The integrated game commit is `e966ea7`. Only the handoff follows it.
+
 ### Handover
 
-Follow [Phase 3B](PLAN.md#phase-3b). Stop before Phase 4.
+[Phase 3B](PLAN.md#phase-3b) complete locally. Await separate approval before Phase 4. Do not push. Keep the unrelated .gitignore edit untouched. Local measurements and screenshots remain in ignored test-artifacts/3b/.
