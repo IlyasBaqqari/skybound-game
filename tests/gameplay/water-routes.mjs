@@ -24,7 +24,7 @@ function harness(){
  const check=(x,y,age,expected)=>{
  contact=age;pos.copy(r.position);pos.x+=x;pos.y+=y-1
  collectRings()
- ok(r.visible!==expected,'collectible reach '+[worldIndex,x,y,age])
+ ok(r.visible!==expected,'collectible reach '+[region.worldIndex,x,y,age])
  }
  check(2.92,0,.01,false)
  check(2.65,0,.55,false)
@@ -36,7 +36,7 @@ function harness(){
  ok(!next.visible,'airborne pickup')
  }
  return ()=>{
- for(const i of [0,1,2]){selectedWorld=i;build(0);loot()}
+ for(const i of [0,1,2]){region.selectedWorld=i;build(0);loot()}
  console.log('Pickup reach, landing grace and floor separation passed')
  for(const dir of [1,-1]){
  build(0)

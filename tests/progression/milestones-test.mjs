@@ -82,16 +82,16 @@ try{
 }finally{await browser.close()}
 function harness(){
  return {
- paused:()=>paused,
+ paused:()=>session.paused,
  earn(total){
  for(const r of rings){
- if(score>=total)break
+ if(race.score>=total)break
  takeRing(r)
  }
  if(portal.cinematic)portal.tick(5,pos,false,closet.counts)
- if(score!==total)throw Error('collection '+score)
+ if(race.score!==total)throw Error('collection '+race.score)
  },
- build(i){selectedWorld=i;build(0)},
+ build(i){region.selectedWorld=i;build(0)},
  slots(n){
  tide.stats.forEach((p,i)=>p.bits=i<n?(1<<p.total)-1:0)
  hud()

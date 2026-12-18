@@ -20,10 +20,10 @@ try{
  assert.deepEqual(errors,[])
 }finally{await browser.close()}
 function harness(){
- const tick=(n=1)=>{for(let j=0;j<n&&!won;j++)step(1/120)}
+ const tick=(n=1)=>{for(let j=0;j<n&&!race.won;j++)step(1/120)}
  const key=(code,up=false)=>window.dispatchEvent(new KeyboardEvent(up?'keyup':'keydown',{code}))
  const tap=code=>{key(code);key(code,true)}
- const assert=(b,msg)=>{if(!b)throw Error(mode+' '+msg+' '+JSON.stringify({pos,vy,ground:ground?.order||ground?.kind,runTime,yaw,flight,crash:!!crash,wipe,armed:abilities.armed,nextGate}))}
+ const assert=(b,msg)=>{if(!b)throw Error(session.mode+' '+msg+' '+JSON.stringify({pos,vy,ground:ground?.order||ground?.kind,runTime,yaw,flight,crash:!!crash,wipe,armed:abilities.armed,nextGate:race.nextGate}))}
  function approach(x,z){
  for(let n=0;n<160;n++){
  const dx=x-pos.x,dz=z-pos.z
@@ -44,7 +44,7 @@ function harness(){
  approach(item.x,item.z);yaw=ground.heading
  tap('ShiftLeft')
  let j=0,hopped=false,kick=false
- for(let n=0;n<1600&&ground!==t&&!won;n++){
+ for(let n=0;n<1600&&ground!==t&&!race.won;n++){
  while(j<7&&(pts[j].x-pos.x)*r.dx+(pts[j].z-pos.z)*r.dz<1)j++
  const b=pts[j]||r
  if(!park.riding&&!park.flying&&!kick)yaw=Math.atan2(pos.x-b.x,pos.z-b.z)
@@ -58,15 +58,15 @@ function harness(){
  if(r.bank&&park.tilt>1.13&&!kick){tap('Space');kick=true}
  tick();if(wipe||crash)break
  }
- assert(ground===t||won,'water landing '+t.order)
+ assert(ground===t||race.won,'water landing '+t.order)
  initial+=8
  }
- while(ground?.waterStart&&!won)waterLeg()
+ while(ground?.waterStart&&!race.won)waterLeg()
  for(const t of route.slice(initial)){
- if(ground?.waterStart){initial=ground.order;waterLeg();if(won)break}
+ if(ground?.waterStart){initial=ground.order;waterLeg();if(race.won)break}
  if(t.dive){
  if(ground){yaw=ground.heading;stickZ=-1;tap('Space')}
- for(let n=0;n<1000&&!won&&gateAt()===t;n++){
+ for(let n=0;n<1000&&!race.won&&gateAt()===t;n++){
  yaw=Math.atan2(pos.x-t.x,pos.z-t.z)
  if(!flight&&pos.y-below()>10)toggleSuit()
  if(flight)stickZ=0
@@ -112,7 +112,7 @@ function harness(){
  if(t.required==='dash')tick(Math.min(90,Math.round(12+78*(range-8)/22)))
  else tick(Math.min(150,Math.max(20,Math.ceil(12+(t.y-prev.y-4)*138/30.58))))
  key('ShiftLeft',true);jumped=true
- while(dash&&!wipe&&!won)tick()
+ while(dash&&!wipe&&!race.won)tick()
  }
  let ran=0
  for(let n=0;n<4400;n++){
@@ -130,16 +130,16 @@ function harness(){
  }else if(rail){
  if(!jumped&&Math.hypot(pos.x-prev.x,pos.z-prev.z)>3.42){tap('Space');jumped=true}
  if(d<6)yaw=Math.atan2(-dx,-dz)
- }else if(!jumped&&d<(mode===2&&[5,17].includes(t.order)?14.35:Math.hypot(vx,vz)>12?12:10)&&dx*vx+dz*vz>d*Math.hypot(vx,vz)*.88){tap('Space');jumped=true}
+ }else if(!jumped&&d<(session.mode===2&&[5,17].includes(t.order)?14.35:Math.hypot(vx,vz)>12?12:10)&&dx*vx+dz*vz>d*Math.hypot(vx,vz)*.88){tap('Space');jumped=true}
  tick()
  ran=Math.max(ran,runTime)
- if(ground===t||crash||wipe||won)break
+ if(ground===t||crash||wipe||race.won)break
  }
- assert(won||ground===t,'miss '+t.order+' aim '+[t.x,t.y,t.z].map(Math.round))
+ assert(race.won||ground===t,'miss '+t.order+' aim '+[t.x,t.y,t.z].map(Math.round))
  if(t.airLine)assert(t.airLine.every(h=>!h.bonus.visible),'air rings '+t.order)
  if(rail)assert(ran>.18,'no wall run '+t.order)
  }
- assert(won&&passed===checkpoints(),'finish')
- console.log('OK',l,route.length,passed,Math.round(elapsed))
+ assert(race.won&&race.passed===checkpoints(),'finish')
+ console.log('OK',l,route.length,race.passed,Math.round(race.elapsed))
  }
 }

@@ -26,7 +26,7 @@ try{
  frame(previous)
  }
  window.clearGear=()=>{clearFlight();spawn()}
- window.progress=()=>[score,areas[2].found,areas[2].total]
+ window.progress=()=>[race.score,areas[2].found,areas[2].total]
  `)
  const shot=async n=>{if(process.env.SHOTS)await page.screenshot({path:'test-artifacts/gear-'+n+'.png'})}
  const patterns=page.locator('#patterns button')

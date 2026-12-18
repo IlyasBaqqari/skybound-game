@@ -26,7 +26,7 @@ try{
 
 function harness(){
  const tick=(n=1)=>{for(let i=0;i<n;i++)step(1/120)}
- const ok=(condition,label)=>{if(!condition)throw Error(label+' '+JSON.stringify({pos,ground:ground?.kind,yaw,vy,surfTime,grade,wipe,crash:!!crash,nextGate}))}
+ const ok=(condition,label)=>{if(!condition)throw Error(label+' '+JSON.stringify({pos,ground:ground?.kind,yaw,vy,surfTime,grade,wipe,crash:!!crash,nextGate:race.nextGate}))}
  function place(x,z,angle,y=height(x,z),floor=fieldFloor){
  resetInput();spawn()
  ground=floor
@@ -36,7 +36,7 @@ function harness(){
  }
  return {
  overworld(){
- selectedWorld=2;build(0)
+ region.selectedWorld=2;build(0)
  const p=tide.items[12].root.position
  tide.stats[2].bits=4095;abilities.points=7
  place(p.x,p.z,0,p.y-1.5,null);tick()
@@ -90,7 +90,7 @@ function harness(){
  tidal(){
  build(16)
  const cp=route[31]
- checkpoint=cp
+ race.checkpoint=cp
  // A sheer platform has no transition, even if approached at speed or in the air.
  const wallTest={x:50,y:lakeLevel+42,z:-274,w:6,d:20,kind:'house'}
  platforms.push(wallTest)
@@ -106,7 +106,7 @@ function harness(){
  platforms.pop()
  // A missed kick must return down the arc even if forward stays held.
  place(137,-272,-Math.PI/2,lakeLevel,seaFloor)
- nextGate=40;startSurf(20);keys.add('KeyW')
+ race.nextGate=40;startSurf(20);keys.add('KeyW')
  let high=0,returned=false
  for(let i=0;i<700;i++){
  tick();high=Math.max(high,pos.y)
@@ -117,7 +117,7 @@ function harness(){
  // Sample the lower and upper edges of the painted zone.
  for(const tilt of [.7,.95,1.2,1.54]){
  place(137,-272,-Math.PI/2,lakeLevel,seaFloor)
- nextGate=40;startSurf(20)
+ race.nextGate=40;startSurf(20)
  for(let i=0;i<290&&park.tilt<tilt;i++)tick()
  ok(park.tilt>=tilt,'enter ramp')
  pressJump();tick()
@@ -125,26 +125,26 @@ function harness(){
  const origin=pos.clone()
  ok(superKicked&&vx< -17&&Math.sin(yaw)>.99,'reverse direction')
  let peak=pos.y
- for(let i=0;i<350&&!won;i++){
+ for(let i=0;i<350&&!race.won;i++){
  if(i%12===0&&vy>0)pressJump()
  ok(!wipe,"outside on launch")
  tick();peak=Math.max(peak,pos.y)
  }
  console.log('Kick',tilt,peak-origin.y,'m',pos.x)
- ok(won&&peak-origin.y>12&&peak-origin.y<16,'kick into finish')
- build(16);checkpoint=route[31]
+ ok(race.won&&peak-origin.y>12&&peak-origin.y<16,'kick into finish')
+ build(16);race.checkpoint=route[31]
  }
  },
  scene(name,x,z,a){
- checkpoint=route[name==='base'||name==='climb'?23:31]
- const floor=name==='base'||name==='lake'?checkpoint:name==='climb'?fieldFloor:seaFloor
+ race.checkpoint=route[name==='base'||name==='climb'?23:31]
+ const floor=name==='base'||name==='lake'?race.checkpoint:name==='climb'?fieldFloor:seaFloor
  place(x,z,a,floor===fieldFloor?height(x,z):floor===seaFloor?lakeLevel:floor.y,floor)
- if(floor!==checkpoint){
+ if(floor!==race.checkpoint){
  startSurf(20)
  if(name==='climb'){grade=2.2;chase.bankPitch=Math.atan(grade)}
  if(name==='return'){pos.y=camY=lakeLevel+22;ground=null;superKicked=true}
  }
- nextGate=name==='climb'?28:name==='lake'?36:name==='base'?28:40
+ race.nextGate=name==='climb'?28:name==='lake'?36:name==='base'?28:40
  toast('');frame(previous)
  }
  }

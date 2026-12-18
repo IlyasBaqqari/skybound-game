@@ -42,9 +42,9 @@ function run(){
  bars(0,3,0)
  for(let i=4;i<17;i++)abilities.link(i)
  abilities.draw(0)
- assert(!paused&&abilities.points===12&&!$('pick').hidden,'full')
+ assert(!session.paused&&abilities.points===12&&!$('pick').hidden,'full')
  key('KeyW');tick(40);tap('Space');tick(18)
- assert(!ground&&vy>0&&pos.z<21&&abilities.points===12&&!paused,'normal play')
+ assert(!ground&&vy>0&&pos.z<21&&abilities.points===12&&!session.paused,'normal play')
  // Selection never fires a power, even when one is already stored.
  pad()
  const select=code=>{abilities.points=12;tap(code)}
@@ -195,13 +195,13 @@ function run(){
  assert(Math.abs(pos.distanceTo(guide.position)-8)<.001,'tap range')
  const upper=ring(0,4,-3),lower=ring(0,-4,-6),last=ring(0,3.9,-9)
  const high=ring(0,4.1,-5),wide=ring(2.4,3,-5)
- const found=upper.area.found,initial=score
+ const found=upper.area.found,initial=race.score
  collectRings()
  assert(upper.visible&&lower.visible&&last.visible,'no preview collection')
  release()
  while(dash)tick()
  assert(!upper.visible&&!lower.visible&&!last.visible&&high.visible&&wide.visible,'dash reach')
- assert(score===initial+3&&upper.area.found===found+3,'count once per ring and area')
+ assert(race.score===initial+3&&upper.area.found===found+3,'count once per ring and area')
  airPad('jump')
  const close=ring(4,0,0),diagonal=ring(-2.8,4,2.8),far=ring(3,4,3)
  collectRings();assert(close.visible,'normal collection unchanged')

@@ -17,7 +17,7 @@ try{
 function harness(){
  return ()=>{
  for(const l of [1,2]){
- selectedWorld=l;build(0)
+ region.selectedWorld=l;build(0)
  const pads=abilities.items.filter(i=>i.kind==='dash')
  if(!pads.length)throw Error('Missing pads')
  for(const i of pads){

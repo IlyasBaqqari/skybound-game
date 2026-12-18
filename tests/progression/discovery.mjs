@@ -71,7 +71,7 @@ function harness(){
  console.log('All six unlock orders passed')
  },
  landmarks(i){
- selectedWorld=i;build(0)
+ region.selectedWorld=i;build(0)
  const list=tide.items.filter(o=>o.piece&&o.root.visible)
  ok(list.length===tide.stats[i].total,'piece count')
  for(const o of list){
@@ -93,11 +93,11 @@ function harness(){
  tide.step(.01,pos,false,false,true,startSurf)
  ok(!o.root.visible,'piece '+o.i)
  }
- ok(paused&&$('puzzle').open&&$('puzzle').classList.contains('celebrate'),'puzzle reveal')
+ ok(session.paused&&$('puzzle').open&&$('puzzle').classList.contains('celebrate'),'puzzle reveal')
  const slots=[2,1,1][i]
  ok(abilities.capacity===slots&&$('puzzlePrize').textContent.includes(slots+' power slot'),'prize')
  },
- resumed(){ok(!paused,'resume')},
+ resumed(){ok(!session.paused,'resume')},
  saved(){ok(abilities.capacity===2&&!$('puzzle').open,'saved')}
  }
 }

@@ -15,7 +15,7 @@ try{
  tick(n){for(let i=0;i<n;i++)step(1/120)},
  render(){resize();speedEffects(0,.9);frame(previous);return this.state()},
  pose(x,y,z,a,b){
- if(!rift){selectedWorld=true;build(0)}
+ if(!region.rift){region.selectedWorld=true;build(0)}
  pos.set(x,y,z);ground=null;camY=y;yaw=a;pitch=b;descent.step(.01,pos,false,toast)
  frame(previous)
  },

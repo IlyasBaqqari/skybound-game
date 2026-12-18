@@ -82,7 +82,7 @@ function harness(){
  return issues
  },
  pause(){menu()},
- status(){return [paused,elapsed,newLesson(mode)]},
+ status(){return [session.paused,race.elapsed,newLesson(session.mode)]},
  preview(i){
  build(i);frame(previous)
  },

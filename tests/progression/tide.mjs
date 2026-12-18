@@ -77,7 +77,7 @@ function harness(){
  resize();frame(previous)
  },
  arches(){
- selectedWorld=1;build(0)
+ region.selectedWorld=1;build(0)
  const arch=platforms.find(p=>p.arch&&p.x===-227)
  place(arch.x,arch.y+.91,arch.z);tick(46)
  assert(ground===arch,'land on arch')
@@ -85,7 +85,7 @@ function harness(){
  assert(pos.x>-226,'pass through arch')
  return platforms.filter(p=>p.arch).length
  },
- resume(){selectedWorld=2;build(0);hud()},
+ resume(){region.selectedWorld=2;build(0);hud()},
  surfaces(){
  this.resume()
  const top=platforms.filter(p=>p.temple!==undefined)
@@ -154,11 +154,11 @@ function harness(){
  tick(2);assert(!surfTime&&swimming,'timer expiration')
  },
  burn(){
- const p=islandRoutes[1][4]
+ const p=region.islandRoutes[1][4]
  place(-276,15,-278);land(p);ground=null;vy=-10;apex=80;tick(45)
  assert(crash?.burning&&!swimming,'burning')
  },
  sink(){tick(134);assert(crash?.burning&&body.position.y<-.55,'sinking')},
- respawn(){tick(180);assert(!crash&&ground===islandRoutes[1][4],'volcano respawn')}
+ respawn(){tick(180);assert(!crash&&ground===region.islandRoutes[1][4],'volcano respawn')}
  }
 }

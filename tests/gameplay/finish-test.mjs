@@ -33,18 +33,18 @@ try{
  console.log('Lesson, finish contact, free movement, stopped clock, water finish and checkpoint retries passed')
 }finally{await browser.close()}
 function harness(){
- const tick=n=>{for(let i=0;i<n&&!paused;i++)step(1/120)}
+ const tick=n=>{for(let i=0;i<n&&!session.paused;i++)step(1/120)}
  function ok(pass,reason){
- if(!pass)throw Error(reason+' '+JSON.stringify({nextGate,won,ground:ground?.order,pos,flight,vy,wipe,paused}))
+ if(!pass)throw Error(reason+' '+JSON.stringify({nextGate:race.nextGate,won:race.won,ground:ground?.order,pos,flight,vy,wipe,paused:session.paused}))
  }
  return {
  lesson(){
  build(15)
- ok(newLesson(mode),'fresh card')
- paused=true;teach(mode,names[mode-1],resume)
+ ok(newLesson(session.mode),'fresh card')
+ session.paused=true;teach(session.mode,names[session.mode-1],resume)
  },
  again(){
- ok(!newLesson(mode),'card repeated')
+ ok(!newLesson(session.mode),'card repeated')
  menu();$('review').click()
  ok($('lesson').open&&$('lesson').textContent.includes('Switch before landing'),'review')
  },
@@ -52,44 +52,44 @@ function harness(){
  build(1)
  const g=gateAt()
  pos.set(g.x,g.y+4.6,g.z);ground=null;checkProgress()
- ok(nextGate===8,'high pass')
+ ok(race.nextGate===8,'high pass')
  const c=gateAt()
  pos.set(c.x,c.y+4.6,c.z);checkProgress()
- ok(checkpoint===c,'high checkpoint')
+ ok(race.checkpoint===c,'high checkpoint')
  const p=route.at(-1)
- nextGate=p.order
+ race.nextGate=p.order
  pos.set(p.x,p.y+.45,p.z)
  ground=null;checkProgress()
- ok(!won,'won in air')
+ ok(!race.won,'won in air')
  pos.set(p.x+p.w/2+1,p.y,p.z)
  ok(!gateLanding(p.y+1),'snapped to finish')
- pos.set(p.x,p.y+.35,p.z);vy=-4;apex=camY=p.y+2;started=true;elapsed=44
+ pos.set(p.x,p.y+.35,p.z);vy=-4;apex=camY=p.y+2;race.started=true;race.elapsed=44
  tick(15)
- ok(won&&!paused&&ground===p,'solid landing')
- const z=pos.z,clock=elapsed
+ ok(race.won&&!session.paused&&ground===p,'solid landing')
+ const z=pos.z,clock=race.elapsed
  keys.add('KeyW');tick(30);keys.clear()
- ok(Math.abs(z-pos.z)>.3&&elapsed===clock&&best(1)===clock&&$('overlay').hidden,'controllable celebration')
+ ok(Math.abs(z-pos.z)>.3&&race.elapsed===clock&&best(1)===clock&&$('overlay').hidden,'controllable celebration')
  frame(previous)
  ok(!$('finishBurst').hidden,'confetti')
  },
  results(){
- tick(185);ok(paused&&!$('overlay').hidden,'results')
+ tick(185);ok(session.paused&&!$('overlay').hidden,'results')
  },
  dive(){
  build(5)
- checkpoint=gateAt(40);spawn()
+ race.checkpoint=gateAt(40);spawn()
  const hoop=gateAt()
  flight='glide'
  pos.set(hoop.x,hoop.y+hoop.radius+1.5,hoop.z)
  checkProgress()
- ok(!hoop.bonus.visible&&nextGate===48,'high flight')
+ ok(!hoop.bonus.visible&&race.nextGate===48,'high flight')
  spawn();frame(previous)
  },
  steer(order){
- won=false;resume()
- checkpoint=gateAt(order);spawn();passed=order/8
+ race.won=false;resume()
+ race.checkpoint=gateAt(order);spawn();race.passed=order/8
  if(order===40){stickZ=-1;buffer=.16}
- for(let i=0;i<3400&&!won;i++){
+ for(let i=0;i<3400&&!race.won;i++){
  const t=gateAt()
  if(!flight&&pos.y-below()>10)toggleSuit()
  if(flight){
@@ -103,11 +103,11 @@ function harness(){
  tick(1)
  ok(!wipe&&!crash,'missed hoop at '+order)
  }
- ok(won&&swimming,'no water finish')
- const start=pos.clone(),clock=elapsed
+ ok(race.won&&swimming,'no water finish')
+ const start=pos.clone(),clock=race.elapsed
  stickX=0;stickZ=-1;tick(60)
- ok(pos.distanceTo(start)>2&&elapsed===clock&&!paused,'swimming during celebration')
- tick(160);ok(paused,'water results')
+ ok(pos.distanceTo(start)>2&&race.elapsed===clock&&!session.paused,'swimming during celebration')
+ tick(160);ok(session.paused,'water results')
  return Math.round(Math.hypot(start.x-214,start.z-109))
  }
  }

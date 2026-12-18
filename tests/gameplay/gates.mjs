@@ -23,7 +23,7 @@ function run(){
  for(const state of ['', 'opening']){
  flight=state;deploy=0
  checkProgress()
- assert(nextGate===order,'freefall or deploying '+order)
+ assert(race.nextGate===order,'freefall or deploying '+order)
  }
  flight=order%8?'glide':'land'
  deploy=flight==='glide'?OPEN_SUIT:OPEN_CHUTE
@@ -35,27 +35,27 @@ function run(){
  }
  if(p.wave){
  checkProgress()
- assert(nextGate===order,'water gate needs Super Run')
+ assert(race.nextGate===order,'water gate needs Super Run')
  startSurf(20)
  }
  vx=vz=0
  tick()
  if(p.wave)endSurf()
- assert(nextGate===order+4,'proximity '+l+' '+order)
+ assert(race.nextGate===order+4,'proximity '+l+' '+order)
  flight=''
- if(p.kind==='check')assert(checkpoint===p,'checkpoint '+l+' '+order)
+ if(p.kind==='check')assert(race.checkpoint===p,'checkpoint '+l+' '+order)
  }
- assert(passed===checkpoints()&&won,'finish '+l)
+ assert(race.passed===checkpoints()&&race.won,'finish '+l)
  results.push(l)
  }
  build(9)
  const target=gateAt()
  pos.set(target.x,target.y+6,target.z);ground=null;apex=pos.y
  tick()
- assert(nextGate===4,'too high')
+ assert(race.nextGate===4,'too high')
  pos.y=target.y;abilities.store('dash');pressPower()
  tick(6)
- assert(hover&&nextGate===8,'register during charge exactly once')
+ assert(hover&&race.nextGate===8,'register during charge exactly once')
  return results
 }
 try{

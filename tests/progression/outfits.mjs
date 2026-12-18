@@ -10,7 +10,7 @@ try{
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,140))})
  await page.addInitScript(()=>window.requestAnimationFrame=f=>window.frame=f)
  await injectMain(page,`
- window.stats=()=>[mode,score,rings.length,rings.filter(r=>!r.visible).length,paint.shell.color.getHex(),paused]
+ window.stats=()=>[session.mode,race.score,rings.length,rings.filter(r=>!r.visible).length,paint.shell.color.getHex(),session.paused]
  window.earn=n=>{for(const r of rings.slice(0,n)){takeRing(r);takeRing(r)}while(portal.cinematic)step(1/120)}
  window.change=level=>build(level)
  window.draw=()=>frame(previous)

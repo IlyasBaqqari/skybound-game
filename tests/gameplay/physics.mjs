@@ -37,10 +37,10 @@ function run(){
  collectRings();collectRings()
  assert(a.found===1,'collection '+a.name)
  }
- assert(score===groups.length,'no double count')
+ assert(race.score===groups.length,'no double count')
  results.push(['locations',groups.length,'rings',rings.length,'trails',trails.total])
  build(0)
- assert(score===groups.length&&groups.every(a=>a.found===1),'world rings saved')
+ assert(race.score===groups.length&&groups.every(a=>a.found===1),'world rings saved')
  for(const sprint of [true,false])for(const {name} of courses){
  const run=runs.find(r=>r.name===name)
  const first=run.points[0]
@@ -84,15 +84,15 @@ function run(){
  }else{
  menu();$('return').click()
  }
- tick(28);assert(wipe>0&&!paused&&pos.z===25,'manual wipe starts '+source)
- tick(30);assert(wipe>.47&&wipe<.55&&ground===start&&pos.z===1.25,'manual spawn under cover '+source)
+ tick(28);assert(wipe>0&&!session.paused&&pos.z===25,'manual wipe starts '+source)
+ tick(30);assert(wipe>.47&&wipe<.55&&ground===race.start&&pos.z===1.25,'manual spawn under cover '+source)
  tick(60);assert(!wipe,'manual wipe complete '+source)
  }
  hud();const local=radar.getImageData(0,0,460,460).data
  assert(radar.canvas.width===460&&$('place').textContent.startsWith('Basecamp '),'local map after respawn')
  $("map").click();hud();const overview=radar.getImageData(0,0,460,460).data
  assert(local.some((v,i)=>v!==overview[i]),"map toggle")
- assert(radar.canvas.width===920&&$('place').textContent==='World rings   '+score+' / '+rings.length,'overview count and scale')
+ assert(radar.canvas.width===920&&$('place').textContent==='World rings   '+race.score+' / '+rings.length,'overview count and scale')
  $("map").click();hud()
  assert(radar.canvas.width===460&&$('map').getAttribute('aria-expanded')==='false','return to local map')
  const fov=camera.fov
@@ -314,7 +314,7 @@ function run(){
  // Use real movement from the forest trailhead up to the last overlook.
  setup(-148,38,-98);setTouchSprint(true)
  let s=0
- for(let n=0;n<22000&&summitStage<5;n++){
+ for(let n=0;n<22000&&race.summitStage<5;n++){
  const point=highland.getPointAt(Math.min(1,(s+2)/pathLength))
  const dx=point.x-pos.x,dz=point.z-pos.z,d=Math.hypot(dx,dz)
  stickX=dx/Math.max(.5,d);stickZ=dz/Math.max(.5,d)
@@ -324,7 +324,7 @@ function run(){
  tick()
  assert(!crash,'mountain fall '+s)
  }
- assert(summitStage===5,'climb '+s+'/'+pathLength+' stage '+summitStage)
+ assert(race.summitStage===5,'climb '+s+'/'+pathLength+' stage '+race.summitStage)
  results.push(['summit',s,pos.y])
  resetInput();spawn()
  ground=fieldFloor
@@ -342,17 +342,17 @@ function run(){
  build(l)
  pos.set(280,0,280);tick(35)
  assert(wipe&&pos.x===280,'bounds wipe')
- tick(25);assert(wipe&&pos.x===0&&ground===start,'bounds reset')
+ tick(25);assert(wipe&&pos.x===0&&ground===race.start,'bounds reset')
  tick(70);assert(!wipe,'bounds reveal');setTouchSprint(true)
 
  // course-test.mjs traverses all the turns and sprint walls. Isolate
  // checkpoint recovery here, including a fall onto the opening terrace.
- checkpoint=route[7];passed=1;nextGate=12
+ race.checkpoint=route[7];race.passed=1;race.nextGate=12
  pos.set(0,23,2);ground=null;vx=vy=vz=0;apex=23
  for(let i=0;i<500&&!ground;i++)tick()
- assert(ground===checkpoint&&wipe,'checkpoint wipe')
+ assert(ground===race.checkpoint&&wipe,'checkpoint wipe')
  tick(90);pos.set(280,0,-280);tick(66)
- assert(wipe&&ground===checkpoint,'bounds checkpoint')
+ assert(wipe&&ground===race.checkpoint,'bounds checkpoint')
  }
  for(const l of [4,5]){
  build(l);resume();setTouchSprint(true)
@@ -367,7 +367,7 @@ function run(){
  tick()
  assert(!wipe&&!crash,'canyon dive '+target.order)
  }
- assert(nextGate>target.order&&(target.pool?won&&swimming:!target.bonus.visible),'canyon target '+target.order)
+ assert(race.nextGate>target.order&&(target.pool?race.won&&swimming:!target.bonus.visible),'canyon target '+target.order)
  continue
  }
  let jumped=false
@@ -390,8 +390,8 @@ function run(){
  }
  assert(ground===target,'miss '+l+' '+target.order+' '+JSON.stringify(target))
  }
- assert(won&&passed===checkpoints(),'no win '+l)
- results.push([l,score,passed,elapsed])
+ assert(race.won&&race.passed===checkpoints(),'no win '+l)
+ results.push([l,race.score,race.passed,race.elapsed])
  }
  // Test the extended landing zones without changing the physics collider.
  build(1)
@@ -401,9 +401,9 @@ function run(){
  pos.set(target.x+target.w/2+offset,target.y+.02,target.z)
  apex=pos.y;ground=null;vy=-4
  tick()
- assert(ground===target&&nextGate===order+4,'near landing '+order)
+ assert(ground===target&&race.nextGate===order+4,'near landing '+order)
  }
- assert(checkpoint===route[7],'saved extended checkpoint')
+ assert(race.checkpoint===route[7],'saved extended checkpoint')
  contact=.04;buffer=.12;stickZ=-1;vz=-9;yaw=0;tick();hud()
  assert(!flow.hidden&&chain===1&&$('points').hidden&&!abilities.points,'level combo with no bank')
  return results

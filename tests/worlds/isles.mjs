@@ -19,13 +19,13 @@ try{
  travel(){
  this.pad(7);this.tick(5);this.pad();this.tick(360)
  },
- earn(n){for(const r of rings){if(score>=n)break;takeRing(r)}},
+ earn(n){for(const r of rings){if(race.score>=n)break;takeRing(r)}},
  fast(){
  this.earn(200);this.tick(570)
- selectedWorld=1;build(0);this.earn(199)
+ region.selectedWorld=1;build(0);this.earn(199)
  },
  clearance(){
- const roof=islandRoutes[2][9]
+ const roof=region.islandRoutes[2][9]
  for(const [x,y,z] of [[roof.x,roof.y,roof.z],[464,waterline,445],[-276,lavaY,-278]]){
  for(const activate of [toggleSuit,toggleGlider]){
  for(const h of [10,10.01]){
@@ -39,7 +39,7 @@ try{
  clearFlight();this.pad()
  },
  view(x,y,z,a,b){if(x!=null){pos.set(x,y,z);camY=y;yaw=a;runner.rotation.y=a;pitch=b;ground=null}frame(previous)},
- stats(){return [worldIndex,score,rings.length,new Set(rings.map(r=>r.ringId)).size,...closet.counts]},
+ stats(){return [region.worldIndex,race.score,rings.length,new Set(rings.map(r=>r.ringId)).size,...closet.counts]},
  check(){
  const issues=[]
  let bankSlices=0
@@ -62,7 +62,7 @@ try{
  return {issues,n:platforms.length,sites:sliceAreas.filter(a=>rings.filter(r=>r.area===a).length!==a.total).map(a=>a.name)}
  },
  lava(){
- const p=islandRoutes[1][4];land(p)
+ const p=region.islandRoutes[1][4];land(p)
  pos.set(-276,15,-278);apex=31;ground=null;vy=-10
  this.tick(20)
  if(!crash?.burning||swimming)throw Error('lava')

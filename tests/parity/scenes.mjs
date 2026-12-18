@@ -6,10 +6,10 @@ import assert from 'node:assert/strict'
 // Keep the real animation clock. Drive exactly one game frame per browser frame.
 function prepare(){
  window.show=(index)=>{
-  selectedWorld=index
+  region.selectedWorld=index
   build(index===3?11:0)
   const spawnPoint=pos.toArray()
-  paused=true
+  session.paused=true
   previous=performance.now()
   frame(previous)
   let objects=0
@@ -18,14 +18,14 @@ function prepare(){
  }
  window.sample=async index=>{
   function launch(){
-   resetInput();spawn();paused=false;acc=0
+   resetInput();spawn();session.paused=false;acc=0
    if(index===0){
     pos.set(156,height(156,-61),-61);ground=fieldFloor
     keys.add('KeyW');setTouchSprint(true)
    }else if(index===1){
     pos.set(-60,136,110);ground=null;grace=0;toggleSuit()
    }else{
-    const [a,b]=islandRoutes.find(line=>line[0].climbRoute===3)
+    const [a,b]=region.islandRoutes.find(line=>line[0].climbRoute===3)
     pos.set(a.x,a.y,a.z);ground=a
     yaw=Math.atan2(a.x-b.x,a.z-b.z)
     keys.add('KeyW');setTouchSprint(true);pressJump()

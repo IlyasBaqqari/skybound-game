@@ -16,13 +16,13 @@ try{
 }finally{await browser.close()}
 
 function traverseIsles(){
- selectedWorld=2
+ region.selectedWorld=2
  build(0)
  let passed=0
  const failed=[]
  function launch(a,b,speed,offset,boost=false){
  resetInput()
- checkpoint=a;spawn()
+ race.checkpoint=a;spawn()
  abilities.stack.length=0;flowFlash=0
  for(const item of abilities.items){item.cooldown=0;item.claimed=false}
  const d=Math.hypot(b.x-a.x,b.z-a.z)
@@ -58,7 +58,7 @@ function traverseIsles(){
  return false
  }
  function wallRun(a,b){
- resetInput();checkpoint=a;spawn()
+ resetInput();race.checkpoint=a;spawn()
  const {side,alongX}=a.wallLine
  const dir=Math.sign(alongX?b.x-a.x:b.z-a.z)
  const axis=alongX?'x':'z',across=alongX?'z':'x'
@@ -76,13 +76,13 @@ function traverseIsles(){
  }
  return false
  }
- const trips=islandRoutes.map(line=>[line[0].climbRoute||line.at(-1).peakName||runs.find(r=>r.points===line)?.name,line])
- const crown=islandRoutes.find(line=>line.at(-1).peakName==='Solstice').at(-1)
+ const trips=region.islandRoutes.map(line=>[line[0].climbRoute||line.at(-1).peakName||runs.find(r=>r.points===line)?.name,line])
+ const crown=region.islandRoutes.find(line=>line.at(-1).peakName==='Solstice').at(-1)
  const shrine=[crown,...platforms.filter(p=>p.sundialStep!==undefined),platforms.find(p=>p.temple===8)]
  trips.push(['Sun Temple crown',shrine],['Sun Temple return',shrine.slice().reverse()])
  for(const run of runs){
  if(run.points[0].wave)continue
- if(!islandRoutes.includes(run.points))trips.push([run.name,run.points])
+ if(!region.islandRoutes.includes(run.points))trips.push([run.name,run.points])
  trips.push([run.name+' back',run.points.slice().reverse()])
  }
  for(let id=0;id<35;id++){
@@ -96,15 +96,15 @@ function traverseIsles(){
  return deck
  }
  const walk=(name,...steps)=>trips.push([name,steps.map(q=>Array.isArray(q)?at(...q):q)])
- walk('Clock',islandRoutes[2][25],[-219.8,-149],[-216.8,-146],[-215,-151])
+ walk('Clock',region.islandRoutes[2][25],[-219.8,-149],[-216.8,-146],[-215,-151])
  walk('Port ship',[437,95],[432.8,91],[425,83])
- walk('Gale light',islandRoutes[12][17],[-342,336],[-350,341],[-351,351])
- walk('Gangway',islandRoutes[13][10],[-392,143],[-394,134],[-397,111])
- walk('Behind falls',islandRoutes[8][9],[-105,-324],[-106,-330])
- walk('Nest',islandRoutes[9].at(-1),[12,-61])
- walk('Lava balcony',islandRoutes[1][7],[-264,-291])
- walk('Market roof',islandRoutes[18][2],[120,112],[124,111],platforms.find(p=>p.z===islandRoutes[18][3].z&&p.y>10&&p.w===8.25))
- walk('West fort',islandRoutes[6][10],[-420,-316])
+ walk('Gale light',region.islandRoutes[12][17],[-342,336],[-350,341],[-351,351])
+ walk('Gangway',region.islandRoutes[13][10],[-392,143],[-394,134],[-397,111])
+ walk('Behind falls',region.islandRoutes[8][9],[-105,-324],[-106,-330])
+ walk('Nest',region.islandRoutes[9].at(-1),[12,-61])
+ walk('Lava balcony',region.islandRoutes[1][7],[-264,-291])
+ walk('Market roof',region.islandRoutes[18][2],[120,112],[124,111],platforms.find(p=>p.z===region.islandRoutes[18][3].z&&p.y>10&&p.w===8.25))
+ walk('West fort',region.islandRoutes[6][10],[-420,-316])
  const steps=Array.from({length:8},(_,j)=>[144-10*Math.cos(j*Math.PI/7),-242-7*Math.sin(j*Math.PI/7)])
  walk('Sundial',shrine.at(-2),...steps,[151,-239],[144,-235])
  for(const [name,track] of trips){
@@ -123,7 +123,7 @@ function traverseIsles(){
  }
  // Take off from both high shelves and steer through every hoop.
  for(const name of ['Firebird','Tailwind']){
- checkpoint=platforms.find(p=>p.sailRun===name)
+ race.checkpoint=platforms.find(p=>p.sailRun===name)
  resetInput();spawn()
  yaw=-Math.PI/2
  keys.add('KeyW');setTouchSprint(true)

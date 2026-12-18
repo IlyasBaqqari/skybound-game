@@ -30,7 +30,7 @@ try{
 }finally{await browser.close()}
 function harness(){
  const tick=n=>{for(let i=0;i<n;i++)step(1/120)}
- const ok=(v,m)=>{if(!v)throw Error(mode+' '+m+' '+JSON.stringify({pos,nextGate,stack:abilities.stack,hover:!!hover,wipe,vy}))}
+ const ok=(v,m)=>{if(!v)throw Error(session.mode+' '+m+' '+JSON.stringify({pos,nextGate:race.nextGate,stack:abilities.stack,hover:!!hover,wipe,vy}))}
  let target
  function bank(t){
  for(const p of route.filter(p=>p.relay===t)){
@@ -50,15 +50,15 @@ function harness(){
  for(const g of goals){
  target=g
  ok(g.order>route.length*.5,'late section')
- checkpoint=route.slice(0,g.order-1).findLast(p=>p.kind==='check')
+ race.checkpoint=route.slice(0,g.order-1).findLast(p=>p.kind==='check')
  spawn()
  bank(g)
  requestRespawn();tick(120)
- ok(!wipe&&ground===checkpoint&&!abilities.armed,'checkpoint retry')
+ ok(!wipe&&ground===race.checkpoint&&!abilities.armed,'checkpoint retry')
  bank(g)
  }
  if(id===13){
- checkpoint=route.find(p=>p.relayLaunch)
+ race.checkpoint=route.find(p=>p.relayLaunch)
  spawn();tick(2)
  ok(abilities.armed==='dash','dash after water retry')
  }
@@ -73,7 +73,7 @@ function harness(){
  fly(index){
  ok(!hover&&abilities.stack.length===2-index,'release')
  tick([116,110,179][index]);hud()
- if(index===2)ok(!wipe&&ground===target&&nextGate===target.order+4,'land')
+ if(index===2)ok(!wipe&&ground===target&&race.nextGate===target.order+4,'land')
  }
  }
 }

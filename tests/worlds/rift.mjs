@@ -29,7 +29,7 @@ try{
  },
  earn(n){for(const r of rings.slice(0,n))takeRing(r)},
  reveal(){return [portal.cinematic,portal.cutaway,portal.active,portal.wipe>0,...pos.toArray(),vx,vy,vz]},
- stats(){return [rift,score,rings.length,new Set(rings.map(r=>r.ringId)).size,portal.active,...closet.counts.slice(0,2)]},
+ stats(){return [region.rift,race.score,rings.length,new Set(rings.map(r=>r.ringId)).size,portal.active,...closet.counts.slice(0,2)]},
  view(x,y,z,a,b){if(x!=null){pos.set(x,y,z);camY=y;yaw=a;pitch=b}frame(previous)},
  inspectTerrain(){
  const clear=platforms.filter(p=>p.summit)

@@ -12,24 +12,24 @@ function run(){
  for(const id of [27,28]){
  build(id)
  let jumped=false
- for(let n=0;n<8000&&!won;n++){
+ for(let n=0;n<8000&&!race.won;n++){
  const p=gateAt(),d=Math.hypot(pos.x-p.x,pos.z-p.z)
  yaw=Math.atan2(pos.x-p.x,pos.z-p.z)
  stickZ=!flight?-1:id===27&&flight==='land'?T.MathUtils.clamp((7-3*d/Math.max(1,pos.y-p.y))/5,-1,1):0
  if(!jumped&&pos.z< -5){buffer=.16;jumped=true}
  if(!flight&&jumped&&pos.y-below()>10)(id===27?toggleGlider:toggleSuit)()
  tick()
- assert(!wipe&&!crash,'course '+id+' target '+nextGate+' flight '+flight)
+ assert(!wipe&&!crash,'course '+id+' target '+race.nextGate+' flight '+flight)
  }
- assert(won&&score===5,'finish '+id+' '+score)
- results.push([id,elapsed,passed,score])
+ assert(race.won&&race.score===5,'finish '+id+' '+race.score)
+ results.push([id,race.elapsed,race.passed,race.score])
  }
  build(11)
  for(const test of ['glide','respawn','chute','keyboard','late']){
  if(test!=='glide')build(11)
  let jumped=false,restored=false,delay=0
- for(let n=0;n<12000&&!won;n++){
- const p=route[nextGate/4-1]
+ for(let n=0;n<12000&&!race.won;n++){
+ const p=route[race.nextGate/4-1]
  const dx=p.x-pos.x,dz=p.z-pos.z,d=Math.hypot(dx,dz),drop=pos.y-p.y
  const keyboard=test==='keyboard'||test==='late'
  if(!keyboard)yaw=Math.atan2(-dx,-dz)
@@ -41,19 +41,19 @@ function run(){
  stickZ=flight?keyboard&&p.hoop?-1:0:-1
  if(!jumped&&pos.z< -5){buffer=.15;jumped=true}
  if(!flight&&jumped&&pos.y-below()>10&&(test!=='late'||++delay>50))toggleSuit()
- if(flight==='glide'&&(!p.hoop&&d<drop*2.15+14||test==='chute'&&passed>0))toggleGlider()
+ if(flight==='glide'&&(!p.hoop&&d<drop*2.15+14||test==='chute'&&race.passed>0))toggleGlider()
  if(flight==='land')stickZ=T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
  tick()
- assert(!crash&&!wipe,'lost '+test+' '+nextGate+' '+flight+' '+drop)
- if(test==='respawn'&&passed===2&&!restored){
+ assert(!crash&&!wipe,'lost '+test+' '+race.nextGate+' '+flight+' '+drop)
+ if(test==='respawn'&&race.passed===2&&!restored){
  requestRespawn();tick(120)
- assert(flight==='glide'&&nextGate===20&&!ground,'air respawn')
+ assert(flight==='glide'&&race.nextGate===20&&!ground,'air respawn')
  restored=true
  }
  }
- assert(won&&passed===3,'incomplete '+test)
- if(test==='keyboard'||test==='late')assert(score===7,'air collections '+test)
- results.push([test,elapsed,passed,score])
+ assert(race.won&&race.passed===3,'incomplete '+test)
+ if(test==='keyboard'||test==='late')assert(race.score===7,'air collections '+test)
+ results.push([test,race.elapsed,race.passed,race.score])
  }
  return results
 }

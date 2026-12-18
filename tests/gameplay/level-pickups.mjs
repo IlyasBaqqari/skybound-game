@@ -29,14 +29,14 @@ try{
 }finally{await browser.close()}
 
 function harness(){
- const check=(v,label)=>{if(!v)throw Error('Level '+mode+' · '+label)}
+ const check=(v,label)=>{if(!v)throw Error('Level '+session.mode+' · '+label)}
  const tick=n=>{for(let j=0;j<n;j++)step(1/120)}
  return {
  fresh(){build(16);check(!abilities.capacity,'fresh save');tick(90)},
  draw(){resize();frame(previous)},
  walk(){
  stickZ=-1;tick(60);stickZ=0;tick(60);frame(previous)
- check(!surfTime&&abilities.armed==='surf'&&ground===start,'stored run')
+ check(!surfTime&&abilities.armed==='surf'&&ground===race.start,'stored run')
  },
  timer(){return surfTime},
  otherCourses(){

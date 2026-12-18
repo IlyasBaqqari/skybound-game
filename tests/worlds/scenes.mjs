@@ -8,10 +8,10 @@ page.on('console',m=>{if(m.type()==='error')console.error(m.text())})
 await page.addInitScript(()=>window.requestAnimationFrame=()=>0)
 await injectMain(page,'window.look='+look.toString())
 function look([x,y,z,angle,pitchVal,level,gear]){
- if(mode!==level)build(level);
+ if(session.mode!==level)build(level);
  if(y===null)y=height(x,z)
  if(gear==='trail'){const v=highland.getPointAt(x),d=highland.getTangentAt(x);x=v.x;z=v.z;y=height(x,z);angle=Math.atan2(-d.x,-d.z);gear=null}
- paused=true;pos.set(x,y,z);camY=y;yaw=runner.rotation.y=angle;pitch=pitchVal
+ session.paused=true;pos.set(x,y,z);camY=y;yaw=runner.rotation.y=angle;pitch=pitchVal
  clearFlight()
  if(gear){flight=gear;ground=null;deploy=3;suit.visible=true;canopy.visible=gear==='land';fly(.001,0,0)}
  frame(performance.now())

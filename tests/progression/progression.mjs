@@ -63,7 +63,7 @@ try{
 }finally{await browser.close()}
 
 function harness(){
- const ok=(condition,msg)=>{if(!condition)throw Error(msg+' '+JSON.stringify({x:pos.x,y:pos.y,z:pos.z,ground:ground?.kind,armed:abilities.armed,time:surfTime,vy,nextGate}))}
+ const ok=(condition,msg)=>{if(!condition)throw Error(msg+' '+JSON.stringify({x:pos.x,y:pos.y,z:pos.z,ground:ground?.kind,armed:abilities.armed,time:surfTime,vy,nextGate:race.nextGate}))}
  const tick=(n=1)=>{for(let i=0;i<n;i++)step(1/120)}
  const key=(code,up=false)=>window.dispatchEvent(new KeyboardEvent(up?'keyup':'keydown',{code}))
  const tap=code=>{key(code);key(code,true)}
@@ -78,11 +78,11 @@ function harness(){
  tide.step(.01,pos,false,false,true,startSurf)
  ok(!o.root.visible,'collect piece '+o.i)
  }
- ok(paused&&$('puzzle').open,'paused on completion')
+ ok(session.paused&&$('puzzle').open,'paused on completion')
  $('puzzle').close();resume()
  }
  const spawnAt=p=>{
- resetInput();checkpoint=p;spawn()
+ resetInput();race.checkpoint=p;spawn()
  }
  return {
  ui(type){menu(type)},
@@ -113,7 +113,7 @@ function harness(){
  tap('ShiftLeft');ok(boostJump&&abilities.stack.length===0,'tap jump')
  },
  rift(){
- selectedWorld=1;build(0)
+ region.selectedWorld=1;build(0)
  ok(abilities.capacity===1,'jump persisted')
  const pads=abilities.items.filter(o=>o.kind==='dash')
  const misses=[]
@@ -138,7 +138,7 @@ function harness(){
  return pads.length
  },
  isles(){
- selectedWorld=2;build(0)
+ region.selectedWorld=2;build(0)
  ok(abilities.capacity===1,'dash persisted')
  findAll(12)
  ok(abilities.capacity===2,'second puzzle storage reward')
@@ -191,17 +191,17 @@ function harness(){
  tick()
  if(park.flying||superKicked){launched=true;peak=Math.max(peak,vy)}
  if(!skip&&k===3)ok(ground&&!wipe&&!crash,'continuous grip on ascent')
- if(won||ground===goal||wipe||crash)break
+ if(race.won||ground===goal||wipe||crash)break
  }
  if(skip){
- ok(wipe&&ground!==goal&&checkpoint===origin,'missing either refill ends the run')
+ ok(wipe&&ground!==goal&&race.checkpoint===origin,'missing either refill ends the run')
  tick(120)
  ok(!wipe&&ground===origin,'return to mountain start')
  return
  }
  if(k===3)ok(ground===goal&&abilities.items.filter(i=>i.refill&&i.cooldown>0).length===2,'two mountain refills')
- else ok(launched&&peak>19&&(won||ground===goal),'ramp '+k)
- if(k===4)ok(kick&&won,'kick onto bridge')
+ else ok(launched&&peak>19&&(race.won||ground===goal),'ramp '+k)
+ if(k===4)ok(kick&&race.won,'kick onto bridge')
  }
  if(fresh&&k===3)for(const item of abilities.items.filter(i=>i.refill)){
  climbAttempt(item)
@@ -209,10 +209,10 @@ function harness(){
  }
  climbAttempt()
  }
- ok(won&&passed===4,'finish water level')
- ok(score===33&&score===rings.length,'all mountain, lake and kick rings')
+ ok(race.won&&race.passed===4,'finish water level')
+ ok(race.score===33&&race.score===rings.length,'all mountain, lake and kick rings')
  if(fresh)clearTimes()
- return elapsed
+ return race.elapsed
  },
  course(){build(16);frame(previous)},
  awards(){
@@ -221,10 +221,10 @@ function harness(){
  const p=gateAt()
  pos.set(p.x,p.y,p.z);ground=p;checkProgress()
  }
- for(let n=0;n<200&&!paused;n++)step(1/120)
+ for(let n=0;n<200&&!session.paused;n++)step(1/120)
  ok(best(1)>0&&canEnter(2)&&!canEnter(14),'gate unlock')
  for(let i=2;i<=28;i++)finish(i,30+i)
- selectedWorld=0;build(0);frame(previous)
+ region.selectedWorld=0;build(0);frame(previous)
  },
  equipped(){
  return paint.shell.color.getHex()===0x262451&&suit.children[0].material.map&&completed()===28&&abilities.capacity===2

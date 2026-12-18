@@ -127,11 +127,11 @@ function harness(){
  const render=renderer.render
  renderer.render=()=>{}
  return {
- state:()=>[mode,paused,journey.ready],
+ state:()=>[session.mode,session.paused,journey.ready],
  tour(){
  if(tour.active&&tide.items.some(o=>o.piece&&o.root.visible))throw Error('Puzzle spoiler')
- if(!tour.active&&!mode&&!tide.items.some(o=>o.piece&&o.root.visible))throw Error('Missing puzzle pieces')
- return tour.active?worldIndex:-1
+ if(!tour.active&&!session.mode&&!tide.items.some(o=>o.piece&&o.root.visible))throw Error('Missing puzzle pieces')
+ return tour.active?region.worldIndex:-1
  },
  seen:()=>JSON.parse(localStorage.getItem('skybound-onboarding-v1')).seen,
  paint(){
@@ -141,18 +141,18 @@ function harness(){
  },
  frames(n){for(let i=0;i<n;i++)frame(previous+100)},
  finish(){
- elapsed=34
+ race.elapsed=34
  for(let n=0;n<gateCount();n++){
  const p=gateAt()
  pos.set(p.x,p.y,p.z);ground=p;checkProgress()
  }
- for(let i=0;i<210&&!paused;i++)step(1/120)
- if(!won||!paused)throw Error('No win '+mode+' '+nextGate)
+ for(let i=0;i<210&&!session.paused;i++)step(1/120)
+ if(!race.won||!session.paused)throw Error('No win '+session.mode+' '+race.nextGate)
  },
  earn(){
  for(const r of rings){
  if(r.area.found+1<r.area.total)takeRing(r)
- if(score===200)break
+ if(race.score===200)break
  }
  if(!portal.cinematic)throw Error('No portal reveal')
  for(let j=0;j<560;j++)step(1/120)
@@ -164,7 +164,7 @@ function harness(){
  portal.tick(5,portalPad,true,counts)
  portal.tick(1,portalPad,true,counts)
  document.querySelector('[data-world="'+i+'"]').click()
- if(worldIndex!==i)throw Error('No travel')
+ if(region.worldIndex!==i)throw Error('No travel')
  }
  }
 }

@@ -12,13 +12,13 @@ const hash=data=>createHash('sha256').update(data).digest('hex')
 
 // Render one paused frame at each spawn, without advancing the simulation.
 function capture(index){
- selectedWorld=index
+ region.selectedWorld=index
  build(0)
- paused=true
+ session.paused=true
  previous=1000
  frame(previous)
  return {
-  world:worldIndex,spawn:pos.toArray(),camera:camera.position.toArray(),
+  world:region.worldIndex,spawn:pos.toArray(),camera:camera.position.toArray(),
   rotation:camera.rotation.toArray(),fov:camera.fov,
   items:rings.map(r=>[r.ringId,...r.position.toArray()]),
   image:renderer.domElement.toDataURL()

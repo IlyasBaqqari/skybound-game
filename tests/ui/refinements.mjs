@@ -55,11 +55,11 @@ function harness(){
  },
  menuCheck(open){
  if(open){
- $('pause').click();check(paused&&$('modes').offsetWidth>0,'modes shown')
+ $('pause').click();check(session.paused&&$('modes').offsetWidth>0,'modes shown')
  }else{
  $('levels').click();check($('modes').hidden&&$('choices').childElementCount,'level menu')
- $('resume').click();check(paused&&!$('modes').hidden,'back to pause')
- $('resume').click();check(!paused&&$('modes').offsetWidth===0,'resumed')
+ $('resume').click();check(session.paused&&!$('modes').hidden,'back to pause')
+ $('resume').click();check(!session.paused&&$('modes').offsetWidth===0,'resumed')
  }
  },
  settings(){

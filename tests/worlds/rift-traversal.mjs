@@ -16,13 +16,13 @@ try{
 }finally{await browser.close()}
 
 function traverseRift(){
- selectedWorld=true
+ region.selectedWorld=true
  build(0)
  let passed=0
  const failed=[]
  function launch(a,b,speed,offset,boost=false){
  resetInput()
- checkpoint=a;spawn()
+ race.checkpoint=a;spawn()
  abilities.stack.length=0;flowFlash=0
  for(const item of abilities.items){item.cooldown=0;item.claimed=false}
  const d=Math.hypot(b.x-a.x,b.z-a.z)
@@ -73,7 +73,7 @@ function traverseRift(){
  }
  // Start from rest, sprint off the cantilever, deploy and bank down to Sailport.
  for(const name of ['Sunwake','Starlight']){
- checkpoint=platforms.find(p=>p.sailRun===name)
+ race.checkpoint=platforms.find(p=>p.sailRun===name)
  resetInput();spawn()
  yaw=name==='Sunwake'?-Math.PI/2:Math.PI/2
  keys.add('KeyW');setTouchSprint(true)
