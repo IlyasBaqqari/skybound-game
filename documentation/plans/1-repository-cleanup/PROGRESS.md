@@ -277,3 +277,32 @@ Checked the existing test commands, coverage for levels outside the 24-case harn
 ### Handover
 
 Await explicit Phase 3B implementation approval. Then begin batch 1 on the local checkout. Preserve the unrelated .gitignore edit. Do not push. Stop before Phase 4.
+
+---
+plan_id: 1
+turn: 11
+agent: "Codex"
+model: "GPT-6.3 Astra"
+effort: "High"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-18T00:32:17Z"
+revision: "5e6f999"
+phase: "3B"
+status: "in-progress"
+---
+
+## Turn 11 — Extract the game systems
+
+### Progress
+
+Resumed after the reference checkout and world captures. Explicit approval covers all six local batches only.
+
+### Verification
+
+Phase 3 game files unchanged. Locked offline install, Apple M4 macOS arm64, Node 26.13.1, Chromium 160.0.8195.19. Standalone SHA-256 `2b52adf2c63590996189043af3dcf6b43ed6b5accbecbcc206e18a152e0a5d83`.
+
+Batch 1, 3,512 lines. All 41 original injectMain probes inventoried for live reads and writes. Ran npm run test:views and node tests/parity/replay.mjs with reference and repeat labels. All three world views, 1,100 IDs and positions, 1,620 ticks and three full-screen PNGs matched. Delaying jump one tick diverged at tick 60. Ran node tests/parity/scenes.mjs with ref1 and ref2. Median / p95 frame times in ms were 233/250 and 217/233 for town, 267/267 and 250/267 for Rift, 467/533 and 450/450 for Brasa. Draw calls 77, 290 and 319. Settled heaps 11.88, 13.89 and 16.56 MB. Both cycles returned to 2,035 objects, 142 geometries, six textures, 166 listeners and one frame callback, with about 0.26 MB heap increase between returns. Local evidence under test-artifacts/3b/.
+
+### Handover
+
+Follow [Phase 3B](PLAN.md#phase-3b). Stop before Phase 4.
