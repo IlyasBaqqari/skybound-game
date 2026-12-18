@@ -13,7 +13,11 @@
     "test:isles": "node tests/progression/milestones-test.mjs && node tests/worlds/isle-traversal.mjs && node tests/worlds/isles.mjs && node tests/progression/tide.mjs && node tests/gameplay/water-routes.mjs && node tests/gameplay/super-run.mjs && node tests/progression/progression.mjs && node tests/progression/discovery.mjs && node tests/progression/reward-check.mjs",
     "test:bundle": "node tests/bundle/first-run-bundle.mjs && node tests/bundle/campaign-bundle.mjs && node tests/bundle/portal-bundle.mjs",
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "lint": "eslint src vite.config.js eslint.config.js",
+    "format": "prettier --write src vite.config.js eslint.config.js",
+    "format:check": "prettier --check src vite.config.js eslint.config.js",
+    "fix": "npm run lint -- --fix && npm run format"
   },
   "keywords": [],
   "author": "",
@@ -26,7 +30,11 @@
     "vite": "^8.4.3"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "playwright": "^1.66.0",
+    "prettier": "^3.10.3",
     "vite-plugin-singlefile": "^2.3.4"
   }
 }

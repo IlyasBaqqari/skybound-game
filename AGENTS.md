@@ -19,7 +19,9 @@ For multi-stage work or proposals that need ongoing review, follow the [plans gu
 
 ## Build and verify
 
-Use Node.js 22.12 or later. Install dependencies with `npm ci` on a fresh checkout. Run `npm run dev -- --port 3000 --strictPort` in a separate terminal for browser tests. Set `SKYBOUND_PORT` for tests when using a different Vite port. Tests live under `tests/` by responsibility. The shared launcher in `tests/helpers/browser.mjs` uses `SKYBOUND_CHROMIUM`, system Chromium at `/usr/bin/chromium` or the project-local Playwright shell installed with `npm run test:install`, in that order. Use that installer to keep Chromium and FFmpeg under the ignored `.playwright/` directory. Run `npm run test:views` for the three fixed world views. Keep generated captures in the ignored `test-artifacts/` directory.
+Use Node.js 22.13+ on the 22.x line or Node.js 24+. Install dependencies with `npm ci` on a fresh checkout. Run `npm run dev -- --port 3000 --strictPort` in a separate terminal for browser tests. Set `SKYBOUND_PORT` for tests when using a different Vite port. Tests live under `tests/` by responsibility. The shared launcher in `tests/helpers/browser.mjs` uses `SKYBOUND_CHROMIUM`, system Chromium at `/usr/bin/chromium` or the project-local Playwright shell installed with `npm run test:install`, in that order. Use that installer to keep Chromium and FFmpeg under the ignored `.playwright/` directory. Run `npm run test:views` for the three fixed world views. Keep generated captures in the ignored `test-artifacts/` directory.
+
+Before verification, run `npx eslint --fix` and then `npx prettier --write` with the paths of the game JavaScript and root JavaScript configs you edited. Review the result and run `npm run lint`. Reserve project-wide `npm run fix` for a formatting pass.
 
 Choose checks based on the change. Add a regression case for fixes where practical.
 
