@@ -3,7 +3,7 @@ model: "GPT-6.3 Astra"
 effort: "Light"
 metadata_source: "User-supplied model and effort labels"
 created_at: "2026-12-16T23:24:54Z"
-updated_at: "2026-12-18T01:05:45Z"
+updated_at: "2026-12-18T01:21:45Z"
 id: 1
 status: paused
 ---
@@ -12,7 +12,7 @@ status: paused
 
 ## Summary
 
-Phases 1–3B are complete. [Phase 3C](#phase-3c) is proposed for review before Phase 4. **Implementation awaits explicit approval.** See [Turn 12](PROGRESS.md#turn-12--propose-phase-3c).
+Phases 1–3B are complete. [Phase 3C](#phase-3c) is proposed for review before Phase 4. **Implementation awaits explicit approval.** See [Turn 13](PROGRESS.md#turn-13--document-lint-cleanup).
 
 ## Mandatory execution rule
 
@@ -113,6 +113,22 @@ Measured at `61a0e9b`. Recheck the starting revision before implementation. Thes
 
 Use the default ESLint cyclomatic complexity rule for comparable readings. Run `npx eslint src --rule 'complexity: [warn, 10]'` before and after each stage. For exact scores below the threshold, repeat on affected files with the threshold set to zero. Inspect call sites separately. Review exceptions with the owner when meeting a threshold would obscure ordering, fragment a coherent algorithm or hide dependencies in a generic object. Record the rationale here before sign-off.
 
+#### Stage 0 — Clear the lint warnings
+
+After approval, freeze the Phase 3B parity references before editing. At `d227728`, `npm run lint` reports 0 errors and 12 `no-unused-vars` warnings. Recheck the list at the starting revision. ESLint sees the source before Playwright injects its probes, so an unused binding can still have a test consumer.
+
+| Count | Location and bindings | Action |
+| ---: | --- | --- |
+| 3 | `src/main.js` — `practiceKey`, `setTouchSprint`, `dashDots` | Keep the results of `createPractice()`, `createControls()` and `createAim()` available to the page. Read the three properties from those same instances in [the injection helper](../../../tests/helpers/browser.mjs). Preserve live references and assertions. Never recreate the systems or ship test globals. |
+| 4 | `src/core/curves.js` — `abs`, `src/levels/foothills.js` — `collectible`, `src/player/locomotion.js` — `nx` and `nz` | Remove only the unused destructured names. Keep the wall tangent and contact calculations intact. |
+| 2 | `src/levels/campaign.js` — `i`, `src/worlds/saffron-rift/rift.js` — `r` in `rawTerrain` | Iterate the sets directly in the same order. Remove only the unused distance calculation in `rawTerrain`. |
+| 2 | `src/worlds/solara-isles/isles.js` — `shore`, `falls` | Remove the assignments alone. Both `timed()` calls register routes and must run in their original order. Keep the consumed `ash` result. |
+| 1 | `src/worlds/shared/vegetation.js` — `tree` | Verify there are no callers or probe references before removing the helper. Check seeded vegetation against the fixed views. |
+
+- [ ] Preserve coverage for record keys, sprint inputs and dash previews. Run `node tests/gameplay/water-routes.mjs`, `node tests/gameplay/physics.mjs` and `node tests/gameplay/supers.mjs`. Compare movement replays, fixed views, traversal, collectible IDs and campaign progression with the frozen reference.
+- [ ] Resolve warnings without suppressions, weaker rules or narrower file coverage. Once `npm run lint -- --max-warnings 0` passes, add `--max-warnings 0` to the `lint` script in `package.json`, update the README and verify `npm run lint`. Keep the optional complexity measurements separate from this check.
+- [ ] Commit the verified cleanup separately before changing startup wiring. Record the before and after warning counts and test results.
+
 #### Proposed stages
 
 - [ ] **1. Simplify startup.** Move defaults and internal setup to the owning systems. Pass focused interfaces for rendering, player movement, world construction and HUD updates. Keep startup order, resize and frame scheduling visible in the entry. Preserve one authoritative player state, one input registration path and one game loop. Avoid global state bags, service locators and a replacement monolith.
@@ -154,6 +170,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 | 2026-12-17T22:48:29Z | Project owner | Keep all seven safeguards with targeted verification. | The current Phase 3B section replaces earlier test scope and frequency. |
 | 2026-12-18T00:54:18Z | Project owner | Approved the full local Phase 3B implementation. | Keep all safeguards, preserve unrelated edits, stop before Phase 4 and do not push. |
 | 2026-12-18T01:05:45Z | Project owner | Request a Phase 3C amendment using complexity targets. | Formatting changes physical size without changing control flow. Implementation remains pending. |
+| 2026-12-18T01:21:45Z | Project owner | Document lint cleanup before Phase 3C startup work. | Protect injected probes and route registration before enforcing zero warnings. |
 
 ## Reviews
 
@@ -163,7 +180,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 
 ## Progress and handoff
 
-[Turn 11](PROGRESS.md#turn-11--extract-the-game-systems) records the verified local build at `e966ea7`. Phase 3B is complete. [Turn 12](PROGRESS.md#turn-12--propose-phase-3c) adds the proposed Phase 3C review. Await approval before implementation.
+[Turn 11](PROGRESS.md#turn-11--extract-the-game-systems) records the verified local build at `e966ea7`. Phase 3B is complete. [Turn 12](PROGRESS.md#turn-12--propose-phase-3c) adds the proposed Phase 3C review. [Turn 13](PROGRESS.md#turn-13--document-lint-cleanup) adds the lint cleanup. Await approval before implementation.
 
 <details>
 <summary>Historical Review 1 — superseded in full. Retained for context only.</summary>

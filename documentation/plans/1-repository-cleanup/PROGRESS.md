@@ -356,3 +356,30 @@ Fetched origin and checked the branch. Measured entry call properties from the J
 ### Handover
 
 Await explicit Phase 3C approval. If approved, remeasure the current checkout and establish parity references before stage 1. Phase 4 remains separate. Preserve the unrelated .gitignore edit.
+
+---
+plan_id: 1
+turn: 13
+agent: "Codex"
+model: "GPT-6.3 Astra"
+effort: "High"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-18T01:21:45Z"
+revision: "d227728"
+phase: "3C planning"
+status: "in-review"
+---
+
+## Turn 13 — Document lint cleanup
+
+### Progress
+
+Added [Stage 0](PLAN.md#stage-0--clear-the-lint-warnings) to the Phase 3C proposal. Documented the 12 warnings, the three injected test consumers, route registration side effects and the proposed zero-warning check. No code or configuration changes.
+
+### Verification
+
+Fetched origin and confirmed the branch was current. Reproduced 0 errors and 12 warnings with `npm run lint`. The strict check rejected those warnings as expected. Checked probe usage, route registration, file paths and the staged diff. Gameplay tests were unnecessary for documentation only.
+
+### Handover
+
+Wait for explicit Phase 3C approval. Then capture a fresh baseline and start with Stage 0. Preserve the unrelated .gitignore edit.
