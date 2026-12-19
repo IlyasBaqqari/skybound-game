@@ -3,7 +3,7 @@ model: "GPT-6.3 Astra"
 effort: "High"
 metadata_source: "User-supplied model and effort labels"
 created_at: "2026-12-19T03:20:54Z"
-updated_at: "2026-12-19T03:20:54Z"
+updated_at: "2026-12-19T04:00:58Z"
 id: 4
 status: draft
 ---
@@ -14,6 +14,8 @@ status: draft
 
 A new player sees a mountain and wonders how to climb it. An experienced player on a fresh save can find a faster line with the same basic moves. A returning player might use that mountain as a takeoff point, climb a previously inaccessible face or skate down the road. The final world asks them to cross open sky with no safe ground below.
 
+Skybound is a parkour adventure. The player starts by running and jumping and ends by flying free. There is no combat, boss fight, hero, villain or dialogue. Let the places players reach and the things they learn to do there carry the experience. Leave the origins of the worlds and the Heavy Artefact unexplained.
+
 Build that progression through **player skill, permanent discoveries and limited resources**. Flow rewards good movement. Equipment changes how the player travels. Badges teach the player to control powers found in the world. The order in which players collect those powers matters. Keep failure quick and often funny so they try again.
 
 | Read about | Sections |
@@ -21,7 +23,7 @@ Build that progression through **player skill, permanent discoveries and limited
 | First play and everyday movement | [Controls and physics](#controls-and-physics) · [Flow](#flow) |
 | Power economy | [Pickups and storage](#pickups-and-storage) · [Badge proficiency](#badge-proficiency) |
 | Unlocks | [Gear and flight](#gear-and-flight) · [Future equipment](#future-equipment) · [Levels and rewards](#levels-and-rewards) |
-| Places | [Existing worlds](#existing-worlds) · [Future worlds](#future-worlds) |
+| Places | [Inhabitants](#inhabitants) · [Existing worlds](#existing-worlds) · [Future worlds](#future-worlds) · [Above the clouds](#above-the-clouds) |
 | Delivery | [Proposed work](#proposed-work) · [Risks and open questions](#risks-and-open-questions) · [Acceptance checks](#acceptance-checks) · [Decisions](#decisions) |
 
 ## Scope and constraints
@@ -191,6 +193,20 @@ Hide undiscovered world names and revealing imagery. Keep locked outfit silhouet
 
 Give major portal unlocks more screen time. Rename Playground's Restart Run action to **Return to Portal**. Reserve prominent cards and cinematics for meaningful discoveries.
 
+## Inhabitants
+
+Give settled places a quiet everyday life. Use small, simple figures with two eyes, minimal features and subtle variation in shape, colour or accessories between worlds. Keep movement casual and unhurried, without exaggerated bouncing or gestures.
+
+| Place | Examples of everyday activity |
+| --- | --- |
+| Highland Park | Walk around town, sit by the water, sail or swim in the lake. |
+| Saffron Rift | Cross a settlement or rest in the shade. |
+| Solara Isles | Fish from a pier, sail between islands or sit by the waterfront. |
+
+Their only response to a nearby player is a brief glance before resuming their activity. Even a spectacular jump earns no special reaction. No prompts, conversations, quests, cheers or rewards. Keep their paths clear of takeoffs, landing zones, swimming lines and other traversal routes. They never block the player or act as springboards.
+
+Leave the entire cave world, including the ginkgo grove, the abandoned mall and city, and the final sky world uninhabited. Let players notice the absence for themselves.
+
 ## Existing worlds
 
 Review where each route starts, what makes the destination worthwhile and how a fall leads back to play. Keep open areas and scenic pauses. Design intentional routes for the earliest equipment available and opportunities to revisit later with different gear.
@@ -218,11 +234,13 @@ Working concepts follow. The locations illustrate different progression objectiv
 
 ### 4. Vertical cave
 
-Start at the bottom of a vast shaft with daylight hundreds of metres above. A central pool leaves dry terrain and paths around it. Golden ginkgo leaves float on the water and drift down through the light. Let players discover their origin at the summit.
+Start at the bottom of a vast shaft with daylight hundreds of metres above. A central pool leaves dry terrain and paths around it. A handful of golden ginkgo leaves float only where the sunlight hits the water. Very occasionally a single leaf drifts down within the beam. Keep the rest of the cave free of leaves. Give the player a reason to look up without a marker, explanation or trail of collectibles.
+
+Every underground layer stays dark, even just below the surface. Distinguish layers through geology, scale, water, colour and local illumination. Let a route leave the central shaft and later reveal the familiar column of sunlight from a new height. Reserve broad daylight and the discovery of the trees for the surface.
 
 Build distinct chambers branching out from the shaft. Candidates include crystals, waterfalls, ruins, mining structures and natural rock faces. Reaching each successive layer activates a permanent shortcut from below using Highland-style stationary jump pads. Let players chain pads back up without repeating the climb. Keep the centre clear for the return dive.
 
-At the surface, give the player a small, quiet grove of golden ginkgos, a natural shrine, open views and optional ring challenges for cosmetics. Activating the shrine opens the portal at the bottom regardless of collectible totals. The ascent is the mandatory challenge. Consider signalling activation with golden light or leaves descending through the shaft. Let players follow it back to the water. Introduce Tier II mastery opportunities around this world.
+At the surface, give the player a small, quiet grove of golden ginkgos, a natural shrine, open views and optional ring challenges for cosmetics. Activating the shrine opens the portal at the bottom regardless of collectible totals. The ascent is the mandatory challenge. If activation needs a cue, consider light travelling down the shaft. Keep the falling leaves sparse throughout. Let players follow it back to the water. Introduce Tier II mastery opportunities around this world.
 
 ### 5. Abandoned mall and city
 
@@ -238,11 +256,35 @@ Maintain constant rain, grey skies, wet surfaces and atmospheric fog. Reduce par
 
 Treat this as the next major progression milestone. Build the world around skating skill, speed management, rails, half-pipes and magnetic transitions. Use readable starts and exits, curved surfaces, cylindrical rooms and the player-relative camera. Give players reasons to take the skates back to older roads, ravines and waterfronts. Theme, geography, acquisition and completion conditions remain open.
 
-### Finale. Above the clouds
+### Above the clouds
 
-Place the last world beyond visibility from earlier worlds. A serene, seemingly infinite cloud sea stretches to the horizon below sparse floating terrain, suspended structures and waterfalls. Entering the clouds is fatal. Super Run cannot cross them.
+Place the last world beyond visibility from earlier worlds. A serene, seemingly infinite cloud sea stretches to the horizon below sparse floating terrain, suspended structures and waterfalls. During ordinary traversal, falling into the cloud sea is fatal. Even Super Run cannot cross it. Give players time to explore the peaceful world before the storm.
 
-Alternate demanding combinations with stretches of aerial freedom. For example, build Flow, edge jump towards a pickup, launch above a structure, dash towards a ledge and deploy the selected gear where allowed. Check each sequence against FIFO, one-item selection and activation restrictions. Give frequent recovery points. The final objective and world number remain open.
+Alternate demanding combinations with stretches of aerial freedom. For example, build Flow, edge jump towards a pickup, launch above a structure, dash towards a ledge and deploy the selected gear where allowed. Check each sequence against FIFO, one-item selection and activation restrictions. Give frequent recovery points. The world number remains open.
+
+#### The Heavy Artefact and the storm
+
+1. **Discovery.** At the final checkpoint the player collects a stone orb. Crystal inlays, metallic elements or a faint aura could distinguish it before collection. Use only the name **Heavy Artefact** in the pickup notice. In a brief scene the blocky character lifts it, turns it in their hands and tilts their head. It sits completely inert. Give it no usable action, inventory bonus or explanation.
+2. **Storm.** Collection triggers the change. A distant flash beneath the cloud sea breaks the stillness. Wind, rain and lightning build as the sky darkens and suspended structures break apart. Return control for the final parkour gauntlet.
+3. **Gauntlet.** This is the peak of mandatory difficulty. Test timing, Flow, wall runs, advanced Jump and Dash chains, water running and prepared flight in a connected route. Allow retries from generous checkpoints up to the transformation. Keep one distant ray of sunlight visible through occasional gaps in the storm.
+4. **The last jump.** The player reaches a crumbling platform. The light is impossibly far above. Let them jump, slow at the apex and begin to fall. The artefact finally lights up, dissolves into energy and is absorbed into the character. Wings unfold, arrest the fall and propel them upwards.
+
+#### Playable ascent
+
+**From the moment the wings appear, there is no failure state.** The player has already cleared the hardest challenge. Hide the ordinary inventory and movement HUD. The game controls forward travel and camera framing while the player steers within the flight path.
+
+| Moment | Player control and response |
+| --- | --- |
+| First flight | WASD, arrows or the touch stick move vertically and horizontally. Introduce steering in open space between falling ruins. |
+| Dodging | Space plus a direction performs a quick barrel roll that moves the player aside. Provide the same directional dodge on touch. Telegraph lightning and leave lanes between tornadoes and debris. An impact may cause a brief tumble with automatic recovery. |
+| Apparent escape | The ray grows brighter and closer. A large tornado suddenly strikes from the side and knocks the character unconscious. Make this a clearly scripted interruption that happens even after perfect dodges. |
+| Falling | The wings fold, the character goes limp and the light recedes. Let the storm sound fade. A faint pulse in the chest and a familiar Space or touch prompt invite input. |
+| Recovery | Each press strengthens the pulse, spreading light from the chest into the wings. The character wakes, the fall slows and the wings open fully. Use pose, silhouette and light for the blocky figure. No countdown, lost progress or rapid-tapping requirement. |
+| Final ascent | The last pulse launches the character towards the light. Follow the accelerating wingbeats through the storm until the screen fills with daylight. |
+
+Above the storm, the blue deepens towards the edge of the atmosphere. Let the character slow down, take a breath and look back at the storm far below. Hold the quiet view. They turn towards the horizon and fly away until only a small silhouette remains. Show **SKYBOUND**, then the credits. No explanation, conversation or result screen interrupts that moment.
+
+The wings belong to this sequence and never become selectable Playground gear. Possible postgame additions include a dedicated flight course set, a commemorative cosmetic and a finale replay from a peaceful sky world. Keep these optional ideas separate from the ending itself.
 
 ## Proposed work
 
@@ -262,6 +304,7 @@ The sequence below separates near-term dependencies from later concepts. Verify 
 - [ ] 12. Develop the cave, shrine, return dive and Tier II progression.
 - [ ] 13. Explore new equipment and the mall-to-city reveal.
 - [ ] 14. Prototype skates, local camera orientation and World 6. Revisit later proficiency and the sky finale once these mechanics have been tested.
+- [ ] 15. Place ambient inhabitants in settled areas, preserving empty routes and uninhabited worlds. Prototype the transition from the storm gauntlet to guided flight, recovery and the final title.
 
 ## Risks and open questions
 
@@ -291,7 +334,8 @@ The [current course descriptions](../../../README.md) and [trial definitions](..
 | Progression | Which milestones award slots two and three? How many courses teach each advancement? When does Tier III open? Are minor movement badges worthwhile later? |
 | Gear and interface | How should Gear, Cosmetics, queue and touch controls fit together? Where are later items found? Which surfaces and anchors qualify? What are the adhesion and impact limits? |
 | Levels | Which courses need replacement, what cross-mode prerequisites preserve freedom, and how should times and grades be calibrated? |
-| Worlds | Which landmarks need new routes? What are the cave layers, mall objective, city landmarks and World 6 theme? What comes before the finale, and what completes it? |
+| Worlds | Which landmarks need new routes? What are the cave layers, mall objective, city landmarks and World 6 theme? Which worlds precede the finale? |
+| Finale | Where is the orb, how do retries resume during the storm and how long should each flight beat last? Tune dodge distance, camera comfort and pulse count. Test an accessible hold alternative. Decide how replay, peaceful exploration after credits and optional wing courses work. |
 | Returning players | How should existing flight access, solved puzzles, extra capacity and course progress map to the revised unlocks? Avoid automatic resets. |
 | Technical work | Which development tools and isolated profiles will cover each progression stage? What camera, weather and battery settings preserve comfort, performance and offline play? |
 
@@ -308,6 +352,9 @@ These are future implementation checks. For each stage, record measurements, aff
 - [ ] Play the first ascent without gear, the first glide, grounded wingsuit preparation, irreversible dome descent and water entry. Check touch layouts in both orientations and desktop HUD, map and discovery spoilers.
 - [ ] Replay affected routes and checkpoint restarts, including early and late chains. Complete each level at C and verify full rewards. Verify optional grades and personal bests independently.
 - [ ] For later worlds test every shortcut, the shrine with incomplete collections, the mall reveal and map changes, magnetic loss of grip and cloud contact. Inspect reduced weather effects and camera comfort.
+- [ ] Pass inhabitants on foot, in water and at speed. Verify only a glance, no collisions and no interruption to routes. Check the empty worlds, dark cave layers and sparse leaves confined to the beam and its reflection on the pool.
+- [ ] Play the gauntlet through a checkpoint retry. Confirm the inert pickup, storm trigger, unreachable light and transformation. Test both flawless dodging and repeated impacts on keyboard and touch. Both reach the scripted tornado without death or reset.
+- [ ] Pause between recovery presses. Verify increasingly strong pulses and no time pressure. Check the quiet atmospheric shot, flight into the distance, title and credits in order. Confirm wings never appear in the Playground equipment list.
 - [ ] Follow [repository verification guidance](../../../AGENTS.md) for game changes. Use `npm test` and the relevant suites from `npm run test:campaign`, `npm run test:chains`, `npm run test:isles`, `npm run test:refinements` and `npm run test:views`. Update player instructions when behaviours ship. Run `npm run build` and `npm run test:bundle` with Vite running.
 
 ## Decisions
@@ -323,6 +370,9 @@ Dates record when the design was entered into this plan. Append later changes he
 | 2026-12-19 | Project owner | Start without equipment. Select one item while stationary on stable ground. Commit to the wingsuit landing decision. | Preserve meaningful equipment choices and first discoveries. |
 | 2026-12-19 | Project owner | Shelve mini portals, extra mandatory puzzles, timed reward gates and forced summit training. | Keep exploration voluntary and completion sufficient for rewards. |
 | 2026-12-19 | Project owner | Use cave jump pads and shrine activation. Conceal the city until the exit and keep the finale invisible from earlier worlds. | Let each world reveal itself through travel. |
+| 2026-12-19 | Project owner | Keep the adventure free of combat, bosses and exposition. Inhabitants only glance at the player. | Everyday activity gives settlements life while leaving traversal uninterrupted. |
+| 2026-12-19 | Project owner | Keep the cave dark and the ginkgo leaves sparse, only in the sunbeam and the lit patch of water. | Preserve the question of what lies above until the grove reveals it. |
+| 2026-12-19 | Project owner | Resolve the previously open ending with the Heavy Artefact, storm, wings and playable ascent. End failure at the transformation. | The gauntlet tests mastery. The flight lets the player experience the freedom they earned. |
 
 ## Reviews
 
@@ -331,4 +381,4 @@ Dates record when the design was entered into this plan. Append later changes he
 
 ## Progress and handoff
 
-Design captured for review. No gameplay phase has started. Resolve legacy equipment and capacity migration before changing saved progression. Start with the single-equipment rules when implementation is requested. Keep the current build and future design clearly separated in player-facing documentation. See [PROGRESS.md](PROGRESS.md) for verification and handover.
+Design captured for review, including the inhabitants and finale. No gameplay phase has started. Resolve legacy equipment and capacity migration before changing saved progression. Start with the single-equipment rules when implementation is requested. Keep the current build and future design clearly separated in player-facing documentation. See [PROGRESS.md](PROGRESS.md) for verification and handover.
