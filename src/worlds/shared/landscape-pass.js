@@ -1,15 +1,25 @@
-import {discoveries} from '../../progression/discoveries.js'
+import { discoveries } from '../../progression/discoveries.js'
 
-export function createLandscapePass({field,roads,vegetation,collision,terrain,platforms,lightning,tide}){
- const {park,region,surface}=terrain
- const {height}=surface
- const {indexIsles}=collision
+export function createLandscapePass({
+  field,
+  roads,
+  vegetation,
+  collision,
+  terrain,
+  platforms,
+  lightning,
+  tide,
+}) {
+  const { park, region, surface } = terrain
+  const { height } = surface
+  const { indexIsles } = collision
 
- function populate(level){
-  roads();vegetation()
-  indexIsles()
-  const pieces=level?[]:discoveries(region.worldIndex,platforms,height,lightning)
-  tide.load(level?-1:region.worldIndex,platforms,pieces,park.buoys)
- }
- return {field,populate}
+  function populate(level) {
+    roads()
+    vegetation()
+    indexIsles()
+    const pieces = level ? [] : discoveries(region.worldIndex, platforms, height, lightning)
+    tide.load(level ? -1 : region.worldIndex, platforms, pieces, park.buoys)
+  }
+  return { field, populate }
 }

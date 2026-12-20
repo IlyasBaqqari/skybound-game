@@ -1,38 +1,57 @@
-import {waterline} from '../worlds/highland-park/valley.js'
+import { waterline } from '../worlds/highland-park/valley.js'
 
 // These modes can consume a whole simulation tick before ground movement.
 export function createSpecialMoves({
- actor,progress,recovery,charging,dashStep,flightGearControls,swim,collectRings,surf
-}){
- const {player,powerState,abilities}=actor
- const {session,race}=progress
- const {requestRespawn}=recovery
- const {hoverStep,releasePower}=charging
- const {openQuickChute,fly}=flightGearControls
- const {rideRamp}=surf
+  actor,
+  progress,
+  recovery,
+  charging,
+  dashStep,
+  flightGearControls,
+  swim,
+  collectRings,
+  surf,
+}) {
+  const { player, powerState, abilities } = actor
+  const { session, race } = progress
+  const { requestRespawn } = recovery
+  const { hoverStep, releasePower } = charging
+  const { openQuickChute, fly } = flightGearControls
+  const { rideRamp } = surf
 
- function stepPower(dt){
-  if(powerState.hover){
-   if(abilities.auto)player.yaw=abilities.auto.angle
-   hoverStep(dt)
-   if(abilities.auto&&abilities.charge>=abilities.duration-1e-8)releasePower('auto')
-   return true
+  function stepPower(dt) {
+    if (powerState.hover) {
+      if (abilities.auto) player.yaw = abilities.auto.angle
+      hoverStep(dt)
+      if (abilities.auto && abilities.charge >= abilities.duration - 1e-8) releasePower('auto')
+      return true
+    }
+    if (powerState.dash) {
+      dashStep()
+      return true
+    }
+    return false
   }
-  if(powerState.dash){dashStep();return true}
-  return false
- }
 
- function stepSpecial(dt,x,z,dx,dz){
-  if(stepPower(dt))return true
-  if(powerState.autoChute&&player.vy<=0)openQuickChute()
-  if(player.swimming){
-   if(session.mode&&!race.won){requestRespawn();return true}
-   swim(dt,dx,dz)
-   if(race.won)player.camY=Math.max(player.camY,waterline)
-   collectRings();return true
+  function stepSpecial(dt, x, z, dx, dz) {
+    if (stepPower(dt)) return true
+    if (powerState.autoChute && player.vy <= 0) openQuickChute()
+    if (player.swimming) {
+      if (session.mode && !race.won) {
+        requestRespawn()
+        return true
+      }
+      swim(dt, dx, dz)
+      if (race.won) player.camY = Math.max(player.camY, waterline)
+      collectRings()
+      return true
+    }
+    if (player.flight) {
+      fly(dt, x, z)
+      if (!player.crash) collectRings()
+      return true
+    }
+    return rideRamp(dt, dx, dz)
   }
-  if(player.flight){fly(dt,x,z);if(!player.crash)collectRings();return true}
-  return rideRamp(dt,dx,dz)
- }
- return {stepSpecial}
+  return { stepSpecial }
 }
