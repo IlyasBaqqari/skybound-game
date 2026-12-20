@@ -69,25 +69,32 @@ export function waterPark(){
  const {blocks,group,box,mesh,platforms,route,platform,collectible,practice,gate,token,runPickup}=kit
  function ramp(x,z,dx,dz,degrees,w=15,y=5){
  const max=degrees*PI/180,r=16
- ramps.push({x,z,dx,dz,r,max,w,y,open:isles,bank:y===lake||level===26&&degrees===90})
+ const bank=y===lake||level===26&&degrees===90
+ ramps.push({x,z,dx,dz,r,max,w,y,open:isles,bank})
  const g=group(blocks,x,y,z);g.rotation.y=Math.atan2(-dz,dx)
  const n=Math.ceil(degrees/3)
  for(let j=0;j<n;j++){
  const a=max*j/n,b=max*(j+1)/n
  const u=r*(sin(a)+sin(b))/2,v=r*(1-(cos(a)+cos(b))/2),len=2*r*sin((b-a)/2)
  const panel=group(g,u,v,0);panel.rotation.z=(a+b)/2
- const kickZone=(y===lake||level===26&&degrees===90)&&a>=PI*.3
+ paintPanel(panel,bank&&a>=PI*.3,j,len,w)
+ const width=r*(sin(b)-sin(a))
+ platforms.push({x:x+dx*u,z:z+dz*u,y:y+r*(1-cos(b)),w:dx?width:w,d:dz?width:w,kind:'ramp'})
+ }
+  rampPosts(g,max,r,w)
+ }
+ function rampPosts(g,max,r,w){
+ for(const side of [-1,1])for(let j=1;j<=5;j++){
+ const a=max*j/5,h=r*(1-cos(a))+.98
+ box(g,ink,r*sin(a),h/2-1,side*(w/2-.65),.58,h,.58)
+ }
+ }
+
+ function paintPanel(panel,kickZone,j,len,w){
  box(panel,kickZone?yellow:j%6<3?0x167e92:0x147088,0,-.18,0,len+.009,.36,w)
  for(const side of [-1,1]){
  box(panel,j%4>1?ink:yellow,0,.045,side*(w/2-.26),len,.11,.55)
  if(j%6===2)box(panel,cream,0,.02,side*.76,.26,.045,1.8).rotation.y=side*.55
- }
- const width=r*(sin(b)-sin(a))
- platforms.push({x:x+dx*u,z:z+dz*u,y:y+r*(1-cos(b)),w:dx?width:w,d:dz?width:w,kind:'ramp'})
- }
- for(const side of [-1,1])for(let j=1;j<=5;j++){
- const a=max*j/5,h=r*(1-cos(a))+.98
- box(g,ink,r*sin(a),h/2-1,side*(w/2-.65),.58,h,.58)
  }
  }
  function buoyGate(p,across,main){
@@ -103,7 +110,7 @@ export function waterPark(){
  }
  if(main)mesh(g,new T.TorusGeometry(5.41,.178,6,34,PI),yellow,0,1,0)
  }
- if(isles){
+ function seaSlaloms(){
  // Two long slaloms through open sea. Keep the chargers on the racing
  // line, with less than eight seconds of running between successive ones.
  const strings=[
@@ -131,53 +138,8 @@ export function waterPark(){
  ramp(341,454,1,0,68)
  ramp(-453,-150,0,-1,90)
  ramp(-463,198,0,1,74)
- return
  }
- // Split Spire and the final trials alternate water legs and ridge routes.
- const mixed=[8,13,26].includes(level)
- const climb=mixed?route.splice(0):null
- const bay=[[-142,136,0,-1,57,17],[-142,-7,1,0,63,20],[1,-7,0,-1,68,22]]
- const legs=mixed?(level===26?[[-112,143,0,-1,57,17],[-112,0,1,0,90,22]]:[[0,143,0,-1,68,22]]):
- level===20?bay.slice(0,2):bay
- if(mixed)for(const p of climb)p.order+=8*legs.length
- const start=platform(legs[0][0],5.72,legs[0][1],15,15,'bridge',false)
- let last=start
- const closing=level===13?climb.at(-1):null
- if(closing)legs.push([closing.x,closing.z,-1,0,68,22])
- for(const [i,[x,z,dx,dz,angle,top]] of legs.entries()){
- const relay=level===13&&i===1
- if(relay){
- route.push(...climb)
- last=closing
- last.relayLaunch=true
- }
- const first=route.length
- const heading=Math.atan2(-dx,-dz),len=143
- const aim=(s,t=0)=>[x+dx*s-dz*t,z+dz*s+dx*t]
- last.heading=heading;last.waterStart=true
- if(relay){
- // Collect violet first. The gold token sits beyond it on the same line.
- kit.dashPickup(x+dx*.7,last.y,z+dz*.7,last)
- runPickup(x+dx*4.9,last.y,z+dz*4.9)
- }else runPickup(x+dx*3.6,last.y,z+dz*3.6)
- const reverse=level===26&&i===1
- const [rx,rz]=aim(reverse?132:relay?95:len-28)
- ramp(rx,rz,dx,dz,angle,i===2?12:17)
- if(relay){
- mesh(blocks,new T.TorusGeometry(6,.24,6,36),0xc270ff,x-124,26,z).rotation.y=heading
- for(const u of [116,123,130])collectible(x-u,26,z)
- }
- for(const k of [-1,1]){
- const [u,v]=aim(4,k*2)
- box(blocks,yellow,u,last.y+.051,v,dx?3:.4,.095,dz?3:.4)
- }
- for(let j=1;j<8;j++){
- const bend=level===21?Math.sin((j-1)*PI/3)*[6,-8,10][i]:Math.sin((j-1)*PI/6)*(level===20?0:[0,9,-11][i])
- const [a,b]=aim(reverse&&j===7?127:relay&&j>4?68+(j-4)*8:16+j*13,bend)
- const p={x:a,z:b,y:5,w:10,d:10,kind:'waterGate',wave:true,order:first+j,heading}
- route.push(p)
- buoyGate(p,!!dx,j===4)
- if((level===21||level===13||level===26)&&j===4){
+ function hurdle(p,aim,bend,dx,dz){
  const [u,v]=aim(68,bend)
  const boom={x:u,z:v,y:6.05,w:dx?.72:16,d:dx?16:.72,kind:'hurdle'}
  platforms.push(boom);p.boom=boom
@@ -186,17 +148,7 @@ export function waterPark(){
  box(blocks,n%2?cream:0xff670e,a,5.76,b,dx?.67:1.76,.58,dz?.67:1.76)
  }
  }
- if(j!==1)collectible(a,5,b)
- }
- const [a,b]=aim(len)
- const final=relay||i===legs.length-1&&[20,21].includes(level)
- const p=mixed&&!relay&&(closing||i===legs.length-1)?platforms.find(o=>o!==start&&o.x===0&&o.z===0&&o.y===22):platform(a,top,b,17,17,'alpine',false)
- Object.assign(p,{order:first+8,kind:final?'finish':'check',waveLanding:true,heading:mixed&&!relay?0:heading})
- gate(p,final?yellow:aqua,!!dx);route.push(p)
- last=p
- }
- if(climb&&!closing)route.push(...climb)
- else if(level===16){
+ function tidalAscent(last){
  // A full charge falls short of the summit. Thread the fuel gates for
  // seven extra seconds apiece, then bank east across the lake.
  last.waterStart=true
@@ -209,6 +161,8 @@ export function waterPark(){
  else collectible(x,y,z)
  gate(p,j===4?yellow:aqua)
  }
+ }
+ function lakeCrossing(){
  const dock=platform(1,2.72,shore,16,17,'bridge',false,lake-2)
  Object.assign(dock,{order:32,kind:'check',heading:-PI/2,waterStart:true,waveLanding:true})
  route.push(dock);gate(dock,aqua,true)
@@ -221,6 +175,8 @@ export function waterPark(){
  collectible(p.x,p.y,p.z)
  }
  ramp(147,shore,1,0,90,22,lake)
+ }
+ function kickFinish(){
  // Pass beneath the finish, then kick back onto the suspended span.
  const finish={x:128,y:lake+16,z:shore,w:22,d:24,kind:'finish',bottom:lake+14,order:40}
  route.push(finish);platforms.push(finish)
@@ -241,6 +197,89 @@ export function waterPark(){
  box(span,(i+j)%2?cream:ink,5.8+j*.94,.029,i*1.125-8.4375,.94,.045,1.125)
  // Ring line follows a kick from two-thirds of the way up the gold band.
  for(const [x,h] of [[153,21.5],[145,25.5],[137,24.5]])collectible(x,lake+h,shore)
+ }
+ function waterLegs(mixed){
+ const bay=[[-142,136,0,-1,57,17],[-142,-7,1,0,63,20],[1,-7,0,-1,68,22]]
+ const legs=mixed?(level===26?[[-112,143,0,-1,57,17],[-112,0,1,0,90,22]]:[[0,143,0,-1,68,22]]):
+ level===20?bay.slice(0,2):bay
+ return legs
+ }
+ function landingDeck(a,b,top,joinClimb,start){
+ return joinClimb?platforms.find(o=>o!==start&&o.x===0&&o.z===0&&o.y===22):platform(a,top,b,17,17,'alpine',false)
+ }
+ if(isles)return seaSlaloms()
+ // Split Spire and the final trials alternate water legs and ridge routes.
+ const mixed=[8,13,26].includes(level)
+ const climb=mixed?route.splice(0):null
+ const legs=waterLegs(mixed)
+ if(mixed)for(const p of climb)p.order+=8*legs.length
+ const start=platform(legs[0][0],5.72,legs[0][1],15,15,'bridge',false)
+ let last=start
+ const closing=level===13?climb.at(-1):null
+ if(closing)legs.push([closing.x,closing.z,-1,0,68,22])
+ function buildLeg(i,[x,z,dx,dz,angle,top]){
+ const relay=level===13&&i===1
+ if(relay){
+ route.push(...climb)
+ last=closing
+ last.relayLaunch=true
+ }
+ const first=route.length
+ const heading=Math.atan2(-dx,-dz),len=143
+ const aim=(s,t=0)=>[x+dx*s-dz*t,z+dz*s+dx*t]
+ last.heading=heading;last.waterStart=true
+ const reverse=level===26&&i===1
+ function launch(){
+ if(relay){
+ // Collect violet first. The gold token sits beyond it on the same line.
+ kit.dashPickup(x+dx*.7,last.y,z+dz*.7,last)
+ runPickup(x+dx*4.9,last.y,z+dz*4.9)
+ }else runPickup(x+dx*3.6,last.y,z+dz*3.6)
+ const [rx,rz]=aim(reverse?132:relay?95:len-28)
+ ramp(rx,rz,dx,dz,angle,i===2?12:17)
+ if(relay){
+ mesh(blocks,new T.TorusGeometry(6,.24,6,36),0xc270ff,x-124,26,z).rotation.y=heading
+ for(const u of [116,123,130])collectible(x-u,26,z)
+ }
+ for(const k of [-1,1]){
+ const [u,v]=aim(4,k*2)
+ box(blocks,yellow,u,last.y+.051,v,dx?3:.4,.095,dz?3:.4)
+ }
+ }
+ function gateDistance(j){
+ if(reverse&&j===7)return 127
+ if(relay&&j>4)return 68+(j-4)*8
+ return 16+j*13
+ }
+ function slalom(){
+ for(let j=1;j<8;j++){
+ const bend=level===21?Math.sin((j-1)*PI/3)*[6,-8,10][i]:Math.sin((j-1)*PI/6)*(level===20?0:[0,9,-11][i])
+ const [a,b]=aim(gateDistance(j),bend)
+ const p={x:a,z:b,y:5,w:10,d:10,kind:'waterGate',wave:true,order:first+j,heading}
+ route.push(p)
+ buoyGate(p,!!dx,j===4)
+ if((level===21||level===13||level===26)&&j===4)hurdle(p,aim,bend,dx,dz)
+ if(j!==1)collectible(a,5,b)
+ }
+ }
+ function finishLeg(){
+ const [a,b]=aim(len)
+ const final=relay||i===legs.length-1&&[20,21].includes(level)
+ const p=landingDeck(a,b,top,mixed&&!relay&&(closing||i===legs.length-1),start)
+ Object.assign(p,{order:first+8,kind:final?'finish':'check',waveLanding:true,heading:mixed&&!relay?0:heading})
+ gate(p,final?yellow:aqua,!!dx);route.push(p)
+ last=p
+ }
+ launch()
+ slalom()
+ finishLeg()
+ }
+ for(const [i,leg] of legs.entries())buildLeg(i,leg)
+ if(climb&&!closing)route.push(...climb)
+ else if(level===16){
+ tidalAscent(last)
+ lakeCrossing()
+ kickFinish()
  }
  return start
  }
