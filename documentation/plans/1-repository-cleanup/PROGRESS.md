@@ -563,3 +563,30 @@ Full run `1797739700752-9bf617a5` was inconclusive. Brasa p95 did not repeat and
 ### Handover
 
 No push. Phase 4 awaits only hosted confirmation. After separately authorised publication, check the Ubuntu job for clean installation, build, WebGL version, renderer and first-run success. Record the result before expanding browser coverage. Preserve the unrelated `.gitignore` edit.
+
+---
+plan_id: 1
+turn: 19
+agent: "Codex"
+model: "GPT-6.3 Astra"
+effort: "High"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-20T04:25:40Z"
+revision: "e8f72cb"
+phase: "4B planning"
+status: "draft"
+---
+
+## Turn 19 — Draft risk-based verification
+
+### Progress
+
+Added the owner's [Phase 4B proposal](PLAN.md#phase-4b--risk-based-verification-and-agent-efficiency) to Plan 1. Prioritised tier selection and baseline costs, followed by safe resumption, performance isolation and a measured comparison. No implementation or changes to current verification rules.
+
+### Verification
+
+Fetched origin, with no incoming commits. Checked documentation links, command references and staged whitespace. No runtime tests for a planning-only change.
+
+### Handover
+
+Phase 4 still awaits hosted WebGL confirmation as recorded in [Turn 18](#turn-18--document-development-and-add-first-run-ci). Wait for that check or an explicit owner decision to defer it, and obtain separate approval for 4B. Then start batch 1 with the existing runner and the Phase 4 comparison case. Keep the unrelated `.gitignore` edit intact. No push.
