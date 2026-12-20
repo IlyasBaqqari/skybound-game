@@ -3,16 +3,16 @@ model: "GPT-6.3 Astra"
 effort: "Light"
 metadata_source: "User-supplied model and effort labels"
 created_at: "2026-12-16T23:24:54Z"
-updated_at: "2026-12-20T12:48:47Z"
+updated_at: "2026-12-20T14:15:19Z"
 id: 1
-status: paused
+status: completed
 ---
 
 # Organise Skybound for the next world
 
 ## Summary
 
-Phases 1 through 3D are complete locally. [Phase 4](#phase-4--stabilisation) added the [developer guide](../../DEVELOPMENT.md) and [first-run workflow](../../../.github/workflows/standalone.yml). All 45 local checks passed. Phase 4 is complete. [Phase 4B](#phase-4b--risk-based-verification-and-agent-efficiency) proposes cheaper routine verification and awaits separate approval.
+Phases 1 through 3D are complete locally. [Phase 4](#phase-4--stabilisation) added the [developer guide](../../DEVELOPMENT.md) and [first-run workflow](../../../.github/workflows/standalone.yml). All 45 local checks passed. Phase 4 is complete. [Phase 4B](#phase-4b--risk-based-verification-and-agent-efficiency) is complete locally. All 45 release checks and three additional checks passed.
 
 ## Mandatory execution rule
 
@@ -264,7 +264,7 @@ The main risk is a false pass from incomplete selection or stale evidence. Keep 
 
 ### Phase 4B — Risk-based verification and agent efficiency
 
-**Draft only.** Wait for separate Phase 4B approval. Until adoption, follow the existing [verification instructions](../../../AGENTS.md#build-and-verify).
+**Completed locally.** See the [verification instructions](../../../AGENTS.md#build-and-verify) and [matched comparisons](VERIFICATION.md#phase-4b-matched-comparisons). The four isolated scenarios met their time targets. Shared physics retained the complete release inventory.
 
 #### Goal and starting evidence
 
@@ -274,9 +274,9 @@ Keep gameplay, visuals, saves, dependencies and shipped HTML unchanged. Work in 
 
 #### 1. Establish the comparison and select checks
 
-- [ ] Before editing, record the starting revision, standalone hash, environment and comparison method. Capture one full reference with `npm run baseline -- --phase plan1-phase4b` using an unused name. Keep the same browser settings throughout. Preserve the original runner in a disposable checkout.
-- [ ] Read [run.mjs](../../../tests/verify/run.mjs), [inventory.mjs](../../../tests/verify/inventory.mjs) and [state.mjs](../../../tests/verify/state.mjs). Start with selection tests in [verify.test.mjs](../../../tests/verify/verify.test.mjs). Reproduce Phase 4 using the diff from `7593ac2` to `ffc558d`. Require both documentation and infrastructure checks.
-- [ ] Define the comparison base before work starts, independently of browser capture. Include committed changes since that base, the index, working tree, untracked inputs, deletions and both sides of renames. Never infer an empty change from a clean working tree alone. Report the base. If scope cannot be established, escalate or block with recovery instructions.
+- [x] Before editing, record the starting revision, standalone hash, environment and comparison method. Capture one full reference with `npm run baseline -- --phase plan1-phase4b` using an unused name. Keep the same browser settings throughout. Preserve the original runner in a disposable checkout.
+- [x] Read [run.mjs](../../../tests/verify/run.mjs), [inventory.mjs](../../../tests/verify/inventory.mjs) and [state.mjs](../../../tests/verify/state.mjs). Start with selection tests in [verify.test.mjs](../../../tests/verify/verify.test.mjs). Reproduce Phase 4 using the diff from `7593ac2` to `ffc558d`. Require both documentation and infrastructure checks.
+- [x] Define the comparison base before work starts, independently of browser capture. Include committed changes since that base, the index, working tree, untracked inputs, deletions and both sides of renames. Never infer an empty change from a clean working tree alone. Report the base. If scope cannot be established, escalate or block with recovery instructions.
 
 | Tier | Change | Minimum development checks |
 | --- | --- | --- |
@@ -286,25 +286,25 @@ Keep gameplay, visuals, saves, dependencies and shipped HTML unchanged. Work in 
 | 3 | Isolated courses, landmarks or world mechanics | Relevant gameplay and progression checks, deterministic parity, affected traversal, checkpoints and recovery. Check ordered IDs and maps for world changes. |
 | 4 | Physics, simulation, collision, shared rendering, dependencies, substantial refactors or unknown scope | Fresh full verification including performance, offline delivery and all release assertions. |
 
-- [ ] Select by affected consumers. Combine all applicable requirements and deduplicate invocations. Escalate ambiguous inputs to Tier 4. Include build and standalone checks for shipped changes. Require performance comparisons wherever rendering cost, frame scheduling, memory or simulation work can change, even in lower tiers.
-- [ ] Treat changes to selection, coverage extraction, shared probes, fixtures and assertions as risks to verification itself. Prove expected checks still execute with independent controls from the trusted revision. A removed assertion or suite must fail validation even if the modified runner reports green. Escalate when coverage cannot be independently established.
+- [x] Select by affected consumers. Combine all applicable requirements and deduplicate invocations. Escalate ambiguous inputs to Tier 4. Include build and standalone checks for shipped changes. Require performance comparisons wherever rendering cost, frame scheduling, memory or simulation work can change, even in lower tiers.
+- [x] Treat changes to selection, coverage extraction, shared probes, fixtures and assertions as risks to verification itself. Prove expected checks still execute with independent controls from the trusted revision. A removed assertion or suite must fail validation even if the modified runner reports green. Escalate when coverage cannot be independently established.
 
 #### 2. Capture only the references needed
 
-- [ ] Separate change detection from browser and dependency fingerprinting. Tier 0 must work without Chromium or installed game dependencies. Skip gameplay references for infrastructure only after confirming runtime inputs are unchanged. Retain the relevant smoke checks.
-- [ ] Capture only affected deterministic references for isolated work. Keep full references for shared systems and substantial refactors. If scope grows, capture missing evidence from the frozen starting source in the matching environment or block. Never use the edited candidate as its own reference. Keep existing references immutable.
-- [ ] Prove the Phase 4 case now runs Tier 0 and 1 checks without gameplay or timing runs. Compare the selected checks with direct execution before adding reuse.
+- [x] Separate change detection from browser and dependency fingerprinting. Tier 0 must work without Chromium or installed game dependencies. Skip gameplay references for infrastructure only after confirming runtime inputs are unchanged. Retain the relevant smoke checks.
+- [x] Capture only affected deterministic references for isolated work. Keep full references for shared systems and substantial refactors. If scope grows, capture missing evidence from the frozen starting source in the matching environment or block. Never use the edited candidate as its own reference. Keep existing references immutable.
+- [x] Prove the Phase 4 case now runs Tier 0 and 1 checks without gameplay or timing runs. Compare the selected checks with direct execution before adding reuse.
 
 #### 3. Resume safely and isolate noisy measurements
 
-- [ ] Extend [execution](../../../tests/verify/execute.mjs) and [evidence validation](../../../tests/verify/evidence.mjs) with per-check fingerprints. Cover transitive inputs, test code and helpers, command arguments, relevant environment, dependencies, browser, reference and evidence hashes. Record completed checks atomically with provenance.
-- [ ] Resume only complete, matching passes. Rerun affected, missing, corrupt, interrupted or uncertain checks. Preserve first failures. Test interruptions, unrelated edits, changed fixtures and damaged evidence. Compare resumed coverage and results with fresh runs.
-- [ ] Retry inconclusive measurements independently. Keep [paired comparisons](../../../tests/verify/scenes.mjs) against frozen source and run rendered samples alone. Investigate frame quantisation and short samples. Validate any tolerance change with unchanged controls and injected slowdowns. Persistent regressions fail. Unresolved noise blocks required coverage.
-- [ ] Keep `npm run verify:full -- --fresh` independent of reuse. Require fresh timing-sensitive release evidence. Never certify partial, stale, diagnostic or inconclusive results.
+- [x] Extend [execution](../../../tests/verify/execute.mjs) and [evidence validation](../../../tests/verify/evidence.mjs) with per-check fingerprints. Cover transitive inputs, test code and helpers, command arguments, relevant environment, dependencies, browser, reference and evidence hashes. Record completed checks atomically with provenance.
+- [x] Resume only complete, matching passes. Rerun affected, missing, corrupt, interrupted or uncertain checks. Preserve first failures. Test interruptions, unrelated edits, changed fixtures and damaged evidence. Compare resumed coverage and results with fresh runs.
+- [x] Retry inconclusive measurements independently. Keep [paired comparisons](../../../tests/verify/scenes.mjs) against frozen source and run rendered samples alone. Investigate frame quantisation and short samples. Validate any tolerance change with unchanged controls and injected slowdowns. Persistent regressions fail. Unresolved noise blocks required coverage.
+- [x] Keep `npm run verify:full -- --fresh` independent of reuse. Require fresh timing-sensitive release evidence. Never certify partial, stale, diagnostic or inconclusive results.
 
 #### 4. Prove savings and regression detection
 
-- [ ] Repeat the [matched method](VERIFICATION.md#matched-replay-method) on identical inputs and environments. Compare the current required workflow against the proposed default from baseline through completion. Include failures and retries. Separate common setup, browser time, wall time, tool calls and model-visible bytes. Record actual token or context usage when available. Label proxies and missing data explicitly.
+- [x] Repeat the [matched method](VERIFICATION.md#matched-replay-method) on identical inputs and environments. Compare the current required workflow against the proposed default from baseline through completion. Include failures and retries. Separate common setup, browser time, wall time, tool calls and model-visible bytes. Record actual token or context usage when available. Label proxies and missing data explicitly.
 
 | Matched scenario | Proposed reduction in verification time |
 | --- | --- |
@@ -314,21 +314,21 @@ Keep gameplay, visuals, saves, dependencies and shipped HTML unchanged. Work in 
 | Individual course change | At least 40% |
 | Shared physics change | Preserve full coverage |
 
-- [ ] Treat these as measurement targets. Publish before and after counts, selected and omitted checks, variance and missed targets. Never drop assertions to meet a target.
-- [ ] Run `node --test tests/verify/verify.test.mjs` and extend [controls.mjs](../../../tests/verify/controls.mjs) to exercise automatic selection. Detect the delayed jump, changed image, lost saved reward, retained listener and sustained slowdown. Test mixed changes, misleading filenames, unknown paths, weakened assertions and stale evidence. Demonstrate detection without forcing the expected tier.
+- [x] Treat these as measurement targets. Publish before and after counts, selected and omitted checks, variance and missed targets. Never drop assertions to meet a target.
+- [x] Run `node --test tests/verify/verify.test.mjs` and extend [controls.mjs](../../../tests/verify/controls.mjs) to exercise automatic selection. Detect the delayed jump, changed image, lost saved reward, retained listener and sustained slowdown. Test mixed changes, misleading filenames, unknown paths, weakened assertions and stale evidence. Demonstrate detection without forcing the expected tier.
 
 #### 5. Adopt the workflow only after validation
 
-- [ ] Keep `npm run baseline` for planned references, `npm run verify:quick` between batches, `npm run verify:report` for diagnosis and `npm run verify:full -- --fresh` for release certification. Add `npm run verify` as the default development completion check if it needs distinct semantics. Share selection logic and document the difference from quick verification.
-- [ ] Print a concise summary with scope, tier, selection reasons, omitted checks, reused evidence, remaining coverage and first diagnostic. Distinguish development success from release certification in terminal and JSON output. Keep verbose logs local. Avoid repeated polling and redundant inspections.
-- [ ] After proving parity, update [AGENTS.md](../../../AGENTS.md), [README](../../../README.md#local-verification), the [developer guide](../../DEVELOPMENT.md) and [inventory](VERIFICATION.md). Reserve mandatory fresh full verification for shared systems, substantial refactors, uncertain scope and releases.
+- [x] Keep `npm run baseline` for planned references, `npm run verify:quick` between batches, `npm run verify:report` for diagnosis and `npm run verify:full -- --fresh` for release certification. Add `npm run verify` as the default development completion check if it needs distinct semantics. Share selection logic and document the difference from quick verification.
+- [x] Print a concise summary with scope, tier, selection reasons, omitted checks, reused evidence, remaining coverage and first diagnostic. Distinguish development success from release certification in terminal and JSON output. Keep verbose logs local. Avoid repeated polling and redundant inspections.
+- [x] After proving parity, update [AGENTS.md](../../../AGENTS.md), [README](../../../README.md#local-verification), the [developer guide](../../DEVELOPMENT.md) and [inventory](VERIFICATION.md). Reserve mandatory fresh full verification for shared systems, substantial refactors, uncertain scope and releases.
 
 #### Acceptance checks
 
-- [ ] Documentation needs no browser. The Phase 4 fixture checks the workflow schema and first launch locally without gameplay baselines, traversal or performance runs.
-- [ ] Automatic selection detects every controlled regression. Resumed verification matches fresh execution and rejects stale evidence.
-- [ ] Report measured savings in time, calls and visible output separately. Record remaining gaps and rollback commits.
-- [ ] Run fresh full verification on the integrated runner. Match the original release inventory and coverage totals, including 28 finish IDs. Confirm identical standalone bytes and no gameplay, visual or save changes.
+- [x] Documentation needs no browser. The Phase 4 fixture checks the workflow schema and first launch locally without gameplay baselines, traversal or performance runs.
+- [x] Automatic selection detects every controlled regression. Resumed verification matches fresh execution and rejects stale evidence.
+- [x] Report measured savings in time, calls and visible output separately. Record remaining gaps and rollback commits.
+- [x] Run fresh full verification on the integrated runner. Match the original release inventory and coverage totals, including 28 finish IDs. Confirm identical standalone bytes and no gameplay, visual or save changes.
 
 **Stop after Phase 4B.** Append results and handover, report limitations and await further approval.
 
@@ -362,6 +362,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 | 2026-12-20T04:02:55Z | Project owner | Execute Phase 4 locally without pushing. | Verify the workflow locally and defer hosted confirmation. |
 | 2026-12-20T04:25:40Z | Project owner | Draft Phase 4B within Plan 1. | Keep implementation pending and record a reproducible handover. |
 | 2026-12-20T12:48:47Z | Project owner | Remove hosted WebGL confirmation from Plan 1. | Local verification completes Phase 4. This replaces the earlier deferral. |
+| 2026-12-20T14:15:19Z | Project owner | Execute Phase 4B. | Adopt the measured local workflow and stop after Phase 4B. |
 
 ## Reviews
 
@@ -372,7 +373,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 
 ## Progress and handoff
 
-[Turn 20](PROGRESS.md#turn-20--complete-phase-4) closes Phase 4 using the local results from [Turn 18](PROGRESS.md#turn-18--document-development-and-add-first-run-ci). Wait for separate approval before starting Phase 4B.
+[Turn 20](PROGRESS.md#turn-20--complete-phase-4) closes Phase 4 using the local results from [Turn 18](PROGRESS.md#turn-18--document-development-and-add-first-run-ci). [Turn 21](PROGRESS.md#turn-21--complete-phase-4b) records Phase 4B, rollback points and verification limits.
 
 [Turn 11](PROGRESS.md#turn-11--extract-the-game-systems) records the verified local build at `e966ea7`. Phase 3B is complete. [Turn 12](PROGRESS.md#turn-12--propose-phase-3c) adds the proposed Phase 3C review. [Turn 13](PROGRESS.md#turn-13--document-lint-cleanup) adds the lint cleanup. [Turn 14](PROGRESS.md#turn-14--simplify-wiring-and-construction) records Phase 3C. [Turn 15](PROGRESS.md#turn-15--integrate-phase-3d) incorporates the Phase 3D proposal. [Turn 16](PROGRESS.md#turn-16--automate-local-verification) records the verified runner and comparison.
 

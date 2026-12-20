@@ -617,3 +617,34 @@ Fetched origin with no incoming commits. Checked changed links, anchors and stag
 ### Handover
 
 Wait for separate approval before starting [Phase 4B](PLAN.md#phase-4b--risk-based-verification-and-agent-efficiency). Preserve the unrelated `.gitignore` edit. No push.
+
+---
+plan_id: 1
+turn: 21
+agent: "Codex"
+model: "GPT-6.3 Astra"
+effort: "High"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-20T14:15:19Z"
+revision: "6a5f443"
+phase: "4B"
+status: "completed"
+---
+
+## Turn 21 — Complete Phase 4B
+
+### Progress
+
+Fetched origin with no incoming commits. Preserved the existing `.gitignore` edit. Before editing, cloned the original runner under ignored test artifacts and froze `plan1-phase4b` in run `1797771065628-2b5feda8`. Local rollback points are `acb1416` for scope and selection, `4b6b9a3` for Git references and trusted checks, `c8c7d03` for resumption and controls, and `2e28081` for adoption. No dependencies or game inputs changed.
+
+### Verification
+
+Eight verification unit tests, lint, focused quick checks, documentation links, commands and whitespace passed. Replayed the Phase 4 diff from `7593ac2` to `ffc558d`. Without a local installation the documentation check caught a missing link and passed once the target existed. The combined fixture selected docs, schema, clean install, build and first launch. Direct commands agreed. Removed checks, weakened assertions and corrupt evidence were rejected.
+
+[Matched comparisons](VERIFICATION.md#phase-4b-matched-comparisons) measured 99.9%, 98.8%, 70.2% and 55.6% less wall time for documentation, CI, HUD and course changes. Shared physics retained all 45 checks. Each cold comparison used one pair. Five browser controls passed in `check-zKjUqY`. The first interruption experiment expected a cached reference across different environments. Direct Node correctly recaptured it. Repeating under npm, run `1797775468112-06ae1af1` rejected damaged lint evidence and stopped during scenes. Run `1797775471170-3b38626a` resumed with eight reused passes and matched the fresh metrics.
+
+Fresh full run `1797775562783-5daea038` at `2e28081` passed all 48 checks in 521.6 seconds. Rift p95 exceeded the initial limit by 0.03 ms and passed paired comparison. The report confirmed 28 finish IDs, 1,620 ticks, six images, 1,100 collectibles, 81 textures, 24 courses, 1,645 traversals, eight timing cases and 154 mobile states. Standalone SHA-256 remained `0902c01093f02f844f4da249d056338d611999c189c6389410f8d06cb473d2fd`.
+
+### Handover
+
+[Phase 4B](PLAN.md#phase-4b--risk-based-verification-and-agent-efficiency) is complete locally. This documentation handover changes the Git fingerprint after verification. Keep the frozen baseline. Explicit Git comparisons include the existing uncommitted ignore-file change, which triggers conservative Tier 4 selection. No push. Stop here and wait for further instructions.
