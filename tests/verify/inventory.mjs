@@ -46,29 +46,3 @@ export function changes(before, after) {
     .filter((path) => before[path] !== after[path])
     .sort()
 }
-
-// Map consumers too. Shared code, new paths and ambiguous edits fall through to everything.
-export function select(paths, full = false, original) {
-  const reasons = new Map()
-  function include(reason, groups) {
-    for (const group of groups.split(' ')) {
-      if (!reasons.has(group)) reasons.set(group, new Set())
-      reasons.get(group).add(reason)
-    }
-  }
-  include('always', 'static')
-  if (full) include('release', 'all')
-  if (!paths.length) include('unchanged', 'parity')
-  for (const path of paths) {
-    if (/^(README\.md|AGENTS\.md|documentation\/.+\.md)$/.test(path)) continue
-    if (original && !Object.hasOwn(original, path)) include('unmapped addition', 'all')
-    else if (/^src\/ui\/(instruments|radar|map)\.js$/.test(path))
-      include('HUD', 'parity refinements')
-    else if (/^src\/worlds\/(highland-park|saffron-rift|solara-isles)\/[\w-]+\.js$/.test(path))
-      include('worlds and travel', 'game parity performance refinements delivery')
-    else if (/^src\/cosmetics\/patterns\/[\w-]+\.js$/.test(path))
-      include('gear and rewards', 'game campaign parity performance delivery')
-    else include('shared or uncertain', 'all')
-  }
-  return Object.fromEntries([...reasons].map(([key, value]) => [key, [...value]]))
-}

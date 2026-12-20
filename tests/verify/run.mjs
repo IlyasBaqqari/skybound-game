@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, linkSync, unlinkSync, cpSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, linkSync, unlinkSync, writeFileSync } from 'node:fs'
 import {
   affected,
   revisionInputs,
@@ -13,6 +13,7 @@ import {
   save,
   tree,
 } from './state.mjs'
+import { checkpoint, eligible, fingerprint, invalidate, lookup, restore } from './cache.mjs'
 import { inventory } from './inventory.mjs'
 import { extra, planChecks } from './selection.mjs'
 import { capture, trustedChecks, validateTrusted } from './reference.mjs'
@@ -87,30 +88,14 @@ function compatible(report, ref) {
   return paths
 }
 
-// A reuse record points only at a complete pass. Verify the report and all files again
-// and copy the artifacts into this run, so deleting older runs cannot break a report.
-function reuse(report) {
-  try {
-    const { id, hash } = read(root + '/cache/' + report.key + '.json')
-    const old = readRun(id)
-    if (
-      old.status === 'passed' &&
-      old.key === report.key &&
-      digest(old) === hash &&
-      intact(old) &&
-      old.checks.every((c) => !c.required || complete(c))
-    )
-      return old
-  } catch {
-    /* Missing, partial and damaged evidence all require execution. */
-  }
-}
-
-function describe(report) {
+function summarize(report) {
   const passed = report.status === 'passed' && !report.stale
   report.certified =
     passed && report.scope === 'full' && !report.checks.some((c) => c.status !== 'passed')
   report.remaining = report.checks.filter((c) => !complete(c)).map((c) => c.id)
+}
+function describe(report) {
+  summarize(report)
   if (args.json) {
     const { inputs, machine, calibration, ...summary } = report
     console.log(
@@ -151,21 +136,20 @@ function describe(report) {
         ' · ' +
         report.plan.reasons.join(', '),
     )
+    const list = (items) =>
+      items.length > 8 ? items.length + ' checks (see JSON)' : items.join(', ') || 'none'
     console.log(
       'Selected ' +
-        checks
-          .filter((c) => c.required)
-          .map((c) => c.id)
-          .join(', '),
-    )
-    console.log(
-      'Remaining ' +
-        (report.remaining.join(', ') || 'none') +
+        list(checks.filter((c) => c.required).map((c) => c.id)) +
+        ' · Remaining ' +
+        list(report.remaining) +
         ' · ' +
         (report.certified ? 'Release certified' : 'No release certification'),
     )
+    if (count('reused'))
+      console.log('Reused ' + list(checks.filter((c) => c.status === 'reused').map((c) => c.id)))
   }
-  if (totals)
+  if (totals && (totals.finishes.length || Object.keys(totals).length > 1))
     console.log(
       Object.entries(totals)
         .map(([k, v]) => (Array.isArray(v) ? v.length : v) + ' ' + k)
@@ -195,12 +179,14 @@ function show() {
 }
 
 async function verify() {
-  const phase = label(
-    args.phase ||
-      (scope !== 'baseline' && existsSync(root + '/active.json')
-        ? read(root + '/active.json').phase
-        : 'default'),
-  )
+  const phase = args.base
+    ? 'git'
+    : label(
+        args.phase ||
+          (scope !== 'baseline' && existsSync(root + '/active.json')
+            ? read(root + '/active.json').phase
+            : 'default'),
+      )
   const id = Date.now() + '-' + randomUUID().slice(0, 8)
   const started = Date.now()
   const base = runDir(id)
@@ -224,6 +210,7 @@ async function verify() {
   const baseline = scope === 'baseline'
   const record = () => {
     report.duration = Date.now() - started
+    summarize(report)
     save(base + '/result.json', report)
   }
   try {
@@ -237,10 +224,11 @@ async function verify() {
     if (args.only && scope !== 'quick') throw Error('--only requires verify:quick')
     if (baseline && existsSync(pointer(phase))) throw Error('Reference already frozen for ' + phase)
     report.inputs = inputs()
+    ctx.files = report.inputs.files
     if (args.base && (!['quick', 'development'].includes(scope) || args.phase))
       throw Error('Use --base with verify or verify:quick, without --phase')
     const checks = inventory()
-    let before, trusted
+    let before, trusted, reuse
     if (!baseline) {
       if (args.base) {
         report.gitBase = true
@@ -264,11 +252,11 @@ async function verify() {
         report.inputs.files,
         scope === 'full' || !!args.only,
       )
-      if (args.only) report.plan.reasons = ['diagnostic']
+      if (args.only) report.plan = { tier: 'diagnostic', reasons: ['diagnostic'], ids: [args.only] }
     }
     const all = baseline
       ? checks
-      : [...extra.filter((c) => report.plan.ids.includes(c.id)), ...checks]
+      : [...extra.filter((c) => report.plan.ids.includes(c.id) || args.only === c.id), ...checks]
     report.checks = all.map((check) => {
       const { id, groups } = check
       const required = args.only
@@ -278,6 +266,10 @@ async function verify() {
           : report.plan.ids.includes(id)
       return { ...check, required, dir: dir + '/' + id, status: required ? 'blocked' : 'skipped' }
     })
+    if (!baseline && report.plan.tier === 1) {
+      const rank = (c) => (c.groups.includes('infrastructure') ? 0 : c.id === 'build' ? 1 : 2)
+      report.checks.sort((a, b) => rank(a) - rank(b))
+    }
     const selected = report.checks.filter((c) => c.required)
     if (!selected.length) throw Error('No matching check')
     if (baseline || selected.some((c) => c.id !== 'docs')) report.machine = machine()
@@ -291,30 +283,31 @@ async function verify() {
       ) {
         trusted = await trustedChecks(base, before.revision, checks, report.changes)
       }
+      reuse =
+        !args.fresh &&
+        !trusted &&
+        (args.reuse || scope === 'development') &&
+        !(scope === 'development' && report.plan?.tier === 4)
       if (selected.some((c) => c.groups.includes('parity') || c.id === 'scenes')) {
         if (report.gitBase) {
           compatible(report, { inputs: before, machine: report.machine })
-          ctx.baseline = await capture(report, ctx, selected)
+          ctx.baseline = await capture(report, ctx, selected, reuse)
           report.reference = ctx.baseline.hash
           report.browser = ctx.baseline.browser
         } else compatible(report, ctx.baseline)
       }
     }
-    report.key = digest([version, report.inputs, report.machine, report.reference, checks])
-    const old = !baseline && !trusted && args.reuse && !args.fresh && reuse(report)
     record()
     for (const check of report.checks) {
       if (!check.required) continue
       ctx.signal.throwIfAborted()
       active = check
       const start = Date.now()
-      const prior = old && old.checks.find((item) => item.id === check.id && complete(item))
-      if (prior && check.groups.some((group) => ['static', 'parity'].includes(group))) {
-        cpSync(prior.dir, check.dir, { recursive: true })
-        check.metrics = prior.metrics
-        check.status = 'reused'
-        check.from = old.id
-      } else {
+      if (!trusted && eligible(report, check)) check.key = fingerprint(report, check)
+      const prior = reuse && check.key && lookup(check)
+      if (prior) restore(check, prior)
+      else {
+        if (check.key) invalidate(check.key)
         if (
           !server &&
           !check.groups.includes('static') &&
@@ -326,6 +319,14 @@ async function verify() {
         }
         check.metrics = await execute(check, ctx)
         check.status = 'passed'
+        if (check.key && !trusted) {
+          if (
+            digest(report.inputs) !== digest(inputs()) ||
+            digest(report.machine) !== digest(machine())
+          )
+            throw Error('Inputs changed during ' + check.id)
+          checkpoint(report.id, check)
+        }
       }
       check.duration = Date.now() - start
       active = null
@@ -334,7 +335,7 @@ async function verify() {
     ctx.signal.throwIfAborted()
     const full = !args.only && report.plan?.tier === 4
     report.totals = coverage(report.checks, full)
-    validateTrusted(trusted, report.checks, full)
+    validateTrusted(trusted, report.checks, full, ctx.baseline)
     report.calibration = ctx.calibration
     report.build = ctx.build
     if (baseline) {
@@ -390,7 +391,7 @@ async function verify() {
           save(base + '/reference.json', ref)
           linkSync(base + '/reference.json', pointer(phase))
           save(root + '/active.json', { phase })
-        } else if (!args.only) save(root + '/cache/' + report.key + '.json', ref)
+        }
       }
       save(root + '/last.json', { id })
     } finally {

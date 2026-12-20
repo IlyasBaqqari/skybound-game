@@ -1,8 +1,7 @@
 import { spawn } from 'node:child_process'
-import { openSync, closeSync, readFileSync, mkdirSync } from 'node:fs'
+import { openSync, closeSync, readFileSync, mkdirSync, copyFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { copyFileSync } from 'node:fs'
-import { environment, read, sha } from './state.mjs'
+import { environment, read, sha, freeze } from './state.mjs'
 import { evidence, parity } from './evidence.mjs'
 import { assessPair, calibrate, compareScenes } from './scenes.mjs'
 
@@ -163,14 +162,21 @@ export async function execute(check, ctx) {
       const initial = compareScenes(baseline.calibration, await sample('candidate'))
       if (initial.length) {
         check.noise = initial
-        const server = await serve(baseline.dir + '/source', ctx.base + '/control-cache')
-        let control
-        try {
-          control = await sample('control', server.port)
-        } finally {
-          await server.close()
+        async function pair(suffix) {
+          const server = await serve(baseline.dir + '/source', ctx.base + '/control-cache' + suffix)
+          let control
+          try {
+            control = await sample('control' + suffix, server.port)
+          } finally {
+            await server.close()
+          }
+          return assessPair(baseline.calibration, initial, control, await sample('paired' + suffix))
         }
-        const result = assessPair(baseline.calibration, initial, control, await sample('paired'))
+        let result = await pair('')
+        if (result.status === 'inconclusive') {
+          check.inconclusive = result.issue
+          result = await pair('-retry')
+        }
         if (result.issue) {
           const { key, expected, tolerance, actual } = result.issue
           throw Object.assign(
@@ -187,10 +193,12 @@ export async function execute(check, ctx) {
     // Keep the user's installation untouched.
     cwd = ctx.base + '/clean'
     mkdirSync(cwd)
-    for (const file of ['package.json', 'package-lock.json']) copyFileSync(file, cwd + '/' + file)
+    freeze(cwd, ctx.files)
+    copyFileSync('package-lock.json', cwd + '/package-lock.json')
+    ctx.clean = cwd
   }
   const log = await run(command, dir, port, undefined, signal, {
-    cwd,
+    cwd: id === 'build' ? ctx.clean : cwd,
     docBase: id === 'docs' ? ctx.docBase : undefined,
   })
   if (id === 'first-run-bundle' && !/^Chromium .+ WebGL 2/m.test(log))

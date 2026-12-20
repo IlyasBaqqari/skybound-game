@@ -30,6 +30,11 @@ export function planChecks(paths, before, after, full = false) {
   const group = (name) => checks.filter((c) => c.groups.includes(name)).map((c) => c.id)
   if (full) add(4, 'release')
   for (const path of paths) {
+    const consumers = checks.filter(
+      (c) =>
+        c.command.split(' ').includes(path) &&
+        !c.groups.some((g) => ['parity', 'performance'].includes(g)),
+    )
     if (documentation.test(path)) add(0, 'documentation', 'docs')
     else if (path === workflow || path === 'tests/bundle/first-run-bundle.mjs') {
       add(1, 'standalone workflow', 'install', 'build', 'first-run-bundle')
@@ -40,6 +45,15 @@ export function planChecks(paths, before, after, full = false) {
       add(1, 'standalone bytes', 'build', 'first-run-bundle')
     } else if (!Object.hasOwn(before, path) || !Object.hasOwn(after, path)) {
       add(4, 'unmapped addition or deletion')
+    } else if (path.startsWith('tests/') && consumers.length) {
+      add(
+        1,
+        'test consumers',
+        'install',
+        'build',
+        'first-run-bundle',
+        ...consumers.map((c) => c.id),
+      )
     } else if (visuals.test(path)) {
       add(2, 'HUD and touch', 'replay', 'lesson-layout', ...group('refinements'))
       if (/wardrobe|reward|gear/.test(path)) add(2, 'equipment', 'gear', 'outfits', 'fabrics')

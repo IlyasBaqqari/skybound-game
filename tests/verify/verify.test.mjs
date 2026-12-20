@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { inventory, select } from './inventory.mjs'
+import { inventory } from './inventory.mjs'
 import { coverage, evidence } from './evidence.mjs'
 import { affected, read } from './state.mjs'
 import { calibrate, compareScenes, assessPair } from './scenes.mjs'
@@ -42,13 +42,17 @@ test('selection covers committed, staged, unstaged, deleted and untracked paths'
     'src/player/charging.js',
     'src/levels/campaign.js',
   ]) {
-    assert(select([path]).all, path)
+    assert.equal(planChecks([path], {}, {}).tier, 4, path)
   }
-  assert(select(['src/worlds/solara-isles/new.js'], false, {}).all)
-  const groups = select(['src/ui/instruments.js', 'src/worlds/saffron-rift/rift.js'])
+  assert.equal(planChecks(['src/worlds/solara-isles/new.js'], {}, {}).tier, 4)
+  const original = { 'src/ui/instruments.js': 'a', 'src/worlds/saffron-rift/rift.js': 'b' }
+  const plan = planChecks(Object.keys(original), original, original)
   for (const group of ['static', 'parity', 'refinements', 'game', 'delivery', 'performance'])
-    assert(groups[group])
-  assert.deepEqual(Object.keys(select(['README.md'])), ['static'])
+    assert(
+      inventory().some((c) => plan.ids.includes(c.id) && c.groups.includes(group)),
+      group,
+    )
+  assert.deepEqual(planChecks(['README.md'], {}, {}).ids, ['docs'])
 })
 
 test('missing finishes, timing inputs or traversals cannot count as passes', () => {
@@ -137,4 +141,73 @@ test('risk follows consumers and combines requirements', () => {
     assert.equal(plan(path).tier, 4, path)
   assert.equal(planChecks([hud], files, {}).tier, 4)
   assert.throws(() => plan(), /scope/)
+})
+
+import { randomUUID } from 'node:crypto'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { checkpoint, eligible, fingerprint, invalidate, lookup, restore } from './cache.mjs'
+import { root } from './state.mjs'
+import { validateTrusted, assertPreserved } from './reference.mjs'
+
+test('interrupted runs retain only completed, matching, intact checks', () => {
+  const files = { 'tests/helpers/browser.mjs': 'a', 'src/main.js': 'b', 'README.md': 'c' }
+  const report = {
+    scope: 'development',
+    inputs: { files },
+    machine: { binary: 'browser', dependencies: 'modules' },
+    reference: 'a',
+  }
+  const check = inventory().find((c) => c.id === 'replay')
+  const id = Date.now() + '-' + randomUUID().slice(0, 8)
+  check.dir = root + '/runs/' + id + '/evidence/replay'
+  mkdirSync(check.dir, { recursive: true })
+  mkdirSync(root + '/cache', { recursive: true })
+  writeFileSync(check.dir + '/output.log', 'complete')
+  check.metrics = { ticks: 1620 }
+  report.comparisonBase = id
+  check.key = fingerprint(report, check)
+  assert.equal(lookup(check), undefined)
+  assert.throws(() => checkpoint(id, check))
+  check.status = 'passed'
+  checkpoint(id, check)
+  files['README.md'] = 'unrelated'
+  assert.equal(check.key, fingerprint(report, check))
+  const copy = { ...check, dir: check.dir + '-resumed' }
+  restore(copy, lookup(check))
+  assert.equal(copy.from, id)
+  assert.deepEqual(coverage([copy], false), coverage([check], false))
+  for (const name of ['tests/helpers/browser.mjs', 'src/main.js']) {
+    const old = files[name]
+    files[name] = 'changed'
+    assert.notEqual(check.key, fingerprint(report, check))
+    files[name] = old
+  }
+  for (const change of [{ machine: { binary: 'other' } }, { reference: 'other' }])
+    assert.notEqual(check.key, fingerprint({ ...report, ...change }, check))
+  assert.notEqual(check.key, fingerprint(report, { ...check, command: check.command + ' ticks' }))
+  writeFileSync(check.dir + '/output.log', 'damaged')
+  assert.equal(lookup(check), undefined)
+  writeFileSync(root + '/cache/' + check.key + '.json', '{')
+  assert.equal(lookup(check), undefined)
+  invalidate(check.key)
+  for (const c of inventory().filter((c) =>
+    ['scenes', 'early', 'late', 'offline', 'build'].includes(c.id),
+  ))
+    assert(!eligible(report, c))
+})
+
+test('independent verification rejects lost suites and weakened assertions even on green results', () => {
+  assert.throws(
+    () =>
+      validateTrusted(
+        { original: inventory() },
+        inventory()
+          .slice(1)
+          .map((c) => ({ ...c, status: 'passed', required: true })),
+        true,
+      ),
+    /Missing trusted/,
+  )
+  assert.throws(() => assertPreserved('probe', 'start\nassert(ok)\nend', 'start\nend'), /removed/)
+  assertPreserved('probe', 'start\nassert(ok)\nend', 'start\nassert(extra)\nassert(ok)\nend')
 })
