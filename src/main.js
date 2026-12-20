@@ -1,3 +1,5 @@
+import {createView} from './core/view.js'
+import {createRadar} from './ui/radar.js'
 import {createSpecialMoves} from './player/special-moves.js'
 import {createTerrain} from './worlds/shared/terrain.js'
 import {createPlayer} from './player/state.js'
@@ -148,7 +150,6 @@ const chargeFX=chargeEffect(runner)
 
 const chart=document.createElement('canvas')
 
-const radar=$('radar').getContext('2d')
 
 const decks=createPlatforms({
  region,collections,session,world,rings,platforms,geometry,blocks,wood,plank,stone,cream
@@ -284,16 +285,14 @@ const aim=createAim({
 })
 const {dashTrail,showDashAim}=aim
 const {speedEffects}=createSpeedEffects({chargeFX,abilities,chase,powerState,portal,effects})
+const radarDisplay=createRadar({actor,terrain,progress,rings,collections,trials,navigation,portal,$})
 const {hud}=createInstruments({
- region,rings,pos,collections,mountain,powerState,abilities,player,runIncline,session,gates,
- race,park,trials,showDashAim,camera,collision,water,fieldFloor,flightGearControls,surface,
- effects,bolts,radar,$,route,gateCount,navigation,portal
+ actor,terrain,progress,collections,runIncline,gates,trials,showDashAim,camera,collision,
+ flightGearControls,effects,bolts,radarDisplay
 })
+const view=createView({actor,terrain,progress,display,collision,lighting,portal,tour,speedEffects,chase,$})
 const {animate,render}=createRender({
- rings,race,
- fieldFloor,surface,pos,collision,player,seaFloor,avatar,powerState,park,$,speedEffects,
- session,portal,camera,chase,tour,drawEruption,region,tide,scene,water,lighting,renderer,hud,
- dashTrail,effects,transition
+ actor,region,progress,display,rings,view,portal,tour,tide,drawEruption,$,hud,dashTrail,effects,transition
 })
 const {build}=createWorldBuilder({
  closet,trials,abilities,transition,region,surface,isleAir,riftAir,drawEruption,skyLayers,
