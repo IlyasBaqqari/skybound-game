@@ -115,6 +115,11 @@ export function makeRunner(){
  box(royal,'light',0,1.84,-.43,.087,.087,.04,.01).rotation.z=Math.PI/4
  const halo=new T.Mesh(new T.TorusGeometry(.403,.027,8,48),paint.plate)
  halo.position.set(0,2.18,.025);halo.rotation.x=1.41;royal.add(halo)
+ function loop(g,role,x,y,z,r,t){
+ const o=new T.Mesh(new T.TorusGeometry(r,t,7,28),paint[role])
+ g.add(o);o.position.set(x,y,z);return o
+ }
+ function riftOutfits(){
  // The scouts keep the original helmet and trade the collar for a wrapped scarf.
  const scout=group(body,'scout'),guard=group(body,'guardian'),eclipse=group(body,'eclipse')
  box(scout,'plate',0,1.81,.019,.764,.13,.679,.06).rotation.z=-.075
@@ -156,13 +161,11 @@ export function makeRunner(){
  rim.position.set(0,2.114,.075);eclipse.add(rim)
  }
  box(eclipse,'light',0,2.114,.075,.103,.103,.071,.024).rotation.z=.785
+ }
+ function islandOutfits(){
  // Beach visor, striped flotation vest and a life ring on the day pack.
  const skipper=group(body,'skipper'),diver=group(body,'diver'),bird=group(body,'bird')
  const sun=group(body,'sun'),macaw=group(body,'macaw')
- function loop(g,role,x,y,z,r,t){
- const o=new T.Mesh(new T.TorusGeometry(r,t,7,28),paint[role])
- g.add(o);o.position.set(x,y,z);return o
- }
  box(skipper,'plate',0,1.815,-.13,.807,.087,.858,.04).rotation.x=-.055
  box(skipper,'trim',0,1.862,0,.779,.123,.655,.058)
  box(skipper,'shell',0,1.951,0,.54,.125,.475,.06)
@@ -172,6 +175,7 @@ export function makeRunner(){
  box(skipper,'trim',.184*k,1,-.258,.2,.134,.028)
  box(skipper,'plate',.148*k,1,.488,.095,.087,.092,.02)
  }
+ function divingSuit(){
  // Round brass diving helmet with a porthole, pressure tanks and side hoses.
  box(diver,'shell',0,1.62,0,.828,.786,.76,.26)
  box(diver,'base',0,1.34,0,.85,.13,.74,.06)
@@ -186,6 +190,8 @@ export function makeRunner(){
  box(diver,'light',k*.15,.83,.474,.08,.18,.018)
  loop(diver,'trim',k*.246,1.26,.232,.198,.04).rotation.y=1.57
  }
+ }
+ function macawSuit(){
  // A feathered macaw mask and swept, layered plumage on the shoulders and back.
  box(bird,'shell',0,1.626,0,.794,.71,.73,.17)
  box(bird,'glass',0,1.59,-.3,.81,.356,.27,.117)
@@ -204,6 +210,9 @@ export function makeRunner(){
  }
  box(sun,'plate',k*.6,.96,.47,.12,.8,.086,.037).rotation.z=-k*1.19
  }
+ }
+ divingSuit()
+ macawSuit()
  for(const {arm,leg} of limbs){
  box(group(arm,'bird'),'plate',0,-.02,0,.329,.227,.4,.076)
  box(group(leg,'bird'),'trim',0,-.423,.018,.31,.248,.345,.054)
@@ -215,6 +224,8 @@ export function makeRunner(){
  box(sun,j%2?'light':'plate',.57*Math.cos(a),1.89+.57*Math.sin(a),.372,.064,j%2?.15:.25,.05,.024).rotation.z=a-1.57
  }
  box(sun,'light',0,1.874,-.37,.149,.149,.082,.025).rotation.z=.785
+ }
+ function campaignOutfits(){
  const punk=group(body,'punk'),knight=group(body,'knight'),star=group(body,'star'),fox=group(body,'fox')
  // A finned racing suit and the Grandmaster's sunburst armour.
  const ray=group(body,'ray'),ronin=group(body,'ronin')
@@ -227,6 +238,7 @@ export function makeRunner(){
  box(ray,'trim',k*.402,1.624,0,.1,.232,.35,.046)
  for(let j=0;j<3;j++)box(ray,'plate',k*(.327+j*.085),1.205-j*.107,.265+j*.074,.199,.096,.5,.029).rotation.z=k*.4
  }
+ function voidRonin(){
  // Void Ronin. A flared helmet, broken ivory crest, illuminated mask
  // and a crimson scarf with two offset tails, visible from behind.
  box(ronin,'base',0,1.62,0,.74,.66,.66,.19)
@@ -271,6 +283,8 @@ export function makeRunner(){
  box(shin,'trim',0,-.308,0,.28,.061,.343,.017)
  box(group(arm,'ray'),'light',0,-.366,.013,.3,.09,.333,.032)
  }
+ }
+ function trialSuits(){
  // Studded jacket, spiked crest and an electric zigzag across the back.
  box(punk,'base',0,1.63,0,.72,.65,.68,.18)
  box(punk,'light',0,1.62,-.32,.69,.16,.1,.04)
@@ -314,6 +328,9 @@ export function makeRunner(){
  box(fox,'light',k*.164,1.655,-.393,.152,.056,.031).rotation.z=k*.235
  for(let j=0;j<3;j++)box(fox,j===2?'plate':'trim',k*(.102+j*.069),1.03-j*.203,.357+j*.11,.292,.384,.265,.106).rotation.x=-.46
  }
+ }
+ voidRonin()
+ trialSuits()
  for(const {arm,leg,k} of limbs){
  const armor=group(arm,'knight'),jacket=group(arm,'punk')
  for(let j=0;j<3;j++)box(armor,j===2?'plate':'shell',0,.088-j*.12,0,.38-j*.026,.154,.439,.052)
@@ -323,6 +340,10 @@ export function makeRunner(){
  box(group(leg,'star'),'trim',0,-.485,0,.293,.114,.327,.045)
  box(group(arm,'fox'),'base',0,-.387,0,.292,.245,.338,.054)
  }
+ }
+ riftOutfits()
+ islandOutfits()
+ campaignOutfits()
  function wear(index){
  const look=outfits[index]
  const colors={...look,glass:0x11172f,pack:index?look.trim:0x36435b,ear:index?look.trim:0xff8b2f}

@@ -348,6 +348,32 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver,visit
  clearTimeout(noticeTimer);$('unlocked').hidden=true
  }
  $('closeLooks').onclick=()=>dialog.close()
+ function showUnlocks(index,count,i,set,slot){
+ const rewards=[]
+ const currencyName=worlds[index].token+'s'
+ if(slot){
+ const card=document.createElement('span')
+ card.className='prizeCard slotPrize'
+ card.innerHTML=slotArt+'<span><small>Unlocked · Storage</small><b>Extra power slot</b><em>'+sliceSlotCost+' slices · Solara Isles</em></span>'
+ rewards.push(card)
+ $('unlocked').dataset.slot='true'
+ $('unlocked').querySelector('kbd').hidden=true
+ }
+ if(i>0){
+ latest=i
+ $('lookTab').classList.add('newLook')
+ rewards.push(prizeCard(i,null,count+' '+currencyName+' · '+worlds[index].name))
+ }
+ if(set){
+ latestGear=set
+ $('gearTab').classList.add('newLook')
+ rewards.push(prizeCard(equipped,set,'All '+set.total+' '+currencyName+' · '+set.name))
+ }
+ if(i>0||set)$('outfits').classList.add('newLook')
+ $('reward').replaceChildren(...rewards)
+ $('unlocked').style.setProperty('--look',slot?'#69ffda':set?.color||outfits[i].accent)
+ }
+
  function announce(){
  clearTimeout(noticeTimer)
  $('unlocked').hidden=false
@@ -405,32 +431,11 @@ export function wardrobe(areas,coinAreas,sliceAreas,equip,resume,startOver,visit
  const i=outfits.findIndex((o,n)=>worldOf(n)===index&&o.cost===currency.size)
  const set=unlocked(r.area)?r.area:null
  const slot=index===2&&currency.size===sliceSlotCost
- if(opening||i>0||set||slot)hideNotice()
- if(i<1&&!set&&!slot)return
+ const hasReward=i>0||set||slot
+ if(opening||hasReward)hideNotice()
+ if(!hasReward)return
  preferGear=i<1
- const rewards=[]
- const currencyName=worlds[index].token+'s'
- if(slot){
- const card=document.createElement('span')
- card.className='prizeCard slotPrize'
- card.innerHTML=slotArt+'<span><small>Unlocked · Storage</small><b>Extra power slot</b><em>'+sliceSlotCost+' slices · Solara Isles</em></span>'
- rewards.push(card)
- $('unlocked').dataset.slot='true'
- $('unlocked').querySelector('kbd').hidden=true
- }
- if(i>0){
- latest=i
- $('lookTab').classList.add('newLook')
- rewards.push(prizeCard(i,null,currency.size+' '+currencyName+' · '+worlds[index].name))
- }
- if(set){
- latestGear=set
- $('gearTab').classList.add('newLook')
- rewards.push(prizeCard(equipped,set,'All '+set.total+' '+currencyName+' · '+set.name))
- }
- if(i>0||set)$('outfits').classList.add('newLook')
- $('reward').replaceChildren(...rewards)
- $('unlocked').style.setProperty('--look',slot?'#69ffda':set?.color||outfits[i].accent)
+ showUnlocks(index,currency.size,i,set,slot)
  deferredNotice=opening
  if(!opening)announce()
  },

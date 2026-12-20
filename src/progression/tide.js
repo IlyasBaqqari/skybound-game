@@ -157,15 +157,8 @@ export function createTide(scene,pause,capacity){
  $('closePuzzle').onclick=()=>dialog.close()
 
  $('puzzleDone').onclick=()=>dialog.close()
- function refresh(last=-1){
- const {count:n,bits,power,total,tint}=theme
- const id=stats.indexOf(theme),finished=complete(),celebrate=last>=0&&finished
- const accent='#'+tint.toString(16).padStart(6,'0')
- dialog.classList.toggle('celebrate',celebrate)
- dialog.style.setProperty('--prize',accent)
- dialog.querySelector('small').textContent=theme.place.toUpperCase()+(celebrate?' · PUZZLE COMPLETE':'')
- for(const el of [button,mini.querySelector('b'),dialog.querySelector('small')])el.style.color=accent
- button.querySelector('span').textContent=n+'/'+total
+ function drawPuzzle(id,last,celebrate,finished){
+ const {bits,total}=theme
  const canvas=$('picture'),c=canvas.getContext('2d')
  c.fillStyle='#1f425e';c.fillRect(0,0,800,600)
  const art=theme.art??=picture(id)
@@ -177,7 +170,10 @@ export function createTide(scene,pause,capacity){
  if(bits&(1<<i)){ctx.save();ctx.clip(p);ctx.drawImage(art,0,0);ctx.restore()}
  ctx.strokeStyle=finished?'#ffffff55':'#081c30aa';ctx.lineWidth=finished?1.5:5;ctx.stroke(p)
  }
- $('puzzleTitle').textContent=finished?power+' unlocked':power+' · '+n+' / '+total
+ return {canvas,piece}
+ }
+ function showHint(id,finished,celebrate){
+ const {bits,power}=theme
  const touch=matchMedia('(pointer:coarse),(max-width:650px)').matches
  const count=stats.filter(complete).length
  const key=touch?'Power':'Shift'
@@ -191,9 +187,8 @@ export function createTide(scene,pause,capacity){
  const bonus=celebrate?(count===1?'Flow unlocked  ·  ':count===3?'Extra slot  ·  ':''):''
  $('puzzlePrize').textContent=bonus+slots+' power slot'+(slots===1?'':'s')
  }
- if(last<0)return
- clearTimeout(timer)
- if(celebrate){
+ }
+ function celebratePiece(piece,last,total){
  mini.hidden=true
  pause()
  piece.style.transformOrigin=((last%4+.5)*25)+'% '+((Math.floor(last/4)+.5)*400/total)+'%'
@@ -209,6 +204,23 @@ export function createTide(scene,pause,capacity){
  dialog.showModal()
  dialog.scrollTop=0
  $('puzzleDone').focus({preventScroll:true})
+ }
+ function refresh(last=-1){
+ const {count:n,power,total,tint}=theme
+ const id=stats.indexOf(theme),finished=complete(),celebrate=last>=0&&finished
+ const accent='#'+tint.toString(16).padStart(6,'0')
+ dialog.classList.toggle('celebrate',celebrate)
+ dialog.style.setProperty('--prize',accent)
+ dialog.querySelector('small').textContent=theme.place.toUpperCase()+(celebrate?' · PUZZLE COMPLETE':'')
+ for(const el of [button,mini.querySelector('b'),dialog.querySelector('small')])el.style.color=accent
+ button.querySelector('span').textContent=n+'/'+total
+ const {canvas,piece}=drawPuzzle(id,last,celebrate,finished)
+ $('puzzleTitle').textContent=finished?power+' unlocked':power+' · '+n+' / '+total
+ showHint(id,finished,celebrate)
+ if(last<0)return
+ clearTimeout(timer)
+ if(celebrate){
+ celebratePiece(piece,last,total)
  return
  }
  mini.querySelector('canvas').getContext('2d').drawImage(canvas,0,0,200,150)
