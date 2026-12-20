@@ -1,6 +1,21 @@
 ## Current handover
 
-[Phase 4C](PLAN.md#phase-4c--agent-workflow-efficiency) complete locally. Workflow commit `1dd709c` follows `91cd2a3`. Tier 0 documentation passed in isolation. See [Turn 22](#turn-22--complete-phase-4c) for limits. Preserve the unrelated `.gitignore` edit and frozen `plan1-phase4b` reference. No push. Stop under the [execution rule](PLAN.md#mandatory-execution-rule) pending new instructions.
+[Phase 4C](PLAN.md#handover-freshness) complete locally. [Turn 23](#turn-23--check-handover-freshness) covers the resume check and Tier 0 verification. Preserve the unrelated `.gitignore` edit and frozen `plan1-phase4b` reference. No push. Stop under the [execution rule](PLAN.md#mandatory-execution-rule) pending new instructions.
+
+[Check on resume](../README.md#resume) from the repository root.
+
+```sh
+(
+  verified='a59673870c038e5cd7efdd6b615f52566f653d54'
+  set -- AGENTS.md README.md documentation/DEVELOPMENT.md package.json tests/verify \
+    ':(glob)documentation/plans/*.md' documentation/plans/1-repository-cleanup/PLAN.md
+  [ "$#" -gt 0 ] && [ -n "$verified" ] || { echo Unknown; exit 2; }
+  git merge-base --is-ancestor "$verified" HEAD || { echo Unknown; exit 2; }
+  changes=$(git diff --name-status --no-renames "$verified" HEAD -- "$@" &&
+    git status --short --untracked-files=all -- "$@") || { echo Unknown; exit 2; }
+  if [ -n "$changes" ]; then printf 'Review\n%s\n' "$changes"; else echo Unchanged; fi
+)
+```
 
 ---
 plan_id: 1
@@ -677,3 +692,15 @@ Compared the intended Markdown patch byte for byte with a clean local checkout b
 ### Handover
 
 The existing ignore-file edit remains outside these commits and can expand verification in the main checkout. No unresolved Phase 4C work. Stop here.
+
+---
+
+## Turn 23 — Check handover freshness
+
+Codex · 2026-12-20T14:38:51Z · Phase 4C · completed locally
+
+Starting at `65c4cd0`, added a scoped Git check in `a596738` and applied it above. No changes to effort settings or the verification runner. The check depends on accurate paths. Older plans use manual review until their next milestone.
+
+Twelve temporary Git cases passed in both sh and zsh. Clean and unrelated changes stayed quiet. Relevant commits, staged, unstaged, untracked and offsetting index and working edits prompted review. Absent metadata, a bad hash and unrelated history returned unknown. The live check ignored the handover itself and the existing ignore-file edit.
+
+The exact Markdown diff passed Tier 0 in an isolated checkout with `npm run verify -- --base 65c4cd0960acb9f655655e060d07998e33ec9e1b`. The runner omitted 45 checks. Staged whitespace passed. No further phase authorised.
