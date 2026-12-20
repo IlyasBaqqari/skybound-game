@@ -13,7 +13,7 @@ export function createLayout({
  const {cloudBatch}=skyLayers
  const {sliceAreas,coinAreas,trails}=collections
  const {box,mesh,rock,group,rand,mint}=geometry
- const {platform,collectible,flag}=decks
+ const {platform,collectible}=decks
  const {gate,finishMark}=markers
 
  function buildPlayground(){
@@ -37,7 +37,7 @@ export function createLayout({
     slice:(i,x,y,z)=>{region.area=sliceAreas[i];collectible(x,y,z)}})
   }else if(region.rift){
    mountainPath.length=0
-   buildRift({blocks,box,mesh,rock,group,height,platforms,practice,abilities,flag,stations:mountainPath,rand,
+   buildRift({blocks,box,mesh,group,height,platforms,practice,abilities,stations:mountainPath,rand,
     coin:(i,x,y,z)=>{region.area=coinAreas[i];collectible(x,y,z)}})
   }else if(!level){
    buildPlayground()
