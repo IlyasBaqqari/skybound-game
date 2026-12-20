@@ -3,7 +3,7 @@ model: "GPT-6.3 Astra"
 effort: "Light"
 metadata_source: "User-supplied model and effort labels"
 created_at: "2026-12-16T23:24:54Z"
-updated_at: "2026-12-20T14:32:42Z"
+updated_at: "2026-12-20T14:37:58Z"
 id: 1
 status: completed
 ---
@@ -340,6 +340,10 @@ Keep gameplay, visuals, saves, dependencies and shipped HTML unchanged. Work in 
 - [x] Replace per-turn paperwork and repeated proposals with [milestones and incremental reviews](../README.md). Keep approvals, evidence, decisions and blockers available on resume.
 - [x] Compare representative reading paths and check the documentation with the existing runner. See [Turn 22](PROGRESS.md#turn-22--complete-phase-4c).
 
+#### Handover freshness
+
+On resume, run the scoped [handover check](../README.md#resume) once. Flag relevant committed and local changes, treat unverifiable history as unknown and keep unrelated edits out of the summary. This refinement leaves effort selection and verification coverage unchanged. The measurements below describe the original Phase 4C commits.
+
 #### Reading comparison
 
 Measured UTF-8 bytes at `91cd2a3` and `1dd709c`. The entry guide fell from 6,653 to 3,342 bytes (936 to 427 words). The planning guide and both templates together fell from 6,989 to 2,999 bytes. A three-turn planned task with one milestone and no other durable findings would require one log entry instead of three. A routine standalone fix already needed none.
@@ -389,6 +393,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 | 2026-12-20T12:48:47Z | Project owner | Remove hosted WebGL confirmation from Plan 1. | Local verification completes Phase 4. This replaces the earlier deferral. |
 | 2026-12-20T14:15:19Z | Project owner | Execute Phase 4B. | Adopt the measured local workflow and stop after Phase 4B. |
 | 2026-12-20T14:32:42Z | Project owner | Implement Phase 4C locally. | Simplify guidance and planning while keeping verification unchanged. |
+| 2026-12-20T14:37:58Z | Project owner | Add a Phase 4C freshness check on resume. | Use Git in the handover without extra background work or effort configuration. |
 
 ## Reviews
 

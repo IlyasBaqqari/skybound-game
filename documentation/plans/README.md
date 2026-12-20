@@ -4,7 +4,13 @@ Use the [task guidance](../../AGENTS.md#start-here). A question, review in chat 
 
 ## Resume
 
-Read the current handover at the top of `PROGRESS.md`, the active phase and applicable execution rules, constraints and decisions in `PLAN.md`. Check the revision and working tree. For older plans start with the latest entry. Follow links or search history when information is missing, stale or conflicting. A handover grants no new approval.
+Read the current handover at the top of `PROGRESS.md`, the active phase and applicable rules, constraints and decisions in `PLAN.md`. A handover grants no new approval.
+
+Once per resume, review the handover's paths against the task and run its Git check from the repository root. It compares the verified commit with HEAD and separately lists staged, unstaged and untracked changes. Keep the normal repository status and Phase 4B checks.
+
+- **Unchanged** means the scoped files match. Still check approvals and blockers.
+- **Review** means the handover may be stale. Inspect only the reported differences that affect the task. Reconcile decisions, outstanding work and verification before relying on it.
+- **Unknown**, errors, incomplete scope or missing metadata require a manual check. Start with the latest milestone and scoped Git history. For older plans use the latest entry and add the check at the next milestone.
 
 ## Create a plan
 
@@ -20,6 +26,8 @@ Append a dated finding, recommendation and disposition to the plan for substanti
 
 Update [the progress file](PROGRESS_TEMPLATE.md) at verified milestones, significant discoveries, changed constraints, blockers, pauses and completion. Combine related work into one entry. Skip routine turns without a durable outcome. For shared work, consolidate contributions with credit and check for concurrent edits.
 
-Maintain one short current handover above the append-only history. Link the active section and evidence. Keep enough information to resume without local artifacts or chat. At completion account for every acceptance check and limitation. Correct historical errors in a new entry.
+Refresh the short handover above the append-only history at each milestone, pause and completion. Link the active section and evidence. Record the last verified commit hash in the [template](PROGRESS_TEMPLATE.md) check. Leave it empty if none exists. Keep unverified edits explicit. Never advance the hash just to clear a warning.
+
+Include the plan, affected directories and shared inputs in the check. Use root-relative paths, including directories for new files. Exclude the progress log itself so recording a handover alone stays quiet. Keep enough information to resume without local artifacts or chat. Account for every acceptance check and limitation at completion. Correct historical errors in a new entry.
 
 Use existing Git hashes, verification summaries and UTC dates. Include model and effort only when known. Omit secrets and private details.

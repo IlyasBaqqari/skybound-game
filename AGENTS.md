@@ -10,7 +10,7 @@ Choose effort by complexity. Escalate on uncertainty, failed assumptions or unex
 - **Medium** for contained features or debugging. Plan when coordination, review or handover warrants it.
 - **High** for architecture, physics or difficult regressions. Use a [plan](documentation/plans/README.md) for substantial or multi-session work.
 
-Search existing plans before planning. Resume from the current handover, applicable constraints and active phase. Respect approval boundaries. Record milestones and blockers per the plans guide.
+Search existing plans before planning. On resume, [check handover freshness](documentation/plans/README.md#resume) and read applicable constraints and the active phase. Respect approval boundaries. Record milestones and blockers per the plans guide.
 
 Read relevant sections once. Group independent inspections, target searches and revisit changed or uncertain information. Keep verbose logs in ignored `test-artifacts/`. Surface failures and evidence, avoid repeated polling and stop when acceptance checks pass.
 
