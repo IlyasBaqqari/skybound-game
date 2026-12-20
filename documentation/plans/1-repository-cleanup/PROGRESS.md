@@ -1,12 +1,12 @@
 ## Current handover
 
-[Phase 4C](PLAN.md#handover-freshness) complete locally. [Turn 23](#turn-23--check-handover-freshness) covers the resume check and Tier 0 verification. Preserve the unrelated `.gitignore` edit and frozen `plan1-phase4b` reference. No push. Stop under the [execution rule](PLAN.md#mandatory-execution-rule) pending new instructions.
+[Plan 1](PLAN.md#summary) is complete. [Turn 24](#turn-24--close-plan-1) records the final checks. Review `codex/plan-1-cleanup` against `main` on GitHub. Preserve the frozen `plan1-phase4b` reference and the unrelated local ignore-file edit. No further implementation is pending.
 
 [Check on resume](../README.md#resume) from the repository root.
 
 ```sh
 (
-  verified='a59673870c038e5cd7efdd6b615f52566f653d54'
+  verified='71bbbad1f149e2ed840ce7a6acb867e78cbd64b5'
   set -- AGENTS.md README.md documentation/DEVELOPMENT.md package.json tests/verify \
     ':(glob)documentation/plans/*.md' documentation/plans/1-repository-cleanup/PLAN.md
   [ "$#" -gt 0 ] && [ -n "$verified" ] || { echo Unknown; exit 2; }
@@ -704,3 +704,13 @@ Starting at `65c4cd0`, added a scoped Git check in `a596738` and applied it abov
 Twelve temporary Git cases passed in both sh and zsh. Clean and unrelated changes stayed quiet. Relevant commits, staged, unstaged, untracked and offsetting index and working edits prompted review. Absent metadata, a bad hash and unrelated history returned unknown. The live check ignored the handover itself and the existing ignore-file edit.
 
 The exact Markdown diff passed Tier 0 in an isolated checkout with `npm run verify -- --base 65c4cd0960acb9f655655e060d07998e33ec9e1b`. The runner omitted 45 checks. Staged whitespace passed. No further phase authorised.
+
+---
+
+## Turn 24 — Close Plan 1
+
+Codex · 2026-12-20T14:42:26Z · completed
+
+Started at `efede26`. The handover check returned unchanged. Closed the plan in `71bbbad`. The review branch targets `main` and excludes the two Plan 4 proposal files from the diff. The original branch retains them.
+
+Confirmed that all non-Markdown files match `2e28081`, the certified 48-check run recorded in [Turn 21](#turn-21--complete-phase-4b). The standalone SHA-256 still matches. Verified the closure documents separately with Tier 0 against `efede26` in an isolated checkout. No fresh runtime run for documentation. Review and merge are separate from plan completion.
