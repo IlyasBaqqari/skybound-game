@@ -74,5 +74,5 @@ export function createPractice({
    toast(run.skill)
   }
  }
- return {runs,practiceRecords,practiceKey,practice,checkPracticeGates,practiceLanding}
+ return {trials,runs,practiceRecords,practiceKey,practice,checkPracticeGates,practiceLanding}
 }

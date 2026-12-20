@@ -3,19 +3,22 @@ import {curves,contactCurve,slideCurve} from '../core/curves.js'
 import {atLava,lavaY} from '../worlds/solara-isles/isles.js'
 import {HARD_FALL} from './flight-limits.js'
 import {toast,showFlow} from '../ui/hud.js'
-import {waterline} from '../worlds/highland-park/valley.js'
 import * as T from 'three'
 
 export function createLocomotion({
- keys,player,controls,autoAdvancing,race,session,effects,recovery,mountain,pos,region,trials,
- pickups,abilities,powerState,charging,dashStep,flightGearControls,swim,collectRings,
- rideRamp,seaFloor,fieldFloor,landing,turn,park,collision,feedback,superWallKick,surface,
- runs,airSchool,route,water,gates,splash,avatar
+ actor,input,progress,signals,recovery,terrain,practiceRuns,pickupSystem,stepSpecial,surf,
+ landing,turn,collision,gates,splash
 }){
- const {tumble,requestRespawn,wreck}=recovery
+ const {player,avatar,pos,powerState,abilities}=actor
+ const {keys,controls,autoAdvancing}=input
+ const {race,session,route,airSchool}=progress
+ const {feedback,effects}=signals
+ const {mountain,region,water,park,surface,seaFloor,fieldFloor}=terrain
+ const {trials,runs}=practiceRuns
+ const {pickups,collectRings}=pickupSystem
+ const {superWallKick}=surf
+ const {tumble,wreck}=recovery
  const {mountainPath,highlandDetail}=mountain
- const {hoverStep,releasePower}=charging
- const {openQuickChute,fly}=flightGearControls
  const {mantle,finishLanding}=landing
  const {
   edgeReady,nearbyWall,HEAD_HEIGHT,STEP_HEIGHT,move,localPlatforms,inside,canStep
@@ -52,22 +55,7 @@ export function createLocomotion({
   }
   pickups(dt)
   abilities.tick(dt,pos,player.ground,!player.swimming&&!player.flight&&!powerState.hover)
-  if(powerState.hover){
-   if(abilities.auto)player.yaw=abilities.auto.angle
-   hoverStep(dt)
-   if(abilities.auto&&abilities.charge>=abilities.duration-1e-8)releasePower('auto')
-   return
-  }
-  if(powerState.dash){dashStep();return}
-  if(powerState.autoChute&&player.vy<=0)openQuickChute()
-  if(player.swimming){
-   if(session.mode&&!race.won){requestRespawn();return}
-   swim(dt,dx,dz)
-   if(race.won)player.camY=Math.max(player.camY,waterline)
-   collectRings();return
-  }
-  if(player.flight){fly(dt,x,z);if(!player.crash)collectRings();return}
-  if(rideRamp(dt,dx,dz))return
+  if(stepSpecial(dt,x,z,dx,dz))return
   if(player.ground){
    player.apex=pos.y
    if(!session.mode&&player.ground.kind!=='ramp'&&player.ground!==seaFloor&&player.ground.kind!=='tree'&&player.ground.kind!=='pad'){

@@ -1,4 +1,10 @@
-export function createControls({powerState,player,pos,abilities,controls,keys,$,session}){
+export function createControls({powerState,player,pos,abilities,$,session}){
+ const keys=new Set()
+const controls={
+ stickX:0,stickZ:0,drag:undefined,stickId:undefined,touchSprint:false,sprintKey:'',
+ lastForward:null,autoRun:false
+}
+
 
  function cancelHold(){
   powerState.powerHold=null
@@ -50,5 +56,5 @@ export function createControls({powerState,player,pos,abilities,controls,keys,$,
    controls.sprintKey=code;controls.lastForward=null
   }else controls.lastForward={code,time}
  }
- return {cancelHold,resetInput,resume,autoAdvancing,showAutoRun,setTouchSprint,forwardPress}
+ return {keys,controls,cancelHold,resetInput,resume,autoAdvancing,showAutoRun,setTouchSprint,forwardPress}
 }

@@ -1,6 +1,9 @@
+import {createSpecialMoves} from './player/special-moves.js'
+import {createTerrain} from './worlds/shared/terrain.js'
+import {createPlayer} from './player/state.js'
 import {waterSpray} from './effects/spray.js'
 import {createFeedback} from './effects/feedback.js'
-import {waterPark} from './worlds/solara-isles/wave-park.js'
+
 import './worlds/shared/portal.js'
 import '../styles/progression.css'
 import {createTide} from './progression/tide.js'
@@ -10,7 +13,7 @@ import {flightGear} from './cosmetics/flight-gear.js'
 import {chargeEffect} from './effects/charge.js'
 import {Abilities} from './player/abilities.js'
 import {FollowCamera,baseFov} from './core/camera.js'
-import {waterline} from './worlds/highland-park/valley.js'
+
 import {createSession} from './progression/session.js'
 import '@fontsource/barlow/latin-600.css'
 import '@fontsource/barlow/latin-700.css'
@@ -23,9 +26,9 @@ import {createGeometry} from './core/geometry.js'
 import {createSky} from './worlds/shared/sky.js'
 import {createAvatar} from './cosmetics/avatar.js'
 import {createCollections} from './worlds/shared/collections.js'
-import {createHighlandTerrain} from './worlds/highland-park/terrain.js'
-import {createGrid} from './worlds/shared/grid.js'
-import {createWater} from './worlds/shared/water.js'
+
+
+
 import {createPaving} from './worlds/shared/paving.js'
 import {createVegetation} from './worlds/shared/vegetation.js'
 import {createPlatforms} from './worlds/shared/platforms.js'
@@ -66,23 +69,11 @@ import {createWorldBuilder} from './worlds/shared/build.js'
 
 // Live state is shared by reference. Position stays on the runner.
 const session={mode:0,paused:false}
-const player={
- vx:undefined,vy:undefined,vz:undefined,yaw:undefined,pitch:undefined,ground:undefined,
- grace:undefined,buffer:undefined,phase:0,camY:undefined,wallTime:0,kicked:false,chain:0,
- impact:0,contact:1,flight:'',deploy:0,apex:0,safe:null,crash:null,swimming:false,
- cutAway:false,pace:0,edgeTime:0,wall:null,runTime:0,kickLock:0,climb:null,pivot:null
-}
-const controls={
- stickX:0,stickZ:0,drag:undefined,stickId:undefined,touchSprint:false,sprintKey:'',
- lastForward:null,autoRun:false
-}
-const powerState={
- surfTime:0,surfYaw:0,surfSpan:20,grade:0,superKicked:false,hover:null,dash:null,
- powerHold:null,boostJump:false,autoChute:false,deferredRelease:false
-}
-const {effects,feedback}=createFeedback()
+const signals=createFeedback()
+const {effects,feedback}=signals
 const $=id=>document.getElementById(id)
-const {scene,camera,renderer}=createRenderer()
+const display=createRenderer()
+const {scene,camera,renderer}=display
 
 function resize(){
  camera.aspect=innerWidth/innerHeight
@@ -117,21 +108,12 @@ const region={
 
 const drawEruption=islandEffects(scene)
 
-const mountain=createHighlandTerrain()
-
-const surface=createGrid({region})
+const terrain=createTerrain({scene,session,region})
+const {mountain,surface,water,park,fieldFloor,seaFloor}=terrain
 const {height}=surface
+const progress=createProgress(session)
+const {race,route,airSchool,gateCount,checkpoints,update}=progress
 
-const park=waterPark()
-const fieldFloor={kind:'field',y:0}
-const route=[]
-const race={
- nextGate:4,summitStage:0,summitSave:null,start:undefined,checkpoint:undefined,passed:0,
- score:0,elapsed:0,started:false,won:false
-}
-const {airSchool,gateCount,checkpoints,update}=createProgress({session,route,race})
-
-const water=createWater({scene,session,region,surface})
 const {waterMaterial}=water
 
 const spray=waterSpray(scene)
@@ -152,7 +134,6 @@ const lowClouds=group(scene)
 const transition={wipe:0,returning:false,pendingLevel:null,pendingGuide:false}
 const navigation={portalPad:undefined,atlas:undefined}
 
-const pos=runner.position,keys=new Set()
 
 const gear=flightGear(body,runner,paint)
 const {suit,canopy}=gear
@@ -160,9 +141,9 @@ const bolts=[]
 
 // Flow is banked separately from the current chain and from pickup cooldowns.
 const abilities=new Abilities(world)
+const actor=createPlayer(avatar,abilities)
+const {player,powerState,pos}=actor
 const tide=createTide(scene,()=>{session.paused=true;resetInput()},()=>abilities.capacity)
-const seaFloor={kind:'surf',y:waterline}
-
 const chargeFX=chargeEffect(runner)
 
 const chart=document.createElement('canvas')
@@ -190,9 +171,9 @@ const practiceRuns=createPractice({
 const {
  runs,practiceRecords,practice,checkPracticeGates,practiceLanding
 }=practiceRuns
-const input=createControls({powerState,player,pos,abilities,controls,keys,$,session})
+const input=createControls({powerState,player,pos,abilities,$,session})
 const {
- cancelHold,resetInput,resume,autoAdvancing,showAutoRun,forwardPress
+ cancelHold,resetInput,resume,keys,controls,showAutoRun,forwardPress
 }=input
 const {
  portal,closet,journey,tour,beginGuide,enterPlayground,advanceTransition,advanceTour,startGame
@@ -213,22 +194,24 @@ const {changeMode,menu,openOutfits,openChart}=createMenu({
  tour,journey,session,transition,resume,$,controls,race,effects,resetInput,showAutoRun,
  closet,tide,abilities,rings,enterPlayground,recovery,player,portal,region
 })
-const {pickups,takeRing,collectRings}=createPickups({
+const pickupSystem=createPickups({
  effects,powerState,runIncline:()=>runIncline(),session,race,park,recovery,
  endSurf:()=>endSurf(),tide,pos,player,seaFloor,collectRun:value=>collectRun(value),
  bolts,abilities,update,rings,region,portal,controls,closet
 })
+const {takeRing,collectRings}=pickupSystem
 const gates=createGates({
  race,route,pos,session,player,collision,powerState,update,checkpoints,collectRings,effects,
  $,journey,closet,gateCount,recovery,suit,takeRing
 })
 const {withinDeck,nearDeck}=gates
 const {dashPath,plotDash,dashStep}=createDash({pos,collision,surface,powerState,avatar,collectRings})
-const {startSurf,collectRun,endSurf,runIncline,superWallKick,rideRamp}=createSurf({
+const surf=createSurf({
  abilities,tide,closet,powerState,chargeFX,feedback,session,player,pos,
  holdPower:()=>holdPower(),hoverStep:value=>hoverStep(value),avatar,seaFloor,water,
  park,collectRings
 })
+const {startSurf,collectRun,endSurf,runIncline}=surf
 const charging=createCharging({
  park,powerState,pos,player,avatar,abilities,collision,collectRings,tide,session,transition,
  portal,cancelHold,feedback,race,startSurf,chargeFX,endSurf,plotDash
@@ -252,11 +235,12 @@ const {turn,boundaries}=createEdges({
  player,avatar,race,session,gates,pos,fieldFloor,transition,route,recovery,beginGuide,
  powerState,region,feedback
 })
+const {stepSpecial}=createSpecialMoves({
+ actor,progress,recovery,charging,dashStep,flightGearControls,swim,collectRings,surf
+})
 const {movePlayer}=createLocomotion({
- keys,player,controls,autoAdvancing,race,session,effects,recovery,mountain,pos,region,trials,
- pickups,abilities,powerState,charging,dashStep,flightGearControls,swim,collectRings,
- rideRamp,seaFloor,fieldFloor,landing,turn,park,collision,feedback,superWallKick,surface,
- runs,airSchool,route,water,gates,splash,avatar
+ actor,input,progress,signals,recovery,terrain,practiceRuns,pickupSystem,stepSpecial,surf,
+ landing,turn,collision,gates,splash
 })
 const {step}=createSimulation({
  portal,pos,closet,powerState,charging,boundaries,race,effects,menu,session,player,
