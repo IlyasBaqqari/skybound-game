@@ -13,6 +13,14 @@ try{
  return r.abort()
  })
  await page.goto(url)
+ const graphics=await page.evaluate(()=>{
+  const gl=document.querySelector('#game')?.getContext('webgl2')
+  if(!gl||gl.isContextLost())return null
+  const info=gl.getExtension('WEBGL_debug_renderer_info')
+  return [gl.getParameter(gl.VERSION),gl.getParameter(info?.UNMASKED_RENDERER_WEBGL??gl.RENDERER)]
+ })
+ assert.ok(graphics,'No live WebGL 2 game canvas. Page errors: '+errors.join(', '))
+ console.log('Chromium',browser.version(),...graphics)
  const expectCard=async name=>{
  await page.locator('#lesson[open]').waitFor()
  assert.equal(await page.textContent('#lessonName'),name)

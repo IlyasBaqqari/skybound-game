@@ -86,6 +86,19 @@ Follow [local verification](../README.md#local-verification) for environment and
 
 A report marked **STALE** describes different inputs, environment, evidence or reference. Even staging files or committing can change the recorded Git state. Recheck the intended checkout. A failed, blocked or inconclusive check, missing required coverage, a quick pass or a diagnostic cannot certify a release. If direct and automated results disagree, keep both logs and rerun fresh without reuse.
 
+### Reproduce the CI smoke check
+
+The [standalone workflow](../.github/workflows/standalone.yml) runs on pushes and pull requests with Node 26 on Ubuntu. The [first-run test](../tests/bundle/first-run-bundle.mjs) serves the built HTML through Playwright and blocks other requests. No Vite server is needed. In a clean checkout run the following commands. On a machine with browser libraries already installed, omit `-- --with-deps`.
+
+```sh
+npm ci
+npm run build
+npm run test:install -- --with-deps
+SKYBOUND_IN_PROCESS_GPU=1 node tests/bundle/first-run-bundle.mjs
+```
+
+Look for the Chromium version, WebGL 2 version and renderer, then the fresh touch profile success message. This checks welcome cards, hidden controls, reload and lesson review. Keep traversal, returning saves, offline and performance checks in local full verification until the hosted runner's WebGL support is confirmed.
+
 ### Commit the result
 
 Review `git diff`, stage intended paths explicitly and inspect `git diff --cached` and `git diff --cached --check`. For game changes include the regenerated [standalone HTML](../dist/index.html) with its sources. Keep captures, browser binaries and saves local. Follow [AGENTS.md](../AGENTS.md#ship-changes) for commits and publishing.

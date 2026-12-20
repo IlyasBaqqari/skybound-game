@@ -1,0 +1,28 @@
+name: Standalone game
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  first-run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: npm ci
+      - run: npm run build
+      - name: Install Chromium and Linux dependencies
+        run: npm run test:install -- --with-deps
+      - name: Check WebGL 2 and first launch
+        env:
+          SKYBOUND_IN_PROCESS_GPU: '1'
+        run: node tests/bundle/first-run-bundle.mjs
