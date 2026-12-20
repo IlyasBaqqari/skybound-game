@@ -1,8 +1,21 @@
 import { parseArgs } from 'node:util'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, linkSync, unlinkSync, cpSync, writeFileSync } from 'node:fs'
-import { affected, digest, freeze, inputs, machine, read, root, save, tree } from './state.mjs'
-import { inventory, select } from './inventory.mjs'
+import {
+  affected,
+  revisionInputs,
+  digest,
+  freeze,
+  inputs,
+  machine,
+  read,
+  root,
+  save,
+  tree,
+} from './state.mjs'
+import { inventory } from './inventory.mjs'
+import { extra, planChecks } from './selection.mjs'
+import { capture, trustedChecks, validateTrusted } from './reference.mjs'
 import { coverage } from './evidence.mjs'
 import { execute, serve } from './execute.mjs'
 
@@ -12,6 +25,7 @@ const {
 } = parseArgs({
   allowPositionals: true,
   options: {
+    base: { type: 'string' },
     phase: { type: 'string' },
     run: { type: 'string' },
     only: { type: 'string' },
@@ -93,6 +107,10 @@ function reuse(report) {
 }
 
 function describe(report) {
+  const passed = report.status === 'passed' && !report.stale
+  report.certified =
+    passed && report.scope === 'full' && !report.checks.some((c) => c.status !== 'passed')
+  report.remaining = report.checks.filter((c) => !complete(c)).map((c) => c.id)
   if (args.json) {
     const { inputs, machine, calibration, ...summary } = report
     console.log(
@@ -124,15 +142,27 @@ function describe(report) {
       .filter(Boolean)
       .join(' · '),
   )
-  if (scope === 'quick' && report.reasons) {
-    const skipped = checks.filter((c) => c.status === 'skipped')
-    const groups = [...new Set(skipped.flatMap((c) => c.groups))]
+  if (report.plan) {
     console.log(
-      'Selected by ' +
-        [...new Set(Object.values(report.reasons || {}).flat())].join(', ') +
-        '. Unchecked ' +
-        (groups.join(', ') || 'none') +
-        '. Development only.',
+      'Base ' +
+        report.comparisonBase.slice(0, 12) +
+        ' · Tier ' +
+        report.plan.tier +
+        ' · ' +
+        report.plan.reasons.join(', '),
+    )
+    console.log(
+      'Selected ' +
+        checks
+          .filter((c) => c.required)
+          .map((c) => c.id)
+          .join(', '),
+    )
+    console.log(
+      'Remaining ' +
+        (report.remaining.join(', ') || 'none') +
+        ' · ' +
+        (report.certified ? 'Release certified' : 'No release certification'),
     )
   }
   if (totals)
@@ -151,11 +181,12 @@ function show() {
   try {
     report.stale =
       digest(report.inputs) !== digest(inputs()) ||
-      digest(report.machine) !== digest(machine()) ||
+      (report.machine && digest(report.machine) !== digest(machine())) ||
       !intact(report) ||
-      (report.scope === 'baseline'
-        ? reference(report.phase).id !== report.id
-        : reference(report.phase).hash !== report.reference)
+      (!report.gitBase &&
+        (report.scope === 'baseline'
+          ? reference(report.phase).id !== report.id
+          : reference(report.phase).hash !== report.reference))
   } catch {
     report.stale = true
   }
@@ -206,34 +237,71 @@ async function verify() {
     if (args.only && scope !== 'quick') throw Error('--only requires verify:quick')
     if (baseline && existsSync(pointer(phase))) throw Error('Reference already frozen for ' + phase)
     report.inputs = inputs()
-    report.machine = machine()
+    if (args.base && (!['quick', 'development'].includes(scope) || args.phase))
+      throw Error('Use --base with verify or verify:quick, without --phase')
     const checks = inventory()
-    report.checks = checks.map((check) => ({ ...check, required: true, status: 'blocked' }))
+    let before, trusted
     if (!baseline) {
-      if (!existsSync(pointer(phase))) throw Error('Missing reference for ' + phase)
-      const ref = (ctx.baseline = reference(phase))
-      report.reference = ref.hash
-      report.baseline = ref.id
-      report.browser = ref.browser
-      report.changes = compatible(report, ref)
-      report.reasons = select(report.changes, scope === 'full', ref.inputs.files)
+      if (args.base) {
+        report.gitBase = true
+        before = revisionInputs(args.base)
+      } else {
+        if (!existsSync(pointer(phase)))
+          throw Error(
+            'Missing reference. Use verify -- --base <starting commit> or freeze a named baseline.',
+          )
+        ctx.baseline = reference(phase)
+        before = ctx.baseline.inputs
+        report.reference = ctx.baseline.hash
+        report.baseline = ctx.baseline.id
+        report.browser = ctx.baseline.browser
+      }
+      report.comparisonBase = ctx.docBase = before.revision
+      report.changes = affected(before, report.inputs)
+      report.plan = planChecks(
+        report.changes,
+        before.files,
+        report.inputs.files,
+        scope === 'full' || !!args.only,
+      )
+      if (args.only) report.plan.reasons = ['diagnostic']
     }
-    report.checks = checks.map((check) => {
-      const { groups, id } = check
+    const all = baseline
+      ? checks
+      : [...extra.filter((c) => report.plan.ids.includes(c.id)), ...checks]
+    report.checks = all.map((check) => {
+      const { id, groups } = check
       const required = args.only
         ? id === args.only
         : baseline
           ? groups.includes('parity') || ['build', 'scenes'].includes(id)
-          : !!report.reasons.all || groups.some((group) => report.reasons[group])
+          : report.plan.ids.includes(id)
       return { ...check, required, dir: dir + '/' + id, status: required ? 'blocked' : 'skipped' }
     })
-    if (!report.checks.some((c) => c.required)) throw Error('No matching check')
+    const selected = report.checks.filter((c) => c.required)
+    if (!selected.length) throw Error('No matching check')
+    if (baseline || selected.some((c) => c.id !== 'docs')) report.machine = machine()
     if (baseline) {
       freeze(dir + '/source', report.inputs.files)
       report.checks.sort((a, b) => Number(b.id === 'build') - Number(a.id === 'build'))
+    } else {
+      if (
+        !args.only &&
+        report.changes.some((p) => p.startsWith('tests/') || p === 'package.json')
+      ) {
+        trusted = await trustedChecks(base, before.revision, checks, report.changes)
+      }
+      if (selected.some((c) => c.groups.includes('parity') || c.id === 'scenes')) {
+        if (report.gitBase) {
+          compatible(report, { inputs: before, machine: report.machine })
+          ctx.baseline = await capture(report, ctx, selected)
+          report.reference = ctx.baseline.hash
+          report.browser = ctx.baseline.browser
+        } else compatible(report, ctx.baseline)
+      }
     }
     report.key = digest([version, report.inputs, report.machine, report.reference, checks])
-    const old = !baseline && args.reuse && !args.fresh && reuse(report)
+    const old = !baseline && !trusted && args.reuse && !args.fresh && reuse(report)
     record()
     for (const check of report.checks) {
       if (!check.required) continue
@@ -247,7 +315,12 @@ async function verify() {
         check.status = 'reused'
         check.from = old.id
       } else {
-        if (!server && !check.groups.includes('static') && check.id !== 'build') {
+        if (
+          !server &&
+          !check.groups.includes('static') &&
+          !check.groups.includes('infrastructure') &&
+          !['build', 'first-run-bundle'].includes(check.id)
+        ) {
           server = await serve('.', base + '/vite-cache', process.env.SKYBOUND_PORT)
           report.port = ctx.port = server.port
         }
@@ -259,16 +332,25 @@ async function verify() {
       record()
     }
     ctx.signal.throwIfAborted()
-    report.totals = coverage(report.checks, scope === 'full' || (!args.only && report.reasons?.all))
+    const full = !args.only && report.plan?.tier === 4
+    report.totals = coverage(report.checks, full)
+    validateTrusted(trusted, report.checks, full)
     report.calibration = ctx.calibration
     report.build = ctx.build
     if (baseline) {
       if (!ctx.browser || !ctx.calibration || !ctx.build) throw Error('Missing baseline metadata')
       report.browser = ctx.browser
-    } else if (ctx.browser && ctx.browser !== report.browser) throw Error('Browser version changed')
-    if (digest(report.inputs) !== digest(inputs()) || digest(report.machine) !== digest(machine()))
+    } else if (ctx.browser && report.browser && ctx.browser !== report.browser)
+      throw Error('Browser version changed')
+    if (
+      digest(report.inputs) !== digest(inputs()) ||
+      (report.machine && digest(report.machine) !== digest(machine()))
+    )
       throw Error('Inputs changed during verification')
-    if (!baseline && reference(phase).hash !== report.reference) throw Error('Reference changed')
+    if (report.gitBase && ctx.baseline && digest(tree(ctx.baseline.dir)) !== report.reference)
+      throw Error('Git reference changed')
+    if (!baseline && !report.gitBase && reference(phase).hash !== report.reference)
+      throw Error('Reference changed')
     report.status = 'passed'
   } catch (error) {
     report.status =
@@ -287,7 +369,11 @@ async function verify() {
       active.error = report.error
       active.rerun = baseline
         ? 'npm run baseline -- --phase ' + phase
-        : 'npm run verify:quick -- --phase ' + phase + ' --only ' + active.id + ' --fresh'
+        : 'npm run verify:quick -- ' +
+          (report.gitBase ? '--base ' + report.comparisonBase : '--phase ' + phase) +
+          ' --only ' +
+          active.id +
+          ' --fresh'
     }
   } finally {
     try {
@@ -317,7 +403,7 @@ async function verify() {
 
 try {
   if (scope === 'report') show()
-  else if (['baseline', 'quick', 'full'].includes(scope)) await verify()
+  else if (['baseline', 'quick', 'full', 'development'].includes(scope)) await verify()
   else throw Error('Expected baseline, quick, full or report')
 } catch (error) {
   console.error(error.message)

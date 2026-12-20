@@ -1,12 +1,13 @@
 import { spawn } from 'node:child_process'
 import { openSync, closeSync, readFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { createServer } from 'vite'
+import { copyFileSync } from 'node:fs'
 import { environment, read, sha } from './state.mjs'
 import { evidence, parity } from './evidence.mjs'
 import { assessPair, calibrate, compareScenes } from './scenes.mjs'
 
 export async function serve(root, cacheDir, port) {
+  const { createServer } = await import('vite')
   const server = await createServer({
     root: resolve(root),
     cacheDir: resolve(cacheDir),
@@ -58,10 +59,11 @@ function diagnostic(log) {
     .slice(0, 260)
 }
 
-export async function run(command, dir, port, reference, signal) {
+export async function run(command, dir, port, reference, signal, options = {}) {
   signal.throwIfAborted()
   mkdirSync(dir, { recursive: true })
   const env = { ...environment(), SKYBOUND_ARTIFACTS: resolve(dir) }
+  if (options.docBase) env.SKYBOUND_DOC_BASE = options.docBase
   if (port) env.SKYBOUND_PORT = port
   if (reference) env.SKYBOUND_REFERENCE = resolve(reference)
   const parts = command.split(' ')
@@ -76,6 +78,7 @@ export async function run(command, dir, port, reference, signal) {
   try {
     child = spawn(program === 'node' ? process.execPath : program, parts, {
       env,
+      cwd: options.cwd,
       stdio: ['ignore', fd, fd],
       detached: process.platform !== 'win32',
     })
@@ -179,7 +182,19 @@ export async function execute(check, ctx) {
     }
     return {}
   }
-  const log = await run(command, dir, port, undefined, signal)
+  let cwd
+  if (id === 'install') {
+    // Keep the user's installation untouched.
+    cwd = ctx.base + '/clean'
+    mkdirSync(cwd)
+    for (const file of ['package.json', 'package-lock.json']) copyFileSync(file, cwd + '/' + file)
+  }
+  const log = await run(command, dir, port, undefined, signal, {
+    cwd,
+    docBase: id === 'docs' ? ctx.docBase : undefined,
+  })
+  if (id === 'first-run-bundle' && !/^Chromium .+ WebGL 2/m.test(log))
+    throw Error('Missing WebGL 2 evidence')
   if (id === 'build') {
     const hash = sha(readFileSync(dir + '/build/index.html'))
     const tracked = sha(readFileSync('dist/index.html'))
