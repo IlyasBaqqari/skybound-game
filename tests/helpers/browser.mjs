@@ -12,6 +12,7 @@ export function launchBrowser({webgl=true}={}){
  const executablePath=process.env.SKYBOUND_CHROMIUM||(existsSync(system)?system:undefined)
  const args=['--no-sandbox']
  if(webgl)args.push('--enable-unsafe-swiftshader')
+ if(process.env.SKYBOUND_IN_PROCESS_GPU==='1')args.push('--in-process-gpu')
  return chromium.launch({executablePath,args})
 }
 

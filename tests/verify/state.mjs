@@ -107,6 +107,7 @@ export function environment() {
     'TZ',
     'SKYBOUND_CHROMIUM',
     'SKYBOUND_PORT',
+    'SKYBOUND_IN_PROCESS_GPU',
   ])
     if (process.env[key]) env[key] = process.env[key]
   return env
@@ -141,6 +142,7 @@ export function machine() {
       warmup: 10,
       milliseconds: 3000,
       cycles: 2,
+      inProcessGPU: process.env.SKYBOUND_IN_PROCESS_GPU === '1',
       renderer: 'Chromium headless with SwiftShader enabled',
     },
   }

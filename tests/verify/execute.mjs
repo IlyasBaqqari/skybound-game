@@ -48,7 +48,9 @@ function diagnostic(log) {
       actual[1].slice(0, 70)
     )
   }
-  const i = lines.findIndex((line) => /Error:|Error \[|^error |^✖|^\[warn\]/i.test(line))
+  const i = lines.findIndex((line) =>
+    /Error:|Error \[|Timeout \d+ms|^error |^✖|^\[warn\]/i.test(line),
+  )
   return (i < 0 ? lines.slice(-6) : lines.slice(i, i + 6))
     .filter((line) => !/^\s+at /.test(line))
     .join(' ')
@@ -137,7 +139,23 @@ export async function execute(check, ctx) {
     if (!baseline) {
       const first = await sample('first')
       const second = await sample('second')
-      ctx.calibration = calibrate(first, second)
+      try {
+        ctx.calibration = calibrate(first, second)
+      } catch (error) {
+        // Keep both original samples. Only timing noise can trigger a second
+        // independent pair. Never retry a changed scene or listener count.
+        if (!error.message.startsWith('Unstable references')) throw error
+        check.noise = error.message
+        const third = await sample('third')
+        const fourth = await sample('fourth')
+        try {
+          ctx.calibration = calibrate(third, fourth)
+        } catch (retry) {
+          throw Object.assign(retry, { status: 'inconclusive' })
+        }
+        compareScenes(ctx.calibration, first)
+        compareScenes(ctx.calibration, second)
+      }
     } else {
       const initial = compareScenes(baseline.calibration, await sample('candidate'))
       if (initial.length) {
