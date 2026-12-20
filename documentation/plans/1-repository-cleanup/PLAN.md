@@ -3,7 +3,7 @@ model: "GPT-6.3 Astra"
 effort: "Light"
 metadata_source: "User-supplied model and effort labels"
 created_at: "2026-12-16T23:24:54Z"
-updated_at: "2026-12-20T14:37:58Z"
+updated_at: "2026-12-20T14:41:52Z"
 id: 1
 status: completed
 ---
@@ -12,7 +12,7 @@ status: completed
 
 ## Summary
 
-Phases 1 through 3D are complete locally. [Phase 4](#phase-4--stabilisation) added the [developer guide](../../DEVELOPMENT.md) and [first-run workflow](../../../.github/workflows/standalone.yml). All 45 local checks passed. Phase 4 is complete. [Phase 4B](#phase-4b--risk-based-verification-and-agent-efficiency) is complete locally. All 45 release checks and three additional checks passed. [Phase 4C](#phase-4c--agent-workflow-efficiency) is complete locally.
+**Plan 1 is complete through Phase 4C.** The cleanup established portable regression checks, separated game systems by responsibility and added [local verification](../../../README.md#local-verification), a [developer guide](../../DEVELOPMENT.md) and [first-run CI](../../../.github/workflows/standalone.yml). [Phase 4B](#phase-4b--risk-based-verification-and-agent-efficiency) passed 48 local checks. [Phase 4C](#phase-4c--agent-workflow-efficiency) streamlined agent instructions and added handover checks. The historical review below is superseded. No implementation phases remain.
 
 ## Mandatory execution rule
 
@@ -394,6 +394,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 | 2026-12-20T14:15:19Z | Project owner | Execute Phase 4B. | Adopt the measured local workflow and stop after Phase 4B. |
 | 2026-12-20T14:32:42Z | Project owner | Implement Phase 4C locally. | Simplify guidance and planning while keeping verification unchanged. |
 | 2026-12-20T14:37:58Z | Project owner | Add a Phase 4C freshness check on resume. | Use Git in the handover without extra background work or effort configuration. |
+| 2026-12-20T14:41:52Z | Project owner | Close Plan 1 and submit it for review against `main`. | Keep the separate Plan 4 proposal outside the pull request diff. |
 
 ## Reviews
 
@@ -405,7 +406,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 
 ## Progress and handoff
 
-See the [current handover](PROGRESS.md#current-handover) for Phase 4C.
+See the [current handover](PROGRESS.md#current-handover) for the final review status.
 
 [Turn 20](PROGRESS.md#turn-20--complete-phase-4) closes Phase 4 using the local results from [Turn 18](PROGRESS.md#turn-18--document-development-and-add-first-run-ci). [Turn 21](PROGRESS.md#turn-21--complete-phase-4b) records Phase 4B, rollback points and verification limits.
 
