@@ -77,7 +77,7 @@ try{
  if(process.env.QUICK&&name!=='volcano'&&name!=='inside')return
  await run('view',...args)
  await page.waitForTimeout(220)
- await page.screenshot({path:'test-artifacts/isle-'+name+'.jpg',quality:90})
+ await page.screenshot({path:(process.env.SKYBOUND_ARTIFACTS||'test-artifacts')+'/isle-'+name+'.jpg',quality:90})
  }
  await run('fast');await run('travel')
  assert(await page.isVisible('#worlds'))

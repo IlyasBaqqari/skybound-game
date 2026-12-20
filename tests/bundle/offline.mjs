@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import {launchBrowser} from '../helpers/browser.mjs'
 
 // Resolve the current bundle's lexical names without changing the file we play.
-const outDir='test-artifacts/3b/offline-map'
+const outDir=(process.env.SKYBOUND_ARTIFACTS||'test-artifacts/3b')+'/offline-map'
 await build({logLevel:'error',build:{outDir,sourcemap:'hidden'}})
 const file='dist/index.html'
 const html=await readFile(file,'utf8')

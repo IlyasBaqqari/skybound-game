@@ -3,14 +3,14 @@ import {existingPlayer} from '../helpers/existing-player.mjs'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
-const root='test-artifacts/3b'
+const root=process.env.SKYBOUND_ARTIFACTS||'test-artifacts/3b'
 const [label='candidate',only]=process.argv.slice(2)
 const dir=root+'/'+label
 await mkdir(dir,{recursive:true})
 async function compare(name,data){
  await writeFile(dir+'/'+name,data,{flag:label==='reference'?'wx':'w'})
  if(label==='reference')return
- const expected=await readFile(root+'/reference/'+name)
+ const expected=await readFile((process.env.SKYBOUND_REFERENCE||root+'/reference')+'/'+name)
  if(name.endsWith('.png'))assert.ok(expected.equals(data),name+' pixels changed')
  else{
   const rows=expected.toString().split('\n')

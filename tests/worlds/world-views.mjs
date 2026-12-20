@@ -6,7 +6,7 @@ import {mkdir,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import baseline from './world-views.json' with {type:'json'}
 
-const output=process.argv[2]||'test-artifacts/views'
+const output=process.argv[2]||process.env.SKYBOUND_ARTIFACTS||'test-artifacts/views'
 const worlds=['highland-park','saffron-rift','solara-isles']
 const hash=data=>createHash('sha256').update(data).digest('hex')
 
@@ -43,6 +43,7 @@ try{
  const manifest={}
  for(const [index,name] of worlds.entries()){
   const {world,items,image,...view}=await page.evaluate(i=>window.captureWorld(i),index)
+  await writeFile(join(output,name+'.json'),JSON.stringify(items))
   assert.equal(world,index)
   assert.equal(items.length,baseline[name].count)
   assert.equal(new Set(items.map(([id])=>id)).size,items.length)

@@ -212,7 +212,7 @@ function harness(){
  ok(race.won&&race.passed===4,'finish water level')
  ok(race.score===33&&race.score===rings.length,'all mountain, lake and kick rings')
  if(fresh)clearTimes()
- return race.elapsed
+ return {id:session.mode,time:race.elapsed}
  },
  course(){build(16);frame(previous)},
  awards(){

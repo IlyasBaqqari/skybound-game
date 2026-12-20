@@ -54,6 +54,7 @@ try{
  }
  }
  await page.reload()
+ assert.equal((await stats())[4],0xfff6db,'Solar Crown after reload')
  assert.deepEqual(await stats(),[0,300,300,300,0xfff6db,false])
  assert.deepEqual(await page.evaluate(()=>window.checkWorld()),[300,300])
  await draw();await shot('game')

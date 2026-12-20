@@ -28,7 +28,7 @@ try{
  await page.keyboard.up('a')
  await advance(24)
  assert(!await page.isVisible('#worlds'))
- if(!await page.isVisible('#portalHint'))await page.screenshot({path:'test-artifacts/portal-bundle-check.png'})
+ if(!await page.isVisible('#portalHint'))await page.screenshot({path:(process.env.SKYBOUND_ARTIFACTS||'test-artifacts')+'/portal-bundle-check.png'})
  assert(await page.isVisible('#portalHint'))
  await advance(10)
  assert(await page.isVisible('#worlds'))

@@ -53,12 +53,13 @@ function run(){
  }
  assert(race.won&&race.passed===3,'incomplete '+test)
  if(test==='keyboard'||test==='late')assert(race.score===7,'air collections '+test)
- results.push([test,race.elapsed,race.passed,race.score])
+ results.push([session.mode,test,race.elapsed,race.passed,race.score])
  }
  return results
 }
 try{
  await page.addInitScript(()=>{window.requestAnimationFrame=()=>0})
  await page.goto(baseURL)
- console.log(await page.evaluate(()=>window.test()))
+ const results=await page.evaluate(()=>window.test())
+ console.log('Flight finishes',JSON.stringify(results))
 }finally{await browser.close()}

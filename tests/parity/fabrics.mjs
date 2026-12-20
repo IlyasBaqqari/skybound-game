@@ -28,11 +28,20 @@ try {
     }
     return results
   })
-  await mkdir('test-artifacts/3c', { recursive: true })
-  const file = 'test-artifacts/3c/prints.json'
+  const dir = process.env.SKYBOUND_ARTIFACTS || 'test-artifacts/3c'
+  await mkdir(dir, { recursive: true })
+  const file = dir + '/prints.json'
   assert.equal(Object.keys(prints).length, 81)
-  if (process.argv[2] === 'reference') await writeFile(file, JSON.stringify(prints), { flag: 'wx' })
-  else assert.deepEqual(prints, JSON.parse(await readFile(file)))
+  if (process.argv[2] === 'reference' || process.env.SKYBOUND_REFERENCE)
+    await writeFile(file, JSON.stringify(prints), { flag: 'wx' })
+  if (process.argv[2] !== 'reference') {
+    const expected = JSON.parse(
+      await readFile((process.env.SKYBOUND_REFERENCE || dir) + '/prints.json'),
+    )
+    for (const [name, pixels] of Object.entries(prints))
+      assert.deepEqual(pixels, expected[name], name)
+    assert.deepEqual(prints, expected)
+  }
   console.log('All 81 textures and cache identities checked')
 } finally {
   await browser.close()

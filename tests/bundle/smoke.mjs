@@ -25,7 +25,7 @@ try{
  }else window.frame(window.now)
  },i)
  console.log(i,await page.locator('#place').textContent())
- if([0,4,6,7,8,9,10,11,12,13].includes(i))await page.screenshot({path:'test-artifacts/v4-'+i+'.jpg'})
+ if([0,4,6,7,8,9,10,11,12,13].includes(i))await page.screenshot({path:(process.env.SKYBOUND_ARTIFACTS||'test-artifacts')+'/v4-'+i+'.jpg'})
  }
  if(errors.length)throw Error('Render failure')
 }finally{await browser.close()}

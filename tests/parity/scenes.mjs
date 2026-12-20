@@ -58,7 +58,7 @@ function prepare(){
 
 const cyclesToRun=Number(process.argv[3]??2)
 assert.ok(Number.isInteger(cyclesToRun)&&cyclesToRun>=2)
-const dir='test-artifacts/3b/'+(process.argv[2]||'candidate')
+const dir=(process.env.SKYBOUND_ARTIFACTS||'test-artifacts/3b')+'/'+(process.argv[2]||'candidate')
 await mkdir(dir,{recursive:true})
 const browser=await launchBrowser()
 try{
