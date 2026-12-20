@@ -1,0 +1,71 @@
+const {PI,max}=Math
+import {navy,teal,wood,sand,foam,hot,hue} from './palette.js'
+
+export function vilaSol(kit){
+ const {practice,height,routes,beam,cyl,solid,token,power,sign,post,bunting,deck}=kit
+ // Vila Sol. The quays turn inland past the market, cut back along the
+ // hillside, then cross the gap above the plaza to the upper bairro.
+ const roofs=[
+ [-305,-88,16.1,9],[-292,-84,17.6,11],[-278,-90,19.3,8],[-265,-94,20,11],
+ [-252,-86,18.7,10],[-239,-81,17.8,8],[-226,-89,19,11],[-214,-96,20.7,8],
+ [-201,-92,22.3,10],[-189,-101,23.4,9],[-191,-115,25,10],[-205,-120,26.3,9],
+ [-218,-116,24.8,9],[-229,-108,23.5,8],[-239,-113,24.9,6.8],
+ [-267,-117,25.4,6.8],[-277,-110,27,8],[-291,-114,28.6,11],[-304,-121,30,10],
+ [-300,-134,31.5,8],[-288,-143,32.9,10],[-274,-141,31.8,9],[-261,-134,33,10],
+ [-248,-140,34.7,9],[-237,-150,36.2,10],[-224,-145,37.8,9],[-212,-137,36.3,10],
+ [-201,-145,35.3,8],[-188,-150,37,10],[-178,-140,38.1,9]
+ ]
+ const village=roofs.map(([x,z,y,w],i)=>{
+ const p=deck(x,y,z,w,i===14||i===15?'pier':'house',i+3,teal)
+ token(5,p)
+ if(i===14||i===15)power(p,'dash')
+ if(i%4===1){
+ for(let k=-2;k<=2;k++)beam(k%2?foam:hot,x+k*1.04,y-1.35,z+w/2+.86,1.02,.19,1.83)
+ solid(x,y-1.255,z+w/2+.86,5.2,1.83)
+ }
+ return p
+ })
+ // Side alleys have one-storey shops, staggered terraces and a clock tower.
+ for(const [i,[x,z,y,w]] of [
+ [-312,-111,22,7],[-300,-105,23,6],[-272,-102,20,5],[-298,-96,17.1,5],
+ [-257,-96,16,5],[-222,-103,18,5],[-207,-104,19,6],[-185,-126,28,7],
+ [-179,-118,21,5],[-211,-127,23,5],[-283,-122,23,6],[-297,-124,22,4],
+ [-283,-132,25,5],[-266,-147,30,6],[-229,-130,28,8],[-221,-135,28,5],
+ [-244,-132,26,5],[-236,-138,31,6],[-203,-136,29,5],[-195,-131,24,5],
+ [-193,-141,31,5],[-184,-139,33,4],[-177,-128,28,7],[-313,-130,25,7]
+ ].entries())deck(x,max(y,height(x,z)+2.5),z,w,'house',i+13)
+ for(let i=0;i<5;i++)deck(-309,13.6+i*.52,-75-i*2.1,3.6,'pier',i,hot)
+ for(const [a,b] of [[0,2],[4,6],[9,11],[13,16],[17,20],[22,25],[27,29]]){
+ const p=village[a],q=village[b]
+ bunting(p.x,p.y+6,p.z,q.x,q.y+6,q.z)
+ }
+ plaza()
+ function plaza(){
+ // Fountain at the pedestrian square and covered produce stands.
+ cyl(sand,-253,18.6,-118,4.8,5,3.2,16)
+ cyl(0x1accda,-253,20.22,-118,4.15,4.15,.12,16)
+ solid(-253,20.28,-118,9.6,9.6,'rock').radius=4.8
+ cyl(foam,-253,21.3,-118,.47,.65,2.3)
+ cyl(teal,-253,22.42,-118,1.94,1.05,.48)
+ solid(-253,22.66,-118,3.86,3.86,'rock').radius=1.93
+ for(const [j,x] of [-261,-254,-247].entries()){
+ const z=-105+j*1.1,y=height(x,z)
+ for(const k of [-1,1])post(wood,x+2*k,z,y+3.6,y-1,.22)
+ for(let k=-2;k<=2;k++)beam(k%2?foam:hue(j+1),x+k,y+3.6,z,.98,.18,3.8)
+ solid(x,y+3.69,z,5,3.8)
+ beam(wood,x,y+.38,z,4,1.1,1.7)
+ }
+ }
+ const bell=deck(-215,43,-151,6.8,'house',4)
+ for(const k of [-1,1]){
+ const dial=cyl(foam,bell.x,bell.y-2.6,bell.z+k*3.53,1.83,1.83,.18,16)
+ dial.rotation.x=PI/2
+ beam(navy,bell.x,bell.y-2.1,bell.z+k*3.68,.18,1.28,.1)
+ beam(navy,bell.x+.5,bell.y-2.58,bell.z+k*3.69,1.14,.17,.11)
+ }
+ sign(bell.x,43,bell.z,hot)
+ village[14].dashTo=village[15];village[15].dashTo=village[14]
+ power(village[29],'jump')
+ practice('Bairro Beat','Cross the plaza with a charged dash',village)
+ routes.push(village)
+}
