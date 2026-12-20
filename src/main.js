@@ -1,3 +1,7 @@
+import {createLandscapePass} from './worlds/shared/landscape-pass.js'
+import {createNavigation} from './worlds/shared/navigation.js'
+import {createLayout} from './worlds/shared/layout.js'
+import {createWorldScene} from './worlds/shared/world-scene.js'
 import {createView} from './core/view.js'
 import {createRadar} from './ui/radar.js'
 import {createSpecialMoves} from './player/special-moves.js'
@@ -87,9 +91,7 @@ function resize(){
 window.onresize=resize;resize()
 const lighting=createLighting({scene,renderer})
 
-const random={seed:11}
-
-const geometry=createGeometry({random})
+const geometry=createGeometry()
 const {group}=geometry
 
 const skyLayers=createSky({geometry,scene,getFocus:()=>runner.position})
@@ -129,12 +131,11 @@ const {vegetation}=createVegetation({
 // Optional local runs. Start at either mint gate. Each direction has its own record.
 // Leaving the area clears the attempt without interrupting exploration.
 const riftAir=riftFlights(scene),isleAir=islandFlights(scene)
-const trials={descent:riftAir,attempt:null,practiceGate:null}
+const trials={descent:riftAir,attempt:null,practiceGate:null,forWorld:isles=>isles?isleAir:riftAir}
 
 const lowClouds=group(scene)
 
 const transition={wipe:0,returning:false,pendingLevel:null,pendingGuide:false}
-const navigation={portalPad:undefined,atlas:undefined}
 
 
 const gear=flightGear(body,runner,paint)
@@ -148,7 +149,6 @@ const {player,powerState,pos}=actor
 const tide=createTide(scene,()=>{session.paused=true;resetInput()},()=>abilities.capacity)
 const chargeFX=chargeEffect(runner)
 
-const chart=document.createElement('canvas')
 
 
 const decks=createPlatforms({
@@ -172,6 +172,7 @@ const practiceRuns=createPractice({
 const {
  runs,practiceRecords,practice,checkPracticeGates,practiceLanding
 }=practiceRuns
+const navigation=createNavigation({terrain,platforms,collections,runs,race})
 const input=createControls({powerState,player,pos,abilities,$,session})
 const {
  cancelHold,resetInput,resume,keys,controls,showAutoRun,forwardPress
@@ -294,12 +295,17 @@ const view=createView({actor,terrain,progress,display,collision,lighting,portal,
 const {animate,render}=createRender({
  actor,region,progress,display,rings,view,portal,tour,tide,drawEruption,$,hud,dashTrail,effects,transition
 })
+const worldScene=createWorldScene({
+ display,lighting,skyLayers,drawEruption,region,geometry,world,blocks,rings,platforms,bolts,avatar
+})
+const layout=createLayout({
+ geometry,blocks,platforms,decks,collections,terrain,practice,abilities,skyLayers,lowClouds,
+ course,playground,markers,tide,progress
+})
+const landscape=createLandscapePass({field,roads,vegetation,collision,terrain,platforms,lightning,tide})
 const {build}=createWorldBuilder({
- closet,trials,abilities,transition,region,surface,isleAir,riftAir,drawEruption,skyLayers,
- lighting,scene,session,$,blocks,bolts,world,rings,platforms,collections,runs,race,route,
- random,field,lowClouds,decks,mountain,geometry,practice,playground,course,park,markers,tide,
- gateCount,navigation,roads,vegetation,collision,lightning,chart,water,avatar,renderer,
- portal,update,recovery,resume
+ closet,practiceRuns,abilities,transition,terrain,worldScene,progress,$,collections,
+ layout,landscape,navigation,portal,recovery,resume
 })
 
 let previous=performance.now(),acc=0

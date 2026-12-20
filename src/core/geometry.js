@@ -2,7 +2,9 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
-export function createGeometry({random}){
+export function createGeometry(){
+ const random={seed:11}
+ function resetSeed(){random.seed=233}
  const rand=()=> (random.seed=random.seed*16807%2147483647)/2147483647
  const orange=0xff570d, navy=0x172942, white=0xf6f7fc, mint=0x28ffd2
  const materials=new Map()
@@ -37,5 +39,5 @@ export function createGeometry({random}){
   g.clear()
   g.add(new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,flatShading:true})))
  }
- return {rand,orange,navy,white,mint,mesh,group,box,rock,batch}
+ return {resetSeed,rand,orange,navy,white,mint,mesh,group,box,rock,batch}
 }
