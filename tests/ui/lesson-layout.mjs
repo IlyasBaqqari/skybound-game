@@ -9,7 +9,14 @@ try{
  const fonts=['barlow/latin-600','barlow/latin-700','barlow-condensed/latin-800-italic'].map(p=>
  read('node_modules/@fontsource/'+p+'.css').replaceAll('./files/','/node_modules/@fontsource/'+p.split('/')[0]+'/files/'))
  const styles=[...fonts,...['progression','style','tide'].map(p=>read('styles/'+p+'.css'))].join('\n')
- await page.route('**/cards',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset=utf-8><style>'+styles+'</style><body><script>'+read('src/levels/lessons.js').replaceAll('export ','')+read('src/levels/campaign.js').match(/const names=\[[^\]]+\]/)[0]+'</script>'}))
+ // Keep the illustration fixture independent of the campaign's other imports and styles.
+ const names=read('src/levels/campaign.js').match(/export\s+(const\s+names\s*=\s*\[[^\]]+\])/)
+ if(!names)throw Error('Missing campaign names for lesson cards')
+ const lessons=read('src/levels/lessons.js').replaceAll('export ','')
+ await page.route('**/cards',r=>r.fulfill({
+  contentType:'text/html',
+  body:'<!doctype html><meta charset=utf-8><style>'+styles+'</style><body><script>'+lessons+'\n'+names[1]+'</script>'
+ }))
  await page.goto(baseURL+'/cards')
  await page.evaluate(async()=>{teach(1,'Meadow Run',()=>{});await document.fonts.ready;card.close()})
  let bad=0

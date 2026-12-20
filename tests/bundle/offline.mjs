@@ -23,12 +23,16 @@ for(const [i,line] of code.split('\n').entries()){
   }
  }
 }
-const args=['frame','previous','step','route','pos','race','player','session','rings']
+// Object keys in a destructuring assignment can have source mappings of
+// their own. Resolve the two live owners and read their fields in the page.
+const args=['frame','previous','step','actor','progress','rings']
 for(const name of args)assert(symbols.has(name),'Missing binding '+name)
 
 // Place the runner on successive gate decks, then let the real simulation
 // process contact, finish, reward, transition and tour. Route tests cover jumps.
-function driver(frame,clock,step,route,pos,race,player,session,rings){
+function driver(frame,clock,step,actor,progress,rings){
+ const {player,pos}=actor
+ const {race,session,route}=progress
  window.offline={
   frames(n){for(let i=0;i<n;i++)frame(clock()+100)},
   finish(id){
