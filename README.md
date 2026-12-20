@@ -10,18 +10,21 @@ For a focused change, run `npx eslint --fix src/player/flight.js` followed by `n
 
 ### Local verification
 
-After [browser setup](#browser-tests), run these commands from the checkout root. The runner starts and stops its own Vite server. It tries the next available port if 3000 is busy. An explicit `SKYBOUND_PORT` must be free. Keep the same Node installation, browser and environment throughout a phase. If Chromium stalls creating a WebGL context on macOS, set `export SKYBOUND_IN_PROCESS_GPU=1` before capturing the reference and keep it set for comparisons and reports.
+For routine work, record the starting commit with `git rev-parse HEAD` before editing. Run `npm run verify -- --base START_COMMIT` with that hash when done. The comparison includes commits, staged changes, working files and untracked inputs. Use `HEAD` only if all edits are still uncommitted. An empty comparison blocks development verification. Documentation needs only Git, Node and npm.
+
+For runtime checks, follow [browser setup](#browser-tests). Run commands from the checkout root. The runner starts and stops its own Vite server. It tries the next available port if 3000 is busy. An explicit `SKYBOUND_PORT` must be free. Keep the same Node installation, browser and environment throughout a phase. If Chromium stalls creating a WebGL context on macOS, set `export SKYBOUND_IN_PROCESS_GPU=1` before capturing the reference and keep it set for comparisons and reports.
 
 | Command | When to use it |
 | --- | --- |
+| `npm run verify -- --base START_COMMIT` | Complete a development change. Review the reported tier, reason and remaining coverage. Only affected references are captured from that commit. For a named baseline, use `npm run verify` without `--base`. |
 | `npm run baseline -- --phase my-phase` | Before editing, freeze the starting build, input hashes, repeat captures and two rendered samples. Choose a unique phase name. A successful capture becomes active and cannot be overwritten. |
 | `npm run verify:quick` | Between batches, select checks for all changes since the active baseline. Review the reasons and unchecked groups. Shared or uncertain changes can trigger the whole inventory. |
-| `npm run verify:full -- --fresh` | On the integrated result, run the complete [release inventory](documentation/plans/1-repository-cleanup/VERIFICATION.md), including standalone, offline and performance checks. Keep other browser tests idle during rendered measurements. |
+| `npm run verify:full -- --fresh` | For shared systems, substantial refactors, uncertain scope and releases, use a named baseline and run the complete [release inventory](documentation/plans/1-repository-cleanup/VERIFICATION.md), including standalone, offline and performance checks. Keep other browser tests idle during rendered measurements. |
 | `npm run verify:report` | Read the latest result without starting a browser. Use `npm run --silent verify:report -- --run RUN_ID --json` for a specific machine-readable result. Omit `--run RUN_ID` for the latest. Stale and unsuccessful results exit nonzero. |
 
 The baseline and delivery checks compare a separate build with `dist/index.html`. Run `npm run build` first when the game has changed. Logs, images, traces and versioned results live under `test-artifacts/verify/runs/RUN_ID/`. Pass `-- --phase my-phase` to target an earlier reference. Use `npm run verify:quick -- --only replay` for a diagnostic or follow the command in a failure summary. Only full verification can certify a release.
 
-Runs are fresh by default. Add `-- --reuse` to quick or full verification to reuse intact, matching static and deterministic parity evidence. `--fresh` overrides reuse. Keep the original reference after a failure. Check the first diagnostic and rerun the affected case after fixing it. A changed machine, browser or parity fixture can invalidate the comparison.
+Development verification resumes matching completed checks automatically for isolated changes. Quick and full runs start fresh unless given `--reuse`. Full runs can reuse only static and deterministic comparisons. Use `--fresh` to disable reuse. Release certification requires a passing full run with every check fresh. Keep the original reference after a failure. Check the first diagnostic and rerun the affected case after fixing it. A changed machine, browser or parity fixture can invalidate the comparison.
 
 ### Browser tests
 

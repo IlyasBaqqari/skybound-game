@@ -71,12 +71,17 @@ With Vite running, use `node tests/gameplay/physics.mjs`. It prints measurements
 
 Follow [local verification](../README.md#local-verification) for environment and port settings. These commands manage their own Vite server. Run direct browser scripts separately. Leave other browser tests idle during performance measurements.
 
+For a small edit, save the hash printed by `git rev-parse HEAD` before starting. Finish with `npm run verify -- --base START_COMMIT`. For example, a guide edit checks Markdown without a browser. Changing the guide and the standalone workflow adds a local schema check, clean install, build comparison and first launch. HUD work adds visual, touch and timing checks. See [selection and evidence](plans/1-repository-cleanup/VERIFICATION.md#how-the-runner-makes-decisions) for the exact rules.
+
+Use a named baseline for planned work on shared systems, large refactors, uncertain scope and releases. If a small change grows to Tier 4, preserve the starting source. Use the original named baseline for certification or capture one from the original revision before reapplying the edits. Never freeze the candidate as its own reference.
+
 | When | Command and evidence |
 | --- | --- |
 | Before the first edit | `npm run baseline -- --phase jump-review` freezes the build, repeated captures and rendered samples. Choose a unique name. Keep the same machine, dependencies, browser and environment. |
 | Between batches | `npm run verify:quick` selects checks for everything since the baseline. Read the selection reasons and unchecked groups. Commit verified batches for rollback. |
 | After a run | `npm run verify:report` shows the latest result without a browser. Use `npm run verify:report -- --run RUN_ID` with the printed ID for an earlier run. |
-| On the integrated game | Run `npm run build`, then `npm run verify:full -- --fresh`. Check the [inventory](plans/1-repository-cleanup/VERIFICATION.md) for coverage, measurements and tolerances. A passing full run includes standalone and offline checks and all 28 finish IDs. |
+| On isolated work with a named baseline | `npm run verify` resumes matching checks. Add `-- --fresh` to compare without reuse. |
+| On shared systems or releases | Run `npm run build`, then `npm run verify:full -- --fresh`. Check the [inventory](plans/1-repository-cleanup/VERIFICATION.md) for coverage, measurements and tolerances. A passing full run includes standalone and offline checks and all 28 finish IDs. |
 
 ### Diagnose a delayed jump
 
@@ -97,7 +102,7 @@ npm run test:install -- --with-deps
 SKYBOUND_IN_PROCESS_GPU=1 node tests/bundle/first-run-bundle.mjs
 ```
 
-Look for the Chromium version, WebGL 2 version and renderer, then the fresh touch profile success message. This checks welcome cards, hidden controls, reload and lesson review. Keep traversal, returning saves, offline and performance checks in local full verification until the hosted runner's WebGL support is confirmed.
+Look for the Chromium version, WebGL 2 version and renderer, then the fresh touch profile success message. This checks welcome cards, hidden controls, reload and lesson review. Keep traversal, returning saves, offline and performance checks in local full verification.
 
 ### Commit the result
 

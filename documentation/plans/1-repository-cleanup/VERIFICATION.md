@@ -4,7 +4,7 @@
 
 ## Release checks
 
-In the tables, a path such as `gameplay/wings` means `node tests/gameplay/wings.mjs`. Timing variants include their environment and arguments. Run browser scripts directly with Vite available. The four verification commands manage their own local server.
+In the tables, a path such as `gameplay/wings` means `node tests/gameplay/wings.mjs`. Timing variants include their environment and arguments. Run browser scripts directly with Vite available. The verification commands manage their own local server.
 
 | Command | Inputs, assertions and evidence |
 | --- | --- |
@@ -40,13 +40,23 @@ In the tables, a path such as `gameplay/wings` means `node tests/gameplay/wings.
 
 A phase name points to a complete run. The runner writes the pointer only after the reference build, two sets of deterministic captures and the rendered samples pass. It keeps the source for paired measurements. Each run records its commit, Git tree and index, working file hashes, installed dependency and browser fingerprints, machine, settings, command list, timings and evidence hash. A missing or incompatible baseline blocks comparison. Restore the recorded environment or start a separately named phase on a known reference revision.
 
-Quick selection compares all three snapshots. Documentation alone selects lint and formatting. A clean comparison adds deterministic parity. Instrument, radar or map changes also run refinements. World-specific code adds the game suite, refinements, performance and delivery. Gear pattern edits add game, campaign, performance and delivery to parity. Other changes, including unknown additions and shared systems, request the whole inventory. A quick result always remains a development check. A single-check diagnostic does not certify the rest of the inventory.
+Use `npm run verify -- --base START_COMMIT` for development or omit the base to use the active named phase. [Selection](../../../tests/verify/selection.mjs) compares the starting revision with HEAD, index and actual files, including untracked inputs, deletions and both names of a rename. An empty development comparison blocks with recovery instructions. The highest applicable tier and the union of its checks and other affected consumers appear in the report. Use `--json` for all selected and remaining IDs.
 
-Execution is fresh by default. Explicit reuse requires the same key, a complete passing report and matching hashes for the report and all its local evidence. Only static checks and deterministic parity are eligible. Missing or damaged cache data triggers execution. Bundle, timing, memory and browser gameplay tests always run fresh. Run the individual scripts if a result disagrees and preserve both logs while investigating.
+| Tier | Scope | Required work |
+| --- | --- | --- |
+| 0 | README, agent instructions and documentation Markdown | Local links and heading anchors across the repository, plus literal paths, npm scripts and whitespace on added lines. No installation or Chromium. |
+| 1 | Standalone CI and known release test scripts | Validate the supported job schema for workflow changes. Run a clean install, compare the build with tracked HTML, run first launch and any affected test variants. Unchanged game inputs need no gameplay baseline. |
+| 2 | HUD, styles, icons and gear patterns | Replay, UI and touch checks. Include texture and unlock checks for gear. |
+| 3 | Foothills, flight school, sky races, relays and world-specific code | Course changes include campaign, chains, level pickups and reset. Worlds include game, refinements, ordered world views and delivery. Both include replay. |
+| 4 | Shared code, runner internals, dependencies and uncertain changes | All 45 release checks. Changes to verification also run the unit tests and clean install. Incompatible parity fixtures or dependencies block comparisons. |
+
+Tiers 2–4 include lint, formatting, scene measurements, build and first launch. Explicit Git comparisons materialise the starting commit in the run directory and capture only selected reference probes. Named phases preserve the original full reference. Changes to tests or package scripts trigger an independent inventory check using the base revision, with trusted metrics extracted again from the evidence. Replacing or deleting existing probe lines can block verification until coverage is reviewed. The local workflow validator accepts the current standalone job structure and rejects unfamiliar syntax. It does not run GitHub Actions.
+
+Development runs resume eligible checks by default below Tier 4. Quick and full runs require explicit `--reuse`. The [checkpoint code](../../../tests/verify/cache.mjs) fingerprints commands, non-document inputs including tests and helpers, machine, browser, environment, dependencies and reference. Each completed pass has an atomic record and a hash of its evidence. Corrupt records or missing files force execution. The runner copies matching evidence into the new run and records its origin. Scene, chain, infrastructure and delivery checks run fresh. Only static and deterministic checks can be reused in full mode. Use `npm run verify:full -- --fresh` on a named baseline to certify a release. A development pass, including Tier 4, never certifies a release.
 
 Run rendered samples without other browser tests. The three routes use 640 × 400, pixel ratio one, ten warm-up frames and three seconds each. Compare draws, spawns, object counts, geometry, textures, platforms, rings, listeners and loops exactly. For median and p95 frame time, settled heap and heap growth between Highland returns, use the higher reference plus the absolute difference between the two samples. The minimum allowance is one 60 Hz interval for time or 128 KiB for heap. A difference greater than both twice that minimum and 15% of the higher value triggers one new reference pair before publication. Both original samples stay on disk. An unstable second pair blocks publication.
 
-A candidate outside those limits triggers a fresh control on the frozen source and a fresh candidate. Compare the pair using the same allowances. A repeated regression in the same metric fails. An unstable control or a new difference without confirmation blocks sign-off. These short measurements describe this machine and browser only.
+A candidate outside those limits triggers a fresh control on the frozen source and a fresh candidate. Compare the pair using the same allowances. A repeated regression in the same metric fails. An unstable control or an unconfirmed difference triggers one more independent pair. Unresolved noise blocks sign-off. Both attempts remain available. These short measurements describe this machine and browser only.
 
 ## Matched replay method
 
@@ -71,3 +81,21 @@ The runner halved command calls and reduced returned bytes by 73.2%. Both sides 
 All 1,620 tick rows, six PNGs, 1,100 ordered collectibles and 81 texture hashes matched. The 359 Rift and 1,286 Isles traversals, all 28 finish IDs, eight timing cases and 154 mobile states agreed. The runner's fresh release took 475 seconds. Median / p95 times in milliseconds were 216.6 / 216.8 in Highland, 249.9 / 250.1 in Rift and 450.0 / 450.0 in Brasa. The direct measurements were 216.6 / 216.7, 250.0 / 250.0 and 449.9 / 450.1. Both had 77, 290 and 319 draw calls and returned to 166 listeners and one frame loop.
 
 Run `node --test tests/verify/verify.test.mjs` for inventory, selection, coverage and measurement checks. With a compatible active reference, run `node tests/verify/controls.mjs` separately for the five browser controls. It serves disposable source copies and expects each regression to fail in its selected check. Keep the same browser settings as the baseline. See [Turn 16](PROGRESS.md#turn-16--automate-local-verification) for the environment and run IDs.
+
+## Phase 4B matched comparisons
+
+Compared `6a5f443` with `c8c7d03` in local clones on macOS arm64, Node 26.13.1 and Chromium 160.0.8195.19 with the in-process GPU. Each side received the same one-line comment in README, the standalone workflow, instruments, foothills or simulation. Original runs used a new baseline and fresh full verification. The candidate used one development command with the unedited HEAD as base. Both sides used the same installed dependencies and browser. Common clone and dependency copying time was outside the commands and was not measured. The CI clean install is included. No timed command failed or needed a retry.
+
+| Change | Wall seconds before → after | Reduction | Browser checks, seconds before → after | Output bytes before → after | Local log bytes before → after | Candidate checks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Documentation | 562.37 → 0.49 | 99.9% | 553.32 → 0 | 656 → 333 | 13,718 → 26 | 1 |
+| CI | 554.00 → 6.54 | 98.8% | 550.33 → 3.16 | 650 → 392 | 13,691 → 1,424 | 4 |
+| HUD | 555.88 → 165.61 | 70.2% | 551.37 → 160.37 | 653 → 430 | 13,748 → 4,369 | 11 |
+| Course | 557.19 → 247.36 | 55.6% | 552.59 → 242.47 | 662 → 452 | 13,751 → 5,477 | 20 |
+| Physics | 560.17 → 562.90 | 0.5% slower | 554.87 → 559.50 | 665 → 490 | 13,733 → 13,155 | 45 |
+
+Each comparison went from two verification invocations to one. Browser time is a proxy summing check durations, including reference probes, startup and evidence work. Output counts UTF-8 stdout and stderr including npm banners before truncation. Model tokens and actual context usage were unavailable. Original runs each included five baseline checks and 45 release checks. The candidate counts exclude reference probes. Documentation and CI omitted all gameplay and timing probes. HUD and course captured replay and scenes only. HUD selected refinements and lesson layout. Course selected campaign, chains, pickups and reset. Both omitted world views, fabrics and unrelated gameplay. Physics retained all 45 checks and all four reference probes. All reduction targets were met on these fixtures.
+
+One cold pair per scenario cannot establish per-scenario variance. Original workflow totals ranged from 554.00 to 562.37 seconds. A separate course run with a matching cached HUD reference took 146.31 seconds. The CI and direct fixture smoke tests overlapped ordinary tests on the original side. Rendered samples ran alone. The frozen reference yielded 16, 14 and 8 frames in the first three-second samples, making p95 the slowest frame in each. Brasa medians differed by 33.3 ms, about two refresh intervals. The timing allowances stayed unchanged.
+
+The separate regression audit caught the delayed jump, changed PNG, lost reward, added listener and sustained slowdown. With one damaged lint log and an unrelated README edit, a controlled interruption blocked the run. Resumption reran scenes, reused eight matching passes and reproduced the fresh HUD metrics. Switching from npm to direct Node changed the environment fingerprint and correctly required a new capture. These audits are outside the timing table.

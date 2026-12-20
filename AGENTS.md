@@ -23,9 +23,11 @@ Use Node.js 22.13+ on the 22.x line or Node.js 24+. Install dependencies with `n
 
 Before verification, run `npx eslint --fix` and then `npx prettier --write` with the paths of the game JavaScript and root JavaScript configs you edited. Review the result and run `npm run lint`. Reserve project-wide `npm run fix` for a formatting pass.
 
+For routine work record the starting commit before editing and run `npm run verify -- --base START_COMMIT` at completion. Check the reported scope and omitted checks. Markdown-only work needs no installed dependencies or browser. Use the original hash even after committing.
+
 For multi-batch work that should preserve behaviour, follow [local verification](README.md#local-verification). Read the relevant plan and handover once. Capture one `npm run baseline -- --phase PHASE_NAME` before editing. The runner manages Vite. Keep the same environment and leave other browser tests idle during performance measurements. Use `npm run verify:quick` between batches and keep verified rollback commits. Check `npm run verify:report` before opening individual logs. Prefer the existing tests to temporary scripts.
 
-Run `npm run verify:full -- --fresh` on the integrated result. This covers the matrix and standalone checks below. Recheck affected cases after a fix and repeat full verification if the impact is uncertain. Preserve the frozen reference and investigate any unexpected difference. If direct and automated checks disagree, disable reuse and keep both reports. Quick, diagnostic, stale or inconclusive results cannot certify a release.
+Use a named baseline for shared systems, substantial refactors, uncertain scope and releases. Run `npm run verify:full -- --fresh` on those integrated results. For isolated changes against a named baseline, finish with `npm run verify`. This covers the matrix and standalone checks below. Recheck affected cases after a fix and repeat full verification if the impact is uncertain. Preserve the frozen reference and investigate any unexpected difference. If direct and automated checks disagree, disable reuse and keep both reports. Quick, diagnostic, stale or inconclusive results cannot certify a release.
 
 For targeted work or direct diagnosis, choose checks based on the change. Add a regression case for fixes where practical.
 
