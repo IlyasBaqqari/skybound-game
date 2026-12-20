@@ -88,3 +88,53 @@ test('performance uses matched runs, resources and retention', () => {
     assert.throws(() => compareScenes(ref, leak), new RegExp(key))
   }
 })
+
+import { planChecks } from './selection.mjs'
+import { revisionInputs } from './state.mjs'
+
+test('Phase 4 combines docs, schema and first launch without gameplay', () => {
+  const before = revisionInputs('7593ac2')
+  const after = revisionInputs('ffc558d')
+  const plan = planChecks(affected(before, after), before.files, after.files)
+  assert.equal(plan.tier, 1)
+  assert.deepEqual(plan.ids.sort(), ['build', 'docs', 'first-run-bundle', 'install', 'schema'])
+})
+
+test('risk follows consumers and combines requirements', () => {
+  const hud = 'src/ui/instruments.js',
+    course = 'src/levels/foothills.js'
+  const gear = 'src/cosmetics/patterns/isles.js',
+    world = 'src/worlds/solara-isles/brasa.js'
+  const files = Object.fromEntries([hud, course, world, gear].map((p) => [p, 'old']))
+  const plan = (...paths) => planChecks(paths, files, files)
+  assert.deepEqual(plan('README.md').ids, ['docs'])
+  assert.equal(plan(hud).tier, 2)
+  assert.equal(plan(course).tier, 3)
+  for (const id of [
+    'docs',
+    'replay',
+    'build',
+    'first-run-bundle',
+    'scenes',
+    'mobile-hud',
+    'course-test',
+    'progression',
+    'gates',
+  ])
+    assert(plan('README.md', hud, course).ids.includes(id), id)
+  assert(plan(world).ids.includes('world-views'))
+  assert(plan(gear).ids.includes('fabrics'))
+  for (const path of [
+    'src/player/readme.md',
+    'tests/helpers/browser.mjs',
+    'tests/verify/evidence.mjs',
+    'mystery',
+    'src/levels/layout.js',
+    'src/worlds/shared/build.js',
+    'src/core/simulation.js',
+    'styles/unknown.css',
+  ])
+    assert.equal(plan(path).tier, 4, path)
+  assert.equal(planChecks([hud], files, {}).tier, 4)
+  assert.throws(() => plan(), /scope/)
+})

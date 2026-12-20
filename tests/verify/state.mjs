@@ -161,3 +161,36 @@ export function freeze(dir, files) {
     if (sha(readFileSync(dest)) !== hash) throw Error(path + ' changed during capture')
   }
 }
+
+// A Git base is independent of a browser capture. Read blobs in one batch so
+// committed, partially staged and untracked edits have the same representation.
+export function revisionInputs(base, destination) {
+  const revision = git('rev-parse', '--verify', '--end-of-options', base + '^{commit}').trim()
+  const committed = blobs(git('ls-tree', '-rz', revision))
+  const index = {},
+    files = {}
+  const entries = Object.entries(committed)
+  const data = execFileSync('git', ['cat-file', '--batch'], {
+    input: entries.map(([, v]) => v.split(' ')[2] + '\n').join(''),
+    maxBuffer: 128 * 1024 * 1024,
+  })
+  let offset = 0
+  for (const [path, entry] of entries) {
+    const [mode, type, hash] = entry.split(' ')
+    if (type !== 'blob' || !/^100(644|755)$/.test(mode))
+      throw Error('Unsupported Git input ' + path)
+    const end = data.indexOf(10, offset)
+    const size = Number(data.toString('ascii', offset, end).split(' ')[2])
+    if (!Number.isSafeInteger(size)) throw Error('Unreadable Git input ' + path)
+    const bytes = data.subarray(end + 1, end + 1 + size)
+    offset = end + 2 + size
+    index[path] = mode + ' ' + hash + ' 0'
+    files[path] = sha(bytes)
+    if (destination) {
+      const file = join(destination, path)
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, bytes, { flag: 'wx' })
+    }
+  }
+  return { revision, files, index, committed }
+}
