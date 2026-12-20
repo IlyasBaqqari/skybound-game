@@ -501,3 +501,30 @@ The [matched comparison](VERIFICATION.md#measured-results) used 12 direct verifi
 ### Handover
 
 [Phase 3D](PLAN.md#phase-3d) is complete locally. The README and AGENTS explain reference capture, targeted checks, fresh verification and reports. To inspect the full result in the disposable checkout, run `SKYBOUND_IN_PROCESS_GPU=1 npm run verify:report -- --run 1797737836816-aa6808fc` from `test-artifacts/3d/candidate/`. No push. Leave the existing .gitignore edit intact. Wait for explicit Phase 4 approval.
+
+---
+plan_id: 1
+turn: 17
+agent: "Codex"
+model: "GPT-6.3 Astra"
+effort: "High"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-20T03:57:29Z"
+revision: "d307d56"
+phase: "4 planning"
+status: "paused"
+---
+
+## Turn 17 — Expand the Phase 4 documentation plan
+
+### Progress
+
+At the owner's request, added a consolidated developer guide to [Phase 4](PLAN.md#phase-4--stabilisation). The checklist covers Phase 3 through 3D, with contributor walkthroughs and acceptance checks. Kept the existing mirror cleanup and CI tasks.
+
+### Verification
+
+Fetched origin and found no incoming commits. Checked the plan links, verification commands and staged diff. No runtime tests for a plan-only change.
+
+### Handover
+
+Wait for explicit Phase 4 implementation approval before writing the guide or changing CI. Preserve the unrelated .gitignore edit.
