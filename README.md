@@ -203,17 +203,17 @@ Start in [src/main.js](src/main.js) for startup, dependency wiring, resizing and
 | Area | Where to look |
 | --- | --- |
 | Input, pause, onboarding and travel | [Bindings](src/core/input.js), [control state](src/core/controls.js), [menu](src/ui/menu.js) and [session](src/progression/session.js) |
-| Running, jumping, landing and retries | [Locomotion](src/player/locomotion.js), [collision](src/player/collision.js), [landing](src/player/landing.js) and [recovery](src/player/recovery.js) |
+| Running, jumping, landing and retries | [Locomotion](src/player/locomotion.js), [steering](src/player/steering.js), [jumps](src/player/jumps.js), [walls](src/player/walls.js), [collision](src/player/collision.js), [landing](src/player/landing.js) and [recovery](src/player/recovery.js) |
 | Flight, swimming and Super Run | [Flight](src/player/flight.js), [swimming](src/player/swimming.js) and [surf](src/player/surf.js) |
-| World construction and local runs | [Build order](src/worlds/shared/build.js), [practice gates](src/worlds/shared/practice.js) and [Highland landmarks](src/worlds/highland-park/landmarks.js) |
+| World construction and local runs | [Build order](src/worlds/shared/build.js), [route layout](src/worlds/shared/layout.js), [practice gates](src/worlds/shared/practice.js) and [Highland landmarks](src/worlds/highland-park/landmarks.js) |
 | World terrain and routes | [Highland Park](src/worlds/highland-park/), [Saffron Rift](src/worlds/saffron-rift/) and [Solara Isles](src/worlds/solara-isles/) |
 | Portals, first visits and timed flight trials | [Shared world modules](src/worlds/shared/) |
-| HUD prompts, gauges and navigation | [Instruments](src/ui/instruments.js), [HUD](src/ui/hud.js) and [map](src/ui/map.js) |
+| HUD prompts, gauges and navigation | [Instruments](src/ui/instruments.js), [radar](src/ui/radar.js), [HUD](src/ui/hud.js) and [map](src/ui/map.js) |
 | Course order, opening valleys, trials and technique cards | [Levels](src/levels/), [layout selection](src/levels/layout.js) and [live gate rules](src/levels/gates.js) |
 | Follow camera, boundaries, screen wipes and curved walls | [Core](src/core/) |
 | Flow powers and pickups | [Player abilities](src/player/abilities.js), [charging](src/player/charging.js), [dash](src/player/dash.js) and [collectibles](src/progression/collectibles.js) |
 | Jigsaws, clues, Flow Charges and rewards | [Progression](src/progression/) |
-| Wardrobe, runner models and flight gear | [Wardrobe](src/ui/wardrobe.js) and [cosmetics](src/cosmetics/) |
+| Wardrobe, runner models and flight gear | [Wardrobe](src/ui/wardrobe.js), [cosmetics](src/cosmetics/) and [gear patterns](src/cosmetics/patterns/) |
 | Dash ghost, charging, water spray and finish celebration | [Effects](src/effects/) |
 
 Run focused checks from the repository root with Vite running. See [Browser tests](#browser-tests) for setup.
@@ -224,6 +224,7 @@ Run focused checks from the repository root with Vite running. See [Browser test
 - `npm run test:refinements` checks the camera, controls, mobile HUD layouts and flight.
 - After building, run `node tests/bundle/smoke.mjs http://localhost:3000/dist/index.html` to load every scene at the default port. Run `node tests/bundle/offline.mjs` to check onboarding, rewards, saves and travel with networking disabled. It verifies a local source map against the built HTML and places the player at training gates. The course tests exercise traversal.
 - To compare two revisions on the same machine, run `node tests/parity/replay.mjs reference` on the starting revision and `node tests/parity/replay.mjs candidate` after editing. Use `ticks` or `views` as a second argument for a focused check. Run `node tests/parity/scenes.mjs ref1` and repeat with a new label for each timing sample. Keep other browser tests idle during measurements. Results live under `test-artifacts/3b/`. Keep the reference intact throughout a comparison.
+- For flight gear changes, run `node tests/parity/fabrics.mjs reference` before editing, then `node tests/parity/fabrics.mjs` in the same browser environment. This compares all 81 texture pixel hashes and checks texture reuse. The reference is write-once at `test-artifacts/3c/prints.json`. Move the previous file aside before starting a new comparison.
 
 ## Outfits
 

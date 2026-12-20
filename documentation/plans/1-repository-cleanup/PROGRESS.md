@@ -383,3 +383,57 @@ Fetched origin and confirmed the branch was current. Reproduced 0 errors and 12 
 ### Handover
 
 Wait for explicit Phase 3C approval. Then capture a fresh baseline and start with Stage 0. Preserve the unrelated .gitignore edit.
+
+---
+plan_id: 1
+turn: 14
+agent: "Codex"
+model: "GPT-6.3 Astra"
+effort: "High"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-20T01:35:32Z"
+revision: "bf2e020"
+phase: "3C"
+status: completed
+---
+
+## Turn 14 — Simplify wiring and construction
+
+### Progress
+
+The owner approved [Phase 3C](PLAN.md#phase-3c) on the current Codex branch. Starting revision `bf2e020` included two upstream Plan 4 documentation commits. No game changes since `e966ea7`. The pre-existing .gitignore edit remains outside the commits.
+
+| Local rollback point | Change and focused evidence |
+| --- | --- |
+| `df6ab0e` | Lint went from 12 warnings to zero. Moved three probe reads to the existing instances, retained both timed registrations, removed an uncalled tree helper and enforced zero warnings. Water, physics, supers, replays, views, both traversals, progression and bundle passed. |
+| `5699ad2` | Movement state and special moves. A physics probe lost the waterline binding. Imported it from the existing valley module in the page helper. Physics, supers, wings, water, touch chains, replays, progression and bundle passed. |
+| `63c1a86` | Camera, lighting, radar and flight instruments. Replays, views, physics, refinements including 154 mobile states and bundle passed. |
+| `cb72808` | World lifecycle, layout and navigation. Replays, views, physics, traversal, onboarding, progression and bundle passed. |
+| `0fb2fbc` | Rift sites and shortcuts. Fixed views, 359 traversals, Sunspire clearance, travel, reset, replays, progression and bundle passed. |
+| `57b988e` | Isles terrain, climbs, lanes and route construction. Fixed views, 1,286 traversals, lava respawn, travel, rewards, water routes, replays, progression and bundle passed. |
+| `8a5cb78` | Outfit groups, patterns and reward presentation. All 81 fabric pixel hashes matched. Gear, outfits, Tide, rewards, progression, replays, views and bundle passed. |
+| `ef7bdf1` | Movement rules and water legs. Replays, views, physics, supers, water, Super Run, both traversals, 24 courses, progression and bundle passed. |
+| `bffd9fc` | Updated lesson and offline fixtures, preserving assertions. |
+| `b07a067` | Separate Prettier pass. The tracked standalone was already identical to the rebuilt file. |
+
+See the [implementation review](PLAN.md#implementation-review) for direct dependencies, complexity, deferred callbacks and decisions about intact algorithms. The entry has one player, one input registration and one frame chain. A landmark such as Starwatch can be edited in `src/worlds/saffron-rift/starwatch.js` independently of startup and the other worlds. Sea crossings live in `src/worlds/solara-isles/sea-lanes.js`.
+
+### Verification
+
+Used `npm ci --offline`, Node 26.13.1, macOS arm64, Chromium 160.0.8195.19 and Vite on port 3000. Fresh references and logs live under ignored `test-artifacts/3c/`. Ran the existing parity scripts with a separate output root. Starting standalone SHA-256 `dd6591ecc70e2c078b980a7f6e2644ae47c769346a9e3979ac70c8efbc1ab7c3`. The reference repeat matched exactly. Delaying jump by one tick diverged at tick 60. The jump buffer write reached the next tick.
+
+Compared the standalone immediately before and after formatting. Both builds have SHA-256 `0902c01093f02f844f4da249d056338d611999c189c6389410f8d06cb473d2fd`. The parsed trees of all 118 formatted files matched after normalising literal spelling, property key quoting and source offsets. ESLint complexity was measured independently of lint. No cycles or imports back into the entry were found in 117 game modules.
+
+Integration initially exposed two fixture assumptions. The lesson fixture expected an unspaced names declaration. It now accepts formatted source and retains all nine layout checks. The offline source map identified destructured keys instead of live values. The driver now resolves actor and progress, then reads their fields in the page. No test globals ship in the game.
+
+The integrated game at `b07a067` passed the following checks.
+
+- `npm run lint`, `npm run format:check`, `npm run build`, `npm run test:bundle` and `node tests/bundle/offline.mjs`. The 1,167,302-byte standalone matched the source map build. Tested fresh touch, old campaign and portal saves. With networking disabled, the fixture placed the runner on training gates and exercised onboarding, the Highland tour, reload, Footwork rewards, movement, Rift travel and Dune Scout.
+- `npm test` including Isles, `npm run test:campaign`, `npm run test:chains` and `npm run test:refinements`. The 24 course results and eight timing cases matched prior logs. Wings covers IDs 11, 27 and 28. Progression finishes ID 16 with four checkpoints. Together these cover all 28 finishes. All 154 mobile states passed. Checked saves, inventory, rewards, puzzle orders, resets, retries, portals, map, lava respawn and 359 Rift and 1,286 Isles traversals without failure.
+- `npm run test:views` and all four movement replays matched the fresh reference. All 1,620 ticks, 1,100 ordered collectible IDs and positions, spawns, cameras and six PNGs matched exactly. Inspected all three spawns plus desktop flight, portrait map and landscape touch charge. Preserved all 43 injection sites and verified next-tick writes. The gear comparison matched all 81 textures and confirmed cache reuse.
+- Rendered scenes at 640 × 400, ten warm-up frames and three seconds per sample, with other tests idle. In Highland sprint, Rift flight and Brasa climb order, two baseline runs measured median / p95 milliseconds of 216.6/216.7, 250/250, 450/450 and 216.6/216.7, 249.9/266.6, 450/450. The candidate measured 216.6/216.7, 250/250.1 and 450/450.1. Draw calls stayed at 77, 290 and 319. Candidate settled heaps were 11.90, 13.87 and 16.65 MB versus 11.90, 13.91 and 16.57–16.58 MB.
+- Repeated sequentially against the frozen `bf2e020` sources served on port 3100 and the candidate on port 3000. Paired p95 times were 216.8, 250.1, 450.1 versus 216.8, 250.0, 450.0. The 0.1 ms Brasa difference did not persist. All ten switch snapshots per run matched for spawn, platforms, objects, rings, geometries, textures, listeners and loop count. Highland returned to 2,035 objects, 142 geometries, six textures, 166 listeners and one callback. Heap growth between returns was 0.272 MB versus 0.254–0.292 MB initially. No sustained slowdown or extra retention detected in these short headless comparisons. They do not predict device frame rates.
+
+### Handover
+
+[Phase 3C](PLAN.md#phase-3c) complete locally. The formatted entry has 849 lines. The acceptance measures are dependency counts and branching. Only documentation follows the verified game revision. No push. Leave the unrelated .gitignore edit intact and wait for separate approval for Phase 4.

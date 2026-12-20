@@ -3,7 +3,7 @@ model: "GPT-6.3 Astra"
 effort: "Light"
 metadata_source: "User-supplied model and effort labels"
 created_at: "2026-12-16T23:24:54Z"
-updated_at: "2026-12-18T01:21:45Z"
+updated_at: "2026-12-20T02:01:24Z"
 id: 1
 status: paused
 ---
@@ -12,7 +12,7 @@ status: paused
 
 ## Summary
 
-Phases 1–3B are complete. [Phase 3C](#phase-3c) is proposed for review before Phase 4. **Implementation awaits explicit approval.** See [Turn 13](PROGRESS.md#turn-13--document-lint-cleanup).
+Phases 1 through [3C](#phase-3c) are complete locally. Phase 4 awaits separate approval. See [Turn 14](PROGRESS.md#turn-14--simplify-wiring-and-construction).
 
 ## Mandatory execution rule
 
@@ -99,13 +99,13 @@ Keep logs local and report concise results. Reuse passing evidence for an unchan
 
 ### Phase 3C
 
-**Proposed amendment — simplify system wiring and world construction.** Judge the result by how many decisions a function makes and how many dependencies a caller must understand. Line counts are historical context only. The earlier Phase 3B size target does not carry forward.
+**Approved amendment — simplify system wiring and world construction.** Judge the result by how many decisions a function makes and how many dependencies a caller must understand. Line counts are historical context only. The earlier Phase 3B size target does not carry forward.
 
-#### Complexity targets for review
+#### Complexity targets
 
-Measured at `61a0e9b`. Recheck the starting revision before implementation. These are proposed review thresholds, not new repository-wide lint failures.
+Measured at `61a0e9b`. Recheck the starting revision before implementation. These are review thresholds, not new repository-wide lint failures.
 
-| Measure | Starting point | Proposed target |
+| Measure | Starting point | Target |
 | --- | --- | --- |
 | Coupling in `src/main.js` | The entry passes 49 properties to `createWorldBuilder`, 37 to `createLocomotion` and 29 each to `createRender` and `createInstruments`. | Bring each of these four calls down to at most 15 direct dependencies. Count positional inputs and named properties, expanding spreads. Count a cohesive subsystem interface once. Document its responsibilities and consumers. |
 | Branching | No entry function exceeds 10. ESLint scores `buildRift` at 140 and `buildIsles` at 80. | Keep entry functions at or below 10. Aim for at most 20 per world coordinator and 10 per new helper. Report the highest scores across all extracted functions so moving branches into a single helper is visible. |
@@ -125,22 +125,57 @@ After approval, freeze the Phase 3B parity references before editing. At `d22772
 | 2 | `src/worlds/solara-isles/isles.js` — `shore`, `falls` | Remove the assignments alone. Both `timed()` calls register routes and must run in their original order. Keep the consumed `ash` result. |
 | 1 | `src/worlds/shared/vegetation.js` — `tree` | Verify there are no callers or probe references before removing the helper. Check seeded vegetation against the fixed views. |
 
-- [ ] Preserve coverage for record keys, sprint inputs and dash previews. Run `node tests/gameplay/water-routes.mjs`, `node tests/gameplay/physics.mjs` and `node tests/gameplay/supers.mjs`. Compare movement replays, fixed views, traversal, collectible IDs and campaign progression with the frozen reference.
-- [ ] Resolve warnings without suppressions, weaker rules or narrower file coverage. Once `npm run lint -- --max-warnings 0` passes, add `--max-warnings 0` to the `lint` script in `package.json`, update the README and verify `npm run lint`. Keep the optional complexity measurements separate from this check.
-- [ ] Commit the verified cleanup separately before changing startup wiring. Record the before and after warning counts and test results.
+- [x] Preserve coverage for record keys, sprint inputs and dash previews. Run `node tests/gameplay/water-routes.mjs`, `node tests/gameplay/physics.mjs` and `node tests/gameplay/supers.mjs`. Compare movement replays, fixed views, traversal, collectible IDs and campaign progression with the frozen reference.
+- [x] Resolve warnings without suppressions, weaker rules or narrower file coverage. Once `npm run lint -- --max-warnings 0` passes, add `--max-warnings 0` to the `lint` script in `package.json`, update the README and verify `npm run lint`. Keep the optional complexity measurements separate from this check.
+- [x] Commit the verified cleanup separately before changing startup wiring. Record the before and after warning counts and test results.
 
-#### Proposed stages
+#### Implementation stages
 
-- [ ] **1. Simplify startup.** Move defaults and internal setup to the owning systems. Pass focused interfaces for rendering, player movement, world construction and HUD updates. Keep startup order, resize and frame scheduling visible in the entry. Preserve one authoritative player state, one input registration path and one game loop. Avoid global state bags, service locators and a replacement monolith.
-- [ ] **2. Organise Rift and Isles.** Work on one world at a time. Follow Highland Park’s separation of terrain, landmarks, routes and construction where it fits. Keep world-specific rules local. Preserve seeds, random call order, platform identity, pickup ownership, map markers and route records. Verify a landmark or route can change without editing startup or another world.
-- [ ] **3. Review remaining hotspots and format.** Inspect outfits, flight gear, wardrobe, tide, wave park and locomotion. Prioritise unrelated decisions that change independently. For example, review whether `fabric` (148) selects independent designs and whether `movePlayer` (259) contains separable rules. A high score alone does not justify splitting ordered physics or cohesive artwork. Record what stayed together and why. Keep mechanical Prettier changes in a separate commit from structural changes. Use the existing style configuration without exceptions to influence metrics.
+- [x] **1. Simplify startup.** Move defaults and internal setup to the owning systems. Pass focused interfaces for rendering, player movement, world construction and HUD updates. Keep startup order, resize and frame scheduling visible in the entry. Preserve one authoritative player state, one input registration path and one game loop. Avoid global state bags, service locators and a replacement monolith.
+- [x] **2. Organise Rift and Isles.** Work on one world at a time. Follow Highland Park’s separation of terrain, landmarks, routes and construction where it fits. Keep world-specific rules local. Preserve seeds, random call order, platform identity, pickup ownership, map markers and route records. Verify a landmark or route can change without editing startup or another world.
+- [x] **3. Review remaining hotspots and format.** Inspect outfits, flight gear, wardrobe, tide, wave park and locomotion. Prioritise unrelated decisions that change independently. For example, review whether `fabric` (148) selects independent designs and whether `movePlayer` (259) contains separable rules. A high score alone does not justify splitting ordered physics or cohesive artwork. Record what stayed together and why. Keep mechanical Prettier changes in a separate commit from structural changes. Use the existing style configuration without exceptions to influence metrics.
+
+#### Implementation review
+
+The four entry calls pass explicit references. Counts expand object properties and positional arguments. None of the four calls uses a spread.
+
+| Entry call | Before | After | Responsibilities |
+| --- | ---: | ---: | --- |
+| `createWorldBuilder` | 49 | 15 | Scene cleanup and climate belong to `worldScene`. The layout builds routes, the landscape populates terrain and navigation owns portal pads and the atlas. |
+| `createLocomotion` | 37 | 15 | Input owns keys and stick state. Practice owns local runs and trials. The pickup system checks items and rings. Special moves can consume a tick before ground movement. |
+| `createRender` | 29 | 15 | Display owns scene, renderer and camera. View updates shadows, speed effects, camera and lighting. Rendering retains the ordering of the HUD, wipes, celebration and lens restoration. |
+| `createInstruments` | 29 | 14 | Radar owns area selection and the map canvas. Flight readings use the same terrain and collision surfaces as movement. |
+
+Actor shares player, position, powers and avatar with movement and display. Progress owns route and race state, gate counts and the session reference for movement, world construction and display. Terrain owns the region reference, height grid, mountain, water, park and floor identities for construction, movement and display. Feedback shares the live effects and notification function. The entry still owns startup order, resize and fixed-step scheduling.
+
+Deferred reads remain where an earlier system needs a later one. The sky follows the runner created after it. Tide resets controls when a puzzle pauses play. Practice reads deck tests from gates. Session starts builds and opens menus that depend on session state. Pickup processing reads incline, ends surf and collects run charge through surf, which itself collects rings. Surf delegates power holds and hover ticks to charging, which starts and ends surf. These callbacks run after startup. The capacity callback reads the current ability limit as rewards change.
+
+| Cyclomatic complexity | Before | After |
+| --- | ---: | ---: |
+| Highest entry function, `frame` | 7 | 7 |
+| Shared world `build` | 54 | 5 |
+| `buildRift` / `buildIsles` | 140 / 80 | 1 / 2 |
+| Rift `pad` / Isles `deck` | 40 / 33 | 9 / 7 |
+| `render` / `hud` | 35 / 14 | 10 / 9 |
+| `fabric` | 148 | 5 |
+| Outfit `makeRunner` | 40 | 4 |
+| Wardrobe `collect` | 22 | 12 |
+| Puzzle `refresh` | 26 | 8 |
+| Wave park `build` / `ramp` | 68 / 18 | 13 / 9 |
+| `movePlayer` | 259 | 95 |
+
+New helpers peak at 10, including special movement dispatch, Sunspire, Rift crossings, Brasa supports, jump fitting and wave launches. The world coordinators only schedule construction. Unchanged terrain and model functions moved with their worlds. Their highest scores are `islandFloor` 40, `islandColor` 26, `riftPlant` 21, `rawTerrain` 15 and `plantIsles` 13. Keeping the existing terrain equations and species artwork intact preserves sampling order and appearance.
+
+Flight patterns have independent painters by collection. Outfit assembly shares a single rig and keeps material changes together. Wardrobe collection retains the save and portal notification sequence. Tide separates puzzle drawing, hints and celebration while retaining its continuous picture and animation. Wave construction separates slaloms and the Tidal Lift ascent from ramp contact physics. Steering, walls and jumps have dedicated modules. The remaining movement function coordinates input, ground and wall priority, ordered integration, water contact and recovery. Its score remains high. These existing functions were reviewed separately from the new helper targets.
 
 #### Verification and handoff
 
-- [ ] Carry forward [all seven Phase 3B safeguards](#mandatory-safeguards) and the [release checks](#phase-3b-release-decision), replacing line-based acceptance with the complexity review above. Freeze a fresh reference separately from prior captures. No gameplay fixes, visual changes, new worlds or performance tuning.
-- [ ] Verify each extraction with affected movement replays, input and save checks. After generator changes compare fixed views, ordered collectible IDs and positions, traversal, map and respawn behaviour. Preserve probe assertions. Stop at the first unexplained divergence and isolate the change before continuing.
-- [ ] Run the full integration suite, rendered performance and leak comparisons, build, bundle and offline checks. Run `npm run lint` and `npm run format:check` after the formatting pass. Compare the standalone build immediately before and after formatting and investigate any byte difference.
-- [ ] Report before and after dependency counts, complexity scores, exceptions, verification results and rollback commits. Update the handoff and stop. Phase 4 requires separate approval.
+- [x] Carry forward [all seven Phase 3B safeguards](#mandatory-safeguards) and the [release checks](#phase-3b-release-decision), replacing line-based acceptance with the complexity review above. Freeze a fresh reference separately from prior captures. No gameplay fixes, visual changes, new worlds or performance tuning.
+- [x] Verify each extraction with affected movement replays, input and save checks. After generator changes compare fixed views, ordered collectible IDs and positions, traversal, map and respawn behaviour. Preserve probe assertions. Stop at the first unexplained divergence and isolate the change before continuing.
+- [x] Run the full integration suite, rendered performance and leak comparisons, build, bundle and offline checks. Run `npm run lint` and `npm run format:check` after the formatting pass. Compare the standalone build immediately before and after formatting and investigate any byte difference.
+- [x] Report before and after dependency counts, complexity scores, exceptions, verification results and rollback commits. Update the handoff and stop. Phase 4 requires separate approval.
+
+**Phase 3C complete locally at `b07a067`.** See the [verification and rollback record](PROGRESS.md#turn-14--simplify-wiring-and-construction). Stop for owner review.
 
 ### Phase 4 — Stabilisation
 
@@ -171,6 +206,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 | 2026-12-18T00:54:18Z | Project owner | Approved the full local Phase 3B implementation. | Keep all safeguards, preserve unrelated edits, stop before Phase 4 and do not push. |
 | 2026-12-18T01:05:45Z | Project owner | Request a Phase 3C amendment using complexity targets. | Formatting changes physical size without changing control flow. Implementation remains pending. |
 | 2026-12-18T01:21:45Z | Project owner | Document lint cleanup before Phase 3C startup work. | Protect injected probes and route registration before enforcing zero warnings. |
+| 2026-12-20T01:52:50Z | Project owner | Execute Phase 3C on the current Codex branch. | Work locally from `bf2e020` and stop before Phase 4. |
 
 ## Reviews
 
@@ -180,7 +216,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 
 ## Progress and handoff
 
-[Turn 11](PROGRESS.md#turn-11--extract-the-game-systems) records the verified local build at `e966ea7`. Phase 3B is complete. [Turn 12](PROGRESS.md#turn-12--propose-phase-3c) adds the proposed Phase 3C review. [Turn 13](PROGRESS.md#turn-13--document-lint-cleanup) adds the lint cleanup. Await approval before implementation.
+[Turn 11](PROGRESS.md#turn-11--extract-the-game-systems) records the verified local build at `e966ea7`. Phase 3B is complete. [Turn 12](PROGRESS.md#turn-12--propose-phase-3c) adds the proposed Phase 3C review. [Turn 13](PROGRESS.md#turn-13--document-lint-cleanup) adds the lint cleanup. [Turn 14](PROGRESS.md#turn-14--simplify-wiring-and-construction) records Phase 3C.
 
 <details>
 <summary>Historical Review 1 — superseded in full. Retained for context only.</summary>
