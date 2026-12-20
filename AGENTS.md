@@ -2,7 +2,7 @@
 
 ## Start here
 
-- Use the current Git checkout of `IlyasBaqqari/skybound-game`. The old draft, mirror and ZIP workflow in `documentation/HANDOFF.md` predates Git. Treat that file as historical context.
+- Work in the current Git checkout of `IlyasBaqqari/skybound-game`. Follow the [developer guide](documentation/DEVELOPMENT.md) for subsystem ownership, extension examples and verification.
 - Check `git status -sb`, `git remote -v` and recent commits before editing. Fetch origin when available and check for upstream changes. Preserve other contributors’ work and any uncommitted edits.
 - Read `README.md` for controls, progression and setup. Keep it current when player-facing behavior or setup changes.
 

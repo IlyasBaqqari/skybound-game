@@ -213,6 +213,8 @@ On **Night Express**, aim across diagonal gaps and check the ghost’s feet agai
 
 ## Continuing locally
 
+Use the [developer guide](documentation/DEVELOPMENT.md) to trace a frame, follow Saffron Rift from the portal to a saved coin, change a course or jump rule, and diagnose a failed check.
+
 Start in [src/main.js](src/main.js) for startup, dependency wiring, resizing and the frame loop. Each frame advances the [simulation](src/core/simulation.js) in fixed 120 Hz steps before [rendering](src/core/render.js). [index.html](index.html) loads that module. Stylesheets live in [styles](styles/) and SVGs in [assets/icons](assets/icons/).
 
 | Area | Where to look |
