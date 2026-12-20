@@ -84,7 +84,6 @@ export const east=z=>155+22*sin(z*.028)+10*cos(z*.05)
 export const south=x=>166+13*sin(x*.043)-9*cos(x*.021)
 export const north=x=>-165+9*sin(x*.034)+9*cos(x*.019)
 function rawTerrain(x,z){
- const r=hypot(x,z)
  let y=32+7*sin(x*.038+cos(z*.032))*cos(z*.043)+5*cos(z*.052+x*.03)+3*sin(x*.08-z*.075)
  y+=max(0,cos(.055*x+.028*z))**4*5
  // The bottom of the rift is over forty metres below the caravan rim.

@@ -1,6 +1,6 @@
 // A concave wall is one contact surface. The masonry panels are visual only.
 // f points down the launch deck and b points towards the centre of curvature.
-const {sin,cos,atan2,hypot,abs}=Math
+const {sin,cos,atan2,hypot}=Math
 export const curves=[]
 export function addBend(a,heading,side,kit){
  const {box,group,blocks,collectible,platforms}=kit

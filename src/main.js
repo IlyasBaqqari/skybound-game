@@ -183,15 +183,17 @@ const {lightning}=createBolts({world,bolts})
 // Callback dependencies are resolved on use, after construction.
 const markers=createMarkers({geometry,blocks})
 
-const {
- runs,practiceRecords,practiceKey,practice,checkPracticeGates,practiceLanding
-}=createPractice({
+const practiceRuns=createPractice({
  region,markers,geometry,blocks,powerState,trials,nearDeck:value=>nearDeck(value),
  withinDeck:value=>withinDeck(value)
 })
 const {
- cancelHold,resetInput,resume,autoAdvancing,showAutoRun,setTouchSprint,forwardPress
-}=createControls({powerState,player,pos,abilities,controls,keys,$,session})
+ runs,practiceRecords,practice,checkPracticeGates,practiceLanding
+}=practiceRuns
+const input=createControls({powerState,player,pos,abilities,controls,keys,$,session})
+const {
+ cancelHold,resetInput,resume,autoAdvancing,showAutoRun,forwardPress
+}=input
 const {
  portal,closet,journey,tour,beginGuide,enterPlayground,advanceTransition,advanceTour,startGame
 }=createSession({
@@ -293,9 +295,10 @@ bindInput({
  openOutfits,resume,forwardPress,keys,openChart,recovery,controls,renderer,player,powerState,
  cancelHold
 })
-const {dashTrail,dashDots,showDashAim}=createAim({
+const aim=createAim({
  geometry,scene,avatar,powerState,abilities,race,$,plotDash,player,dashPath,session,route
 })
+const {dashTrail,showDashAim}=aim
 const {speedEffects}=createSpeedEffects({chargeFX,abilities,chase,powerState,portal,effects})
 const {hud}=createInstruments({
  region,rings,pos,collections,mountain,powerState,abilities,player,runIncline,session,gates,

@@ -132,7 +132,7 @@ export const completed=()=>order.filter(id=>best(id)>0).length
 const $=id=>document.getElementById(id)
 export function levelList(enter,format){
  const list=$('choices')
- for(const [i,set] of sets.entries()){
+ for(const set of sets){
  const panel=document.createElement('div')
  panel.className='series'+(set===masters?' trials':'')
  panel.style.setProperty('--ink',set.color)

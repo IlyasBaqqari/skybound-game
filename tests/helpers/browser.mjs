@@ -19,6 +19,9 @@ export function launchBrowser({webgl=true}={}){
 // Only the requesting Playwright page sees the extra code.
 const bindings=`
 import {T,hasLesson,teach,newLesson,lakeLevel,names,levelKey,canEnter,finish,best,clearTimes,completed,lavaY,OPEN_SUIT,OPEN_CHUTE,toast,formatTime,courses,routes,nearRoad,riverX,bankDistance,lakeRadius,RUN,WALK} from '/tests/helpers/probe-imports.js'
+const {practiceKey}=practiceRuns
+const {setTouchSprint}=input
+const {dashDots}=aim
 const {sky}=lighting
 const {guide,motionTrail}=avatar
 const {gold,areas,coinAreas,sliceAreas}=collections

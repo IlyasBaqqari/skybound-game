@@ -157,7 +157,7 @@ export function createLocomotion({
    }
   }else if(bend&&!player.kicked){
    player.wall=bend;player.wallTime=.16
-   const {tx,tz,nx,nz,p}=bend
+   const {tx,tz,p}=bend
    const tangent=player.vx*tx+player.vz*tz,along=dx*tx+dz*tz
    if(sprint&&Math.abs(tangent)>4.2&&Math.abs(tangent)>=speed*.55&&along*Math.sign(tangent)>.55&&player.runTime<1.3){
     const carry=Math.sign(tangent)*Math.max(9,Math.abs(tangent))

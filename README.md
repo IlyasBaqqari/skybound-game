@@ -4,7 +4,7 @@ Open `dist/index.html` in a WebGL 2 browser. For development, use Node.js 22.13+
 
 ### Code style
 
-Run `npm run fix` to apply ESLint’s recommended automatic fixes and format all game JavaScript and root JavaScript configs with Prettier. Use `npm run lint` and `npm run format:check` to check without writing. Existing unused bindings produce warnings.
+Run `npm run fix` to apply ESLint’s recommended automatic fixes and format all game JavaScript and root JavaScript configs with Prettier. Use `npm run lint` and `npm run format:check` to check without writing. Lint fails on any error or warning.
 
 For a focused change, run `npx eslint --fix src/player/flight.js` followed by `npx prettier --write src/player/flight.js`, substituting the files you edited. Prettier uses two spaces, single quotes, a 100-column target and no optional semicolons.
 

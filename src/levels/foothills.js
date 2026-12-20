@@ -53,7 +53,7 @@ export function foothillHeight(level,x,z){
  return lerp(cut,-4.2+ripple,water)*(fade(hypot(x,z),6,10))-.3*(1-fade(hypot(x,z),6,10))
 }
 export function foothills(level,kit){
- const {start,blocks,platform,group,box,mesh,flag,gate,route,collectible,wall}=kit
+ const {start,blocks,platform,group,box,mesh,flag,gate,route,wall}=kit
  const line=routes[level-1],palette=[0x4aa870,0xc16e38,0x477a96]
  const accent=palette[level-1],ink=0x172b44,mint=0x28ffd2,amber=0xffa12d
  let a=start

@@ -12,17 +12,6 @@ export function createVegetation({
  const {highlandDetail}=mountain
  const {runner}=avatar
 
- function tree(g,x,z,h){
-  const t=group(g,x,0,z)
-  box(t,0x624025,0,h*.28,0,h*.103,h*.56,h*.103)
-  if(rand()<.5){
-   for(let i=0;i<3;i++)mesh(t,new T.ConeGeometry(h*(.31-i*.06),h*.51,8),[0x186043,0x208451,0x43a452][i],0,h*(.4+i*.19),0)
-  }else{
-   rock(t,0x519e36,0,h*.7,0,h*.35,h*.34,h*.34)
-   rock(t,0x80b938,h*.18,h*.78,0,h*.23,h*.24,h*.23)
-   rock(t,0x388437,-h*.2,h*.64,0,h*.25,h*.24,h*.22)
-  }
- }
  const grove=group(scene)
 
  function vegetation(){

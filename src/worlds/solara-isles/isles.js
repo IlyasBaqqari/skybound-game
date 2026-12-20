@@ -604,7 +604,7 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  }
  solid(x,y+1.83*scale,z,7.2*scale,17*scale)
  }
- const shore=timed(0,'Citrus Sprint',['pier','pier','coral'],[[381,390],[348,383],[312,407],[281,382],[275,347],[253,326]],.86)
+ timed(0,'Citrus Sprint',['pier','pier','coral'],[[381,390],[348,383],[312,407],[281,382],[275,347],[253,326]],.86)
  for(const [x,z] of [[358,399],[350,367],[369,406],[302,388],[271,367]]){
  const y=height(x,z)
  shade(x,y,z,hue(x));beam(teal,x,y+.65,z,3.2,1.3,1.6)
@@ -629,7 +629,7 @@ export function buildIsles({blocks:g,box,rock,group,mesh,platforms,practice,abil
  solid(p.x,p.y+11.5,p.z-10,3,3,'rock').radius=1.5
  }
  // The displaced line of the falls leaves a walkable path behind the water.
- const falls=timed(8,'Rainveil',['coral','pier'],[[-81,-245],[-120,-273],[-126,-307],[-94,-317],[-61,-292],[-58,-252]],1.1)
+ timed(8,'Rainveil',['coral','pier'],[[-81,-245],[-120,-273],[-126,-307],[-94,-317],[-61,-292],[-58,-252]],1.1)
  for(let i=0;i<8;i++){
  const x=-128+4.6*i,z=-324+sin(i)*1.7,y=height(x,z)
  // Leave an opening in the water above the path into the recess.
