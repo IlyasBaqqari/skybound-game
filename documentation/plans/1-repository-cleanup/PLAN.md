@@ -3,7 +3,7 @@ model: "GPT-6.3 Astra"
 effort: "Light"
 metadata_source: "User-supplied model and effort labels"
 created_at: "2026-12-16T23:24:54Z"
-updated_at: "2026-12-20T04:25:40Z"
+updated_at: "2026-12-20T12:48:47Z"
 id: 1
 status: paused
 ---
@@ -12,7 +12,7 @@ status: paused
 
 ## Summary
 
-Phases 1 through 3D are complete locally. [Phase 4](#phase-4--stabilisation) added the [developer guide](../../DEVELOPMENT.md) and [first-run workflow](../../../.github/workflows/standalone.yml). All 45 local checks passed. Hosted WebGL confirmation remains pending. [Phase 4B](#phase-4b--risk-based-verification-and-agent-efficiency) proposes cheaper routine verification and awaits separate approval.
+Phases 1 through 3D are complete locally. [Phase 4](#phase-4--stabilisation) added the [developer guide](../../DEVELOPMENT.md) and [first-run workflow](../../../.github/workflows/standalone.yml). All 45 local checks passed. Phase 4 is complete. [Phase 4B](#phase-4b--risk-based-verification-and-agent-efficiency) proposes cheaper routine verification and awaits separate approval.
 
 ## Mandatory execution rule
 
@@ -252,19 +252,19 @@ The main risk is a false pass from incomplete selection or stale evidence. Keep 
 #### Repository guidance and CI
 
 - [x] Retire obsolete mirror instructions and point contributors to the current Git workflow.
-- [x] Start CI with a clean install, build and first-run smoke check. Expand browser coverage after confirming WebGL support on the runner.
+- [x] Start CI with a clean install, build and first-run smoke check.
 
 #### Acceptance checks
 
 - [x] Starting from the README, follow the guide to trace a frame, identify the owner of a movement rule and locate every registration step for an existing world without consulting the plan history.
 - [x] Verify the guide's links, file paths and commands against a clean checkout. Run the focused checks for the world, course and movement examples and confirm the guide explains how to read their results.
-- [ ] Confirm CI installs dependencies, builds the standalone game and passes the first-run smoke check. Record the runner's WebGL support and any remaining coverage gaps.
+- [x] Validate the workflow schema and run the clean install, standalone build and first-run smoke check locally. See [Turn 18](PROGRESS.md#turn-18--document-development-and-add-first-run-ci).
 
 **Stop here. Verify this phase, update the handoff and report back.**
 
 ### Phase 4B — Risk-based verification and agent efficiency
 
-**Draft only.** Resolve [Phase 4](#phase-4--stabilisation) or record the owner's explicit decision to defer hosted confirmation. Wait for separate Phase 4B approval. Until adoption, follow the existing [verification instructions](../../../AGENTS.md#build-and-verify).
+**Draft only.** Wait for separate Phase 4B approval. Until adoption, follow the existing [verification instructions](../../../AGENTS.md#build-and-verify).
 
 #### Goal and starting evidence
 
@@ -281,7 +281,7 @@ Keep gameplay, visuals, saves, dependencies and shipped HTML unchanged. Work in 
 | Tier | Change | Minimum development checks |
 | --- | --- | --- |
 | 0 | Markdown, plans, handovers | Links, anchors, paths, command references and whitespace. No browser setup or launch. |
-| 1 | CI, tooling, tests | Affected tooling and assertions, clean install, build, runtime input and standalone comparison, relevant smoke tests. For Phase 4 include workflow schema and WebGL first launch. |
+| 1 | CI, tooling, tests | Affected tooling and assertions, clean install, build, runtime input and standalone comparison, relevant smoke tests. For Phase 4 include workflow schema validation and a local WebGL first launch. |
 | 2 | HUD, CSS, icons, cosmetic assets | Lint, build, affected visual comparisons, UI and touch tests. Include texture checks for gear. |
 | 3 | Isolated courses, landmarks or world mechanics | Relevant gameplay and progression checks, deterministic parity, affected traversal, checkpoints and recovery. Check ordered IDs and maps for world changes. |
 | 4 | Physics, simulation, collision, shared rendering, dependencies, substantial refactors or unknown scope | Fresh full verification including performance, offline delivery and all release assertions. |
@@ -325,7 +325,7 @@ Keep gameplay, visuals, saves, dependencies and shipped HTML unchanged. Work in 
 
 #### Acceptance checks
 
-- [ ] Documentation needs no browser. The Phase 4 fixture verifies CI and first launch without gameplay baselines, traversal or performance runs.
+- [ ] Documentation needs no browser. The Phase 4 fixture checks the workflow schema and first launch locally without gameplay baselines, traversal or performance runs.
 - [ ] Automatic selection detects every controlled regression. Resumed verification matches fresh execution and rejects stale evidence.
 - [ ] Report measured savings in time, calls and visible output separately. Record remaining gaps and rollback commits.
 - [ ] Run fresh full verification on the integrated runner. Match the original release inventory and coverage totals, including 28 finish IDs. Confirm identical standalone bytes and no gameplay, visual or save changes.
@@ -361,6 +361,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 | 2026-12-20T03:57:29Z | Project owner | Expand the Phase 4 guide to cover Phase 3 through 3D. | Give contributors one place to find system owners, extension points and verification workflows. |
 | 2026-12-20T04:02:55Z | Project owner | Execute Phase 4 locally without pushing. | Verify the workflow locally and defer hosted confirmation. |
 | 2026-12-20T04:25:40Z | Project owner | Draft Phase 4B within Plan 1. | Keep implementation pending and record a reproducible handover. |
+| 2026-12-20T12:48:47Z | Project owner | Remove hosted WebGL confirmation from Plan 1. | Local verification completes Phase 4. This replaces the earlier deferral. |
 
 ## Reviews
 
@@ -371,9 +372,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 
 ## Progress and handoff
 
-[Turn 19](PROGRESS.md#turn-19--draft-risk-based-verification) records the Phase 4B draft and its approval boundary.
-
-[Turn 18](PROGRESS.md#turn-18--document-development-and-add-first-run-ci) records the clean checkout, local WebGL test and full verification. Phase 4 is paused until a separately authorised push or pull request runs the hosted check.
+[Turn 20](PROGRESS.md#turn-20--complete-phase-4) closes Phase 4 using the local results from [Turn 18](PROGRESS.md#turn-18--document-development-and-add-first-run-ci). Wait for separate approval before starting Phase 4B.
 
 [Turn 11](PROGRESS.md#turn-11--extract-the-game-systems) records the verified local build at `e966ea7`. Phase 3B is complete. [Turn 12](PROGRESS.md#turn-12--propose-phase-3c) adds the proposed Phase 3C review. [Turn 13](PROGRESS.md#turn-13--document-lint-cleanup) adds the lint cleanup. [Turn 14](PROGRESS.md#turn-14--simplify-wiring-and-construction) records Phase 3C. [Turn 15](PROGRESS.md#turn-15--integrate-phase-3d) incorporates the Phase 3D proposal. [Turn 16](PROGRESS.md#turn-16--automate-local-verification) records the verified runner and comparison.
 

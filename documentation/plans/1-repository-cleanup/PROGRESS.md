@@ -590,3 +590,30 @@ Fetched origin, with no incoming commits. Checked documentation links, command r
 ### Handover
 
 Phase 4 still awaits hosted WebGL confirmation as recorded in [Turn 18](#turn-18--document-development-and-add-first-run-ci). Wait for that check or an explicit owner decision to defer it, and obtain separate approval for 4B. Then start batch 1 with the existing runner and the Phase 4 comparison case. Keep the unrelated `.gitignore` edit intact. No push.
+
+---
+plan_id: 1
+turn: 20
+agent: "Codex"
+model: "GPT-6.3 Astra"
+effort: "Medium"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-20T12:49:10Z"
+revision: "e1620be"
+phase: "4"
+status: "completed"
+---
+
+## Turn 20 — Complete Phase 4
+
+### Progress
+
+The owner removed hosted WebGL confirmation from [Plan 1](PLAN.md). The local checks recorded in Turn 18 satisfy Phase 4. This supersedes the hosted check in the Turn 18 and 19 handovers. The workflow and tests remain unchanged.
+
+### Verification
+
+Fetched origin with no incoming commits. Checked changed links, anchors and staged whitespace. No commands changed or runtime tests were needed for this documentation edit.
+
+### Handover
+
+Wait for separate approval before starting [Phase 4B](PLAN.md#phase-4b--risk-based-verification-and-agent-efficiency). Preserve the unrelated `.gitignore` edit. No push.
