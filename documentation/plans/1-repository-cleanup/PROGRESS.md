@@ -1,3 +1,7 @@
+## Current handover
+
+[Phase 4C](PLAN.md#phase-4c--agent-workflow-efficiency) complete locally. Workflow commit `1dd709c` follows `91cd2a3`. Tier 0 documentation passed in isolation. See [Turn 22](#turn-22--complete-phase-4c) for limits. Preserve the unrelated `.gitignore` edit and frozen `plan1-phase4b` reference. No push. Stop under the [execution rule](PLAN.md#mandatory-execution-rule) pending new instructions.
+
 ---
 plan_id: 1
 turn: 1
@@ -648,3 +652,28 @@ Fresh full run `1797775562783-5daea038` at `2e28081` passed all 48 checks in 521
 ### Handover
 
 [Phase 4B](PLAN.md#phase-4b--risk-based-verification-and-agent-efficiency) is complete locally. This documentation handover changes the Git fingerprint after verification. Keep the frozen baseline. Explicit Git comparisons include the existing uncommitted ignore-file change, which triggers conservative Tier 4 selection. No push. Stop here and wait for further instructions.
+
+---
+plan_id: 1
+turn: 22
+agent: "Codex"
+model: "GPT-6"
+logged_at: "2026-12-20T14:32:42Z"
+revision: "91cd2a3"
+phase: "4C"
+status: "completed"
+---
+
+## Turn 22 — Complete Phase 4C
+
+### Progress
+
+Fetched origin with no incoming commits. Consolidated subsystem guidance, retained Phase 4B commands and simplified plan templates and reviews in `1dd709c`. Added this handover and [reading comparison](PLAN.md#reading-comparison). Prior entries remain intact.
+
+### Verification
+
+Compared the intended Markdown patch byte for byte with a clean local checkout based on `91cd2a3`. Ran `npm run verify -- --base 91cd2a342c15a796ae1be13056da3e13d99a6a09` there. Tier 0 passed documentation and omitted 45 checks. Staged whitespace passed. No runtime, build or runner changes. Reading estimates exclude actual agent usage.
+
+### Handover
+
+The existing ignore-file edit remains outside these commits and can expand verification in the main checkout. No unresolved Phase 4C work. Stop here.

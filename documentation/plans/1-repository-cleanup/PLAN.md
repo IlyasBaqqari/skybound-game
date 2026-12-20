@@ -3,7 +3,7 @@ model: "GPT-6.3 Astra"
 effort: "Light"
 metadata_source: "User-supplied model and effort labels"
 created_at: "2026-12-16T23:24:54Z"
-updated_at: "2026-12-20T14:15:19Z"
+updated_at: "2026-12-20T14:32:42Z"
 id: 1
 status: completed
 ---
@@ -12,7 +12,7 @@ status: completed
 
 ## Summary
 
-Phases 1 through 3D are complete locally. [Phase 4](#phase-4--stabilisation) added the [developer guide](../../DEVELOPMENT.md) and [first-run workflow](../../../.github/workflows/standalone.yml). All 45 local checks passed. Phase 4 is complete. [Phase 4B](#phase-4b--risk-based-verification-and-agent-efficiency) is complete locally. All 45 release checks and three additional checks passed.
+Phases 1 through 3D are complete locally. [Phase 4](#phase-4--stabilisation) added the [developer guide](../../DEVELOPMENT.md) and [first-run workflow](../../../.github/workflows/standalone.yml). All 45 local checks passed. Phase 4 is complete. [Phase 4B](#phase-4b--risk-based-verification-and-agent-efficiency) is complete locally. All 45 release checks and three additional checks passed. [Phase 4C](#phase-4c--agent-workflow-efficiency) is complete locally.
 
 ## Mandatory execution rule
 
@@ -332,6 +332,31 @@ Keep gameplay, visuals, saves, dependencies and shipped HTML unchanged. Work in 
 
 **Stop after Phase 4B.** Append results and handover, report limitations and await further approval.
 
+### Phase 4C — Agent workflow efficiency
+
+**Completed locally.** Reduce context and administrative work per successful task. Preserve Phase 4B selection, release gates, Git safeguards, historical records and game inputs.
+
+- [x] Route agents from [AGENTS.md](../../../AGENTS.md) to relevant sections. Keep effort advisory and verification independent of task size.
+- [x] Replace per-turn paperwork and repeated proposals with [milestones and incremental reviews](../README.md). Keep approvals, evidence, decisions and blockers available on resume.
+- [x] Compare representative reading paths and check the documentation with the existing runner. See [Turn 22](PROGRESS.md#turn-22--complete-phase-4c).
+
+#### Reading comparison
+
+Measured UTF-8 bytes at `91cd2a3` and `1dd709c`. The entry guide fell from 6,653 to 3,342 bytes (936 to 427 words). The planning guide and both templates together fell from 6,989 to 2,999 bytes. A three-turn planned task with one milestone and no other durable findings would require one log entry instead of three. A routine standalone fix already needed none.
+
+The following walkthroughs model a cold start. The comparison assumes loading AGENTS, README and DEVELOPMENT in full at the starting revision (57,774 bytes). Earlier agents could already read selectively. Count each named section including its heading up to the next heading, with blank lines. All paths include AGENTS and README Local verification. Game paths add README opening, Code style and Browser tests plus DEVELOPMENT Verify a change through the direct checks and manual guidance.
+
+| Walkthrough | Additional sections | Bytes | Reduction vs full read |
+| --- | --- | ---: | ---: |
+| Correct verification prose | None | 6,539 | 88.7% |
+| Jump timing bug | Movement, Change a jump | 12,028 | 79.2% |
+| HUD control layout | Controls, Subsystem checks | 12,495 | 78.4% |
+| Add a training course | First run, Subsystem checks, Change a course | 12,992 | 77.5% |
+
+For a separate historical resume at `91cd2a3`, count Turn 21 from its opening delimiter plus the whole plan (58,174 bytes) or just the mandatory rule, scope and Phase 4B including its subsections (12,687 bytes total). Both retain the stop instruction, baseline, checks and unrelated working edit. Retrieve earlier decisions when applicable.
+
+These are measured text sizes for simulated choices. Code, tests, tool wrappers, follow-up diagnostics and caching vary. Grouped reads can use one tool call in either workflow. Actual calls, tokens, retries and completion rates were not measured. Use existing task reports when available to check for rework or missing context before adding further machinery.
+
 ## Risks and open questions
 
 Moving a seeded generator can change random call order. Compare spawn coordinates and collectible locations after each generator move against the frozen reference. If a test loses access to state, stop and restore the fixture before continuing. Keep formatting separate from functional changes so each diff remains reviewable.
@@ -363,6 +388,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 | 2026-12-20T04:25:40Z | Project owner | Draft Phase 4B within Plan 1. | Keep implementation pending and record a reproducible handover. |
 | 2026-12-20T12:48:47Z | Project owner | Remove hosted WebGL confirmation from Plan 1. | Local verification completes Phase 4. This replaces the earlier deferral. |
 | 2026-12-20T14:15:19Z | Project owner | Execute Phase 4B. | Adopt the measured local workflow and stop after Phase 4B. |
+| 2026-12-20T14:32:42Z | Project owner | Implement Phase 4C locally. | Simplify guidance and planning while keeping verification unchanged. |
 
 ## Reviews
 
@@ -370,8 +396,11 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 | --- | --- | --- | --- |
 | 2026-12-17T22:37:51Z | Codex | [Review 1](#review-1--reduce-mainjs-to-startup-and-coordination) identifies substantial world, course and player logic in the entry point. | Superseded by the [final Phase 3B instructions](#phase-3b). |
 | 2026-12-20T02:05:04Z | Codex | Existing checks provide the needed coverage. Selection, cache validity and noisy measurements require explicit safeguards. | Adopt conservative fallback, paired reruns and a measured comparison before changing agent guidance. |
+| 2026-12-20T14:32:42Z | Codex | Repeated reading and per-turn records grow with plan history. | Adopt selective reading, milestone handovers and advisory effort levels. |
 
 ## Progress and handoff
+
+See the [current handover](PROGRESS.md#current-handover) for Phase 4C.
 
 [Turn 20](PROGRESS.md#turn-20--complete-phase-4) closes Phase 4 using the local results from [Turn 18](PROGRESS.md#turn-18--document-development-and-add-first-run-ci). [Turn 21](PROGRESS.md#turn-21--complete-phase-4b) records Phase 4B, rollback points and verification limits.
 
