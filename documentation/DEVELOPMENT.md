@@ -2,7 +2,16 @@
 
 [Trace a frame](#trace-a-frame) · [Register a world](#register-a-world) · [Change a course](#change-a-course) · [Change a jump](#change-a-jump) · [Verify a change](#verify-a-change)
 
-Work in the Git checkout of `IlyasBaqqari/skybound-game`. Check `git status -sb`, `git remote -v` and `git log -5 --oneline`, then fetch with `git fetch origin` and check your upstream before editing. Preserve local edits. Follow [browser setup](../README.md#browser-tests) after `npm ci`. For a series of changes that should preserve behaviour, [freeze a baseline](#verify-a-change) first.
+## Subsystem checks
+
+Use [AGENTS.md](../AGENTS.md) for startup and shipping. Follow the row for the affected behaviour.
+
+| Area | Where to look and what to preserve |
+| --- | --- |
+| HUD and controls | Start with [instruments](../src/ui/instruments.js), [bindings](../src/core/input.js) and the matching stylesheet. Check [player controls](../README.md#controls). |
+| Worlds | Check the destination under `src/worlds/` and [shared build](../src/worlds/shared/build.js) together. Check collision, traversal at speed, map markers and collectible totals. See [world registration](#register-a-world). |
+| Levels | Trace layout, gates, campaign, trials and lessons in [the course example](#change-a-course). Keep saved level IDs stable when reordering. Test fresh and returning profiles. |
+| Powers and unlocks | Check [abilities](../src/player/abilities.js), [wardrobe](../src/ui/wardrobe.js) and [rewards](../src/progression/rewards.js). Separate level inventory from Playground progression. Preserve collectible IDs and save keys or migrate them. Use isolated profiles for resets. |
 
 ## Trace a frame
 
@@ -69,19 +78,22 @@ With Vite running, use `node tests/gameplay/physics.mjs`. It prints measurements
 
 ## Verify a change
 
-Follow [local verification](../README.md#local-verification) for environment and port settings. These commands manage their own Vite server. Run direct browser scripts separately. Leave other browser tests idle during performance measurements.
+Use [local verification](../README.md#local-verification) for commands, environment, reuse and release rules. See [selection and evidence](plans/1-repository-cleanup/VERIFICATION.md#how-the-runner-makes-decisions) for the exact rules. Read `npm run verify:report` before opening individual logs. Investigate unexpected differences, fix and recheck affected cases. Repeat full verification if impact remains uncertain. If direct and automated checks disagree, disable reuse and keep both reports.
 
-For a small edit, save the hash printed by `git rev-parse HEAD` before starting. Finish with `npm run verify -- --base START_COMMIT`. For example, a guide edit checks Markdown without a browser. Changing the guide and the standalone workflow adds a local schema check, clean install, build comparison and first launch. HUD work adds visual, touch and timing checks. See [selection and evidence](plans/1-repository-cleanup/VERIFICATION.md#how-the-runner-makes-decisions) for the exact rules.
+Git comparisons include unrelated working changes. Inspect unexpected scope. For independent documentation work, you can verify the exact intended diff in a clean local checkout at the starting commit. Confirm the diff matches and report the isolation. Keep all inputs needed by the change. If work grows to Tier 4, use the original named baseline or capture one from the starting revision before reapplying edits. Never freeze the candidate as its own reference.
 
-Use a named baseline for planned work on shared systems, large refactors, uncertain scope and releases. If a small change grows to Tier 4, preserve the starting source. Use the original named baseline for certification or capture one from the original revision before reapplying the edits. Never freeze the candidate as its own reference.
+For diagnosis, use [direct browser tests](../README.md#browser-tests) separately from the runner. Check existing evidence before repeating a suite. Add a regression case for fixes where practical.
 
-| When | Command and evidence |
+| Change | Direct checks |
 | --- | --- |
-| Before the first edit | `npm run baseline -- --phase jump-review` freezes the build, repeated captures and rendered samples. Choose a unique name. Keep the same machine, dependencies, browser and environment. |
-| Between batches | `npm run verify:quick` selects checks for everything since the baseline. Read the selection reasons and unchecked groups. Commit verified batches for rollback. |
-| After a run | `npm run verify:report` shows the latest result without a browser. Use `npm run verify:report -- --run RUN_ID` with the printed ID for an earlier run. |
-| On isolated work with a named baseline | `npm run verify` resumes matching checks. Add `-- --fresh` to compare without reuse. |
-| On shared systems or releases | Run `npm run build`, then `npm run verify:full -- --fresh`. Check the [inventory](plans/1-repository-cleanup/VERIFICATION.md) for coverage, measurements and tolerances. A passing full run includes standalone and offline checks and all 28 finish IDs. |
+| Movement, worlds or shared systems | `npm test` |
+| Levels, onboarding or finishes | `npm run test:campaign` |
+| Power chains and timing | `npm run test:chains` |
+| Collectibles, puzzles or progression | `npm run test:isles` |
+| HUD, controls or flight | `npm run test:refinements` |
+| Three fixed world views | `npm run test:views` |
+
+For visual changes inspect desktop and touch layouts in portrait and landscape. For gameplay changes play the affected route and check respawns.
 
 ### Diagnose a delayed jump
 
