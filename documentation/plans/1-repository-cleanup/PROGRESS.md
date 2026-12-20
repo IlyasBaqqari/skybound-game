@@ -437,3 +437,30 @@ The integrated game at `b07a067` passed the following checks.
 ### Handover
 
 [Phase 3C](PLAN.md#phase-3c) complete locally. The formatted entry has 849 lines. The acceptance measures are dependency counts and branching. Only documentation follows the verified game revision. No push. Leave the unrelated .gitignore edit intact and wait for separate approval for Phase 4.
+
+---
+plan_id: 1
+turn: 15
+agent: "Codex"
+model: "GPT-6.3 Astra"
+effort: "High"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-20T03:13:07Z"
+revision: "a7f9b2c"
+phase: "3D planning"
+status: "paused"
+---
+
+## Turn 15 — Integrate Phase 3D
+
+### Progress
+
+At the owner's request, moved [Phase 3D](PLAN.md#phase-3d) and its review into Plan 1 before stabilisation. Retired the separate Plan 5 files. Its two planning entries at `a7f9b2c` covered the Phase 3C comparison, test inventory, safeguards and documentation checks.
+
+### Verification
+
+Checked the phase order, links and staged documentation. No gameplay changes or runtime tests.
+
+### Handover
+
+Phase 3C remains complete locally. Await Phase 3D approval, then inventory release checks and record the comparison workflow. Phase 4 requires its own approval.
