@@ -19,11 +19,15 @@ For multi-stage work or proposals that need ongoing review, follow the [plans gu
 
 ## Build and verify
 
-Use Node.js 22.13+ on the 22.x line or Node.js 24+. Install dependencies with `npm ci` on a fresh checkout. Run `npm run dev -- --port 3000 --strictPort` in a separate terminal for browser tests. Set `SKYBOUND_PORT` for tests when using a different Vite port. Tests live under `tests/` by responsibility. The shared launcher in `tests/helpers/browser.mjs` uses `SKYBOUND_CHROMIUM`, system Chromium at `/usr/bin/chromium` or the project-local Playwright shell installed with `npm run test:install`, in that order. Use that installer to keep Chromium and FFmpeg under the ignored `.playwright/` directory. Run `npm run test:views` for the three fixed world views. Keep generated captures in the ignored `test-artifacts/` directory.
+Use Node.js 22.13+ on the 22.x line or Node.js 24+. Install dependencies with `npm ci` on a fresh checkout. For direct browser tests, run `npm run dev -- --port 3000 --strictPort` in a separate terminal. Set `SKYBOUND_PORT` for tests when using a different Vite port. Tests live under `tests/` by responsibility. The shared launcher in `tests/helpers/browser.mjs` uses `SKYBOUND_CHROMIUM`, system Chromium at `/usr/bin/chromium` or the project-local Playwright shell installed with `npm run test:install`, in that order. Use that installer to keep Chromium and FFmpeg under the ignored `.playwright/` directory. Run `npm run test:views` for the three fixed world views. Keep generated captures in the ignored `test-artifacts/` directory.
 
 Before verification, run `npx eslint --fix` and then `npx prettier --write` with the paths of the game JavaScript and root JavaScript configs you edited. Review the result and run `npm run lint`. Reserve project-wide `npm run fix` for a formatting pass.
 
-Choose checks based on the change. Add a regression case for fixes where practical.
+For multi-batch work that should preserve behaviour, follow [local verification](README.md#local-verification). Read the relevant plan and handover once. Capture one `npm run baseline -- --phase PHASE_NAME` before editing. The runner manages Vite. Keep the same environment and leave other browser tests idle during performance measurements. Use `npm run verify:quick` between batches and keep verified rollback commits. Check `npm run verify:report` before opening individual logs. Prefer the existing tests to temporary scripts.
+
+Run `npm run verify:full -- --fresh` on the integrated result. This covers the matrix and standalone checks below. Recheck affected cases after a fix and repeat full verification if the impact is uncertain. Preserve the frozen reference and investigate any unexpected difference. If direct and automated checks disagree, disable reuse and keep both reports. Quick, diagnostic, stale or inconclusive results cannot certify a release.
+
+For targeted work or direct diagnosis, choose checks based on the change. Add a regression case for fixes where practical.
 
 | Change | Checks |
 | --- | --- |
@@ -37,7 +41,7 @@ For visual changes, inspect desktop and touch layouts in portrait and landscape.
 
 ## Ship changes
 
-1. For game changes, run `npm run build` and then `npm run test:bundle` with Vite still running. Keep the standalone HTML playable offline. Commit the regenerated `dist/index.html` alongside its source changes. When delivering a playable file, use that exact build.
+1. For game changes, run `npm run build` and then either full verification or `npm run test:bundle` with Vite running. Keep the standalone HTML playable offline. Commit the regenerated `dist/index.html` alongside its source changes. When delivering a playable file, use that exact build.
 2. Stage intended files explicitly and review the staged diff. This repository is public. Keep credentials, local saves, test captures, dependencies and backup archives out of Git.
 3. Make focused commits describing the change. For Codex-authored work, use `git -c user.name=Codex -c user.email=codex@openai.com commit` with a descriptive message. Preserve other authors’ credit and leave global Git settings alone.
 4. When publishing, verify the target branch and remote. Use a normal push and verify the remote commit matches the local one. If histories diverge, inspect the changes before integrating them. Preserve published history and the 31 original `snapshot/*` tags documented in `documentation/SNAPSHOTS.md` unless the user explicitly requests a rewrite.

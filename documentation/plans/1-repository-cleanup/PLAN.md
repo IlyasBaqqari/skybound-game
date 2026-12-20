@@ -3,7 +3,7 @@ model: "GPT-6.3 Astra"
 effort: "Light"
 metadata_source: "User-supplied model and effort labels"
 created_at: "2026-12-16T23:24:54Z"
-updated_at: "2026-12-20T03:13:07Z"
+updated_at: "2026-12-20T03:54:57Z"
 id: 1
 status: paused
 ---
@@ -12,7 +12,7 @@ status: paused
 
 ## Summary
 
-Phases 1 through [3C](#phase-3c) are complete locally. [Phase 3D](#phase-3d) awaits approval before Phase 4. See [Turn 15](PROGRESS.md#turn-15--integrate-phase-3d).
+Phases 1 through [3D](#phase-3d) are complete locally. Phase 4 awaits separate approval. See [Turn 16](PROGRESS.md#turn-16--automate-local-verification).
 
 ## Mandatory execution rule
 
@@ -187,45 +187,45 @@ Let one local command run the appropriate checks and explain any failure. Keep t
 
 Use Node.js and the existing [npm scripts](../../../package.json), Playwright helpers and isolated profiles. Retain individual test commands and assertions. Preserve the [seven safeguards](#mandatory-safeguards) and [release checks](#phase-3b-release-decision). Keep logs, captures and caches under ignored `test-artifacts/`. No gameplay or visual changes, shipped test hooks, framework migration, paid services or new dependencies required.
 
-Phase 3D requires separate approval. It can run independently of the developer tools proposed on another branch.
+The owner approved Phase 3D separately. The [inventory and matched replay](VERIFICATION.md) record the direct commands, release coverage, thresholds and results. The runner reduced verification calls from 12 to six and returned 73.2% fewer bytes. See [Turn 16](PROGRESS.md#turn-16--automate-local-verification) for local evidence and recovery checks.
 
 #### Proposed work
 
 ##### 1. Inventory checks and establish the comparison
 
-- [ ] Map every existing release check to its command, inputs, scenarios, assertions and evidence. Include environment variants such as early and late timing. Deduplicate identical invocations only when their setup and coverage match.
-- [ ] Record a representative Phase 3C workflow before replacing it. Count verification-related agent tool calls and bytes of output returned to the model separately from local subprocesses, log size and elapsed time. Include setup, one focused batch, a failure investigation and final verification. Use a matched replay of the old workflow if the original transcript metrics are unavailable. Label estimates and report the comparison method.
+- [x] Map every existing release check to its command, inputs, scenarios, assertions and evidence. Include environment variants such as early and late timing. Deduplicate identical invocations only when their setup and coverage match.
+- [x] Record a representative Phase 3C workflow before replacing it. Count verification-related agent tool calls and bytes of output returned to the model separately from local subprocesses, log size and elapsed time. Include setup, one focused batch, a failure investigation and final verification. Use a matched replay of the old workflow if the original transcript metrics are unavailable. Label estimates and report the comparison method.
 
 ##### 2. Provide four commands
 
-| Proposed command | Behaviour |
+| Command | Behaviour |
 | --- | --- |
 | `npm run baseline` | Freeze one reference per phase before changes. Record revision, actual input hashes, build hash, runtime, browser, machine and settings. Verify repeatability and capture two rendered samples. |
 | `npm run verify:quick` | Select checks for all changes since the baseline. Show the affected systems, why checks ran and what remains unchecked. |
 | `npm run verify:full` | Cover the complete release inventory on the integrated candidate, including build, bundle, offline and rendered comparisons. |
 | `npm run verify:report` | Read the last or a specified run without launching tests. Identify its revision, baseline, scope and freshness. Support JSON output. |
 
-- [ ] Reuse the [browser launcher](../../../tests/helpers/browser.mjs). Start Vite when needed, wait for readiness, propagate `SKYBOUND_PORT` and release owned processes on success, error or interruption. Reuse a server only after verifying the checkout. Leave unrelated servers and user saves alone.
-- [ ] Parameterise output locations for [replays](../../../tests/parity/replay.mjs), [scenes](../../../tests/parity/scenes.mjs), [fabrics](../../../tests/parity/fabrics.mjs) and [world views](../../../tests/worlds/world-views.mjs). Give references and candidates separate directories. Publish a reference only after all captures succeed. Never overwrite or automatically refresh it after a failure.
+- [x] Reuse the [browser launcher](../../../tests/helpers/browser.mjs). Start Vite when needed, wait for readiness, propagate `SKYBOUND_PORT` and release owned processes on success, error or interruption. Reuse a server only after verifying the checkout. Leave unrelated servers and user saves alone.
+- [x] Parameterise output locations for [replays](../../../tests/parity/replay.mjs), [scenes](../../../tests/parity/scenes.mjs), [fabrics](../../../tests/parity/fabrics.mjs) and [world views](../../../tests/worlds/world-views.mjs). Give references and candidates separate directories. Publish a reference only after all captures succeed. Never overwrite or automatically refresh it after a failure.
 
 ##### 3. Select tests conservatively and reuse evidence safely
 
-- [ ] Include committed, staged, unstaged and untracked inputs, deletions and both sides of renames. Map affected consumers as well as edited files. Use the [repository check matrix](../../../AGENTS.md) as a minimum. Unknown impact, shared infrastructure changes or uncertain dependency mapping select full coverage. A missing or incompatible reference blocks parity claims.
-- [ ] Start with fresh execution. Enable reuse only for complete deterministic passes with matching input, test, helper, configuration, lockfile, runtime, browser, environment, fixture and baseline hashes. Verify stored evidence is intact. Include build bytes for bundle checks. Re-run on any uncertainty. Never reuse failures, interrupted runs or timing and memory samples.
-- [ ] Keep the full inventory visible. A quick pass cannot certify a release. Full verification must account for every required check, including those skipped during development. Allow a forced fresh run to audit reuse.
+- [x] Include committed, staged, unstaged and untracked inputs, deletions and both sides of renames. Map affected consumers as well as edited files. Use the [repository check matrix](../../../AGENTS.md) as a minimum. Unknown impact, shared infrastructure changes or uncertain dependency mapping select full coverage. A missing or incompatible reference blocks parity claims.
+- [x] Start with fresh execution. Enable reuse only for complete deterministic passes with matching input, test, helper, configuration, lockfile, runtime, browser, environment, fixture and baseline hashes. Verify stored evidence is intact. Include build bytes for bundle checks. Re-run on any uncertainty. Never reuse failures, interrupted runs or timing and memory samples.
+- [x] Keep the full inventory visible. A quick pass cannot certify a release. Full verification must account for every required check, including those skipped during development. Allow a forced fresh run to audit reuse.
 
 ##### 4. Compare results and limit output
 
-- [ ] Compare movement per tick, fixed images byte for byte, ordered collectible IDs and positions, traversal, map and respawns. Verify fresh, legacy and returning saves, finishes and offline play of the exact tracked standalone. Preserve first-divergence evidence and stop dependent work on unexplained differences.
-- [ ] Run performance checks alone. Match routes, warm-up, browser and rendering settings. Compare median and p95 frame times, draw calls, settled heap, resources, listeners and frame loops. Establish tolerances from repeated unchanged runs before evaluating changes. Automatically repeat noisy cases against the frozen source in a paired run. Persistent regressions fail. Inconclusive evidence blocks sign-off.
-- [ ] Write a versioned JSON result and print a short summary with scope, status, counts, duration and artifact paths. Distinguish passed, reused, skipped, failed, blocked and inconclusive checks. Exit nonzero for failed or incomplete required coverage. Reports must flag stale results. Keep verbose logs local.
-- [ ] Report the first affected system, scenario, tick or item, expected and actual values, diagnostic path and focused rerun command. Avoid dumping traces or screenshots into routine output.
+- [x] Compare movement per tick, fixed images byte for byte, ordered collectible IDs and positions, traversal, map and respawns. Verify fresh, legacy and returning saves, finishes and offline play of the exact tracked standalone. Preserve first-divergence evidence and stop dependent work on unexplained differences.
+- [x] Run performance checks alone. Match routes, warm-up, browser and rendering settings. Compare median and p95 frame times, draw calls, settled heap, resources, listeners and frame loops. Establish tolerances from repeated unchanged runs before evaluating changes. Automatically repeat noisy cases against the frozen source in a paired run. Persistent regressions fail. Inconclusive evidence blocks sign-off.
+- [x] Write a versioned JSON result and print a short summary with scope, status, counts, duration and artifact paths. Distinguish passed, reused, skipped, failed, blocked and inconclusive checks. Exit nonzero for failed or incomplete required coverage. Reports must flag stale results. Keep verbose logs local.
+- [x] Report the first affected system, scenario, tick or item, expected and actual values, diagnostic path and focused rerun command. Avoid dumping traces or screenshots into routine output.
 
 ##### 5. Prove the runner before adopting it
 
-- [ ] In disposable fixtures, delay a jump by one tick, change a rendered marker, alter a saved unlock and inject a measurable sustained slowdown. Verify each fails in the intended check with useful diagnostics. Exercise retained listeners, stale cache entries, unknown paths, interrupted captures and occupied ports. Confirm unchanged builds pass repeatedly. Never mutate the working game, personal saves or frozen evidence for these tests.
-- [ ] Compare fresh full results against direct execution on identical inputs. Check that quick selection catches each affected regression and cached results agree with fresh runs. Measure tool calls and visible output using the workflow from step 1.
-- [ ] Once proven, document the four commands in the README and update AGENTS.md. Capture one baseline per phase, read relevant sections once, run targeted checks between logical batches, keep verified rollback commits and run full verification on the integrated result. Inspect detailed logs only when needed. Prefer existing tooling to temporary scripts. Recheck affected cases after fixes and repeat full verification when impact is uncertain.
+- [x] In disposable fixtures, delay a jump by one tick, change a rendered marker, alter a saved unlock and inject a measurable sustained slowdown. Verify each fails in the intended check with useful diagnostics. Exercise retained listeners, stale cache entries, unknown paths, interrupted captures and occupied ports. Confirm unchanged builds pass repeatedly. Never mutate the working game, personal saves or frozen evidence for these tests.
+- [x] Compare fresh full results against direct execution on identical inputs. Check that quick selection catches each affected regression and cached results agree with fresh runs. Measure tool calls and visible output using the workflow from step 1.
+- [x] Once proven, document the four commands in the README and update AGENTS.md. Capture one baseline per phase, read relevant sections once, run targeted checks between logical batches, keep verified rollback commits and run full verification on the integrated result. Inspect detailed logs only when needed. Prefer existing tooling to temporary scripts. Recheck affected cases after fixes and repeat full verification when impact is uncertain.
 
 #### Risks and open questions
 
@@ -233,10 +233,10 @@ The main risk is a false pass from incomplete selection or stale evidence. Keep 
 
 #### Acceptance checks
 
-- [ ] Every previous assertion and scenario remains covered. Phase 3C recorded 1,620 replay ticks, six images, 1,645 traversals, 1,100 collectibles, 28 finishes, eight timing cases, 154 mobile HUD states and 81 gear textures. Derive results from evidence, including finish IDs rather than scene loads.
-- [ ] All controlled regressions are detected, unchanged builds pass repeatedly and no skipped, stale or inconclusive result is presented as a full pass.
-- [ ] A configured checkout completes routine verification unattended. No paid services, gameplay changes, visual changes or additional shipped instrumentation. Verify identical standalone bytes for the unchanged game.
-- [ ] All four commands are documented and tested. Reports are concise and machine-readable. Both verification tool calls and model-visible output decrease on the matched workflow. Publish before and after counts, coverage and duration.
+- [x] Every previous assertion and scenario remains covered. Phase 3C recorded 1,620 replay ticks, six images, 1,645 traversals, 1,100 collectibles, 28 finishes, eight timing cases, 154 mobile HUD states and 81 gear textures. Derive results from evidence, including finish IDs rather than scene loads.
+- [x] All controlled regressions are detected, unchanged builds pass repeatedly and no skipped, stale or inconclusive result is presented as a full pass.
+- [x] A configured checkout completes routine verification unattended. No paid services, gameplay changes, visual changes or additional shipped instrumentation. Verify identical standalone bytes for the unchanged game.
+- [x] All four commands are documented and tested. Reports are concise and machine-readable. Both verification tool calls and model-visible output decrease on the matched workflow. Publish before and after counts, coverage and duration.
 
 **Stop here.** Report coverage and savings, update the handoff and wait for Phase 4 approval.
 
@@ -272,6 +272,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 | 2026-12-20T01:52:50Z | Project owner | Execute Phase 3C on the current Codex branch. | Work locally from `bf2e020` and stop before Phase 4. |
 | 2026-12-20T02:05:04Z | Project owner | Propose four local verification commands and a shorter agent workflow. | Reduce repetitive model work while retaining gameplay safeguards. |
 | 2026-12-20T03:13:07Z | Project owner | Move Phase 3D into Plan 1 and retire the separate proposal. | Keep local verification ahead of Phase 4 CI. |
+| 2026-12-20T03:54:57Z | Project owner | Execute Phase 3D on the current branch. | Keep the direct checks, use fresh execution by default and stop before Phase 4. |
 
 ## Reviews
 
@@ -282,7 +283,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 
 ## Progress and handoff
 
-[Turn 11](PROGRESS.md#turn-11--extract-the-game-systems) records the verified local build at `e966ea7`. Phase 3B is complete. [Turn 12](PROGRESS.md#turn-12--propose-phase-3c) adds the proposed Phase 3C review. [Turn 13](PROGRESS.md#turn-13--document-lint-cleanup) adds the lint cleanup. [Turn 14](PROGRESS.md#turn-14--simplify-wiring-and-construction) records Phase 3C. [Turn 15](PROGRESS.md#turn-15--integrate-phase-3d) incorporates the Phase 3D proposal.
+[Turn 11](PROGRESS.md#turn-11--extract-the-game-systems) records the verified local build at `e966ea7`. Phase 3B is complete. [Turn 12](PROGRESS.md#turn-12--propose-phase-3c) adds the proposed Phase 3C review. [Turn 13](PROGRESS.md#turn-13--document-lint-cleanup) adds the lint cleanup. [Turn 14](PROGRESS.md#turn-14--simplify-wiring-and-construction) records Phase 3C. [Turn 15](PROGRESS.md#turn-15--integrate-phase-3d) incorporates the Phase 3D proposal. [Turn 16](PROGRESS.md#turn-16--automate-local-verification) records the verified runner and comparison.
 
 <details>
 <summary>Historical Review 1 — superseded in full. Retained for context only.</summary>

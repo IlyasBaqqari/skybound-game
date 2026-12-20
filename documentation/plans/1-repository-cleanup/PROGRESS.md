@@ -464,3 +464,40 @@ Checked the phase order, links and staged documentation. No gameplay changes or 
 ### Handover
 
 Phase 3C remains complete locally. Await Phase 3D approval, then inventory release checks and record the comparison workflow. Phase 4 requires its own approval.
+
+---
+plan_id: 1
+turn: 16
+agent: "Codex"
+model: "GPT-6.3 Astra"
+effort: "High"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-20T03:15:34Z"
+revision: "bf08b38"
+phase: "3D"
+status: "completed"
+---
+
+## Turn 16 — Automate local verification
+
+### Progress
+
+The owner approved [Phase 3D](PLAN.md#phase-3d). Fetched origin and found no incoming commits. Preserved the unrelated .gitignore edit and existing Vite server on port 3000.
+
+Added the four commands, local reports, per-run artifacts, conservative selection, optional evidence reuse and finish reporting at `59d4733`. The [inventory](VERIFICATION.md) maps the underlying tests and comparison method. No game, save, dependency or standalone changes.
+
+### Verification
+
+Starting standalone SHA-256 `0902c01093f02f844f4da249d056338d611999c189c6389410f8d06cb473d2fd`. The checkout, both disposable builds and the offline source map build matched. The direct suites passed with the default browser. Later the same browser stalled while creating even an empty WebGL canvas on macOS. An opt-in in-process GPU restored SwiftShader. Repeated both workflows under that setting on Node 26.13.1, Chromium 160.0.8195.19 and macOS arm64 using the locked install. The first two Rift p95 samples differed by 49.8 ms. That capture failed without publishing a reference. The next capture passed.
+
+The disposable checkout under `test-artifacts/3d/candidate/` ran `npm ci --offline`. Its baseline `1797737661966-7e902a77` and fresh full run `1797737836816-aa6808fc` used `SKYBOUND_IN_PROCESS_GPU=1`. All 45 checks passed in 475 s, including offline travel and all 28 finishes. Compared the movement traces, six images, ordered collectibles, gear hashes, course and timing rows, traversal results, mobile states and scene loads with direct output. No differences.
+
+A missing baseline blocked verification. An explicitly occupied port failed without taking it over. The default picked port 3001. Ctrl-C during capture released the owned server without publishing a reference. Five reused checks matched a fresh pass byte for byte. Damaged cache metadata and a damaged candidate image each forced fresh checks. JSON reports distinguished a stale result from a fresh one.
+
+The verified browser setting, timeout diagnosis, unstable reference handling and disposable controls are in `54339ec`. The fresh run recorded parent revision `59d4733` with the updated launcher and runner files present. Confirmed those files match the committed bytes. The separate controls detected the delayed jump at tick 60, the changed flight image, the lost Solar Crown on reload, 167 listeners instead of 166 and a paired Highland median of 566.7 ms against a 216.6 ms control. The first unformatted image fixture failed formatting. Formatted it in the disposable checkout and verified the expected PNG failure and successful recovery. Four Node tests, lint, formatting and staged whitespace checks passed.
+
+The [matched comparison](VERIFICATION.md#measured-results) used 12 direct verification calls and 9,934 returned bytes versus six calls and 2,665 bytes through the runner. Local call records are in ignored `test-artifacts/3d/workflow.json`. Commands took 700.3 and 641.0 seconds respectively. Some non-performance work overlapped. Use the output and call counts for the efficiency comparison.
+
+### Handover
+
+[Phase 3D](PLAN.md#phase-3d) is complete locally. The README and AGENTS explain reference capture, targeted checks, fresh verification and reports. To inspect the full result in the disposable checkout, run `SKYBOUND_IN_PROCESS_GPU=1 npm run verify:report -- --run 1797737836816-aa6808fc` from `test-artifacts/3d/candidate/`. No push. Leave the existing .gitignore edit intact. Wait for explicit Phase 4 approval.

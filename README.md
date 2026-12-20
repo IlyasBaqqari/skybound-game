@@ -8,6 +8,21 @@ Run `npm run fix` to apply ESLint’s recommended automatic fixes and format all
 
 For a focused change, run `npx eslint --fix src/player/flight.js` followed by `npx prettier --write src/player/flight.js`, substituting the files you edited. Prettier uses two spaces, single quotes, a 100-column target and no optional semicolons.
 
+### Local verification
+
+After [browser setup](#browser-tests), run these commands from the checkout root. The runner starts and stops its own Vite server. It tries the next available port if 3000 is busy. An explicit `SKYBOUND_PORT` must be free. Keep the same Node installation, browser and environment throughout a phase. If Chromium stalls creating a WebGL context on macOS, set `export SKYBOUND_IN_PROCESS_GPU=1` before capturing the reference and keep it set for comparisons and reports.
+
+| Command | When to use it |
+| --- | --- |
+| `npm run baseline -- --phase my-phase` | Before editing, freeze the starting build, input hashes, repeat captures and two rendered samples. Choose a unique phase name. A successful capture becomes active and cannot be overwritten. |
+| `npm run verify:quick` | Between batches, select checks for all changes since the active baseline. Review the reasons and unchecked groups. Shared or uncertain changes can trigger the whole inventory. |
+| `npm run verify:full -- --fresh` | On the integrated result, run the complete [release inventory](documentation/plans/1-repository-cleanup/VERIFICATION.md), including standalone, offline and performance checks. Keep other browser tests idle during rendered measurements. |
+| `npm run verify:report` | Read the latest result without starting a browser. Use `npm run --silent verify:report -- --run RUN_ID --json` for a specific machine-readable result. Omit `--run RUN_ID` for the latest. Stale and unsuccessful results exit nonzero. |
+
+The baseline and delivery checks compare a separate build with `dist/index.html`. Run `npm run build` first when the game has changed. Logs, images, traces and versioned results live under `test-artifacts/verify/runs/RUN_ID/`. Pass `-- --phase my-phase` to target an earlier reference. Use `npm run verify:quick -- --only replay` for a diagnostic or follow the command in a failure summary. Only full verification can certify a release.
+
+Runs are fresh by default. Add `-- --reuse` to quick or full verification to reuse intact, matching static and deterministic parity evidence. `--fresh` overrides reuse. Keep the original reference after a failure. Check the first diagnostic and rerun the affected case after fixing it. A changed machine, browser or parity fixture can invalidate the comparison.
+
 ### Browser tests
 
 After `npm ci`, run `npm run test:install` to install Chromium’s headless shell and FFmpeg in this checkout’s Git-ignored `.playwright/` directory. Repeat on each machine and after upgrading Playwright. The installer and tests set the browser path for their own process only.
