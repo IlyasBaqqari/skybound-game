@@ -3,7 +3,7 @@ model: "GPT-6.3 Astra"
 effort: "Light"
 metadata_source: "User-supplied model and effort labels"
 created_at: "2026-12-16T23:24:54Z"
-updated_at: "2026-12-20T03:57:29Z"
+updated_at: "2026-12-20T04:18:52Z"
 id: 1
 status: paused
 ---
@@ -12,7 +12,7 @@ status: paused
 
 ## Summary
 
-Phases 1 through [3D](#phase-3d) are complete locally. [Phase 4](#phase-4--stabilisation) will consolidate the architecture and verification guidance and introduce CI. Implementation awaits separate approval. See [Turn 17](PROGRESS.md#turn-17--expand-the-phase-4-documentation-plan).
+Phases 1 through 3D are complete locally. [Phase 4](#phase-4--stabilisation) added the [developer guide](../../DEVELOPMENT.md) and [first-run workflow](../../../.github/workflows/standalone.yml). All 45 local checks passed. Hosted WebGL confirmation remains pending.
 
 ## Mandatory execution rule
 
@@ -244,20 +244,20 @@ The main risk is a false pass from incomplete selection or stale evidence. Keep 
 
 #### Architecture and developer guide
 
-- [ ] **Phase 3 and 3B — subsystem ownership.** Write one guide under `documentation/` and link it from [Continuing locally](../../../README.md#continuing-locally) and [AGENTS.md](../../../AGENTS.md). Trace startup, input, the 120 Hz simulation and rendering through the current modules. Identify who owns player state, world construction, courses, progression, effects and the HUD.
-- [ ] **Phase 3C — dependency boundaries.** Show how startup connects systems, where they share live state and why some callbacks defer access until setup finishes. Use a real example to explain how to change an owning module without introducing a cycle or importing the entry point.
-- [ ] **Extension points.** Walk through registering a world using an existing world as the example. Cover build order, seeded generation, collision, travel, map markers, collectible IDs and save compatibility. Add shorter examples for changing a course and a movement rule. Pair each example with the affected files and focused tests.
-- [ ] **Phase 3D — verification workflow.** Show when to use `npm run baseline`, `npm run verify:quick`, `npm run verify:full` and `npm run verify:report`. Walk through a failed check, its evidence and a focused rerun. Explain when results are stale or incomplete. Link to [local setup](../../../README.md#local-verification) and the [check inventory](VERIFICATION.md) for details.
+- [x] **Phase 3 and 3B — subsystem ownership.** Write one guide under `documentation/` and link it from [Continuing locally](../../../README.md#continuing-locally) and [AGENTS.md](../../../AGENTS.md). Trace startup, input, the 120 Hz simulation and rendering through the current modules. Identify who owns player state, world construction, courses, progression, effects and the HUD.
+- [x] **Phase 3C — dependency boundaries.** Show how startup connects systems, where they share live state and why some callbacks defer access until setup finishes. Use a real example to explain how to change an owning module without introducing a cycle or importing the entry point.
+- [x] **Extension points.** Walk through registering a world using an existing world as the example. Cover build order, seeded generation, collision, travel, map markers, collectible IDs and save compatibility. Add shorter examples for changing a course and a movement rule. Pair each example with the affected files and focused tests.
+- [x] **Phase 3D — verification workflow.** Show when to use `npm run baseline`, `npm run verify:quick`, `npm run verify:full` and `npm run verify:report`. Walk through a failed check, its evidence and a focused rerun. Explain when results are stale or incomplete. Link to [local setup](../../../README.md#local-verification) and the [check inventory](VERIFICATION.md) for details.
 
 #### Repository guidance and CI
 
-- [ ] Retire obsolete mirror instructions and point contributors to the current Git workflow.
-- [ ] Start CI with a clean install, build and first-run smoke check. Expand browser coverage after confirming WebGL support on the runner.
+- [x] Retire obsolete mirror instructions and point contributors to the current Git workflow.
+- [x] Start CI with a clean install, build and first-run smoke check. Expand browser coverage after confirming WebGL support on the runner.
 
 #### Acceptance checks
 
-- [ ] Starting from the README, follow the guide to trace a frame, identify the owner of a movement rule and locate every registration step for an existing world without consulting the plan history.
-- [ ] Verify the guide's links, file paths and commands against a clean checkout. Run the focused checks for the world, course and movement examples and confirm the guide explains how to read their results.
+- [x] Starting from the README, follow the guide to trace a frame, identify the owner of a movement rule and locate every registration step for an existing world without consulting the plan history.
+- [x] Verify the guide's links, file paths and commands against a clean checkout. Run the focused checks for the world, course and movement examples and confirm the guide explains how to read their results.
 - [ ] Confirm CI installs dependencies, builds the standalone game and passes the first-run smoke check. Record the runner's WebGL support and any remaining coverage gaps.
 
 **Stop here. Verify this phase, update the handoff and report back.**
@@ -289,6 +289,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 | 2026-12-20T03:13:07Z | Project owner | Move Phase 3D into Plan 1 and retire the separate proposal. | Keep local verification ahead of Phase 4 CI. |
 | 2026-12-20T03:54:57Z | Project owner | Execute Phase 3D on the current branch. | Keep the direct checks, use fresh execution by default and stop before Phase 4. |
 | 2026-12-20T03:57:29Z | Project owner | Expand the Phase 4 guide to cover Phase 3 through 3D. | Give contributors one place to find system owners, extension points and verification workflows. |
+| 2026-12-20T04:02:55Z | Project owner | Execute Phase 4 locally without pushing. | Verify the workflow locally and defer hosted confirmation. |
 
 ## Reviews
 
@@ -299,7 +300,7 @@ Moving a seeded generator can change random call order. Compare spawn coordinate
 
 ## Progress and handoff
 
-[Turn 17](PROGRESS.md#turn-17--expand-the-phase-4-documentation-plan) expands the Phase 4 documentation scope. Implementation remains pending.
+[Turn 18](PROGRESS.md#turn-18--document-development-and-add-first-run-ci) records the clean checkout, local WebGL test and full verification. Phase 4 is paused until a separately authorised push or pull request runs the hosted check.
 
 [Turn 11](PROGRESS.md#turn-11--extract-the-game-systems) records the verified local build at `e966ea7`. Phase 3B is complete. [Turn 12](PROGRESS.md#turn-12--propose-phase-3c) adds the proposed Phase 3C review. [Turn 13](PROGRESS.md#turn-13--document-lint-cleanup) adds the lint cleanup. [Turn 14](PROGRESS.md#turn-14--simplify-wiring-and-construction) records Phase 3C. [Turn 15](PROGRESS.md#turn-15--integrate-phase-3d) incorporates the Phase 3D proposal. [Turn 16](PROGRESS.md#turn-16--automate-local-verification) records the verified runner and comparison.
 

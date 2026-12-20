@@ -528,3 +528,38 @@ Fetched origin and found no incoming commits. Checked the plan links, verificati
 ### Handover
 
 Wait for explicit Phase 4 implementation approval before writing the guide or changing CI. Preserve the unrelated .gitignore edit.
+
+---
+plan_id: 1
+turn: 18
+agent: "Codex"
+model: "GPT-6.3 Astra"
+effort: "High"
+metadata_source: "User-supplied model and effort labels"
+logged_at: "2026-12-20T04:02:55Z"
+revision: "7593ac2"
+phase: "4"
+status: "paused"
+---
+
+## Turn 18 — Document development and add first-run CI
+
+### Progress
+
+The owner approved [Phase 4](PLAN.md#phase-4--stabilisation) for local commits only. Fetched origin and found no incoming commits. Left the unrelated `.gitignore` edit alone.
+
+The [guide](../../DEVELOPMENT.md), README, AGENTS and historical handoff changed in `f780079`. The [workflow](../../../.github/workflows/standalone.yml), WebGL assertion and reproduction steps followed in `ffc558d`. No game or standalone bytes changed.
+
+### Verification
+
+The sandbox blocked the first Vite bind. The retry with local server access and `SKYBOUND_IN_PROCESS_GPU=1` froze baseline `plan1-phase4` in run `1797739256766-32915f97`.
+
+The clean checkout passed link, anchor and command checks, three views, Rift travel and all 359 traversals, Wall Garden (OK 14 16 1 19), onboarding and physics. Quick static checks, focused replay, lint, four verification unit tests and workflow schema validation passed.
+
+On macOS arm64 with Node 26.13.1, default Chromium timed out on first load. With the in-process GPU set for the smoke step, the clean clone of `ffc558d` passed the workflow commands using cached Playwright binaries. Chromium 160.0.8195.19 reported WebGL 2 via SwiftShader. A disposable copy without WebGL failed at the new assertion. Build SHA-256 stayed `0902c01093f02f844f4da249d056338d611999c189c6389410f8d06cb473d2fd`.
+
+Full run `1797739700752-9bf617a5` was inconclusive. Brasa p95 did not repeat and the Highland control exceeded its limit by 0.03 ms. Focused scenes passed in `1797739843902-302f3378`. Fresh full run `1797739883176-3e36bbea` passed all 45 checks in 443.6 s on the original reference, including offline, 28 finishes, 1,620 ticks, six images, 1,100 collectibles, 81 textures, 1,645 traversals, eight timing cases and 154 mobile states. Confirmed with verify:report before this documentation commit changed the Git fingerprint.
+
+### Handover
+
+No push. Phase 4 awaits only hosted confirmation. After separately authorised publication, check the Ubuntu job for clean installation, build, WebGL version, renderer and first-run success. Record the result before expanding browser coverage. Preserve the unrelated `.gitignore` edit.
