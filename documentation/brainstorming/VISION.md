@@ -4,9 +4,11 @@ effort: "High"
 metadata_source: "User-supplied model and effort labels"
 created_at: "2026-12-19T03:20:54Z"
 updated_at: "2026-12-22T21:00:57Z"
-id: 4
-status: draft
+status: vision
+formerly: Plan 4
 ---
+
+> The owner's long-term vision, formerly Plan 4. It is a collection of ideas, not permission to build. When the owner picks a piece, give it its own small [plan](../plans/README.md) and read only the sections it needs.
 
 # Skybound — Movement, progression and world design
 
@@ -28,13 +30,11 @@ Build that progression through **player skill, permanent discoveries and limited
 
 ## Scope and constraints
 
-This is a design record for future work. The [game README](../../../README.md) describes the playable build. Publishing this draft changes no gameplay and grants no implementation approval.
+This is a design record for future work. The [game README](../../README.md) describes the playable build. Publishing this draft changes no gameplay and grants no implementation approval.
 
-The rules below capture the agreed direction. **Tuning candidates** are starting values for playtests. **Future concepts** preserve ideas without committing to a release, exact layout or production schedule. Keep unresolved choices in [Risks and open questions](#risks-and-open-questions). Add dated changes and reviews here and record each working turn in [PROGRESS.md](PROGRESS.md).
+The rules below capture the agreed direction. **Tuning candidates** are starting values for playtests. **Future concepts** preserve ideas without committing to a release, exact layout or production schedule. Keep unresolved choices in [Risks and open questions](#risks-and-open-questions). Add dated changes and reviews here.
 
-Preserve saved level IDs, collectible identities, earned rewards and save keys, or provide a tested migration. Keep Playground progression separate from the inventory and checkpoint rules supplied by each level. Preserve offline play, touch parity, readable routes and quiet moments of discovery.
-
-**Update, 2026-12-22:** Saves from before Plan 4 are reset once instead of migrated. See [Save reset](#save-reset), which takes precedence wherever this plan still asks for existing saves to be migrated or kept usable.
+After the one-time [save reset](#save-reset), preserve saved level IDs, collectible identities, earned rewards and save keys, or provide a tested migration. Keep Playground progression separate from the inventory and checkpoint rules supplied by each level. Preserve offline play, touch parity, readable routes and quiet moments of discovery.
 
 ### Save reset
 
@@ -304,11 +304,11 @@ The wings belong to this sequence and never become selectable Playground gear. P
 
 The sequence below separates near-term dependencies from later concepts. Verify affected routes during each step. A later world review should deepen the design rather than postpone basic playability.
 
-- [ ] 1. Establish one equipment slot, grounded switching and baseline flight state transitions. Keep existing saves usable.
-- [ ] 1a. Add the one-time [save reset](#save-reset) in the first Plan 4 build that players receive, alongside step 1. Replaces "Keep existing saves usable" above and the migration test in step 4 for saves from before Plan 4.
+- [ ] 1. Establish one equipment slot, grounded switching and baseline flight state transitions.
+- [ ] 1a. Add the one-time [save reset](#save-reset) in the first Plan 4 build that players receive, alongside step 1.
 - [ ] 2. Retune gravity, wall running and sliding. Measure takeoffs, catches, falls, slope exits and respawns.
 - [ ] 3. Separate passive Flow from the four-second charge. Update bindings, green bolts and HUD.
-- [ ] 4. Introduce environmental supply, FIFO, badge ownership and separate level inventories. Test save migration.
+- [ ] 4. Introduce environmental supply, FIFO, badge ownership and separate level inventories.
 - [ ] 5. Implement fixed charges, mastery techniques and Super Run collision rules. Rebuild affected routes and cues.
 - [ ] 6. Connect the Gear screen, puzzle rewards, discoveries and training unlocks. Verify new and returning players.
 - [ ] 7. Rework Highland Park and observe a complete first visit.
@@ -325,7 +325,7 @@ The sequence below separates near-term dependencies from later concepts. Verify 
 
 ### Compatibility checks for the current branch
 
-The [current course descriptions](../../../README.md) and [trial definitions](../../../src/levels/trials.js) expose specific conflicts. These are review targets, not completed playtests.
+The [current course descriptions](../../README.md) and [trial definitions](../../src/levels/trials.js) expose specific conflicts. These are review targets, not completed playtests.
 
 | Existing content | What to verify or revise |
 | --- | --- |
@@ -336,7 +336,7 @@ The [current course descriptions](../../../README.md) and [trial definitions](..
 | Cloud Circuit, Tailwind and airborne flight restarts | Update E prompts, preflight preparation, checkpoint state and dome deployment. Preserve safe water finishes. |
 | Crown Ascent, Night Express and Grandmaster | Check launches that previously opened the wingsuit at the apex. Teach preparation before leaving the ground or change the sequence. |
 | Sunbreak and Outer Reef | Check replacement fuel between consumptive ramps, both route directions and the high puzzle piece. |
-| Existing saves | Reconcile prior first-puzzle Flow gating, third-puzzle and 450-slice capacity rewards, previously available flight gear and grandfathered course access. **Update, 2026-12-22:** No reconciliation needed. Old progress is cleared by the [save reset](#save-reset). |
+| Existing saves | No reconciliation needed. Old progress is cleared by the [save reset](#save-reset). |
 | Older progress conversion in `src/levels/campaign.js` | Check that the reset runs first and that no earlier rewards or course access return. |
 
 ### Keep these choices open
@@ -352,15 +352,15 @@ The [current course descriptions](../../../README.md) and [trial definitions](..
 | Levels | Which courses need replacement, what cross-mode prerequisites preserve freedom, and how should times and grades be calibrated? |
 | Worlds | Which landmarks need new routes? What are the cave layers, mall objective, city landmarks and World 6 theme? Which worlds precede the finale? |
 | Finale | Where is the orb, how do retries resume during the storm and how long should each flight beat last? Tune dodge distance, camera comfort and pulse count. Test an accessible hold alternative. Decide how replay, peaceful exploration after credits and optional wing courses work. |
-| Returning players | How should existing flight access, solved puzzles, extra capacity and course progress map to the revised unlocks? Avoid automatic resets. **Resolved, 2026-12-22:** They do not carry over. One automatic [save reset](#save-reset) replaces "Avoid automatic resets". |
+| Returning players | **Resolved, 2026-12-22:** Existing flight access, solved puzzles, extra capacity and course progress do not carry over. There is one automatic [save reset](#save-reset). |
 | Technical work | Which development tools and isolated profiles will cover each progression stage? What camera, weather and battery settings preserve comfort, performance and offline play? |
 
 ## Acceptance checks
 
 These are future implementation checks. For each stage, record measurements, affected courses, evidence and remaining gaps before marking it complete.
 
-- [ ] Compare an isolated fresh profile, first gear, first badge, each existing world completed, Tier II, Tier III and endgame loadouts. Migrate a returning save without losing earned cosmetics, puzzle identities, collectible IDs or course records.
-- [ ] Load a completed pre-Plan 4 save in an isolated profile. Verify it opens as a new game with no old rewards or course access. Earn progress, reload and confirm it stays. Check that a fresh profile and unrelated storage are unaffected. Replaces the returning-save migration in the check above.
+- [ ] Compare an isolated fresh profile, first gear, first badge, each existing world completed, Tier II, Tier III and endgame loadouts.
+- [ ] Load a completed pre-Plan 4 save in an isolated profile. Verify it opens as a new game with no old rewards or course access. Earn progress, reload and confirm it stays. Check that a fresh profile and unrelated storage are unaffected.
 - [ ] Measure ordinary and edge jump arcs at several chain counts. Test E on ground, mid-ascent and descent, a final takeoff just before expiry, then landing. Verify four-point bolts, nine-point activation and no power generation.
 - [ ] Try repeated uphill jumps, sideways movement, wall kicks and a mid-slope Run timeout. Verify downhill recovery, alternate legitimate paths and respawns.
 - [ ] Exercise FIFO at every capacity, duplicate caps, rejection when full, a spent power followed by death, unused inventory after respawn and both transition resets. Check course grants never leak.
@@ -372,7 +372,7 @@ These are future implementation checks. For each stage, record measurements, aff
 - [ ] Pass inhabitants on foot, in water and at speed. Verify only a glance, no collisions and no interruption to routes. Check the empty worlds, dark cave layers and sparse leaves confined to the beam and its reflection on the pool.
 - [ ] Play the gauntlet through a checkpoint retry. Confirm the inert pickup, storm trigger, unreachable light and transformation. Test both flawless dodging and repeated impacts on keyboard and touch. Both reach the scripted tornado without death or reset.
 - [ ] Pause between recovery presses. Verify increasingly strong pulses and no time pressure. Check the quiet atmospheric shot, flight into the distance, title and credits in order. Confirm wings never appear in the Playground equipment list.
-- [ ] Follow [repository verification guidance](../../../AGENTS.md) for game changes. Use `npm test` and the relevant suites from `npm run test:campaign`, `npm run test:chains`, `npm run test:isles`, `npm run test:refinements` and `npm run test:views`. Update player instructions when behaviours ship. Run `npm run build` and `npm run test:bundle` with Vite running.
+- [ ] Follow [repository verification guidance](../../AGENTS.md) for game changes. Use `npm test` and the relevant suites from `npm run test:campaign`, `npm run test:chains`, `npm run test:isles`, `npm run test:refinements` and `npm run test:views`. Update player instructions when behaviours ship. Run `npm run build` and `npm run test:bundle` with Vite running.
 
 ## Decisions
 
@@ -399,6 +399,4 @@ Dates record when the design was entered into this plan. Append later changes he
 
 ## Progress and handoff
 
-Design captured for review, including the inhabitants and finale. No gameplay phase has started. Resolve legacy equipment and capacity migration before changing saved progression. Start with the single-equipment rules when implementation is requested. Keep the current build and future design clearly separated in player-facing documentation. See [PROGRESS.md](PROGRESS.md) for verification and handover.
-
-**Update, 2026-12-22:** Legacy equipment and capacity migration is no longer a blocker. The [save reset](#save-reset) replaces it.
+Design captured for review, including the inhabitants and finale. No gameplay phase has started. Start with the single-equipment rules when implementation is requested. Keep the current build and future design clearly separated in player-facing documentation.
