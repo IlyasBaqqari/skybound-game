@@ -1,26 +1,25 @@
+## Current handover
+
+[Plan](PLAN.md) · <phase and status>
+
+<Outcome, verification evidence or gaps, constraints, blockers and next authorised action>
+
+Run from the repository root after filling in the verified hash and scope.
+
+```sh
+(
+  verified=''
+  set -- # Add the plan path, affected directories and shared inputs here.
+  [ "$#" -gt 0 ] && [ -n "$verified" ] || { echo Unknown; exit 2; }
+  git merge-base --is-ancestor "$verified" HEAD || { echo Unknown; exit 2; }
+  changes=$(git diff --name-status --no-renames "$verified" HEAD -- "$@" &&
+    git status --short --untracked-files=all -- "$@") || { echo Unknown; exit 2; }
+  if [ -n "$changes" ]; then printf 'Review\n%s\n' "$changes"; else echo Unchanged; fi
+)
+```
+
 ---
-plan_id: <numeric plan ID>
-turn: <next entry number>
-agent: "<agent name or role>"
-model: "<model>"
-effort: "<effort level>"
-metadata_source: "<environment or user-supplied labels>"
-logged_at: "YYYY-MM-DDTHH:MM:SSZ"
-revision: "<starting Git commit>"
-phase: "<phase number or planning>"
-status: "<draft, ready, in-review, in-progress, paused, completed or superseded>"
----
 
-## Turn <number> — <short description>
+### <UTC date> — <milestone and contributor>
 
-### Progress
-
-Describe the goal, actions taken, files changed and outcome. Identify any decisions, relevant commits and work left uncommitted.
-
-### Verification
-
-List checks and results, including failures or checks skipped and why.
-
-### Handover
-
-Record blockers, outstanding approvals, constraints and the next concrete step. Link relevant context in [the plan](PLAN.md).
+<Change and reason, commits, checks and results, remaining issues>

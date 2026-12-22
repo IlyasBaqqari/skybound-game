@@ -1,0 +1,158 @@
+import { celebrate, victorySeconds } from '../effects/finish.js'
+import { finish, best, courseInfo } from './campaign.js'
+import { toast, hideFlow } from '../ui/hud.js'
+import * as T from 'three'
+
+export function createGates({
+  race,
+  route,
+  pos,
+  session,
+  player,
+  collision,
+  powerState,
+  update,
+  checkpoints,
+  collectRings,
+  effects,
+  $,
+  journey,
+  closet,
+  gateCount,
+  recovery,
+  suit,
+  takeRing,
+}) {
+  const { inside } = collision
+  const { requestRespawn } = recovery
+
+  // Route order determines which gate is active. Only geometry determines
+  // whether the player is in it, even during a dash, vault or flight.
+
+  function gateAt(order = race.nextGate) {
+    return route.find((p) => p.order === order)
+  }
+
+  function withinDeck(p) {
+    const dx = Math.max(0, Math.abs(pos.x - p.x) - p.w / 2)
+    const dz = Math.max(0, Math.abs(pos.z - p.z) - p.d / 2)
+    return (
+      Math.hypot(dx, dz) <= (p.aerial ? 4 : p.kind === 'check' || p.kind === 'finish' ? 2.4 : 1.75)
+    )
+  }
+
+  function nearDeck(p) {
+    // Allow a sprint jump to clear the lintel. Never pick up a gate from below.
+    return pos.y >= p.y - 1.25 && pos.y <= p.y + 4.75 && withinDeck(p)
+  }
+
+  function gateLanding(from) {
+    if (!session.mode || player.vy > 0) return null
+    // The proximity trigger may have already fired just above this deck.
+    for (const order of [race.nextGate, race.nextGate - 4]) {
+      const p = gateAt(order)
+      // A gate below a departing wingsuit is no longer a landing candidate.
+      if (order < race.nextGate && p?.takeoff && player.flight) continue
+      if (
+        !p ||
+        p.kind === 'finish' ||
+        p.pool ||
+        p.wave ||
+        p.hoop ||
+        from < p.y ||
+        pos.y > p.y ||
+        inside(p) ||
+        !withinDeck(p)
+      )
+        continue
+      pos.x = T.MathUtils.clamp(pos.x, p.x - p.w / 2 + 0.38, p.x + p.w / 2 - 0.38)
+      pos.z = T.MathUtils.clamp(pos.z, p.z - p.d / 2 + 0.38, p.z + p.d / 2 - 0.38)
+      return p
+    }
+    return null
+  }
+
+  function reachGate(p) {
+    if (!p || p !== gateAt() || race.won) return
+    if (p.kind === 'finish') {
+      // Foot contact, not the expanded gate box or a flight over the deck.
+      if (p.pool) {
+        if (!player.swimming || Math.hypot(pos.x - p.x, pos.z - p.z) > p.poolRadius) return
+      } else if (
+        player.ground !== p ||
+        player.climb ||
+        powerState.hover ||
+        powerState.dash ||
+        player.flight ||
+        Math.abs(pos.y - p.y) > 0.05 ||
+        Math.abs(pos.x - p.x) > p.w / 2 ||
+        Math.abs(pos.z - p.z) > p.d / 2
+      )
+        return
+    }
+    race.nextGate += 4
+    if (p.kind === 'check') {
+      race.checkpoint = p
+      race.passed++
+      update()
+      toast((p.hoop ? 'Air checkpoint ' : 'Checkpoint ') + race.passed + ' / ' + checkpoints())
+    } else if (p.kind === 'finish') {
+      collectRings()
+      race.won = true
+      effects.victoryLeft = victorySeconds
+      hideFlow()
+      toast('')
+      $('status').textContent = 'Finished'
+      celebrate()
+      const firstClear = !best(session.mode)
+      finish(session.mode, race.elapsed)
+      if (!journey.ready && session.mode === journey.last) journey.record(race.score)
+      closet.levelReward(courseInfo(session.mode), firstClear)
+    } else toast('Gate ' + p.order / 4 + ' / ' + gateCount())
+  }
+
+  function checkProgress() {
+    const p = gateAt()
+    if (!p || race.won) return
+    const turn = p.airLine?.[p.airIndex]
+    if (turn && player.flight) {
+      if (nearHoop(turn)) p.airIndex++
+      else if ((pos.x - turn.x) * turn.nx + (pos.z - turn.z) * turn.nz > 3) {
+        requestRespawn()
+      }
+      return
+    }
+    if (p.kind === 'finish') {
+      reachGate(p)
+      return
+    }
+    if (p.hoop) {
+      if (nearHoop(p)) reachGate(p)
+      return
+    }
+    if ((!p.wave || powerState.surfTime > 0) && (player.ground === p || nearDeck(p))) reachGate(p)
+  }
+
+  function nearHoop(p) {
+    // The wingsuit remains deployed while the parachute opens.
+    if (
+      player.flight !== 'glide' &&
+      !(player.flight === 'chute' && suit.visible) &&
+      player.flight !== 'land'
+    )
+      return false
+    const dx = pos.x - p.x,
+      dz = pos.z - p.z
+    if (Math.abs(dx * p.nx + dz * p.nz) > 1.5) return false
+    const side = dx * p.nz - dz * p.nx,
+      vertical = pos.y + 1 - p.y
+    if (
+      Math.hypot(side, vertical > 0 ? Math.max(0, vertical - 2.75) : vertical) >
+      p.radius + (session.mode === 27 || session.mode === 28 ? 2 : 1)
+    )
+      return false
+    if (p.bonus) takeRing(p.bonus)
+    return true
+  }
+  return { gateAt, withinDeck, nearDeck, gateLanding, reachGate, checkProgress }
+}

@@ -1,0 +1,116 @@
+import { toast } from '../../ui/hud.js'
+
+export function createPractice({
+  region,
+  markers,
+  geometry,
+  blocks,
+  powerState,
+  trials,
+  nearDeck,
+  withinDeck,
+}) {
+  const { gate } = markers
+  const { mint, group, box } = geometry
+
+  const runs = []
+  // Keep the exact record keys even when a level unloads the playground.
+  const practiceRecords = new Set()
+  const practiceKey = (name, dir) =>
+    (region.isles ? 'skybound-isles-run-' : region.rift ? 'skybound-rift-run-' : 'valley-') +
+    name +
+    (dir < 0 ? '-reverse' : '')
+
+  function practice(name, skill, points) {
+    for (const dir of [1, -1]) practiceRecords.add(practiceKey(name, dir))
+    const run = { name, skill, points }
+    runs.push(run)
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i],
+        end = i === points.length - 1
+      p.practice = runs.length
+      p.stage = i
+      if (!i || end) {
+        const neighbor = points[end ? i - 1 : 1]
+        gate(p, mint, Math.abs(neighbor.x - p.x) > Math.abs(neighbor.z - p.z))
+      }
+      for (const dir of [1, -1]) {
+        const q = points[i + dir]
+        if (!q) continue
+        const g = group(blocks, p.x, p.y + 0.065, p.z)
+        g.rotation.y = Math.atan2(p.x - q.x, p.z - q.z)
+        for (const k of [-1, 1])
+          box(g, mint, k * 0.3, 0, -0.52, 0.78, 0.05, 0.21).rotation.y = -k * 0.54
+      }
+    }
+  }
+  // Trigger both ends on entry, without restarting the timer every tick.
+
+  function checkPracticeGates() {
+    if (region.isles && powerState.surfTime > 0) {
+      const point = trials.attempt?.run.points[trials.attempt.next]
+      if (point?.wave && nearDeck(point)) {
+        practiceLanding(point)
+        return
+      }
+    }
+
+    if (trials.practiceGate && withinDeck(trials.practiceGate)) return
+    trials.practiceGate = null
+    for (const run of runs) {
+      for (const p of [run.points[0], run.points.at(-1)]) {
+        if ((!p.wave || powerState.surfTime > 0) && nearDeck(p)) {
+          practiceLanding(p)
+          return
+        }
+      }
+    }
+  }
+
+  function practiceLanding(p) {
+    const run = runs[p.practice - 1]
+    if (!run) return
+    const last = run.points.length - 1
+    if (p.stage === 0 || p.stage === last) {
+      if (p === trials.practiceGate) return
+      trials.practiceGate = p
+    }
+    if (trials.attempt?.run === run && trials.attempt.next === p.stage) {
+      const { dir, time } = trials.attempt
+      trials.attempt.next += dir
+      if (trials.attempt.next < 0 || trials.attempt.next > last) {
+        const key = practiceKey(run.name, dir)
+        let best = time
+        try {
+          best = Math.min(Number(localStorage.getItem(key)) || Infinity, best)
+          localStorage.setItem(key, best)
+        } catch {}
+        toast(
+          run.name +
+            (dir < 0 ? ' ←' : ' →') +
+            ' · ' +
+            time.toFixed(2) +
+            's · Best ' +
+            best.toFixed(2) +
+            's',
+        )
+        trials.attempt = null
+      }
+      return
+    }
+    if (p.stage === 0 || p.stage === last) {
+      const dir = p.stage === 0 ? 1 : -1
+      trials.attempt = { run, dir, next: p.stage + dir, time: 0 }
+      toast(run.skill)
+    }
+  }
+  return {
+    trials,
+    runs,
+    practiceRecords,
+    practiceKey,
+    practice,
+    checkPracticeGates,
+    practiceLanding,
+  }
+}

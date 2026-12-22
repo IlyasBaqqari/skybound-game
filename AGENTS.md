@@ -2,41 +2,34 @@
 
 ## Start here
 
-- Use the current Git checkout of `IlyasBaqqari/skybound-game`. The old draft, mirror and ZIP workflow in `HANDOFF.md` predates Git. Treat that file as historical context.
-- Check `git status -sb`, `git remote -v` and recent commits before editing. Fetch origin when available and check for upstream changes. Preserve other contributors’ work and any uncommitted edits.
-- Read `README.md` for controls, progression and setup. Keep it current when player-facing behavior or setup changes.
+Work in the current IlyasBaqqari/skybound-game checkout. Before editing, check `git status -sb`, `git remote -v` and `git log -5 --oneline`. Fetch origin when available, check upstream and record START_COMMIT with `git rev-parse HEAD`. Preserve existing work.
 
-## Plans
+Choose effort by complexity. Escalate on uncertainty, failed assumptions or unexpected results. Verification depends independently on risk.
 
-For multi-stage work or proposals that need ongoing review, follow the [plans guide](documentation/plans/README.md). Check for an existing plan first. Create new plans from the [template](documentation/plans/TEMPLATE.md) at `documentation/plans/<id>-<plan-name>/PLAN.md`. Start IDs at 1 and separate lowercase words with hyphens. Keep decisions and reviews in `PLAN.md`. Read the adjacent `PROGRESS.md` before resuming. Every agent must append one entry per turn for each plan worked on using the [progress template](documentation/plans/PROGRESS_TEMPLATE.md), including checks and handover.
+- **Light** for routine fixes or documentation. Skip formal planning for self-contained work.
+- **Medium** for contained features or debugging. Plan when coordination, review or handover warrants it.
+- **High** for architecture, physics or difficult regressions. Use a [plan](documentation/plans/README.md) for substantial or multi-session work.
+
+Search existing plans before planning. On resume, [check handover freshness](documentation/plans/README.md#resume) and read applicable constraints and the active phase. Respect approval boundaries. Record milestones and blockers per the plans guide.
+
+Read relevant sections once. Group independent inspections, target searches and revisit changed or uncertain information. Keep verbose logs in ignored `test-artifacts/`. Surface failures and evidence, avoid repeated polling and stop when acceptance checks pass.
 
 ## Where to make changes
 
-- Start with `main.js` for the Three.js game loop, input, physics and HUD integration. Follow its imports to the relevant module. Edit source files at the repository root. Vite generates the tracked `dist/index.html`.
-- For world changes, check `valley.js`, `rift.js` or `isles.js` and their supporting modules. Check collision, traversal at speed, map markers and collectible totals together.
-- For levels, check `campaign.js`, `trials.js` and `lessons.js`. Preserve saved level IDs when reordering courses. Test progression from a fresh profile as well as a returning one.
-- For powers and unlocks, check `abilities.js`, `wardrobe.js` and `rewards.js`. Keep level inventory rules separate from Playground progression. Preserve existing save keys and collectible IDs or provide a migration. Use isolated test profiles for resets.
+- [Frame and state](documentation/DEVELOPMENT.md#trace-a-frame) covers startup, input, simulation, movement and rendering. Keep player state shared by reference and test access in `tests/helpers/`.
+- [Subsystem checks](documentation/DEVELOPMENT.md#subsystem-checks) cover worlds, levels, powers and HUD. Preserve save keys and IDs or migrate them.
+- Edit `src/`, `styles/` and `assets/icons/`. Update relevant [README](README.md) sections for setup or player-facing changes.
 
 ## Build and verify
 
-Use Node.js 22.12 or later. Install dependencies with `npm ci` on a fresh checkout. Run `npm run dev -- --port 3000 --strictPort` in a separate terminal for browser tests. They expect localhost on port 3000 and Chromium at `/usr/bin/chromium`.
+Follow [local verification](README.md#local-verification). Markdown needs no dependencies or browser. For runtime work follow README setup and [focused formatting](README.md#code-style), then review and lint.
 
-Choose checks based on the change. Add a regression case for fixes where practical.
-
-| Change | Checks |
-| --- | --- |
-| Movement, worlds or shared systems | `npm test` |
-| Levels, onboarding or finishes | `npm run test:campaign` |
-| Power chains and timing | `npm run test:chains` |
-| Collectibles, puzzles or progression | `npm run test:isles` |
-| HUD, controls or flight | `npm run test:refinements` |
-
-For visual changes, inspect desktop and touch layouts in portrait and landscape. For gameplay changes, play the affected route and check respawns. For documentation-only edits, verify referenced paths and commands and run `git diff --cached --check` after staging.
+- Routine changes finish with `npm run verify -- --base START_COMMIT` using the original hash even after commits. Check scope, reasons and omissions.
+- Before behaviour-preserving batches, shared changes, substantial refactors, uncertain work or releases, freeze a named baseline. Keep verified rollback commits. Use `npm run verify:quick` between batches and `npm run verify` for isolated changes against that baseline. Shared, substantial refactor, uncertain and release results require `npm run verify:full -- --fresh`.
+- Apply [targeted checks](documentation/DEVELOPMENT.md#verify-a-change). For game changes run `npm run build` before full verification or `npm run test:bundle` with Vite running. Commit the generated offline `dist/index.html` with its sources and deliver that exact build.
 
 ## Ship changes
 
-1. For game changes, run `npm run build` and then `npm run test:bundle` with Vite still running. Keep the standalone HTML playable offline. Commit the regenerated `dist/index.html` alongside its source changes. When delivering a playable file, use that exact build.
-2. Stage intended files explicitly and review the staged diff. This repository is public. Keep credentials, local saves, test captures, dependencies and backup archives out of Git.
-3. Make focused commits describing the change. For Codex-authored work, use `git -c user.name=Codex -c user.email=codex@openai.com commit` with a descriptive message. Preserve other authors’ credit and leave global Git settings alone.
-4. When publishing, verify the target branch and remote. Use a normal push and verify the remote commit matches the local one. If histories diverge, inspect the changes before integrating them. Preserve published history and the 31 original `snapshot/*` tags documented in `SNAPSHOTS.md` unless the user explicitly requests a rewrite.
-5. Report what changed, checks run, any remaining gaps and whether the commit reached GitHub.
+Stage intended paths explicitly, review the staged diff and run `git diff --cached --check`. Exclude credentials, saves, captures, dependencies and backups. Make focused commits with `git -c user.name=Codex -c user.email=codex@openai.com commit`.
+
+When publishing, confirm branch and remote, inspect divergence before integrating, push normally and verify the remote hash. Preserve published history and all 31 [snapshot tags](documentation/SNAPSHOTS.md) unless explicitly authorised to rewrite them. Report changes, checks, gaps and GitHub status.

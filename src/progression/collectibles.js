@@ -1,0 +1,100 @@
+import { threshold, worlds } from '../worlds/shared/portal.js'
+import { toast } from '../ui/hud.js'
+
+export function createPickups({
+  effects,
+  powerState,
+  runIncline,
+  session,
+  race,
+  park,
+  recovery,
+  endSurf,
+  tide,
+  pos,
+  player,
+  seaFloor,
+  collectRun,
+  bolts,
+  abilities,
+  update,
+  rings,
+  region,
+  portal,
+  controls,
+  closet,
+}) {
+  const { requestRespawn } = recovery
+
+  function pickups(dt) {
+    effects.flowFlash = Math.max(0, effects.flowFlash - dt)
+    if (powerState.surfTime > 0) {
+      const downhill = Math.max(0, -runIncline())
+      powerState.surfTime -= dt * (1 - 0.2 * downhill)
+      if (powerState.surfTime <= 1e-8) {
+        if (session.mode === 16 && race.nextGate > 24 && !park.flying && !powerState.superKicked)
+          requestRespawn()
+        endSurf()
+      }
+    }
+    tide.step(
+      dt,
+      pos,
+      player.ground === seaFloor,
+      powerState.surfTime > 0,
+      !session.mode && !player.flight && !powerState.dash && !powerState.hover,
+      collectRun,
+    )
+    for (const b of bolts) {
+      b.cooldown -= dt
+      if (
+        b.cooldown <= 0 &&
+        Math.abs(pos.y + 1 - b.y) < 1.7 &&
+        Math.hypot(pos.x - b.o.position.x, pos.z - b.o.position.z) < 1.6
+      ) {
+        abilities.gain(6)
+        tide.reveal()
+        effects.flowFlash = 0.78
+        b.cooldown = 24
+      }
+      b.o.visible = b.cooldown <= 0
+    }
+  }
+
+  function takeRing(r) {
+    if (!r.visible) return
+    r.visible = false
+    race.score++
+    update()
+    if (r.area) r.area.found++
+    if (race.score === rings.length)
+      toast(
+        region.isles
+          ? 'All slices collected!'
+          : region.rift
+            ? 'All coins collected!'
+            : 'All rings collected!',
+      )
+    if (!session.mode) {
+      if (!region.isles && race.score === threshold) {
+        portal.reveal()
+        controls.drag = null
+      }
+      closet.collect(r)
+      portal.update(closet.counts)
+      if (region.isles && race.score === worlds[2].goal) toast('350 slices · Outer ring charged')
+    }
+  }
+
+  function collectRings() {
+    if (race.won) return
+    const landed = player.ground && player.contact < 0.36
+    const radius = powerState.boostJump && !powerState.dash ? 4 : landed ? 2.85 : 2.25
+    const vertical = powerState.dash ? 4 : 2.12
+    for (const r of rings) {
+      if (!r.visible || Math.abs(pos.y + 1 - r.position.y) > vertical) continue
+      if ((pos.x - r.position.x) ** 2 + (pos.z - r.position.z) ** 2 <= radius * radius) takeRing(r)
+    }
+  }
+  return { pickups, takeRing, collectRings }
+}

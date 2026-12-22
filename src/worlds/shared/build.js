@@ -1,0 +1,101 @@
+import { curves } from '../../core/curves.js'
+import { worlds } from './portal.js'
+import { toast } from '../../ui/hud.js'
+
+export function createWorldBuilder({
+  closet,
+  practiceRuns,
+  abilities,
+  transition,
+  terrain,
+  worldScene,
+  progress,
+  $,
+  collections,
+  layout,
+  landscape,
+  navigation,
+  portal,
+  recovery,
+  resume,
+}) {
+  const { region, surface } = terrain
+  const { race, session, route, update } = progress
+  const { runs, trials } = practiceRuns
+  const { rings } = worldScene
+  const { areas, trails, sliceAreas, coinAreas } = collections
+  const { spawn } = recovery
+  const { grid, wideGrid, localX, localZ } = surface
+
+  function selectWorld(level) {
+    region.worldIndex = level ? 0 : +region.selectedWorld
+    region.rift = region.worldIndex === 1
+    region.isles = region.worldIndex === 2
+    region.limit = region.isles ? 480 : 320
+    grid.xGrid = region.isles ? wideGrid : localX
+    grid.zGrid = region.isles ? wideGrid : localZ
+    grid.stride = grid.xGrid.length
+    region.islandRoutes = []
+    trials.descent = trials.forWorld(region.isles)
+    worldScene.setClimate()
+    document.body.classList.toggle('rift', region.rift)
+    document.body.classList.toggle('isles', region.isles)
+    document.title = 'Skybound — ' + worlds[region.worldIndex].name
+    toast('')
+    session.mode = level
+    document.body.classList.toggle('free', !level)
+    $('free').classList.toggle('selected', !level)
+    $('levels').classList.toggle('selected', !!level)
+  }
+
+  function resetRoutes(level) {
+    if (!level && !region.worldIndex) for (const a of [...areas, trails]) a.found = a.total = 0
+    if (region.worldIndex) for (const a of region.isles ? sliceAreas : coinAreas) a.found = 0
+    runs.length = 0
+    trials.attempt = null
+    race.nextGate = 4
+    race.summitStage = 0
+    race.summitSave = null
+    route.length = 0
+    layout.resetSeed()
+  }
+
+  function build(level) {
+    closet.hideNotice()
+    curves.length = 0
+    trials.descent.reset()
+    abilities.reset(level)
+    transition.wipe = 0
+    transition.returning = false
+    selectWorld(level)
+    worldScene.clearObjects()
+    resetRoutes(level)
+    // Playground routes sample the terrain. Level geometry defines it.
+    if (!level) landscape.field()
+    layout.buildRoutes(level)
+    layout.buildWaterRoutes(level)
+    if (level) {
+      layout.markCourse()
+      landscape.field()
+    } else navigation.placePortal()
+    $('map').classList.remove('large')
+    $('map').setAttribute('aria-expanded', 'false')
+    landscape.populate(level)
+    navigation.refreshAtlas(level)
+    worldScene.finishScene()
+    $('score').disabled = !!session.mode
+    $('score').title = session.mode
+      ? 'Level rings'
+      : 'View ' + worlds[region.worldIndex].name + ' rewards'
+    document.querySelector('#score small').textContent = '/ ' + rings.length
+    race.checkpoint = race.start
+    race.elapsed = race.passed = 0
+    race.score = session.mode ? 0 : closet.restore(rings, region.worldIndex)
+    portal.place(!session.mode, region.worldIndex, closet.counts)
+    race.started = race.won = false
+    update()
+    spawn()
+    resume()
+  }
+  return { build }
+}
