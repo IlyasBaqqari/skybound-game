@@ -38,7 +38,7 @@ export function planChecks(paths, before, after, full = false) {
     if (documentation.test(path)) add(0, 'documentation', 'docs')
     else if (path === workflow || path === 'tests/bundle/first-run-bundle.mjs') {
       add(1, 'standalone workflow', 'install', 'build', 'first-run-bundle')
-      if (path === workflow) add(1, 'workflow schema', 'schema')
+      if (path === workflow && Object.hasOwn(after, path)) add(1, 'workflow schema', 'schema')
     } else if (path.startsWith('tests/verify/')) {
       add(4, 'verification runner', 'tooling', 'install')
     } else if (path === 'dist/index.html') {

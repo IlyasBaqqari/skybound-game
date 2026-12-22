@@ -567,7 +567,7 @@ status: "paused"
 
 The owner approved [Phase 4](PLAN.md#phase-4--stabilisation) for local commits only. Fetched origin and found no incoming commits. Left the unrelated `.gitignore` edit alone.
 
-The [guide](../../DEVELOPMENT.md), README, AGENTS and historical handoff changed in `f780079`. The [workflow](../../../.github/workflows/standalone.yml), WebGL assertion and reproduction steps followed in `ffc558d`. No game or standalone bytes changed.
+The [guide](../../DEVELOPMENT.md), README, AGENTS and historical handoff changed in `f780079`. The workflow (since removed), WebGL assertion and reproduction steps followed in `ffc558d`. No game or standalone bytes changed.
 
 ### Verification
 

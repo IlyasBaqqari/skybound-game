@@ -103,9 +103,9 @@ For visual changes inspect desktop and touch layouts in portrait and landscape. 
 
 A report marked **STALE** describes different inputs, environment, evidence or reference. Even staging files or committing can change the recorded Git state. Recheck the intended checkout. A failed, blocked or inconclusive check, missing required coverage, a quick pass or a diagnostic cannot certify a release. If direct and automated results disagree, keep both logs and rerun fresh without reuse.
 
-### Reproduce the CI smoke check
+### Run the local smoke check
 
-The [standalone workflow](../.github/workflows/standalone.yml) runs on pushes and pull requests with Node 26 on Ubuntu. The [first-run test](../tests/bundle/first-run-bundle.mjs) serves the built HTML through Playwright and blocks other requests. No Vite server is needed. In a clean checkout run the following commands. On a machine with browser libraries already installed, omit `-- --with-deps`.
+The [first-run test](../tests/bundle/first-run-bundle.mjs) serves the built HTML through Playwright and blocks other requests. No Vite server is needed. In a clean checkout run the following commands. On a machine with browser libraries already installed, omit `-- --with-deps`.
 
 ```sh
 npm ci

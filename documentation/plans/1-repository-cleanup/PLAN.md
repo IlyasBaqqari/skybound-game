@@ -12,7 +12,7 @@ status: completed
 
 ## Summary
 
-**Plan 1 is complete through Phase 4C.** The cleanup established portable regression checks, separated game systems by responsibility and added [local verification](../../../README.md#local-verification), a [developer guide](../../DEVELOPMENT.md) and [first-run CI](../../../.github/workflows/standalone.yml). [Phase 4B](#phase-4b--risk-based-verification-and-agent-efficiency) passed 48 local checks. [Phase 4C](#phase-4c--agent-workflow-efficiency) streamlined agent instructions and added handover checks. The historical review below is superseded. No implementation phases remain.
+**Plan 1 is complete through Phase 4C.** The cleanup established portable regression checks, separated game systems by responsibility and added [local verification](../../../README.md#local-verification), a [developer guide](../../DEVELOPMENT.md) and a [local first-run check](../../DEVELOPMENT.md#run-the-local-smoke-check). [Phase 4B](#phase-4b--risk-based-verification-and-agent-efficiency) passed 48 local checks. [Phase 4C](#phase-4c--agent-workflow-efficiency) streamlined agent instructions and added handover checks. The historical review below is superseded. No implementation phases remain.
 
 ## Mandatory execution rule
 
