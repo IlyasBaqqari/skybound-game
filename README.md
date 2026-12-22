@@ -1,6 +1,9 @@
 # Skybound
 
-Open `dist/index.html` in a WebGL 2 browser. For development, use Node.js 22.13+ on the 22.x line or Node.js 24+, run `npm ci`, then `npm run dev -- --port 3000 --strictPort`. Run `npm run build` to create the standalone game.
+You need Node.js 24+, or 22.13+ on the 22.x line, and a WebGL 2 browser.
+
+- **Play:** run `npm ci`, then `npm run build`, and open `dist/index.html`. The single file works offline.
+- **Develop:** run `npm ci`, then `npm run dev -- --port 3000 --strictPort`.
 
 ### Development
 
