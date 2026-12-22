@@ -13,18 +13,18 @@ updated: 2026-12-22
 
 Read this section first after any context loss. Keep it current. Everything below it is the agreed plan.
 
-- **State:** Part 1 is done and waiting for the owner's review, including the vision wording changes.
-- **Next:** Part 2 (Steps 2 to 4), once the owner says go. Stop for their review at the end of each part.
-- **Working tree:** clean after the Part 1 commits. Nothing is pushed.
-- **Blockers:** none.
-- **Unverified:** the baseline and full check instructions in DEVELOPMENT.md are carried over from the old docs and have not been run. Step 5 runs them.
-- **Last checked commit:** see the Part 1 commits below.
-- **Carry into Part 2:** AGENTS.md already has the check table using commands that exist today. Update it for `check:docs`, the untracked `dist/` and the full check's new comparison. The finished-plan skip in `docs.mjs` was done early because Plan 1 links to moved files.
+- **State:** Parts 1 and 2 are done. Part 2 is waiting for the owner's review.
+- **Next:** Part 3 (Step 5), once the owner says go. Stop for their review at the end of each part.
+- **Working tree:** clean after the Part 2 commits. Nothing is pushed.
+- **Blockers:** none. The owner still needs to decide on deleting seven old scripts (see Step 3).
+- **Unverified:** a complete `npm run verify:full`, the five regressions, and the time limit with a real browser. Checked so far: `npm run check`, `npm run test:refinements`, `npm run verify:full -- --only replay` (63s against `fdac40f`), the runner's 7 tests, the same 45 commands as before, and the limit on a process that ignores SIGTERM.
+- **For Step 5:** `controls.mjs` still needs a named baseline. Capture one with `npm run baseline -- --phase NAME`. Set `SKYBOUND_IN_PROCESS_GPU=1`.
+- **For Step 6:** follow the `@deprecated` notes. Keep `--only` in the full check, since its rerun hints use it.
 
 | Part | Steps | Status | Commits |
 | --- | --- | --- | --- |
-| 1. Instructions and plans | 0, 1 | done, awaiting review | `f587d0b`, then the two commits that follow it |
-| 2. Checks and clutter | 2, 3, 4 | not started | |
+| 1. Instructions and plans | 0, 1 | done | `f587d0b`, `8dfd8d3`, `333a30f` |
+| 2. Checks and clutter | 2, 3, 4 | done, awaiting review | the three commits after `333a30f` |
 | 3. Proof | 5 | not started | |
 | 4. Remove old runner code | 6 | not started | |
 
@@ -105,12 +105,12 @@ Working rules for AGENTS.md:
 | Before pushing game changes | Full check against the last pushed version |
 
 - [x] Put this table in AGENTS.md and make it the default. Update it as the items below land.
-- [ ] Add the `check:docs` npm script around `tests/verify/docs.mjs`.
-- [ ] Let the full check compare with the last pushed version.
-- [ ] Enforce a 20-minute limit on any test run, including `npm test`. On expiry stop every child process and report progress.
-- [ ] Make replay usable as a direct check.
-- [ ] Delete the unused workflow validator, `tests/verify/workflow.mjs`, and its references.
-- [ ] Add deprecation comments to code awaiting removal, in the format below.
+- [x] Add the `check:docs` npm script around `tests/verify/docs.mjs`.
+- [x] Let the full check compare with the last pushed version.
+- [x] Enforce a 20-minute limit on any test run, including `npm test`. On expiry stop every child process and report progress.
+- [x] Make replay usable as a direct check: `npm run verify:full -- --only replay`.
+- [x] Delete the unused workflow validator, `tests/verify/workflow.mjs`, and its references.
+- [x] Add deprecation comments to code awaiting removal, in the format below.
 
 Deprecation comment rules: state the scope explicitly. Name functions and modes, never line numbers. Confirm scope and removal steps against the code when writing each one. In partly deprecated files, also mark each affected block.
 
@@ -132,16 +132,16 @@ Do not mark `wardrobe.js`, `tide.js` or `outfits.js`. They are due to be split, 
 
 ### Step 3. Clear the clutter
 
-- [ ] Ignore `dist/` and stop tracking it with `git rm --cached`, keeping the local copy.
-- [ ] Remove "commit dist/index.html" from AGENTS.md and DEVELOPMENT.md. Tell README readers to build first.
-- [ ] Have the full and bundle checks build first and test that build.
-- [ ] Hide finished plans from default searches.
-- [ ] Review the ten unlisted scripts in `tests/worlds/`: air-scenes, dash-scenes, movement-scenes, overlaps, rings, rivers-scenes, roads, scan, valley-scenes, watercheck. Move useful ones to tests/tools/. List proposed deletions for the owner.
+- [x] Ignore `dist/` and stop tracking it with `git rm --cached`, keeping the local copy.
+- [x] Remove "commit dist/index.html" from AGENTS.md and DEVELOPMENT.md. Tell README readers to build first.
+- [x] Have the full and bundle checks build first and test that build.
+- [x] Hide finished plans from default searches.
+- [x] Review the ten unlisted scripts in `tests/worlds/`: air-scenes, dash-scenes, movement-scenes, overlaps, rings, rivers-scenes, roads, scan, valley-scenes, watercheck. Move useful ones to tests/tools/. List proposed deletions for the owner. Moved: movement-scenes, valley-scenes, rivers-scenes. Proposed for deletion, awaiting the answer: air-scenes and scan (both broken), dash-scenes, overlaps, rings, roads, watercheck (they check little or nothing).
 
 ### Step 4. Prevent new bloat
 
-- [ ] Add to AGENTS.md: split code by responsibility, not line count, and avoid splits that make a change harder to trace.
-- [ ] Add to AGENTS.md: add process, tooling or docs only to replace something or fix a real problem.
+- [x] Add to AGENTS.md: split code by responsibility, not line count, and avoid splits that make a change harder to trace.
+- [x] Add to AGENTS.md: add process, tooling or docs only to replace something or fix a real problem.
 
 **Stop for review.**
 

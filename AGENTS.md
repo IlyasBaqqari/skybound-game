@@ -8,7 +8,7 @@
 
 Finished plans are history. Don't use them for normal work. The [vision](documentation/brainstorming/VISION.md) holds ideas, not permission to build.
 
-Edit `src/`, `styles/` and `assets/icons/`. Never edit `dist/` by hand. Preserve save keys, level IDs and collectible IDs, or migrate them. Keep test-only access in `tests/helpers/`. Update the README when setup or player-facing behaviour changes.
+Edit `src/`, `styles/` and `assets/icons/`. `dist/` is a local build that Git ignores. Preserve save keys, level IDs and collectible IDs, or migrate them. Keep test-only access in `tests/helpers/`. Update the README when setup or player-facing behaviour changes.
 
 ## Check
 
@@ -16,17 +16,23 @@ See [running checks](documentation/DEVELOPMENT.md#running-checks) for setup and 
 
 | Change | What to run |
 | --- | --- |
-| Every game edit | `npm run lint`, `npm run format:check`, `npm run build`, `node tests/bundle/first-run-bundle.mjs` |
+| Every game edit | `npm run check`, which covers lint, formatting, build and first run |
 | HUD, controls or styles | `npm run test:refinements`, plus desktop and touch screenshots |
 | Courses, lessons or finishes | `npm run test:campaign`, plus `npm run test:chains` for power timing |
 | Collectibles, puzzles or progression | `npm run test:isles` |
 | Worlds | `npm test` and `npm run test:views` |
-| Movement or flight | `npm test` and [replay](documentation/DEVELOPMENT.md#compare-movement) |
+| Movement or flight | `npm test` and `npm run verify:full -- --only replay` |
 | Shared, unclear or unlisted code | `npm test` |
-| Markdown only | `node tests/verify/docs.mjs` |
-| Before pushing game changes | The [full check](documentation/DEVELOPMENT.md#full-check), once |
+| Markdown only | `npm run check:docs` |
+| Before pushing game changes | `npm run verify:full`, once. See the [full check](documentation/DEVELOPMENT.md#full-check) |
 
-Add a regression case for fixes where practical.
+Suites and the full check stop themselves after 20 minutes. That counts as a failure. Add a regression case for fixes where practical.
+
+## Keep it simple
+
+- **Code:** split by responsibility, not line count. Avoid splits that make one change harder to trace.
+- **Process:** add tooling, rules or docs only to replace something or fix a problem that has actually happened.
+- **Removals:** code marked `@deprecated` is on its way out. Follow the note above it, and don't build on it.
 
 ## Know when to stop
 
@@ -39,6 +45,6 @@ Add a regression case for fixes where practical.
 ## Ship
 
 - Stage intended paths explicitly. Review the staged diff and run `git diff --cached --check`. Keep credentials, saves, captures and dependencies out. This repository is public.
-- Make small, focused commits. Commit the rebuilt `dist/index.html` with its source changes. Codex commits use `git -c user.name=Codex -c user.email=codex@openai.com commit`.
+- Make small, focused commits. Codex commits use `git -c user.name=Codex -c user.email=codex@openai.com commit`.
 - Push only when asked, in small batches. Confirm the branch and remote, never rewrite published history without explicit approval, and check the remote hash afterwards. Preserve the 31 [snapshot tags](documentation/SNAPSHOTS.md).
 - Report what changed, what was checked and any gaps. For pushed game changes include the full-check result and commit hash.

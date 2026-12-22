@@ -90,7 +90,7 @@ With Vite running, run `node tests/gameplay/course-test.mjs 14`. A line beginnin
 
 For the timing of a chained ground jump, follow the buffered input to `groundJump` in [jumps.js](../src/player/jumps.js). The current rule requires speed above 6.6 m/s and alignment above 0.65. Contact must be shorter than 180 ms, or 320 ms above 11 m/s. Change the window there. Check the separate chain reset in [locomotion.js](../src/player/locomotion.js) and contact reset on [landing](../src/player/landing.js). Preserve vault priority and the distinction between a chain and a banked Playground reward.
 
-With Vite running, use `node tests/gameplay/physics.mjs`. It prints measurements on success and throws on a failed assertion such as `momentum chain`. Add boundary cases there when tuning the rule. For a behaviour-preserving edit, also [compare movement](#compare-movement). A course test can correct its steering mid-run.
+With Vite running, use `node tests/gameplay/physics.mjs`. It prints measurements on success and throws on a failed assertion such as `momentum chain`. Add boundary cases there when tuning the rule. Then [compare movement](#compare-movement). A course test can correct its steering mid-run.
 
 ## Running checks
 
@@ -98,7 +98,7 @@ With Vite running, use `node tests/gameplay/physics.mjs`. It prints measurements
 
 Install Chromium once with `npm run test:install`. Start `npm run dev -- --port 3000 --strictPort` in a second terminal, then run the tests from the repository root. For another port, start Vite on it and set `SKYBOUND_PORT` for the tests. If Chromium stalls on macOS, set `SKYBOUND_IN_PROCESS_GPU=1`. Tests use `SKYBOUND_CHROMIUM` if set, then `/usr/bin/chromium`, then the local install.
 
-Lint, formatting, build and `node tests/bundle/first-run-bundle.mjs` need no server. The bundle test reads `dist/index.html`, so build first.
+`npm run check` needs no server. `npm run test:bundle` builds first, because the bundle tests read `dist/index.html`.
 
 | Suite | Rough time |
 | --- | ---: |
@@ -109,25 +109,24 @@ Lint, formatting, build and `node tests/bundle/first-run-bundle.mjs` need no ser
 
 You can run any script under `tests/` on its own, such as `node tests/gameplay/physics.mjs`. For visual changes look at desktop and touch layouts in portrait and landscape. For gameplay changes play the affected route and check respawns.
 
+Each suite stops at the first failure and names it. After 20 minutes it stops everything it started and fails. Set `SKYBOUND_TEST_MINUTES` to change that. The suite lists are in [suites.mjs](../tests/suites.mjs). Scripts in `tests/tools/` save screenshots of fixed scenes for a closer look and are not part of any suite.
+
 ### Compare movement
 
-Replay runs fixed inputs and compares position and velocity on every tick. With Vite running, capture the reference **before** editing.
+Replay runs fixed inputs and compares every tick, plus three images, with the last pushed version. It takes about a minute, starts its own server and needs no preparation.
 
 ```sh
-node tests/parity/replay.mjs reference
-node tests/parity/replay.mjs candidate
+npm run verify:full -- --only replay
 ```
 
-Add `ticks` or `views` to run only part of it. Results are in `test-artifacts/3b/`. A difference is expected if you meant to change movement. Otherwise find the first tick that differs and trace it back through the jump buffer and ground contact. For flight gear, `node tests/parity/fabrics.mjs reference` and then `node tests/parity/fabrics.mjs` compare the textures. Move an old `test-artifacts/3c/prints.json` aside first.
+A difference is expected if you meant to change movement. Otherwise find the first tick that differs and trace it back through the jump buffer and ground contact. Use `--only fabrics` the same way for flight gear textures.
 
 ### Full check
 
-Run this once before pushing game changes. It covers every suite, the offline build, movement, images and performance, and takes about 9 minutes. It starts its own server. Keep other browser tests idle and don't edit files while it runs.
+Run this once before pushing game changes. It compares your work with the last pushed version across every suite, the offline build, movement, images and performance. It takes about 9 minutes and starts its own server. Keep other browser tests idle and don't edit files while it runs.
 
 ```sh
-npm run baseline -- --phase my-change
-npm run build
-npm run verify:full -- --fresh
+npm run verify:full
 ```
 
-Capture the baseline from the starting version, before editing. Never capture it from the version you are testing. `npm run verify:report` shows the latest result. It stops at the first failure and prints how to rerun that check. A stale, failed, blocked or inconclusive result is not a pass.
+It stops at the first failure and prints a command that reruns only that check. `npm run verify:report` shows the latest result. A stale, failed, blocked or inconclusive result is not a pass. Use `--base COMMIT` to compare with another version.

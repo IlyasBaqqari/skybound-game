@@ -16,4 +16,4 @@ Read **Resume here** and the section for the next step. Run `git log --oneline L
 
 ## Finish a plan
 
-Move anything people still need into the live docs, set the status to `completed` and stop editing it. Live instructions, scripts and tests must not depend on a finished plan. Read one only to investigate a past decision or problem.
+Move anything people still need into the live docs, set the status to `completed`, add its folder to `.ignore` and stop editing it. Live instructions, scripts and tests must not depend on a finished plan. Read one only to investigate a past decision or problem.
