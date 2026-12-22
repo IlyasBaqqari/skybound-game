@@ -10,7 +10,9 @@ For a focused change, run `npx eslint --fix src/player/flight.js` followed by `n
 
 ### Local verification
 
-For routine work, record the starting commit with `git rev-parse HEAD` before editing. Run `npm run verify -- --base START_COMMIT` with that hash when done. The comparison includes commits, staged changes, working files and untracked inputs. Use `HEAD` only if all edits are still uncommitted. An empty comparison blocks development verification. Documentation needs only Git, Node and npm.
+Changes touching only Markdown skip the runner. Follow the [Markdown checks](AGENTS.md#build-and-verify) instead.
+
+For other routine work, record the starting commit with `git rev-parse HEAD` before editing. Run `npm run verify -- --base START_COMMIT` with that hash when done. The comparison includes commits, staged changes, working files and untracked inputs. Use `HEAD` only if all edits are still uncommitted. An empty comparison blocks development verification.
 
 For runtime checks, follow [browser setup](#browser-tests). Run commands from the checkout root. The runner starts and stops its own Vite server. It tries the next available port if 3000 is busy. An explicit `SKYBOUND_PORT` must be free. Keep the same Node installation, browser and environment throughout a phase. If Chromium stalls creating a WebGL context on macOS, set `export SKYBOUND_IN_PROCESS_GPU=1` before capturing the reference and keep it set for comparisons and reports.
 

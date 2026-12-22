@@ -24,7 +24,8 @@ Read relevant sections once. Group independent inspections, target searches and 
 
 Follow [local verification](README.md#local-verification). Markdown needs no dependencies or browser. For runtime work follow README setup and [focused formatting](README.md#code-style), then review and lint.
 
-- Routine changes finish with `npm run verify -- --base START_COMMIT` using the original hash even after commits. Check scope, reasons and omissions.
+- Changes touching only Markdown need a diff review, `git diff --check` and a check that any links or paths they add or edit resolve. They don't need `npm run verify`.
+- Routine non-Markdown changes finish with `npm run verify -- --base START_COMMIT` using the original hash even after commits. Check scope, reasons and omissions.
 - Before behaviour-preserving batches, shared changes, substantial refactors, uncertain work or releases, freeze a named baseline. Keep verified rollback commits. Use `npm run verify:quick` between batches and `npm run verify` for isolated changes against that baseline. Shared, substantial refactor, uncertain and release results require `npm run verify:full -- --fresh`.
 - Apply [targeted checks](documentation/DEVELOPMENT.md#verify-a-change). For game changes run `npm run build` before full verification or `npm run test:bundle` with Vite running. Commit the generated offline `dist/index.html` with its sources and deliver that exact build.
 

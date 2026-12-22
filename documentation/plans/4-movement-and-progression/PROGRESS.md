@@ -1,3 +1,23 @@
+## Current handover
+
+[Plan 4](PLAN.md) · draft, no gameplay phase started
+
+Saves from before Plan 4 will be [reset once](PLAN.md#save-reset), so migration no longer blocks step 1. The plan edit was made on `main` after `fdac40f`. Implementation still needs approval. Start with steps 1 and 1a.
+
+[Check on resume](../README.md#resume) from the repository root.
+
+```sh
+(
+  verified='fdac40f'
+  set -- documentation/plans/4-movement-and-progression/PLAN.md src README.md
+  [ "$#" -gt 0 ] && [ -n "$verified" ] || { echo Unknown; exit 2; }
+  git merge-base --is-ancestor "$verified" HEAD || { echo Unknown; exit 2; }
+  changes=$(git diff --name-status --no-renames "$verified" HEAD -- "$@" &&
+    git status --short --untracked-files=all -- "$@") || { echo Unknown; exit 2; }
+  if [ -n "$changes" ]; then printf 'Review\n%s\n' "$changes"; else echo Unchanged; fi
+)
+```
+
 ---
 plan_id: 4
 turn: 1
@@ -73,3 +93,11 @@ and the plan changed. Gameplay and cinematic checks await implementation.
 Use the [finale](PLAN.md#above-the-clouds) and [acceptance checks](PLAN.md#acceptance-checks)
 when prototyping. The scripted fall must occur even after perfect flying, and
 recovery cannot fail. This update does not change the proposed first equipment phase.
+
+---
+
+### 2026-12-22 — Replace save migration with a one-time reset (Claude Opus 5.6)
+
+The project owner decided that older saves reset on the first load of Plan 4. Added the [save reset](PLAN.md#save-reset), step 1a, an acceptance check and the decision. Existing plan text stays, with dated notes where the decision replaces it.
+
+Read the save code at `fdac40f` and found that `src/levels/campaign.js` converts older progress at import, so the reset must run first. Documentation only. No game tests run.

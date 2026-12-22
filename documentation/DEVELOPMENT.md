@@ -80,7 +80,7 @@ With Vite running, use `node tests/gameplay/physics.mjs`. It prints measurements
 
 Use [local verification](../README.md#local-verification) for commands, environment, reuse and release rules. See [selection and evidence](plans/1-repository-cleanup/VERIFICATION.md#how-the-runner-makes-decisions) for the exact rules. Read `npm run verify:report` before opening individual logs. Investigate unexpected differences, fix and recheck affected cases. Repeat full verification if impact remains uncertain. If direct and automated checks disagree, disable reuse and keep both reports.
 
-Git comparisons include unrelated working changes. Inspect unexpected scope. For independent documentation work, you can verify the exact intended diff in a clean local checkout at the starting commit. Confirm the diff matches and report the isolation. Keep all inputs needed by the change. If work grows to Tier 4, use the original named baseline or capture one from the starting revision before reapplying edits. Never freeze the candidate as its own reference.
+Git comparisons include unrelated working changes. Inspect unexpected scope. Markdown-only changes need just the [Markdown checks](../AGENTS.md#build-and-verify). Keep all inputs needed by the change. If work grows to Tier 4, use the original named baseline or capture one from the starting revision before reapplying edits. Never freeze the candidate as its own reference.
 
 For diagnosis, use [direct browser tests](../README.md#browser-tests) separately from the runner. Check existing evidence before repeating a suite. Add a regression case for fixes where practical.
 
