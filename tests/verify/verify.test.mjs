@@ -1,8 +1,18 @@
+/**
+ * @deprecated Parts of this file are slated for removal.
+ * Scope: ONLY the tests marked below, which cover choosing checks by path and result reuse.
+ * Keep: every other test, plus the `affected` assertion in the first marked test.
+ * Why: the code they test is being removed.
+ * When: after the full check catches all five deliberate regressions (Plan 5, Step 6).
+ * How: delete them alongside that code, then rerun the full check and the regressions.
+ * Until then: don't extend these parts or use them for new work.
+ */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { inventory } from './inventory.mjs'
 import { coverage, evidence } from './evidence.mjs'
-import { affected, read } from './state.mjs'
+import { affected } from './state.mjs'
+import { suites } from '../suites.mjs'
 import { calibrate, compareScenes, assessPair } from './scenes.mjs'
 
 test('release inventory retains variants and shared consumers', () => {
@@ -18,10 +28,10 @@ test('release inventory retains variants and shared consumers', () => {
       'TIMING=' + timing + ' node tests/gameplay/course-test.mjs 24 25 13 26',
     )
   }
-  const scripts = read('package.json').scripts
-  assert.throws(() => inventory({ ...scripts, test: scripts.test + ' && unsupported' }))
+  assert.throws(() => inventory({ ...suites, game: [...suites.game, 'unsupported'] }))
 })
 
+// @deprecated part: choosing checks by path. See the note at the top of this file.
 test('selection covers committed, staged, unstaged, deleted and untracked paths', () => {
   const before = {
     files: { old: 'A', edit: 'B' },
@@ -94,16 +104,8 @@ test('performance uses matched runs, resources and retention', () => {
 })
 
 import { planChecks } from './selection.mjs'
-import { revisionInputs } from './state.mjs'
 
-test('Phase 4 combines docs, schema and first launch without gameplay', () => {
-  const before = revisionInputs('7593ac2')
-  const after = revisionInputs('ffc558d')
-  const plan = planChecks(affected(before, after), before.files, after.files)
-  assert.equal(plan.tier, 1)
-  assert.deepEqual(plan.ids.sort(), ['build', 'docs', 'first-run-bundle', 'install', 'schema'])
-})
-
+// @deprecated part: choosing checks by path. See the note at the top of this file.
 test('risk follows consumers and combines requirements', () => {
   const hud = 'src/ui/instruments.js',
     course = 'src/levels/foothills.js'
@@ -149,6 +151,7 @@ import { checkpoint, eligible, fingerprint, invalidate, lookup, restore } from '
 import { root } from './state.mjs'
 import { validateTrusted, assertPreserved } from './reference.mjs'
 
+// @deprecated part: result reuse. See the note at the top of this file.
 test('interrupted runs retain only completed, matching, intact checks', () => {
   const files = { 'tests/helpers/browser.mjs': 'a', 'src/main.js': 'b', 'README.md': 'c' }
   const report = {

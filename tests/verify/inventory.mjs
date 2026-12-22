@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { suites } from '../suites.mjs'
 
 // Expand only the simple commands used here. Never drop an unfamiliar option or timing variant.
-export function inventory(scripts = JSON.parse(readFileSync('package.json')).scripts) {
+export function inventory(lists = suites) {
   const checks = new Map()
   function add(id, group, command) {
     const old = checks.get(id)
@@ -12,15 +12,12 @@ export function inventory(scripts = JSON.parse(readFileSync('package.json')).scr
     } else checks.set(id, { id, groups: [group], command })
   }
   function expand(name, group) {
-    for (const command of scripts[name].split(' && ')) {
-      if (command === 'npm run test:isles') expand('test:isles', group)
-      else {
-        const match = command.match(
-          /^(?:TIMING=(early|late) )?node tests\/\w+\/([\w-]+)\.mjs(?: \d+)*$/,
-        )
-        assert(match, 'Review unsupported release command ' + command)
-        add(match[1] || match[2], group, command)
-      }
+    for (const command of lists[name]) {
+      const match = command.match(
+        /^(?:TIMING=(early|late) )?node tests\/\w+\/([\w-]+)\.mjs(?: \d+)*$/,
+      )
+      assert(match, 'Review unsupported release command ' + command)
+      add(match[1] || match[2], group, command)
     }
   }
   add('lint', 'static', 'npm run lint')
@@ -32,11 +29,10 @@ export function inventory(scripts = JSON.parse(readFileSync('package.json')).scr
       'node tests/' + (id === 'world-views' ? 'worlds/' : 'parity/') + id + '.mjs',
     )
   }
-  for (const name of ['test', 'test:isles', 'test:campaign', 'test:chains', 'test:refinements'])
-    expand(name, name.split(':')[1] || 'game')
+  for (const name of ['game', 'isles', 'campaign', 'chains', 'refinements']) expand(name, name)
   add('drive', 'game', 'node tests/worlds/drive.mjs')
   add('build', 'delivery', 'npm run build')
-  expand('test:bundle', 'delivery')
+  expand('bundle', 'delivery')
   for (const id of ['offline', 'smoke']) add(id, 'delivery', 'node tests/bundle/' + id + '.mjs')
   return [...checks.values()]
 }

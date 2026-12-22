@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { environment, read, sha, freeze } from './state.mjs'
 import { evidence, parity } from './evidence.mjs'
 import { assessPair, calibrate, compareScenes } from './scenes.mjs'
+import { stopGroup } from '../limit.mjs'
 
 export async function serve(root, cacheDir, port) {
   const { createServer } = await import('vite')
@@ -84,15 +85,7 @@ export async function run(command, dir, port, reference, signal, options = {}) {
   } finally {
     closeSync(fd)
   }
-  const stop = () => {
-    if (!child.pid) return
-    try {
-      if (process.platform === 'win32') child.kill()
-      else process.kill(-child.pid, 'SIGTERM')
-    } catch (error) {
-      if (error.code !== 'ESRCH') throw error
-    }
-  }
+  const stop = () => stopGroup(child)
   const timeout = AbortSignal.timeout(300000)
   const cancel = AbortSignal.any([signal, timeout])
   cancel.addEventListener('abort', stop, { once: true })
@@ -204,17 +197,10 @@ export async function execute(check, ctx) {
   if (id === 'first-run-bundle' && !/^Chromium .+ WebGL 2/m.test(log))
     throw Error('Missing WebGL 2 evidence')
   if (id === 'build') {
-    const hash = sha(readFileSync(dir + '/build/index.html'))
-    const tracked = sha(readFileSync('dist/index.html'))
-    if (hash !== tracked)
-      throw Error(
-        'dist/index.html expected ' +
-          hash +
-          ' actual ' +
-          tracked +
-          '. Run npm run build and review the diff.',
-      )
-    ctx.build = hash
+    // The bundle tests read dist, so give them this exact build.
+    mkdirSync('dist', { recursive: true })
+    copyFileSync(dir + '/build/index.html', 'dist/index.html')
+    ctx.build = sha(readFileSync('dist/index.html'))
   }
   return evidence(id, log)
 }

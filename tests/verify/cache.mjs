@@ -1,3 +1,12 @@
+/**
+ * @deprecated Slated for removal.
+ * Scope: THE WHOLE FILE.
+ * Why: the lighter suites are quick enough to run fresh, so reusing old results only adds complexity.
+ * When: after the full check catches all five deliberate regressions (Plan 5, Step 6).
+ * How: remove its import and the reuse blocks in run.mjs, delete the "interrupted runs" test in
+ * verify.test.mjs, delete this file, then rerun the full check and the regressions.
+ * Until then: don't extend it or use it for new work.
+ */
 // Only immutable per-check passes can be reused. A run may stop after any
 // checkpoint. Never infer a pass from a partial directory or an exit code.
 import { cpSync, existsSync, unlinkSync } from 'node:fs'

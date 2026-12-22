@@ -1,8 +1,20 @@
+/**
+ * @deprecated Parts of this file are slated for removal.
+ * Scope: ONLY the `quick` and `development` modes, and result reuse (`--reuse`, `reuse`, `prior`,
+ * `check.key` and everything imported from cache.mjs).
+ * Keep: `baseline`, `full` (including `--base`, `--only` and the time limit) and `report`.
+ * Why: the check table in AGENTS.md replaces those modes, and the full check always runs fresh.
+ * When: after the full check catches all five deliberate regressions (Plan 5, Step 6).
+ * How: remove the blocks marked "@deprecated part", every `development` or `quick` condition, and the
+ * `verify` and `verify:quick` scripts in package.json, then rerun the full check and the regressions.
+ * Until then: don't extend these parts or use them for new work.
+ */
 import { parseArgs } from 'node:util'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, linkSync, unlinkSync, writeFileSync } from 'node:fs'
 import {
   affected,
+  pushed,
   revisionInputs,
   digest,
   freeze,
@@ -19,6 +31,7 @@ import { extra, planChecks } from './selection.mjs'
 import { capture, trustedChecks, validateTrusted } from './reference.mjs'
 import { coverage } from './evidence.mjs'
 import { execute, serve } from './execute.mjs'
+import { limitMessage, minutes } from '../limit.mjs'
 
 const {
   values: args,
@@ -179,6 +192,8 @@ function show() {
 }
 
 async function verify() {
+  // Compare with the last pushed version unless a named baseline is requested.
+  if (scope === 'full' && !args.phase) args.base ??= pushed()
   const phase = args.base
     ? 'git'
     : label(
@@ -205,6 +220,7 @@ async function verify() {
   const abort = new AbortController()
   const stop = () => abort.abort(Error('Interrupted'))
   for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(name, stop)
+  const timer = setTimeout(() => abort.abort(Error(limitMessage)), minutes * 60000)
   let server, lock, active
   const ctx = { signal: abort.signal, base }
   const baseline = scope === 'baseline'
@@ -221,12 +237,11 @@ async function verify() {
       !(/^[1-9]\d*$/.test(process.env.SKYBOUND_PORT) && Number(process.env.SKYBOUND_PORT) <= 65535)
     )
       throw Error('Invalid SKYBOUND_PORT')
-    if (args.only && scope !== 'quick') throw Error('--only requires verify:quick')
+    if (args.only && !['quick', 'full'].includes(scope)) throw Error('--only requires verify:full')
     if (baseline && existsSync(pointer(phase))) throw Error('Reference already frozen for ' + phase)
     report.inputs = inputs()
     ctx.files = report.inputs.files
-    if (args.base && (!['quick', 'development'].includes(scope) || args.phase))
-      throw Error('Use --base with verify or verify:quick, without --phase')
+    if (args.base && (baseline || args.phase)) throw Error('Use --base without --phase')
     const checks = inventory()
     let before, trusted, reuse
     if (!baseline) {
@@ -283,6 +298,7 @@ async function verify() {
       ) {
         trusted = await trustedChecks(base, before.revision, checks, report.changes)
       }
+      // @deprecated part: result reuse. See the note at the top of this file.
       reuse =
         !args.fresh &&
         !trusted &&
@@ -304,6 +320,7 @@ async function verify() {
       active = check
       const start = Date.now()
       if (!trusted && eligible(report, check)) check.key = fingerprint(report, check)
+      // @deprecated part: result reuse. See the note at the top of this file.
       const prior = reuse && check.key && lookup(check)
       if (prior) restore(check, prior)
       else {
@@ -319,6 +336,7 @@ async function verify() {
         }
         check.metrics = await execute(check, ctx)
         check.status = 'passed'
+        // @deprecated part: result reuse. See the note at the top of this file.
         if (check.key && !trusted) {
           if (
             digest(report.inputs) !== digest(inputs()) ||
@@ -370,18 +388,19 @@ async function verify() {
       active.error = report.error
       active.rerun = baseline
         ? 'npm run baseline -- --phase ' + phase
-        : 'npm run verify:quick -- ' +
+        : 'npm run verify:full -- ' +
           (report.gitBase ? '--base ' + report.comparisonBase : '--phase ' + phase) +
           ' --only ' +
           active.id +
           ' --fresh'
     }
   } finally {
+    clearTimeout(timer)
     try {
       await server?.close()
       if (ctx.signal.aborted) {
         report.status = 'blocked'
-        report.error = 'Interrupted'
+        report.error = (active ? active.id + ' · ' : '') + ctx.signal.reason.message
       }
       report.evidenceHash = digest(tree(dir))
       record()
@@ -404,6 +423,7 @@ async function verify() {
 
 try {
   if (scope === 'report') show()
+  // @deprecated part: the `quick` and `development` modes. See the note at the top of this file.
   else if (['baseline', 'quick', 'full', 'development'].includes(scope)) await verify()
   else throw Error('Expected baseline, quick, full or report')
 } catch (error) {

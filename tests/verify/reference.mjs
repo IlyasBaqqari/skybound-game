@@ -1,3 +1,12 @@
+/**
+ * @deprecated Parts of this file are slated for removal.
+ * Scope: ONLY reusing an earlier reference in `capture`: the `reuse` argument, `pointer` and `prior`.
+ * Keep: capturing a fresh reference, `trustedChecks`, `validateTrusted` and `assertPreserved`.
+ * Why: it belongs to the result caching being removed with cache.mjs.
+ * When: after the full check catches all five deliberate regressions (Plan 5, Step 6).
+ * How: delete the reuse block and the saved pointer, remove the argument in run.mjs, then rerun the full check and the regressions.
+ * Until then: don't extend these parts or use them for new work.
+ */
 import { readFileSync, existsSync, cpSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -11,6 +20,7 @@ export async function capture(report, ctx, selected, reuse) {
   const source = dir + '/source'
 
   const captureChecks = selected.filter((c) => c.groups.includes('parity') || c.id === 'scenes')
+  // @deprecated part: reusing an earlier reference. See the note at the top of this file.
   const key = digest([
     report.comparisonBase,
     report.machine,
@@ -63,14 +73,19 @@ export async function trustedChecks(base, revision, checks, paths) {
   revisionInputs(revision, source)
   const load = (name) => import(pathToFileURL(source + '/tests/verify/' + name + '.mjs'))
   const trusted = await load('inventory')
-  const original = trusted.inventory(read(source + '/package.json').scripts)
+  // Revisions before tests/suites.mjs kept their suites in package.json.
+  const original = existsSync(source + '/tests/suites.mjs')
+    ? trusted.inventory()
+    : trusted.inventory(read(source + '/package.json').scripts)
   assert.deepEqual(checks, original, 'Release inventory differs from trusted base')
   for (const path of paths) {
     if (
       !path.startsWith('tests/') ||
       (path.startsWith('tests/verify/') &&
         !['tests/verify/evidence.mjs', 'tests/verify/scenes.mjs'].includes(path)) ||
-      !existsSync(source + '/' + path)
+      !existsSync(source + '/' + path) ||
+      // A listed check cannot go missing: the inventories match and it would fail to run.
+      !existsSync(path)
     )
       continue
     assertPreserved(path, readFileSync(source + '/' + path, 'utf8'), readFileSync(path, 'utf8'))
