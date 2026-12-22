@@ -24,7 +24,7 @@ Read this section first after any context loss. Keep it current. Everything belo
 | Part | Steps | Status | Commits |
 | --- | --- | --- | --- |
 | 1. Instructions and plans | 0, 1 | done | `f587d0b`, `8dfd8d3`, `333a30f` |
-| 2. Checks and clutter | 2, 3, 4 | done, awaiting review | the three commits after `333a30f` |
+| 2. Checks and clutter | 2, 3, 4 | done, awaiting review | `2ba0dce`, `6669d99`, `d31216f` and a small follow-up fix |
 | 3. Proof | 5 | not started | |
 | 4. Remove old runner code | 6 | not started | |
 
@@ -109,7 +109,7 @@ Working rules for AGENTS.md:
 - [x] Let the full check compare with the last pushed version.
 - [x] Enforce a 20-minute limit on any test run, including `npm test`. On expiry stop every child process and report progress.
 - [x] Make replay usable as a direct check: `npm run verify:full -- --only replay`.
-- [x] Delete the unused workflow validator, `tests/verify/workflow.mjs`, and its references.
+- [x] Delete the unused workflow validator, workflow.mjs in tests/verify, and its references.
 - [x] Add deprecation comments to code awaiting removal, in the format below.
 
 Deprecation comment rules: state the scope explicitly. Name functions and modes, never line numbers. Confirm scope and removal steps against the code when writing each one. In partly deprecated files, also mark each affected block.
