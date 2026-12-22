@@ -2,41 +2,13 @@
 
 Open `dist/index.html` in a WebGL 2 browser. For development, use Node.js 22.13+ on the 22.x line or Node.js 24+, run `npm ci`, then `npm run dev -- --port 3000 --strictPort`. Run `npm run build` to create the standalone game.
 
-### Code style
+### Development
 
-Run `npm run fix` to apply ESLint’s recommended automatic fixes and format all game JavaScript and root JavaScript configs with Prettier. Use `npm run lint` and `npm run format:check` to check without writing. Lint fails on any error or warning.
+`npm run fix` applies lint fixes and formats the game JavaScript. `npm run lint` and `npm run format:check` check without writing.
 
-For a focused change, run `npx eslint --fix src/player/flight.js` followed by `npx prettier --write src/player/flight.js`, substituting the files you edited. Prettier uses two spaces, single quotes, a 100-column target and no optional semicolons.
+Browser tests need Chromium. After `npm ci`, run `npm run test:install` once per machine and after upgrading Playwright. It installs into this checkout's ignored `.playwright/` directory.
 
-### Local verification
-
-Changes touching only Markdown skip the runner. Follow the [Markdown checks](AGENTS.md#build-and-verify) instead.
-
-For other routine work, record the starting commit with `git rev-parse HEAD` before editing. Run `npm run verify -- --base START_COMMIT` with that hash when done. The comparison includes commits, staged changes, working files and untracked inputs. Use `HEAD` only if all edits are still uncommitted. An empty comparison blocks development verification.
-
-For runtime checks, follow [browser setup](#browser-tests). Run commands from the checkout root. The runner starts and stops its own Vite server. It tries the next available port if 3000 is busy. An explicit `SKYBOUND_PORT` must be free. Keep the same Node installation, browser and environment throughout a phase. If Chromium stalls creating a WebGL context on macOS, set `export SKYBOUND_IN_PROCESS_GPU=1` before capturing the reference and keep it set for comparisons and reports.
-
-| Command | When to use it |
-| --- | --- |
-| `npm run verify -- --base START_COMMIT` | Complete a development change. Review the reported tier, reason and remaining coverage. Only affected references are captured from that commit. For a named baseline, use `npm run verify` without `--base`. |
-| `npm run baseline -- --phase my-phase` | Before editing, freeze the starting build, input hashes, repeat captures and two rendered samples. Choose a unique phase name. A successful capture becomes active and cannot be overwritten. |
-| `npm run verify:quick` | Between batches, select checks for all changes since the active baseline. Review the reasons and unchecked groups. Shared or uncertain changes can trigger the whole inventory. |
-| `npm run verify:full -- --fresh` | For shared systems, substantial refactors, uncertain scope and releases, use a named baseline and run the complete [release inventory](documentation/plans/1-repository-cleanup/VERIFICATION.md), including standalone, offline and performance checks. Keep other browser tests idle during rendered measurements. |
-| `npm run verify:report` | Read the latest result without starting a browser. Use `npm run --silent verify:report -- --run RUN_ID --json` for a specific machine-readable result. Omit `--run RUN_ID` for the latest. Stale and unsuccessful results exit nonzero. |
-
-The baseline and delivery checks compare a separate build with `dist/index.html`. Run `npm run build` first when the game has changed. Logs, images, traces and versioned results live under `test-artifacts/verify/runs/RUN_ID/`. Pass `-- --phase my-phase` to target an earlier reference. Use `npm run verify:quick -- --only replay` for a diagnostic or follow the command in a failure summary. Only full verification can certify a release.
-
-Development verification resumes matching completed checks automatically for isolated changes. Quick and full runs start fresh unless given `--reuse`. Full runs can reuse only static and deterministic comparisons. Use `--fresh` to disable reuse. Release certification requires a passing full run with every check fresh. Keep the original reference after a failure. Check the first diagnostic and rerun the affected case after fixing it. A changed machine, browser or parity fixture can invalidate the comparison.
-
-### Browser tests
-
-After `npm ci`, run `npm run test:install` to install Chromium’s headless shell and FFmpeg in this checkout’s Git-ignored `.playwright/` directory. Repeat on each machine and after upgrading Playwright. The installer and tests set the browser path for their own process only.
-
-With Vite running, use a second terminal at the repository root. The tests use `SKYBOUND_CHROMIUM` if set, then `/usr/bin/chromium` if present, otherwise the project-local headless shell. For a different port, start Vite with that port and set `SKYBOUND_PORT` in the test terminal, for example `SKYBOUND_PORT=3100 npm test`.
-
-- Run `npm test` for movement, flight, world travel, collectibles, equipment and levels.
-- After building, run `npm run test:bundle` to check fresh and returning saves in the standalone game.
-- Run `npm run test:views` to compare spawn positions, camera settings and collectible layouts with the [Phase 1 baseline](documentation/plans/1-repository-cleanup/BASELINE.md). The test writes three PNGs and a manifest under `test-artifacts/views/`.
+See the [developer guide](documentation/DEVELOPMENT.md) for the code map and tests, and [AGENTS.md](AGENTS.md#check) for which checks to run.
 
 ## First run
 
@@ -215,38 +187,6 @@ On **Night Express**, aim across diagonal gaps and check the ghost’s feet agai
 - **Second Wind** is designed for midair Super Jumps. Hold Shift as you jump from the blue strip. Charge fully for the last 36 m climb.
 - **Cloud Circuit** starts at 245 m. Run off the orange edge, press E, steer with A and D, and fly through seven hoops. Mint hoops save your position and restart you in the air. Press Q and land under canopy on the final target. Opening the chute earlier allows a slower approach. A low approach reduces your descent speed slightly.
 - **Razor Ridge** and **Storm Crest** combine airborne boosts, hovering, sprint jumps, mint wall runs and two parachute landings each. Follow the curved line of hoops between launches and landings.
-
-## Continuing locally
-
-Use the [developer guide](documentation/DEVELOPMENT.md) to trace a frame, follow Saffron Rift from the portal to a saved coin, change a course or jump rule, and diagnose a failed check.
-
-Start in [src/main.js](src/main.js) for startup, dependency wiring, resizing and the frame loop. Each frame advances the [simulation](src/core/simulation.js) in fixed 120 Hz steps before [rendering](src/core/render.js). [index.html](index.html) loads that module. Stylesheets live in [styles](styles/) and SVGs in [assets/icons](assets/icons/).
-
-| Area | Where to look |
-| --- | --- |
-| Input, pause, onboarding and travel | [Bindings](src/core/input.js), [control state](src/core/controls.js), [menu](src/ui/menu.js) and [session](src/progression/session.js) |
-| Running, jumping, landing and retries | [Locomotion](src/player/locomotion.js), [steering](src/player/steering.js), [jumps](src/player/jumps.js), [walls](src/player/walls.js), [collision](src/player/collision.js), [landing](src/player/landing.js) and [recovery](src/player/recovery.js) |
-| Flight, swimming and Super Run | [Flight](src/player/flight.js), [swimming](src/player/swimming.js) and [surf](src/player/surf.js) |
-| World construction and local runs | [Build order](src/worlds/shared/build.js), [route layout](src/worlds/shared/layout.js), [practice gates](src/worlds/shared/practice.js) and [Highland landmarks](src/worlds/highland-park/landmarks.js) |
-| World terrain and routes | [Highland Park](src/worlds/highland-park/), [Saffron Rift](src/worlds/saffron-rift/) and [Solara Isles](src/worlds/solara-isles/) |
-| Portals, first visits and timed flight trials | [Shared world modules](src/worlds/shared/) |
-| HUD prompts, gauges and navigation | [Instruments](src/ui/instruments.js), [radar](src/ui/radar.js), [HUD](src/ui/hud.js) and [map](src/ui/map.js) |
-| Course order, opening valleys, trials and technique cards | [Levels](src/levels/), [layout selection](src/levels/layout.js) and [live gate rules](src/levels/gates.js) |
-| Follow camera, boundaries, screen wipes and curved walls | [Core](src/core/) |
-| Flow powers and pickups | [Player abilities](src/player/abilities.js), [charging](src/player/charging.js), [dash](src/player/dash.js) and [collectibles](src/progression/collectibles.js) |
-| Jigsaws, clues, Flow Charges and rewards | [Progression](src/progression/) |
-| Wardrobe, runner models and flight gear | [Wardrobe](src/ui/wardrobe.js), [cosmetics](src/cosmetics/) and [gear patterns](src/cosmetics/patterns/) |
-| Dash ghost, charging, water spray and finish celebration | [Effects](src/effects/) |
-
-Run focused checks from the repository root with Vite running. See [Browser tests](#browser-tests) for setup.
-
-- `npm run test:campaign` covers courses, lessons, progression and unlocks. `npm run test:chains` checks early and late inputs.
-- `npm run test:isles` covers travel, traversal, lava, flights, puzzles and rewards. For individual checks use `node tests/gameplay/water-routes.mjs`, `node tests/gameplay/super-run.mjs`, `node tests/progression/discovery.mjs`, `node tests/progression/progression.mjs` or `node tests/progression/reward-check.mjs`.
-- `node tests/worlds/drive.mjs` checks roads in both directions. `node tests/gameplay/physics.mjs` checks movement.
-- `npm run test:refinements` checks the camera, controls, mobile HUD layouts and flight.
-- After building, run `node tests/bundle/smoke.mjs http://localhost:3000/dist/index.html` to load every scene at the default port. Run `node tests/bundle/offline.mjs` to check onboarding, rewards, saves and travel with networking disabled. It verifies a local source map against the built HTML and places the player at training gates. The course tests exercise traversal.
-- To compare two revisions on the same machine, run `node tests/parity/replay.mjs reference` on the starting revision and `node tests/parity/replay.mjs candidate` after editing. Use `ticks` or `views` as a second argument for a focused check. Run `node tests/parity/scenes.mjs ref1` and repeat with a new label for each timing sample. Keep other browser tests idle during measurements. Results live under `test-artifacts/3b/`. Keep the reference intact throughout a comparison.
-- For flight gear changes, run `node tests/parity/fabrics.mjs reference` before editing, then `node tests/parity/fabrics.mjs` in the same browser environment. This compares all 81 texture pixel hashes and checks texture reuse. The reference is write-once at `test-artifacts/3c/prints.json`. Move the previous file aside before starting a new comparison.
 
 ## Outfits
 

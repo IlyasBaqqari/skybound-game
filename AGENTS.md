@@ -1,36 +1,44 @@
 # Working on Skybound
 
-## Start here
+## Start
 
-Work in the current IlyasBaqqari/skybound-game checkout. Before editing, check `git status -sb`, `git remote -v` and `git log -5 --oneline`. Fetch origin when available, check upstream and record START_COMMIT with `git rev-parse HEAD`. Preserve existing work.
+1. Check `git status -sb` and `git log -5 --oneline`. Fetch origin when available. Preserve existing work.
+2. Find the code with the [code map](documentation/DEVELOPMENT.md#code-map). Read only the sections and files the task needs.
+3. Most tasks need no plan. For large, risky or multi-session work, follow the [plans guide](documentation/plans/README.md).
 
-Choose effort by complexity. Escalate on uncertainty, failed assumptions or unexpected results. Verification depends independently on risk.
+Finished plans are history. Don't use them for normal work. The [vision](documentation/brainstorming/VISION.md) holds ideas, not permission to build.
 
-- **Light** for routine fixes or documentation. Skip formal planning for self-contained work.
-- **Medium** for contained features or debugging. Plan when coordination, review or handover warrants it.
-- **High** for architecture, physics or difficult regressions. Use a [plan](documentation/plans/README.md) for substantial or multi-session work.
+Edit `src/`, `styles/` and `assets/icons/`. Never edit `dist/` by hand. Preserve save keys, level IDs and collectible IDs, or migrate them. Keep test-only access in `tests/helpers/`. Update the README when setup or player-facing behaviour changes.
 
-Search existing plans before planning. On resume, [check handover freshness](documentation/plans/README.md#resume) and read applicable constraints and the active phase. Respect approval boundaries. Record milestones and blockers per the plans guide.
+## Check
 
-Read relevant sections once. Group independent inspections, target searches and revisit changed or uncertain information. Keep verbose logs in ignored `test-artifacts/`. Surface failures and evidence, avoid repeated polling and stop when acceptance checks pass.
+See [running checks](documentation/DEVELOPMENT.md#running-checks) for setup and details.
 
-## Where to make changes
+| Change | What to run |
+| --- | --- |
+| Every game edit | `npm run lint`, `npm run format:check`, `npm run build`, `node tests/bundle/first-run-bundle.mjs` |
+| HUD, controls or styles | `npm run test:refinements`, plus desktop and touch screenshots |
+| Courses, lessons or finishes | `npm run test:campaign`, plus `npm run test:chains` for power timing |
+| Collectibles, puzzles or progression | `npm run test:isles` |
+| Worlds | `npm test` and `npm run test:views` |
+| Movement or flight | `npm test` and [replay](documentation/DEVELOPMENT.md#compare-movement) |
+| Shared, unclear or unlisted code | `npm test` |
+| Markdown only | `node tests/verify/docs.mjs` |
+| Before pushing game changes | The [full check](documentation/DEVELOPMENT.md#full-check), once |
 
-- [Frame and state](documentation/DEVELOPMENT.md#trace-a-frame) covers startup, input, simulation, movement and rendering. Keep player state shared by reference and test access in `tests/helpers/`.
-- [Subsystem checks](documentation/DEVELOPMENT.md#subsystem-checks) cover worlds, levels, powers and HUD. Preserve save keys and IDs or migrate them.
-- Edit `src/`, `styles/` and `assets/icons/`. Update relevant [README](README.md) sections for setup or player-facing changes.
+Add a regression case for fixes where practical.
 
-## Build and verify
+## Know when to stop
 
-Follow [local verification](README.md#local-verification). Markdown needs no dependencies or browser. For runtime work follow README setup and [focused formatting](README.md#code-style), then review and lint.
+- After two failed attempts at the same problem, stop and report what you know.
+- After a failure, rerun only that check until it passes.
+- Run long checks in the background and wait for them. Don't poll. Read the summary, and open logs only for failures.
+- Don't start extra agents unless the owner asks.
+- At a milestone, commit locally and write down the next step.
 
-- Changes touching only Markdown need a diff review, `git diff --check` and a check that any links or paths they add or edit resolve. They don't need `npm run verify`.
-- Routine non-Markdown changes finish with `npm run verify -- --base START_COMMIT` using the original hash even after commits. Check scope, reasons and omissions.
-- Before behaviour-preserving batches, shared changes, substantial refactors, uncertain work or releases, freeze a named baseline. Keep verified rollback commits. Use `npm run verify:quick` between batches and `npm run verify` for isolated changes against that baseline. Shared, substantial refactor, uncertain and release results require `npm run verify:full -- --fresh`.
-- Apply [targeted checks](documentation/DEVELOPMENT.md#verify-a-change). For game changes run `npm run build` before full verification or `npm run test:bundle` with Vite running. Commit the generated offline `dist/index.html` with its sources and deliver that exact build.
+## Ship
 
-## Ship changes
-
-Stage intended paths explicitly, review the staged diff and run `git diff --cached --check`. Exclude credentials, saves, captures, dependencies and backups. Make focused commits with `git -c user.name=Codex -c user.email=codex@openai.com commit`.
-
-When publishing, confirm branch and remote, inspect divergence before integrating, push normally and verify the remote hash. Preserve published history and all 31 [snapshot tags](documentation/SNAPSHOTS.md) unless explicitly authorised to rewrite them. Report changes, checks, gaps and GitHub status.
+- Stage intended paths explicitly. Review the staged diff and run `git diff --cached --check`. Keep credentials, saves, captures and dependencies out. This repository is public.
+- Make small, focused commits. Commit the rebuilt `dist/index.html` with its source changes. Codex commits use `git -c user.name=Codex -c user.email=codex@openai.com commit`.
+- Push only when asked, in small batches. Confirm the branch and remote, never rewrite published history without explicit approval, and check the remote hash afterwards. Preserve the 31 [snapshot tags](documentation/SNAPSHOTS.md).
+- Report what changed, what was checked and any gaps. For pushed game changes include the full-check result and commit hash.

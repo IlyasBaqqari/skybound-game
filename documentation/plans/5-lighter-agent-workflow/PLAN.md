@@ -1,7 +1,7 @@
 ---
 id: 5
 title: Opus 5.6 saves the world from Astra 6.3
-status: approved in outline, waiting for the owner's go-ahead to start Part 1
+status: in-progress
 branch: opus/lighter-agent-workflow
 base: fdac40f
 updated: 2026-12-22
@@ -13,16 +13,17 @@ updated: 2026-12-22
 
 Read this section first after any context loss. Keep it current. Everything below it is the agreed plan.
 
-- **State:** plan saved on the branch. No step has started.
-- **Next:** once the owner says go, Step 0. Stop for their review at the end of each part.
-- **Working tree:** six edited files belong to the owner's earlier session and are uncommitted: `.gitignore`, `AGENTS.md`, `README.md`, `documentation/DEVELOPMENT.md`, and Plan 4's `PLAN.md` and `PROGRESS.md`. Never discard or mix them with other work. Step 0 commits them on their own.
+- **State:** Part 1 is done and waiting for the owner's review, including the vision wording changes.
+- **Next:** Part 2 (Steps 2 to 4), once the owner says go. Stop for their review at the end of each part.
+- **Working tree:** clean after the Part 1 commits. Nothing is pushed.
 - **Blockers:** none.
-- **Unverified:** everything in Steps 1–6.
-- **Last checked commit:** `fdac40f` (same as origin/main on 2026-12-22).
+- **Unverified:** the baseline and full check instructions in DEVELOPMENT.md are carried over from the old docs and have not been run. Step 5 runs them.
+- **Last checked commit:** see the Part 1 commits below.
+- **Carry into Part 2:** AGENTS.md already has the check table using commands that exist today. Update it for `check:docs`, the untracked `dist/` and the full check's new comparison. The finished-plan skip in `docs.mjs` was done early because Plan 1 links to moved files.
 
 | Part | Steps | Status | Commits |
 | --- | --- | --- | --- |
-| 1. Instructions and plans | 0, 1 | not started | |
+| 1. Instructions and plans | 0, 1 | done, awaiting review | `f587d0b`, then the two commits that follow it |
 | 2. Checks and clutter | 2, 3, 4 | not started | |
 | 3. Proof | 5 | not started | |
 | 4. Remove old runner code | 6 | not started | |
@@ -47,43 +48,43 @@ Agents spend their effort on the game, not on process, and never run away with t
 
 ### Step 0. Save current work
 
-- [ ] Commit the six edited files on their own, including the `.idea/` ignore. Review the diff first.
+- [x] Commit the six edited files on their own, including the `.idea/` ignore. Review the diff first.
 
 ### Step 1. Simplify what agents read
 
 Instructions:
 
-- [ ] AGENTS.md holds the essential rules and the only check table (see Step 2).
-- [ ] DEVELOPMENT.md holds how systems work, plus the few verification rules being kept.
-- [ ] README.md holds the game, setup and build instructions.
-- [ ] Remove duplicated guidance, effort levels, the handover shell script and links into Plan 1. Known links: README "Local verification" (VERIFICATION.md) and "Browser tests" (BASELINE.md), DEVELOPMENT "Verify a change" (VERIFICATION.md).
-- [ ] Rewrite any rule still needed from Plan 1 in the live docs. Do not edit Plan 1.
+- [x] AGENTS.md holds the essential rules and the only check table (see Step 2).
+- [x] DEVELOPMENT.md holds how systems work, plus the few verification rules being kept.
+- [x] README.md holds the game, setup and build instructions.
+- [x] Remove duplicated guidance, effort levels, the handover shell script and links into Plan 1. Known links: README "Local verification" (VERIFICATION.md) and "Browser tests" (BASELINE.md), DEVELOPMENT "Verify a change" (VERIFICATION.md).
+- [x] Rewrite any rule still needed from Plan 1 in the live docs. Do not edit Plan 1.
 
 Plan system (guide and templates in `documentation/plans/`):
 
-- [ ] One file per plan. Status, next step, blockers, last checked commit and anything unverified go at the top.
-- [ ] Replace outdated text. Git keeps the history. Record why in one line.
-- [ ] Small tasks need no plan. A draft is not permission to build.
-- [ ] Finished plans are frozen. Move anything still needed into live docs before closing one. Read them only to investigate a past decision or problem.
-- [ ] Convert Plan 2 to this format without changing its decisions.
+- [x] One file per plan. Status, next step, blockers, last checked commit and anything unverified go at the top.
+- [x] Replace outdated text. Git keeps the history. Record why in one line.
+- [x] Small tasks need no plan. A draft is not permission to build.
+- [x] Finished plans are frozen. Move anything still needed into live docs before closing one. Read them only to investigate a past decision or problem.
+- [x] Convert Plan 2 to this format without changing its decisions.
 
 Plan 4 is the owner's vision and brain dump, not a normal plan:
 
-- [ ] Move it to documentation/brainstorming/VISION.md and update live links. Its progress log stays in Git history.
-- [ ] Fix a contradiction only when it is genuine and something later in the document corrects it. The later decision wins. Leave all other wording alone, including rough ideas, open questions and repetition.
-- [ ] If it is unclear, leave both versions and ask.
-- [ ] Show the owner every wording change, before and after.
-- [ ] State that each piece gets its own small plan when the owner chooses to build it.
+- [x] Move it to documentation/brainstorming/VISION.md and update live links. Its progress log stays in Git history.
+- [x] Fix a contradiction only when it is genuine and something later in the document corrects it. The later decision wins. Leave all other wording alone, including rough ideas, open questions and repetition.
+- [x] If it is unclear, leave both versions and ask.
+- [x] Show the owner every wording change, before and after.
+- [x] State that each piece gets its own small plan when the owner chooses to build it.
 
 Known contradiction: the 2026-12-22 save reset decision (old saves reset once) overrides "Keep existing saves usable", the migration tests and "Avoid automatic resets".
 
 Working rules for AGENTS.md:
 
-- [ ] Stop and report after two failed fixes. Rerun only the failed check until it is fixed.
-- [ ] No repeated progress checks. Read the summary only, unless something fails.
-- [ ] No extra agents unless the owner asks.
-- [ ] Stop at milestones with work committed and the next step written down.
-- [ ] Push small batches with focused commits. Reports for game changes include the full-check result and commit hash.
+- [x] Stop and report after two failed fixes. Rerun only the failed check until it is fixed.
+- [x] No repeated progress checks. Read the summary only, unless something fails.
+- [x] No extra agents unless the owner asks.
+- [x] Stop at milestones with work committed and the next step written down.
+- [x] Push small batches with focused commits. Reports for game changes include the full-check result and commit hash.
 
 **Stop. Give the owner the before and after wording for the vision document.**
 
@@ -103,7 +104,7 @@ Working rules for AGENTS.md:
 | Markdown | New `check:docs` script, skipping finished plans |
 | Before pushing game changes | Full check against the last pushed version |
 
-- [ ] Put this table in AGENTS.md and make it the default.
+- [x] Put this table in AGENTS.md and make it the default. Update it as the items below land.
 - [ ] Add the `check:docs` npm script around `tests/verify/docs.mjs`.
 - [ ] Let the full check compare with the last pushed version.
 - [ ] Enforce a 20-minute limit on any test run, including `npm test`. On expiry stop every child process and report progress.

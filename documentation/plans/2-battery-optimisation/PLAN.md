@@ -1,14 +1,18 @@
 ---
-model: "GPT-6.3 Astra"
-effort: "Light"
-metadata_source: "User-supplied model and effort labels"
-created_at: "2026-12-16T23:24:54Z"
-updated_at: "2026-12-16T23:26:44Z"
 id: 2
 status: draft
+updated: 2026-12-22
 ---
 
 # Reduce Skybound’s battery use while preserving its atmosphere
+
+## Resume here
+
+- **State:** on hold until the owner asks for it. Static inspection only, with no measurements or gameplay changes.
+- **Next:** measure paused draw counts and choose a repeatable route.
+- **Blockers:** needs the owner's go-ahead. Energy figures need physical devices. Without them, report browser measurements separately and leave energy savings unverified.
+- **Unverified:** everything below.
+- **Last checked commit:** `412e74f`. The source has been reorganised since, so recheck the details.
 
 ## Summary
 
@@ -20,7 +24,7 @@ At `412e74f`, the renderer caps pixel ratio at 1.6, shadow maps are 2048² with 
 
 ## Proposed work
 
-- [ ] **Measure first.** Use the same build as [the cleanup baseline](../1-repository-cleanup/PLAN.md). Record frame intervals, CPU time, rendered frames, draw calls and pixel dimensions for a paused menu, a town sprint, a flight over Solara and a volcano climb. Include a 60 Hz device and a high-refresh phone where available.
+- [ ] **Measure first.** Record a baseline on the current build. Record frame intervals, CPU time, rendered frames, draw calls and pixel dimensions for a paused menu, a town sprint, a flight over Solara and a volcano climb. Include a 60 Hz device and a high-refresh phone where available.
 - [ ] **Stop idle work.** Draw once when a static menu opens. Redraw on resize, orientation change, settings changes and resume. Keep animated previews, wipes, celebrations and tours running when visible. Suspend the game loop when hidden, clear held input and reset the frame clock on return. Preserve an existing pause and prevent duplicate animation loops.
 - [ ] **Reduce active work.** Reuse camera collision vectors while keeping the same 22 samples. Skip rotation for collected items and write HUD text only when displayed values change. Profile each change separately. Consider a spatial index only if pickup checks materially affect frame time.
 - [ ] **Separate drawing from simulation.** Keep fixed physics steps and input processing independent of render caps. Audit camera smoothing, charge effects and cutscene timers for elapsed-time handling. Test uneven refresh rates and long frames before enabling frame limiting.
@@ -52,12 +56,3 @@ A lower render rate can make aiming feel sluggish even with identical physics. C
 | UTC | Decided by | Decision | Reason and trade-offs |
 | --- | --- | --- | --- |
 | 2026-12-16T23:24:54Z | Project owner | Preserve fog across graphics settings | Atmosphere and exploration depend on consistent visibility. |
-
-## Reviews
-
-| UTC | Reviewer | Finding | Response or follow-up |
-| --- | --- | --- | --- |
-
-## Progress and handoff
-
-Static inspection only. No battery measurements or gameplay changes yet. Start with paused draw counts and a repeatable route. If physical devices are unavailable, report browser measurements separately and leave energy savings unverified.
