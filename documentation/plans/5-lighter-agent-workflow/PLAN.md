@@ -1,0 +1,230 @@
+---
+id: 5
+title: Opus 5.6 saves the world from Astra 6.3
+status: approved in outline, waiting for the owner's go-ahead to start Part 1
+branch: opus/lighter-agent-workflow
+base: fdac40f
+updated: 2026-12-22
+---
+
+# Opus 5.6 saves the world from Astra 6.3
+
+## Resume here
+
+Read this section first after any context loss. Keep it current. Everything below it is the agreed plan.
+
+- **State:** plan saved on the branch. No step has started.
+- **Next:** once the owner says go, Step 0. Stop for their review at the end of each part.
+- **Working tree:** six edited files belong to the owner's earlier session and are uncommitted: `.gitignore`, `AGENTS.md`, `README.md`, `documentation/DEVELOPMENT.md`, and Plan 4's `PLAN.md` and `PROGRESS.md`. Never discard or mix them with other work. Step 0 commits them on their own.
+- **Blockers:** none.
+- **Unverified:** everything in Steps 1–6.
+- **Last checked commit:** `fdac40f` (same as origin/main on 2026-12-22).
+
+| Part | Steps | Status | Commits |
+| --- | --- | --- | --- |
+| 1. Instructions and plans | 0, 1 | not started | |
+| 2. Checks and clutter | 2, 3, 4 | not started | |
+| 3. Proof | 5 | not started | |
+| 4. Remove old runner code | 6 | not started | |
+
+## Goal and limits
+
+Agents spend their effort on the game, not on process, and never run away with the owner's time or usage. A full check before pushing game changes protects quality.
+
+**What the owner cares about most.** Duration alone is fine (9 minutes is reasonable). The failures to prevent are returning to a fully used usage limit, or to tests still running after an hour. Cognitive complexity matters for the owner and for models.
+
+**Do not touch:** Plan 1's files, game code in `src/`, gameplay test assertions, saves, the 31 snapshot tags.
+
+**Permissions**
+
+- Local commits on this branch only. No push, merge or pull request until the owner says so.
+- Ask before deleting any of the ten unlisted test scripts.
+- Ask about any Plan 4 contradiction that is not clear-cut.
+- No subagents unless the owner asks.
+- These working rules apply to this work too: two failed fixes then stop and report, rerun only the failed check, no polling, tests in the background when long.
+
+## Part 1: Instructions and plans
+
+### Step 0. Save current work
+
+- [ ] Commit the six edited files on their own, including the `.idea/` ignore. Review the diff first.
+
+### Step 1. Simplify what agents read
+
+Instructions:
+
+- [ ] AGENTS.md holds the essential rules and the only check table (see Step 2).
+- [ ] DEVELOPMENT.md holds how systems work, plus the few verification rules being kept.
+- [ ] README.md holds the game, setup and build instructions.
+- [ ] Remove duplicated guidance, effort levels, the handover shell script and links into Plan 1. Known links: README "Local verification" (VERIFICATION.md) and "Browser tests" (BASELINE.md), DEVELOPMENT "Verify a change" (VERIFICATION.md).
+- [ ] Rewrite any rule still needed from Plan 1 in the live docs. Do not edit Plan 1.
+
+Plan system (guide and templates in `documentation/plans/`):
+
+- [ ] One file per plan. Status, next step, blockers, last checked commit and anything unverified go at the top.
+- [ ] Replace outdated text. Git keeps the history. Record why in one line.
+- [ ] Small tasks need no plan. A draft is not permission to build.
+- [ ] Finished plans are frozen. Move anything still needed into live docs before closing one. Read them only to investigate a past decision or problem.
+- [ ] Convert Plan 2 to this format without changing its decisions.
+
+Plan 4 is the owner's vision and brain dump, not a normal plan:
+
+- [ ] Move it to documentation/brainstorming/VISION.md and update live links. Its progress log stays in Git history.
+- [ ] Fix a contradiction only when it is genuine and something later in the document corrects it. The later decision wins. Leave all other wording alone, including rough ideas, open questions and repetition.
+- [ ] If it is unclear, leave both versions and ask.
+- [ ] Show the owner every wording change, before and after.
+- [ ] State that each piece gets its own small plan when the owner chooses to build it.
+
+Known contradiction: the 2026-12-22 save reset decision (old saves reset once) overrides "Keep existing saves usable", the migration tests and "Avoid automatic resets".
+
+Working rules for AGENTS.md:
+
+- [ ] Stop and report after two failed fixes. Rerun only the failed check until it is fixed.
+- [ ] No repeated progress checks. Read the summary only, unless something fails.
+- [ ] No extra agents unless the owner asks.
+- [ ] Stop at milestones with work committed and the next step written down.
+- [ ] Push small batches with focused commits. Reports for game changes include the full-check result and commit hash.
+
+**Stop. Give the owner the before and after wording for the vision document.**
+
+## Part 2: Checks and clutter
+
+### Step 2. Lighten the checks
+
+| Change | What runs |
+| --- | --- |
+| Every game edit | Lint, format, build, first-run test |
+| HUD | `npm run test:refinements` and desktop and touch screenshots |
+| Courses | `npm run test:campaign`, plus `npm run test:chains` for power timing |
+| Collectibles and progression | `npm run test:isles` |
+| Worlds | `npm test` and `npm run test:views` |
+| Movement | `npm test` and replay |
+| Shared, unclear or unlisted code | `npm test` |
+| Markdown | New `check:docs` script, skipping finished plans |
+| Before pushing game changes | Full check against the last pushed version |
+
+- [ ] Put this table in AGENTS.md and make it the default.
+- [ ] Add the `check:docs` npm script around `tests/verify/docs.mjs`.
+- [ ] Let the full check compare with the last pushed version.
+- [ ] Enforce a 20-minute limit on any test run, including `npm test`. On expiry stop every child process and report progress.
+- [ ] Make replay usable as a direct check.
+- [ ] Delete the unused workflow validator, `tests/verify/workflow.mjs`, and its references.
+- [ ] Add deprecation comments to code awaiting removal, in the format below.
+
+Deprecation comment rules: state the scope explicitly. Name functions and modes, never line numbers. Confirm scope and removal steps against the code when writing each one. In partly deprecated files, also mark each affected block.
+
+```js
+/**
+ * @deprecated Parts of this file are slated for removal.
+ * Scope: ONLY <named parts>.   (or: THE WHOLE FILE.)
+ * Keep: <what stays>.          (omit for whole files)
+ * Why: <reason>.
+ * When: after the full check catches all five deliberate regressions.
+ * How: <exact removal steps>, then rerun the full check and the regressions.
+ * Until then: don't extend these parts or use them for new work.
+ */
+
+// @deprecated part: <name>. See the note at the top of this file.
+```
+
+Do not mark `wardrobe.js`, `tide.js` or `outfits.js`. They are due to be split, not deleted.
+
+### Step 3. Clear the clutter
+
+- [ ] Ignore `dist/` and stop tracking it with `git rm --cached`, keeping the local copy.
+- [ ] Remove "commit dist/index.html" from AGENTS.md and DEVELOPMENT.md. Tell README readers to build first.
+- [ ] Have the full and bundle checks build first and test that build.
+- [ ] Hide finished plans from default searches.
+- [ ] Review the ten unlisted scripts in `tests/worlds/`: air-scenes, dash-scenes, movement-scenes, overlaps, rings, rivers-scenes, roads, scan, valley-scenes, watercheck. Move useful ones to tests/tools/. List proposed deletions for the owner.
+
+### Step 4. Prevent new bloat
+
+- [ ] Add to AGENTS.md: split code by responsibility, not line count, and avoid splits that make a change harder to trace.
+- [ ] Add to AGENTS.md: add process, tooling or docs only to replace something or fix a real problem.
+
+**Stop for review.**
+
+## Part 3: Proof
+
+### Step 5. Prove it works
+
+- [ ] Run the full check.
+- [ ] Run the five deliberate regressions in `tests/verify/controls.mjs`: delayed jump, changed image, lost reward, extra listener, slowdown. Record which ones the fast checks miss.
+- [ ] Confirm a deliberately stuck test is stopped, with no processes left behind.
+- [ ] Trace a HUD, a course and a jump edit from AGENTS.md. Each should reach the right code and check without Plan 1. Restore any missing guidance.
+- [ ] Compare reading size and check times with the figures below.
+- [ ] See whether the offline test can be faster without weakening it.
+
+**Stop for review. Continue only if all of this passes.**
+
+## Part 4: Remove the old runner code
+
+### Step 6. Delete what has been replaced
+
+- [ ] In their own commit, delete the tiers, caching, and `quick` and `development` modes.
+- [ ] Keep the baseline, full check, report, comparisons and regressions.
+- [ ] Run the full check and regressions again.
+- [ ] Search for `@deprecated` and list anything left.
+- [ ] Mark this plan completed and freeze it.
+
+## Done when
+
+- The full check passes and catches all five regressions before and after Step 6.
+- The three traced edits need less reading and checking time.
+- Normal work never requires Plan 1.
+- Only code the owner agreed to keep for now is still marked `@deprecated`.
+
+## Accepted leftovers
+
+- Some bugs may appear only in the full check. It still runs before game changes are pushed.
+- Agents can miss written rules. A pre-push hook was considered and left out. Add one only if an agent actually skips the check.
+- GitHub will have no playable file. Anyone can build one, or the owner can attach one to a release.
+
+## Later, with related game work
+
+- Move saving out of `src/ui/wardrobe.js` before equipment or save changes. It owns the `skybound-highland-outfits-v1` save.
+- Split `src/progression/tide.js` (puzzle rules, artwork, 3D effects) and `src/cosmetics/outfits.js` (one file per outfit family) when work reaches them.
+- Leave `src/main.js` as plain wiring.
+
+## Findings to build on
+
+Measured 2026-12-22 at `fdac40f`. Do not re-derive these.
+
+**Why this is needed.** The code split helped. The process around it did not. 73 of 123 source and style files select all 45 checks. Untracked `.idea/` files turned a docs edit into a 45-check run. Plan 1's savings compared against its own run-everything workflow.
+
+**Times.** "Before" is my single run of the suites the old AGENTS.md required, plus build and bundle tests. "Now" comes from Plan 1's own measurements, so ratios are approximate.
+
+| Change | Before Plan 1 | Now | Target |
+| --- | ---: | ---: | ---: |
+| HUD | 57s | 166s | about 20s |
+| Course | 131s | 247s | about 1.5 min |
+| Physics | 315s | 563s | about 4.5 min |
+
+Suites: `npm test` 271s, campaign 87s, isles 110s, refinements 13s, chains 13s, views 10s, lint, format, build and first-run together about 6s, offline 174s. The docs checker takes 0.1s.
+
+**Reading.** Plan 1's own example of a jump fix needs 12,028 bytes of instructions before any code.
+
+**Runner details that affect the work**
+
+- `verify:full` rejects `--base` and needs a named baseline captured before editing. Only `quick` and `development` accept `--base`, through `tests/verify/reference.mjs`. Move that ability to the full check before deleting those modes.
+- `selection.mjs` is not a clean whole-file deletion. `run.mjs` uses `planChecks` in full mode, and `controls.mjs` imports it and asserts on its result. It also exports the `extra` check list.
+- `controls.mjs` needs an active named baseline in `test-artifacts/verify/active.json`.
+- `execute.mjs` fails the build check unless a fresh build matches `dist/index.html`. The bundle tests also read that file.
+- `execute.mjs` limits each check to 5 minutes and sends SIGTERM only. There is no total limit. The runner stops at the first failure.
+- Replay and fabrics need a saved reference and fail with ENOENT without one.
+- `docs.mjs` checks every Markdown file, so it must skip completed plans before runner files are deleted. Otherwise Plan 1's links break. It also flags backticked paths with file extensions, and npm scripts written as commands, that do not exist yet.
+- Set `SKYBOUND_IN_PROCESS_GPU=1` for browser tests on this Mac, and keep it the same for baseline and comparison.
+- Editing files during a run invalidates it.
+- An `.ignore` file hides paths from ripgrep only. Plain grep still searches them.
+- Plan ID 3 is taken by `documentation/plans/3-developer-tools` on the `antigravity/developer-tools` branch.
+
+## Decisions
+
+| Date | Decision |
+| --- | --- |
+| 2026-12-22 | Leave Plan 1 exactly as written. Cut live dependencies on it instead of condensing it. |
+| 2026-12-22 | Stop tracking `dist/`. Builds are quick to generate locally. |
+| 2026-12-22 | Plan 4 becomes a vision document in documentation/brainstorming. |
+| 2026-12-22 | Delete the old runner code in this work, after proof, instead of leaving it for later. |
+| 2026-12-22 | Deprecation comments must say whether they cover the whole file or named parts. |
+| 2026-12-22 | This plan may ignore the existing plan guidelines. It uses the new one-file format. |
