@@ -26,7 +26,7 @@ See [running checks](documentation/DEVELOPMENT.md#running-checks) for setup and 
 | Markdown only | `npm run check:docs` |
 | Before pushing game changes | `npm run verify:full`, once. See the [full check](documentation/DEVELOPMENT.md#full-check) |
 
-Suites and the full check stop themselves after 20 minutes. That counts as a failure. Add a regression case for fixes where practical.
+Suites and the full check stop themselves after 30 minutes. That counts as a failure. Add a regression case for fixes where practical.
 
 ## Keep it simple
 

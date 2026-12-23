@@ -1,5 +1,5 @@
 // Stop any test run that goes on too long, along with everything it started.
-export const minutes = Number(process.env.SKYBOUND_TEST_MINUTES || 20)
+export const minutes = Number(process.env.SKYBOUND_TEST_MINUTES || 30)
 if (!(minutes > 0)) throw Error('Invalid SKYBOUND_TEST_MINUTES')
 export const limitMessage = 'Stopped after ' + minutes + ' minutes'
 

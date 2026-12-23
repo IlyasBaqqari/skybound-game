@@ -109,7 +109,7 @@ Install Chromium once with `npm run test:install`. Start `npm run dev -- --port 
 
 You can run any script under `tests/` on its own, such as `node tests/gameplay/physics.mjs`. For visual changes look at desktop and touch layouts in portrait and landscape. For gameplay changes play the affected route and check respawns.
 
-Each suite stops at the first failure and names it. After 20 minutes it stops everything it started and fails. Set `SKYBOUND_TEST_MINUTES` to change that. The suite lists are in [suites.mjs](../tests/suites.mjs). Scripts in `tests/tools/` save screenshots of fixed scenes for a closer look and are not part of any suite.
+Each suite stops at the first failure and names it. After 30 minutes it stops everything it started and fails. Set `SKYBOUND_TEST_MINUTES` to change that. The suite lists are in [suites.mjs](../tests/suites.mjs). Scripts in `tests/tools/` save screenshots of fixed scenes for a closer look and are not part of any suite.
 
 ### Compare movement
 

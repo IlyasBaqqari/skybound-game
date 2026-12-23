@@ -19,7 +19,7 @@ function prepare(){
   return {spawnPoint,objects,platforms:platforms.length,rings:rings.length,...renderer.info.memory}
  }
  window.sample=async index=>{
-  function launch(now=performance.now()){
+  function launch(){
    resetInput();spawn();session.paused=false;acc=0
    if(index===0){
     pos.set(156,height(156,-61),-61);player.ground=fieldFloor
@@ -33,16 +33,24 @@ function prepare(){
     keys.add('KeyW');setTouchSprint(true);pressJump()
    }
    player.apex=player.camY=pos.y
-   previous=now
+   previous=performance.now()
    frame(previous)
   }
   const wait=()=>new Promise(resolve=>window.realFrame(resolve))
   // Count draws on a fixed clock. Lava and other timed effects would otherwise
   // differ with the speed of the machine. Only the timings below use real time.
-  launch(1e6)
-  for(let i=1;i<=10;i++)frame(1e6+i*1000/60)
-  const calls=renderer.info.render.calls
+  // Reset the lens so nothing carries over from the previous scene, and pin the
+  // browser clock because some objects bob on it directly.
+  let clock=1e6
+  performance.now=()=>clock
+  resize()
   launch()
+  for(let i=0;i<10;i++)frame(clock+=1000/60)
+  const calls=renderer.info.render.calls
+  delete performance.now
+  launch()
+  // A frame's timestamp can predate performance.now(). Never step time backwards.
+  previous=await wait()
   for(let i=0;i<10;i++)frame(await wait())
   launch()
   const times=[]
