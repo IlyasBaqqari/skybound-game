@@ -97,7 +97,9 @@ function compatible(report, ref) {
         ) && ref.inputs.files[path] !== report.inputs.files[path],
     )
   )
-    throw Error('Parity fixture, configuration or lockfile changed')
+    throw Error(
+      'Parity fixture, configuration or lockfile changed. Review the change, then capture a named baseline of the unchanged game and use --phase.',
+    )
   return paths
 }
 
