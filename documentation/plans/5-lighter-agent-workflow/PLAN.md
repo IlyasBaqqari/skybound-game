@@ -13,19 +13,18 @@ updated: 2026-12-22
 
 Read this section first after any context loss. Keep it current. Everything below it is the agreed plan.
 
-- **State:** Parts 1 and 2 are done. Part 3 is in progress.
-- **Next:** finish Part 3 (Step 5). Stop for their review at the end of each part.
-- **Working tree:** clean after the Part 2 commits. Nothing is pushed.
-- **Blockers:** none.
-- **Unverified:** a complete `npm run verify:full`, the five regressions, and the time limit with a real browser. Checked so far: `npm run check`, `npm run test:refinements`, `npm run verify:full -- --only replay` (63s against `fdac40f`), the runner's 7 tests, the same 45 commands as before, and the limit on a process that ignores SIGTERM.
-- **For Step 5:** `controls.mjs` still needs a named baseline. Capture one with `npm run baseline -- --phase NAME`. Set `SKYBOUND_IN_PROCESS_GPU=1`.
+- **State:** Part 3 has run. Everything passed except one item: the slowdown regression is detected, but by the wrong measurement. Part 4 is blocked on it.
+- **Next:** with the owner's go-ahead, one more attempt at the scene measurement (see Step 5 results). Then a new baseline, the full check and `node tests/verify/controls.mjs`.
+- **Working tree:** clean. Nothing is pushed.
+- **Blockers:** the owner's go-ahead for that attempt, because two fixes have already failed. They also need to decide whether to raise the 20-minute limit.
 - **For Step 6:** follow the `@deprecated` notes. Keep `--only` in the full check, since its rerun hints use it.
+- **Always:** set `SKYBOUND_IN_PROCESS_GPU=1`. Until this branch is pushed, the full check needs `--phase`, because `tests/parity/scenes.mjs` differs from the pushed version.
 
 | Part | Steps | Status | Commits |
 | --- | --- | --- | --- |
 | 1. Instructions and plans | 0, 1 | done | `f587d0b`, `8dfd8d3`, `333a30f` |
 | 2. Checks and clutter | 2, 3, 4 | done | `2ba0dce`, `6669d99`, `d31216f` and a small follow-up fix |
-| 3. Proof | 5 | in progress | |
+| 3. Proof | 5 | one item open | `6cb76af`, `146c071` and the results commit |
 | 4. Remove old runner code | 6 | not started | |
 
 ## Goal and limits
@@ -149,12 +148,24 @@ Do not mark `wardrobe.js`, `tide.js` or `outfits.js`. They are due to be split, 
 
 ### Step 5. Prove it works
 
-- [ ] Run the full check.
+- [x] Run the full check.
 - [ ] Run the five deliberate regressions in `tests/verify/controls.mjs`: delayed jump, changed image, lost reward, extra listener, slowdown. Record which ones the fast checks miss.
-- [ ] Confirm a deliberately stuck test is stopped, with no processes left behind.
-- [ ] Trace a HUD, a course and a jump edit from AGENTS.md. Each should reach the right code and check without Plan 1. Restore any missing guidance.
-- [ ] Compare reading size and check times with the figures below.
-- [ ] See whether the offline test can be faster without weakening it.
+- [x] Confirm a deliberately stuck test is stopped, with no processes left behind.
+- [x] Trace a HUD, a course and a jump edit from AGENTS.md. Each should reach the right code and check without Plan 1. Restore any missing guidance.
+- [x] Compare reading size and check times with the figures below.
+- [x] See whether the offline test can be faster without weakening it.
+
+**Results, 2026-12-23**
+
+- Full check at `146c071`: 45 of 45 passed and certified, in 738s plus 212s for the baseline. That is about 16 minutes, not 9. Run `1797985481339-2302e882`.
+- The first attempt stopped because two measurements of the same old code drew 318 and 319 objects. `146c071` counts draws on a fixed clock instead of the real one. Six normal samples and the full check then agreed exactly.
+- Regressions in the full check: jump, image, lost reward and listener are caught as intended. The slowdown fails on the Rift draw count (266 against 426) instead of on timing. Something still carries over from the slowed scene. Redrawing shadows on the counted frame did not fix it and was dropped.
+- Untested idea: the follow camera starts from the previous scene's position and has not settled. The original warm-up covered 1s of game time and the fixed one covers 0.17s. Use ten 100ms steps, then relaunch and count.
+- Fast checks: `npm test` catches the jump and `npm run test:isles` catches the lost reward. The red border passes `test:refinements`, so it relies on the screenshot step. The extra listener and the slowdown pass `npm test`, so only the full check catches them.
+- Time limit: stopped a frozen page and a frozen test, with no browsers left.
+- Tracing: HUD, course and jump edits all reach the right code and check without Plan 1.
+- Measured: HUD 19s (was 166s), course about 1.5 min (was 247s), movement about 5.5 min (was 563s). Instructions for a jump fix are about 9 KB (was 12 KB).
+- Offline test: half resolution saved 4s of 171s, so it was left alone.
 
 **Stop for review. Continue only if all of this passes.**
 

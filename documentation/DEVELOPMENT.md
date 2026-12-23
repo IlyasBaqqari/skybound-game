@@ -123,7 +123,7 @@ A difference is expected if you meant to change movement. Otherwise find the fir
 
 ### Full check
 
-Run this once before pushing game changes. It compares your work with the last pushed version across every suite, the offline build, movement, images and performance. It takes about 9 minutes and starts its own server. Keep other browser tests idle and don't edit files while it runs.
+Run this once before pushing game changes. It compares your work with the last pushed version across every suite, the offline build, movement, images and performance. It takes about 16 minutes and starts its own server. Keep other browser tests idle and don't edit files while it runs.
 
 ```sh
 npm run verify:full
