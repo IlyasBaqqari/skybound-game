@@ -13,10 +13,10 @@ updated: 2026-12-22
 
 Read this section first after any context loss. Keep it current. Everything below it is the agreed plan.
 
-- **State:** Parts 1 and 2 are done. Part 2 is waiting for the owner's review.
-- **Next:** Part 3 (Step 5), once the owner says go. Stop for their review at the end of each part.
+- **State:** Parts 1 and 2 are done. Part 3 is in progress.
+- **Next:** finish Part 3 (Step 5). Stop for their review at the end of each part.
 - **Working tree:** clean after the Part 2 commits. Nothing is pushed.
-- **Blockers:** none. The owner still needs to decide on deleting seven old scripts (see Step 3).
+- **Blockers:** none.
 - **Unverified:** a complete `npm run verify:full`, the five regressions, and the time limit with a real browser. Checked so far: `npm run check`, `npm run test:refinements`, `npm run verify:full -- --only replay` (63s against `fdac40f`), the runner's 7 tests, the same 45 commands as before, and the limit on a process that ignores SIGTERM.
 - **For Step 5:** `controls.mjs` still needs a named baseline. Capture one with `npm run baseline -- --phase NAME`. Set `SKYBOUND_IN_PROCESS_GPU=1`.
 - **For Step 6:** follow the `@deprecated` notes. Keep `--only` in the full check, since its rerun hints use it.
@@ -24,8 +24,8 @@ Read this section first after any context loss. Keep it current. Everything belo
 | Part | Steps | Status | Commits |
 | --- | --- | --- | --- |
 | 1. Instructions and plans | 0, 1 | done | `f587d0b`, `8dfd8d3`, `333a30f` |
-| 2. Checks and clutter | 2, 3, 4 | done, awaiting review | `2ba0dce`, `6669d99`, `d31216f` and a small follow-up fix |
-| 3. Proof | 5 | not started | |
+| 2. Checks and clutter | 2, 3, 4 | done | `2ba0dce`, `6669d99`, `d31216f` and a small follow-up fix |
+| 3. Proof | 5 | in progress | |
 | 4. Remove old runner code | 6 | not started | |
 
 ## Goal and limits
@@ -136,7 +136,7 @@ Do not mark `wardrobe.js`, `tide.js` or `outfits.js`. They are due to be split, 
 - [x] Remove "commit dist/index.html" from AGENTS.md and DEVELOPMENT.md. Tell README readers to build first.
 - [x] Have the full and bundle checks build first and test that build.
 - [x] Hide finished plans from default searches.
-- [x] Review the ten unlisted scripts in `tests/worlds/`: air-scenes, dash-scenes, movement-scenes, overlaps, rings, rivers-scenes, roads, scan, valley-scenes, watercheck. Move useful ones to tests/tools/. List proposed deletions for the owner. Moved: movement-scenes, valley-scenes, rivers-scenes. Proposed for deletion, awaiting the answer: air-scenes and scan (both broken), dash-scenes, overlaps, rings, roads, watercheck (they check little or nothing).
+- [x] Review the ten unlisted scripts in `tests/worlds/`: air-scenes, dash-scenes, movement-scenes, overlaps, rings, rivers-scenes, roads, scan, valley-scenes, watercheck. Move useful ones to tests/tools/. List proposed deletions for the owner. Moved: movement-scenes, valley-scenes, rivers-scenes. Deleted with the owner's approval: air-scenes and scan (both broken), dash-scenes, overlaps, rings, roads, watercheck (they check little or nothing).
 
 ### Step 4. Prevent new bloat
 
