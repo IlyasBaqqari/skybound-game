@@ -113,7 +113,7 @@ Each suite stops at the first failure and names it. After 30 minutes it stops ev
 
 ### Compare movement
 
-Replay runs fixed inputs and compares every tick, plus three images, with the last pushed version. It takes about a minute, starts its own server and needs no preparation.
+Replay runs fixed inputs and compares every tick, plus three images, with the published `main` branch. It takes about a minute, starts its own server and needs no preparation.
 
 ```sh
 npm run verify:full -- --only replay
@@ -123,13 +123,13 @@ A difference is expected if you meant to change movement. Otherwise find the fir
 
 ### Full check
 
-Run this once before pushing game changes. It compares your work with the last pushed version across every suite, the offline build, movement, images and performance. It takes about 16 minutes and starts its own server. Keep other browser tests idle and don't edit files while it runs.
+Run this once before pushing game changes. It compares your work with the published `main` branch across every suite, the offline build, movement, images and performance. It takes about 16 minutes and starts its own server. Keep other browser tests idle and don't edit files while it runs.
 
 ```sh
 npm run verify:full
 ```
 
-It stops at the first failure and prints a command that reruns only that check. `npm run verify:report` shows the latest result. A stale, failed, blocked or inconclusive result is not a pass. Use `--base COMMIT` to compare with another version.
+It stops at the first failure and prints a command that reruns only that check. `npm run verify:report` shows the latest result. A stale, failed, blocked or inconclusive result is not a pass. It refuses to run if nothing differs. Use `--base COMMIT` to compare with another version.
 
 If you change `tests/helpers/`, `tests/parity/`, dependencies or the Vite config, the old and new measurements aren't comparable and the check says so. Keep the game unchanged, run `npm run baseline -- --phase NAME`, then use `npm run verify:full -- --phase NAME`.
 

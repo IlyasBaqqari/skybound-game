@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, linkSync, unlinkSync, writeFileSync } from 'node:fs'
 import {
   affected,
-  pushed,
+  published,
   revisionInputs,
   digest,
   freeze,
@@ -178,8 +178,8 @@ function show() {
 }
 
 async function verify() {
-  // Compare with the last pushed version unless a named baseline is requested.
-  if (scope === 'full' && !args.phase) args.base ??= pushed()
+  // Compare with published main unless a named baseline is requested.
+  if (scope === 'full' && !args.phase) args.base ??= published()
   const phase = args.base ? 'git' : label(args.phase || 'default')
   const id = Date.now() + '-' + randomUUID().slice(0, 8)
   const started = Date.now()
@@ -237,6 +237,8 @@ async function verify() {
       }
       report.comparisonBase = ctx.docBase = before.revision
       report.changes = affected(before, report.inputs)
+      if (report.gitBase && !report.changes.length)
+        throw Error('Nothing differs from the base. Use --base <earlier commit>.')
     }
     const added = args.only
       ? extra.filter((c) => c.id === args.only)
@@ -244,10 +246,12 @@ async function verify() {
         ? []
         : extras(report.changes)
     const all = [...added, ...checks]
+    // Bundle checks read dist, so a single one needs a fresh build first.
+    const bundled = checks.find((c) => c.id === args.only)?.groups.includes('delivery')
     report.checks = all.map((check) => {
       const { id, command, groups } = check
       const required = args.only
-        ? id === args.only
+        ? id === args.only || (bundled && id === 'build')
         : !baseline || groups.includes('parity') || ['build', 'scenes'].includes(id)
       const status = required ? 'blocked' : 'skipped'
       return { id, command, groups, required, dir: dir + '/' + id, status }

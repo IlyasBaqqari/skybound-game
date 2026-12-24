@@ -26,16 +26,10 @@ export function save(file, value) {
 }
 const git = (...args) =>
   execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
-// The version others already have. Falls back to main for a branch not yet pushed.
-export function pushed() {
-  let upstream = 'origin/main'
-  try {
-    const args = ['rev-parse', '--abbrev-ref', '@{upstream}']
-    upstream = execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim()
-  } catch {
-    /* No upstream yet. */
-  }
-  return git('merge-base', 'HEAD', upstream).trim()
+// Where this work left the published main branch. Use main even on a pushed
+// branch, whose own upstream would compare the code with itself.
+export function published() {
+  return git('merge-base', 'HEAD', 'origin/main').trim()
 }
 export function tree(dir, prefix = '') {
   const files = {}
