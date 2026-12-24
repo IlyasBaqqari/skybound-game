@@ -2,7 +2,6 @@
 // as the active phase. Do not touch the checkout, reference or real browser profiles.
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { planChecks } from './selection.mjs'
 import { inventory } from './inventory.mjs'
 import { execute, serve } from './execute.mjs'
 import { digest, read, root, tree } from './state.mjs'
@@ -28,12 +27,7 @@ async function control(name, path, replace, checkId, expected) {
   const changed = replace(original)
   assert.notEqual(changed, original, path + ' fixture no longer applies')
   writeFileSync(file, changed)
-  const after = tree(source)
-  const paths = Object.keys(after).filter((name) => after[name] !== report.inputs.files[name])
-  const plan = planChecks(paths, report.inputs.files, after)
   const check = inventory().find((c) => c.id === checkId)
-  assert(plan.ids.includes(checkId), 'Missed ' + name)
-  console.log('Tier', plan.tier, plan.reasons.join(', '))
   check.dir = area + '/candidate'
   const server = await serve(source, area + '/cache')
   try {

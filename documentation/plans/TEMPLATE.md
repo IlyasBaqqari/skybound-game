@@ -1,24 +1,28 @@
 ---
 id: <number>
-status: draft
-created_at: <UTC>
+status: draft | approved | in-progress | paused | completed
+updated: <date>
 ---
 
 # <Plan title>
 
-## Scope and constraints
+## Resume here
 
-Describe the goal, limits, approval boundaries and risks.
+- **State:**
+- **Next:**
+- **Blockers:**
+- **Unverified:**
+- **Last checked commit:**
 
-## Work and acceptance
+## Goal and limits
 
-- [ ] <Milestone, observable outcome and verification>
-- [ ] <Next milestone and dependencies>
+<What this achieves, what must not change and where to stop for approval>
 
-## Decisions and reviews
+## Steps
 
-Record dated decisions, reasons, reviewer findings and open questions.
+- [ ] <Outcome and how to check it>
 
-## Handover
+## Decisions
 
-Keep current state and milestone history in the adjacent `PROGRESS.md`.
+| Date | Decision and reason |
+| --- | --- |

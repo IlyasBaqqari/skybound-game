@@ -26,6 +26,11 @@ export function save(file, value) {
 }
 const git = (...args) =>
   execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
+// Where this work left the published main branch. Use main even on a pushed
+// branch, whose own upstream would compare the code with itself.
+export function published() {
+  return git('merge-base', 'HEAD', 'origin/main').trim()
+}
 export function tree(dir, prefix = '') {
   const files = {}
   for (const name of readdirSync(dir).sort()) {

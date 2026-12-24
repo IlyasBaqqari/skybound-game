@@ -5,10 +5,17 @@ import { read } from './state.mjs'
 
 const scripts = read('package.json').scripts
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' })
+// Finished plans are frozen history. Their links may point at files that have since moved.
+const finished = git('ls-files', '-z', '--', 'documentation/plans/*/PLAN.md')
+  .split('\0')
+  .filter((path) => path && existsSync(path))
+  .filter((path) => /^---\n(?:(?!---).*\n)*status: completed\n/.test(readFileSync(path, 'utf8')))
+  .map((path) => dirname(path) + '/')
+const live = (path) => path && !finished.some((dir) => path.startsWith(dir))
 const files = new Set(
   git('ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', '*.md')
     .split('\0')
-    .filter(Boolean),
+    .filter(live),
 )
 const anchors = new Map()
 const problems = []
@@ -18,8 +25,6 @@ for (const file of files) {
   for (const [, link] of text.matchAll(/\]\(([^)\s]+)\)/g)) {
     if (/^(?:[a-z]+:|\/\/)/i.test(link)) continue
     const [name, anchor] = decodeURIComponent(link).split('#')
-    // The template resolves its sibling link only once copied into a plan.
-    if (file === 'documentation/plans/PROGRESS_TEMPLATE.md' && link === 'PLAN.md') continue
     const target = name ? resolve(dirname(file), name) : resolve(file)
     if (!existsSync(target)) {
       problems.push(file + ' missing ' + link)
