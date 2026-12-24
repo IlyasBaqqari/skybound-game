@@ -1,51 +1,16 @@
-/**
- * @deprecated Parts of this file are slated for removal.
- * Scope: ONLY reusing an earlier reference in `capture`: the `reuse` argument, `pointer` and `prior`.
- * Keep: capturing a fresh reference, `trustedChecks`, `validateTrusted` and `assertPreserved`.
- * Why: it belongs to the result caching being removed with cache.mjs.
- * When: after the full check catches all five deliberate regressions (Plan 5, Step 6).
- * How: delete the reuse block and the saved pointer, remove the argument in run.mjs, then rerun the full check and the regressions.
- * Until then: don't extend these parts or use them for new work.
- */
-import { readFileSync, existsSync, cpSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { digest, read, revisionInputs, tree, root, save } from './state.mjs'
+import { digest, read, revisionInputs, tree } from './state.mjs'
 import { execute, serve } from './execute.mjs'
 
 // Materialise the base, never the edited game. Missing evidence from an older
 // phase is a blocker. Explicit Git comparisons have a private reference per run.
-export async function capture(report, ctx, selected, reuse) {
+export async function capture(report, ctx, selected) {
   const dir = ctx.base + '/evidence/reference'
   const source = dir + '/source'
 
   const captureChecks = selected.filter((c) => c.groups.includes('parity') || c.id === 'scenes')
-  // @deprecated part: reusing an earlier reference. See the note at the top of this file.
-  const key = digest([
-    report.comparisonBase,
-    report.machine,
-    captureChecks.map((c) => c.command),
-    Object.entries(report.inputs.files).filter(([name]) => name.startsWith('tests/')),
-  ])
-  const pointer = root + '/cache/reference-' + key + '.json'
-  if (reuse && existsSync(pointer)) {
-    let prior
-    try {
-      const { pass, hash } = read(pointer)
-      if (pass.key === key && digest(pass) === hash && /^\d+-[a-f0-9]{8}$/.test(pass.id)) {
-        const path = root + '/runs/' + pass.id + '/evidence/reference'
-        if (digest(tree(path)) === pass.hash) prior = { pass, path }
-      }
-    } catch {
-      /* Recapture missing or damaged references. */
-    }
-    if (prior) {
-      cpSync(prior.path, dir, { recursive: true })
-      if (digest(tree(dir)) !== prior.pass.hash) throw Error('Reference changed during copy')
-      report.capturedFrom = prior.pass.id
-      return { ...prior.pass, dir }
-    }
-  }
   revisionInputs(report.comparisonBase, source)
   const local = { signal: ctx.signal, base: ctx.base }
   const server = await serve(source, ctx.base + '/reference-cache', process.env.SKYBOUND_PORT)
@@ -61,9 +26,7 @@ export async function capture(report, ctx, selected, reuse) {
     await server.close()
   }
   const hash = digest(tree(dir))
-  const pass = { id: report.id, key, hash, calibration: local.calibration, browser: local.browser }
-  save(pointer, { pass, hash: digest(pass) })
-  return { ...pass, dir }
+  return { dir, id: report.id, hash, calibration: local.calibration, browser: local.browser }
 }
 
 // Independent inventory and metrics from the Git revision. Keep old assertions
@@ -94,21 +57,17 @@ export async function trustedChecks(base, revision, checks, paths) {
     evidence: await load('evidence'),
     scenes: await load('scenes'),
     original,
-    requiresFull: paths.some((p) => p.startsWith('tests/verify/')),
   }
 }
 
-export function validateTrusted(control, checks, full, baseline) {
+export function validateTrusted(control, checks, baseline) {
   if (!control) return
   const trusted = control.evidence
-  if (full || control.requiresFull)
-    assert.deepEqual(
-      checks
-        .filter((c) => c.required && !c.groups.includes('infrastructure'))
-        .map((c) => c.command),
-      control.original.map((c) => c.command),
-      'Missing trusted release check',
-    )
+  assert.deepEqual(
+    checks.filter((c) => c.required && !c.groups.includes('infrastructure')).map((c) => c.command),
+    control.original.map((c) => c.command),
+    'Missing trusted release check',
+  )
   const verified = checks
     .filter((c) => c.required)
     .map((c) => {
@@ -145,7 +104,7 @@ export function validateTrusted(control, checks, full, baseline) {
       }
       return { metrics: trusted.evidence(c.id, readFileSync(c.dir + '/output.log', 'utf8')) }
     })
-  assert.deepEqual(trusted.coverage(verified, full), trusted.coverage(checks, full))
+  assert.deepEqual(trusted.coverage(verified, true), trusted.coverage(checks, true))
 }
 
 export function assertPreserved(path, before, after) {
