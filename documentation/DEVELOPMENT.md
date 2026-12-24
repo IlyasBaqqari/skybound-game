@@ -132,3 +132,7 @@ npm run verify:full
 It stops at the first failure and prints a command that reruns only that check. `npm run verify:report` shows the latest result. A stale, failed, blocked or inconclusive result is not a pass. Use `--base COMMIT` to compare with another version.
 
 If you change `tests/helpers/`, `tests/parity/`, dependencies or the Vite config, the old and new measurements aren't comparable and the check says so. Keep the game unchanged, run `npm run baseline -- --phase NAME`, then use `npm run verify:full -- --phase NAME`.
+
+Frame timings need a fairly quiet machine. If a run is inconclusive, close heavy apps and rerun that check. Don't loosen its limits.
+
+If you change the runner in `tests/verify/`, capture a named baseline and run `node tests/verify/controls.mjs`. It plants five bugs in disposable copies and fails unless each one is caught.

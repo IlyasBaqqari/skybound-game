@@ -1,32 +1,28 @@
 ---
 id: 5
 title: Opus 5.6 saves the world from Astra 6.3
-status: in-progress
+status: completed
 branch: opus/lighter-agent-workflow
 base: fdac40f
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Opus 5.6 saves the world from Astra 6.3
 
 ## Resume here
 
-Read this section first after any context loss. Keep it current. Everything below it is the agreed plan.
+This plan is finished. It is history now, so don't edit it or use it for normal work.
 
-- **State:** Parts 1 to 3 are done and everything in Step 5 passes. Waiting for the owner's review.
-- **Next:** Part 4 (Step 6), once the owner says go.
-- **Working tree:** clean. Nothing is pushed.
-- **Blockers:** none.
-- **Unverified:** nothing outstanding. Step 6 needs its own full check and regressions afterwards.
-- **For Step 6:** follow the `@deprecated` notes. Keep `--only` in the full check, since its rerun hints use it.
-- **Always:** set `SKYBOUND_IN_PROCESS_GPU=1`. Until this branch is pushed, the full check needs `--phase`, because `tests/parity/scenes.mjs` differs from the pushed version.
+- **Result:** all four parts are done. The full check passed 48 of 48 at `890a5ee` in 725s, and all five regressions were caught for the right reasons. Run `1798136462906-3c51c157`.
+- **Left out on purpose:** see "Accepted leftovers" and "Later, with related game work". No `@deprecated` code remains.
+- **Not pushed when this was written.** `tests/parity/scenes.mjs` differs from the pushed version, so a full check before that push needs `--phase`.
 
 | Part | Steps | Status | Commits |
 | --- | --- | --- | --- |
 | 1. Instructions and plans | 0, 1 | done | `f587d0b`, `8dfd8d3`, `333a30f` |
 | 2. Checks and clutter | 2, 3, 4 | done | `2ba0dce`, `6669d99`, `d31216f` and a small follow-up fix |
-| 3. Proof | 5 | done, awaiting review | `6cb76af`, `146c071`, `981d950`, `46d63a3` and the final results commit |
-| 4. Remove old runner code | 6 | not started | |
+| 3. Proof | 5 | done | `6cb76af`, `146c071`, `981d950`, `46d63a3` and the final results commit |
+| 4. Remove old runner code | 6 | done | `890a5ee` and the commit that closes this plan |
 
 ## Goal and limits
 
@@ -174,11 +170,11 @@ Do not mark `wardrobe.js`, `tide.js` or `outfits.js`. They are due to be split, 
 
 ### Step 6. Delete what has been replaced
 
-- [ ] In their own commit, delete the tiers, caching, and `quick` and `development` modes.
-- [ ] Keep the baseline, full check, report, comparisons and regressions.
-- [ ] Run the full check and regressions again.
-- [ ] Search for `@deprecated` and list anything left.
-- [ ] Mark this plan completed and freeze it.
+- [x] In their own commit, delete the tiers, caching, and `quick` and `development` modes.
+- [x] Keep the baseline, full check, report, comparisons and regressions.
+- [x] Run the full check and regressions again.
+- [x] Search for `@deprecated` and list anything left.
+- [x] Mark this plan completed and freeze it.
 
 ## Done when
 
