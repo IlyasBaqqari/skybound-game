@@ -1,375 +1,240 @@
+// The full check. Tests decide whether the game works. Everything else is compared with
+// another version, normally published main, and reported.
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, linkSync, unlinkSync, writeFileSync } from 'node:fs'
-import {
-  affected,
-  published,
-  revisionInputs,
-  digest,
-  freeze,
-  inputs,
-  machine,
-  read,
-  root,
-  save,
-  tree,
-} from './state.mjs'
-import { inventory } from './inventory.mjs'
-import { extra, extras } from './selection.mjs'
-import { capture, trustedChecks, validateTrusted } from './reference.mjs'
-import { coverage } from './evidence.mjs'
-import { execute, serve } from './execute.mjs'
 import { limitMessage, minutes } from '../limit.mjs'
+import { suites } from '../suites.mjs'
+import { compare, judge, verdict } from './compare.mjs'
+import { pool, run, serve } from './processes.mjs'
+import { changed, checkout, git, inputs, published, read, root, save } from './state.mjs'
 
-const {
-  values: args,
-  positionals: [scope],
-} = parseArgs({
-  allowPositionals: true,
+const { values: args } = parseArgs({
   options: {
     base: { type: 'string' },
-    phase: { type: 'string' },
-    run: { type: 'string' },
     only: { type: 'string' },
-    json: { type: 'boolean' },
+    same: { type: 'boolean' },
+    report: { type: 'boolean' },
   },
 })
-const label = (value) => {
-  if (!/^[a-zA-Z0-9][\w-]{0,79}$/.test(value)) throw Error('Invalid run or phase name')
-  return value
+// These record what the game does, so two versions can be compared.
+const probes = {
+  replay: 'node tests/parity/replay.mjs',
+  scenes: 'node tests/parity/scenes.mjs',
+  'world-views': 'node tests/worlds/world-views.mjs',
+  fabrics: 'node tests/parity/fabrics.mjs',
 }
-const runDir = (id) => root + '/runs/' + label(id)
-const pointer = (phase) => root + '/references/' + label(phase) + '.json'
-const readRun = (id) => read(runDir(id) + '/result.json')
-// Vite sets this default on first listen. Reports must agree with runs.
-process.env.NODE_ENV ??= 'development'
-const version = 1
+const alone = 'node tests/ui/dev-tools.mjs'
+const usesBuild = ({ command }) => /tests\/bundle|dist\//.test(command)
 
-function reference(phase) {
-  const { id, hash } = read(pointer(phase))
-  const report = readRun(id)
-  if (
-    report.version !== version ||
-    report.scope !== 'baseline' ||
-    report.phase !== phase ||
-    report.status !== 'passed' ||
-    digest(report) !== hash ||
-    !intact(report)
-  )
-    throw Error('Incomplete or damaged reference ' + phase)
-  return {
-    dir: runDir(id) + '/evidence',
-    id,
-    hash,
-    calibration: report.calibration,
-    browser: report.browser,
-    machine: report.machine,
-    inputs: report.inputs,
-  }
-}
-function intact(report) {
-  return report.evidenceHash === digest(tree(runDir(report.id) + '/evidence'))
-}
-function compatible(report, ref) {
-  if (digest(ref.machine) !== digest(report.machine))
-    throw Error('Machine, browser, dependency or environment mismatch')
-  const paths = affected(ref.inputs, report.inputs)
-  if (
-    paths.some(
-      (path) =>
-        /^(tests\/(helpers|parity)\/|tests\/worlds\/world-views\.|package-lock\.json|vite\.config\.js)/.test(
-          path,
-        ) && ref.inputs.files[path] !== report.inputs.files[path],
-    )
-  )
-    throw Error(
-      'Parity fixture, configuration or lockfile changed. Review the change, then capture a named baseline of the unchanged game and use --phase.',
-    )
-  return paths
-}
+// "TIMING=early node tests/gameplay/course-test.mjs 24" becomes early-course-test.
+const idOf = (command) =>
+  command
+    .split(' ')
+    .filter((word) => !/^(npm|run|node|--test|\d+)$/.test(word))
+    .map((word) => word.replace(/^dist\/.*/, 'dist').replace(/^.*[/=]/, ''))
+    .map((word) => word.replace(/\.\w+$/, '').replace(':', '-'))
+    .join('-')
 
-function summarize(report) {
-  report.remaining = report.checks.filter((c) => c.status !== 'passed').map((c) => c.id)
-  report.certified =
-    report.status === 'passed' &&
-    !report.stale &&
-    report.scope === 'full' &&
-    !report.remaining.length
-}
-function describe(report) {
-  summarize(report)
-  if (args.json) {
-    const { inputs, machine, calibration, ...summary } = report
-    console.log(
-      JSON.stringify({
-        ...summary,
-        revision: inputs?.revision,
-        path: runDir(report.id) + '/result.json',
-      }),
-    )
-    return
-  }
-  const { id, phase, status, scope, checks, totals, stale } = report
-  const count = (state) => checks.filter((check) => check.status === state).length
-  const counts = ['passed', 'skipped', 'blocked', 'failed', 'inconclusive']
-    .filter(count)
-    .map((state) => count(state) + ' ' + state)
-    .join(', ')
-  console.log(
-    [
-      scope,
-      status,
-      stale ? 'STALE' : null,
-      report.inputs?.revision.slice(0, 8),
-      report.baseline,
-      phase,
-      (report.duration / 1000).toFixed(1) + 's',
-      counts,
-    ]
-      .filter(Boolean)
-      .join(' · '),
-  )
-  if (report.changes) {
-    console.log(
-      'Base ' +
-        report.comparisonBase.slice(0, 12) +
-        ' · ' +
-        report.changes.length +
-        ' changed files',
-    )
-    const list = (items) =>
-      items.length > 8 ? items.length + ' checks (see JSON)' : items.join(', ') || 'none'
-    console.log(
-      'Selected ' +
-        list(checks.filter((c) => c.required).map((c) => c.id)) +
-        ' · Remaining ' +
-        list(report.remaining) +
-        ' · ' +
-        (report.certified ? 'Release certified' : 'No release certification'),
-    )
-  }
-  if (totals && (totals.finishes.length || Object.keys(totals).length > 1))
-    console.log(
-      Object.entries(totals)
-        .map(([k, v]) => (Array.isArray(v) ? v.length : v) + ' ' + k)
-        .join(' · '),
-    )
-  if (report.error) console.log(report.error)
-  const problem = checks.find((c) => c.error)
-  if (problem) console.log(problem.dir + '\n' + problem.rerun)
-  console.log(runDir(id) + '/result.json')
-}
-function show() {
-  const report = readRun(args.run || read(root + '/last.json').id)
-  try {
-    report.stale =
-      digest(report.inputs) !== digest(inputs()) ||
-      digest(report.machine) !== digest(machine()) ||
-      !intact(report) ||
-      (!report.gitBase &&
-        (report.scope === 'baseline'
-          ? reference(report.phase).id !== report.id
-          : reference(report.phase).hash !== report.reference))
-  } catch {
-    report.stale = true
-  }
-  describe(report)
-  if (report.stale || report.status !== 'passed') process.exitCode = 1
+const lines = []
+function say(line) {
+  console.log(line)
+  lines.push(line)
 }
 
 async function verify() {
-  // Compare with published main unless a named baseline is requested.
-  if (scope === 'full' && !args.phase) args.base ??= published()
-  const phase = args.base ? 'git' : label(args.phase || 'default')
-  const id = Date.now() + '-' + randomUUID().slice(0, 8)
   const started = Date.now()
-  const base = runDir(id)
-  const dir = base + '/evidence'
-  for (const path of [dir, root + '/references']) mkdirSync(path, { recursive: true })
-  const report = {
-    version,
-    id,
-    phase,
-    scope: args.only ? 'diagnostic' : scope,
-    started: new Date(started),
-    status: 'blocked',
-    checks: [],
+  const dir = root + '/runs/' + started
+  const before = inputs()
+  const base = git('rev-parse', '--verify', (args.base || published()) + '^{commit}').trim()
+  checkout(base, dir + '/old/game')
+
+  // Each command once, however many suites list it. The slowest go first.
+  const commands = [
+    ...Object.values(probes),
+    ...suites.extra,
+    ...Object.values(suites).flat(),
+    alone,
+  ]
+  const all = [...new Set(commands)].map((command) => ({ id: idOf(command), command }))
+  if (git('diff', '--name-only', base, '--', 'package.json', 'package-lock.json')) {
+    // Prove that the lockfile installs and builds from nothing.
+    const clean = dir + '/install/game'
+    for (const path of Object.keys(before.files))
+      if (/^(src|styles|assets)\/|^(index\.html|package.*\.json|vite\.config\.js)$/.test(path))
+        cpSync(path, clean + '/' + path)
+    const command = 'cd ' + clean + ' && npm ci --no-audit --no-fund && npm run build'
+    all.push({ id: 'install', command })
   }
+  const names = [...all.map(({ id }) => id), 'frames']
+  const wanted = args.only?.split(',') ?? names
+  const unknown = wanted.find((id) => !names.includes(id))
+  if (unknown) throw Error('No check called ' + unknown + '. Choose from ' + names.join(', '))
+  const picked = all.filter(({ id }) => wanted.includes(id))
+
   const abort = new AbortController()
-  const stop = () => abort.abort(Error('Interrupted'))
-  for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(name, stop)
-  const timer = setTimeout(() => abort.abort(Error(limitMessage)), minutes * 60000)
-  let server, lock, active
-  const ctx = { signal: abort.signal, base }
-  const baseline = scope === 'baseline'
-  const record = () => {
-    report.duration = Date.now() - started
-    summarize(report)
-    save(base + '/result.json', report)
+  const { signal } = abort
+  const timer = setTimeout(() => abort.abort(limitMessage), minutes * 60000)
+  const failures = [],
+    times = {},
+    recorded = new Set(),
+    servers = []
+  let unsure, built
+
+  async function check({ id, command }) {
+    if (signal.aborted) return
+    const start = Date.now()
+    const error = await run(command, dir + '/' + id, { signal, port: servers[0].port })
+    times[id] = Math.round((Date.now() - start) / 1000)
+    if (error) failures.push(id + ' · ' + error + '\n    ' + dir + '/' + id + '/output.log')
+    else recorded.add(id)
   }
+  // The old version only records, so nothing it does can fail the check.
+  async function record(id, command) {
+    const options = { signal, port: servers[1].port, SKYBOUND_RECORD: '1' }
+    if (!(await run(command, dir + '/old/' + id, options))) recorded.add('old ' + id)
+  }
+
+  function differences(id) {
+    if (!recorded.has(id)) return
+    if (!recorded.has('old ' + id)) {
+      say('  ' + id + ' · not compared, it doesn’t run on the old version')
+      if (args.same) unsure = id + ' was not compared'
+      return
+    }
+    const found = compare(dir + '/old/' + id, dir + '/' + id)
+    say('  ' + id + ' · ' + (found.length || 'no') + ' differences')
+    for (const line of found.slice(0, 6)) say('    ' + line)
+    if (found.length > 6) say('    and ' + (found.length - 6) + ' more')
+    if (args.same && found.length) failures.push(id + ' · differs, with --same')
+  }
+
+  async function frames() {
+    const command = probes.scenes + ' frames'
+    const rounds = []
+    let result
+    for (const round of [1, 2]) {
+      const samples = [[], []]
+      for (const n of [1, 2])
+        for (const side of [1, 0]) {
+          const out = dir + '/frames/' + [round, n, side ? 'old' : 'new'].join('-')
+          const error = await run(command, out, { signal, port: servers[side].port })
+          if (signal.aborted) return
+          if (!error) samples[side].push(read(out + '/frames.json'))
+          else if (!side) return failures.push('frames · ' + error + '\n    ' + out + '/output.log')
+        }
+      if (samples[1].length < 2) {
+        if (args.same) unsure = 'frame times were not compared'
+        return say('Frame times · not compared, they don’t run on the old version')
+      }
+      rounds.push(judge(samples[1], samples[0]))
+      result = verdict(...rounds)
+      if (result !== 'repeat') break
+    }
+    say('Frame times · ' + result)
+    const { slow, noisy, rows } = rounds.at(-1)
+    for (const row of rows) say('  ' + row)
+    if (result === 'failed') failures.push('frames · slower: ' + slow.join(', '))
+    if (result === 'inconclusive')
+      unsure = 'frame times varied too much: ' + [...rounds[0].slow, ...slow, ...noisy].join(', ')
+  }
+
   try {
-    writeFileSync(root + '/lock', String(process.pid), { flag: 'wx' })
-    lock = true
-    if (
-      process.env.SKYBOUND_PORT &&
-      !(/^[1-9]\d*$/.test(process.env.SKYBOUND_PORT) && Number(process.env.SKYBOUND_PORT) <= 65535)
+    servers.push(await serve('.', dir + '/cache'))
+    servers.push(await serve(dir + '/old/game', dir + '/old/cache'))
+    // Vite's own handler would exit before the tests are stopped.
+    for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP'])
+      process.removeAllListeners(name).on(name, () => abort.abort(name))
+    // Bundle tests read dist, so they need this exact build.
+    if (picked.some(usesBuild) || wanted.includes('build')) {
+      rmSync('dist', { recursive: true, force: true })
+      await check(all.find(({ id }) => id === 'build'))
+      if (recorded.has('build')) built = readFileSync('dist/index.html', 'utf8')
+    }
+    const together = picked.filter(
+      (test) => test.id !== 'build' && test.command !== alone && (built || !usesBuild(test)),
     )
-      throw Error('Invalid SKYBOUND_PORT')
-    if (args.only && scope !== 'full') throw Error('--only requires verify:full')
-    if (baseline && existsSync(pointer(phase))) throw Error('Reference already frozen for ' + phase)
-    report.inputs = inputs()
-    ctx.files = report.inputs.files
-    if (args.base && (baseline || args.phase)) throw Error('Use --base without --phase')
-    const checks = inventory()
-    let before, trusted
-    if (!baseline) {
-      if (args.base) {
-        report.gitBase = true
-        before = revisionInputs(args.base)
-      } else {
-        if (!existsSync(pointer(phase)))
-          throw Error('Missing reference. Capture it with npm run baseline -- --phase ' + phase)
-        ctx.baseline = reference(phase)
-        before = ctx.baseline.inputs
-        report.reference = ctx.baseline.hash
-        report.baseline = ctx.baseline.id
-        report.browser = ctx.baseline.browser
-      }
-      report.comparisonBase = ctx.docBase = before.revision
-      report.changes = affected(before, report.inputs)
-      if (report.gitBase && !report.changes.length)
-        throw Error('Nothing differs from the base. Use --base <earlier commit>.')
-    }
-    const added = args.only
-      ? extra.filter((c) => c.id === args.only)
-      : baseline
-        ? []
-        : extras(report.changes)
-    const all = [...added, ...checks]
-    // Bundle checks read dist, so a single one needs a fresh build first.
-    const bundled = checks.find((c) => c.id === args.only)?.groups.includes('delivery')
-    report.checks = all.map((check) => {
-      const { id, command, groups } = check
-      const required = args.only
-        ? id === args.only || (bundled && id === 'build')
-        : !baseline || groups.includes('parity') || ['build', 'scenes'].includes(id)
-      const status = required ? 'blocked' : 'skipped'
-      return { id, command, groups, required, dir: dir + '/' + id, status }
-    })
-    const selected = report.checks.filter((c) => c.required)
-    if (!selected.length) throw Error('No matching check')
-    report.machine = machine()
-    if (baseline) {
-      freeze(dir + '/source', report.inputs.files)
-      report.checks.sort((a, b) => Number(b.id === 'build') - Number(a.id === 'build'))
-    } else {
-      if (
-        !args.only &&
-        report.changes.some((p) => p.startsWith('tests/') || p === 'package.json')
-      ) {
-        trusted = await trustedChecks(base, before.revision, checks, report.changes)
-      }
-      if (selected.some((c) => c.groups.includes('parity') || c.id === 'scenes')) {
-        if (report.gitBase) {
-          compatible(report, { inputs: before, machine: report.machine })
-          ctx.baseline = await capture(report, ctx, selected)
-          report.reference = ctx.baseline.hash
-          report.browser = ctx.baseline.browser
-        } else compatible(report, ctx.baseline)
-      }
-    }
-    record()
-    for (const check of report.checks) {
-      if (!check.required) continue
-      ctx.signal.throwIfAborted()
-      active = check
-      const start = Date.now()
-      if (
-        !server &&
-        !check.groups.includes('static') &&
-        !check.groups.includes('infrastructure') &&
-        !['build', 'first-run-bundle'].includes(check.id)
-      ) {
-        server = await serve('.', base + '/vite-cache', process.env.SKYBOUND_PORT)
-        report.port = ctx.port = server.port
-      }
-      check.metrics = await execute(check, ctx)
-      check.status = 'passed'
-      check.duration = Date.now() - start
-      active = null
-      record()
-    }
-    ctx.signal.throwIfAborted()
-    const full = !args.only && !baseline
-    report.totals = coverage(report.checks, full)
-    validateTrusted(trusted, report.checks, ctx.baseline)
-    report.calibration = ctx.calibration
-    report.build = ctx.build
-    if (baseline) {
-      if (!ctx.browser || !ctx.calibration || !ctx.build) throw Error('Missing baseline metadata')
-      report.browser = ctx.browser
-    } else if (ctx.browser && report.browser && ctx.browser !== report.browser)
-      throw Error('Browser version changed')
-    if (digest(report.inputs) !== digest(inputs()) || digest(report.machine) !== digest(machine()))
-      throw Error('Inputs changed during verification')
-    if (report.gitBase && ctx.baseline && digest(tree(ctx.baseline.dir)) !== report.reference)
-      throw Error('Git reference changed')
-    if (!baseline && !report.gitBase && reference(phase).hash !== report.reference)
-      throw Error('Reference changed')
-    report.status = 'passed'
-  } catch (error) {
-    report.status =
-      ctx.signal.aborted ||
-      error.code === 'EADDRINUSE' ||
-      /Port \d+ is already in use/.test(error.message)
-        ? 'blocked'
-        : error.status === 'inconclusive'
-          ? 'inconclusive'
-          : active
-            ? 'failed'
-            : 'blocked'
-    report.error = (active ? active.id + ' · ' : '') + error.message.slice(0, 350)
-    if (active) {
-      active.status = report.status
-      active.error = report.error
-      active.rerun = baseline
-        ? 'npm run baseline -- --phase ' + phase
-        : 'npm run verify:full -- ' +
-          (report.gitBase ? '--base ' + report.comparisonBase : '--phase ' + phase) +
-          ' --only ' +
-          active.id
-    }
+    const compared = together.filter(({ id }) => probes[id])
+    await pool(
+      [
+        ...compared.map(
+          ({ id, command }) =>
+            () =>
+              record(id, command),
+        ),
+        ...together.map((test) => () => check(test)),
+      ],
+      3,
+    )
+    // This one starts its own servers and times out next to others.
+    for (const test of picked) if (test.command === alone) await check(test)
+
+    const ran = Object.keys(times).length
+    say('Tests · ' + (ran - failures.length) + ' passed, ' + failures.length + ' failed')
+    if (compared.length) say('Compared with ' + base.slice(0, 8))
+    for (const { id } of compared) differences(id)
+    if (wanted.includes('frames')) await frames()
   } finally {
     clearTimeout(timer)
-    try {
-      await server?.close()
-      if (ctx.signal.aborted) {
-        report.status = 'blocked'
-        report.error = (active ? active.id + ' · ' : '') + ctx.signal.reason.message
-      }
-      report.evidenceHash = digest(tree(dir))
-      record()
-      if (report.status === 'passed') {
-        const ref = { id, hash: digest(report) }
-        if (baseline) {
-          save(base + '/reference.json', ref)
-          linkSync(base + '/reference.json', pointer(phase))
-          save(root + '/active.json', { phase })
-        }
-      }
-      save(root + '/last.json', { id })
-    } finally {
-      if (lock) unlinkSync(root + '/lock')
-    }
+    await Promise.all(servers.map((server) => server.close()))
   }
-  describe(report)
-  if (report.status !== 'passed') process.exitCode = 1
+
+  const removed = git('diff', '-U0', base, '--', 'tests').match(/^(--- a|-(?!--)).*/gm)
+  const counts = git('diff', '--numstat', base, '--', 'tests').match(/(?<=^\d+\t)[1-9].*/gm)
+  if (counts) {
+    writeFileSync(dir + '/removed-test-lines.txt', removed.join('\n') + '\n')
+    say('Test lines changed or removed · ' + dir + '/removed-test-lines.txt')
+    for (const count of counts) say('  ' + count.replace('\t', ' in '))
+  }
+
+  if (signal.aborted) failures.push(String(signal.reason))
+  const after = inputs()
+  const edits = changed(before, after)
+  if (before.commit !== after.commit) edits.push('the commit')
+  if (built && (!existsSync('dist') || readFileSync('dist/index.html', 'utf8') !== built))
+    edits.push('dist/index.html')
+  if (edits.length) failures.push('Files changed during the run · ' + edits.slice(0, 5).join(', '))
+
+  const result = failures.length ? 'FAILED' : unsure ? 'INCONCLUSIVE' : 'PASSED'
+  for (const failure of failures) say('FAILED ' + failure)
+  if (unsure) say('INCONCLUSIVE ' + unsure)
+  const seconds = Math.round((Date.now() - started) / 1000)
+  const time = Math.floor(seconds / 60) + 'm ' + (seconds % 60) + 's'
+  const scope = args.only ? 'Only ' + args.only : 'Full check'
+  say(scope + ' of ' + before.commit.slice(0, 8) + ' · ' + result + ' in ' + time)
+  save(root + '/last.json', { result, seconds, base, times, lines, inputs: before })
+  if (result !== 'PASSED') process.exitCode = 1
+}
+
+function report() {
+  const last = read(root + '/last.json')
+  console.log(last.lines.join('\n'))
+  const now = inputs()
+  if (last.result !== 'PASSED') process.exitCode = 1
+  if (last.inputs.commit === now.commit && !changed(last.inputs, now).length) return
+  console.log('STALE · files have changed since')
+  process.exitCode = 1
+}
+
+// Two runs in one folder would overwrite each other's build.
+function lock() {
+  const file = root + '/lock'
+  mkdirSync(root, { recursive: true })
+  try {
+    process.kill(Number(readFileSync(file, 'utf8')), 0)
+  } catch {
+    writeFileSync(file, String(process.pid))
+    process.on('exit', () => rmSync(file, { force: true }))
+    return
+  }
+  throw Error('Another full check is running in this folder')
 }
 
 try {
-  if (scope === 'report') show()
-  else if (['baseline', 'full'].includes(scope)) await verify()
-  else throw Error('Expected baseline, full or report')
+  if (args.report) report()
+  else {
+    lock()
+    await verify()
+  }
 } catch (error) {
   console.error(error.message)
   process.exitCode = 1
