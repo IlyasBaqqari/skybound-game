@@ -1,16 +1,14 @@
 import * as T from 'three'
+import { mechanics } from '../core/mechanics.js'
 
 export const sliceSlotCost = 450
 export const types = {
   jump: {
     name: 'Super Jump',
     color: '#3dbaff',
-    duration: 1.25,
-    base: (2 * 10.3 ** 2) / 48,
-    max: 35,
   },
-  surf: { name: 'Super Run', color: '#ffda1f', base: 20, max: 20 },
-  dash: { name: 'Super Dash', color: '#b875ff', duration: 0.75, base: 8, max: 30 },
+  surf: { name: 'Super Run', color: '#ffda1f' },
+  dash: { name: 'Super Dash', color: '#b875ff' },
 }
 const $ = (id) => document.getElementById(id)
 const meter = $('bank')
@@ -76,41 +74,49 @@ export class Abilities {
     this.items.length = 0
   }
   link(n) {
-    if (n >= 3) this.gain(n === 3 ? 3 : 1)
+    const { chainStart, chainNext } = mechanics.flow
+    if (n >= 3) this.gain(n === 3 ? chainStart : chainNext)
   }
   get solved() {
     return Number(this.has('jump')) + Number(this.has('dash')) + Number(this.has('surf'))
   }
+  // Playground powers normally wait for their puzzle.
+  owns(kind) {
+    return !mechanics.flow.needsPuzzle || this.has(kind)
+  }
   get flowEnabled() {
-    return !this.inLevel && this.solved > 0
+    return !this.inLevel && (this.solved > 0 || !mechanics.flow.needsPuzzle)
   }
   get single() {
-    if (this.solved !== 1) return null
+    if (this.solved !== 1 || !mechanics.flow.needsPuzzle) return null
     return this.has('jump') ? 'jump' : this.has('dash') ? 'dash' : 'surf'
   }
   get capacity() {
     // Storage milestones add together even if the slice reward comes first.
     const solved = this.solved
-    return Number(solved >= 1) + Number(solved >= 3) + Number(this.sliceCount() >= sliceSlotCost)
+    const earned =
+      Number(solved >= 1) + Number(solved >= 3) + Number(this.sliceCount() >= sliceSlotCost)
+    const free = !earned && !mechanics.flow.needsPuzzle ? 1 : 0
+    return Math.min(mechanics.storage.maxSlots, earned + free + mechanics.storage.extraSlots)
   }
   get armed() {
     return this.auto?.kind ?? this.stack.at(-1) ?? null
   }
   get duration() {
-    return types[this.armed]?.duration || 1
+    if (this.armed === 'jump') return mechanics.superJump.chargeTime
+    if (this.armed === 'dash') return mechanics.superDash.chargeTime
+    return 1
   }
   gain(n) {
     if (!this.flowEnabled) return
-    this.points = Math.min(12, this.points + n)
+    this.points = Math.min(mechanics.flow.gaugeSize, this.points + n)
     this.bankSingle()
   }
+  get full() {
+    return this.points >= mechanics.flow.gaugeSize
+  }
   bankSingle() {
-    if (
-      this.points !== 12 ||
-      this.inLevel ||
-      this.charge !== null ||
-      this.stack.length >= this.capacity
-    )
+    if (!this.full || this.inLevel || this.charge !== null || this.stack.length >= this.capacity)
       return
     const only = this.single
     if (only) {
@@ -128,13 +134,7 @@ export class Abilities {
     this.stack.push(kind)
   }
   choose(kind) {
-    if (
-      !this.flowEnabled ||
-      this.points !== 12 ||
-      this.charge !== null ||
-      !this.has(kind) ||
-      this.single
-    )
+    if (!this.flowEnabled || !this.full || this.charge !== null || !this.owns(kind) || this.single)
       return
     this.points = 0
     this.store(kind)
@@ -146,8 +146,12 @@ export class Abilities {
   get distance() {
     if (!this.armed) return 0
     if (this.auto) return this.auto.amount
-    const { base, max } = types[this.armed]
-    return T.MathUtils.lerp(base, max, this.fraction)
+    const { superJump, superDash, superRun } = mechanics
+    if (this.armed === 'jump')
+      return T.MathUtils.lerp(superJump.minHeight, superJump.maxHeight, this.fraction)
+    if (this.armed === 'dash')
+      return T.MathUtils.lerp(superDash.minDistance, superDash.maxDistance, this.fraction)
+    return superRun.duration
   }
   place(kind, x, y, z, levelPad = null) {
     const root = new T.Group()
@@ -232,15 +236,15 @@ export class Abilities {
       p.shell.color.set(inactive ? '#646e79' : types[p.kind].color)
       p.ink.color.set(inactive ? '#aeb7c2' : 'white')
     }
-    const full = this.flowEnabled && this.points === 12,
+    const full = this.flowEnabled && this.full,
       running = remaining > 0 && this.charge === null,
       kind = running ? 'surf' : this.armed
     $('points').hidden = !this.flowEnabled
     meter.classList.toggle('full', full)
     $('pick').hidden = !full || this.single || this.charge !== null
-    $('jumpChoice').hidden = !this.has('jump')
-    $('surfChoice').hidden = !this.has('surf')
-    $('dashChoice').hidden = !this.has('dash')
+    $('jumpChoice').hidden = !this.owns('jump')
+    $('surfChoice').hidden = !this.owns('surf')
+    $('dashChoice').hidden = !this.owns('dash')
     const slots = this.inLevel ? this.trialSlots : this.capacity
     $('ready').hidden = !kind && !slots
     $('ready').classList.toggle('charging', this.charge !== null)
@@ -255,11 +259,15 @@ export class Abilities {
           ? 0.48 + this.fraction * 0.32
           : this.flash * 1.72
     }
-    $('amount').textContent = this.points + '/12'
+    const size = mechanics.flow.gaugeSize
+    $('amount').textContent = Math.round(this.points * 10) / 10 + '/' + size
     const pending = this.flowEnabled && chain < 3 ? chain : 0
+    // The gauge always shows twelve cells, whatever its size.
+    const filled = Math.round((cells.length * this.points) / size),
+      reaching = Math.round((cells.length * (this.points + pending)) / size)
     cells.forEach((c, i) => {
-      c.classList.toggle('on', i < this.points)
-      c.classList.toggle('pending', i >= this.points && i < this.points + pending)
+      c.classList.toggle('on', i < filled)
+      c.classList.toggle('pending', i >= filled && i < reaching)
     })
     if (kind || slots) {
       const info = types[kind] || { color: '#b5c8db' }

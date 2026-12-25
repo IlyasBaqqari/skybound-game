@@ -1,3 +1,5 @@
+import { mechanics } from '../core/mechanics.js'
+
 export function createWalls({ actor, terrain, signals, collision, surf }) {
   const { pos, player, powerState } = actor
   const { surface, fieldFloor } = terrain
@@ -33,7 +35,7 @@ export function createWalls({ actor, terrain, signals, collision, surf }) {
       Math.abs(tangent) > 4.2 &&
       Math.abs(tangent) >= speed * 0.55 &&
       along * Math.sign(tangent) > 0.55 &&
-      player.runTime < 1.3
+      player.runTime < mechanics.movement.wallRunTime
     ) {
       const carry = Math.sign(tangent) * Math.max(9, Math.abs(tangent))
       // Keep the camera and the runner tangent to the inside of the arc.
@@ -52,7 +54,7 @@ export function createWalls({ actor, terrain, signals, collision, surf }) {
       along * Math.sign(tangent) > 0.55 &&
       Math.abs(tangent) >= speed * 0.55 &&
       player.wall.inward < 0.84 &&
-      player.runTime < 1.3
+      player.runTime < mechanics.movement.wallRunTime
     )
   }
   function runWall(dt, hit, sprint, speed, dx, dz) {

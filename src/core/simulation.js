@@ -1,4 +1,5 @@
 import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
+import { mechanics } from './mechanics.js'
 import { toast } from '../ui/hud.js'
 
 export function createSimulation({
@@ -86,6 +87,7 @@ export function createSimulation({
       player.vz,
     )
     if (
+      mechanics.lava.burns &&
       region.isles &&
       atLava(pos.x, pos.z) &&
       pos.y <= lavaY &&

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { RAMP_SECONDS, SURF_SPEED } from './speeds.js'
+import { mechanics } from '../core/mechanics.js'
 
 export function createSteering({ player, powerState }) {
   function updatePace(dt, sprint, input, alignment, speed) {
@@ -11,7 +11,7 @@ export function createSteering({ player, powerState }) {
       if (!input || alignment < 0 || (player.ground && speed < 2))
         player.pace = Math.max(0, player.pace - 5 * dt)
       else if (speed > 6 && alignment > 0.55)
-        player.pace = Math.min(1, player.pace + dt / RAMP_SECONDS)
+        player.pace = Math.min(1, player.pace + dt / mechanics.movement.paceTime)
     }
   }
   function steerInAir(dt, input, dx, dz, speed, target, alignment) {
@@ -54,7 +54,7 @@ export function createSteering({ player, powerState }) {
       -turnLimit,
       turnLimit,
     )
-    const speed = SURF_SPEED * (1 + 0.18 * T.MathUtils.clamp(powerState.grade, 0, 1))
+    const speed = mechanics.superRun.speed * (1 + 0.18 * T.MathUtils.clamp(powerState.grade, 0, 1))
     player.vx = -Math.sin(powerState.surfYaw) * speed
     player.vz = -Math.cos(powerState.surfYaw) * speed
     return speed

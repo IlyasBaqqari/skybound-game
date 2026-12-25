@@ -1,4 +1,5 @@
 import { RUN } from './speeds.js'
+import { mechanics } from '../core/mechanics.js'
 import * as T from 'three'
 
 export function createSurf({
@@ -40,7 +41,7 @@ export function createSurf({
       player.grace = player.wallTime = player.buffer = 0
       player.apex = pos.y
       powerState.boostJump = true
-      player.vy = Math.sqrt(48 * (item.pad ? 35 : 13))
+      player.vy = Math.sqrt(mechanics.superJump.launchFactor * (item.pad ? 35 : 13))
       abilities.burst('jump')
       chargeFX.fire('jump', 0.51)
       return true
@@ -128,7 +129,7 @@ export function createSurf({
     const v = park.advance(pos, dt, dx, dz, player.buffer > 0)
     powerState.surfTime = Math.max(
       0.001,
-      powerState.surfTime - dt * Math.max(0, Math.sin(v.tilt)) * 1.65,
+      powerState.surfTime - dt * Math.max(0, Math.sin(v.tilt)) * mechanics.superRun.rampDrain,
     )
     player.ground = null
     player.grace = player.wallTime = player.edgeTime = player.buffer = 0

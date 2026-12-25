@@ -65,6 +65,7 @@ import { createFlightSchool } from './levels/flight-school.js'
 import { createCourses } from './levels/layout.js'
 import { createLandscape } from './worlds/shared/landscape.js'
 import { bindInput } from './core/input.js'
+import { mechanics } from './core/mechanics.js'
 import { createAim } from './effects/aim.js'
 import { createSpeedEffects } from './effects/speed.js'
 import { createInstruments } from './ui/instruments.js'
@@ -393,7 +394,6 @@ const charging = createCharging({
   abilities,
   collision,
   collectRings,
-  tide,
   session,
   transition,
   portal,
@@ -833,7 +833,7 @@ function frame(now) {
   } else if (tour.active) {
     advanceTour(dt)
   } else if (!session.paused) {
-    acc += dt
+    acc += dt * mechanics.time.scale
     while (acc >= 1 / 120 && !session.paused) {
       step(1 / 120)
       acc -= 1 / 120
