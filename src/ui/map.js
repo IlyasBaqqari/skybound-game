@@ -1,4 +1,5 @@
 import { types } from '../player/abilities.js'
+import { outline } from '../worlds/shared/areas.js'
 
 const highlandColors = ['#315750', '#386459', '#427661', '#578966', '#74a77a', '#99ba9a', '#bbd5ce']
 const riftColors = [
@@ -12,7 +13,7 @@ const riftColors = [
   '#563856',
 ]
 // Badge centres in chart coordinates, offset so the paths remain visible.
-const highlandLabels = [
+export const highlandLabels = [
   [224, 196],
   [346, 145],
   [120, 131],
@@ -30,66 +31,172 @@ const highlandLabels = [
   [66, 414],
 ]
 
-function terrainColor({ isles, rift, wet, atLava }, x, z, y) {
-  if (isles) {
-    if (atLava(x, z)) return '#ff6426'
-    if (y < 5) return y < -4 ? '#1267a2' : '#20bcce'
-    return y < 9
-      ? '#ffd17e'
-      : y < 23
-        ? '#6ac765'
-        : y < 50
-          ? '#268f61'
-          : y < 112
-            ? '#814f45'
-            : '#54374d'
-  }
-  if (wet(x, z)) return '#31c8e6'
-  if (rift) return riftColors[Math.min(7, Math.floor(y / 16))]
-  if (Math.hypot(x + 216, z - 135) < 65) return '#966247'
-  return highlandColors[Math.max(0, Math.min(6, Math.floor(y / 19)))]
+const palettes = {
+  highland: {
+    land: highlandColors,
+    step: 19,
+    shallow: '#31c8e6',
+    deep: '#1d8fc0',
+  },
+  rift: { land: riftColors, step: 16, shallow: '#31c8e6', deep: '#1d8fc0' },
+  isles: {
+    land: ['#ffd17e', '#6ac765', '#268f61', '#814f45', '#54374d'],
+    levels: [9, 23, 50, 112],
+    shallow: '#20bcce',
+    deep: '#1267a2',
+  },
+}
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+for (const p of Object.values(palettes))
+  Object.assign(p, { land: p.land.map(rgb), shallow: rgb(p.shallow), deep: rgb(p.deep) })
+const lava = rgb('#ff6426'),
+  canyon = rgb('#966247')
+
+function terrainColor({ palette, red, wet, waterAt, lavaAt }, x, z, y) {
+  if (lavaAt(x, z)) return lava
+  if (wet(x, z)) return waterAt(x, z) - y > 9 ? palette.deep : palette.shallow
+  if (red && Math.hypot(x + 216, z - 135) < 65) return canyon
+  const { land, levels, step } = palette
+  const i = levels ? levels.findIndex((top) => y < top) : Math.floor(y / step)
+  return land[i < 0 ? (levels ? land.length - 1 : 0) : Math.min(land.length - 1, i)]
 }
 
-// Paint the static terrain once per world. Keep live area references for counts.
+const terrainImage = document.createElement('canvas')
+// Colour by height, then light the slopes from the north-west.
+function paintTerrain(ctx, world, scale, step) {
+  const size = Math.ceil(460 / step),
+    { height } = world
+  terrainImage.width = terrainImage.height = size
+  const brush = terrainImage.getContext('2d'),
+    image = brush.createImageData(size, size),
+    metres = step / scale
+  let previous = new Float32Array(size + 1),
+    row = new Float32Array(size + 1)
+  for (let j = 0; j < size; j++) {
+    const z = (j * step - 230) / scale
+    for (let i = 0; i < size; i++) {
+      const x = (i * step - 230) / scale,
+        y = height(x, z)
+      row[i + 1] = y
+      const base = terrainColor(world, x, z, y)
+      const slope = j && i ? (2 * y - row[i] - previous[i + 1]) / metres : 0
+      const flat = base === lava || base === world.palette.shallow || base === world.palette.deep
+      const light = flat ? 1 : 1 + Math.max(-0.24, Math.min(0.2, slope * 0.16))
+      const k = 4 * (j * size + i)
+      for (let c = 0; c < 3; c++) image.data[k + c] = base[c] * light * (world.dim ?? 1)
+      image.data[k + 3] = 255
+    }
+    ;[previous, row] = [row, previous]
+  }
+  brush.putImageData(image, 0, 0)
+  ctx.drawImage(terrainImage, 0, 0, size * step, size * step)
+}
+
+const labelWidth = (name) => Math.max(77, name.length * 7.6 + 18)
+// Keep hand-placed labels. Fit the rest near their area, clear of the others.
+function placeLabels(areas, labels, scale) {
+  const placed = areas.flatMap((a, i) =>
+    labels[i] ? { x: labels[i][0], y: labels[i][1], w: labelWidth(a.name) } : [],
+  )
+  return areas.map((a, i) => {
+    if (labels[i]) return labels[i]
+    const w = labelWidth(a.name),
+      // Pickups outside every area have a count, not a place. Use the corner.
+      cx = a.zone ? 230 + a.x * scale : 60,
+      cy = a.zone ? 230 + a.z * scale : 430
+    let best,
+      least = Infinity
+    for (const [dx, dy] of [
+      [0, 34],
+      [0, -34],
+      [w / 2 + 16, 0],
+      [-w / 2 - 16, 0],
+      [w / 2, 42],
+      [-w / 2, 42],
+      [w / 2, -42],
+      [-w / 2, -42],
+      [0, 76],
+      [0, -76],
+    ]) {
+      const x = Math.max(w / 2 + 4, Math.min(456 - w / 2, cx + dx)),
+        y = Math.max(24, Math.min(436, cy + dy))
+      let overlap = Math.hypot(x - cx, y - cy) * 0.5
+      for (const p of placed)
+        overlap +=
+          Math.max(0, (w + p.w) / 2 + 3 - Math.abs(x - p.x)) * Math.max(0, 43 - Math.abs(y - p.y))
+      if (overlap < least) {
+        least = overlap
+        best = { x, y, w }
+      }
+    }
+    placed.push(best)
+    return [best.x, best.y]
+  })
+}
+
+function trace(ctx, points) {
+  ctx.beginPath()
+  for (const p of points) ctx.lineTo(p.x, p.z)
+}
+
+// Paint the static ground once per world, or after an edit in Studio. Keep live
+// area references for counts.
 export function buildAtlas(chart, world) {
   const {
     isles,
     rift,
-    height,
     platforms,
-    paths,
-    summit,
-    runs,
-    areas,
-    labels = highlandLabels,
+    paths = [],
+    summit = [],
+    runs = [],
+    areas = [],
+    labels = [],
     portalPad,
-    mountainPath,
+    mountainPath = [],
+    level,
+    detail = 0.75,
   } = world
   const atlasScale = isles ? 0.455 : 0.68
   if (chart.width !== 1840) chart.width = chart.height = 1840
   const ctx = chart.getContext('2d')
   ctx.setTransform(4, 0, 0, 4, 0, 0)
-  for (let x = 0; x < 460; x += 0.75)
-    for (let z = 0; z < 460; z += 0.75) {
-      const u = (x - 230) / atlasScale,
-        v = (z - 230) / atlasScale
-      const y = height(u, v)
-      ctx.fillStyle = terrainColor(world, u, v, y)
-      ctx.fillRect(x, z, 0.75, 0.75)
-    }
+  const palette = palettes[world.climate ?? (isles ? 'isles' : rift ? 'rift' : 'highland')]
+  paintTerrain(
+    ctx,
+    {
+      ...world,
+      palette,
+      red: palette === palettes.highland && !level && !world.blank,
+      dim: level ? 0.62 : 1,
+    },
+    atlasScale,
+    detail,
+  )
   ctx.save()
   ctx.translate(230, 230)
   ctx.scale(atlasScale, atlasScale)
+  ctx.lineJoin = 'round'
+  for (const a of areas) {
+    if (!a.zone) continue
+    trace(ctx, outline(a.zone))
+    ctx.closePath()
+    ctx.globalAlpha = 0.2
+    ctx.fillStyle = a.color
+    ctx.fill()
+    ctx.globalAlpha = 0.75
+    ctx.strokeStyle = a.color
+    ctx.lineWidth = 1.1 / atlasScale
+    ctx.stroke()
+    ctx.globalAlpha = 1
+  }
   ctx.strokeStyle = '#ffdfaa99'
   ctx.lineWidth = 4
   for (const path of paths) {
-    ctx.beginPath()
-    for (const p of path) ctx.lineTo(p.x, p.z)
+    trace(ctx, path)
     ctx.stroke()
   }
   ctx.setLineDash([])
-  ctx.beginPath()
-  for (const p of summit) ctx.lineTo(p.x, p.z)
+  trace(ctx, summit)
   ctx.strokeStyle = '#674332'
   ctx.lineWidth = 4
   ctx.stroke()
@@ -100,13 +207,12 @@ export function buildAtlas(chart, world) {
   ctx.lineWidth = 1.35
   ctx.setLineDash([2, 2])
   for (const run of runs) {
-    ctx.beginPath()
-    for (const p of run.points) ctx.lineTo(p.x, p.z)
+    trace(ctx, run.points)
     ctx.stroke()
   }
   ctx.setLineDash([])
   for (const p of platforms) {
-    if (p.kind === 'tree' || p.kind === 'start') continue
+    if (p.kind === 'tree' || p.kind === 'start' || p.y < -9000) continue
     ctx.fillStyle =
       p.kind === 'house'
         ? '#ffac77'
@@ -121,9 +227,20 @@ export function buildAtlas(chart, world) {
     ctx.fillRect(p.x - p.w / 2, p.z - p.d / 2, p.w, p.d)
   }
   ctx.restore()
-  // Sea lanes and connecting trails have counts but no single map location.
-  const markers = isles ? areas.filter((a) => a.index !== 21) : areas.slice(0, -1)
-  return { chart, atlasScale, isles, rift, areas, labels, markers, runs, portalPad, mountainPath }
+  return {
+    chart,
+    atlasScale,
+    isles,
+    rift,
+    areas,
+    labels: placeLabels(areas, labels, atlasScale),
+    // Sea lanes and connecting trails have counts but no single map location.
+    markers: areas.filter((a) => a.zone),
+    runs,
+    portalPad,
+    mountainPath,
+    name: world.name,
+  }
 }
 
 function mapBadges(ctx, resolution, { areas, labels, rift, isles }) {
@@ -166,7 +283,13 @@ function dot(ctx, x, z, r, color) {
   ctx.fill()
 }
 
-function drawCourse(ctx, place, scale, pos, { start, route, nextGate, total }) {
+function drawChart(ctx, { chart, atlasScale }) {
+  const size = 460 / atlasScale
+  ctx.drawImage(chart, -size / 2, -size / 2, size, size)
+}
+
+function drawCourse(ctx, place, scale, pos, { atlas, start, route, nextGate, total }) {
+  if (atlas) drawChart(ctx, atlas)
   ctx.beginPath()
   ctx.moveTo(start.x, start.z)
   for (const p of route) {
@@ -203,6 +326,22 @@ function drawCourse(ctx, place, scale, pos, { start, route, nextGate, total }) {
     'Gate ' + Math.min(total, nextGate / 4) + ' / ' + total + ' · ' + Math.round(pos.y) + ' m'
 }
 
+function drawPortal(ctx, portalPad, large, portalActive) {
+  const { x: gx, z: gz } = portalPad
+  const pr = large ? 8 : 3.4
+  dot(ctx, gx, gz, pr, '#121b38')
+  dot(ctx, gx, gz, pr * 0.79, portalActive ? '#ff972a' : '#d9e0ef')
+  dot(ctx, gx, gz, pr * 0.44, '#172942')
+  if (large) {
+    ctx.fillStyle = '#142037'
+    ctx.fillRect(gx - 32, gz + 19, 64, 21)
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#ffcf87'
+    ctx.font = 'bold 16px Barlow'
+    ctx.fillText('Portal', gx, gz + 35)
+  }
+}
+
 function drawWorld(
   ctx,
   place,
@@ -210,8 +349,8 @@ function drawWorld(
   { pos, large },
   { atlas, here, target, attempt, summitStage, items, rings, score, portalActive },
 ) {
-  const { chart, atlasScale, isles, rift, areas, markers, runs, mountainPath, portalPad } = atlas
-  ctx.drawImage(chart, -230 / atlasScale, -230 / atlasScale, 460 / atlasScale, 460 / atlasScale)
+  const { isles, rift, areas, markers, runs, mountainPath, portalPad } = atlas
+  drawChart(ctx, atlas)
   if (target) {
     dot(ctx, target.x, target.z, large ? 9 : 5, '#ff7523')
   } else if (attempt) {
@@ -256,27 +395,20 @@ function drawWorld(
       }
     mapBadges(ctx, resolution, atlas)
   }
-  const { x: gx, z: gz } = portalPad
-  const pr = large ? 8 : 3.4
-  dot(ctx, gx, gz, pr, '#121b38')
-  dot(ctx, gx, gz, pr * 0.79, portalActive ? '#ff972a' : '#d9e0ef')
-  dot(ctx, gx, gz, pr * 0.44, '#172942')
-  if (large) {
-    ctx.fillStyle = '#142037'
-    ctx.fillRect(gx - 32, gz + 19, 64, 21)
-    ctx.textAlign = 'center'
-    ctx.fillStyle = '#ffcf87'
-    ctx.font = 'bold 16px Barlow'
-    ctx.fillText('Portal', gx, gz + 35)
-  }
-  const title = isles
-    ? 'Solara Isles  ·  Slices   '
-    : rift
-      ? 'Saffron Rift  ·  Coins   '
-      : 'World rings   '
-  const stage = !isles && here === areas[3] ? ' ' + summitStage + '/5' : ''
+  if (portalPad) drawPortal(ctx, portalPad, large, portalActive)
+  const title = atlas.name
+    ? atlas.name + '  ·  '
+    : isles
+      ? 'Solara Isles  ·  Slices   '
+      : rift
+        ? 'Saffron Rift  ·  Coins   '
+        : 'World rings   '
+  const stage = !isles && here === areas[3] && mountainPath.length ? ' ' + summitStage + '/5' : ''
   place.textContent = large
-    ? title + score + ' / ' + rings.length
+    ? title +
+      score +
+      ' / ' +
+      (atlas.name ? atlas.areas.reduce((n, a) => n + a.total, 0) : rings.length)
     : here.name + stage + ' · ' + here.found + '/' + here.total
   place.style.color = large ? 'white' : here.color
 }

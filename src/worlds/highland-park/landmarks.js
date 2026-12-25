@@ -25,6 +25,60 @@ export function createLandmarks({
   const { box, mint, mesh, rock, orange, white, group } = geometry
   const { height } = surface
 
+  function lakeRock(x, y, z, isle) {
+    const r = isle ? 3.8 : 3.05
+    const p = { x, y, z, w: r * 1.7, d: r * 1.7, kind: 'rock' }
+    platforms.push(p)
+    mesh(blocks, new T.CylinderGeometry(r, 4.6, y - 3, 8), 0x797977, x, (y + 3) / 2 - 0.16, z)
+    for (let n = 0; n < 5; n++) {
+      const a = x * 0.31 + n * 1.256,
+        h = (y - 5) * (0.33 + 0.12 * Math.cos(n + x))
+      rock(
+        blocks,
+        n % 2 ? 0x7e8278 : 0x878575,
+        x + Math.sin(a) * r,
+        5 + h * 0.6,
+        z + Math.cos(a) * r,
+        1.3,
+        h,
+        1.1,
+      )
+    }
+    mesh(
+      blocks,
+      new T.CylinderGeometry(r * 0.97, r, 0.24, 8),
+      isle ? 0x97c63c : 0xc3b698,
+      x,
+      y - 0.12,
+      z,
+    )
+    return p
+  }
+  function lakeBushes(x, y, z) {
+    for (const k of [-1, 1]) rock(blocks, 0x5d973a, x + k * 2.6, y + 0.22, z + 1.2, 0.55, 0.63, 0.6)
+  }
+  function lighthouse(x, y, z) {
+    for (let j = 0; j < 3; j++)
+      mesh(
+        blocks,
+        new T.CylinderGeometry(2.2 - j * 0.4, 2.7 - j * 0.4, 3, 10),
+        j === 1 ? white : orange,
+        x,
+        y + 1.5 + j * 3,
+        z,
+      )
+    rock(blocks, 0xffdc76, x, y + 10, z, 2, 1.8, 2)
+  }
+  function windmillSails(x, y, z) {
+    const blades = group(blocks, x, y, z)
+    for (let i = 0; i < 4; i++) {
+      const arm = group(blades)
+      arm.rotation.z = (i * Math.PI) / 2 + 0.55
+      box(arm, wood, 0, 4, 0, 0.34, 8, 0.24)
+      box(arm, cream, 0.85, 5, 0, 1.45, 5.5, 0.17)
+    }
+  }
+
   function excursions() {
     waterfront()
     speedways()
@@ -74,38 +128,9 @@ export function createLandmarks({
     const lake = []
     for (const [x, z, y, kind] of crossing) {
       if (kind === 'stone' || kind === 'isle') {
-        const r = kind === 'isle' ? 3.8 : 3.05
-        const p = { x, y, z, w: r * 1.7, d: r * 1.7, kind: 'rock' }
-        platforms.push(p)
-        lake.push(p)
-        mesh(blocks, new T.CylinderGeometry(r, 4.6, y - 3, 8), 0x797977, x, (y + 3) / 2 - 0.16, z)
-        for (let n = 0; n < 5; n++) {
-          const a = x * 0.31 + n * 1.256,
-            h = (y - 5) * (0.33 + 0.12 * Math.cos(n + x))
-          rock(
-            blocks,
-            n % 2 ? 0x7e8278 : 0x878575,
-            x + Math.sin(a) * r,
-            5 + h * 0.6,
-            z + Math.cos(a) * r,
-            1.3,
-            h,
-            1.1,
-          )
-        }
-        mesh(
-          blocks,
-          new T.CylinderGeometry(r * 0.97, r, 0.24, 8),
-          kind === 'isle' ? 0x97c63c : 0xc3b698,
-          x,
-          y - 0.12,
-          z,
-        )
+        lake.push(lakeRock(x, y, z, kind === 'isle'))
         collectible(x, y, z)
-        if (kind === 'isle') {
-          for (const k of [-1, 1])
-            rock(blocks, 0x5d973a, x + k * 2.6, y + 0.22, z + 1.2, 0.55, 0.63, 0.6)
-        }
+        if (kind === 'isle') lakeBushes(x, y, z)
       } else {
         lake.push(
           platform(
@@ -213,16 +238,7 @@ export function createLandmarks({
     // Keep the station's original ring centred and accessible beside the lamp.
     const lampX = 265.1,
       lampZ = -236.1
-    for (let j = 0; j < 3; j++)
-      mesh(
-        blocks,
-        new T.CylinderGeometry(2.2 - j * 0.4, 2.7 - j * 0.4, 3, 10),
-        j === 1 ? white : orange,
-        lampX,
-        69.5 + j * 3,
-        lampZ,
-      )
-    rock(blocks, 0xffdc76, lampX, 78, lampZ, 2, 1.8, 2)
+    lighthouse(lampX, 68, lampZ)
     platforms.push({ x: lampX, y: 79.5, z: lampZ, w: 4.2, d: 4.2, radius: 2.1, kind: 'masonry' })
     platform(252, 10, -230, 6, 6, 'pad', true, 54)
     region.area = areas[6]
@@ -254,13 +270,7 @@ export function createLandmarks({
           h,
         )
       platform(x, 10, z, 11, 9, 'house', true, h)
-      const blades = group(blocks, x, h + 9, z + 4.95)
-      for (let i = 0; i < 4; i++) {
-        const arm = group(blades)
-        arm.rotation.z = (i * Math.PI) / 2 + 0.55
-        box(arm, wood, 0, 4, 0, 0.34, 8, 0.24)
-        box(arm, cream, 0.85, 5, 0, 1.45, 5.5, 0.17)
-      }
+      windmillSails(x, h + 9, z + 4.95)
       for (let i = -3; i <= 3; i++) platform(x + 7 * i, 1.6, z - 13, 4, 4, 'crate', i % 2 === 0, h)
     }
     excursions()
@@ -304,5 +314,5 @@ export function createLandmarks({
     for (let i = 0; i < 8; i++)
       platform(-38, 1 + (i % 4) * 1.3, 4 - i * 5, 4, 3, i % 2 ? 'crate' : 'deck')
   }
-  return { playground }
+  return { playground, lakeRock, lakeBushes, lighthouse, windmillSails }
 }

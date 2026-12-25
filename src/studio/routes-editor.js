@@ -282,13 +282,14 @@ export function pathEditor(game, $, draft, change, focus, notify, arm) {
       }
       setMode(id)
     }
-  $('pathsTab').onclick = () => {
-    arm('Paths')
-    choose(null)
-    setMode('draw')
-  }
   return {
+    open() {
+      arm('Paths')
+      choose(null)
+      setMode('draw')
+    },
     paint,
+    lines: () => all().map((p) => p.points),
     down,
     move,
     up,

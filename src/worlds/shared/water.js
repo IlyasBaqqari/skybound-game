@@ -64,15 +64,16 @@ export function createWater({ scene, session, region, surface }) {
   scene.add(waterMesh, ...waterLayers)
 
   function waterAt(x, z) {
-    const pond = surface.pondAt?.(x, z)
-    if (pond !== undefined) return pond
+    const body = surface.liquidAt?.(x, z)
+    return body?.kind === 'Water' ? body.level : seaLevel(x, z)
+  }
+
+  function seaLevel(x, z) {
     if (session.mode > 0 && session.mode < 4) return -0.65
     return session.mode === 16 && inTarn(x, z) ? lakeLevel : waterline
   }
 
-  function fillWater(geo) {
-    waterMaterial.uniforms.ocean.value = region.isles || !!session.mode
-    for (const layer of [waterMesh, ...waterLayers]) layer.visible = true
+  function floodNatural() {
     // Flood only connected triangles from known water sources, never isolated
     // low meadows. Edges use the exact intersections with the terrain mesh.
     flooded.fill(0)
@@ -82,7 +83,7 @@ export function createWater({ scene, session, region, surface }) {
         k >= 0 &&
         k < grid.stride * grid.zGrid.length &&
         !flooded[k] &&
-        heights[k] < waterAt(grid.xGrid[k % grid.stride], grid.zGrid[Math.floor(k / grid.stride)])
+        heights[k] < seaLevel(grid.xGrid[k % grid.stride], grid.zGrid[Math.floor(k / grid.stride)])
       ) {
         flooded[k] = 1
         stack.push(k)
@@ -100,6 +101,13 @@ export function createWater({ scene, session, region, surface }) {
       for (const delta of [-1, 1, grid.stride, -grid.stride, grid.stride - 1, 1 - grid.stride])
         flood(k + delta)
     }
+  }
+
+  function fillWater(geo) {
+    waterMaterial.uniforms.ocean.value = region.isles || !!session.mode
+    for (const layer of [waterMesh, ...waterLayers]) layer.visible = true
+    // Studio decides what stays connected after the ground has been edited.
+    if (!surface.liquidAt) floodNatural()
     const points = [],
       depth = [],
       indices = geo.index.array,
@@ -112,7 +120,7 @@ export function createWater({ scene, session, region, surface }) {
         : flooded[indices[i + 1]]
           ? indices[i + 1]
           : indices[i + 2]
-      const level = waterAt(coords.getX(source), coords.getZ(source))
+      const level = seaLevel(coords.getX(source), coords.getZ(source))
       for (let j = 0; j < 3; j++) {
         const a = indices[i + j],
           b = indices[i + ((j + 1) % 3)]
@@ -145,7 +153,7 @@ export function createWater({ scene, session, region, surface }) {
           [u, v],
           [u, z],
         ]) {
-          points.push(a, waterAt(a, b), b)
+          points.push(a, seaLevel(a, b), b)
           depth.push(17)
         }
       }
@@ -163,8 +171,8 @@ export function createWater({ scene, session, region, surface }) {
   }
 
   function wet(x, z) {
+    if (surface.liquidAt) return surface.liquidAt(x, z)?.kind === 'Water'
     if (height(x, z) >= waterAt(x, z)) return false
-    if (surface.pondAt?.(x, z) !== undefined) return true
     const u = axisIndex(x, -164, 76),
       v = axisIndex(z, -320, -92)
     const i = Math.floor(u),
@@ -181,5 +189,5 @@ export function createWater({ scene, session, region, surface }) {
   function deepWater(x, z) {
     return wet(x, z) && waterAt(x, z) - height(x, z) >= 0.93
   }
-  return { waterMaterial, waterMesh, waterLayers, waterAt, fillWater, wet, deepWater }
+  return { waterMaterial, waterMesh, waterLayers, waterAt, seaLevel, fillWater, wet, deepWater }
 }

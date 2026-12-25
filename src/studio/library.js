@@ -1,93 +1,272 @@
-// Keep full triangle data only for the active page or a saved placement.
-export function library($, native, thumbnail, game, storage, choose, notify) {
-  let page = 0,
-    matches = [],
-    revision = 0
-  const scope = () => (game.session.mode ? 'level' : 'world')
-  async function filter(tab) {
-    const ticket = ++revision
-    const query = $('search').value.trim().toLowerCase(),
-      group = $('nativeFamily').value
-    page = 0
-    if (tab === 'nativeTab') {
-      matches = native.library.filter(
-        (r) =>
-          r.label !== 'start' &&
-          (!$('nativeFamily').selectedIndex ||
-            group === 'All copies' ||
-            group === (r.family ?? 'Vegetation')) &&
-          (r.label + ' ' + r.id).toLowerCase().includes(query),
-      )
-      if (group !== 'All copies') {
-        const seen = new Set()
-        matches = matches.filter((r) => {
-          const key = native.familyKey(r)
-          if (seen.has(key)) return false
-          seen.add(key)
-          return true
+import { gameplay, variant } from './catalog.js'
+import { platformStyles, propStyles } from './styles.js'
+
+const nature = ['Trees', 'Shrubs and flowers', 'Cacti', 'Boulders and crystals']
+const kindNames = {
+  deck: 'Timber decks',
+  crate: 'Crates',
+  pad: 'Launch pads',
+  bridge: 'Bridges and piers',
+  log: 'Log crossings',
+  rock: 'Rocks and islands',
+  salt: 'Salt chimneys',
+  masonry: 'Stonework',
+  ruin: 'Ruined columns',
+  alpine: 'Alpine summits',
+  house: 'Rooftops',
+  check: 'Checkpoint gates',
+  finish: 'Finish gates',
+}
+
+// Category, then type, then variants. Every list uses the same three levels.
+export function createLibrary($, native, thumbnail, game, storage, tools) {
+  const { session, terrain } = game
+  const { choose, chooseGameplay, notify } = tools
+  const level = () => !!session.mode
+  const scope = () => (level() ? 'level' : 'world')
+  let tab = 'kitTab',
+    category = 'Platforms',
+    ticket = 0
+  const pending = []
+  let working = false
+  // Draw a few previews per frame, and only for cards in view.
+  function work() {
+    const job = pending.shift()
+    if (!job) {
+      working = false
+      return
+    }
+    if (job.card.isConnected) job.run()
+    requestAnimationFrame(work)
+  }
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) continue
+        observer.unobserve(target)
+        pending.push({ card: target, run: target.preview })
+      }
+      if (!working && pending.length) {
+        working = true
+        requestAnimationFrame(work)
+      }
+    },
+    { root: $('left'), rootMargin: '160px' },
+  )
+  function card(item) {
+    const b = document.createElement('button')
+    b.className = 'card'
+    b.innerHTML = '<span class="shot"></span><b></b><small></small>'
+    b.children[1].textContent = item.name
+    b.children[2].textContent = item.note ?? ''
+    b.title = item.name + (item.note ? ' · ' + item.note : '')
+    if (item.asset) b.dataset.asset = item.asset
+    b.preview = async () => {
+      const o = await item.load()
+      if (o && b.isConnected) thumbnail(o, b.firstChild)
+    }
+    b.onclick = async () => {
+      const o = await item.load()
+      if (!o) return notify('This piece is too large to copy')
+      if (gameplay.includes(o.kind)) chooseGameplay(o.kind)
+      else choose(o, o.kind)
+      mark(b)
+    }
+    observer.observe(b)
+    return b
+  }
+  function mark(b) {
+    for (const other of $('tiles').querySelectorAll('.card'))
+      other.classList.toggle('on', other === b)
+  }
+  function allowed(only) {
+    if (only === 'level') return level()
+    if (only === 'checkpoint') return level() || terrain.region.isles
+    return true
+  }
+  function kitItems() {
+    const items = []
+    for (const [id, s] of Object.entries(platformStyles))
+      if (allowed(s.only))
+        items.push({
+          category: 'Platforms',
+          type: s.group,
+          name: s.name,
+          note: s.world,
+          asset: id,
+          load: () => variant('Platform', id),
         })
+    for (const [id, s] of Object.entries(propStyles))
+      items.push({
+        category: nature.includes(s.group) ? 'Nature' : 'Structures',
+        type: s.group,
+        name: s.name,
+        note: s.world,
+        asset: id,
+        load: () => variant('Prop', id),
+      })
+    for (const kind of gameplay) {
+      if (kind === 'Flow bolt' && level()) continue
+      items.push({
+        category: 'Gameplay',
+        type: kind === 'Collectible' ? 'Collectibles' : 'Powers',
+        name: kind,
+        note: kind === 'Collectible' ? (level() ? 'Course ring' : 'World reward') : 'Pickup',
+        asset: kind,
+        load: () => variant(kind),
+      })
+    }
+    return items
+  }
+  function sceneItems() {
+    const seen = new Map()
+    for (const r of native.library) {
+      if (r.p?.kind === 'start' || r.p?.kind === 'portal') continue
+      const key = native.familyKey(r)
+      if (seen.has(key)) {
+        seen.get(key).copies++
+        continue
       }
-      if (!$('nativeFamily').selectedIndex && !query)
-        matches.sort((a, b) => Number(!!b.p) - Number(!!a.p))
-    } else {
-      const keys = (await storage?.keys()) ?? []
-      if (revision !== ticket) return
-      matches = keys.filter(
-        (k) =>
-          k.startsWith('kit:' + scope() + ':') &&
-          k
-            .slice(k.indexOf(':', 4) + 1)
+      seen.set(key, { r, copies: 1 })
+    }
+    return [...seen.values()].map(({ r, copies }) => {
+      const o = r.mesh ? null : native.describe(r)
+      return {
+        category: r.mesh
+          ? 'Nature'
+          : r.p
+            ? 'Platforms'
+            : r.family === 'Structures'
+              ? 'Structures'
+              : 'Details',
+        type: r.mesh
+          ? (propStyles[r.style]?.group ?? 'Plants')
+          : r.p
+            ? (kindNames[r.p.kind] ?? 'Other platforms')
+            : bulk(o),
+        name: r.mesh ? r.label : size(o),
+        note: copies + ' in this scene',
+        load: () => {
+          const copy = native.replica(r)
+          return copy && { ...copy, kind: 'Replica' }
+        },
+      }
+    })
+  }
+  // Loose scenery has no type in the game, so group it by how big it is.
+  function bulk(o) {
+    const most = Math.max(o.w, o.h, o.d)
+    return most < 3 ? 'Small parts' : most < 12 ? 'Medium pieces' : 'Large pieces'
+  }
+  const size = (o) => [o.w, o.d].map((n) => Math.round(n * 10) / 10).join(' × ') + ' m'
+  async function savedItems() {
+    const keys = (await storage?.keys()) ?? [],
+      prefix = 'kit:' + scope() + ':'
+    return keys
+      .filter((k) => k.startsWith(prefix))
+      .map((k) => ({
+        category: 'Saved',
+        type: level() ? 'Saved for levels' : 'Saved for worlds',
+        name: k.slice(prefix.length),
+        load: async () => {
+          const o = await storage(k)
+          return { ...o, kind: o.kind ?? 'Replica' }
+        },
+      }))
+  }
+  function chips(names) {
+    if (!names.includes(category)) category = names[0]
+    $('category').replaceChildren(
+      ...names.map((name) => {
+        const b = document.createElement('button')
+        b.textContent = name
+        b.classList.toggle('on', name === category)
+        b.onclick = () => {
+          category = name
+          filter()
+        }
+        return b
+      }),
+    )
+    $('category').hidden = names.length < 2
+  }
+  async function filter() {
+    const mine = ++ticket
+    const query = $('search').value.trim().toLowerCase()
+    const items = await { kitTab: kitItems, nativeTab: sceneItems, savedTab: savedItems }[tab]()
+    if (mine !== ticket) return
+    observer.disconnect()
+    pending.length = 0
+    chips([...new Set(items.map((i) => i.category))])
+    const visible = items.filter((i) =>
+      query
+        ? (i.name + ' ' + i.type + ' ' + i.category + ' ' + (i.note ?? ''))
             .toLowerCase()
-            .includes(query),
-      )
+            .includes(query)
+        : i.category === category,
+    )
+    if (query) for (const b of $('category').children) b.classList.remove('on')
+    const types = new Map()
+    for (const i of visible) {
+      if (!types.has(i.type)) types.set(i.type, [])
+      types.get(i.type).push(i)
     }
-    render()
-  }
-  async function render() {
-    const ticket = ++revision,
-      start = page * 10
-    $('variants').replaceChildren()
-    $('older').disabled = !page
-    $('newer').disabled = start + 10 >= matches.length
-    $('pageNo').textContent = matches.length
-      ? start + 1 + '–' + Math.min(start + 10, matches.length) + ' of ' + matches.length
-      : 'No matches'
-    for (const entry of matches.slice(start, start + 10)) {
-      await new Promise(requestAnimationFrame)
-      if (ticket !== revision || $('variants').hidden) return
-      const o = typeof entry === 'string' ? await storage(entry) : native.replica(entry)
-      if (!o || ticket !== revision) continue
-      const b = document.createElement('button')
-      const kind = o.kind ?? 'Replica'
-      thumbnail(kind, o, b)
-      b.lastChild.textContent = o.name
-      b.title = o.name + ' · ' + [o.w, o.h, o.d].map((v) => v.toFixed(1)).join(' × ') + ' m'
-      b.onclick = () => {
-        choose(o, kind)
-        for (const item of $('variants').children) item.classList.toggle('on', item === b)
+    $('tiles').replaceChildren()
+    const sizes = ['Small parts', 'Medium pieces', 'Large pieces'],
+      order = [...types].sort((a, b) => sizes.indexOf(a[0]) - sizes.indexOf(b[0]))
+    for (const [type, list] of order) {
+      const section = document.createElement('details'),
+        head = document.createElement('summary'),
+        grid = document.createElement('div')
+      // Long scene lists start closed so types can be scanned first.
+      section.open = !!query || tab !== 'nativeTab' || types.size < 3
+      head.innerHTML = '<span></span><small></small>'
+      head.children[0].textContent = type
+      head.children[1].textContent = list.length
+      grid.className = 'cards'
+      const fill = () => {
+        if (!grid.childElementCount) grid.append(...list.slice(0, 120).map(card))
       }
-      $('variants').append(b)
+      if (section.open) fill()
+      section.ontoggle = () => section.open && fill()
+      section.append(head, grid)
+      $('tiles').append(section)
     }
+    $('assetHelp').textContent = visible.length
+      ? {
+          kitTab: '',
+          nativeTab: 'Copies of the pieces already in this scene.',
+          savedTab: '',
+        }[tab]
+      : tab === 'savedTab'
+        ? 'Select a piece and choose Save to library to reuse it in other scenes.'
+        : 'Nothing matches that search.'
   }
-  $('older').onclick = () => {
-    page--
-    render()
-  }
-  $('newer').onclick = () => {
-    page++
-    render()
-  }
-  $('nativeFamily').onchange = () => filter('nativeTab')
+  $('search').oninput = filter
+  for (const b of $('assetTabs').children)
+    b.onclick = () => {
+      tab = b.id
+      for (const other of $('assetTabs').children) other.classList.toggle('on', b === other)
+      $('search').value = ''
+      filter()
+    }
   async function save(o) {
     const value = o.native ? native.replica(native.entries.get(o.id)) : o
-    if (!storage || !value) return notify('Cannot save this variant')
+    if (!storage || !value) return notify('Cannot save this piece')
     try {
       await storage('kit:' + scope() + ':' + o.name, { ...value, name: o.name })
       notify('Saved to Assets › Saved · ' + o.name)
-      if ($('savedTab').classList.contains('on')) filter('savedTab')
+      if (tab === 'savedTab') filter()
     } catch {
-      notify('Could not save this variant. Check browser storage.')
+      notify('Could not save this piece. Check browser storage.')
     }
   }
-  return { filter, save }
+  return {
+    filter,
+    save,
+    clear: () => mark(null),
+    reset() {
+      $('kitTab').click()
+    },
+  }
 }

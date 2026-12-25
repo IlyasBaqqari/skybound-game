@@ -1,4 +1,5 @@
-import { catalog } from './catalog.js'
+import { catalog, guideStyles, newArrow } from './catalog.js'
+import { platformStyles, propStyles } from './styles.js'
 import * as T from 'three'
 export function blank() {
   return {
@@ -55,6 +56,39 @@ export function readAudio(file) {
   })
 }
 
+// The first platform editor had three plain shapes and one row of arrows.
+function upgradePlatform(o) {
+  o.style = { Rectangle: 'block', Round: 'round', Octagon: 'octagon' }[o.profile]
+  const row = Math.max(0, Math.min(4, Math.round(o.arrows) || 0)),
+    a = T.MathUtils.degToRad(o.heading || 0)
+  o.arrows = Array.from({ length: row }, (_, i) => {
+    const v = (i - (row - 1) / 2) * 0.16
+    return {
+      ...newArrow(),
+      x: T.MathUtils.clamp((o.across || 0) + v * Math.sin(a), -0.5, 0.5),
+      z: T.MathUtils.clamp((o.offset || 0) + v * Math.cos(a), -0.5, 0.5),
+      angle: ((-(o.heading || 0) % 360) + 360) % 360,
+      color: o.ink,
+    }
+  })
+  for (const k of ['profile', 'finish', 'heading', 'offset', 'across']) delete o[k]
+}
+// Areas began as a radius with no height limit. Keep what they covered.
+function upgradeArea(o) {
+  if (o.shape) return
+  Object.assign(o, {
+    id: crypto.randomUUID(),
+    shape: 'circle',
+    y: o.y - 60,
+    w: o.radius * 2,
+    h: 260,
+    d: o.radius * 2,
+    yaw: 0,
+  })
+  delete o.radius
+  delete o.count
+}
+
 export function validate({ draft, music }) {
   function check(ok) {
     if (!ok) throw Error('Invalid Skybound Studio file.')
@@ -73,18 +107,29 @@ export function validate({ draft, music }) {
         (o) => xyz(o) && ['Dig', 'Grow'].includes(o.mode) && num(o.radius, 16) && o.radius >= 1,
       ),
   )
-  check(
-    Array.isArray(draft.pois) &&
-      draft.pois.length <= 100 &&
-      draft.pois.every(
-        (o) =>
-          xyz(o) &&
-          num(o.radius, 150) &&
-          o.radius > 0 &&
-          typeof o.name === 'string' &&
-          /^#[\da-f]{6}$/i.test(o.color),
-      ),
-  )
+  check(Array.isArray(draft.pois) && draft.pois.length <= 150)
+  const areaIds = new Set()
+  for (const o of draft.pois) {
+    upgradeArea(o)
+    check(
+      xyz(o) &&
+        typeof o.id === 'string' &&
+        !areaIds.has(o.id) &&
+        ['box', 'circle', 'polygon'].includes(o.shape) &&
+        [o.w, o.h, o.d].every((n) => num(n, 1200) && n > 0) &&
+        num(o.yaw, 3600) &&
+        typeof o.name === 'string' &&
+        /^#[\da-f]{6}$/i.test(o.color),
+    )
+    areaIds.add(o.id)
+    if (o.shape === 'polygon')
+      check(
+        Array.isArray(o.points) &&
+          o.points.length >= 3 &&
+          o.points.length <= 200 &&
+          o.points.every(([u, v]) => num(u, 0.51) && num(v, 0.51)),
+      )
+  }
   check(
     Array.isArray(draft.paths) &&
       draft.paths.length <= 500 &&
@@ -158,19 +203,25 @@ export function validate({ draft, music }) {
     if (o.layers !== undefined) check(Number.isInteger(o.layers) && o.layers >= 2 && o.layers <= 7)
     if (o.fronds !== undefined) check(Number.isInteger(o.fronds) && o.fronds >= 3 && o.fronds <= 16)
     if (o.glow !== undefined) check(num(o.glow, 3))
-    if (o.kind === 'Platform')
+    if (o.kind === 'Platform') {
+      if (o.profile) upgradePlatform(o)
+      check(Object.hasOwn(platformStyles, o.style) && guideStyles.includes(o.guides))
+      check(/^#[0-9a-f]{6}$/i.test(o.ink) && Array.isArray(o.arrows) && o.arrows.length <= 24)
+      check(o.paint === undefined || (Number.isInteger(o.paint) && o.paint >= 0 && o.paint < 8))
       check(
-        ['Rectangle', 'Round', 'Octagon'].includes(o.profile) &&
-          ['Timber', 'Stone', 'Metal'].includes(o.finish) &&
-          ['None', 'Border', 'Sides'].includes(o.guides) &&
-          Number.isInteger(o.arrows) &&
-          o.arrows >= 0 &&
-          o.arrows <= 4 &&
-          num(o.across, 1) &&
-          num(o.offset, 1) &&
-          num(o.heading, 360) &&
-          /^#[0-9a-f]{6}$/i.test(o.ink),
+        o.arrows.every(
+          (a) =>
+            num(a.x, 0.5) &&
+            num(a.z, 0.5) &&
+            num(a.angle, 360) &&
+            num(a.size, 4) &&
+            a.size >= 0.25 &&
+            [1, 2, 3].includes(a.count) &&
+            /^#[0-9a-f]{6}$/i.test(a.color),
+        ),
       )
+    }
+    if (o.kind === 'Prop') check(Object.hasOwn(propStyles, o.style))
     if (o.kind === 'Replica')
       check(
         o.model &&
@@ -190,7 +241,7 @@ export function validate({ draft, music }) {
         b.radius >= 1 &&
         num(b.strength, 12) &&
         (b.hardness === undefined || (num(b.hardness, 0.95) && b.hardness >= 0)) &&
-        ['Raise', 'Lower', 'Flatten', 'Smooth', 'Restore', 'Plateau'].includes(b.mode),
+        ['Raise', 'Lower', 'Flatten', 'Smooth', 'Restore', 'Plateau', 'Excavate'].includes(b.mode),
     )
   check(
     Array.isArray(draft.bookmarks) &&
@@ -311,7 +362,9 @@ export function sculpt(surface, mesh, original, brushes, incremental = false) {
           delta =
             (prior[k - 1] + prior[k + 1] + prior[k - stride] + prior[k + stride]) / 4 - prior[k]
           smoothed.push(idx, weight * delta)
-        } else heights[idx] += weight * delta
+        } else if (b.mode === 'Excavate')
+          heights[idx] = Math.min(heights[idx], T.MathUtils.lerp(heights[idx], b.y, weight))
+        else heights[idx] += weight * delta
       }
     }
     if (smoothed)

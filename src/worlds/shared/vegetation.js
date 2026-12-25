@@ -3,6 +3,50 @@ import { byPath, riftPlant } from '../saffron-rift/rift.js'
 import { nearRoad } from '../highland-park/valley.js'
 import * as T from 'three'
 
+// Normalised models, shared by the grove and Studio.
+export function highlandPlant(t, g, { mesh, box, rock }) {
+  if (t < 6) {
+    box(g, t === 4 ? 0xffefd6 : 0x654534, 0, 0.29, 0, 0.078, 0.66, 0.078)
+    if (t < 2) {
+      for (let j = 0; j < 4; j++)
+        mesh(
+          g,
+          new T.ConeGeometry((0.27 - j * 0.04) * (t ? 0.73 : 1), 0.39, 7),
+          [0x175143, 0x1d7654, 0x2d975e, 0x62b753][j],
+          0,
+          0.42 + j * 0.15,
+          0,
+        )
+    } else {
+      const palette = [
+        [0x468f30, 0x79bf46],
+        [0xd96629, 0xfba637],
+        [0x9ab839, 0xcce654],
+        [0x228450, 0x44ac68],
+      ][t - 2]
+      rock(g, palette[0], 0, 0.68, 0, 0.36, 0.31, 0.35)
+      rock(g, palette[1], 0.08, 0.83, 0.04, 0.25, 0.24, 0.27)
+      rock(g, palette[1], -0.22, 0.69, -0.11, 0.23, 0.19, 0.2)
+    }
+  } else if (t === 9) {
+    for (let j = -1; j < 2; j++)
+      mesh(
+        g,
+        new T.CylinderGeometry(0.11, 0.14, 0.7 - Math.abs(j) * 0.26, 6),
+        0x397d51,
+        j * 0.17,
+        0.36,
+        0,
+      )
+  } else if (t === 6) rock(g, 0x59a237, 0, 0.24, 0, 0.66, 0.38, 0.51)
+  else {
+    for (let i = -1; i <= 1; i++) {
+      mesh(g, new T.ConeGeometry(0.12, 0.56, 4), 0x499337, i * 0.19, 0.26, 0).rotation.z = -i * 0.38
+      rock(g, t === 7 ? 0xffcd30 : 0xffe3ea, i * 0.26, 0.54, i * 0.1, 0.124, 0.104, 0.124)
+    }
+  }
+}
+
 export function createVegetation({
   geometry,
   scene,
@@ -251,47 +295,7 @@ export function createVegetation({
       const g = new T.Group()
       if (region.isles) plantIsles(t, g, { mesh, box, rock }, riftPlant)
       else if (region.rift) riftPlant(t, g, { mesh, box, rock })
-      else if (t < 6) {
-        box(g, t === 4 ? 0xffefd6 : 0x654534, 0, 0.29, 0, 0.078, 0.66, 0.078)
-        if (t < 2) {
-          for (let j = 0; j < 4; j++)
-            mesh(
-              g,
-              new T.ConeGeometry((0.27 - j * 0.04) * (t ? 0.73 : 1), 0.39, 7),
-              [0x175143, 0x1d7654, 0x2d975e, 0x62b753][j],
-              0,
-              0.42 + j * 0.15,
-              0,
-            )
-        } else {
-          const palette = [
-            [0x468f30, 0x79bf46],
-            [0xd96629, 0xfba637],
-            [0x9ab839, 0xcce654],
-            [0x228450, 0x44ac68],
-          ][t - 2]
-          rock(g, palette[0], 0, 0.68, 0, 0.36, 0.31, 0.35)
-          rock(g, palette[1], 0.08, 0.83, 0.04, 0.25, 0.24, 0.27)
-          rock(g, palette[1], -0.22, 0.69, -0.11, 0.23, 0.19, 0.2)
-        }
-      } else if (t === 9) {
-        for (let j = -1; j < 2; j++)
-          mesh(
-            g,
-            new T.CylinderGeometry(0.11, 0.14, 0.7 - Math.abs(j) * 0.26, 6),
-            0x397d51,
-            j * 0.17,
-            0.36,
-            0,
-          )
-      } else if (t === 6) rock(g, 0x59a237, 0, 0.24, 0, 0.66, 0.38, 0.51)
-      else {
-        for (let i = -1; i <= 1; i++) {
-          mesh(g, new T.ConeGeometry(0.12, 0.56, 4), 0x499337, i * 0.19, 0.26, 0).rotation.z =
-            -i * 0.38
-          rock(g, t === 7 ? 0xffcd30 : 0xffe3ea, i * 0.26, 0.54, i * 0.1, 0.124, 0.104, 0.124)
-        }
-      }
+      else highlandPlant(t, g, { mesh, box, rock })
       if (!species[t].length) continue
       batch(g)
       const o = g.children[0],
@@ -330,6 +334,7 @@ export function createVegetation({
           .setPosition(x, y, z)
         m.setMatrixAt(i, mat)
       })
+      m.userData.species = t
       m.castShadow = t < 6
       m.receiveShadow = true
       grove.add(m)

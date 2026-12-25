@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { basin } from '../src/studio/basins.js'
+import { liquidSolver } from '../src/studio/liquids.js'
 import { terrainHit, sculpt } from '../src/studio/project.js'
 import { createGrid } from '../src/worlds/shared/grid.js'
 import { pullFace } from '../src/studio/extrude.js'
 import { angles, collider } from '../src/studio/catalog.js'
-import { column, volumes } from '../src/studio/volume.js'
+import { column, gaps, volumes } from '../src/studio/volume.js'
 
 assert.deepEqual(column(0, 0, 15, [{ x: 0, y: 6, z: 0, radius: 3, mode: 'Dig' }]), [
   [-Infinity, 3],
@@ -42,14 +42,52 @@ for (const isles of [false, true]) {
     [42, 0],
   ].map(([x, z]) => ({ x, z, mode: 'Lower', strength: 5, hardness: 0.55, radius: 7 }))
   for (const stamp of stamps) sculpt(surface, mesh, original, [stamp], true)
-  const filled = basin(surface, { x: 0, z: 0, y: 18 })
-  assert.ok(filled.contains(14, 14), 'connected arm')
-  assert.ok(!filled.contains(0, 14), 'outside the L')
-  assert.ok(!filled.contains(42, 0), 'disconnected hollow')
-  assert.ok(filled.volume > 0 && filled.depth.every((d) => d >= 0))
-  const over = basin(surface, { x: 0, z: 0, y: 35 })
-  assert.ok(over.level <= 20 && over.level > 19.95)
-  assert.equal(basin(surface, { x: 100, z: 50, y: 23 }), null)
+  const flat = { openings: () => new Map(), spans: () => null }
+  const solver = liquidSolver(surface, flat),
+    dry = new Uint8Array(heights.length)
+  const solve = (pools, seeds = dry) => solver.solve(pools, seeds, () => 5)
+  const inside = (body, x, z) => solver.contains(body, body.level, x, z)
+  const water = (x, z, y) => ({ kind: 'Water', x, z, y })
+  {
+    const [body] = solve([water(0, 0, 18)]).bodies
+    const { volume, depth } = solver.geometry(body, () => body.level)
+    assert.ok(inside(body, 14, 14), 'connected arm')
+    assert.ok(!inside(body, 0, 14), 'outside the L')
+    assert.ok(!inside(body, 42, 0), 'disconnected hollow')
+    assert.ok(volume > 0 && depth.every((d) => d >= 0))
+    const [over] = solve([water(0, 0, 35)]).bodies
+    assert.ok(over.spill && over.level <= 20 && over.level > 19.95)
+    const open = water(100, 50, 23)
+    assert.equal(solve([open]).results.get(open).state, 'dry')
+    // Two pools in one hollow are one body, at the higher level.
+    const low = water(14, 14, 16.5),
+      high = water(0, 0, 18),
+      apart = water(42, 0, 17)
+    const merged = solve([low, high, apart])
+    assert.equal(merged.bodies.length, 2)
+    assert.equal(merged.results.get(low).state, 'joined')
+    assert.equal(merged.results.get(low).body.level, 18)
+    for (let k = 0; k < heights.length; k++)
+      assert.ok(merged.bodies.filter((b) => b.mask[k]).length < 2, 'one body per column')
+    // An inland hole below sea level stays dry until liquid is added.
+    const deep = heights.slice()
+    sculpt(surface, mesh, original, [
+      { x: 0, z: 0, y: -4, mode: 'Excavate', strength: 1, hardness: 0.5, radius: 12 },
+    ])
+    assert.ok(surface.height(0, 0) < 0)
+    assert.equal(solve([]).sea.list.length, 0)
+    // Existing water keeps its shore, joins a lower fill and yields to a higher one.
+    const { stride: s } = grid
+    const seeds = new Uint8Array(heights.length)
+    for (let k = 0; k < s * grid.zGrid.length; k++) if (heights[k] < 5) seeds[k] = 1
+    const below = water(0, 0, 3),
+      above = water(0, 0, 9)
+    assert.equal(solve([below], seeds).results.get(below).state, 'joined')
+    const raised = solve([above], seeds)
+    assert.equal(raised.sea.list.length, 0)
+    assert.equal(raised.bodies[0].level, 9)
+    heights.set(deep)
+  }
   const before = heights.slice()
   sculpt(surface, mesh, original, stamps)
   assert.deepEqual(heights, before)
@@ -93,6 +131,53 @@ for (const isles of [false, true]) {
   vol.update({ ...dig, mode: 'Grow' })
   assert.ok(Math.abs(vol.hit(point).y - originalY - 5) < 0.05)
   vol.reset()
+}
+{
+  // A pool drains sideways into a tunnel dug from it, but not into a sealed cave.
+  const surface = createGrid({ region: { isles: true } })
+  const { grid, heights } = surface
+  grid.xGrid = grid.zGrid = surface.wideGrid
+  grid.stride = surface.wideGrid.length
+  const { stride: s, xGrid: X } = grid
+  for (let k = 0; k < s * s; k++)
+    heights[k] = Math.hypot(X[k % s], X[Math.floor(k / s)]) < 12 ? 10 : 20
+  const tunnel = [14, 18, 22].map((x) => ({ mode: 'Dig', x, y: 13, z: 0, radius: 4 }))
+  const cave = { mode: 'Dig', x: 0, y: 2, z: 0, radius: 4 }
+  const ops = [...tunnel, cave],
+    cuts = new Map()
+  grid.cutMask = new Set()
+  const spans = (x, z, y) => column(x, z, y, ops)
+  for (let k = 0; k < s * s; k++) {
+    const x = X[k % s],
+      z = X[Math.floor(k / s)]
+    if (!ops.some((o) => Math.hypot(x - o.x, z - o.z) < o.radius)) continue
+    cuts.set(k, gaps(spans(x, z, heights[k])))
+    for (const n of [k, k - 1, k - s, k - s - 1]) grid.cutMask.add(n)
+  }
+  const solver = liquidSolver(surface, { spans, openings: () => cuts })
+  const seeds = new Uint8Array(heights.length)
+  const pool = { kind: 'Water', x: 0, z: 0, y: 14, bed: 10 },
+    lower = { kind: 'Water', x: 0, z: 0, y: 1, bed: -2 }
+  const { bodies, results } = solver.solve([pool, lower], seeds, () => 5)
+  assert.equal(bodies.length, 1)
+  assert.equal(results.get(lower).state, 'under')
+  assert.ok(solver.contains(bodies[0], 14, 0, 0, 13), 'open pool')
+  assert.ok(solver.contains(bodies[0], 14, 20.25, 0, 12), 'flooded tunnel')
+  assert.ok(!solver.contains(bodies[0], 14, 20.25, 0, 20), 'ground above the tunnel')
+  assert.ok(!solver.contains(bodies[0], 14, 0, 0, -1), 'sealed cave below the pool')
+  const { positions } = solver.geometry(bodies[0], () => 14)
+  assert.ok(positions.some((v, i) => i % 3 === 0 && v > 20))
+  assert.ok(
+    positions.every((v, i) => i % 3 !== 1 || v === 14),
+    'one flat surface',
+  )
+  for (let i = 0; i < s * s; i++) if (X[i % s] < -150) seeds[i] = 1
+  heights.fill(1)
+  seeds.fill(1)
+  for (let i = 0; i < 4; i++) solver.solve([], seeds, () => 5)
+  const t = performance.now()
+  solver.solve([], seeds, () => 5)
+  console.log('Whole-map sea solve', (performance.now() - t).toFixed(1), 'ms')
 }
 const o = { x: 1, y: 2, z: 3, w: 4, h: 5, d: 6, pitch: 34, roll: 15, yaw: 80 }
 function face(o, axis, sign) {

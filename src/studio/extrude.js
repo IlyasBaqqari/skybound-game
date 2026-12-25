@@ -9,12 +9,12 @@ function project(p, camera) {
 // opposite face, including the base pivot when the top face is pulled.
 export function pullFace(base, axis, sign, amount) {
   const dim = ['w', 'h', 'd'][axis],
-    size = T.MathUtils.clamp(base[dim] + amount, 0.1, 150)
+    size = T.MathUtils.clamp(base[dim] + amount, 0.1, base.kind === 'Area' ? 1200 : 150)
   const shift = (size - base[dim]) * (axis === 1 ? (sign === 1 ? 0 : -1) : sign / 2)
   const v = new T.Vector3().setComponent(axis, shift).applyEuler(angles(base))
   return { [dim]: size, x: base.x + v.x, y: base.y + v.y, z: base.z + v.z }
 }
-export function extrusion($, camera, current, change, update, snap) {
+export function extrusion($, camera, current, change, update, snap, done) {
   const container = document.createElement('div')
   container.id = 'faces'
   $('work').append(container)
@@ -45,6 +45,7 @@ export function extrusion($, camera, current, change, update, snap) {
         update(current())
       }
       b.onlostpointercapture = () => {
+        if (drag) done()
         drag = null
       }
     }

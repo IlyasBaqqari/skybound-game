@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RUN, WALK } from '../player/speeds.js'
-import { catalog, collider } from './catalog.js'
+import { collider, variant } from './catalog.js'
 
 // Small modular route. Every piece is an ordinary editable object.
 export function trainingRoute(point, heading, gap, rise) {
@@ -11,25 +11,23 @@ export function trainingRoute(point, heading, gap, rise) {
     const x = point.x + dx * i * (gap + 5),
       z = point.z + dz * i * (gap + 5)
     const y = point.y + i * rise + height
+    const base = variant(kind === 'Collectible' ? kind : 'Platform', kind)
     const o = {
-      ...catalog[kind],
+      ...base,
       id: crypto.randomUUID(),
-      name: kind + ' · ' + (i + 1),
-      kind,
+      name: base.name + ' · ' + (i + 1),
       x,
       y,
       z,
       yaw: (heading * 180) / Math.PI,
       parts: 12,
     }
-    if (kind === 'Deck') o.y -= o.h
+    if (kind !== 'Collectible') o.y -= o.h
     result.push(o)
   }
   for (let i = 0; i < 6; i++) {
-    add('Deck', i)
-    if (i === 3) add('Checkpoint', i)
-    else if (i === 5) add('Finish', i)
-    else if (i) add('Collectible', i)
+    add(i === 3 ? 'check' : i === 5 ? 'finish' : 'deck', i)
+    if (i && i !== 3 && i !== 5) add('Collectible', i)
   }
   return result
 }

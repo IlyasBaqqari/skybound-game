@@ -1,6 +1,5 @@
 import { WALK } from './speeds.js'
 import { hideFlow } from '../ui/hud.js'
-import { waterline } from '../worlds/highland-park/valley.js'
 import * as T from 'three'
 
 export function createSwimming({
@@ -45,7 +44,8 @@ export function createSwimming({
   }
 
   function swim(dt, dx, dz) {
-    if (player.buffer > 0 && pos.y >= waterline - 1) {
+    // Tarns, pools and the sea all sit at different heights.
+    if (player.buffer > 0 && pos.y >= waterAt(pos.x, pos.z) - 1) {
       player.swimming = false
       player.buffer = 0
       player.vy = 8
@@ -67,15 +67,16 @@ export function createSwimming({
       body.rotation.x = body.position.y = 0
       return
     }
-    const surface = waterline - 0.92
+    const level = waterAt(pos.x, pos.z),
+      afloat = level - 0.92
     player.vy = Math.min(3.8, player.vy + dt * 22)
     pos.y = Math.max(bed, pos.y + player.vy * dt)
     if (pos.y <= bed) player.vy = Math.max(0, player.vy)
-    if (player.vy >= 0 && pos.y >= surface) {
-      pos.y = Math.max(surface, bed)
+    if (player.vy >= 0 && pos.y >= afloat) {
+      pos.y = Math.max(afloat, bed)
       player.vy = 0
     }
-    player.camY = T.MathUtils.damp(player.camY, Math.max(pos.y, waterline - 1.6), 7, dt)
+    player.camY = T.MathUtils.damp(player.camY, Math.max(pos.y, level - 1.6), 7, dt)
     if (dx || dz) runner.rotation.y = Math.atan2(-dx, -dz)
     player.phase += dt * 5
     body.rotation.x = -0.58

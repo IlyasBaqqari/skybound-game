@@ -1,8 +1,36 @@
 import * as T from 'three'
 import { positionAsset, angles } from './catalog.js'
+import { propStyles } from './styles.js'
 
 // Remember triangle ownership before the renderer turns the city into one draw.
-export function sources(game) {
+const pieceNames = {
+  deck: 'Timber deck',
+  crate: 'Crate',
+  pad: 'Launch pad',
+  bridge: 'Bridge deck',
+  log: 'Log crossing',
+  rock: 'Rock',
+  salt: 'Salt chimney',
+  masonry: 'Stonework',
+  ruin: 'Ruined columns',
+  alpine: 'Alpine summit',
+  house: 'Rooftop',
+  check: 'Checkpoint gate',
+  finish: 'Finish gate',
+  start: 'Start',
+  portal: 'Portal',
+}
+const detailNames = {
+  BoxGeometry: 'Block',
+  RoundedBoxGeometry: 'Block',
+  CylinderGeometry: 'Column',
+  ConeGeometry: 'Cone',
+  DodecahedronGeometry: 'Boulder',
+  OctahedronGeometry: 'Gem',
+  TorusGeometry: 'Hoop',
+  SphereGeometry: 'Dome',
+}
+export function sources(game, placeName = () => '') {
   const { blocks, grove, platforms, rings, abilities, bolts, tide, session } = game
   const entries = new Map(),
     ranges = [],
@@ -36,12 +64,16 @@ export function sources(game) {
           if (m.isMesh) offset += m.geometry.index?.count ?? m.geometry.attributes.position.count
         })
       if (start === offset) continue
-      const record = { id, start, end: offset, p: link?.p, label: link?.p?.kind || 'Scenery' }
+      const record = {
+        id,
+        start,
+        end: offset,
+        p: link?.p,
+        label: pieceNames[link?.p?.kind] ?? 'Platform',
+      }
       record.family = link?.p ? 'Platforms' : child.isGroup ? 'Structures' : 'Details'
       if (!link?.p)
-        record.label = child.isGroup
-          ? 'Structure'
-          : (child.geometry?.type ?? 'Scenery').replace('Geometry', '')
+        record.label = child.isGroup ? 'Structure' : (detailNames[child.geometry?.type] ?? 'Detail')
       record.owner = owner
       ranges.push(record)
       entries.set(id, record)
@@ -63,6 +95,13 @@ export function sources(game) {
       if (n.isMesh) interactive.set(n, r)
     })
   }
+  // The same species names the library uses.
+  function plants(t) {
+    const { region } = game.terrain
+    let id = (region.isles ? 'isles-' : region.rift ? 'rift-' : 'highland-') + t
+    if (region.isles && t < 2) id = 'rift-' + t
+    return propStyles[id] && { id, name: propStyles[id].name }
+  }
   function capture() {
     baked = blocks.children[0]
     original = baked.geometry.attributes.position.array.slice()
@@ -77,7 +116,8 @@ export function sources(game) {
         const p = trees.get(key(point.x, point.z))
         const r = {
           id: 'plant:' + j + ':' + i,
-          label: p ? 'Tree' : 'Vegetation',
+          label: plants(m.userData.species)?.name ?? (p ? 'Tree' : 'Plant'),
+          style: plants(m.userData.species)?.id,
           mesh: m,
           index: i,
           matrix,
@@ -149,7 +189,9 @@ export function sources(game) {
       centre = box.getCenter(new T.Vector3())
     r.o = {
       id: r.id,
-      name: r.label + ' · ' + r.id.split(':').slice(1).join(':'),
+      name: [r.label, placeName(centre), r.id.split(':').slice(1).join(':')]
+        .filter(Boolean)
+        .join(' · '),
       kind: r.label,
       x: centre.x,
       y: box.min.y,

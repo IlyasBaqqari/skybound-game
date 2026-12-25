@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { buildPlatform, platformStyles, propModel, propStyles } from './styles.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Asset origins are on the ground. Dimensions double as the collision contract.
@@ -6,60 +7,75 @@ export const catalog = {}
 function asset(group, name, color, w, h, d, solid = false) {
   catalog[name] = { group, color, w, h, d, solid }
 }
-asset('Traversal', 'Platform', '#d5a578', 7, 0.65, 7, true)
-asset('Traversal', 'Deck', '#e5ae67', 5, 0.6, 5, true)
-asset('Traversal', 'Bridge', '#b96a38', 4, 0.7, 12, true)
-asset('Traversal', 'Beam', '#ca8449', 1, 0.5, 9, true)
-asset('Traversal', 'Wall', '#9caabd', 2, 7, 10, true)
-asset('Traversal', 'Crate', '#b37339', 2, 2, 2, true)
-asset('Traversal', 'Pillar', '#c1b9aa', 3, 8, 3, true)
-asset('Traversal', 'Island', '#78b555', 7, 3, 7, true)
-asset('Nature', 'Pine', '#258365', 4, 9, 4)
-asset('Nature', 'Fir', '#79a8a3', 3, 7, 3)
-asset('Nature', 'Oak', '#75af43', 6, 8, 6)
-asset('Nature', 'Palm', '#49b783', 6, 8, 6)
-asset('Nature', 'Boulder', '#89939f', 4, 3, 4)
-asset('Nature', 'Bush', '#75ab3e', 2, 1.5, 2)
-asset('Nature', 'Flower', '#ff9aab', 0.8, 1, 0.8)
-asset('Nature', 'Crystal', '#72daef', 2, 4, 2)
-asset('Town', 'Cabin', '#f0c890', 7, 6, 6)
-asset('Town', 'Tower', '#eae0c6', 5, 12, 5)
-asset('Town', 'Bench', '#b17744', 3, 1.4, 1)
-asset('Town', 'Fence', '#bf8049', 4, 1.5, 0.35)
-asset('Town', 'Lamp', '#455068', 1, 5, 1)
-asset('Town', 'Flag', '#ff6839', 2, 4, 0.4)
-asset('Course', 'Checkpoint', '#50efe1', 2, 3, 1)
-asset('Course', 'Collectible', '#ffc446', 1, 1, 1)
-asset('Course', 'Finish', '#ff773c', 5, 4, 0.6)
-asset('Course', 'Jump', '#51caff', 1, 1, 1)
-asset('Course', 'Dash', '#c899ff', 1, 1, 1)
-asset('Course', 'Run', '#ffd457', 1, 1, 1)
-asset('Course', 'Flow bolt', '#9dff45', 1, 1, 1)
+asset('Platforms', 'Platform', '#ffffff', 5, 1.4, 5, true)
+asset('Props', 'Prop', '#ffffff', 4, 8, 4)
+asset('Gameplay', 'Collectible', '#ffc446', 1, 1, 1)
+asset('Gameplay', 'Jump', '#51caff', 1, 1, 1)
+asset('Gameplay', 'Dash', '#c899ff', 1, 1, 1)
+asset('Gameplay', 'Run', '#ffd457', 1, 1, 1)
+asset('Gameplay', 'Flow bolt', '#9dff45', 1, 1, 1)
 asset('Terrain', 'Replica', '#ffffff', 1, 1, 1)
-export const platformDefaults = {
-  profile: 'Rectangle',
-  finish: 'Timber',
-  guides: 'Sides',
-  arrows: 1,
-  heading: 0,
-  offset: 0,
-  across: 0,
-  ink: '#fff3cd',
+export const gameplay = ['Collectible', 'Jump', 'Dash', 'Run', 'Flow bolt']
+// Early drafts used simplified stand-ins. They still load and look the same,
+// but new pieces come from the game's builders in styles.js.
+const old = (...a) => asset('Earlier draft', ...a)
+old('Deck', '#e5ae67', 5, 0.6, 5, true)
+old('Bridge', '#b96a38', 4, 0.7, 12, true)
+old('Beam', '#ca8449', 1, 0.5, 9, true)
+old('Wall', '#9caabd', 2, 7, 10, true)
+old('Crate', '#b37339', 2, 2, 2, true)
+old('Pillar', '#c1b9aa', 3, 8, 3, true)
+old('Island', '#78b555', 7, 3, 7, true)
+old('Pine', '#258365', 4, 9, 4)
+old('Fir', '#79a8a3', 3, 7, 3)
+old('Oak', '#75af43', 6, 8, 6)
+old('Palm', '#49b783', 6, 8, 6)
+old('Boulder', '#89939f', 4, 3, 4)
+old('Bush', '#75ab3e', 2, 1.5, 2)
+old('Flower', '#ff9aab', 0.8, 1, 0.8)
+old('Crystal', '#72daef', 2, 4, 2)
+old('Cabin', '#f0c890', 7, 6, 6)
+old('Tower', '#eae0c6', 5, 12, 5)
+old('Bench', '#b17744', 3, 1.4, 1)
+old('Fence', '#bf8049', 4, 1.5, 0.35)
+old('Lamp', '#455068', 1, 5, 1)
+old('Flag', '#ff6839', 2, 4, 0.4)
+old('Checkpoint', '#50efe1', 2, 3, 1)
+old('Finish', '#ff773c', 5, 4, 0.6)
+export const guideStyles = ['None', 'Sides', 'Border', 'Launch', 'Wall run']
+export const newArrow = () => ({ x: 0, z: 0, angle: 0, size: 1, count: 1, color: '#ffba34' })
+// A ready-to-place piece in one of the game's own styles.
+export function variant(kind, id) {
+  if (kind === 'Platform') {
+    const { name, w, h, d, paint, tint } = platformStyles[id]
+    return {
+      ...catalog.Platform,
+      kind,
+      style: id,
+      name,
+      w,
+      h,
+      d,
+      paint,
+      color: tint ? '#d5a578' : '#ffffff',
+      guides: 'None',
+      ink: '#fff3cd',
+      arrows: [],
+    }
+  }
+  if (kind === 'Prop') {
+    const { name, solid } = propStyles[id],
+      size = propModel(id).size
+    const [w, h, d] = size.toArray().map((n) => Math.max(0.1, Math.round(n * 100) / 100))
+    return { ...catalog.Prop, kind, style: id, name, w, h, d, solid }
+  }
+  return { ...catalog[kind], kind, name: kind }
 }
-Object.assign(catalog.Platform, platformDefaults)
-export const details = {
-  Pine: { bark: '#82482b', layers: 3 },
-  Fir: { bark: '#82482b', layers: 3 },
-  Oak: { bark: '#82482b' },
-  Palm: { bark: '#82482b', fronds: 7 },
-  Tower: { roof: '#304558', glass: '#ffe2a1' },
-  Cabin: { roof: '#b54d34', glass: '#ffe2a1' },
-  Lamp: { glass: '#ffe49c', glow: 0.5 },
-  Deck: { bark: '#82482b', rails: false },
-  Bridge: { bark: '#82482b', rails: false },
-  Beam: { bark: '#82482b', rails: false },
+// What a piece does during a playtest.
+export function role(o) {
+  if (o.kind === 'Platform') return { check: 'Checkpoint', finish: 'Finish' }[o.style]
+  return o.kind
 }
-for (const [kind, options] of Object.entries(details)) Object.assign(catalog[kind], options)
 
 export function makeAsset(o, kit) {
   const root = new T.Group(),
@@ -88,63 +104,14 @@ export function makeAsset(o, kit) {
       part(geo, c, 0, 0, 0, 1, 1, 1).material.vertexColors = true
       break
     }
-    case 'Platform': {
-      const round = o.profile !== 'Rectangle'
-      const body = round
-        ? part(
-            new T.CylinderGeometry(0.5, 0.5, 1, o.profile === 'Round' ? 32 : 8),
-            c,
-            0,
-            0.5,
-            0,
-            1,
-            1,
-            1,
-          )
-        : box(c, 0, 0.5, 0, 1, 1, 1)
-      if (o.finish === 'Metal') {
-        body.material.metalness = 0.55
-        body.material.roughness = 0.32
-      }
-      if (o.finish === 'Stone') body.material.roughness = 1
-      if (o.finish === 'Timber')
-        for (let i = 1; i < o.parts; i++) {
-          const z = i / o.parts - 0.5
-          box(tint(0.55), 0, 1.002, z, round ? 0.9 * Math.sqrt(1 - 4 * z * z) : 1, 0.004, 0.008)
-        }
-      if (o.guides !== 'None') {
-        if (round)
-          part(
-            new T.RingGeometry(0.42, 0.455, o.profile === 'Round' ? 32 : 8).rotateX(-Math.PI / 2),
-            o.ink,
-            0,
-            1.015,
-            0,
-            1,
-            1,
-            1,
-          )
-        else
-          for (const s of [-1, 1]) {
-            box(o.ink, s * 0.455, 1.015, 0, 0.04, 0.024, 0.96)
-            if (o.guides === 'Border') box(o.ink, 0, 1.015, s * 0.455, 0.88, 0.024, 0.04)
-          }
-      }
-      const a = T.MathUtils.degToRad(o.heading)
-      for (let i = 0; i < Math.min(4, o.arrows); i++)
-        for (const sign of [-1, 1]) {
-          const u = sign * 0.073,
-            v = (i - (o.arrows - 1) / 2) * 0.16
-          box(
-            o.ink,
-            o.across + u * Math.cos(a) + v * Math.sin(a),
-            1.055,
-            o.offset + v * Math.cos(a) - u * Math.sin(a),
-            0.2,
-            0.028,
-            0.05,
-          ).rotation.y = a - sign * 0.58
-        }
+    case 'Platform':
+      root.add(new T.Mesh())
+      break
+    case 'Prop': {
+      const { geometry, material } = propModel(o.style)
+      const m = new T.Mesh(geometry.clone(), material.clone())
+      m.castShadow = m.receiveShadow = true
+      root.add(m)
       break
     }
     case 'Pine':
@@ -273,7 +240,7 @@ export function makeAsset(o, kit) {
   }
   // The kit pieces share a finish. Bake boards, stripes and arrows into a
   // single vertex-coloured mesh, not a draw per plank or marking.
-  if (['Platform', 'Deck', 'Beam', 'Bridge'].includes(k)) {
+  if (['Deck', 'Beam', 'Bridge'].includes(k)) {
     const pieces = root.children.map((m) => {
       m.updateMatrix()
       const geom = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
@@ -300,10 +267,28 @@ export function angles(o) {
   const rad = T.MathUtils.degToRad
   return new T.Euler(rad(o.pitch || 0), rad(o.yaw || 0), rad(o.roll || 0), 'YXZ')
 }
+// Real pieces keep their board, brick and arrow sizes at any deck size. Rebuild
+// them in metres and cancel the scale that the move and resize handles use.
+export function fitPlatform(root, o, scale = root.scale) {
+  const { x: w, y: h, z: d } = scale,
+    key = JSON.stringify([o.style, w, h, d, o.paint, o.color, o.guides, o.ink, o.arrows])
+  const [old] = root.children
+  if (root.userData.built !== key) {
+    const next = buildPlatform({ ...o, w, h, d })
+    next.material.flatShading = true
+    old.geometry.dispose()
+    old.material.dispose()
+    root.remove(old)
+    root.add(next)
+    root.userData.built = key
+  }
+  root.children[0].scale.set(1 / w, 1 / h, 1 / d)
+}
 export function positionAsset(root, o) {
   root.position.set(o.x, o.y, o.z)
   root.scale.set(o.w, o.h, o.d)
   root.rotation.copy(angles(o))
+  if (o.kind === 'Platform' && platformStyles[o.style]) fitPlatform(root, o)
 }
 export function dispose(root) {
   root.traverse((n) => {
@@ -315,16 +300,20 @@ export function dispose(root) {
 export function collider(o) {
   const box = new T.Box3(new T.Vector3(-o.w / 2, 0, -o.d / 2), new T.Vector3(o.w / 2, o.h, o.d / 2))
   box.applyMatrix4(new T.Matrix4().makeRotationFromEuler(angles(o)))
-  const centre = box.getCenter(new T.Vector3())
+  const centre = box.getCenter(new T.Vector3()),
+    style = o.kind === 'Platform' ? platformStyles[o.style] : null
+  const level = !o.pitch && !o.roll
   return {
     x: o.x + centre.x,
     y: o.y + box.max.y,
     z: o.z + centre.z,
     w: box.max.x - box.min.x,
     d: box.max.z - box.min.z,
-    bottom: o.y + box.min.y,
-    kind: 'deck',
-    radius: o.profile === 'Round' && o.w === o.d && !o.pitch && !o.roll ? o.w / 2 : undefined,
+    // Bridges and piers can be walked or swum beneath.
+    bottom: style?.open && level ? o.y + o.h - Math.min(o.h, style.open) : o.y + box.min.y,
+    kind: style?.kind ?? 'deck',
+    striped: style?.striped || o.guides === 'Wall run' || undefined,
+    radius: style?.round && o.w === o.d && level ? o.w / 2 : undefined,
     studio: true,
   }
 }

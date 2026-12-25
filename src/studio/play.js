@@ -1,7 +1,7 @@
 import * as T from 'three'
-import { collider, dispose } from './catalog.js'
+import { collider, dispose, role } from './catalog.js'
 
-export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, music) {
+export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, music, onCollect) {
   const {
     actor,
     session,
@@ -140,27 +140,32 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
       if (route.length < 8000 && (!route.length || route.at(-1).distanceToSquared(pos) > 0.22))
         route.push(pos.clone())
       for (const o of objects) {
+        const kind = role(o),
+          reach = o.kind === 'Platform' ? 4.5 : 0
+        if (!kind) continue
         const swap = Math.abs(o.yaw % 180) === 90
         if (
           collected.has(o.id) ||
           Math.abs(pos.x - o.x) > (swap ? o.d : o.w) / 2 + 0.55 ||
           Math.abs(pos.z - o.z) > (swap ? o.w : o.d) / 2 + 0.55 ||
-          pos.y > o.y + o.h ||
+          pos.y > o.y + o.h + reach ||
+          (reach && pos.y < o.y + o.h - 0.1) ||
           pos.y + 1.9 < o.y
         )
           continue
-        if (o.kind === 'Checkpoint') {
+        if (kind === 'Checkpoint') {
           checkpoint = { x: pos.x, y: pos.y, z: pos.z, heading: player.yaw }
           race.checkpoint = { ...checkpoint }
-        } else if (o.kind === 'Collectible' && session.studioBlank && !session.mode) {
+        } else if (kind === 'Collectible' && session.studioBlank && !session.mode) {
           race.score++
+          onCollect(o)
           game.update()
-        } else if (o.kind === 'Finish' && session.mode) ended = true
-        else if (['Jump', 'Dash', 'Run'].includes(o.kind))
-          abilities.store(o.kind === 'Run' ? 'surf' : o.kind.toLowerCase())
+        } else if (kind === 'Finish' && session.mode) ended = true
+        else if (['Jump', 'Dash', 'Run'].includes(kind))
+          abilities.store(kind === 'Run' ? 'surf' : kind.toLowerCase())
         else continue
         collected.add(o.id)
-        if (!['Checkpoint', 'Finish'].includes(o.kind)) models.get(o.id).visible = false
+        if (!['Checkpoint', 'Finish'].includes(kind)) models.get(o.id).visible = false
       }
     }
     count = race.score

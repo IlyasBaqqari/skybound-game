@@ -1,314 +1,354 @@
 import * as T from 'three'
 import { lavaMaterial } from '../worlds/solara-isles/eruption.js'
+import { liquidSolver } from './liquids.js'
 
-// Same diagonal and six neighbours as the gameplay terrain. The candidate
-// volume is the connected component below the selected surface elevation.
-function triangle({ grid, axisIndex }, x, z) {
-  const u = axisIndex(x, -164, 76),
-    v = axisIndex(z, -320, -92)
-  const i = Math.floor(u),
-    j = Math.floor(v),
-    k = i + j * grid.stride
-  return [k + 1, k + grid.stride, u - i + v - j <= 1 ? k : k + grid.stride + 1]
-}
-function regionBelow(surface, seed, level) {
-  const {
-    grid: { stride: s, zGrid },
-    heights,
-  } = surface
-  const stack = [seed],
-    inside = new Set([seed])
-  const offsets = [1, -1, s, -s, 1 - s, s - 1]
-  while (stack.length) {
-    const k = stack.pop()
-    if (
-      k % s === 0 ||
-      k % s === s - 1 ||
-      k < s ||
-      k >= s * (zGrid.length - 1) ||
-      inside.size > 18000
-    )
-      return null
-    for (const d of offsets) {
-      const n = k + d
-      if (!inside.has(n) && heights[n] < level) {
-        inside.add(n)
-        stack.push(n)
-      }
-    }
-  }
-  return inside
-}
-export function basin(surface, p) {
-  const {
-    heights,
-    grid: { stride: s, xGrid: X, zGrid: Z },
-  } = surface
-  const bed = surface.height(p.x, p.z)
-  if (!Number.isFinite(bed) || p.y <= bed + 0.01) return null
-  const seed = triangle(surface, p.x, p.z).reduce((a, b) => (heights[a] < heights[b] ? a : b))
-  let level = p.y,
-    inside = regionBelow(surface, seed, level)
-  if (!inside) {
-    let low = bed,
-      high = level
-    // A spill at the requested height should stop at the lip, not flood the map.
-    for (let i = 0; i < 12; i++) {
-      const mid = (low + high) / 2,
-        cells = regionBelow(surface, seed, mid)
-      if (cells) {
-        inside = cells
-        low = mid
-      } else high = mid
-    }
-    if (!inside || low - bed < 0.04) return null
-    level = low
-  }
-  const squares = new Set()
-  for (const k of inside) {
-    squares.add(k)
-    squares.add(k - 1)
-    squares.add(k - s)
-    squares.add(k - s - 1)
-  }
-  const positions = [],
-    depth = []
-  let volume = 0
-  function clip(ids) {
-    const poly = []
-    for (let i = 0; i < 3; i++) {
-      const a = ids[i],
-        b = ids[(i + 1) % 3],
-        x = X[a % s],
-        z = Z[Math.floor(a / s)]
-      if (inside.has(a)) poly.push([x, z, level - heights[a]])
-      if (inside.has(a) !== inside.has(b)) {
-        const t = (level - heights[a]) / (heights[b] - heights[a])
-        poly.push([x + t * (X[b % s] - x), z + t * (Z[Math.floor(b / s)] - z), 0])
-      }
-    }
-    for (let i = 2; i < poly.length; i++) {
-      const a = poly[0],
-        b = poly[i - 1],
-        c = poly[i]
-      const area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2
-      volume += (area * (a[2] + b[2] + c[2])) / 3
-      for (const [x, z, d] of [a, b, c]) {
-        positions.push(x, level, z)
-        depth.push(d)
-      }
-    }
-  }
-  for (const k of squares) {
-    clip([k, k + s, k + 1])
-    clip([k + s, k + s + 1, k + 1])
-  }
-  return {
-    positions,
-    depth,
-    level,
-    volume,
-    inside,
-    contains(x, z) {
-      return surface.height(x, z) < level && triangle(surface, x, z).some((k) => inside.has(k))
-    },
-  }
-}
-
-export function createBasins({ terrain, display }, $, notify, change, getDraft, focus, excavate) {
+// Pools, the sea and tunnels share one solver, so liquids join where they meet.
+export function createBasins(game, volume, tools) {
+  const { terrain, display, landscapeSource, actor } = game
+  const { $, notify, change, cancelChange, getDraft, focus, excavate } = tools
   const { surface, water, region } = terrain
   const group = new T.Group()
   display.scene.add(group)
   const hot = lavaMaterial()
   hot.uniforms.t = water.waterMaterial.uniforms.time
   hot.uniforms.mist = water.waterMaterial.uniforms.mist
-  const active = []
-  function clear() {
+  const solver = liquidSolver(surface, volume),
+    sand = new T.Color(0xe6c780),
+    basalt = new T.Color(0x4a3436)
+  let seeds,
+    ground,
+    stained = false,
+    solved = null,
+    chosen = null,
+    moving = null,
+    playing = false
+  const levelAt = (k) => {
+    const { xGrid, zGrid, stride: s } = surface.grid
+    return water.seaLevel(xGrid[k % s], zGrid[Math.floor(k / s)])
+  }
+  function clearDrawing() {
     for (const node of group.children) node.geometry.dispose()
     group.clear()
-    active.length = 0
-    surface.pondAt = region.lavaAt = undefined
   }
-  function draw(p, b) {
+  function clear() {
+    clearDrawing()
+    solved = chosen = moving = seeds = null
+    surface.liquidAt = region.lavaAt = undefined
+  }
+  function draw(kind, { positions, depth }) {
+    if (!positions.length) return
     const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(b.positions, 3))
-    g.setAttribute('depth', new T.Float32BufferAttribute(b.depth, 1))
-    if (p.kind === 'Lava') {
+    g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+    g.setAttribute('depth', new T.Float32BufferAttribute(depth, 1))
+    if (kind === 'Lava') {
       g.rotateX(Math.PI / 2)
       const lava = new T.Mesh(g, hot)
       lava.rotation.x = -Math.PI / 2
       group.add(lava)
-    } else {
+    } else
       for (const original of [water.waterMesh, ...water.waterLayers]) {
         const m = new T.Mesh(g, original.material)
         m.position.y = original.position.y
         m.renderOrder = original.renderOrder
         group.add(m)
       }
+  }
+  function bodyAt(x, z, feet) {
+    if (!solved) return
+    for (const body of solved.bodies) if (solver.contains(body, body.level, x, z, feet)) return body
+    const level = water.seaLevel(x, z)
+    if (solver.contains(solved.sea, level, x, z, feet)) return { ...solved.sea, level }
+  }
+  // The game's lakes have sandy beds. Give pools the same, and lava scorched rock.
+  function paintBeds(bodies) {
+    if (!bodies.length && !stained) return
+    const { color } = landscapeSource.mesh.geometry.attributes,
+      tone = new T.Color()
+    color.array.set(ground)
+    for (const { mask, level, kind } of bodies)
+      for (let k = 0; k < mask.length; k++) {
+        if (!mask[k]) continue
+        tone.fromArray(ground, k * 3)
+        tone.lerp(
+          kind === 'Lava' ? basalt : sand,
+          0.35 + 0.65 * T.MathUtils.smoothstep(level - surface.heights[k], 0, 1.4),
+        )
+        tone.toArray(color.array, k * 3)
+      }
+    color.needsUpdate = true
+    stained = bodies.length > 0
+  }
+  // Remember the scene's own water before any edits are applied.
+  function capture() {
+    seeds = surface.flooded.slice()
+    ground = landscapeSource.mesh.geometry.attributes.color.array.slice()
+    stained = false
+    surface.liquidAt = (x, z) => bodyAt(x, z, playing ? actor.pos.y : undefined)
+    region.lavaAt = (x, z) => {
+      const body = surface.liquidAt(x, z)
+      return body?.kind === 'Lava' ? body.level : undefined
     }
   }
-  function find(kind, x, z) {
-    for (const { p, b } of active) if (p.kind === kind && b.contains(x, z)) return b.level
-  }
-  function rebuild() {
-    clear()
-    const list = $('pools')
-    list.replaceChildren()
-    const pools = getDraft().pools
-    pools.forEach((p, index) => {
-      const b = basin(surface, p)
-      const clash = b && active.some((a) => a.b.contains(p.x, p.z) || b.contains(a.p.x, a.p.z))
-      if (b && !clash) {
-        active.push({ p, b })
-        draw(p, b)
+  function rebuild(redrawSea = false) {
+    if (!seeds) return
+    clearDrawing()
+    solved = solver.solve(getDraft().pools, seeds, levelAt)
+    const { sea, bodies } = solved,
+      { flooded } = surface
+    let changed = redrawSea
+    for (let k = 0; k < sea.mask.length; k++) {
+      const next = sea.mask[k] ? 1 : 0
+      if (flooded[k] !== next) {
+        flooded[k] = next
+        changed = true
       }
-      const row = document.createElement('div')
-      row.className = 'pool'
-      const title = document.createElement('button')
-      title.textContent =
-        p.kind +
-        ' ' +
-        (index + 1) +
-        ' · ' +
-        (!b ? 'Dry / open' : clash ? 'Overlaps' : Math.round(b.volume) + ' m³')
-      title.onclick = () => focus(p, 22)
-      const text = document.createElement('small')
-      text.textContent =
-        b && !clash
-          ? 'Surface ' + b.level.toFixed(2) + ' m' + (b.level < p.y ? ' · spill limit' : '')
-          : 'Lower the terrain or drain this fill'
-      const edit = document.createElement('div')
-      edit.className = 'row'
-      for (const [label, delta] of [
-        ['Lower', -0.5],
-        ['Raise', 0.5],
-        [p.kind === 'Water' ? 'Lava' : 'Water', null],
-        ['Drain', 0],
-      ]) {
-        const btn = document.createElement('button')
-        btn.textContent = label
-        btn.onclick = () => {
+    }
+    if (changed) water.fillWater(landscapeSource.mesh.geometry)
+    if (surface.grid.cutMask?.size) draw('Water', solver.geometry(sea, levelAt, true))
+    paintBeds(bodies)
+    for (const body of bodies) {
+      const mesh = solver.geometry(body, () => body.level)
+      body.volume = mesh.volume
+      draw(body.kind, mesh)
+    }
+    list()
+  }
+  const title = (body) => {
+    if (body.natural) return region.isles || game.session.mode ? 'the sea' : 'the natural water'
+    return body.kind + ' ' + (getDraft().pools.indexOf(body.pools[0]) + 1)
+  }
+  function element(tag, text, parent) {
+    const node = document.createElement(tag)
+    node.textContent = text
+    parent.append(node)
+    return node
+  }
+  function setLevel(body, value) {
+    change()
+    for (const p of body.pools) p.y = value
+    rebuild()
+  }
+  function details(row, body) {
+    const p = body.pools[0]
+    const label = element('label', 'Surface height (m)', row)
+    const input = element('input', '', label)
+    input.type = 'number'
+    input.step = 0.25
+    input.id = 'poolLevel'
+    input.value = body.level.toFixed(2)
+    input.onchange = () => {
+      const value = Number(input.value)
+      if (Number.isFinite(value)) setLevel(body, T.MathUtils.clamp(value, -200, 400))
+    }
+    if (body.spill) element('small', 'Full to the brim. Raise the rim to go higher.', row)
+    const actions = element('div', '', row)
+    actions.className = 'row'
+    const swap = element('button', 'Change to ' + (p.kind === 'Water' ? 'lava' : 'water'), actions)
+    swap.onclick = () => {
+      change()
+      for (const pool of body.pools) pool.kind = p.kind === 'Water' ? 'Lava' : 'Water'
+      rebuild()
+    }
+    const stamp = p.carve && getDraft().brushes.find((s) => s.id === p.carve)
+    if (stamp) {
+      const move = element('button', 'Move', actions)
+      move.onclick = () => {
+        moving = p
+        $('poolRadius').value = stamp.radius
+        $('poolRadius').oninput()
+        $('hint').textContent = 'Click the new centre on dry land'
+      }
+    }
+    const drain = element('button', 'Drain', actions)
+    drain.className = 'danger'
+    drain.onclick = () => {
+      change()
+      getDraft().pools = getDraft().pools.filter((pool) => !body.pools.includes(pool))
+      chosen = null
+      rebuild()
+    }
+  }
+  function list() {
+    $('pools').replaceChildren()
+    for (const p of getDraft().pools) {
+      const { state, body } = solved.results.get(p)
+      // Joined pools are one body, so they share one entry.
+      if (state === 'joined' && !body.natural) continue
+      const row = element('div', '', $('pools'))
+      row.className = 'pool ' + p.kind.toLowerCase()
+      const own = getDraft().pools.indexOf(p) + 1
+      const head = element('button', p.kind + ' ' + own, row)
+      const text = {
+        full: () => Math.round(body.volume).toLocaleString('en-GB') + ' m³',
+        joined: () => 'Joined ' + title(body),
+        under: () => 'Dry · sits below ' + title(body),
+        dry: () => 'Dry · nothing holds it in',
+      }[state]()
+      element('span', text, head)
+      const open = chosen === p || body?.pools.includes(chosen)
+      head.classList.toggle('on', state === 'full' && open)
+      head.onclick = () => {
+        chosen = p
+        focus({ x: p.x, y: body?.level ?? p.y, z: p.z }, 26)
+        list()
+      }
+      if (state === 'full') {
+        if (open) details(row, body)
+      } else {
+        const remove = element('button', 'Remove', row)
+        remove.onclick = () => {
           change()
-          if (delta === null) p.kind = label
-          else if (delta) p.y = (b?.level ?? p.y) + delta
-          else pools.splice(index, 1)
+          getDraft().pools = getDraft().pools.filter((pool) => pool !== p)
           rebuild()
         }
-        edit.append(btn)
-      }
-      row.append(title, text, edit)
-      const stamp = p.carve && getDraft().brushes.find((s) => s.id === p.carve)
-      if (stamp) {
-        const controls = document.createElement('div')
-        controls.className = 'row'
-        const move = document.createElement('button')
-        move.textContent = 'Move pool'
-        move.onclick = () => {
-          moving = p
-          $('poolRadius').value = stamp.radius
-          $('poolRadius').oninput()
-          $('hint').textContent = 'Click the new centre on dry land'
-        }
-        const resize = document.createElement('button')
-        resize.textContent = 'Resize'
-        resize.onclick = () => {
-          change()
-          const depth = Number($('depth').value)
-          stamp.radius = Number($('poolRadius').value)
-          stamp.y = p.y - depth
-          excavate()
-        }
-        resize.title = 'Apply the radius and depth sliders to this pool'
-        controls.append(move, resize)
-        row.append(controls)
-      }
-      list.append(row)
-    })
-    if (active.some((a) => a.p.kind === 'Water')) surface.pondAt = (x, z) => find('Water', x, z)
-    if (active.some((a) => a.p.kind === 'Lava')) region.lavaAt = (x, z) => find('Lava', x, z)
-  }
-  let moving
-  function fill(kind, point) {
-    const pools = getDraft().pools
-    if (!point) return
-    if (moving && pools.includes(moving)) {
-      const stamp = getDraft().brushes.find((s) => s.id === moving.carve)
-      if (stamp) {
-        if (water.wet(point.x, point.z) || active.some((a) => a.b.contains(point.x, point.z)))
-          return notify('Choose a dry spot')
-        change()
-        const dy = point.y - 0.35 - moving.y
-        stamp.x = moving.x = point.x
-        stamp.z = moving.z = point.z
-        stamp.y += dy
-        moving.y += dy
-        moving = null
-        excavate()
-        $('hint').textContent = 'Click to add another pool'
-        return
       }
     }
-    const existing = active.find((a) => a.b.contains(point.x, point.z))
-    if (existing) {
-      change()
-      existing.p.kind = kind
-      existing.p.y = existing.b.level
-      rebuild()
-      notify('Changed basin to ' + kind)
+  }
+  // Aim at the visible surface rather than the bed beneath it.
+  function hit(ray, ground) {
+    if (!solved) return ground
+    const { origin, direction } = ray.ray
+    let point = ground,
+      best = ground ? origin.distanceTo(ground) : Infinity
+    for (const body of [...solved.bodies, { natural: true }]) {
+      const level = body.level ?? water.seaLevel(ground?.x ?? 0, ground?.z ?? 0)
+      const t = (level - origin.y) / direction.y
+      if (!(t > 0) || t >= best) continue
+      const p = ray.ray.at(t, new T.Vector3())
+      if (Math.max(Math.abs(p.x), Math.abs(p.z)) >= region.limit) continue
+      const found = bodyAt(p.x, p.z, level - 0.1)
+      if (!found || Math.abs(found.level - level) > 0.001) continue
+      best = t
+      point = p
+      point.liquid = found
+    }
+    return point
+  }
+  function touching(point, radius, depth) {
+    const { xGrid, zGrid, stride: s } = surface.grid
+    let best
+    for (const body of [...solved.bodies, solved.sea])
+      for (const k of body.list) {
+        if (Math.hypot(xGrid[k % s] - point.x, zGrid[Math.floor(k / s)] - point.z) > radius)
+          continue
+        const level = body.natural ? levelAt(k) : body.level
+        if (point.y - level < depth && level - point.y < 1 && (!best || level > best.level))
+          best = { body, level }
+        break
+      }
+    return best
+  }
+  function abandon(message) {
+    cancelChange()
+    excavate()
+    notify(message)
+  }
+  function dig(kind, point) {
+    const draft = getDraft(),
+      radius = Number($('poolRadius').value),
+      depth = T.MathUtils.clamp(Number($('depth').value), 0.25, 40)
+    if (draft.brushes.length >= 4000) return notify('Terrain stroke limit reached')
+    const meets = touching(point, radius, depth)
+    const y = meets?.level ?? point.y - 0.35
+    const stamp = {
+      id: crypto.randomUUID(),
+      x: point.x,
+      y: y - depth,
+      z: point.z,
+      radius,
+      mode: 'Excavate',
+      hardness: 0.48,
+      strength: 1,
+    }
+    change()
+    draft.brushes.push(stamp)
+    if (meets) {
+      excavate()
+      chosen = meets.body.pools[0] ?? null
+      list()
+      notify('Extended ' + title(meets.body))
       return
     }
-    if (pools.length >= 100) return notify('Drain a basin first · 100 fill limit')
-    if (water.wet(point.x, point.z))
-      return notify('Choose dry ground away from the existing lake or ocean')
+    const p = { x: point.x, y, z: point.z, kind, carve: stamp.id, bed: stamp.y }
+    draft.pools.push(p)
+    excavate()
+    const { state } = solved.results.get(p)
+    if (state === 'dry') return abandon('The ground is too steep to hold a pool here')
+    if (state === 'under') return abandon('There is already liquid in this column')
+    chosen = p
+    list()
+    report(p)
+  }
+  function report(p) {
+    const { state, body } = solved.results.get(p)
+    notify(
+      state === 'joined'
+        ? 'Joined ' + title(body)
+        : p.kind +
+            ' · ' +
+            Math.round(body.volume) +
+            ' m³' +
+            (body.spill ? ' · Full to the brim' : ''),
+    )
+  }
+  function relocate(point) {
+    const stamp = getDraft().brushes.find((s) => s.id === moving.carve)
+    if (!stamp || point.liquid) return notify('Choose a dry spot')
+    change()
+    const dy = point.y - 0.35 - moving.y
+    Object.assign(stamp, { x: point.x, y: stamp.y + dy, z: point.z })
+    Object.assign(moving, { x: point.x, y: moving.y + dy, z: point.z, bed: stamp.y })
+    chosen = moving
+    moving = null
+    excavate()
+    $('hint').textContent = 'Click dry ground to add another pool'
+  }
+  function fill(kind, point) {
+    if (!point) return
+    const { pools } = getDraft()
+    if (moving && pools.includes(moving)) return relocate(point)
+    const liquid = point.liquid
+    // Existing liquid is selected, never stacked.
+    if (liquid) {
+      chosen = liquid.pools[0] ?? null
+      list()
+      notify(
+        chosen
+          ? 'Selected ' + title(liquid) + '. Change its height or type in the panel.'
+          : 'This is ' + title(liquid) + '. Dig beside it to extend it.',
+      )
+      return
+    }
+    if (pools.length >= 100) return notify('Drain a pool first. The limit is 100.')
+    if ($('carve').classList.contains('on')) return dig(kind, point)
     const p = {
       x: point.x,
       z: point.z,
       y: point.y + T.MathUtils.clamp(Number($('depth').value), 0.1, 40),
+      bed: point.y,
       kind,
     }
-    if (!$('poolMode').selectedIndex) {
-      const depth = p.y - point.y
-      const radius = Number($('poolRadius').value)
-      const stamp = {
-        id: crypto.randomUUID(),
-        x: p.x,
-        y: point.y - depth - 0.35,
-        z: p.z,
-        radius,
-        mode: 'Flatten',
-        hardness: 0.48,
-        strength: 1,
-      }
-      if (getDraft().brushes.length >= 4000) return notify('Terrain stroke limit reached')
-      if (active.some((a) => Math.hypot(a.p.x - p.x, a.p.z - p.z) < radius))
-        return notify('Move further from the other pool')
-      change()
-      getDraft().brushes.push(stamp)
-      p.carve = stamp.id
-      p.y = point.y - 0.35
-      excavate()
-    }
-    const b = basin(surface, p)
-    if (!b) return notify('No closed basin here. Lower the ground or raise a rim first.')
-    if (active.some((a) => b.contains(a.p.x, a.p.z)))
-      return notify('This fill would join an existing basin. Drain it first.')
-    if ($('poolMode').selectedIndex) change()
-    p.y = b.level
+    change()
     pools.push(p)
     rebuild()
-    notify(
-      kind +
-        ' · ' +
-        Math.round(b.volume) +
-        ' m³ · ' +
-        (b.level - surface.height(point.x, point.z)).toFixed(2) +
-        ' m deep at click',
-    )
+    const { state, body } = solved.results.get(p)
+    if (state === 'dry')
+      return abandon('Nothing holds liquid here. Lower the ground or dig a pool.')
+    if (state === 'under') return abandon('There is already liquid in this column')
+    if (state === 'full') for (const pool of body.pools) pool.y = p.y = body.level
+    chosen = p
+    list()
+    report(p)
   }
   return {
+    capture,
     rebuild,
     clear,
     fill,
+    hit,
+    play(active) {
+      playing = active
+    },
     cancel() {
       moving = null
     },

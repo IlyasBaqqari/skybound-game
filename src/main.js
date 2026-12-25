@@ -224,7 +224,7 @@ const practiceRuns = createPractice({
   withinDeck: (value) => withinDeck(value),
 })
 const { runs, practiceRecords, practice, checkPracticeGates, practiceLanding } = practiceRuns
-const navigation = createNavigation({ terrain, platforms, collections, runs, race })
+const navigation = createNavigation({ terrain, platforms, collections, runs, race, rings })
 const input = createControls({ powerState, player, pos, abilities, $, session })
 const { cancelHold, resetInput, resume, keys, controls, showAutoRun, forwardPress } = input
 const {
@@ -854,10 +854,12 @@ function frame(now) {
 if (import.meta.env.DEV && import.meta.env.MODE === 'studio') {
   import('./studio/index.js').then(async ({ createStudio }) => {
     studio = await createStudio({
+      clouds: [lowClouds, skyLayers.clouds, skyLayers.tradeClouds],
       display,
       lighting,
       terrain,
       landscapeSource,
+      navigation,
       build,
       actor,
       recovery,

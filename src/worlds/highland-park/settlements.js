@@ -101,13 +101,8 @@ export function createSettlements({
     practice('Hollow Keep', 'Follow the broken gallery', platforms.slice(-path.length))
     flag(x - 6, h + 20, z - 5)
   }
-  // Small landmarks frame the race lines without blocking their landings.
-
-  function waterfront() {
-    // Mill on the eastern reach: a paddle wheel and brick wheelhouse.
-    region.area = trails
-    platform(293, 8.5, 2, 10, 13, 'house', true, 5)
-    const wheel = group(blocks, 287.4, 8.7, 2)
+  function waterWheel(x, y, z) {
+    const wheel = group(blocks, x, y, z)
     for (const side of [-1, 1]) {
       const rim = mesh(wheel, new T.TorusGeometry(4, 0.23, 6, 24), wood, side * 0.9, 0, 0)
       rim.rotation.y = Math.PI / 2
@@ -119,6 +114,33 @@ export function createSettlements({
       box(blade, plank, 0, 4, 0, 2.4, 0.54, 0.6)
     }
     box(wheel, navy, 0, 0, 0, 4, 0.73, 0.73)
+  }
+  function dinghy(x, y, z, c, turn = 0) {
+    const boat = group(blocks, x, y, z)
+    boat.rotation.y = turn
+    const hull = mesh(boat, new T.CylinderGeometry(1.5, 1.1, 0.92, 8), c, 0, 0.16, 0)
+    hull.scale.z = 2.1
+    box(boat, wood, 0, 3, 0, 0.12, 6, 0.12)
+    const sail = new T.BufferGeometry()
+    sail.setAttribute(
+      'position',
+      new T.Float32BufferAttribute(
+        [0, 1, 0, 0, 5.8, 0, 0, 1, 2.3, 0, 1, 2.3, 0, 5.8, 0, 0, 1, 0],
+        3,
+      ),
+    )
+    sail.computeVertexNormals()
+    mesh(boat, sail, cream, 0, 0, 0)
+    return boat
+  }
+
+  // Small landmarks frame the race lines without blocking their landings.
+
+  function waterfront() {
+    // Mill on the eastern reach: a paddle wheel and brick wheelhouse.
+    region.area = trails
+    platform(293, 8.5, 2, 10, 13, 'house', true, 5)
+    waterWheel(287.4, 8.7, 2)
     platform(290, 3, 13, 6, 7, 'bridge', true, 5)
     platform(292, 5.4, 21, 6, 6, 'crate', true, 5)
     // Lake buoys and sailing dinghies stay outside the sprint lanes.
@@ -127,10 +149,7 @@ export function createSettlements({
       [-192, 21, 0x2fa7a5],
       [-218, -10, 0xd14640],
     ]) {
-      const boat = group(blocks, x, waterline, z)
-      boat.rotation.y = 0.12 * x
-      const hull = mesh(boat, new T.CylinderGeometry(1.5, 1.1, 0.92, 8), c, 0, 0.16, 0)
-      hull.scale.z = 2.1
+      const boat = dinghy(x, waterline, z, c, 0.12 * x)
       for (const t of [-1.72, 0, 1.72]) {
         const radius = t ? 1.12 : 1.48
         platforms.push({
@@ -143,17 +162,6 @@ export function createSettlements({
           kind: 'bridge',
         })
       }
-      box(boat, wood, 0, 3, 0, 0.12, 6, 0.12)
-      const sail = new T.BufferGeometry()
-      sail.setAttribute(
-        'position',
-        new T.Float32BufferAttribute(
-          [0, 1, 0, 0, 5.8, 0, 0, 1, 2.3, 0, 1, 2.3, 0, 5.8, 0, 0, 1, 0],
-          3,
-        ),
-      )
-      sail.computeVertexNormals()
-      mesh(boat, sail, cream, 0, 0, 0)
     }
     for (let i = 0; i < 120; i++) {
       const a = i * 2.4,
@@ -231,5 +239,5 @@ export function createSettlements({
       platform(164 + 6 * k, 4.35, -85, 2, 4, 'pad', false, y)
     }
   }
-  return { castle, waterfront, village }
+  return { castle, waterfront, village, waterWheel, dinghy, lamp }
 }

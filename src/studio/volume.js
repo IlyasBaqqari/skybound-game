@@ -130,6 +130,10 @@ function patch(surface, mesh, cells, ops) {
   geo.computeVertexNormals()
   return geo
 }
+// Open air between the solid spans of one column, bottom to top.
+export function gaps(spans) {
+  return spans.map(([, top], i) => [top, spans[i + 1]?.[0] ?? Infinity])
+}
 export function volumes(game, getDraft) {
   const {
     terrain: { surface },
@@ -209,16 +213,27 @@ export function volumes(game, getDraft) {
     const carved = ray.intersectObject(group, true)[0]
     return carved && (!p || carved.distance < ray.ray.origin.distanceTo(p)) ? carved.point : p
   }
+  function spans(x, z, y) {
+    const tile = regions.get(
+      (Math.floor(axisIndex(z, -320, -92)) >> 3) * 1024 + (Math.floor(axisIndex(x, -164, 76)) >> 3),
+    )
+    return tile ? column(x, z, y, tile.ops) : null
+  }
+  // Every cut vertex with its open gaps, so liquids can follow tunnels.
+  function openings() {
+    const { xGrid: X, zGrid: Z, stride: s } = grid
+    const result = new Map()
+    for (const k of hidden)
+      for (const n of [k, k + 1, k + s, k + s + 1])
+        if (!result.has(n)) {
+          const layers = spans(X[n % s], Z[Math.floor(n / s)], surface.heights[n])
+          result.set(n, layers ? gaps(layers) : [[surface.heights[n], Infinity]])
+        }
+    return result
+  }
   function play(active) {
     grid.volumeFloor = grid.volumeContact = undefined
     if (!active || !hidden.size) return
-    function spans(x, z, y) {
-      const tile = regions.get(
-        (Math.floor(axisIndex(z, -320, -92)) >> 3) * 1024 +
-          (Math.floor(axisIndex(x, -164, 76)) >> 3),
-      )
-      return tile ? column(x, z, y, tile.ops) : null
-    }
     grid.volumeFloor = (x, z, y) => {
       const layers = spans(x, z, y)
       if (!layers) return y
@@ -241,5 +256,5 @@ export function volumes(game, getDraft) {
       }
     }
   }
-  return { reset, clear, update, rebuild, hit, play }
+  return { reset, clear, update, rebuild, hit, play, spans, openings }
 }

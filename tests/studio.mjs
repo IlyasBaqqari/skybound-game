@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { createServer } from 'vite'
 import { launchBrowser } from './helpers/browser.mjs'
 import { loopWindow } from '../src/studio/music.js'
@@ -45,7 +46,10 @@ try {
       .waitFor()
   await ready()
   assert.equal(await page.evaluate(() => window.localStorage === window.sessionStorage), true)
-  assert.ok((await get('tiles').locator('button').count()) >= 29)
+  // Types group their variants, and each category holds several types.
+  const groups = await get('tiles').locator('summary').allTextContents()
+  assert.ok(groups.length >= 6, groups.join())
+  assert.ok((await get('tiles').locator('.card').count()) >= 35)
   assert.match(await get('quota').textContent(), /300 \/ 300/)
   if (process.env.SHOTS) await page.screenshot({ path: 'test-artifacts/studio.jpg' })
   const place = async (name) => {
@@ -58,28 +62,30 @@ try {
   assert.equal(await root.locator('.courseCard').count(), 28)
   if (process.env.SHOTS) await page.screenshot({ path: 'test-artifacts/studio-scenes.jpg' })
   await click('closeBrowser')
+  await click('viewMenu')
   await click('free')
   await click('flat')
+  await page.keyboard.press('Escape')
   await click('terrainTab')
   await click('isolate')
   await click('top')
   await get('presets').getByText('Basin').click()
   const point = [860, 485]
   await page.mouse.click(...point)
-  await click('fillTab')
+  await click('waterTab')
+  await click('hollow')
   await page.mouse.click(...point)
   await get('pools')
-    .getByText(/Water 1 · .*m³/)
+    .getByText(/Water 1/)
     .waitFor()
   const [x, y, z] = await page.evaluate(() => window.studioProbe.basinPoint())
   assert.ok(Number.isFinite(y))
   const [wet, line] = await page.evaluate(([x, z]) => window.studioProbe.water(x, z), [x, z])
   assert.ok(wet && Math.abs(line - y) < 0.02)
   if (process.env.SHOTS) await page.screenshot({ path: 'test-artifacts/studio-water.jpg' })
-  await click('magma')
-  await page.mouse.click(...point)
+  await get('pools').getByText('Change to lava').click()
   await get('pools')
-    .getByText(/Lava 1 · .*m³/)
+    .getByText(/Lava 1/)
     .waitFor()
   await click('play')
   await page.evaluate(([x, y, z]) => window.studioProbe.lava(x, y - 0.1, z), [x, y, z])
@@ -87,7 +93,7 @@ try {
   await click('back')
   await click('library')
   await click('home')
-  await place('Deck')
+  await place('deck')
   await click('select')
   await page.mouse.move(686, 425)
   await get('hint').filter({ hasText: 'Click to select' }).waitFor()
@@ -117,7 +123,7 @@ try {
   assert.equal(await get('objects').locator('button').count(), 2)
   await click('delete')
   await click('terrainTab')
-  await get('brushes').getByText('Raise').click()
+  await get('brushes').getByText('Raise', { exact: true }).click()
   await page.mouse.move(700, 507)
   await page.mouse.down()
   await page.mouse.move(812, 540, { steps: 3 })
@@ -149,15 +155,16 @@ try {
   await click('save')
   await get('status').filter({ hasText: 'Saved locally' }).waitFor()
   const exported = page.waitForEvent('download')
+  await click('fileMenu')
   await click('export')
   const file = await (await exported).path()
   await page.reload()
   await ready()
   await click('sceneTab')
-  await get('objects').getByText('Deck 1').click()
+  await get('objects').getByText('Timber deck 1').click()
   assert.equal(await get('y').inputValue(), '108')
   await click('play')
-  await get('run').filter({ hasText: '108.6 m' }).waitFor()
+  await get('run').filter({ hasText: '109.4 m' }).waitFor()
   await root.locator('#preview[aria-pressed="true"]').waitFor({ state: 'attached' })
   await page.keyboard.press('Escape')
   await get('work').waitFor()
@@ -170,6 +177,31 @@ try {
   await get('file').setInputFiles(file)
   await get('status').filter({ hasText: 'Imported' }).waitFor()
   assert.equal(await get('trackName').textContent(), 'demo.wav')
+  // Projects from the first platform and area editors still open.
+  const older = JSON.parse(await readFile(file, 'utf8'))
+  Object.assign(older.draft.objects[0], {
+    kind: 'Platform',
+    profile: 'Round',
+    finish: 'Metal',
+    guides: 'Sides',
+    arrows: 2,
+    heading: 90,
+    offset: 0,
+    across: 0,
+    ink: '#fff3cd',
+  })
+  delete older.draft.objects[0].style
+  older.draft.pois = [{ id: 'old', name: 'Old place', x: 0, y: 14, z: 0, radius: 20, color: '#ff8744' }]
+  await get('file').setInputFiles({
+    name: 'older.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(older)),
+  })
+  await get('areaList').getByText('Old place').waitFor({ state: 'attached' })
+  await click('sceneTab')
+  await get('objects').locator('button').first().click()
+  assert.equal(await get('style').inputValue(), 'round')
+  assert.equal(await get('plan').locator('.planArrow').count(), 2)
   async function save() {
     await click('save')
     await get('status').filter({ hasText: 'Saved locally' }).waitFor()
@@ -196,7 +228,7 @@ try {
     assert.match(await get('quota').textContent(), /299|499/)
     await click('undo')
     assert.equal(await get('x').inputValue(), '23')
-    await get('findOriginal').fill('mesh:')
+    await get('findOriginal').fill(name === 'Highland Park' ? 'oak' : 'palm')
     await get('originals').locator('button').first().click()
     await get('z').fill('32')
     await get('z').press('Tab')
@@ -207,7 +239,7 @@ try {
   await click('sceneTab')
   await click('worldTab')
   await click('course')
-  assert.equal(await get('objects').locator('button').count(), 11)
+  assert.equal(await get('objects').locator('button').count(), 9)
   await click('sceneTab')
   await click('measure')
   await get('objects').getByText('Deck · 2').click()

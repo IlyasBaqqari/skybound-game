@@ -1,12 +1,26 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
-import { catalog, makeAsset, positionAsset, dispose, collider, details } from './catalog.js'
+import {
+  catalog,
+  makeAsset,
+  positionAsset,
+  fitPlatform,
+  dispose,
+  collider,
+  gameplay,
+  variant as piece,
+} from './catalog.js'
+import { platformStyles, paints } from './styles.js'
 import { panel } from './panel.js'
 import { blank, database, readAudio, sculpt, validate } from './project.js'
 import { pathEditor } from './routes-editor.js'
-import { brushMask, areas } from './areas.js'
-import { library } from './library.js'
+import { covers } from '../worlds/shared/areas.js'
+import { brushMask } from './brush-mask.js'
+import { createAreas } from './areas.js'
+import { createDeckPlan } from './deck-plan.js'
+import { createMinimap } from './minimap.js'
+import { createLibrary } from './library.js'
 import { createBasins } from './basins.js'
 import { scenes } from './scenes.js'
 import { extrusion } from './extrude.js'
@@ -40,12 +54,17 @@ export async function createStudio(game) {
     blocks,
     build,
     waterMaterial,
+    navigation,
   } = game
   const { scene, renderer } = display,
     { region, surface } = terrain
   const kit = createKit(game),
-    native = sources(game)
-  const { $, ui, updateIcon, setScope, thumbnail } = panel(kit)
+    native = sources(
+      game,
+      (p) => session.mode || navigation.zones.find((zone) => covers(zone, p))?.name,
+    )
+  const chrome = panel(kit)
+  const { $, ui, thumbnail } = chrome
   const style = document.createElement('style')
   style.textContent =
     'body.editing > :not(#game,#studio,script,style){display:none!important} body:not(.editing)>header{top:56px!important}'
@@ -70,7 +89,9 @@ export async function createStudio(game) {
     $('status').textContent = text
   }
   const audio = soundtrack($, notify)
-  const test = playtest(game, $, layer, helpers, models, orbit, gizmo, notify, audio)
+  const test = playtest(game, $, layer, helpers, models, orbit, gizmo, notify, audio, (o) => {
+    areas.placeFor(o).found++
+  })
   const fill = scene.children.find((o) => o.isHemisphereLight)
   const past = [],
     future = [],
@@ -92,10 +113,19 @@ export async function createStudio(game) {
     sourcePage = 0,
     relocate = null
   const current = () => sourceObject ?? draft.objects.find((o) => o.id === selected)
-  const basins = createBasins(game, $, notify, change, () => draft, focus, rebuildTerrain)
   const mask = brushMask()
   const paths = pathEditor(game, $, () => draft, change, focus, notify, landTool)
-  const poi = areas($, () => draft, landTool, change, focus, redraw, mask)
+  const areas = createAreas(game, helpers, {
+    $,
+    getDraft: () => draft,
+    change,
+    select,
+    notify,
+    focus,
+    redraw,
+    topView: () => overhead(170),
+    selected: () => selected,
+  })
   let variant = null
   function chooseVariant(o, kind) {
     select(null)
@@ -103,12 +133,54 @@ export async function createStudio(game) {
     asset = kind
     $('hint').textContent = 'Place ' + o.name + ' · Shift-click to repeat'
   }
-  const variants = library($, native, thumbnail, game, storage, chooseVariant, notify)
-  $('poolMode').onchange = () => {
-    $('poolRadius').disabled = !!$('poolMode').selectedIndex
-  }
+  const variants = createLibrary($, native, thumbnail, game, storage, {
+    choose: chooseVariant,
+    chooseGameplay,
+    notify,
+  })
+  for (const id of ['carve', 'hollow'])
+    $(id).onclick = () => {
+      for (const k of ['carve', 'hollow']) $(k).classList.toggle('on', k === id)
+      $('poolRadius').parentElement.hidden = id === 'hollow'
+      $('liquidInfo').textContent =
+        id === 'carve'
+          ? 'Click the ground to dig and fill a pool. Dig beside existing water to extend it.'
+          : 'Click inside a hollow to fill it up to the chosen depth, or to its lowest rim.'
+    }
+  $('carve').click()
   const sceneTitle = scenes($, storage, load, () => level)
   const volume = volumes(game, () => draft)
+  const minimap = createMinimap(game, {
+    $,
+    getDraft: () => draft,
+    areas,
+    paths,
+    camera,
+    orbit,
+    title: () => $('sceneTitle').textContent,
+    climate: () =>
+      ['highland', 'rift', 'isles'][sceneTitle.info(level)?.env] ??
+      navigation.climateFor(session.mode),
+    invalidate,
+    vector: () => new T.Vector3(),
+    travel,
+  })
+  const plan = createDeckPlan($, current, change, () => {
+    const o = current()
+    positionAsset(models.get(o.id), o)
+    renderer.shadowMap.needsUpdate = true
+    invalidate()
+  })
+  chrome.onTool(openTool)
+  const basins = createBasins(game, volume, {
+    $,
+    notify,
+    change,
+    cancelChange,
+    getDraft: () => draft,
+    focus,
+    excavate: rebuildTerrain,
+  })
   let liquid = '',
     mode = 'select',
     cameraMode = 'flat',
@@ -135,8 +207,19 @@ export async function createStudio(game) {
     lastMotion = performance.now()
   }
   orbit.addEventListener('change', motion)
+  // Areas share the object handles, but live in their own list.
+  function commitArea() {
+    const { id, name, color, shape, points, x, y, z, w, h, d, yaw } = sourceObject
+    const zone = { id, name, color, shape, x, y, z, w, h, d, yaw }
+    if (points) zone.points = points
+    const i = draft.pois.findIndex((p) => p.id === id)
+    if (i < 0) draft.pois.push(zone)
+    else draft.pois[i] = zone
+  }
+  const isArea = () => sourceObject?.kind === 'Area'
   function commitSource() {
     if (!sourceObject) return
+    if (isArea()) return commitArea()
     draft.edits[sourceObject.id] = sourceObject
     native.apply(sourceObject)
     kit.general($, draft)
@@ -148,6 +231,7 @@ export async function createStudio(game) {
     $('dirty').textContent = value ? 'Unsaved' : 'Saved'
     $('undo').disabled = !past.length
     $('redo').disabled = !future.length
+    if (value) minimap.refresh()
   }
   function snapshot(soil = false) {
     if (soil)
@@ -158,7 +242,9 @@ export async function createStudio(game) {
       }
     // Replica geometry is immutable; keep a single copy throughout undo history.
     const copy = structuredClone({ ...draft, objects: [] })
-    copy.objects = draft.objects.map((o) => ({ ...o }))
+    copy.objects = draft.objects.map((o) =>
+      o.arrows ? { ...o, arrows: o.arrows.map((a) => ({ ...a })) } : { ...o },
+    )
     return { draft: copy, music, selected }
   }
   function change(soil = false) {
@@ -166,6 +252,13 @@ export async function createStudio(game) {
     if (past.length > 50) past.shift()
     future.length = 0
     setDirty(true)
+  }
+  // Back out of an edit that turned out to be impossible, leaving no undo step.
+  function cancelChange() {
+    const entry = past.pop()
+    draft = entry.draft
+    music = entry.music
+    setDirty(past.length > 0)
   }
   function restore(from, to) {
     if (!from.length) return
@@ -180,7 +273,7 @@ export async function createStudio(game) {
       const activeTool = brush || liquid
       ;({ draft, music, selected } = entry)
       refresh(true)
-      if (activeTool && !$('land').hidden) landTool(activeTool)
+      if (activeTool) landTool(activeTool)
     }
     setDirty(true)
   }
@@ -221,6 +314,23 @@ export async function createStudio(game) {
   function home() {
     focus(race.start, 22)
   }
+  function overhead(distance) {
+    camera.position
+      .copy(orbit.target)
+      .add(new T.Vector3(0, Math.max(distance, orbit.getDistance()), 0.01))
+    orbit.update()
+  }
+  // Keep the current angle and distance when jumping across the map.
+  function travel(x, z) {
+    const limit = region.limit,
+      to = new T.Vector3(clamp(x, -limit, limit), 0, clamp(z, -limit, limit))
+    to.y = surface.height(to.x, to.z) || 0
+    const offset = camera.position.clone().sub(orbit.target)
+    orbit.target.copy(to)
+    camera.position.copy(to).add(offset)
+    orbit.update()
+    invalidate()
+  }
   function pivot() {
     const o = current()
     if (o) return new T.Box3().setFromObject(models.get(o.id)).getCenter(new T.Vector3())
@@ -241,6 +351,7 @@ export async function createStudio(game) {
           ? 'Fly · W follows your view · Right-drag to look'
           : 'Orbit · Drag around the pivot · Scroll to zoom'
   }
+  $(cameraMode).classList.add('on')
   for (const k of ['flat', 'free', 'orbit']) $(k).onclick = () => setCamera(k)
   let look
   viewport.addEventListener(
@@ -292,12 +403,7 @@ export async function createStudio(game) {
       setCamera('orbit')
     }
   }
-  $('top').onclick = () => {
-    camera.position
-      .copy(orbit.target)
-      .add(new T.Vector3(0, Math.max(18, orbit.getDistance()), 0.01))
-    orbit.update()
-  }
+  $('top').onclick = () => overhead(18)
   function button(parent, title, fn, on = false) {
     const b = document.createElement('button')
     b.textContent = title
@@ -330,7 +436,9 @@ export async function createStudio(game) {
   function originalList() {
     const q = $('findOriginal').value.toLowerCase()
     const list = Array.from(native.entries.values()).filter((r) =>
-      (r.label + ' ' + r.id + ' ' + (draft.edits[r.id]?.name || '')).toLowerCase().includes(q),
+      (native.describe(r).name + ' ' + r.id + ' ' + (draft.edits[r.id]?.name || ''))
+        .toLowerCase()
+        .includes(q),
     )
     const start = sourcePage * 24
     $('originals').replaceChildren()
@@ -338,8 +446,7 @@ export async function createStudio(game) {
       const o = draft.edits[r.id]
       button(
         'originals',
-        (o?.removed ? 'Hidden · ' : '') +
-          (o?.name ?? r.label + ' · ' + r.id.split(':').slice(1).join(':')),
+        (o?.removed ? 'Hidden · ' : '') + (o?.name ?? native.describe(r).name),
         () => {
           select(r.id)
           $('focus').click()
@@ -383,65 +490,131 @@ export async function createStudio(game) {
   $('collision').onchange = colliders
   function fields() {
     const o = current()
-    $('empty').hidden = !!o
     $('work').classList.toggle('selected', !!o)
-    $('inspector').hidden = !o
-    $('objectName').textContent = o ? o.kind : 'No selection'
-    outline.visible = !!o
+    $('right').hidden = !o
+    outline.visible = !!o && !isArea()
     if (!o) return
-    $('revert').hidden = !o.native
-    const source = native.entries.get(o.id)
-    $('clone').disabled = !!o.native || (!session.mode && o.kind === 'Collectible')
-    $('saveVariant').hidden =
-      !!source?.root || (!o.native && !['Platform', 'Replica'].includes(o.kind) && !details[o.kind])
-    const config = details[o.kind]
-    $('assetDetails').hidden = !config
-    if (config)
-      for (const input of $('assetDetails').querySelectorAll('input')) {
-        const k = input.id
-        input.parentElement.hidden = !Object.hasOwn(config, k)
-        input[input.type === 'checkbox' ? 'checked' : 'value'] = o[k] ?? config[k] ?? ''
-      }
-    $('customise').hidden = !(source?.p && !source.mesh && !o.removed)
-    $('markField').hidden = !source?.parts
+    const area = isArea(),
+      source = native.entries.get(o.id),
+      style = o.kind === 'Platform' ? platformStyles[o.style] : null
+    $('objectName').textContent = area
+      ? 'Area'
+      : style
+        ? style.group
+        : o.native
+          ? 'Original piece'
+          : catalog[o.kind]?.group === 'Earlier draft'
+            ? o.kind + ' · Earlier draft'
+            : gameplay.includes(o.kind)
+              ? o.kind
+              : 'Placed piece'
+    const show = (id, value) => ($(id).hidden = !value)
+    show('areaDetails', area)
+    show('platformConfig', style)
+    show('pitchField', !area)
+    show('rollField', !area)
+    show('ground', !area)
+    show('clone', !area && !o.native && (session.mode || o.kind !== 'Collectible'))
+    show('measure', !area && o.solid)
+    show(
+      'saveVariant',
+      !area && !source?.root && (o.native || ['Platform', 'Prop', 'Replica'].includes(o.kind)),
+    )
+    show(
+      'customise',
+      !area &&
+        !o.removed &&
+        ((source?.p && !source.mesh) ||
+          (!o.native && catalog[o.kind]?.group === 'Earlier draft' && o.solid)),
+    )
+    show('revert', area ? areas.isNative(o.id) && areas.edited(o.id) : o.native)
+    show('markField', source?.parts)
+    show('solidField', !area && !o.native && !style && !gameplay.includes(o.kind))
+    show(
+      'colourField',
+      style ? style.tint : !area && !o.native && o.kind !== 'Prop' && !gameplay.includes(o.kind),
+    )
     $('marksOn').checked = !o.hideMarks
-    $('platformConfig').hidden = o.kind !== 'Platform'
-    if (o.kind === 'Platform') for (const k of Object.keys(platformFields)) $(k).value = o[k]
     $('delete').disabled = !!o.removed
-    const fixed = ['Collectible', 'Jump', 'Dash', 'Run', 'Flow bolt'].includes(o.kind) || o.native
-    $('colourField').hidden = !!fixed
-    $('solidField').hidden = !!fixed
-    outline.setFromObject(models.get(o.id))
+    if (area) {
+      $('areaColor').value = o.color
+      for (const b of $('areaColors').children) b.classList.toggle('on', b.title === o.color)
+      const place = areas.places.find((p) => p.id === o.id)
+      $('areaInfo').textContent =
+        (place?.total ?? 0) +
+        (place?.total === 1 ? ' collectible inside' : ' collectibles inside') +
+        '. Drag the coloured faces with Extrude to reshape it.'
+    } else outline.setFromObject(models.get(o.id))
+    if (style) {
+      $('style').value = o.style
+      $('ink').value = o.ink
+      $('guides').value = o.guides
+      paintSwatches(o, style)
+      plan.render()
+    }
     $('rename').value = o.name
-    for (const key of ['x', 'y', 'z', 'w', 'h', 'd', 'pitch', 'yaw', 'roll', 'parts'])
+    for (const key of ['x', 'y', 'z', 'w', 'h', 'd', 'pitch', 'yaw', 'roll'])
       $(key).value = round(o[key] ?? 0)
     $('solid').checked = o.solid
     $('color').value = o.color
-    $('boxWarning').hidden = !(o.solid && (o.pitch || o.roll || o.yaw % 90))
-    $('planks').hidden = !['Deck', 'Bridge', 'Beam'].includes(o.kind) && o.finish !== 'Timber'
+    $('boxWarning').hidden = area || !(o.solid && (o.pitch || o.roll || o.yaw % 90))
     gizmo.setRotationSnap(T.MathUtils.degToRad(Number($('angle').value)) || null)
   }
+  function swatches(parent, colours, active, pick) {
+    $(parent).replaceChildren(
+      ...colours.map((color, i) => {
+        const b = document.createElement('button')
+        b.style.background = b.title = color
+        b.classList.toggle('on', i === active)
+        b.onclick = () => pick(color, i)
+        return b
+      }),
+    )
+  }
+  function paintSwatches(o, style) {
+    const colours = style.paints ?? paints
+    $('paintField').hidden = style.paint === undefined
+    swatches('paint', colours, o.paint ?? style.paint, (_, i) => {
+      change()
+      current().paint = i
+      redraw()
+    })
+  }
+  swatches('areaColors', [...paints, '#a3ed22', '#ffffff'], -1, (color) => {
+    $('areaColor').value = color
+    $('areaColor').onchange()
+  })
+  $('areaColor').onchange = () => {
+    if (!isArea()) return
+    change()
+    sourceObject.color = $('areaColor').value
+    commitSource()
+    redraw()
+  }
+  $('deselect').onclick = () => select(null)
   $('angle').onchange = fields
   function tool(next = 'select') {
     basins.cancel()
     paths.stop()
+    areas.cancel()
     mode = next
     liquid = ''
-    $('pond').classList.remove('on')
-    $('magma').classList.remove('on')
     clearHover()
     relocate = null
     variant = null
     orbit.mouseButtons.LEFT = T.MOUSE.ROTATE
     asset = brush = ''
     flat = null
-    for (const b of ui.querySelectorAll('#tiles button,#brushes button')) b.classList.remove('on')
+    variants.clear()
+    for (const b of $('brushes').children) b.classList.remove('on')
     for (const k of ['select', 'translate', 'rotate', 'scale', 'extrude'])
       $(k).classList.toggle('on', mode === k)
     gizmo.detach()
     if (mode !== 'select' && mode !== 'extrude' && current()) {
       gizmo.setMode(mode)
       gizmo.attach(models.get(selected))
+      // Areas stay upright, so they only turn.
+      gizmo.showX = gizmo.showZ = !(isArea() && mode === 'rotate')
       fields()
     }
     $('hint').textContent =
@@ -449,7 +622,9 @@ export async function createStudio(game) {
         ? 'Drag a coloured face handle · Opposite face stays fixed'
         : mode === 'rotate'
           ? 'Drag a ring · X pitch · Y yaw · Z roll'
-          : 'Click to select · F to orbit · Alt-drag to look around'
+          : areas.visible && !current()
+            ? 'Click an area to edit it, or draw a new one'
+            : 'Click to select · F to orbit · Alt-drag to look around'
   }
   function select(id) {
     if (sourceProxy) {
@@ -466,13 +641,28 @@ export async function createStudio(game) {
       sourceProxy = native.proxy(sourceObject)
       helpers.add(sourceProxy)
       models.set(id, sourceProxy)
-    }
+    } else if (areas.get(id)) {
+      sourceObject = {
+        ...structuredClone(areas.get(id)),
+        kind: 'Area',
+        solid: false,
+        pitch: 0,
+        roll: 0,
+      }
+      sourceProxy = native.proxy(sourceObject)
+      helpers.add(sourceProxy)
+      models.set(id, sourceProxy)
+    } else if (!draft.objects.some((o) => o.id === id)) selected = null
+    areas.show(chrome.tool === 'areasTab' || isArea())
+    areas.highlight(selected)
+    if (areas.visible) areas.renderList()
+    if (id !== planned) plan.reset()
+    planned = id
     const o = current()
     tool(o ? 'translate' : 'select')
     fields()
     hierarchy()
     if (o) {
-      $('itemTab').click()
       if (measuring) {
         const analysis = jumpGuide(measuring, o)
         guide = analysis.group
@@ -482,7 +672,8 @@ export async function createStudio(game) {
       }
     }
   }
-  let guide = null
+  let guide = null,
+    planned
   $('measure').onclick = () => {
     measuring = { ...current() }
     $('report').textContent = 'Select another object…'
@@ -490,7 +681,6 @@ export async function createStudio(game) {
   }
   for (const id of ['select', 'translate', 'rotate', 'scale', 'extrude'])
     $(id).onclick = () => tool(id)
-  let iconKey = ''
   function redraw() {
     invalidate()
     if (sourceProxy) {
@@ -505,13 +695,9 @@ export async function createStudio(game) {
         models.delete(id)
       }
     native.sync(draft.edits)
-    kit.sync(draft.style, native.entries, draft.pois)
+    areas.sync()
+    kit.sync(draft.style, native.entries, areas.placeFor)
     kit.general($, draft)
-    const key = region.worldIndex + ':' + session.mode + JSON.stringify(draft.style)
-    if (key !== iconKey) {
-      iconKey = key
-      updateIcon()
-    }
     for (const o of draft.objects) {
       const old = models.get(o.id)
       const signature = JSON.stringify({ ...o, model: undefined })
@@ -532,7 +718,6 @@ export async function createStudio(game) {
       models.set(o.id, m)
       layer.add(m)
     }
-    poi.sync()
     renderer.shadowMap.needsUpdate = true
     select(selected)
     colliders()
@@ -549,13 +734,8 @@ export async function createStudio(game) {
   function rebuildTerrain() {
     volume.reset()
     sculpt(surface, landscapeSource.mesh, original, draft.brushes)
-    rebuildWater()
     volume.rebuild()
-  }
-  function rebuildWater() {
-    basins.clear()
-    terrain.water.fillWater(landscapeSource.mesh.geometry)
-    basins.rebuild()
+    basins.rebuild(true)
   }
   async function load(n, discard = false) {
     if (loading) return
@@ -597,26 +777,26 @@ export async function createStudio(game) {
       build(base < 3 ? 0 : base - 2)
       setupTemplate(game, template)
       mask.install(landscapeSource.mesh.material)
-      poi.reset()
       native.capture()
+      areas.capture()
       sourcePage = 0
       $('findOriginal').value = ''
-      $('category').selectedIndex = 0
-      $('search').value = ''
-      setScope(!!session.mode, region.isles, variants.filter)
       session.paused = true
       actor.avatar.runner.visible = false
       original = surface.heights.slice()
+      basins.capture()
       surface.waterCeiling = Math.max(terrain.water.waterAt(0, 0), base === 18 ? 100 : 6)
       draft = next.draft
       music = next.music
       selected = measuring = null
       past.length = future.length = 0
       test.clear()
-      $('library').click()
+      chrome.open('library')
       home()
       refresh(!!(draft.brushes.length || draft.volumes.length))
+      variants.reset()
       setDirty(false)
+      minimap.refresh()
       $('report').textContent = ''
       document.title = 'Skybound Studio · ' + title
       notify(
@@ -764,7 +944,7 @@ export async function createStudio(game) {
     helpers.visible = true
   }
   function updateModel(o) {
-    if (o.kind === 'Collectible' && draft.pois.length) {
+    if (isArea() || (o.kind === 'Collectible' && !session.mode)) {
       commitSource()
       redraw()
       return
@@ -775,64 +955,64 @@ export async function createStudio(game) {
     colliders()
     renderer.shadowMap.needsUpdate = true
   }
-  const platformFields = {
-    profile: null,
-    finish: null,
-    guides: null,
-    ink: null,
-    arrows: [0, 4],
-    heading: [-360, 360],
-    offset: [-0.36, 0.36],
-    across: [-0.32, 0.32],
-  }
-  for (const [k, bounds] of Object.entries(platformFields))
-    $(k).onchange = () => {
+  function editPlatform(id, apply) {
+    $(id).onchange = () => {
       const o = current()
       if (o?.kind !== 'Platform') return
       change()
-      o[k] = bounds ? number(k, ...bounds) : $(k).value
-      o.arrows = Math.round(o.arrows)
+      apply(o, $(id).value)
       redraw()
     }
+  }
+  editPlatform('guides', (o, value) => (o.guides = value))
+  editPlatform('ink', (o, value) => (o.ink = value))
+  editPlatform('style', (o, value) => {
+    const from = platformStyles[o.style],
+      to = platformStyles[value]
+    if (o.name.startsWith(from.name)) o.name = o.name.replace(from.name, to.name)
+    o.style = value
+    o.paint = to.paint
+    if (to.tint && o.color === '#ffffff') o.color = '#d5a578'
+  })
   $('saveVariant').onclick = () => variants.save(current())
-  for (const input of $('assetDetails').querySelectorAll('input'))
-    input.onchange = () => {
-      const o = current()
-      if (!o || !details[o.kind]) return
-      change()
-      o[input.id] =
-        input.type === 'checkbox'
-          ? input.checked
-          : input.type === 'color'
-            ? input.value
-            : number(input.id, +input.min, +input.max)
-      if (input.type === 'number') o[input.id] = Math.round(o[input.id])
-      redraw()
-    }
   $('marksOn').onchange = () => {
     change()
     sourceObject.hideMarks = !$('marksOn').checked
     commitSource()
   }
+  // Swap an original, or a piece from an early draft, for the matching style.
+  function matchingStyle(kind) {
+    const local = [
+      {},
+      { bridge: 'timber', rock: 'pillar', masonry: 'terrace', house: 'roof' },
+      { bridge: 'pier', rock: 'coral', masonry: 'temple', house: 'beach' },
+    ][region.worldIndex]
+    const id =
+      local[kind] ??
+      { Bridge: 'bridge', Crate: 'crate', Wall: 'wallrun', Island: 'rock', Pillar: 'masonry' }[
+        kind
+      ] ??
+      kind
+    return platformStyles[id] ? id : 'deck'
+  }
   $('customise').onclick = () => {
-    const p = native.entries.get(selected)?.p
-    if (!p || draft.objects.length >= 1500) return
+    const old = current(),
+      p = native.entries.get(selected)?.p
+    if (!old || draft.objects.length >= 1500) return
     change()
-    const o = {
-      ...catalog.Platform,
-      kind: 'Platform',
-      name: sourceObject.name,
-      x: p.x,
-      z: p.z,
-      y: p.y - 0.65,
-      w: clamp(p.w, 0.1, 150),
-      d: clamp(p.d, 0.1, 150),
-      yaw: 0,
-      id: uid(),
-      parts: 12,
+    const base = piece('Platform', matchingStyle(p?.kind ?? old.kind))
+    const o = { ...base, id: uid(), parts: 12, yaw: p ? 0 : old.yaw, name: old.name }
+    if (p) {
+      const top = p.y,
+        bottom = Math.min(top - 0.5, Math.max(old.y, surface.height(p.x, p.z) || old.y))
+      Object.assign(o, { x: p.x, y: bottom, z: p.z, h: clamp(top - bottom, 0.5, 150) })
+      Object.assign(o, { w: clamp(p.w, 0.1, 150), d: clamp(p.d, 0.1, 150) })
+      sourceObject.removed = true
+      commitSource()
+    } else {
+      for (const k of ['x', 'y', 'z', 'w', 'h', 'd']) o[k] = old[k]
+      draft.objects = draft.objects.filter((item) => item.id !== old.id)
     }
-    sourceObject.removed = true
-    commitSource()
     draft.objects.push(o)
     selected = o.id
     redraw()
@@ -847,7 +1027,6 @@ export async function createStudio(game) {
     'pitch',
     'yaw',
     'roll',
-    'parts',
     'solid',
     'color',
     'rename',
@@ -859,9 +1038,8 @@ export async function createStudio(game) {
       if (k === 'rename') o.name = $(k).value.trim() || o.kind
       else if (k === 'solid') o.solid = $(k).checked
       else if (k === 'color') o.color = $(k).value
-      else if (k === 'parts') o.parts = Math.round(number(k, 1, 48))
-      else o[k] = 'whd'.includes(k) ? number(k, 0.1, 150) : number(k, -1500, 1500)
-      if (k === 'color' || k === 'parts') redraw()
+      else o[k] = 'whd'.includes(k) ? number(k, 0.1, isArea() ? 1200 : 150) : number(k, -1500, 1500)
+      if (k === 'color') redraw()
       else {
         updateModel(o)
         hierarchy()
@@ -879,7 +1057,8 @@ export async function createStudio(game) {
   $('delete').onclick = () => {
     if (!current()) return
     change()
-    if (sourceObject) {
+    if (isArea()) areas.remove(selected)
+    else if (sourceObject) {
       sourceObject.removed = true
       commitSource()
     } else draft.objects = draft.objects.filter((o) => o.id !== selected)
@@ -889,7 +1068,8 @@ export async function createStudio(game) {
   $('revert').onclick = () => {
     if (!sourceObject) return
     change()
-    delete draft.edits[selected]
+    if (isArea()) areas.revert(selected)
+    else delete draft.edits[selected]
     redraw()
   }
   $('clone').onclick = () => {
@@ -902,6 +1082,7 @@ export async function createStudio(game) {
       return
     change()
     const o = { ...current(), id: uid() }
+    if (o.arrows) o.arrows = o.arrows.map((a) => ({ ...a }))
     o.x += o.w + 1
     draft.objects.push(o)
     selected = o.id
@@ -914,12 +1095,14 @@ export async function createStudio(game) {
     current,
     change,
     (s) => {
-      commitSource()
       positionAsset(models.get(s.id), s)
+      if (isArea()) areas.follow(s)
+      else commitSource()
       fields()
       motion()
     },
     snap,
+    () => updateModel(current()),
   )
   $('snap').onchange = () => gizmo.setTranslationSnap(snap() || null)
   gizmo.addEventListener('dragging-changed', (e) => {
@@ -932,79 +1115,89 @@ export async function createStudio(game) {
     const m = gizmo.object,
       o = current()
     if (!m || !o) return
+    const most = isArea() ? 1200 : 150
     Object.assign(o, vec(m.position), {
-      w: clamp(m.scale.x, 0.1, 150),
-      h: clamp(m.scale.y, 0.1, 150),
-      d: clamp(m.scale.z, 0.1, 150),
+      w: clamp(m.scale.x, 0.1, most),
+      h: clamp(m.scale.y, 0.1, most),
+      d: clamp(m.scale.z, 0.1, most),
     })
     const rot = m.rotation.clone().reorder('YXZ')
     o.pitch = T.MathUtils.radToDeg(rot.x)
     o.yaw = T.MathUtils.radToDeg(rot.y)
     o.roll = T.MathUtils.radToDeg(rot.z)
     if (o.native) native.apply(o)
+    if (isArea()) areas.follow(o)
+    if (o.kind === 'Platform') fitPlatform(m, o)
     fields()
   })
-  $('tiles').onclick = (e) => {
-    const b = e.target.closest('button')
-    if (!b) return
+  function chooseGameplay(kind) {
     const prior = sourceObject
     select(null)
-    asset = b.dataset.asset
-    b.classList.add('on')
-    $('itemTab').click()
-    $('hint').textContent = 'Place ' + asset + ' · Shift-click to repeat · Esc to cancel'
-    if (!session.mode && !session.studioBlank && asset === 'Collectible') {
+    asset = kind
+    $('hint').textContent =
+      'Place ' + kind.toLowerCase() + ' · Shift-click to repeat · Esc to cancel'
+    if (!session.mode && !session.studioBlank && kind === 'Collectible') {
       relocate =
         prior?.kind === 'Collectible'
           ? prior
           : Object.values(draft.edits).find((o) => o.removed && o.kind === 'Collectible')
       $('hint').textContent = relocate
         ? 'Click to place this collectible'
-        : 'World full · Pick a collectible to relocate'
+        : 'This world is full. Click a collectible to move it.'
     }
   }
   const brushHelp = {
     Dig: 'Hollow out the surface along your view. Aim into a bank to tunnel.',
     Grow: 'Build outwards from any face. Aim underneath a ledge to extend it downwards.',
     Raise: 'Lift the ground to form hills and ridges.',
-    Lower: 'Carve a depression, then use Fill to add water or lava.',
+    Lower: 'Carve a hollow. Use Water to fill it.',
     Smooth: 'Soften sharp changes without flattening the landscape.',
     Flatten: 'Paint at the elevation of your first click.',
     Plateau: 'Create a raised shelf above your first click.',
     Restore: 'Blend the ground back towards its original elevation.',
   }
+  let lastBrush = 'Raise',
+    lastLiquid = 'Water'
   function landTool(id) {
     select(null)
     orbit.mouseButtons.LEFT = null
-    const isFill = ['Water', 'Lava'].includes(id)
-    $('pathsTab').classList.toggle('on', id === 'Paths')
-    $('pathTools').hidden = id !== 'Paths'
-    $('sculptTab').classList.toggle('on', !isFill && id !== 'Paths')
-    $('fillTab').classList.toggle('on', isFill)
-    $('sculptTools').hidden = isFill || id === 'Paths'
-    $('fillTools').hidden = !isFill
-    if (id === 'Paths' || id === 'Area') {
+    $('select').classList.remove('on')
+    if (id === 'Paths') {
       brush = id
-      $('hint').textContent = id === 'Area' ? 'Click the centre of the area' : 'Drag to draw a path'
+      return
+    }
+    if (['Water', 'Lava'].includes(id)) {
+      liquid = lastLiquid = id
+      $('pond').classList.toggle('on', id === 'Water')
+      $('magma').classList.toggle('on', id === 'Lava')
+      $('hint').textContent = 'Click the ground to add ' + id.toLowerCase()
       return
     }
     const ball = ['Dig', 'Grow'].includes(id)
     $('worldRadius').max = ball ? 16 : 60
     $('worldRadius').oninput()
-    $('strength').disabled = $('hardness').disabled = ball
-    if (isFill) {
-      liquid = id
-      $(id === 'Water' ? 'pond' : 'magma').classList.add('on')
-      $('hint').textContent = 'Click to add ' + id.toLowerCase() + ' · Esc cancels'
-    } else {
-      brush = id
-      $('brushInfo').textContent = brushHelp[id]
-      for (const b of $('brushes').children) b.classList.toggle('on', b.textContent === id)
-      $('hint').textContent = id + ' · Drag to paint · [ ] radius · Alt-drag to orbit'
-    }
+    $('strength').parentElement.hidden = $('hardness').parentElement.hidden = ball
+    brush = lastBrush = id
+    $('brushInfo').textContent = brushHelp[id]
+    for (const b of $('brushes').children) b.classList.toggle('on', b.textContent === id)
+    $('hint').textContent = id + ' · Hold to repeat · [ ] radius · Alt-drag to orbit'
   }
-  $('sculptTab').onclick = () => landTool('Lower')
-  $('fillTab').onclick = $('pond').onclick = () => landTool('Water')
+  function openTool(key) {
+    if (key === 'terrainTab') landTool(lastBrush)
+    else if (key === 'waterTab') landTool(lastLiquid)
+    else if (key === 'pathsTab') paths.open()
+    else if (key === 'areasTab') select(isArea() ? selected : null)
+    else if (brush || liquid || isArea()) select(null)
+    else tool('select')
+    $('landReadout').textContent = ''
+  }
+  for (const shape of ['box', 'circle', 'polygon'])
+    $('area-' + shape).onclick = () => {
+      areas.arm(shape)
+      $('select').classList.remove('on')
+      orbit.mouseButtons.LEFT = null
+    }
+  $('pond').onclick = () => landTool('Water')
   $('magma').onclick = () => landTool('Lava')
   $('brushes').onclick = (e) => {
     if (e.target.tagName === 'BUTTON') landTool(e.target.textContent)
@@ -1083,13 +1276,16 @@ export async function createStudio(game) {
       }
       if (Math.max(Math.abs(x), Math.abs(z)) > region.limit) continue
       const y = i ? surface.height(x, z) : point.y
+      const title = def.name ?? kind,
+        same = draft.objects.filter((o) => o.name.startsWith(title)).length
       const o = {
         ...def,
+        ...(def.arrows && { arrows: def.arrows.map((a) => ({ ...a })) }),
         x,
         y,
         z,
         kind,
-        name: def.name ?? kind + ' ' + (draft.objects.length + 1),
+        name: title + ' ' + (same + 1),
         id: uid(),
         yaw: i && !def.solid ? Math.round(Math.random() * 24) * 15 : 0,
         parts: def.parts ?? 12,
@@ -1100,7 +1296,7 @@ export async function createStudio(game) {
     redraw()
     if (repeat) {
       if (def !== catalog[kind]) chooseVariant(def, kind)
-      else ui.querySelector('[data-asset="' + kind + '"]').click()
+      else chooseGameplay(kind)
     }
   }
   let shorelineDirty = false
@@ -1135,6 +1331,7 @@ export async function createStudio(game) {
     viewport.style.cursor = ''
   }
   function pick() {
+    if (chrome.tool === 'areasTab') return areas.pick(ray)
     const placed = ray.intersectObject(layer, true)[0],
       stock = native.pick(ray)
     if (placed && (!stock || placed.distance < stock.distance)) {
@@ -1145,10 +1342,16 @@ export async function createStudio(game) {
     return stock ? native.identify(stock)?.id : null
   }
   function preview(id) {
+    if (areas.get(id) || (!id && areas.visible)) {
+      areas.highlight(id ?? selected)
+      viewport.style.cursor = id ? 'pointer' : ''
+      if (id) $('hint').textContent = areas.get(id).name + ' · Click to edit'
+      return
+    }
     if (id === hoverId) return
     clearHover()
     if (!id) {
-      $('hint').textContent = 'Select an object · Drag to orbit · F to focus'
+      $('hint').textContent = 'Click to select · Drag to orbit · F to focus'
       return
     }
     const r = native.entries.get(id)
@@ -1227,8 +1430,13 @@ export async function createStudio(game) {
   }
   function cursor(e) {
     cast(e.clientX, e.clientY)
+    if (areas.armed) {
+      const p = basins.hit(ray, volume.hit(ray))
+      if (painting) areas.move(p)
+      return
+    }
     if (brush || liquid) {
-      const p = volume.hit(ray)
+      const p = liquid ? basins.hit(ray, volume.hit(ray)) : volume.hit(ray)
       if (!p) mask.hide()
       if (brush === 'Paths') {
         if (painting) paths.move(p)
@@ -1238,23 +1446,15 @@ export async function createStudio(game) {
       if (p) {
         ring.position.copy(p)
         const size = liquid
-          ? $('poolMode').selectedIndex
+          ? $('hollow').classList.contains('on')
             ? 1
             : +$('poolRadius').value
-          : brush === 'Area'
-            ? number('poiRadius', 2, 150)
-            : number('worldRadius', 2, 60)
+          : number('worldRadius', 2, 60)
         mask.show(
           p,
           size,
           ball(),
-          brush === 'Area'
-            ? $('poiColor').value
-            : liquid === 'Lava' || brush === 'Dig'
-              ? 0xff7640
-              : liquid
-                ? 0x45baff
-                : 0x76ffe1,
+          liquid === 'Lava' || brush === 'Dig' ? 0xff7640 : liquid ? 0x45baff : 0x76ffe1,
         )
         ring.scale.set(size, 1, size)
         const vertices = ring.geometry.attributes.position
@@ -1289,13 +1489,14 @@ export async function createStudio(game) {
       !e.altKey && e.button === 0 && !dragging && (!gizmo.object || !gizmo.axis)
         ? [e.clientX, e.clientY]
         : null
+    if (areas.armed && down) {
+      cast(e.clientX, e.clientY)
+      painting = areas.down(basins.hit(ray, volume.hit(ray)))
+      if (painting) viewport.setPointerCapture(e.pointerId)
+      return
+    }
     if (brush && down) {
       cast(e.clientX, e.clientY)
-      if (brush === 'Area') {
-        poi.place(volume.hit(ray))
-        down = null
-        return
-      }
       painting = true
       flat = null
       lastStamp = null
@@ -1308,19 +1509,17 @@ export async function createStudio(game) {
     }
   })
   function endStroke() {
+    if (areas.armed && painting) areas.up()
     held = null
     pointer = null
     if (painting && brush === 'Paths') paths.up()
     if (painting && lastStamp) {
       renderer.shadowMap.needsUpdate = true
       // Skip regenerating the entire ocean for edits safely above water.
-      if (!ball()) {
-        if (draft.volumes.length) volume.reset()
-        if (shorelineDirty) rebuildWater()
-        else basins.rebuild()
-        if (draft.volumes.length) volume.rebuild()
-      }
+      if (!ball() && draft.volumes.length) volume.rebuild()
+      basins.rebuild(shorelineDirty)
       shorelineDirty = false
+      minimap.refresh()
     }
     painting = false
     lastStamp = null
@@ -1328,6 +1527,13 @@ export async function createStudio(game) {
   viewport.addEventListener('pointercancel', endStroke)
   window.addEventListener('blur', endStroke)
   viewport.addEventListener('pointerup', (e) => {
+    if (painting && areas.armed) {
+      cast(e.clientX, e.clientY)
+      painting = false
+      down = null
+      areas.up(basins.hit(ray, volume.hit(ray)))
+      return
+    }
     if (painting) {
       if (brush === 'Paths' || (held && (e.clientX !== held.clientX || e.clientY !== held.clientY)))
         cursor(e)
@@ -1339,7 +1545,7 @@ export async function createStudio(game) {
     down = null
     cast(e.clientX, e.clientY)
     if (liquid) {
-      basins.fill(liquid, volume.hit(ray))
+      basins.fill(liquid, basins.hit(ray, volume.hit(ray)))
     } else if (asset === 'Collectible' && !relocate && !session.mode && !session.studioBlank) {
       const r = native.entries.get(pick())
       if (!r?.ring) return notify('Choose an existing collectible, or use Scene to find one')
@@ -1369,9 +1575,27 @@ export async function createStudio(game) {
     const p = start ? race.start : o?.solid ? { x: o.x, y: o.y + o.h, z: o.z } : hit() || race.start
     keys.clear()
     $('faces').hidden = true
+    chrome.close()
     ui.activeElement?.blur()
     paths.stop()
     volume.play(true)
+    basins.play(true)
+    minimap.paint(0.75)
+    navigation.resolveArea = session.mode ? undefined : areas.resolve
+    navigation.markers =
+      session.studioBlank && !session.mode
+        ? draft.objects
+            .filter((item) => item.kind === 'Collectible')
+            .map((item) => ({
+              position: new T.Vector3(item.x, item.y, item.z),
+              area: areas.placeFor(item),
+              get visible() {
+                return !!models.get(item.id)?.visible
+              },
+            }))
+        : undefined
+    for (const place of areas.places) place.found = 0
+    for (const ring of game.rings) if (!ring.visible && ring.area) ring.area.found++
     test.start(
       draft.objects,
       p,
@@ -1393,7 +1617,7 @@ export async function createStudio(game) {
       }
       e.stopImmediatePropagation()
       if (loading) return
-      if ($('browser').open || $('unsaved').open) return
+      if ($('browser').open || $('unsaved').open || $('mapDialog').open) return
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') {
         e.preventDefault()
         $('browse').click()
@@ -1418,7 +1642,10 @@ export async function createStudio(game) {
       if (e.repeat) return
       if (e.code === 'Escape') {
         measuring = null
+        chrome.close()
+        const active = brush || liquid
         select(null)
+        if (active && chrome.tool !== 'library') chrome.open('library')
       }
       if (e.code === 'Tab') {
         e.preventDefault()
@@ -1488,21 +1715,25 @@ export async function createStudio(game) {
     renderer.shadowMap.needsUpdate = true
   }
   function frame(now, dt) {
-    if (loading || $('browser').open || $('unsaved').open) return true
+    if (loading || $('browser').open || $('unsaved').open || $('mapDialog').open) return true
     adjustResolution(now)
     if (test.step(dt, draft.objects)) {
       wasPlaying = true
       return false
     }
-    isolate(!$('land').hidden && $('isolate').checked)
+    isolate(chrome.tool === 'terrainTab' && $('isolate').checked)
     if (wasPlaying) {
       invalidate()
       volume.play(false)
+      basins.play(false)
+      navigation.resolveArea = navigation.markers = undefined
+      areas.sync()
       light()
       actor.avatar.shadow.visible = false
       for (const r of game.rings) r.visible = true
       native.sync(draft.edits)
-      kit.sync(draft.style, native.entries, draft.pois)
+      kit.sync(draft.style, native.entries, areas.placeFor)
+      minimap.refresh()
       wasPlaying = false
     }
     // Only render when something has changed. Keep input and the audio clock
@@ -1543,7 +1774,13 @@ export async function createStudio(game) {
     camera.updateMatrixWorld()
     drawFaces(mode === 'extrude')
     lighting.sky.position.copy(camera.position)
+    // Clouds would hide the ground when working from above.
+    const clouds = camera.getWorldDirection(new T.Vector3()).y < -0.6 ? game.clouds : [],
+      shown = clouds.map((c) => c.visible)
+    for (const c of clouds) c.visible = false
     renderer.render(scene, camera)
+    clouds.forEach((c, i) => (c.visible = shown[i]))
+    if (!$('map').hidden) minimap.draw()
     frames++
     if (now - last > 600) {
       const info = renderer.info.render

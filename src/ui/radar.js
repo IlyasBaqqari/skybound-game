@@ -60,6 +60,7 @@ export function createRadar({
       session.mode
         ? {
             mode: session.mode,
+            atlas: navigation.atlas,
             start: race.start,
             route,
             nextGate: race.nextGate,
@@ -67,12 +68,12 @@ export function createRadar({
           }
         : {
             atlas: navigation.atlas,
-            here: localArea(),
+            here: navigation.resolveArea?.(localArea(), pos) ?? localArea(),
             target: trials.descent.target,
             attempt: trials.attempt,
             summitStage: race.summitStage,
             items: abilities.items,
-            rings,
+            rings: navigation.markers ?? rings,
             score: race.score,
             portalActive: portal.active,
           },
