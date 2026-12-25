@@ -12,6 +12,14 @@ async function open(init,options={},arg){
  await page.goto(url)
  return page
 }
+// Measure the screen with a fixed tip, so two pages can be compared.
+const layout=()=>{
+ document.getElementById('loadingTip').textContent='Tip'
+ return ['#loading','.scenery','.logo','.tip'].map(name=>{
+  const {x,y,width,height}=document.querySelector(name).getBoundingClientRect()
+  return [name,...[x,y,width,height].map(Math.round)]
+ })
+}
 // Look at the page when the game first asks for WebGL, before it does any heavy work.
 const watch=()=>{
  const get=HTMLCanvasElement.prototype.getContext
@@ -29,6 +37,7 @@ const watch=()=>{
     allFit&&=fits()
    }
    Math.random=random
+   new MutationObserver(()=>{if(screen.querySelector('canvas'))window.wiped??=performance.now()}).observe(screen,{childList:true})
    window.start={
     painted:performance.getEntriesByType('paint').length>0,
     covers:box.width===innerWidth&&box.height===innerHeight&&getComputedStyle(screen).position==='fixed',
@@ -48,7 +57,19 @@ try{
   const keys=tips.filter(t=>/\b[B-HJ-Z]\b/.test(t)),taps=tips.filter(t=>/\b(Tap|Swipe)\b/.test(t))
   assert.equal(keys.length>0,!options.hasTouch,'only keyboard players get keys: '+keys)
   assert.equal(taps.length>0,!!options.hasTouch,'only touch players get taps: '+taps)
+  if(!file){
+   // The game's own styles arrive later, and must not move anything.
+   const early=await browser.newPage({viewport:{width:900,height:560},...options})
+   await early.route('**/src/main.js*',r=>r.abort())
+   await early.goto(url,{waitUntil:'domcontentloaded'})
+   await page.evaluate(()=>document.fonts.ready)
+   await early.evaluate(()=>document.fonts.ready)
+   assert.deepEqual(await early.evaluate(layout),await page.evaluate(layout),'nothing moves when the game styles load')
+   await early.close()
+  }
   await page.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:20000})
+  const shown=await page.evaluate(()=>window.wiped-performance.getEntriesByType('paint')[0].startTime)
+  assert(shown>=2000,'the tip stays up long enough to read, ms '+shown)
   await page.close()
  }
  // Step through the wipe on a first visit, when the welcome card is already open, and in a world tour.
@@ -60,7 +81,8 @@ try{
    document.addEventListener('DOMContentLoaded',()=>window.dispatchEvent(new ErrorEvent('error')))
   },{},phase)
   const step=n=>page.evaluate(n=>{
-   window.testTime??=performance.now()
+   // A slow load, so the wipe starts without waiting.
+   window.testTime??=performance.now()+2000
    while(n--)window.next(window.testTime+=50)
    const screen=document.getElementById('loading')
    return screen&&[screen.className,getComputedStyle(screen.querySelector('.logo')).visibility]

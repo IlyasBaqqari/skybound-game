@@ -823,6 +823,11 @@ const { build } = createWorldBuilder({
 let previous = performance.now(),
   acc = 0
 function frame(now) {
+  if (loading.holding(now)) {
+    previous = now
+    requestAnimationFrame(frame)
+    return
+  }
   waterMaterial.uniforms.time.value = now * 0.001
   const dt = Math.min(0.1, (now - previous) / 1000)
   previous = now

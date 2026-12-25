@@ -39,6 +39,8 @@ html {
 #loading.covered > :not(canvas) {
   visibility: hidden;
 }
+/* style.css sets this too, but it arrives later and would resize the screen. */
+#loading,
 #loading * {
   box-sizing: border-box;
 }

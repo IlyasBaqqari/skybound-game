@@ -7,11 +7,14 @@ export async function createLoading() {
 
   // The welcome card can be open and focused under the screen, so don't let anyone
   // dismiss it unseen. Movement keys still count, so they can be held early.
+  const move = /^(Key[WASD]|Arrow.+)$/
   const block = (event) => {
     if (!screen.isConnected) return
-    if (event.type === 'keydown' && !['Enter', 'Space', 'Escape'].includes(event.code)) return
-    event.preventDefault()
+    if (move.test(event.code)) return
     event.stopImmediatePropagation()
+    // Browser shortcuts still work.
+    if (event.type !== 'keydown' || ['Enter', 'Space', 'Escape'].includes(event.code))
+      event.preventDefault()
   }
   // Blocking mousedown keeps the card's button focused.
   const blocked = ['mousedown', 'click', 'keydown']
@@ -23,6 +26,10 @@ export async function createLoading() {
     new PerformanceObserver(done).observe({ type: 'paint', buffered: true })
     setTimeout(done, document.hidden ? 0 : 1000)
   })
+
+  // Leave time to read the tip. A slower load has already given it.
+  const shown = performance.getEntriesByType('paint')[0]?.startTime ?? performance.now()
+  const ready = shown + 2000
 
   let drawWipe = null
   let time = 0
@@ -40,8 +47,10 @@ export async function createLoading() {
       screen.popover = 'manual'
       screen.showPopover?.()
     },
-    // Called after every frame. The travel wipe closes over the screen, then opens on the game.
-    // The game underneath is already running, and takes clicks once the wipe is over.
+    // The game stays still while the tip is up, so a tour or timer can't run unseen.
+    holding: (now) => !!screen?.isConnected && screen.matches('.started') && now < ready,
+    // Called after every drawn frame. The travel wipe closes over the screen, then opens on the game.
+    // The game underneath runs from here, and takes clicks once the wipe is over.
     wipe(dt) {
       if (!screen) return
       if (!screen.classList.contains('started')) {
