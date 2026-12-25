@@ -3,6 +3,31 @@ import { types } from '../../player/abilities.js'
 import { inSection } from '../controls.js'
 import { el, sectionBar, settingsCard } from '../elements.js'
 
+export const badgeKinds = ['jump', 'dash', 'surf']
+export const badgeWords = (kind) => types[kind].name + ' power badge level tier 1 2 3 i ii iii'
+
+// Choose one power's badge level. Search shows this row as well.
+export function badgeRow({ game, setStatus, render }, kind) {
+  const { name } = types[kind]
+  return el('div', { class: 'dtBtnRow dtBadgeRow' }, [
+    el('b', { text: name }),
+    ...[1, 2, 3].map((level) =>
+      el('button', {
+        class: 'dtBtn sm',
+        type: 'button',
+        text: 'I'.repeat(level),
+        'aria-label': name + ' level ' + level,
+        'aria-pressed': String(game.abilities.badges.level(kind) === level),
+        onclick: () => {
+          game.setBadge(kind, level)
+          setStatus(name + ' badge set to level ' + 'I'.repeat(level))
+          render()
+        },
+      }),
+    ),
+  ])
+}
+
 export function renderPowers(ui) {
   const { render, setStatus, game } = ui
   const { abilities, powerState, session, tide } = game
@@ -26,10 +51,8 @@ export function renderPowers(ui) {
         class: 'dtBtn sm mint',
         type: 'button',
         text: 'Fill Flow (' + size + '/' + size + ')',
-        disabled: !abilities.flowEnabled,
         onclick: () => {
           abilities.points = size
-          abilities.bankSingle()
           setStatus('Flow meter filled')
           render()
         },
@@ -41,8 +64,9 @@ export function renderPowers(ui) {
           text: '+ ' + types[kind].name,
           disabled: locked,
           onclick: () => {
-            abilities.store(kind)
-            setStatus('Added ' + types[kind].name + ' to power stack')
+            const added = abilities.store(kind)
+            const { name } = types[kind]
+            setStatus(added ? 'Added ' + name + ' to power stack' : 'No room for ' + name)
             render()
           },
         }),
@@ -72,14 +96,28 @@ export function renderPowers(ui) {
     locked &&
       el('p', {
         class: 'dtNote',
-        text: 'Powers are locked in this save. Turn on Unlock Flow & All 3 Choices, or solve a jigsaw.',
+        text: 'Powers are locked in this save. Turn on Unlock All 3 Powers, or solve a jigsaw.',
       }),
   ])
 
+  // Players only reach level I for now, so this is the way to try the others.
+  const badgeCard = el('div', { class: 'dtCard', 'data-section': 'Badges' }, [
+    el('div', { class: 'dtCardHead' }, [
+      el('h3', { text: 'Badge levels' }),
+      el('span', {
+        class: 'dtCardSub',
+        text: 'II adds a stage or hill climbs · III carries two, with new moves',
+      }),
+    ]),
+    ...badgeKinds.map((kind) => badgeRow(ui, kind)),
+    el('p', { class: 'dtNote', text: 'Saved straight away. Courses always lend level II.' }),
+  ])
+
   ui.body.replaceChildren(
-    sectionBar(['Right now', 'Powers', 'Flow']),
+    sectionBar(['Right now', 'Badges', 'Powers', 'Flow']),
     el('div', { class: 'dtStack' }, [
       liveCard,
+      badgeCard,
       settingsCard(ui, 'Powers', inSection('Powers')),
       settingsCard(ui, 'Flow', inSection('Flow')),
     ]),

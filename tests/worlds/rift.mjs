@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 const browser=await launchBrowser()
 try{
  const page=await browser.newPage({viewport:{width:1150,height:750}})
- await page.addInitScript(existingPlayer)
+ await page.addInitScript(existingPlayer,{gear:true})
  const errors=[]
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,140))})
@@ -88,14 +88,14 @@ try{
  await run('pad')
  await run('earn',200)
  const snapshot=(await run('reveal')).slice(4)
- for(const [n,cut,active,wipe,name] of [[83,false,false,false,'pull'],[56,false,false,true],[75,true,false,false,'metal'],[159,true,true,false,'light'],[116,true,true,true],[71,false,true,false]]){
+ for(const [n,cut,active,wipe,name] of [[83,false,false,false,'pull'],[56,false,false,true],[75,true,false,false,'metal'],[300,true,true,false,'light'],[312,true,true,true],[110,false,true,false]]){
  await run('tick',n)
  const [playing,...state]=await run('reveal')
  assert.deepEqual(state,[cut,active,wipe,...snapshot])
- assert.equal(playing,n!==71)
+ assert.equal(playing,n!==110)
  if(name==='light'){
  assert(await page.isVisible('#portalTitle'))
- assert((await page.textContent('#portalTitle')).includes('Portal now open'))
+ assert.match(await page.textContent('#portalTitle'),/New world discovered.*Saffron Rift.*Portal now open/)
  }
  if(name)await shot(name)
  }
@@ -126,21 +126,21 @@ try{
  await shot('town',-284,62,132,-.8,.45)
  assert.deepEqual(await run('stats'),[true,0,300,300,true,200,0])
  assert(counts)
- const open=()=>page.click('#outfits'),close=async()=>{await page.click('#closeLooks');await page.waitForTimeout(60)}
+ const open=async()=>{await page.click('#outfits');await page.click('#lookTab')},close=async()=>{await page.click('#closeLooks');await page.waitForTimeout(60)}
  const look=i=>page.locator('#looks button').nth(i)
- await open()
- assert.equal(await page.inputValue('#collection'),'1')
+ // The menu opens on the newest unlock, which is still a Highland outfit here.
+ await open();await page.selectOption('#collection','1')
  assert.equal(await page.textContent('#lookName'),'Dune Scout')
- await page.click('#equip')
+ await page.click('#wardrobe :is(#looks,#patterns) button[aria-pressed=true]:visible')
  await close()
  for(const [i,n] of [[1,30],[2,80],[3,150],[4,300]]){
  await run('earn',n-1)
- if(n===300)await run('tick',570)
- await open();await look(i).click();assert(await page.isDisabled('#equip'));await close()
+ if(n===300)await run('tick',950)
+ await open();await look(i).click();assert(await page.textContent('#lookNote'),'says what is missing');await close()
  await run('earn',n)
  await page.click('#unlocked')
  assert.equal(await look(i).getAttribute('aria-pressed'),'true')
- await page.click('#equip')
+ await page.click('#wardrobe :is(#looks,#patterns) button[aria-pressed=true]:visible')
  if(i===4)await shot('wardrobe')
  await close()
  }
@@ -149,7 +149,6 @@ try{
  const designs=await page.evaluate(()=>[...document.querySelectorAll('#patterns canvas')].map(canvas=>canvas.toDataURL()))
  assert.equal(new Set(designs).size,16)
  await page.locator('#patterns button').nth(4).click()
- await page.click('#equip')
  await close()
  await run('pad',7);await run('tick',3);await run('pad');await run('tick',345)
  await page.click('#travel');await run('tick',110)
@@ -160,7 +159,7 @@ try{
  assert.deepEqual(await run('appearance'),[0x391757,true])
  await run('pad');await run('tick',345);await page.click('#travel');await run('tick',110)
  assert.deepEqual(await run('stats'),[true,300,300,300,true,200,300])
- await open();await page.click('#resetProgress');await page.click('#confirmReset')
+ await page.click('#pause');await page.click('#progress');await page.click('#resetProgress');await page.click('#confirmReset')
  await page.waitForFunction(()=>window.sim.resetPending(),null,{polling:25})
  await run('resetFrames')
  // Reset returns to Meadow Run. Check that first, then inspect Highland

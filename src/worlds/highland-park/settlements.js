@@ -196,8 +196,14 @@ export function createSettlements({
         if (!i && !j) {
           // Pedestrian plaza, fountain and steps.
           platform(x, 1, z, 8, 8, 'rock', false, y)
-          box(blocks, 0x32c8dc, x, y + 1.02, z, 7.5, 0.04, 7.5)
           platform(x, 1.35, z, 2, 2, 'rock', true, y + 1.05)
+          // Water, streams and splashes come from fountain.js.
+          for (const k of [-1, 1]) {
+            box(blocks, cream, x + 3.87 * k, y + 1.08, z, 0.26, 0.17, 8)
+            box(blocks, cream, x, y + 1.08, z + 3.87 * k, 8, 0.17, 0.26)
+            box(blocks, cream, x + 0.97 * k, y + 2.52, z, 0.2, 0.26, 2.14)
+            box(blocks, cream, x, y + 2.52, z + 0.97 * k, 2.14, 0.26, 0.2)
+          }
           continue
         }
         const h = 6.2 + (i + 1) * 1.23 + (1 - j) * 1.32

@@ -46,18 +46,20 @@ function harness(){
  player.ground=null;pos.set(p.x,p.pad.y,p.z);finishLanding(p.pad)
  check(!abilities.auto&&abilities.armed===p.kind,'pickup '+p.kind)
  }
- check(abilities.stack.join()==='dash,jump,dash,jump','four slots')
+ check(abilities.stack.length===1,'one slot')
  for(const kind of ['jump','dash']){
- pressPower();tick(150)
- check(Math.abs(abilities.distance-(kind==='jump'?35:30))<1e-6,'full '+kind+' at '+abilities.distance)
+ build(8)
+ const {pad}=abilities.items.find(i=>i.pad&&i.kind===kind)
+ player.ground=null;pos.set(pad.x,pad.y,pad.z);finishLanding(pad)
+ pressPower();tick(155)
+ check(Math.abs(abilities.distance-(kind==='jump'?30:27))<1e-6,'full '+kind+' at '+abilities.distance)
  releasePower()
  check(kind==='jump'?powerState.boostJump:powerState.dash,'release '+kind)
  }
  for(let l=1;l<=names.length;l++){
  build(l)
- abilities.link(3);abilities.gain(12);hud()
+ hud()
  check(!bolts.length&&!abilities.points&&!abilities.armed,'pickup only')
- check($('points').hidden&&$('pick').hidden,'hidden Flow')
  }
  build(0)
  check(bolts.length&&!abilities.capacity&&!abilities.armed,'return to Highland')

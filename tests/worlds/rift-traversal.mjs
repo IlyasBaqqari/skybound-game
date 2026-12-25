@@ -17,7 +17,7 @@ try{
 
 function traverseRift(){
  region.selectedWorld=true
- build(0)
+ equipment.find('wingsuit');build(0)
  let passed=0
  const failed=[]
  function launch(a,b,speed,offset,boost=false){
@@ -36,7 +36,7 @@ function traverseRift(){
  const charging=abilities.armed
  if(!charging)return false
  pressPower()
- const hold=charging==='dash'?.1+.65*(d-8)/22:2.93
+ const hold=charging==='dash'?(d>19?.95:.5):1.3
  for(let i=0;i<hold*120;i++)step(1/120)
  releasePower()
  }else{
@@ -48,7 +48,10 @@ function traverseRift(){
  }
  for(let i=0;i<440;i++){
  if(boost&&a.launch.includes('Jump')){
- if(player.vy<15&&Math.hypot(b.x-pos.x,b.z-pos.z)>1)keys.add('KeyW')
+ const off=Math.hypot(b.x-pos.x,b.z-pos.z)
+ // Drift beside the ledge on the way up, then push over once above it.
+ player.yaw=Math.atan2(pos.x-b.x,pos.z-b.z)
+ if(off>(pos.y>b.y-1?1:b.w*.5+1.8))keys.add('KeyW')
  else keys.delete('KeyW')
  }
  step(1/120)
@@ -78,7 +81,7 @@ function traverseRift(){
  player.yaw=name==='Sunwake'?-Math.PI/2:Math.PI/2
  keys.add('KeyW');setTouchSprint(true)
  for(let i=0;i<3200;i++){
- if(!player.ground&&!player.flight)toggleSuit()
+ if(player.ground&&!player.prepared)useEquipment()
  if(trials.descent.target){
  const t=trials.descent.target
  const error=player.yaw-Math.atan2(pos.x-t.x,pos.z-t.z)

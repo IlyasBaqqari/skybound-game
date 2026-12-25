@@ -62,9 +62,13 @@ const {collectible}=decks
 const {below,edgeReady}=collision
 const {clearFlight,requestRespawn,spawn}=recovery
 const {gateAt,gateLanding,checkProgress}=gates
-const {choose,pressJump,pressPower,releasePower}=charging
+const {pressJump,pressPower,releasePower,pressFlow}=charging
 const {finishLanding,land}=landing
-const {toggleSuit,toggleGlider,fly}=flightGearControls
+const {useEquipment,fly}=flightGearControls
+// Equip an item for a probe. The suit opens by itself once it is readied and falling.
+const wear=id=>{equipment.find(id);equipment.select(id)}
+const readySuit=()=>{wear('wingsuit');player.prepared=true}
+const openGlider=()=>{wear('glider');if(!player.flight)useEquipment()}
 `
 export async function injectMain(page,script){
  await page.route('**/src/main.js*',async route=>{

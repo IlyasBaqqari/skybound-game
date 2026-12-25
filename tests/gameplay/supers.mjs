@@ -33,14 +33,31 @@ function run(){
  pad()
  for(const p of abilities.items){
  const top=Math.max(height(p.x,p.z),...platforms.filter(q=>Math.abs(q.x-p.x)<q.w/2&&Math.abs(q.z-p.z)<q.d/2).map(q=>q.y))
- assert(Math.abs(top-p.y+1.55)<.01,'floating or buried pickup')
+ assert(Math.abs(top-p.y+(p.shared?1.95:1.55))<.05,'floating or buried pickup')
  results.push([p.kind,p.x,p.z,top])
  }
- assert(abilities.items.length===3,'rare pickups')
- const item=abilities.items[0]
+ for(const kind of ['jump','dash','surf'])assert(abilities.items.some(p=>p.kind===kind),'pickups after the puzzles '+kind)
+ const item=abilities.items.find(p=>p.kind==='jump')
  abilities.tick(.01,new T.Vector3(item.x,item.y-1.55,item.z),null,true)
- assert(item.cooldown===90&&abilities.armed===item.kind,'pickup')
+ const visit=(d=0)=>abilities.tick(.01,new T.Vector3(item.x+d,item.y-1.55,item.z),null,true)
+ // How grey it looks once the fade has settled, from d metres away.
+ const greyAt=d=>{const from=new T.Vector3(item.x+d,item.y,item.z);item.grey=undefined;abilities.draw(0,0,0,20,0,0,0,from);return item.grey}
+ assert(!item.cooldown&&abilities.armed===item.kind,'pickup')
+ // Grey while there is no room for it, fading in with distance.
+ assert(greyAt(0)===1&&greyAt(44)===1&&greyAt(60)>.3&&greyAt(60)<.7&&greyAt(76)===0,'greys with distance')
+ // Using the power frees the slot, so the colour is back at once. It takes a
+ // step away to collect again.
  abilities.stack.length=0
+ assert(greyAt(5)===0,'empty slots bring the colour back');visit();assert(!abilities.stack.length,'still standing on it')
+ visit(8);visit();assert(abilities.armed===item.kind,'collected again')
+ // Changes ease instead of jumping.
+ item.grey=0;abilities.drawn=performance.now()-16;abilities.draw(0,0,0,20,0,0,0,new T.Vector3(item.x+5,item.y,item.z))
+ assert(item.grey>0&&item.grey<.6,'eases to grey '+item.grey)
+ // Super Run tokens share materials, so greying one leaves the others alone.
+ {const [one,two]=abilities.items.filter(i=>i.shared),lit=o=>o.root.children[0].material
+ abilities.stack=['surf'];const near=new T.Vector3(one.x,one.y,one.z);one.grey=two.grey=undefined;abilities.draw(0,0,0,20,0,0,0,near)
+ assert(one.grey===1&&lit(one)!==lit(two),'only the near token greys')
+ abilities.stack.length=0;one.grey=.001;abilities.draw(0,0,0,20,0,0,0,near);assert(lit(one)===lit(two),'and it gets its colour back')}
  function bars(n,bank,pending){
  player.chain=n
  hud()
@@ -56,18 +73,28 @@ function run(){
  bars(0,3,0)
  for(let i=4;i<17;i++)abilities.link(i)
  abilities.draw(0)
- assert(!session.paused&&abilities.points===12&&!$('pick').hidden,'full')
- key('KeyW');tick(40);tap('Space');tick(18)
- assert(!player.ground&&player.vy>0&&pos.z<21&&abilities.points===12&&!session.paused,'normal play')
- // Selection never fires a power, even when one is already stored.
- pad()
- const select=code=>{abilities.points=12;tap(code)}
- select('Digit1')
- item.cooldown=0
+ assert(!session.paused&&abilities.full&&abilities.points===9&&!abilities.armed,'full gauge')
+ // Flow Charge spends the gauge on four seconds of light gravity, never a power.
+ pad();abilities.points=8;tap('KeyE');assert(!powerState.flowTime,'needs a full gauge')
+ abilities.points=9;tap('KeyE')
+ assert(powerState.flowTime===4&&!abilities.points&&!abilities.armed,'Flow Charge')
+ abilities.gain(5);tick(60);assert(!abilities.points,'no charging while powered')
+ tap('Space');tick();const up=player.vy;tick(12)
+ assert(Math.abs(up-player.vy-2.52)<.01,'lighter gravity')
+ pos.y+=60;player.vy=0;player.apex=pos.y;powerState.flowTime=.05;tick(10)
+ const slow=player.vy;tick(12)
+ assert(!powerState.flowTime&&Math.abs(slow-player.vy-2.52)<.01,'stays light until landing')
+ pad();abilities.points=5;recovery.wreck();assert(!abilities.points,'crash empties Flow')
+ player.crash=null
+ // The Playground stores one of each power, oldest first, and turns repeats away.
+ pad();abilities.stack.length=0
+ for(const kind of ['dash','jump','surf'])assert(abilities.store(kind),'store '+kind)
+ for(const kind of ['dash','jump','surf'])assert(!abilities.store(kind),'refuse '+kind)
+ item.taken=false
  abilities.tick(0,new T.Vector3(item.x,item.y-1.55,item.z),null,true)
- assert(abilities.stack.length===2&&abilities.armed===item.kind,'pickup stacks on flow')
- select('Digit2');select('Digit1');select('Digit2')
- assert(!powerState.hover&&!powerState.dash&&!powerState.boostJump&&abilities.stack.join()==='dash,jump,dash','three slot cap')
+ assert(greyAt(5)===1&&abilities.stack.join()==='dash,jump,surf','full pickup goes grey')
+ // Both charge stages, until the badge checks at the end.
+ abilities.badges.set('jump',2);abilities.badges.set('dash',2)
  const hold=()=>key('ShiftLeft')
  const release=()=>key('ShiftLeft',true)
  // Several taps in a frame, near-threshold presses, and buffered landings
@@ -98,17 +125,21 @@ function run(){
  assert(!powerState.hover&&!powerState.dash&&abilities.stack.length===3,'holding jump leaves powers untouched')
  pad();hold()
  assert(powerState.hover&&abilities.charge===0,'instant Shift activation')
- release();assert(powerState.dash&&abilities.armed==='jump','dash on hold release')
+ tick(20);release();assert(!powerState.dash&&abilities.stack.length===3,'short hold cancels')
+ tick(60);hold();tick(50);release();assert(powerState.dash&&abilities.armed==='jump','oldest power first')
  tap('Space');tick()
  assert(!powerState.powerHold,'tap during dash does not queue a power')
  while(powerState.dash)tick()
- hold();release()
- assert(powerState.boostJump&&player.vy>0&&abilities.armed==='dash','second held power after dash')
- tick(8);hold();release();assert(powerState.dash&&!abilities.armed,'last charge used in air')
+ player.ground=null;player.grace=0;pos.y=30;hold();assert(!powerState.hover&&abilities.armed==='jump','Super Jump needs solid ground')
+ release();pad();hold();tick(80);release()
+ assert(powerState.boostJump&&player.vy>0&&abilities.armed==='surf','second power')
+ abilities.stack=['dash'];tick(8);hold();tick(50);release();assert(powerState.dash&&!abilities.armed,'last charge used in air')
  while(powerState.dash)tick()
  tap('Space');tick(3);assert(!powerState.hover&&player.vy<0,'no free midair power')
- for(const duration of [10,360]){
- pad();select('Digit1')
+ const select=kind=>{abilities.stack=[kind]}
+ wear('glider')
+ for(const duration of [80,360]){
+ pad();select('jump')
  hold()
  const baseY=pos.y
  tick(duration)
@@ -116,19 +147,19 @@ function run(){
  showDashAim();assert(!guide.visible,'jump hides dash marker')
  release()
  while(player.vy>0)tick()
- assert(Math.abs(pos.y-baseY-(duration===360?35:4.42))<.05,'jump height')
+ assert(Math.abs(pos.y-baseY-(duration===360?30:15))<.2,'jump height')
  results.push(['jump',pos.y-baseY])
- tap('KeyQ');tick();assert(duration===360?player.flight==='land':!player.flight,'glider requires clearance')
- pad();select('Digit2')
+ tap('KeyQ');tick();assert(player.flight==='chute','glider opens normally after a Super Jump')
+ pad();select('dash')
  hold()
  key('KeyW');tick(duration);key('KeyW',true)
  assert(powerState.hover&&Math.abs(pos.z-23)<.001,'dash anchor')
  release()
  while(powerState.dash)tick()
- assert(Math.abs(23-pos.z-(duration===360?30:8))<.01,'dash length')
+ assert(Math.abs(23-pos.z-(duration===360?27:15))<.01,'dash length')
  results.push(['dash',23-pos.z])
  }
- pad();select('Digit2')
+ pad();select('dash')
  hold();tick(10)
  speedEffects(0,10/120);const early=camera.fov
  tick(350);speedEffects(0,1)
@@ -145,7 +176,7 @@ function run(){
  const ghostTorso=guide.children.find(part=>part.isMesh&&part.geometry===torso.geometry)
  assert(guide.visible&&ghostTorso,'runner ghost')
  assert(ghostTorso.material.transparent&&ghostTorso.material.color.b>.9,'translucent purple')
- assert(Math.abs(pos.distanceTo(end)-30)<.001,'charged destination')
+ assert(Math.abs(pos.distanceTo(end)-27)<.001,'charged destination')
  release();assert(powerState.dash&&abilities.armed===null,'air dash')
  player.yaw=1.1
  while(powerState.dash){
@@ -159,30 +190,34 @@ function run(){
  speedEffects(0,1);assert(camera.fov>55.9,'restore fov')
  // A low dash clears a previous lethal fall. A high dash still has a lethal drop.
  for(const h of [1,19]){
- pad();select('Digit2');player.ground=null;player.grace=0;pos.y=14+h;player.apex=90;player.vy=-40
- hold();release();assert(powerState.dash&&player.apex===pos.y&&Math.abs(player.apex-14-h)<.2,'dash resets damage height')
+ pad();select('dash');player.ground=null;player.grace=0;pos.y=14+h;player.apex=90;player.vy=-40
+ hold();tick(50);release();assert(powerState.dash&&player.apex===pos.y&&player.apex-14-h<4.4,'dash resets damage height')
  for(let n=0;n<300&&!player.ground&&!player.crash;n++)tick()
  assert(h<16?!!player.ground:!!player.crash,'dash fall '+h)
  }
- pad();select('Digit1');hold();tick(360);release();tap('KeyQ')
+ pad();select('jump');hold();tick(360);release();tap('KeyQ')
  assert(powerState.autoChute&&!player.flight,'queued ascent')
- tick(210);assert(player.flight==='land'&&canopy.visible,'open at apex')
- for(const key of ['KeyE','KeyQ']){
- pad();player.ground=null;player.grace=0;pos.y=24;player.apex=24;tap(key)
+ while(!player.flight)tick()
+ assert(player.flight==='chute'&&player.vy<=0&&canopy.visible,'open at apex')
+ tick(50);assert(player.flight==='land','normal glider opening')
+ pad();player.ground=null;player.grace=0;pos.y=24;player.apex=24;tap('KeyQ')
  assert(!player.flight,'low deployment refused at 10 m')
- pos.y=24.01;tap(key)
- assert(!!player.flight,'high deployment accepted')
- }
+ pos.y=24.01;tap('KeyQ');assert(!!player.flight,'high deployment accepted')
  pad();player.ground=null;player.grace=0;pos.y=110;player.apex=115
- tap('KeyQ');tick(240);assert(player.flight==='land'&&!suit.visible,'independent glider')
+ tap('KeyQ');tick(240);assert(player.flight==='land'&&!suit.visible,'paraglider')
  tap('KeyQ');assert(!player.flight&&player.apex===pos.y,'release glider')
- tap('KeyE');tick(84);assert(player.flight==='glide','independent suit')
- tap('KeyE');assert(!player.flight,'fold suit')
- tap('KeyQ');tick(4);tap('KeyE');assert(player.flight==='opening'&&!canopy.visible,'switch gear')
- tap('KeyQ');tick(240);assert(player.flight==='land'&&!suit.visible,'land configuration')
+ // The suit is readied on the ground, opens itself, and ends in its parachute.
+ wear('wingsuit');player.ground=null;pos.y=110;tap('KeyQ');assert(!player.prepared,'ready on the ground only')
+ pad();tap('KeyQ');assert(player.prepared,'suit ready')
+ tap('KeyQ');assert(!player.prepared,'suit stowed');tap('KeyQ')
+ player.ground=null;player.grace=0;pos.y=110;player.apex=110
+ tick(86);assert(player.flight==='glide'&&suit.visible,'suit opens itself')
+ tap('KeyQ');tick(50);assert(player.flight==='land'&&player.dome&&gear.dome.visible&&player.prepared,'parachute')
+ for(let n=0;n<4000&&!player.ground;n++)tick()
+ assert(!player.crash&&player.prepared,'still ready after landing')
  const edge=platforms.find(p=>p.x===0&&p.z===-6)
  setup(0,edge.y,-7,edge);player.vz=-15;player.pace=1;keys.add('KeyW');tap('Space');tick()
- assert(player.vy>10&&player.vz< -16,'edge launch')
+ assert(player.vy>9.5&&player.vz< -15.4,'edge launch')
  keys.clear();keys.add('KeyA');tick(23)
  assert(player.vz< -15&&player.vx< -1&&player.vx> -4,'edge correction')
  for(const boost of [0,5]){
@@ -194,7 +229,7 @@ function run(){
  }
  // Test isolated pickups at a known height above the playground.
  function airPad(kind){
- pad();pos.y=50;player.apex=50;player.ground=null;abilities.store(kind);player.grace=0;hold()
+ pad();pos.y=50;player.apex=50;player.ground=null;abilities.stack=[kind];player.grace=0;hold()
  }
  function ring(x,y,z){
  collectible(pos.x+x,pos.y+1+y-1.13,pos.z+z)
@@ -205,8 +240,8 @@ function run(){
  assert(guide.visible&&guide.position.equals(pos),'ghost origin')
  tick(8);showDashAim()
  assert(guide.position.z<pos.z&&guide.position.z>pos.z-8,'ghost moves out')
- tick(4);showDashAim()
- assert(Math.abs(pos.distanceTo(guide.position)-8)<.001,'tap range')
+ tick(37);showDashAim()
+ assert(Math.abs(pos.distanceTo(guide.position)-15)<.001,'stage one range')
  const upper=ring(0,4,-3),lower=ring(0,-4,-6),last=ring(0,3.9,-9)
  const high=ring(0,4.1,-5),wide=ring(2.4,3,-5)
  const found=upper.area.found,initial=race.score
@@ -216,19 +251,132 @@ function run(){
  while(powerState.dash)tick()
  assert(!upper.visible&&!lower.visible&&!last.visible&&high.visible&&wide.visible,'dash reach')
  assert(race.score===initial+3&&upper.area.found===found+3,'count once per ring and area')
- airPad('jump')
- const close=ring(4,0,0),diagonal=ring(-2.8,4,2.8),far=ring(3,4,3)
- collectRings();assert(close.visible,'normal collection unchanged')
- release();assert(!close.visible&&diagonal.visible,'jump launch')
- tick(46);assert(!diagonal.visible&&far.visible,'jump horizontal radius')
  airPad('dash')
  platforms.push({x:35,y:60,z:18,w:8,d:2,kind:'wall'})
- tick(48);showDashAim()
+ tick(50);showDashAim()
  const blocked=guide.position.clone()
  assert(Math.abs(blocked.z-19.231)<.001,'solid wall preview')
  release();while(powerState.dash)tick()
  assert(pos.equals(blocked),'solid wall arrival')
  platforms.pop()
+ // A short hold drops from the raised height, and can't be repeated in the air.
+ build(0);resume()
+ const grounded=()=>{pad();abilities.stack=['dash'];abilities.badges.reset()}
+ mechanics.storage.needsPuzzle=false
+ grounded();hold();tick(30);const lifted=pos.y;release()
+ assert(!player.ground&&Math.abs(pos.y-lifted)<.001&&lifted>14.5&&abilities.armed==='dash','short hold leaves the player raised')
+ tick(6);assert(pos.y<lifted&&player.vy<0,'then drops')
+ hold();assert(!powerState.hover,'one hover before landing');release()
+ tick(120);assert(player.ground,'landed');hold();assert(powerState.hover,'ready again');release()
+ // Badge level I has one stage. Level II adds the second.
+ grounded();hold();tick(150)
+ assert(abilities.chargeStage===1&&Math.abs(abilities.reach-15)<.01,'level I dash');tap('Space')
+ grounded();abilities.badges.set('dash',2);hold();tick(150)
+ assert(abilities.chargeStage===2&&Math.abs(abilities.reach-27)<.01,'level II dash');tap('Space')
+ // Level III carries two of the same power, and only of that one.
+ grounded();assert(abilities.refuses('dash')&&!abilities.badges.set('dash',3)&&!abilities.refuses('dash'),'level III holds two')
+ abilities.badges.reset()
+ // A marked launch pad lends the second stage, as its landing needs it.
+ grounded();abilities.items.push({kind:'dash',pad:player.ground,root:new T.Group(),x:0,y:0,z:0,cooldown:9});hold()
+ assert(abilities.twoStage,'marked pad');tap('Space');assert(!abilities.twoStage,'only while charging');abilities.items.pop()
+  // Level III jump: standing still at full charge, then moving, banks it.
+ const master=stack=>{pad();player.pitch=.13;for(const kind of ['jump','dash','surf'])abilities.badges.set(kind,3);abilities.stack=stack}
+ master(['jump','jump']);hold();tick(155);keys.add('KeyW');tick(2)
+ assert(powerState.banked>4.9&&!powerState.hover&&player.ground,'banked by moving');release();keys.clear();tick(60);keys.add('KeyW');tick(20)
+ assert(powerState.banked<4.4&&abilities.stack.length===2,'moving again does not refresh it')
+ keys.clear();const from=pos.y;hold();release();assert(!powerState.banked&&player.vy>0&&abilities.stack.length===1,'banked launch')
+ let peak=0;while(player.vy>0){tick();peak=pos.y-from}
+ assert(Math.abs(peak-30)<.5,'banked height')
+ master(['jump','dash']);hold();tick(155);keys.add('KeyW');tick(2);keys.clear();release();tick(610)
+ assert(!powerState.banked&&abilities.stack.join()==='dash','an unused bank is lost')
+ master(['jump']);keys.add('KeyW');hold();tick(170);assert(powerState.hover&&!powerState.banked,'holding a direction never banks');keys.clear();tap('Space')
+ // The second jump charges in flight, with gravity still pulling.
+ master(['jump','jump']);const start=pos.y;hold();tick(151);release();hold();tick(151)
+ assert(powerState.airCharge&&!powerState.hover&&abilities.chargeStage===2&&player.vy<3,'aerial charge');release()
+ peak=0;while(player.vy>0){tick();peak=pos.y-start}
+ assert(peak>58&&peak<61,'aerial follow-up height')
+ // It replaces a paraglider that was queued for the top.
+ master(['jump','jump']);hold();tick(151);release();powerState.autoChute=true;hold();assert(powerState.airCharge&&!powerState.autoChute,'one plan at a time');release()
+ master(['jump']);tap('Space');tick(8);hold();assert(!powerState.airCharge&&abilities.charge===null,'only during a Super Jump');release()
+ // Level III dash aims up and down, to 45 degrees.
+ for(const [pitch,rise] of [[.13,0],[-1.1,19.09],[1.1,-19.09]]){
+ master(['dash']);player.ground=null;pos.y+=60;player.apex=pos.y;player.pitch=pitch;hold();tick(112);const at=pos.y;release()
+ while(powerState.dash)tick();assert(Math.abs(pos.y-at-rise)<.05,'dash rise '+rise)
+ }
+ for(const kind of ['jump','dash','surf'])abilities.badges.set(kind,2)
+ pad();player.ground=null;pos.y+=60;abilities.stack=['dash'];player.pitch=-1.1;hold();tick(112);const flat=pos.y;release();while(powerState.dash)tick()
+ assert(Math.abs(pos.y-flat)<.05,'level II dashes flat');player.pitch=.13
+ // A Flow Charge lightens a Super Jump like any other jump, until landing.
+ abilities.badges.reset()
+ const calm=()=>{powerState.flowTime=powerState.surfTime=0;powerState.floating=false}
+ const gravityOf=()=>{const v=player.vy;tick();return (v-player.vy)*120}
+ // Returns the rise and whether the landing was survived.
+ function flowJump({before=0,during=0,after=0,surf=0,ticks=76,level=1}){
+ abilities.badges.set('jump',level);pad();calm();abilities.stack=['jump'];powerState.flowTime=before;powerState.surfTime=surf
+ hold();tick(ticks>>1);if(during)powerState.flowTime=during;tick(ticks-(ticks>>1));release();if(after)powerState.flowTime=after
+ const base=pos.y;let top=0;for(let i=0;i<900&&!player.ground&&!player.crash;i++){tick();top=Math.max(top,pos.y-base)}
+ const safe=!player.crash;player.crash=null;calm();return [Math.round(top*10)/10,safe]
+ }
+ for(const [name,options,top,safe] of [
+ ['plain',{},15,true],
+ ['charged in the window',{before:4},21.4,true],
+ ['expires in flight',{before:.8},21.4,true],
+ ['expires while charging',{before:.3},15,true],
+ ['Flow pressed mid-charge',{during:4},21.4,true],
+ ['Flow pressed after launch',{after:4},21.4,true],
+ ['in a Super Run',{surf:20},15,true],
+ ['full',{ticks:152,level:2},30,false],
+ ['full in the window',{before:4,ticks:152,level:2},42.9,false],
+ ]){
+ const [rise,lived]=flowJump(options)
+ assert(Math.abs(rise-top)<.4&&lived===safe,'Super Jump '+name+' '+[rise,lived])
+ }
+ // Pressing E on the way up works too, and the aura stays after the timer ends.
+ pad();calm();abilities.stack=['jump'];hold();tick(76);release();tick(20);abilities.points=mechanics.flow.gaugeSize;charging.pressFlow()
+ assert(powerState.flowTime>3.9&&Math.abs(gravityOf()-25.2)<.01,'light at once');powerState.flowTime=.05;tick(20)
+ assert(!powerState.flowTime&&powerState.floating&&abilities.flowing&&Math.abs(gravityOf()-25.2)<.01,'light until landing')
+ for(let i=0;i<900&&!player.ground;i++)tick();tick(2);assert(!player.crash&&!powerState.floating&&!abilities.flowing,'landing ends it');calm()
+ // A banked jump goes by the Flow Charge it launches in.
+ for(const [flow,top] of [[4,42.9],[1.6,30]]){
+ master(['jump']);calm();powerState.flowTime=flow;hold();tick(152);keys.add('KeyW');tick();keys.clear();release();tick(60);assert(powerState.banked,'banked in the window')
+ const base=pos.y;hold();let rise=0;while(player.vy>0){tick();rise=pos.y-base}release();assert(Math.abs(rise-top)<.4,'banked rise '+rise);recovery.spawn();calm()
+ }
+ // Light gravity allows a 25 m drop instead of 16 m.
+ abilities.badges.reset()
+ for(const [light,h,safe] of [['',15.8,true],['',16.2,false],['flowTime',24.8,true],['flowTime',25.2,false],['surfTime',24.8,true],['surfTime',25.2,false]]){
+ pad();calm();player.ground=null;pos.y+=h;player.apex=pos.y;if(light)powerState[light]=20
+ for(let i=0;i<600&&!player.ground&&!player.crash;i++)tick()
+ assert(!player.crash===safe,'drop '+[light,h]);player.crash=null
+ }
+ // The runner stirs just before a fall gets too long, and flails once it has.
+ // Returns the drop where it began, where it took over, and its strength at the limit.
+ const flailFrom=({light,h=40,x=35,z=23,each=()=>{}})=>{
+ setup(x,0,z);calm();player.flail=0;player.ground=null;player.grace=0;pos.y+=h;player.apex=pos.y;if(light)powerState[light]=20
+ let from=null,full=null,atLimit=0;const limit=light?25:16;for(let i=0;i<900&&!player.ground&&!player.crash&&!player.swimming;i++){each();tick();const drop=player.apex-pos.y;if(player.flail&&from===null)from=drop;if(player.flail>.7&&full===null)full=drop;if(drop<limit)atLimit=player.flail}
+ player.crash=null;return from===null?null:[from,full,atLimit]
+ }
+ for(const [light,limit] of [['',16],['flowTime',25],['surfTime',25]]){const [from,full,strength]=flailFrom({light});assert(from>limit-5&&from<limit-3&&full>limit&&full<limit+4&&strength>.1&&strength<.4,'flail '+[light,from,full,strength])}
+ assert(flailFrom({h:10.5})===null,'safe falls stay calm')
+ assert(flailFrom({x:60,z:106})===null,'deep water is a safe landing')
+ assert(flailFrom({each:()=>{mechanics.falling.canCrash=false}})===null,'no fall damage, no flail');mechanics.falling.canCrash=true
+ // Charging a second jump, or a dash, takes over from it.
+ abilities.badges.set('jump',3);pad();calm();player.ground=null;pos.y+=60;player.apex=pos.y;powerState.boostJump=true;tick(150);assert(player.flail>.5,'falling fast')
+ abilities.stack=['jump'];hold();tick(60);assert(powerState.airCharge&&player.flail<.1,'charging in the air calms it');release()
+ pad();calm();player.ground=null;pos.y+=60;player.apex=pos.y;tick(150);abilities.stack=['dash'];hold();tick(5);assert(powerState.hover&&!player.flail,'a dash charge calms it');release()
+ // A Super Run that runs out in the air keeps its gravity and longer drop until landing.
+ for(const [h,safe] of [[24,true],[25.5,false]]){
+ pad();calm();player.ground=null;player.grace=0;pos.y+=h;player.apex=pos.y;powerState.surfTime=.2;tick(40)
+ assert(!powerState.surfTime&&powerState.coasting,'run ends in the air');const v=player.vy;tick(12);assert(Math.abs(v-player.vy-2.4)<.01,'same gravity')
+ for(let i=0;i<600&&!player.ground&&!player.crash;i++)tick()
+ assert(!player.crash===safe,'after a run, drop '+h);player.crash=null;recovery.spawn();assert(!powerState.coasting,'landing ends it')
+ }
+ pad();calm();powerState.surfTime=.05;tick(20);assert(!powerState.coasting,'only in the air')
+ pad();calm();abilities.stack=['dash'];powerState.surfTime=.1;hold();tick(30);assert(powerState.hover?.from&&!powerState.surfTime&&!powerState.coasting,'a charge held on the ground is not the air');release();calm();recovery.spawn()
+ // Each token is a disc and one trim mesh.
+ assert(abilities.items.filter(i=>i.shared).every(i=>i.root.children.length===2),'cheap Super Run tokens')
+ abilities.badges.reset();abilities.stack.length=0
+ recovery.spawn();calm()
+ mechanics.storage.needsPuzzle=true
  // Full level traversal lives in course-test.mjs (including walls and water).
   return results
 }

@@ -47,3 +47,14 @@ body.reveal #game{pointer-events:none}
 #needed{font-size:13px;color:#ffdc93}
 #portalTitle span{margin:0 auto 7px;background:#16233acf;border-radius:18px;padding:7px 16px;width:max-content}
 body:has(#overlay:not([hidden])) :is(#portalCount,#portalHint){visibility:hidden}
+
+/* The unlock title. The world's name is the discovery, so it gets the size. */
+#portalTitle b{display:block;height:auto;background:none;font:italic 800 clamp(46px,9.5vw,118px)/.95 'Barlow Condensed';animation:worldName .85s .18s cubic-bezier(.16,.9,.24,1) both}
+#portalTitle em{display:block;font:700 clamp(14px,2vw,19px) Barlow;letter-spacing:1px;text-transform:none;color:#ffe3a1;margin-top:10px;animation:awaken .4s .75s ease-out both}
+@keyframes worldName{from{opacity:0;letter-spacing:.32em;transform:scale(1.2)}to{opacity:1;letter-spacing:0;transform:none}}
+@media(prefers-reduced-motion:reduce){#portalTitle :is(b,em){animation:none}}
+
+/* Undiscovered worlds give nothing away. */
+#worldCards button.undiscovered{background:repeating-linear-gradient(135deg,#1b2f4b 0 14px,#182a45 14px 28px)}
+#worldCards button.undiscovered::before{content:'?';clip-path:none;background:none;display:grid;place-items:center;font:italic 800 96px 'Barlow Condensed';color:#ffffff1f}
+#worldCards button.undiscovered span{color:#b9c8dc;font-size:clamp(17px,2.6vw,24px)}

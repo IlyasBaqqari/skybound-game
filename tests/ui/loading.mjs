@@ -75,6 +75,7 @@ try{
  // Step through the wipe on a first visit, when the welcome card is already open, and in a world tour.
  for(const phase of ['welcome','tour']){
   const page=await open(phase=>{
+   localStorage.setItem('skybound-save-version','1')
    if(phase==='tour')localStorage.setItem('skybound-onboarding-v1',JSON.stringify({phase,seen:0}))
    window.requestAnimationFrame=f=>window.next=f
    // Something else on the page can fail without stopping the game.

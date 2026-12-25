@@ -102,3 +102,6 @@ svg.rewardArt{stroke:none!important}
  #rewardTrack li{gap:6px}
  #rewardTrack span{font-size:14px}
 }
+
+/* Silhouettes for rewards that are still to come. */
+#highlight.concealed canvas,#rewardTrack .upcoming.concealed canvas{filter:brightness(0) invert(66%)}

@@ -1,7 +1,10 @@
 import { inCurve } from '../core/curves.js'
 import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
-import { HARD_FALL } from './flight-limits.js'
+import { hardFall } from './flight-limits.js'
 import * as T from 'three'
+
+// Steady enough to charge a Super Jump or change gear on.
+export const firmFloor = (floor) => !!floor && !['ramp', 'tree', 'pad', 'surf'].includes(floor.kind)
 
 export function createCollision({
   region,
@@ -10,6 +13,7 @@ export function createCollision({
   water,
   surface,
   player,
+  powerState,
   effects,
   seaFloor,
   fieldFloor,
@@ -105,8 +109,11 @@ export function createCollision({
     return blocked
   }
 
+  // Lets a Super Run end at the first solid wall it touches.
+  const hooks = {}
   function move(axis, delta) {
     if (!shiftAxis(pos, axis, delta, true)) return
+    if (hooks.impact?.()) return
     effects.approach = Math.max(effects.approach, Math.hypot(player.vx, player.vz))
     if (axis === 'x') player.vx = 0
     else player.vz = 0
@@ -137,7 +144,7 @@ export function createCollision({
         Math.abs(axis === 'x' ? player.vz : player.vx) > 4.2
       if (inward < -0.2 || (!assist && (gap > 0.56 || (gap > 0.42 && inward < 0.2)))) continue
       // At a corner prefer a reachable lip to a closer sheer wall.
-      const reachable = p.y - pos.y <= HEAD_HEIGHT && player.apex - pos.y < HARD_FALL
+      const reachable = p.y - pos.y <= HEAD_HEIGHT && player.apex - pos.y < hardFall(powerState)
       const rank = gap + (reachable ? 0 : 1)
       if (rank >= best) continue
       best = rank
@@ -162,6 +169,7 @@ export function createCollision({
     )
   }
   return {
+    hooks,
     indexIsles,
     localPlatforms,
     below,
