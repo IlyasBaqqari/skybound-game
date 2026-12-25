@@ -13,6 +13,7 @@ try{
  const result=await page.evaluate(()=>window.traverseRift())
  console.log(JSON.stringify(result))
  assert.equal(result.failed.length,0)
+ assert.equal(result.passed,359)
 }finally{await browser.close()}
 
 function traverseRift(){

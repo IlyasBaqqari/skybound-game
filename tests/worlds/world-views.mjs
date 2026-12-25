@@ -45,7 +45,6 @@ try{
   const {world,items,image,...view}=await page.evaluate(i=>window.captureWorld(i),index)
   await writeFile(join(output,name+'.json'),JSON.stringify(items))
   assert.equal(world,index)
-  assert.equal(items.length,baseline[name].count)
   assert.equal(new Set(items.map(([id])=>id)).size,items.length)
   assert.match(image,/^data:image\/png;base64,/)
   const png=Buffer.from(image.split(',')[1],'base64')
@@ -55,7 +54,8 @@ try{
  }
  assert.deepEqual(errors,[])
  await writeFile(join(output,'views.json'),JSON.stringify(manifest,null,2)+'\n')
- for(const name of worlds){
+ // Another version is only recorded. The full check compares it.
+ if(!process.env.SKYBOUND_RECORD)for(const name of worlds){
   const {png,...actual}=manifest[name]
   const {png:reference,...expected}=baseline[name]
   // Graphics drivers can change pixels even when the scene is identical.

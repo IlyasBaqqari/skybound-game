@@ -31,7 +31,8 @@ export async function launchBrowser({webgl=true,loading=false}={}){
  const executablePath=process.env.SKYBOUND_CHROMIUM||(existsSync(system)?system:undefined)
  const args=['--no-sandbox']
  if(webgl)args.push('--enable-unsafe-swiftshader')
- if(process.env.SKYBOUND_IN_PROCESS_GPU==='1')args.push('--in-process-gpu')
+ // On macOS a separate GPU process can stall while the game loads.
+ if((process.env.SKYBOUND_IN_PROCESS_GPU??(process.platform==='darwin'?'1':'0'))==='1')args.push('--in-process-gpu')
  const browser=await chromium.launch({executablePath,args})
  // Playwright's browser.newPage() calls newContext() too.
  const newContext=browser.newContext.bind(browser)
