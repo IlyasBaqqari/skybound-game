@@ -42,7 +42,6 @@ export const PRESETS = [
     puzzles: [0, 0, 0],
     look: 0,
     gear: null,
-    launch: 'startGame',
   },
   {
     id: 'mid-training-wall-garden',
@@ -62,7 +61,6 @@ export const PRESETS = [
     puzzles: [0, 0, 0],
     look: 0,
     gear: null,
-    launch: 'startGame',
   },
   {
     id: 'just-finished-training',

@@ -1,3 +1,4 @@
+import { sliceSlotCost } from '../../player/abilities.js'
 import { courseInfo, order, sets } from '../../levels/campaign.js'
 import { worlds } from '../../worlds/shared/portal.js'
 import { button, el, sectionBar } from '../elements.js'
@@ -28,8 +29,15 @@ export function renderCampaign(ui, snap) {
       text: 'Slot 2 · All 3 puzzles',
     }),
     el('span', {
-      class: 'dtSlotPill' + (snap.counts[2] >= 450 ? ' on' : ''),
-      text: 'Slot 3 · 450 Solara slices (' + snap.counts[2] + '/450)',
+      class: 'dtSlotPill' + (snap.counts[2] >= sliceSlotCost ? ' on' : ''),
+      text:
+        'Slot 3 · ' +
+        sliceSlotCost +
+        ' Solara slices (' +
+        snap.counts[2] +
+        '/' +
+        sliceSlotCost +
+        ')',
     }),
   ])
 

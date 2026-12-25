@@ -100,7 +100,7 @@ Run `npm run dev:tools` and press **`` ` ``** to open the tools, and again to go
 
 - **Instant:** warps, sliders, cheats and the HUD. Sliders last until you reset them or close the browser tab.
 - **Needs Apply:** collectibles, jigsaws, levels, lessons and cosmetics. Apply writes the save, refreshes the page and puts you back where you were. Presets and raw saves do this in one click.
-- **Your save is safe:** it is copied before the first warp, slider or save change. After that you're on a test save, even across refreshes. **Restore My Save** brings the real one back exactly. **Keep This Save** makes the test save the real one.
+- **Your save is safe:** it is copied, with your latest progress, before the first warp, slider or save change. After that you're on a test save, even across refreshes, for as long as any setting is changed. **Restore My Save** brings the real one back exactly. **Keep This Save** makes the test save the real one.
 
 These keys work while you play:
 

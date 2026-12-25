@@ -30,7 +30,7 @@ const manualFrames=()=>{
  window.frames_=(n=1,ms=1000/60)=>{while(n--){const now=queue;queue=[];clock+=ms;for(const f of now)f(performance.now()+clock)}}
 }
 const probe=`
-window.game={camera,scene,canvas:renderer.domElement,runner:avatar.runner,player,pos,powerState,session,region,race,rings,platforms,abilities,keys,controls,surface,collision,water,tide,closet,journey,tour,recovery,charging,surf,flightGearControls,mechanics,build,step,resume}
+window.game={camera,scene,canvas:renderer.domElement,runner:avatar.runner,player,pos,powerState,session,region,race,rings,bolts,platforms,abilities,keys,controls,surface,collision,water,tide,closet,journey,tour,recovery,charging,surf,flightGearControls,mechanics,build,step,resume}
 if(window.skipDrawing)renderer.render=()=>{}
 window.ticks=n=>{while(n--)step(1/120)}
 `
@@ -86,7 +86,7 @@ const parts={
  async switches(){
   const page=await tools({arg:{puzzles:'all'}})
   const result=await page.evaluate(()=>{
-   const {player,pos,powerState,session,race,rings,platforms,abilities,keys,controls,surface,water,charging,surf,flightGearControls,mechanics,recovery,step}=game
+   const {player,pos,powerState,session,race,rings,bolts,platforms,abilities,keys,controls,surface,water,charging,surf,flightGearControls,mechanics,recovery,step}=game
    const {switches,warp}=skyboundDev,dt=1/120,out={}
    const original=JSON.stringify(mechanics)
    // A wide deck high above the park, so nothing but the switch affects a measurement.
@@ -121,7 +121,7 @@ const parts={
    both('wallRunDurationScale',.5,()=>{at(14);const wall={x:pos.x+1,z:pos.z,w:1,d:400,y:pos.y+40,striped:true};platforms.push(wall);player.yaw=-.2;player.vx=2;player.vz=-14;keys.add('KeyW');controls.touchSprint=true;let longest=0;for(let i=0;i<300&&!player.ground;i++){step(dt);longest=Math.max(longest,player.runTime)}keys.clear();platforms.splice(platforms.indexOf(wall),1);return longest})
    const flow=()=>{at();abilities.points=0;abilities.stack.length=0}
    both('flowGainScale',2,()=>{flow();abilities.link(3);abilities.link(4);return abilities.points})
-   both('flowBoltGain',9,()=>mechanics.flow.boltPoints)
+   both('flowBoltGain',9,()=>{flow();const bolt={o:{position:pos.clone(),visible:true},y:pos.y+1,cooldown:0};bolts.push(bolt);step(dt);bolts.splice(bolts.indexOf(bolt),1);return abilities.points})
    both('flowMax',6,()=>{flow();abilities.gain(6);abilities.choose('dash');return abilities.stack.length})
    both('alwaysFullFlow',true,()=>{flow();step(dt);return abilities.points})
    both('extraSlots',1,()=>abilities.capacity)
@@ -195,6 +195,13 @@ const parts={
     if(region.worldIndex!==w)failures.push('world '+w)
     for(const name of ['toPortal','toCollectible','toPiece'])check(w+' '+name,warp[name])
    }
+   // Empty heights over a volcano and a lake find the nearest safe ground instead.
+   warp.toWorld(2);check('volcano',()=>warp.toCoords(-276,NaN,-278))
+   warp.toWorld(0);let lake=null
+   for(let x=-300;x<300&&!lake;x+=6)for(let z=-300;z<300&&!lake;z+=6)if(game.water.deepWater(x,z))lake=[x,z]
+   if(!lake)failures.push('no lake to test');else check('lake',()=>warp.toCoords(lake[0],NaN,lake[1]))
+   const was=pos.clone();for(const y of [NaN,5]){let said='';try{warp.toCoords(900,y,900)}catch(e){said=e.message}if(!/outside/.test(said))failures.push('left the world')}
+   if(was.distanceTo(pos))failures.push('moved anyway')
    return {failures,count}
   })
   assert.deepEqual(failures,[]);assert(count>=50,'only '+count+' landings')
@@ -241,9 +248,10 @@ const parts={
  async saves(){
   const page=await tools({arg:{puzzles:'jumpDash'},size:[900,640]})
   await page.evaluate(()=>localStorage.setItem('unrelated','keep'))
-  // A real save, including a ring earned in play after the first backup.
   await page.reload();await ready(page)
-  const real=await saveOf(page)
+  // A ring earned since the page loaded is part of the real save.
+  await page.evaluate(()=>{const r=game.rings.find(r=>r.visible).position;game.pos.set(r.x,r.y-1,r.z);ticks(2)})
+  const real=await saveOf(page);assert(await page.evaluate(()=>game.closet.counts[0])>0)
   assert.equal(await page.evaluate(()=>skyboundDev.backup.testing),false)
   await page.evaluate(()=>{const {warp}=skyboundDev;warp.toLandmark(0,3);ticks(30);window.was=[game.pos.x,game.pos.y,game.pos.z]})
   await showTools(page)
@@ -253,7 +261,7 @@ const parts={
   assert.match(await page.textContent('.dtStats'),/Rings 199\/300/)
   assert.deepEqual(await saveOf(page),real,'edits wait for Apply')
   await page.getByRole('button',{name:'Discard'}).click()
-  assert.match(await page.textContent('.dtStats'),/Rings 0\/300/)
+  assert.match(await page.textContent('.dtStats'),/Rings [1-9]\/300/)
   await page.getByRole('button',{name:'One before Portal, 199 rings'}).click()
   await tab(page,'Campaign & Jigsaws')
   await page.getByRole('button',{name:'Complete All 28'}).click()
@@ -271,7 +279,7 @@ const parts={
   const raw=page.locator('.dtTextarea')
   assert(!(await raw.inputValue()).includes('skybound-dev-'))
   const edited=await saveOf(page)
-  for(const bad of ['nope','[]','{}','{"other":"1"}','{"skybound-onboarding-v1":"{"}']){
+  for(const bad of ['nope','[]','{}','{"other":"1"}','{"skybound-onboarding-v1":"{"}','{"skybound-highland-outfits-v1":"\\"x\\""}','{"skybound-highland-outfits-v1":"{\\"rings\\":5}"}','{"skybound-lessons-1":"{}"}']){
    await raw.fill(bad);await page.getByRole('button',{name:'Apply JSON & Reload'}).click()
    assert.match(await page.textContent('.dtStatus'),/Invalid save/,bad)
    assert.deepEqual(await saveOf(page),edited,'bad save changed nothing: '+bad)
@@ -279,9 +287,24 @@ const parts={
   await page.getByRole('button',{name:'Wipe All Save Keys'}).click()
   await refreshing(page,()=>page.getByRole('button',{name:'Click again to confirm wipe'}).click())
   assert.equal(await page.evaluate(()=>game.journey.phase),'welcome')
+  // Training has to build Highland to list its rings, and says so.
+  await page.evaluate(()=>{if(!document.querySelector('#devTools').open)skyboundDev.open()});await tab(page,'Collectibles')
+  assert.match(await page.textContent('.dtStatus'),/Restarted your level/);assert(await page.evaluate(()=>game.session.mode)>0)
   await refreshing(page,()=>page.evaluate(()=>skyboundDev.restore()))
   assert.deepEqual(await saveOf(page),real,'restore returns the exact save')
   assert.deepEqual(await page.evaluate(()=>[skyboundDev.backup.testing,skyboundDev.switches.get('noCrash')]),[false,false])
+  // Keeping a save with a setting still on protects what was just kept.
+  await page.evaluate(()=>skyboundDev.save.setCount(0,40));await refreshing(page,()=>page.evaluate(()=>skyboundDev.apply()))
+  await tab(page,/Physics/);await page.locator('.dtToggleCard',{hasText:'No Fall'}).click()
+  await page.getByRole('button',{name:'Keep This Save'}).click();await page.getByRole('button',{name:'Replace my real save?'}).click()
+  const kept=await saveOf(page);assert.equal(await page.evaluate(()=>skyboundDev.backup.testing),true)
+  await page.evaluate(()=>localStorage.setItem('skybound-auto-run','on'))
+  // Restoring reloads other tabs, so an old test save can't be written back.
+  const other=await page.context().newPage();await other.goto(page.url());await ready(other)
+  await Promise.all([other.waitForEvent('load'),refreshing(page,()=>page.evaluate(()=>skyboundDev.restore()))])
+  assert.deepEqual(await saveOf(page),kept);await ready(other);await other.close()
+  await page.evaluate(s=>{for(const k of Object.keys(localStorage))if(/^skybound-(?!dev-)|^valley-/.test(k))localStorage.removeItem(k);for(const [k,v] of Object.entries(s))localStorage.setItem(k,v)},real)
+  await page.reload();await ready(page)
   // With nowhere to put a backup, nothing may change.
   await page.evaluate(()=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='skybound-dev-backup')throw Error('full');return set.call(this,k,v)};skyboundDev.save.setCount(0,50);skyboundDev.apply()})
   assert.deepEqual(await saveOf(page),real,'no backup, no edit')
@@ -434,6 +457,16 @@ const parts={
    const r=rings.find(r=>r.visible).position;warp.place(r.x+30,r.y+20,r.z)
    shapes.set({pickup:true})
    out.pickup=spots().filter(([x,,z])=>Math.abs(Math.hypot(x-r.x,z-r.z)-mechanics.pickups.reach)<.001).length
+   // Bolts, jigsaw pieces and powers are collected just inside their drawn edge, not outside.
+   const edge=(p,top)=>Math.max(...spots().filter(s=>Math.abs(s[1]-top)<.001).map(([x,,z])=>Math.hypot(x-p.x,z-p.z)).filter(d=>d<3))
+   const {bolts,tide,abilities}=game,bolt=bolts.find(b=>b.cooldown<=0)
+   out.reach={}
+   const probe=(name,p,y,top,taken,again)=>{warp.place(p.x,y,p.z);shapes.set({pickup:true});const r=edge(p,top);out.reach[name]=[r+.03,r-.03].map(d=>{again();pos.set(p.x+d,y,p.z);player.vx=player.vz=player.vy=0;ticks(1);return taken()})}
+   if(bolt)probe('bolt',bolt.o.position,bolt.y-1,bolt.y+1.7,()=>bolt.cooldown>1,()=>{bolt.cooldown=0})
+   const power=abilities.items.find(i=>i.root.visible&&!i.pad&&!i.refill)
+   if(power)probe('power',power,power.y-1.55,power.y+1.15,()=>power.cooldown>1,()=>{power.cooldown=0})
+   const piece=tide.items.find(i=>i.root.visible)
+   if(piece)probe('piece',piece.root.position,piece.root.position.y-1,piece.root.position.y+1.86,()=>!piece.root.visible,()=>{})
    // Every world and a level with gates and hoops.
    out.worlds=[]
    for(let w=0;w<3;w++){warp.toWorld(w);shapes.set({solid:true,pickup:true,gate:true});frames_(2);out.worlds.push(shapes.size.lines)}
@@ -445,7 +478,8 @@ const parts={
   })
   if(process.env.DETAIL)console.log(result)
   for(const gap of result.gaps)assert(Math.abs(gap)<.02,'stopped '+gap+' m from the drawn face')
-  assert(result.corner);assert(result.pickup>=40);assert(!result.bad)
+  for(const [name,hit] of Object.entries(result.reach))assert.deepEqual(hit,[false,true],name+' reach')
+  assert(Object.keys(result.reach).length>=2,'only checked '+Object.keys(result.reach));assert(result.corner);assert(result.pickup>=40);assert(!result.bad)
   result.worlds.forEach((n,i)=>assert(n>30,'place '+i+' drew '+n+' lines'))
   assert(result.ms<20,'redraw takes '+result.ms+' ms')
   await page.context().close()

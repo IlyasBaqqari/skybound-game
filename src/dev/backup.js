@@ -41,33 +41,34 @@ export const backup = {
   get testing() {
     return !!load()?.testing
   },
-  get at() {
-    return load()?.at
-  },
-  // At startup, refresh the copy unless a test save is already in use.
-  start() {
-    try {
-      if (!load()?.testing) store(false, readSave())
-    } catch {}
-  },
   // Call before anything that can change the save. Throws if there is no copy.
+  // Always copies the save as it is now, including progress since the page loaded.
   protect() {
-    const kept = load()
-    if (kept?.testing) return
+    if (load()?.testing) return
     try {
-      store(true, kept?.save || readSave())
+      store(true, readSave())
     } catch {
       throw Error('Could not back up your save, so nothing was changed.')
     }
     if (!load()?.testing) throw Error('Could not back up your save, so nothing was changed.')
   },
+  // Without a test save, the save in use is already the real one.
   restore() {
     const kept = load()
-    if (!kept) throw Error('No backup found.')
+    if (!kept?.testing) return
     writeSave(kept.save)
     store(false, kept.save)
   },
   keep() {
     store(false, readSave())
+  },
+  // The game keeps its save in memory and writes all of it. Another tab still
+  // on the test save would write that over the real one, so it has to reload.
+  onEndedElsewhere(reload) {
+    window.addEventListener('storage', (e) => {
+      if (e.key !== KEY) return
+      const was = /"testing":true/.test(e.oldValue)
+      if (was && !backup.testing) reload()
+    })
   },
 }

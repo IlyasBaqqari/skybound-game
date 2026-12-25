@@ -3,7 +3,7 @@ import { baseFov } from '../core/camera.js'
 import { mechanics } from '../core/mechanics.js'
 
 // Other ways to look at the game. These wrap the follow camera's last step, so
-// the sky, HUD and shadows all follow whichever view is on screen.
+// the sky and HUD follow whichever view is on screen. Shadows stay near the runner.
 export const VIEWS = [
   ['normal', 'Normal'],
   ['first', 'First Person'],

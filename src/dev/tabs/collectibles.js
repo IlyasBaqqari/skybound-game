@@ -1,4 +1,5 @@
 import { outfits } from '../../cosmetics/outfits.js'
+import { sliceSlotCost } from '../../player/abilities.js'
 import { accessible, worlds } from '../../worlds/shared/portal.js'
 import { el } from '../elements.js'
 
@@ -14,7 +15,7 @@ function goals(world) {
   const add = (count, name) => names.set(count, [...(names.get(count) || []), name])
   for (const { name, cost } of outfits.slice(...OUTFIT_RANGES[world])) if (cost) add(cost, name)
   add(worlds[world].goal, world < 2 ? 'Portal' : 'Outer ring')
-  if (world === 2) add(450, 'Power slot')
+  if (world === 2) add(sliceSlotCost, 'Power slot')
   add(worlds[world].total, 'All')
   return [...names].sort(([a], [b]) => a - b)
 }
@@ -22,6 +23,7 @@ const openAreas = [false, false, false]
 
 export function renderCollectibles(ui, snap) {
   const { body, render, setStatus, save } = ui
+  if (save.ensureHighland()) setStatus('Restarted your level to look up Highland’s rings')
   const stack = el('div', { class: 'dtStack' })
   worlds.forEach((world, worldIndex) => {
     const count = snap.counts[worldIndex]
@@ -34,10 +36,10 @@ export function renderCollectibles(ui, snap) {
         ? count >= world.goal
           ? 'Portal unlocked'
           : world.goal - count + ' to portal'
-        : count >= 450
+        : count >= sliceSlotCost
           ? 'Bonus slot unlocked'
           : count >= world.goal
-            ? 450 - count + ' to bonus slot'
+            ? sliceSlotCost - count + ' to bonus slot'
             : world.goal - count + ' to outer ring'
 
     const card = el('div', { class: 'dtCard', style: { '--ink': accent } })

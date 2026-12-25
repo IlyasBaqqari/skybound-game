@@ -1,6 +1,7 @@
 import { levelKey, medals, order, sets } from '../levels/campaign.js'
 import { hasLesson } from '../levels/lessons.js'
 import { worlds } from '../worlds/shared/portal.js'
+import { sliceSlotCost } from '../player/abilities.js'
 import { backup, isGameKey, readSave, writeSave } from './backup.js'
 
 const WARDROBE = 'skybound-highland-outfits-v1'
@@ -18,6 +19,14 @@ const parse = (text, fallback) => {
     return fallback
   }
 }
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
+// What the game expects to find under its structured keys.
+const SHAPES = {
+  [WARDROBE]: (v) => isObject(v) && CURRENCIES.every((k) => !(k in v) || Array.isArray(v[k])),
+  [JOURNEY]: isObject,
+  [LESSONS]: Array.isArray,
+  [KEEPSAKES]: Array.isArray,
+}
 const isRecord = (key) => /^(valley-|skybound-(rift|isles)-(run|flight)-)/.test(key)
 
 // Edits collect in a draft. Apply writes them together, then the page reloads
@@ -31,7 +40,8 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
     else draft.set(key, value)
   }
   const wardrobe = () => {
-    const data = parse(get(WARDROBE), {})
+    const kept = parse(get(WARDROBE), {})
+    const data = isObject(kept) ? kept : {}
     for (const name of CURRENCIES) if (!Array.isArray(data[name])) data[name] = []
     return data
   }
@@ -49,9 +59,10 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
     }))
   }
   // Only needed when the tools open during training, before Highland exists.
+  // Building it restarts the level, so this says whether that happened.
   function ensureHighland() {
     captureHighland()
-    if (highland) return
+    if (highland) return false
     const { mode } = session
     const world = region.selectedWorld
     region.selectedWorld = 0
@@ -60,6 +71,7 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
     region.selectedWorld = world
     build(mode)
     menu()
+    return true
   }
   function catalog(world) {
     if (!world) {
@@ -172,7 +184,8 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
     for (const [key, value] of entries) {
       if (!isGameKey(key)) throw Error('"' + key + '" is not a Skybound save key')
       if (!['string', 'number'].includes(typeof value)) throw Error('"' + key + '" must be text')
-      if ([WARDROBE, JOURNEY, LESSONS, KEEPSAKES].includes(key)) JSON.parse(value)
+      if (SHAPES[key] && !SHAPES[key](JSON.parse(value)))
+        throw Error('"' + key + '" has the wrong kind of value')
     }
     clear()
     for (const [key, value] of entries) set(key, String(value))
@@ -197,7 +210,7 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
       counts,
       puzzles,
       solved,
-      slots: Number(solved >= 1) + Number(solved >= 3) + Number(counts[2] >= 450),
+      slots: Number(solved >= 1) + Number(solved >= 3) + Number(counts[2] >= sliceSlotCost),
       look: data.look ?? 0,
       gear: data.gear ?? null,
       journey: journey(),
@@ -209,6 +222,7 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
 
   return {
     captureHighland,
+    ensureHighland,
     areaStats,
     setCount,
     setAreaCount,

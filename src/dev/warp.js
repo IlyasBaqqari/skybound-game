@@ -135,6 +135,19 @@ export function createWarp(game) {
     return resolveSafeSpotAt(px, pz, hintY)
   }
 
+  // The closest safe spot, checking wider and wider circles.
+  function searchOutward(x, z, maxRadius, gap) {
+    for (let rad = gap; rad <= maxRadius; rad += gap) {
+      const steps = Math.max(12, Math.round(rad / 3))
+      for (let i = 0; i < steps; i++) {
+        const a = (i * Math.PI * 2) / steps
+        const spot = resolveSafeSpotAt(x + Math.cos(a) * rad, z + Math.sin(a) * rad)
+        if (spot) return spot
+      }
+    }
+    return null
+  }
+
   function findSafeLandmarkSpot(area) {
     // 1. Try exact landmark center if it is outside lava and completely safe.
     const centerSpot = resolveSafeSpotAt(area.x, area.z)
@@ -163,20 +176,8 @@ export function createWarp(game) {
     }
 
     // 3. Spiral outward across the landmark radius looking for safe platforms or dry flat ground.
-    const maxRadius = Math.max(40, area.radius || 55)
-    for (let rad = 8; rad <= maxRadius; rad += 8) {
-      const steps = Math.max(12, Math.round(rad / 3))
-      for (let i = 0; i < steps; i++) {
-        const a = (i * Math.PI * 2) / steps
-        const cx = area.x + Math.cos(a) * rad
-        const cz = area.z + Math.sin(a) * rad
-        const spot = resolveSafeSpotAt(cx, cz)
-        if (spot) {
-          const yaw = Math.atan2(spot.x - area.x, spot.z - area.z)
-          return { ...spot, yaw }
-        }
-      }
-    }
+    const around = searchOutward(area.x, area.z, Math.max(40, area.radius || 55), 8)
+    if (around) return { ...around, yaw: Math.atan2(around.x - area.x, around.z - area.z) }
 
     // 4. Nearest safe walkable platform anywhere in the world to the landmark center.
     let nearest = null
@@ -260,11 +261,14 @@ export function createWarp(game) {
     if (session.mode || region.worldIndex !== world) toWorld(world)
     return placeAt(findSafeLandmarkSpot(landmarks[world][index]))
   }
-  // Leave Y empty to land on safe ground.
+  // Leave Y empty to land on the nearest safe ground. A given Y is used as is.
   function toCoords(x, y, z) {
     if (![x, z].every(Number.isFinite)) return false
+    if (Math.max(Math.abs(x), Math.abs(z)) >= region.limit) throw Error('That is outside the world')
     if (Number.isFinite(y)) return place(x, y, z)
-    return placeAt(resolveSafeSpotAt(x, z)) || place(x, surface.height(x, z) + 0.25, z)
+    const spot = resolveSafeSpotAt(x, z) || searchOutward(x, z, 120, 4)
+    if (!spot) throw Error('No safe ground near there')
+    return placeAt(spot)
   }
 
   const checkpoints = () => (session.mode ? route.filter((p) => p.kind === 'check') : [])

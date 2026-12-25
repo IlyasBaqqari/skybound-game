@@ -2,7 +2,7 @@
 id: 3
 title: Antigravity, Now With Landing Gear
 status: in-progress
-branch: claude/developer-tools
+branch: claude/dev-tools-ux
 updated: 2026-12-25
 ---
 
@@ -10,10 +10,10 @@ updated: 2026-12-25
 
 ## Resume here
 
-- **State:** all five stages are done on `claude/developer-tools`, and the full check passed at `7c5bc8b`. `claude/dev-tools-ux` adds an easier menu, compare, copy changes, hidden shapes and camera tools. It passes `npm run test:dev-tools`.
-- **Next:** the owner compares the two menus, then decides whether to merge the new one.
+- **State:** all the work is in [pull request 3](https://github.com/IlyasBaqqari/skybound-game/pull/3) on `claude/dev-tools-ux`, with fixes from an independent review.
+- **Next:** pass the full check, then merge.
 - **Blockers:** none.
-- **Unverified:** the full check on the edge jump zones, which change only the tools, their styles, tests and docs. At `c81c494`, 45 of 47 checks passed in one run. The offline test timed out on a busy machine, then it and the skipped smoke test passed on their own.
+- **Unverified:** the full check on the review fixes.
 - **Last checked commit:** `c81c494`
 
 ## Goal and limits

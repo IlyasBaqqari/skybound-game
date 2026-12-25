@@ -31,7 +31,11 @@ export const SHAPES = [
     'Edge Jump Zones',
     'Jump inside the purple band while running at the edge. Arrows show it on open ground.',
   ],
-  ['pickup', 'Pickup Ranges', 'Where your middle has to be to collect something.'],
+  [
+    'pickup',
+    'Pickup Ranges',
+    'Where your middle has to be. Rings reach further just after landing or in a Super Jump.',
+  ],
   ['gate', 'Level Gates', 'The areas that count as reaching a gate, checkpoint or finish.'],
 ]
 

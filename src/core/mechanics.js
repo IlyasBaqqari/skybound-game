@@ -1,6 +1,9 @@
 // The numbers and rules that shape how Skybound plays. Tune the game here.
 // Settings only. Live state, such as speed or Flow points, stays with its owner.
 // Read values when they are used, so the developer tools can change them mid-game.
+// Two limits: flight-limits.js and speeds.js copy a few values when the game
+// loads, and fast jumps between level decks (fitJump in jumps.js) set their own
+// launch speed for normal gravity.
 // Units are metres, seconds and metres per second.
 export const mechanics = {
   time: { scale: 1 },

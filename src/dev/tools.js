@@ -76,8 +76,14 @@ const TIP_OF = {
 // main.js calls this once, only under `npm run dev:tools`.
 export function mountDevTools(game) {
   const { $, session, region, pos, journey, tide, menu, resume, hud } = game
-  backup.start()
   connectSwitches(game.abilities)
+  backup.onEndedElsewhere(() => location.reload())
+  // Changed settings outlast a refresh, so the save has to stay protected too.
+  try {
+    if (active().length) backup.protect()
+  } catch {
+    switches.reset()
+  }
   const save = createSaveEditor(game)
   const warp = createWarp(game)
   const devHud = createDevHud(game)
@@ -182,8 +188,9 @@ export function mountDevTools(game) {
     query = search.value = ''
     disarm()
     body.scrollTop = 0
-    render()
+    // First, so a tab can say something more useful as it opens.
     showTip()
+    render()
   }
   function disarm() {
     disarmWipe()
@@ -195,7 +202,7 @@ export function mountDevTools(game) {
       action()
       return true
     } catch (error) {
-      setStatus(error.message)
+      tell(error.message)
       return false
     }
   }
@@ -354,9 +361,9 @@ export function mountDevTools(game) {
     const where = session.mode ? names[session.mode - 1] : worlds[region.worldIndex].name
     stats.replaceChildren(
       el('span', { class: 'dtChip' }, [el('b', { text: where })]),
-      chip('Rings', snap.counts[0], 300),
-      chip('Coins', snap.counts[1], 300),
-      chip('Slices', snap.counts[2], 500),
+      chip('Rings', snap.counts[0], worlds[0].total),
+      chip('Coins', snap.counts[1], worlds[1].total),
+      chip('Slices', snap.counts[2], worlds[2].total),
       chip('Slots', snap.slots, 3),
       chip('Levels', snap.cleared, order.length),
     )
@@ -380,7 +387,14 @@ export function mountDevTools(game) {
         keepArmed = false
         attempt(() => {
           backup.keep()
-          setStatus('This is now your real save')
+          // Playing on with changed settings must not touch the save just kept.
+          const changed = active().length > 0
+          if (changed) backup.protect()
+          setStatus(
+            changed
+              ? 'Kept. Your settings are still on, so new progress goes to a test save'
+              : 'This is now your real save',
+          )
           render()
         })
       }),
@@ -559,8 +573,8 @@ export function mountDevTools(game) {
     if (dialog.open) return
     openedFromPlay = fromPlay
     save.captureHighland()
-    render()
     showTip()
+    render()
     dialog.showModal()
     positionTrigger()
     // Phones would open their keyboard for the search box.

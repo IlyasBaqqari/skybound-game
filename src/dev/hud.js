@@ -234,7 +234,8 @@ export function createDevHud(ctx) {
     }
 
     if (!html) {
-      html = '<div class="dhRow"><b>HUD</b><span>Enable metrics in Dev Tools → Dev HUD</span></div>'
+      html =
+        '<div class="dhRow"><b>HUD</b><span>Enable metrics in Dev Tools → HUD & Shapes</span></div>'
     }
     panel.innerHTML = html
     lastPaint = now
