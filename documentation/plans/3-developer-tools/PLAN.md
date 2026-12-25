@@ -1,7 +1,7 @@
 ---
 id: 3
 title: Antigravity, Now With Landing Gear
-status: in-progress
+status: completed
 branch: claude/dev-tools-ux
 updated: 2026-12-25
 ---
@@ -10,11 +10,11 @@ updated: 2026-12-25
 
 ## Resume here
 
-- **State:** all the work is in [pull request 3](https://github.com/IlyasBaqqari/skybound-game/pull/3) on `claude/dev-tools-ux`, with fixes from an independent review.
-- **Next:** pass the full check, then merge.
+- **State:** finished in [pull request 3](https://github.com/IlyasBaqqari/skybound-game/pull/3), including fixes from an independent review. The live guide is [Developer tools](../../DEVELOPMENT.md#developer-tools).
+- **Next:** nothing.
 - **Blockers:** none.
-- **Unverified:** the full check on the review fixes.
-- **Last checked commit:** `c81c494`
+- **Unverified:** the menu on a real phone.
+- **Last checked commit:** `68c4d71`, where the full check passed all 47 checks.
 
 ## Goal and limits
 
