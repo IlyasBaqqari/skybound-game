@@ -3,13 +3,9 @@
 export const items = {
   glider: {
     name: 'Paraglider',
-    use: 'Open it in the air for a slow, steerable descent. It also works after a Super Jump.',
-    find: 'Waits at a snowy summit.',
   },
   wingsuit: {
     name: 'Wingsuit',
-    use: 'Ready it on the ground, then leave the edge. In flight it opens an emergency parachute.',
-    find: 'Waits beyond the first portal.',
   },
 }
 export const equipmentKey = 'skybound-equipment-v1'

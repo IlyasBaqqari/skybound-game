@@ -104,4 +104,4 @@ svg.rewardArt{stroke:none!important}
 }
 
 /* Silhouettes for rewards that are still to come. */
-:is(#highlight,#rewardTrack li).concealed canvas{filter:brightness(0) invert(66%)}
+#highlight.concealed canvas,#rewardTrack .upcoming.concealed canvas{filter:brightness(0) invert(66%)}

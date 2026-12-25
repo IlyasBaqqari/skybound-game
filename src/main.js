@@ -20,7 +20,7 @@ import { flightGear } from './cosmetics/flight-gear.js'
 import { chargeEffect } from './effects/charge.js'
 import { createEquipment } from './player/equipment.js'
 import { createFinds } from './progression/finds.js'
-import { createGearScreen } from './ui/gear.js'
+import { createKit } from './ui/gear.js'
 import { introduction } from './levels/lessons.js'
 import { Abilities } from './player/abilities.js'
 import { FollowCamera, baseFov } from './core/camera.js'
@@ -268,6 +268,7 @@ const {
   transition,
   camera,
   equipment,
+  kit: createKit({ equipment, abilities, tide, actor, session, suit }),
 })
 const finds = createFinds({
   scene,
@@ -681,21 +682,6 @@ const { field } = createLandscape({
   paving,
 })
 
-const { openGear } = createGearScreen({
-  $,
-  equipment,
-  abilities,
-  tide,
-  actor,
-  session,
-  transition,
-  portal,
-  resetInput,
-  resume,
-  canopy,
-  suit,
-})
-
 bindInput({
   $,
   charging,
@@ -713,7 +699,6 @@ bindInput({
   forwardPress,
   keys,
   openChart,
-  openGear,
   recovery,
   controls,
   renderer,

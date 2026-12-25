@@ -18,7 +18,6 @@ export function bindInput({
   forwardPress,
   keys,
   openChart,
-  openGear,
   recovery,
   controls,
   renderer,
@@ -44,15 +43,12 @@ export function bindInput({
       return
     }
     if ($('resetPrompt').open) return
-    if ($('gearScreen').open) {
-      if (e.code === 'KeyG' && !e.repeat) $('gearScreen').close()
-      return
-    }
     if (closet.active) {
       if (e.code === 'KeyO' && !e.repeat) $('wardrobe').close()
+      if (e.code === 'KeyG' && !e.repeat) closet.toggleKit()
       return
     }
-    if (e.code === 'KeyO' && !e.repeat) {
+    if ((e.code === 'KeyO' || e.code === 'KeyG') && !e.repeat) {
       openOutfits(e)
       return
     }
@@ -70,7 +66,6 @@ export function bindInput({
     keys.add(e.code)
     if (e.code === 'KeyE') pressFlow()
     if (e.code === 'KeyQ') useEquipment()
-    if (e.code === 'KeyG') openGear()
     if (e.code === 'KeyM') $('map').click()
     if (e.code === 'Space') pressJump()
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') pressPower(e.code)

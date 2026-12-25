@@ -30,6 +30,7 @@ export function createSession({
   transition,
   camera,
   equipment,
+  kit,
 }) {
   const { runner, wear, guide } = avatar
   const { areas, trails, coinAreas, sliceAreas } = collections
@@ -75,12 +76,13 @@ export function createSession({
       changeMode(1)
     },
     (index) => journey.seen(index),
+    kit,
   )
   const journey = onboarding(closet.counts, tide.stats)
   const tour = worldTour()
 
   function updateAccess() {
-    for (const id of ['modes', 'progress', 'outfits', 'gearButton']) $(id).hidden = !journey.ready
+    for (const id of ['modes', 'progress', 'outfits']) $(id).hidden = !journey.ready
   }
 
   function beginGuide() {

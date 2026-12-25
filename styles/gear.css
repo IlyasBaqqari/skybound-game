@@ -1,34 +1,49 @@
-#gearButton svg{width:19px;height:19px;stroke-width:2}
-#gearScreen{color:white;background:#10203a;border:1px solid #526582;box-shadow:0 16px 80px #06182c94;max-width:none;width:min(760px,95vw);max-height:96dvh;overflow:auto;padding:20px 24px;border-radius:26px;margin:auto;font:600 15px Barlow,sans-serif;touch-action:pan-y}
-#gearScreen::backdrop{background:#061b36a3;backdrop-filter:blur(7px)}
-.gearHead{display:flex;align-items:center;justify-content:space-between}
-#gearScreen h2{font:italic 800 38px/1 'Barlow Condensed';text-transform:uppercase;margin:0}
-#gearScreen h3{font-size:16px;margin:18px 0 8px;display:flex;gap:10px;align-items:baseline}
-#gearScreen h3 small{font-size:13px;font-weight:600;color:#a9bfd6}
-#closeGear{width:38px;height:38px;padding:0;display:grid;place-items:center}
-#closeGear svg{width:18px;height:18px}
-#gearItems,#gearBadges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-#gearItems button,#gearBadges div{display:flex;flex-direction:column;align-items:flex-start;gap:5px;height:auto;margin:0;padding:12px 14px;text-align:left;white-space:normal;background:#1a3150;border:1px solid #3b5574;border-radius:14px;color:white;font:inherit}
-#gearItems button:disabled{opacity:1;cursor:default}
-#gearItems button:enabled:hover{background:#24436b}
-#gearItems button[aria-pressed=true]{border-color:#6fffe1;background:#164555;box-shadow:0 0 0 1px #6fffe1}
-#gearItems svg,#gearItems button>b{display:block;width:34px;height:34px;background:none;font-size:27px;line-height:34px;margin:0;color:#8fffe4}
-#gearItems button>b{color:#8199b5}
-#gearScreen strong{font-size:17px;letter-spacing:0;color:white}
-#gearScreen span{font-size:13px;line-height:1.35;color:#c4d5e6}
-#gearBadges svg{width:28px;height:28px;color:#71879f;stroke:currentColor;fill:none;stroke-width:3}
-#gearBadges .earned{border-color:color-mix(in srgb,var(--tint) 60%,transparent)}
-#gearBadges .earned svg{color:var(--tint)}
-#gearQueue{display:flex;flex-wrap:wrap;gap:9px;align-items:center;color:#94a9c0}
-#gearQueue div{display:flex;align-items:center;gap:7px;height:38px;padding:0 13px;border-radius:11px;border:1px dashed #7794b9}
-#gearQueue .filled{border:1px solid var(--tint);color:white}
-#gearQueue svg{width:20px;height:20px;color:var(--tint);stroke:currentColor;fill:none;stroke-width:3}
-#gearQueue p{margin:0;font-size:13px}
-@media(max-width:600px){
- #gearScreen{padding:14px}
- #gearItems,#gearBadges{grid-template-columns:1fr;gap:7px}
- #gearItems button,#gearBadges div{display:grid;grid-template-columns:34px 1fr;gap:1px 11px;padding:9px 11px}
- #gearItems :is(svg,button>b),#gearBadges svg{grid-row:span 2;align-self:center}
+/* Gear page of the wardrobe. */
+.kitMode .podium,.kitMode .tally{display:none}
+.kitMode #closeLooks{margin-left:auto}
+#kitPanel{display:flex;flex-direction:column;gap:13px;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#506784 transparent}
+#kitPanel[hidden]{display:none}
+#kitItems{display:grid;grid-template-columns:1fr 1fr;gap:9px;flex:none}
+#kitItems.single{grid-template-columns:1fr}
+#kitItems.single canvas{aspect-ratio:70/19}
+#kitItems:empty{display:none}
+#wardrobe #kitItems button{position:relative;display:block;height:auto;padding:0 0 9px;overflow:hidden;background:#1c304d;border:2px solid transparent;border-radius:15px;box-shadow:none;color:white;text-align:center}
+#wardrobe #kitItems button:hover{background:#28415e}
+#wardrobe #kitItems button[aria-pressed=true]{border-color:var(--accent);background:#2b3850}
+#kitItems canvas{display:block;width:100%;aspect-ratio:34/19;background:radial-gradient(ellipse at 50% 60%,#4d7ba6,#1d355a 78%)}
+#kitItems b{display:block;height:auto;margin:8px 0 0;background:none;font:700 16px Barlow,sans-serif}
+#kitItems i{position:absolute;top:7px;left:7px;padding:3px 8px;border-radius:8px;background:#0c2c38e8;color:#6bf8ce;font:700 12px Barlow,sans-serif}
+#kitGuide{display:grid;gap:7px;flex:none;font-size:14px;color:#dbe7f4}
+#kitGuide p{margin:0;color:#c2d6ea}
+.kitFacts{display:flex;gap:18px;color:#a8bed6}
+.kitFacts b{display:inline;height:auto;margin:0;background:none;color:white;font:italic 800 20px 'Barlow Condensed'}
+.kitStep{display:flex;align-items:center;gap:10px;line-height:1.25}
+.kitStep kbd{flex:none;margin:0;font-size:13px;padding:2px 8px}
+#kitPowers{border-top:1px solid #33496a;padding-top:11px;flex:none}
+.kitRow{display:flex;align-items:center;gap:9px;min-height:28px;font-size:16px}
+#kitSlotNote{margin-left:auto;font-size:13px;color:#a8bed6}
+#kitSlots{display:flex;gap:5px}
+#kitSlots span{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;outline:1px dashed #7794b9;outline-offset:-1px}
+#kitSlots .filled{outline:none;background:color-mix(in srgb,var(--tint) 25%,#122039);color:var(--tint);box-shadow:inset 0 0 0 1px var(--tint)}
+#kitSlots .filled:first-child{background:var(--tint);color:#0a1930}
+#kitSlots svg{width:20px;height:20px}
+#kitBadges{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+#wardrobe #kitBadges button{display:grid;justify-items:center;gap:5px;height:auto;padding:8px 2px;background:none;border-radius:12px;box-shadow:none;color:#a8bed6}
+#wardrobe #kitBadges button:hover,#wardrobe #kitBadges button[aria-pressed=true]{background:#1c304d}
+#wardrobe #kitBadges .earned{color:white}
+#kitBadges b{display:block;height:auto;margin:0;background:none;font:700 13px Barlow,sans-serif}
+/* The rim fills as puzzle pieces are found. */
+.medal{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font-size:20px;background:radial-gradient(circle,#14284a 0 60%,transparent 62%),conic-gradient(var(--tint) calc(var(--part)*1turn),#3a506f 0)}
+.earned .medal{color:var(--tint);background:radial-gradient(circle,color-mix(in srgb,var(--tint) 24%,#122039) 0 60%,transparent 62%),var(--tint);box-shadow:0 0 13px color-mix(in srgb,var(--tint) 45%,transparent)}
+#wardrobe .medal svg{width:24px;height:24px}
+#kitBadgeNote{margin:0;min-height:36px;font-size:13px;line-height:1.35;color:#c2d6ea}
+@media(pointer:coarse){.kitStep kbd{display:none}}
+@media(max-width:610px){
+ #kitPanel{height:clamp(221px,40dvh,370px);gap:10px}
+}
+@media(max-height:515px) and (min-width:611px){
+ #kitItems button b{margin-top:4px;font-size:14px}
+ #kitPanel{gap:8px}
 }
 
 /* What Q does right now, beside the Flow gauge. */
@@ -41,11 +56,11 @@
 @keyframes flowReady{to{background:#53f6d8;color:#0a1930}}
 .flowing #points{box-shadow:0 0 18px #7dc8ff;color:#bfe6ff}
 .flowing #cells .on{background:#8fd0ff}
-#stage{display:block;height:auto;margin:0;background:none;font:italic 800 17px 'Barlow Condensed';min-width:20px;text-align:center;color:#a9bfd6}
-#stage:empty{display:none}
-#ready[data-stage='1'] #stage{color:var(--ability)}
+#chargeStage{display:block;height:auto;margin:0;background:none;font:italic 800 17px 'Barlow Condensed';min-width:20px;text-align:center;color:#a9bfd6}
+#chargeStage:empty{display:none}
+#ready[data-stage='1'] #chargeStage{color:var(--ability)}
 #ready[data-stage='2']{box-shadow:0 0 0 2px var(--ability),0 0 20px var(--ability)}
-#ready[data-stage='2'] #stage{color:white}
+#ready[data-stage='2'] #chargeStage{color:white}
 #ready.charging::after{content:"";position:absolute;top:0;left:50%;width:2px;height:7px;background:white}
 #boost.injured.blast{background:radial-gradient(circle at center,#fff6a8 0,#ffd32f 35%,#ff7a14 90%);box-shadow:none}
 #flowCharge{color:#53f6d8}

@@ -297,7 +297,7 @@ export class Abilities {
       }
       const pending = this.charge === null
       $('ready').dataset.stage = pending ? '' : this.chargeStage
-      $('stage').textContent = pending ? '' : ['Hold', 'I', 'II'][this.chargeStage]
+      $('chargeStage').textContent = pending ? '' : ['Hold', 'I', 'II'][this.chargeStage]
       $('charge').style.transform =
         'scaleX(' + (running ? remaining / span : pending ? 0 : this.charge / this.duration) + ')'
     }

@@ -248,10 +248,10 @@ export function createMenu({
     if (!journey.ready || transition.wipe || session.paused || player.crash || portal.busy) return
     session.paused = true
     resetInput()
-    closet.open(
-      event?.currentTarget === $('unlocked') || event?.code === 'KeyO',
-      region.selectedWorld,
-    )
+    // The button opens Gear unless a new outfit is waiting. O goes to outfits.
+    const fresh = $('outfits').classList.contains('newLook')
+    const looks = fresh || event?.currentTarget === $('unlocked') || event?.code === 'KeyO'
+    closet.open(looks, region.selectedWorld, looks ? 'looks' : 'kit')
   }
 
   function openChart() {
