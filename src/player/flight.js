@@ -1,7 +1,7 @@
 import { wingArms } from '../cosmetics/flight-gear.js'
 import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
 import { mechanics } from '../core/mechanics.js'
-import { OPEN_SUIT, OPEN_CHUTE } from './flight-limits.js'
+import { OPEN_SUIT, OPEN_CHUTE, gravityFor } from './flight-limits.js'
 import * as T from 'three'
 
 export function createFlight({
@@ -143,24 +143,28 @@ export function createFlight({
   // the current arc. The suit waits for these, so it never spoils a normal hop.
   function deckAhead() {
     const speed = Math.hypot(player.vx, player.vz)
+    const near = []
     for (const p of platforms) {
       const drop = pos.y - p.y
-      if (drop < 0 || drop > 20) continue
-      if (inside(p)) return true
-      if (drop > 8) continue
+      if (drop < 0) continue
       const dx = p.x - pos.x,
         dz = p.z - pos.z
       const gap = Math.max(Math.abs(dx) - p.w / 2, Math.abs(dz) - p.d / 2)
+      // Only these can meet the arc below.
+      if (gap < speed * 1.21 + 1) near.push(p)
+      if (drop > 20) continue
+      if (inside(p)) return true
+      if (drop > 8) continue
       const along = dx * player.vx + dz * player.vz
       if (gap < 9 && along > 0.4 * speed * Math.hypot(dx, dz)) return true
     }
+    const gravity = gravityFor(powerState)
     let from = pos.y
     for (let t = 0.08; t < 1.21; t += 0.08) {
       const spot = { x: pos.x + player.vx * t, z: pos.z + player.vz * t }
-      spot.y = pos.y + player.vy * t - (mechanics.gravity.normal / 2) * t * t
+      spot.y = pos.y + player.vy * t - (gravity / 2) * t * t
       if (spot.y <= height(spot.x, spot.z)) return t < 0.81
-      for (const p of localPlatforms(spot))
-        if (from >= p.y && spot.y <= p.y && inside(p, spot)) return true
+      for (const p of near) if (from >= p.y && spot.y <= p.y && inside(p, spot)) return true
       from = spot.y
     }
     return false
@@ -210,7 +214,7 @@ export function createFlight({
       }
       // A queued glider still checks the actual surface at the apex.
       if (
-        pos.y - below() + (player.vy * player.vy) / (2 * mechanics.gravity.normal) >
+        pos.y - below() + (player.vy * player.vy) / (2 * gravityFor(powerState)) >
         mechanics.flight.minHeight
       )
         powerState.autoChute = true

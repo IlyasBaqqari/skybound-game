@@ -176,7 +176,7 @@ export function createRecovery({
 
   function calmFlow() {
     powerState.flowTime = 0
-    powerState.floating = powerState.dashCarry = abilities.flowing = false
+    powerState.floating = powerState.coasting = powerState.dashCarry = abilities.flowing = false
   }
 
   // Pass true when the player failed, rather than asked. Failing empties Flow.

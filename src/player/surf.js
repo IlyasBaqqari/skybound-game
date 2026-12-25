@@ -124,7 +124,10 @@ export function createSurf({
         powerState.surfTime - dt * Math.max(0, Math.sin(v.tilt)) * mechanics.superRun.rampDrain,
       )
     // Leaving the lip spends whatever is left of the run.
-    if (v.launch && park.flying) powerState.surfTime = powerState.grade = 0
+    if (v.launch && park.flying) {
+      powerState.surfTime = powerState.grade = 0
+      powerState.coasting = true
+    }
     player.ground = null
     player.grace = player.wallTime = player.edgeTime = player.buffer = 0
     player.apex = pos.y

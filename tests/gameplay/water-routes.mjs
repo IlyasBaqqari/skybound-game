@@ -83,6 +83,7 @@ function harness(){
  }
  // Leaving the lip spends the run, so the way back down ends in the water.
  ok(caught&&peak>31&&player.swimming&&!powerState.surfTime&&!player.crash,'vertical return '+[peak,caught])
+ ok(!powerState.coasting,'the landing ends the light gravity')
  console.log('Vertical return',peak)
  }
 }

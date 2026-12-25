@@ -357,6 +357,16 @@ function run(){
  abilities.badges.set('jump',3);pad();calm();player.ground=null;pos.y+=60;player.apex=pos.y;powerState.boostJump=true;tick(150);assert(player.flail>.5,'falling fast')
  abilities.stack=['jump'];hold();tick(60);assert(powerState.airCharge&&player.flail<.1,'charging in the air calms it');release()
  pad();calm();player.ground=null;pos.y+=60;player.apex=pos.y;tick(150);abilities.stack=['dash'];hold();tick(5);assert(powerState.hover&&!player.flail,'a dash charge calms it');release()
+ // A Super Run that runs out in the air keeps its gravity and longer drop until landing.
+ for(const [h,safe] of [[24,true],[25.5,false]]){
+ pad();calm();player.ground=null;player.grace=0;pos.y+=h;player.apex=pos.y;powerState.surfTime=.2;tick(40)
+ assert(!powerState.surfTime&&powerState.coasting,'run ends in the air');const v=player.vy;tick(12);assert(Math.abs(v-player.vy-2.4)<.01,'same gravity')
+ for(let i=0;i<600&&!player.ground&&!player.crash;i++)tick()
+ assert(!player.crash===safe,'after a run, drop '+h);player.crash=null;recovery.spawn();assert(!powerState.coasting,'landing ends it')
+ }
+ pad();calm();powerState.surfTime=.05;tick(20);assert(!powerState.coasting,'only in the air')
+ // Each token is a disc and one trim mesh.
+ assert(abilities.items.filter(i=>i.shared).every(i=>i.root.children.length===2),'cheap Super Run tokens')
  abilities.badges.reset();abilities.stack.length=0
  recovery.spawn();calm()
  mechanics.storage.needsPuzzle=true

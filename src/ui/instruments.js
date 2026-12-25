@@ -1,3 +1,4 @@
+import { gravityFor } from '../player/flight-limits.js'
 import { hasLagoon } from '../worlds/solara-isles/wave-park.js'
 import { drawPowerButton, drawPractice, drawTarget, drawFlight, drawFeedback } from './hud.js'
 
@@ -37,6 +38,7 @@ export function createInstruments({
       deploy: player.deploy,
       autoChute: powerState.autoChute,
       vy: player.vy,
+      gravity: gravityFor(powerState),
       item: equipment.current,
       prepared: player.prepared,
       dome: player.dome,

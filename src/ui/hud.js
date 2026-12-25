@@ -324,7 +324,8 @@ function flightHint(context, state, canQueue, safeDrop) {
 
 export function drawFlight(context, state) {
   const { ground, flight, boostJump } = context
-  const { autoChute, vy, swimming, canFly, y, clearance, surfaceLevel, afloat, terrain } = state
+  const { autoChute, vy, gravity, swimming, canFly, y, clearance, surfaceLevel, afloat, terrain } =
+    state
   const { item, prepared, dome, flowReady } = state
   const elevated = terrain !== null
   const safeDrop = clearance < HARD_FALL || afloat
@@ -358,9 +359,7 @@ export function drawFlight(context, state) {
   const suitOn = flight === 'opening' || flight === 'glide',
     chuteOn = flight === 'chute' || flight === 'land'
   const canQueue =
-    boostJump &&
-    vy > 0 &&
-    clearance + (vy * vy) / (2 * mechanics.gravity.normal) > mechanics.flight.minHeight
+    boostJump && vy > 0 && clearance + (vy * vy) / (2 * gravity) > mechanics.flight.minHeight
   const label = flightHint(context, state, canQueue, safeDrop)
   $('air').hidden = !label
   $('air').textContent = !label

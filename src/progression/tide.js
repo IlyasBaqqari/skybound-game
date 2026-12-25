@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 const $ = (id) => document.getElementById(id)
 const { sin, cos, PI, hypot } = Math
 const puzzles = [
@@ -405,18 +406,23 @@ export function createTide(scene, pause, capacity, onComplete, dull) {
     emissiveIntensity: 0.47,
   })
   const pearl = new T.MeshBasicMaterial({ color: 0xfffffb })
+  // The rim and both wakes share a material, so they draw as one mesh.
+  const waves = [band]
+  for (const side of [-1, 1])
+    forEachWake((x, y, angle) =>
+      waves.push(
+        stripe
+          .clone()
+          .rotateZ(angle)
+          .translate(x, y, 0.18 * side),
+      ),
+    )
+  const trim = mergeGeometries(waves)
   function runToken() {
     const root = new T.Group()
     const coin = new T.Mesh(disc, lemon)
     coin.rotation.x = PI / 2
-    root.add(coin, new T.Mesh(band, pearl))
-    for (const side of [-1, 1])
-      forEachWake((x, y, angle) => {
-        const wave = new T.Mesh(stripe, pearl)
-        wave.position.set(x, y, 0.18 * side)
-        wave.rotation.z = angle
-        root.add(wave)
-      })
+    root.add(coin, new T.Mesh(trim, pearl))
     return root
   }
   // Open, vertical columns in world space. Keep occlusion from terrain,

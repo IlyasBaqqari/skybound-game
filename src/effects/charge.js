@@ -59,11 +59,11 @@ export function flowAura(runner) {
   }
 }
 
-// The halo sits behind the runner's opaque meshes. Depth testing also keeps
-// the light and particles hidden behind nearby walls.
 // How long before a banked jump runs out its glow starts to pulse, in seconds.
 const PULSE_TIME = 2
 
+// The halo sits behind the runner's opaque meshes. Depth testing also keeps
+// the light and particles hidden behind nearby walls.
 export function chargeEffect(runner) {
   const root = new T.Group()
   root.position.y = 1

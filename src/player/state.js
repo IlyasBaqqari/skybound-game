@@ -61,6 +61,8 @@ export function createPlayer(avatar, abilities) {
     // Flow Charge time left, and whether its gravity lasts until landing.
     flowTime: 0,
     floating: false,
+    // The same for a Super Run that ran out in the air.
+    coasting: false,
     dashCarry: false,
     deferredRelease: false,
   }

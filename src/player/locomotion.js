@@ -120,7 +120,8 @@ export function createLocomotion({
   }
   collision.hooks.impact = hitWall
   function tickFlow(dt) {
-    if (player.ground || player.swimming || player.flight) powerState.floating = false
+    if (player.ground || player.swimming || player.flight)
+      powerState.floating = powerState.coasting = false
     if (powerState.flowTime) {
       powerState.flowTime = Math.max(0, powerState.flowTime - dt)
       // Running out in the air keeps the light gravity until landing.
@@ -129,9 +130,6 @@ export function createLocomotion({
         powerState.floating = true
     }
     abilities.flowing = powerState.flowTime > 0 || powerState.floating
-  }
-  function currentGravity() {
-    return park.flying ? mechanics.gravity.superRun : gravityFor(powerState)
   }
   function fadeDashSpeed(dt) {
     if (!powerState.dashCarry) return
@@ -365,7 +363,7 @@ export function createLocomotion({
     if (!player.crash) move('z', player.vz * stride)
     if (player.crash) return
     if (curves.length) slideCurve(pos, lastX, lastZ)
-    player.vy -= currentGravity() * dt
+    player.vy -= gravityFor(powerState) * dt
     pos.y += player.vy * dt
     fieldFloor.y = height(pos.x, pos.z)
     const strideDistance = Math.hypot(pos.x - lastX, pos.z - lastZ)

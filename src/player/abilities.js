@@ -243,8 +243,9 @@ export class Abilities {
   }
   // Super Run tokens share lit materials. One that is greying borrows copies.
   fade(item, distance) {
-    const grey = this.shade(item, distance)
-    if (!grey && !item.copies) return
+    const before = item.grey,
+      grey = this.shade(item, distance)
+    if (grey === before || (!grey && !item.copies)) return
     if (!item.copies) {
       item.copies = new Map()
       item.root.traverse((part) => {
