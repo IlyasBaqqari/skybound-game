@@ -1,9 +1,10 @@
-// The screen itself is in index.html and loading.css, so it shows before this code arrives.
+// The screen itself is in index.html and loading.css, so it needs none of the game's code.
+// The built file holds everything, so there it shows once most of the file has arrived.
 export async function createLoading() {
   const screen = document.getElementById('loading')
 
-  // An open document holds back the page's load event until the game is built.
-  // Without it, load would fire during the wait below.
+  // The tests expect a built game at the page's load event, which would otherwise
+  // fire during the wait below. An open document holds it back until built().
   const hold = document.createElement('iframe')
   hold.hidden = true
   screen.append(hold)

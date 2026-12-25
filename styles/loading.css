@@ -1,4 +1,4 @@
-/* Linked from index.html, not main.js, so it applies before any game code loads.
+/* Linked from index.html, not main.js, so it applies before any game code runs.
    The tip's font is here for the same reason. */
 @import '@fontsource/barlow/latin-600.css';
 

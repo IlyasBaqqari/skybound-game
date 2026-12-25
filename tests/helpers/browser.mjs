@@ -6,14 +6,26 @@ const port=Number(process.env.SKYBOUND_PORT??3000)
 if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid SKYBOUND_PORT')
 export const baseURL='http://localhost:'+port
 
-export function launchBrowser({webgl=true}={}){
+// Tests start with the loading screen gone, so it never covers a screenshot.
+// Pass loading to keep it.
+export async function launchBrowser({webgl=true,loading=false}={}){
  // Leave executablePath unset to use Playwright's installed headless shell.
  const system='/usr/bin/chromium'
  const executablePath=process.env.SKYBOUND_CHROMIUM||(existsSync(system)?system:undefined)
  const args=['--no-sandbox']
  if(webgl)args.push('--enable-unsafe-swiftshader')
  if(process.env.SKYBOUND_IN_PROCESS_GPU==='1')args.push('--in-process-gpu')
- return chromium.launch({executablePath,args})
+ const browser=await chromium.launch({executablePath,args})
+ if(!loading){
+  // Playwright's browser.newPage() calls newContext() too.
+  const newContext=browser.newContext.bind(browser)
+  browser.newContext=async options=>{
+   const context=await newContext(options)
+   await context.addInitScript(()=>addEventListener('load',()=>document.getElementById('loading')?.remove()))
+   return context
+  }
+ }
+ return browser
 }
 
 // Append inside the served module so probes share its lexical scope.
