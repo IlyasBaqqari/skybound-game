@@ -636,7 +636,47 @@ export function mountDevTools(game) {
     positionTrigger()
   })
 
-  // The same actions for the console and browser tests.
+  // Like the menu, back up the save before a warp or a changed setting.
+  const protectedCalls = (target, names) =>
+    Object.fromEntries(
+      names.map((name) => [
+        name,
+        (...args) => {
+          backup.protect()
+          return target[name](...args)
+        },
+      ]),
+    )
+  // What's going on, in numbers, so nobody needs a screenshot to find out.
+  function state() {
+    const { player, race, abilities, closet } = game
+    const round = (n) => Number(n.toFixed(2))
+    return {
+      world: session.mode ? null : worlds[region.worldIndex].name,
+      level: session.mode ? { id: session.mode, name: names[session.mode - 1] } : null,
+      phase: journey.phase,
+      paused: session.paused,
+      pos: pos.toArray().map(round),
+      speed: round(Math.hypot(player.vx, player.vz)),
+      vy: round(player.vy),
+      onGround: !!player.ground,
+      swimming: !!player.swimming,
+      flight: player.flight || null,
+      crashed: !!player.crash,
+      chain: player.chain,
+      flow: abilities.points,
+      powers: [...abilities.stack],
+      slots: abilities.capacity,
+      collected: [...closet.counts],
+      race: session.mode
+        ? { time: round(race.elapsed), nextGate: race.nextGate / 4, won: race.won }
+        : null,
+      changed: Object.fromEntries(active()),
+      testSave: backup.testing,
+    }
+  }
+
+  // The same actions for the console, agents and browser tests.
   window.skyboundDev = {
     presets: PRESETS.map((p) => p.id),
     loadPreset(id) {
@@ -647,9 +687,25 @@ export function mountDevTools(game) {
     open,
     apply,
     restore,
+    state,
+    // Every setting's name and value now.
+    settings: () => Object.fromEntries(CONTROLS.map(({ key }) => [key, switches.get(key)])),
     save,
-    warp,
-    switches,
+    warp: {
+      ...warp,
+      ...protectedCalls(
+        warp,
+        Object.keys(warp).filter((name) => name === 'place' || name.startsWith('to')),
+      ),
+    },
+    switches: {
+      get: switches.get,
+      changed: switches.changed,
+      get comparing() {
+        return switches.comparing
+      },
+      ...protectedCalls(switches, ['set', 'reset', 'compare']),
+    },
     shapes,
     view,
     realChanges,

@@ -257,7 +257,15 @@ export function createWarp(game) {
     collections.coinAreas.filter((a) => a.radius > 0),
     collections.sliceAreas.filter((a) => a.radius > 0),
   ]
-  function toLandmark(world, index) {
+  // Takes the landmark's name or its place in the list.
+  function toLandmark(world, which) {
+    const names = landmarks[world]?.map((a) => a.name)
+    if (!names) throw Error('Unknown world: ' + world + '. Use 0, 1 or 2')
+    const index =
+      typeof which === 'string'
+        ? names.findIndex((name) => name.toLowerCase() === which.toLowerCase())
+        : which
+    if (!names[index]) throw Error('Unknown landmark: ' + which + '. Try ' + names.join(', '))
     if (session.mode || region.worldIndex !== world) toWorld(world)
     return placeAt(findSafeLandmarkSpot(landmarks[world][index]))
   }

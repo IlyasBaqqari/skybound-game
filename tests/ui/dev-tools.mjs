@@ -485,6 +485,33 @@ const parts={
   await page.context().close()
  },
 
+ // What an agent has: the console and nothing injected by the tests.
+ async console(){
+  const page=await tools()
+  assert.equal(await page.evaluate(()=>skyboundDev.backup.testing),false)
+  const result=await page.evaluate(()=>{
+   const dev=skyboundDev,out={},said=f=>{try{f();return ''}catch(e){return e.message}}
+   out.start=dev.state();dev.warp.toLandmark(0,'pine ridge');out.warped=dev.backup.testing
+   const a=dev.warp.landmarks[0].find(a=>a.name==='Pine Ridge');out.pine=Math.hypot(game.pos.x-a.x,game.pos.z-a.z)<=(a.radius||55)
+   out.errors=[()=>dev.warp.toLandmark(0,'Nowhere'),()=>dev.warp.toLandmark(9,0),()=>dev.switches.set('gravity',2)].map(said)
+   dev.switches.set('gravityScale',2);out.gravity=[game.mechanics.gravity.normal,dev.settings().gravityScale];out.names=Object.keys(dev.settings()).length
+   game.player.vx=3;game.player.vz=4;game.player.ground=null;out.moving=dev.state()
+   dev.warp.toLevel(14);out.level=dev.state();return out
+  })
+  if(process.env.DETAIL)console.log(result)
+  assert(result.warped,'a warp backs up the save');assert(result.pine)
+  assert.match(result.errors[0],/Unknown landmark: Nowhere.*Pine Ridge/);assert.match(result.errors[1],/Unknown world/);assert.match(result.errors[2],/Unknown setting/)
+  assert.deepEqual(result.gravity,[48,2]);assert(result.names>=30)
+  assert.deepEqual([result.start.testSave,result.start.level,result.start.race],[false,null,null])
+  assert.deepEqual([result.moving.speed,result.moving.onGround,result.moving.changed],[5,false,{gravityScale:2}])
+  assert.deepEqual([result.level.world,result.level.level.id],[null,14]);assert(result.level.level.name);assert.equal(result.level.race.won,false)
+  assert(JSON.stringify(result.level).length<700,'state stays short')
+  // A setting on its own is enough to protect the save.
+  await refreshing(page,()=>page.evaluate(()=>skyboundDev.restore()))
+  assert.deepEqual(await page.evaluate(()=>{const was=skyboundDev.backup.testing;skyboundDev.switches.set('noCrash',true);return [was,skyboundDev.backup.testing]}),[false,true])
+  await page.context().close()
+ },
+
  async edges(){
   const page=await tools()
   const result=await page.evaluate(()=>{
