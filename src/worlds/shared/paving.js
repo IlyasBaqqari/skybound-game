@@ -14,8 +14,7 @@ export function createPaving({ region, session, mountain, collections }) {
   const paving = new T.CanvasTexture(roadCanvas)
   paving.colorSpace = T.SRGBColorSpace
 
-  function roads() {
-    const c = roadCanvas.getContext('2d')
+  function roads(c = roadCanvas.getContext('2d')) {
     c.setTransform(3.84, 0, 0, 3.84, 1536, 1536)
     c.clearRect(-400, -400, 800, 800)
     c.lineCap = 'round'

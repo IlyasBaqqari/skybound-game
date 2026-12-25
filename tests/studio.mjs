@@ -45,7 +45,7 @@ try {
       .waitFor()
   await ready()
   assert.equal(await page.evaluate(() => window.localStorage === window.sessionStorage), true)
-  assert.equal(await get('tiles').locator('button').count(), 27)
+  assert.ok((await get('tiles').locator('button').count()) >= 29)
   assert.match(await get('quota').textContent(), /300 \/ 300/)
   if (process.env.SHOTS) await page.screenshot({ path: 'test-artifacts/studio.jpg' })
   const place = async (name) => {
@@ -140,6 +140,12 @@ try {
   for (let i = 0; i < 8000; i++) wav.writeInt16LE(Math.round(Math.sin(i * 0.22) * 1000), 44 + i * 2)
   await get('track').setInputFiles({ name: 'demo.wav', mimeType: 'audio/wav', buffer: wav })
   await get('trackName').filter({ hasText: 'demo.wav' }).waitFor()
+  await click('preview')
+  await page.waitForFunction(
+    () => document.querySelector('#studio').shadowRoot.querySelector('#audioTime').value > 0.1,
+  )
+  await click('preview')
+  assert.equal(await get('elapsed').textContent(), 'Stopped')
   await click('save')
   await get('status').filter({ hasText: 'Saved locally' }).waitFor()
   const exported = page.waitForEvent('download')

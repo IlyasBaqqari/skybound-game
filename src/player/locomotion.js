@@ -275,6 +275,7 @@ export function createLocomotion({
     if (curves.length) slideCurve(pos, lastX, lastZ)
     player.vy -= 24 * dt
     pos.y += player.vy * dt
+    surface.grid.volumeContact?.(pos, player, lastX, lastY, lastZ)
     fieldFloor.y = height(pos.x, pos.z)
     const strideDistance = Math.hypot(pos.x - lastX, pos.z - lastZ)
     const level = waterAt(pos.x, pos.z)
@@ -295,7 +296,7 @@ export function createLocomotion({
       stopAtCliff(lastX, lastY, lastZ)
     }
     let floor = platformFloor(lastY)
-    if (region.isles && atLava(pos.x, pos.z) && pos.y <= lavaY) return
+    if (region.isles && !region.studioBlank && atLava(pos.x, pos.z) && pos.y <= lavaY) return
     if (!floor && !player.ground) floor = gateLanding(lastY)
     if (player.vy <= 0 && (pos.y <= level || grip) && (!floor || floor.y < level) && overWater) {
       if (powerState.surfTime > 0) {

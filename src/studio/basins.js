@@ -115,7 +115,7 @@ export function basin(surface, p) {
   }
 }
 
-export function createBasins({ terrain, display }, $, notify, change, getDraft, focus) {
+export function createBasins({ terrain, display }, $, notify, change, getDraft, focus, excavate) {
   const { surface, water, region } = terrain
   const group = new T.Group()
   display.scene.add(group)
@@ -180,29 +180,74 @@ export function createBasins({ terrain, display }, $, notify, change, getDraft, 
       const edit = document.createElement('div')
       edit.className = 'row'
       for (const [label, delta] of [
-        ['− 0.5', -0.5],
-        ['+ 0.5', 0.5],
+        ['Lower', -0.5],
+        ['Raise', 0.5],
+        [p.kind === 'Water' ? 'Lava' : 'Water', null],
         ['Drain', 0],
       ]) {
         const btn = document.createElement('button')
         btn.textContent = label
         btn.onclick = () => {
           change()
-          if (delta) p.y = (b?.level ?? p.y) + delta
+          if (delta === null) p.kind = label
+          else if (delta) p.y = (b?.level ?? p.y) + delta
           else pools.splice(index, 1)
           rebuild()
         }
         edit.append(btn)
       }
       row.append(title, text, edit)
+      const stamp = p.carve && getDraft().brushes.find((s) => s.id === p.carve)
+      if (stamp) {
+        const controls = document.createElement('div')
+        controls.className = 'row'
+        const move = document.createElement('button')
+        move.textContent = 'Move pool'
+        move.onclick = () => {
+          moving = p
+          $('poolRadius').value = stamp.radius
+          $('poolRadius').oninput()
+          $('hint').textContent = 'Click the new centre on dry land'
+        }
+        const resize = document.createElement('button')
+        resize.textContent = 'Resize'
+        resize.onclick = () => {
+          change()
+          const depth = Number($('depth').value)
+          stamp.radius = Number($('poolRadius').value)
+          stamp.y = p.y - depth
+          excavate()
+        }
+        resize.title = 'Apply the radius and depth sliders to this pool'
+        controls.append(move, resize)
+        row.append(controls)
+      }
       list.append(row)
     })
     if (active.some((a) => a.p.kind === 'Water')) surface.pondAt = (x, z) => find('Water', x, z)
     if (active.some((a) => a.p.kind === 'Lava')) region.lavaAt = (x, z) => find('Lava', x, z)
   }
+  let moving
   function fill(kind, point) {
     const pools = getDraft().pools
     if (!point) return
+    if (moving && pools.includes(moving)) {
+      const stamp = getDraft().brushes.find((s) => s.id === moving.carve)
+      if (stamp) {
+        if (water.wet(point.x, point.z) || active.some((a) => a.b.contains(point.x, point.z)))
+          return notify('Choose a dry spot')
+        change()
+        const dy = point.y - 0.35 - moving.y
+        stamp.x = moving.x = point.x
+        stamp.z = moving.z = point.z
+        stamp.y += dy
+        moving.y += dy
+        moving = null
+        excavate()
+        $('hint').textContent = 'Click to add another pool'
+        return
+      }
+    }
     const existing = active.find((a) => a.b.contains(point.x, point.z))
     if (existing) {
       change()
@@ -221,11 +266,33 @@ export function createBasins({ terrain, display }, $, notify, change, getDraft, 
       y: point.y + T.MathUtils.clamp(Number($('depth').value), 0.1, 40),
       kind,
     }
+    if (!$('poolMode').selectedIndex) {
+      const depth = p.y - point.y
+      const radius = Number($('poolRadius').value)
+      const stamp = {
+        id: crypto.randomUUID(),
+        x: p.x,
+        y: point.y - depth - 0.35,
+        z: p.z,
+        radius,
+        mode: 'Flatten',
+        hardness: 0.48,
+        strength: 1,
+      }
+      if (getDraft().brushes.length >= 4000) return notify('Terrain stroke limit reached')
+      if (active.some((a) => Math.hypot(a.p.x - p.x, a.p.z - p.z) < radius))
+        return notify('Move further from the other pool')
+      change()
+      getDraft().brushes.push(stamp)
+      p.carve = stamp.id
+      p.y = point.y - 0.35
+      excavate()
+    }
     const b = basin(surface, p)
     if (!b) return notify('No closed basin here. Lower the ground or raise a rim first.')
     if (active.some((a) => b.contains(a.p.x, a.p.z)))
       return notify('This fill would join an existing basin. Drain it first.')
-    change()
+    if ($('poolMode').selectedIndex) change()
     p.y = b.level
     pools.push(p)
     rebuild()
@@ -234,9 +301,16 @@ export function createBasins({ terrain, display }, $, notify, change, getDraft, 
         ' · ' +
         Math.round(b.volume) +
         ' m³ · ' +
-        (b.level - point.y).toFixed(2) +
+        (b.level - surface.height(point.x, point.z)).toFixed(2) +
         ' m deep at click',
     )
   }
-  return { rebuild, clear, fill }
+  return {
+    rebuild,
+    clear,
+    fill,
+    cancel() {
+      moving = null
+    },
+  }
 }

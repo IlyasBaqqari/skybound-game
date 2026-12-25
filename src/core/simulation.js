@@ -86,13 +86,14 @@ export function createSimulation({
       player.vz,
     )
     const heat =
-      region.lavaAt?.(pos.x, pos.z) ?? (region.isles && atLava(pos.x, pos.z) ? lavaY : -Infinity)
+      region.lavaAt?.(pos.x, pos.z) ??
+      (region.isles && !session.studioBlank && atLava(pos.x, pos.z) ? lavaY : -Infinity)
     if (pos.y <= heat && !transition.wipe && !player.crash) {
       pos.y = heat
       player.camY = pos.y
       wreck(true)
     }
-    if (!transition.wipe && !player.crash && !race.won) {
+    if (!session.studioBlank && !transition.wipe && !player.crash && !race.won) {
       if (region.worldIndex)
         trials.descent.step(
           dt,

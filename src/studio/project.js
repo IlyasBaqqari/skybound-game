@@ -8,6 +8,9 @@ export function blank() {
     style: { shape: 'Original', tint: '#ffffff', size: 1 },
     brushes: [],
     pools: [],
+    paths: [],
+    pois: [],
+    volumes: [],
     light: { sun: 2.1, fill: 1.85, mist: 1 },
     volume: 0.45,
     loop: true,
@@ -60,6 +63,44 @@ export function validate({ draft, music }) {
   const xyz = (o) => num(o.x) && num(o.y) && num(o.z)
   check(draft.version === 1 && Array.isArray(draft.objects) && draft.objects.length <= 1500)
   draft.edits ??= {}
+  draft.paths ??= []
+  draft.pois ??= []
+  draft.volumes ??= []
+  check(
+    Array.isArray(draft.volumes) &&
+      draft.volumes.length <= 800 &&
+      draft.volumes.every(
+        (o) => xyz(o) && ['Dig', 'Grow'].includes(o.mode) && num(o.radius, 16) && o.radius >= 1,
+      ),
+  )
+  check(
+    Array.isArray(draft.pois) &&
+      draft.pois.length <= 100 &&
+      draft.pois.every(
+        (o) =>
+          xyz(o) &&
+          num(o.radius, 150) &&
+          o.radius > 0 &&
+          typeof o.name === 'string' &&
+          /^#[\da-f]{6}$/i.test(o.color),
+      ),
+  )
+  check(
+    Array.isArray(draft.paths) &&
+      draft.paths.length <= 500 &&
+      draft.paths.every(
+        (o) =>
+          Array.isArray(o.points) &&
+          typeof o.id === 'string' &&
+          ['Road', 'Trail', 'Gravel', 'Sand', 'Stone', 'Dirt'].includes(o.style) &&
+          o.points.length >= 2 &&
+          o.points.length <= 2000 &&
+          o.points.every((p) => num(p.x) && num(p.z)) &&
+          num(o.width, 40) &&
+          o.width > 0 &&
+          typeof o.name === 'string',
+      ),
+  )
   draft.pools ??= []
   // Older Studio drafts stored elliptical overlays as props. Retain the
   // original fill height and anchor without silently excavating the land.
@@ -112,6 +153,34 @@ export function validate({ draft, music }) {
       Number.isInteger(o.parts) && o.parts > 0 && o.parts <= 48 && /^#[0-9a-f]{6}$/i.test(o.color),
     )
     check(typeof o.name === 'string' && typeof o.solid === 'boolean')
+    for (const key of ['bark', 'roof', 'glass'])
+      if (o[key] !== undefined) check(/^#[0-9a-f]{6}$/i.test(o[key]))
+    if (o.layers !== undefined) check(Number.isInteger(o.layers) && o.layers >= 2 && o.layers <= 7)
+    if (o.fronds !== undefined) check(Number.isInteger(o.fronds) && o.fronds >= 3 && o.fronds <= 16)
+    if (o.glow !== undefined) check(num(o.glow, 3))
+    if (o.kind === 'Platform')
+      check(
+        ['Rectangle', 'Round', 'Octagon'].includes(o.profile) &&
+          ['Timber', 'Stone', 'Metal'].includes(o.finish) &&
+          ['None', 'Border', 'Sides'].includes(o.guides) &&
+          Number.isInteger(o.arrows) &&
+          o.arrows >= 0 &&
+          o.arrows <= 4 &&
+          num(o.across, 1) &&
+          num(o.offset, 1) &&
+          num(o.heading, 360) &&
+          /^#[0-9a-f]{6}$/i.test(o.ink),
+      )
+    if (o.kind === 'Replica')
+      check(
+        o.model &&
+          o.model.position?.length > 0 &&
+          o.model.position.length <= 900000 &&
+          o.model.position.length % 9 === 0 &&
+          o.model.color?.length === o.model.position.length &&
+          o.model.position.every((v) => num(v, 100)) &&
+          o.model.color.every((v) => num(v, 10)),
+      )
   }
   check(Array.isArray(draft.brushes) && draft.brushes.length <= 4000)
   for (const b of draft.brushes)
@@ -192,7 +261,7 @@ export function terrainHit({ grid, heights }, ray) {
     e.set(X[i + 1], heights[k + s + 1], Z[j + 1])
     const first = ray.intersectTriangle(a, b, c, false, v)
     const second = ray.intersectTriangle(b, e, c, false, new T.Vector3())
-    if (first || second)
+    if ((first || second) && !grid.cutMask?.has(k))
       return !first
         ? second
         : !second || first.distanceToSquared(o) < second.distanceToSquared(o)

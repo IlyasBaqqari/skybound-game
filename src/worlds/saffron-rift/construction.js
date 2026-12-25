@@ -186,6 +186,7 @@ export function createRiftSite(
   }
   function arrow(p, q, c = gilt) {
     const a = group(g, p.x, p.y + 0.04, p.z)
+    g.userData.attachPart?.(p, a)
     a.rotation.y = Math.atan2(p.x - q.x, p.z - q.z)
     for (const k of [-1, 1])
       box(a, c, k * 0.54, 0, -min(p.w, p.d) * 0.31, 1.42, 0.055, 0.38).rotation.y = k * 0.6

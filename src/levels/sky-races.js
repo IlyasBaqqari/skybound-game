@@ -99,7 +99,10 @@ export function createSkyRaces({ session, markers, decks, rings, race, route, ge
       p.aerial = landing
       route.push(p)
       if (launch) {
-        for (const k of [-1, 1]) box(blocks, orange, x + k * 4.8, y + 0.035, z, 0.4, 0.07, 10)
+        for (const k of [-1, 1]) {
+          const stripe = box(blocks, orange, x + k * 4.8, y + 0.035, z, 0.4, 0.07, 10)
+          blocks.userData.attachPart?.(p, stripe)
+        }
       }
       if (hub) p.kind = i === end && level === 4 ? 'finish' : 'check'
       if (hub || landing) gate(p, landing ? 0xffb73d : p.kind === 'finish' ? orange : mint)
@@ -115,12 +118,14 @@ export function createSkyRaces({ session, markers, decks, rings, race, route, ge
             z,
           )
           meshRing.rotation.x = -Math.PI / 2
+          blocks.userData.attachPart?.(p, meshRing)
         }
       }
       if (i < end) {
         const [u, v] = sequence[i + 1]
         p.heading = Math.atan2(x - u * mirror, z - v)
         const arrow = group(blocks, x, y + 0.1, z)
+        blocks.userData.attachPart?.(p, arrow)
         arrow.rotation.y = p.heading
         for (const k of [-1, 1])
           box(arrow, launch ? orange : navy, k * 0.58, 0, -w * 0.32, 1.48, 0.04, 0.35).rotation.y =
@@ -182,6 +187,7 @@ export function createSkyRaces({ session, markers, decks, rings, race, route, ge
       prev = p
     }
     const arrow = group(blocks, launch.x, launch.y + 0.09, launch.z)
+    blocks.userData.attachPart?.(launch, arrow)
     arrow.rotation.y = launch.heading
     for (const side of [-1, 1])
       for (const offset of [1, 2.6]) {

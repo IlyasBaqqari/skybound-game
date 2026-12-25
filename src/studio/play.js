@@ -36,7 +36,13 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
       race.score = worldProgress.size
     }
     game.update()
-    document.querySelector('#score small').textContent = '/ ' + game.rings.length
+    document.querySelector('#score small').textContent =
+      '/ ' +
+      (session.studioBlank && !session.mode
+        ? game.terrain.region.isles
+          ? 500
+          : 300
+        : game.rings.length)
   }
   function toggle(play) {
     active = play
@@ -75,7 +81,18 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
         game.rings.push(r)
       }
     resetCollectibles()
-    for (const o of objects) if (o.solid) platforms.push(collider(o))
+    for (const o of objects) {
+      if (o.solid) platforms.push(collider(o))
+      if (o.kind === 'Flow bolt') {
+        const m = models.get(o.id),
+          bolt = m.children[0].clone()
+        m.visible = false
+        bolt.position.set(o.x, o.y + 1.15 * o.h, o.z)
+        bolt.scale.multiply(m.scale)
+        layer.add(bolt)
+        game.bolts.push({ o: bolt, y: bolt.position.y, cooldown: 0, studio: true })
+      }
+    }
     collision.indexIsles()
     collected.clear()
     count = elapsed = 0
@@ -87,6 +104,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
   function exit() {
     if (!active) return
     music.stop()
+    while (game.bolts.at(-1)?.studio) game.bolts.pop().o.removeFromParent()
     if (!session.mode) {
       for (const r of originals) if (!r.visible && r.position.y > -9999) worldProgress.add(r.ringId)
     }
@@ -134,6 +152,9 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
         if (o.kind === 'Checkpoint') {
           checkpoint = { x: pos.x, y: pos.y, z: pos.z, heading: player.yaw }
           race.checkpoint = { ...checkpoint }
+        } else if (o.kind === 'Collectible' && session.studioBlank && !session.mode) {
+          race.score++
+          game.update()
         } else if (o.kind === 'Finish' && session.mode) ended = true
         else if (['Jump', 'Dash', 'Run'].includes(o.kind))
           abilities.store(o.kind === 'Run' ? 'surf' : o.kind.toLowerCase())

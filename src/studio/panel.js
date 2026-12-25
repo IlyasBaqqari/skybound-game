@@ -20,7 +20,14 @@ export function panel(kit) {
  <button id="import">Import</button><input hidden id="file" type="file" accept=".json">
  <button id="export">Export</button><button id="save">Save</button>
  <button class="accent" id="play">▶ Play here</button></div>
- <dialog id="browser"><div class="dialogHead"><h2>Scene library</h2><button id="closeBrowser" aria-label="Close">×</button></div>
+ <dialog id="browser"><div class="dialogHead"><h2>Scene library</h2><button id="newScene" class="accent">+ New scene</button><button id="closeBrowser" aria-label="Close">×</button></div>
+ <div hidden id="newForm">
+ <input id="newName" maxlength="48" placeholder="Name your scene" aria-label="Scene name">
+ <label>Create<select id="newMode"><option>World</option><option>Level</option></select></label>
+ <label>Rules<select id="newType"><option>Regular</option><option>Checkpoint</option></select></label>
+ <label>Environment<select id="newEnv"><option>Highland</option><option>Desert</option><option>Tropical</option></select></label>
+ <label>Start with<select id="newLayout"><option>Blank</option><option>Starter</option></select></label>
+ <span id="createStatus"></span><button id="cancelNew">Cancel</button><button id="createScene" class="accent">Create scene</button></div>
  <input type="search" id="sceneSearch" placeholder="Find a world, level or technique…">
  <div class="row" id="filters"><button class="on">All</button><button>Worlds</button><button>Levels</button><button>Drafts</button><button>Pinned</button></div>
  <div id="catalogue"></div></dialog>
@@ -29,7 +36,7 @@ export function panel(kit) {
  <div id="rail"><button id="library" class="on">Assets</button><button id="sceneTab">Scene</button><button id="terrainTab">Terrain</button><button id="worldTab">World</button><button id="audioTab">Music</button></div>
  <aside id="left">
 
- <section id="palette"><h2>Assets</h2><input type="search" id="search" placeholder="Find an asset…" aria-label="Search assets">
+ <section id="palette"><h2>Assets</h2><div class="row" id="assetTabs"><button class="on" id="kitTab">Kit</button><button id="nativeTab">In scene</button><button id="savedTab">Saved</button></div><input type="search" id="search" placeholder="Find an asset…" aria-label="Search assets">
  <select id="category" aria-label="Asset family">${options([
    'All assets',
    ...new Set(
@@ -38,7 +45,8 @@ export function panel(kit) {
        .filter((g) => g !== 'Terrain'),
    ),
  ])}</select>
- <div id="tiles"></div></section>
+ <div id="nativeTools" hidden><select id="nativeFamily" aria-label="Native category">${options(['All variants', 'Platforms', 'Structures', 'Vegetation', 'Details', 'All copies'])}</select><div class="row"><button id="older">‹</button><small id="pageNo"></small><button id="newer">›</button></div></div>
+ <div id="tiles"></div><div id="variants" hidden></div><div class="note" id="assetHelp"></div></section>
  <section hidden id="sceneList"><p>Placed objects</p><div id="objects"></div>
  <p>Original assets</p><input id="findOriginal" type="search" placeholder="Filter by type or ID">
  <div id="originals"></div><div class="row"><button id="prevPage">Previous</button><button id="nextPage">Next</button></div>
@@ -58,6 +66,25 @@ export function panel(kit) {
  <p id="objectName">No selection</p><div id="empty">Select a highlighted object or place one from Assets. Press F to orbit your selection.</div>
  <div id="inspector" hidden>
  <input id="rename" aria-label="Object name" maxlength="52">
+ <div class="row"><button id="saveVariant">Save to kit</button><button id="customise">Rebuild as platform</button></div>
+ <label id="markField">Attached markings<input type="checkbox" id="marksOn"></label>
+ <div id="assetDetails" hidden>
+ <label>Wood<input type="color" id="bark"></label>
+ <label>Canopy layers<input type="number" min="2" max="7" id="layers"></label>
+ <label>Fronds<input type="number" min="3" max="16" id="fronds"></label>
+ <label>Roof<input type="color" id="roof"></label>
+ <label>Glass<input type="color" id="glass"></label>
+ <label>Glow<input type="range" min="0" max="3" step=".1" id="glow"></label>
+ <label>Decorative rails<input type="checkbox" id="rails"></label></div>
+ <details id="platformConfig" open><summary>Platform design</summary>
+ <label>Shape<select id="profile">${options(['Rectangle', 'Octagon', 'Round'])}</select></label>
+ <label>Finish<select id="finish">${options(['Timber', 'Stone', 'Metal'])}</select></label>
+ <label>Edge guides<select id="guides">${options(['None', 'Sides', 'Border'])}</select></label>
+ <label>Markings<input id="ink" type="color"></label>
+ <label>Arrows<input type="number" id="arrows" min="0" max="4"></label>
+ <label>Direction (°)<input type="number" id="heading" min="-360" max="360" step="5"></label>
+ <label>Left / right<input type="range" id="across" min="-.32" max=".32" step=".01"></label>
+ <label>Back / front<input type="range" id="offset" min="-.36" max=".36" step=".01"></label></details>
  <p>Position · metres</p><div class="triple" id="location"></div>
  <p>Dimensions · metres</p><div class="triple" id="dimensions"></div>
  <p>Rotation · degrees</p>
@@ -91,6 +118,14 @@ export function panel(kit) {
  <label>Tint<input id="tint" type="color"></label>
  <label>Scale<input id="size" type="number" min=".25" max="3" step=".1"></label>
  <button id="resetStyle">Restore area colours</button>
+ <p>Points of interest</p>
+ <select id="poiList" aria-label="Point of interest"></select>
+ <input id="poiName" placeholder="Area name" maxlength="45">
+ <label>Radius (m)<input type="number" id="poiRadius" min="2" max="150" value="24"></label>
+ <label>Collectible tint<input id="poiColor" type="color" value="#f58744"></label>
+ <div class="row"><button id="poiAdd">+ Place area</button><button id="poiMove">Move</button></div>
+ <div class="row"><button id="poiFocus">Focus</button><button id="poiRemove">Delete area</button></div>
+ <div class="note" id="poiInfo"></div>
  <details><summary>Reward tiers</summary><div id="tiers" class="note"></div></details>
  </div>
  <div id="practice">
@@ -101,18 +136,28 @@ export function panel(kit) {
  <div class="note">Builds above the view centre with collectibles, a checkpoint and a finish. Select a deck to play.</div></div>
  </section>
  <section id="land" hidden><h2>Terrain</h2><label>Terrain only<input id="isolate" type="checkbox"></label>
- <div class="row"><button id="sculptTab" class="on">Sculpt</button><button id="fillTab">Fill</button></div>
+ <div class="row"><button id="sculptTab" class="on">Sculpt</button><button id="fillTab">Liquids</button><button id="pathsTab">Paths</button></div>
+ <div id="pathTools" hidden>
+ <p>Path network</p><select id="pathList" aria-label="Path"></select>
+ <div class="row"><button id="pathdraw">Draw</button><button id="pathpick">Pick</button><button id="pathedit">Reshape</button></div>
+ <input id="pathName" maxlength="45" placeholder="Path name">
+ <label>Surface<select id="pathStyle">${options(['Gravel', 'Road', 'Dirt', 'Stone', 'Sand', 'Trail'])}</select></label>
+ <label>Width<output id="pathValue">4 m</output></label><input id="pathWidth" type="range" min=".2" max="40" step=".1" value="4">
+ <div class="row"><button id="pathFocus">Focus</button><button id="pathDelete">Remove</button></div>
+ <div class="note">Drag to draw. Pick an existing path, then drag any section to reshape it.</div></div>
  <div id="sculptTools">
- <div id="brushes" class="row">${['Raise', 'Lower', 'Smooth', 'Flatten', 'Plateau', 'Restore'].map((k) => '<button>' + k + '</button>').join('')}</div>
+ <div id="brushes" class="row">${['Raise', 'Lower', 'Dig', 'Grow', 'Smooth', 'Flatten', 'Plateau', 'Restore'].map((k) => '<button>' + k + '</button>').join('')}</div>
  <div id="brushInfo" class="note"></div>
  <label>Radius <output id="radiusOut"></output></label><input type="range" id="worldRadius" min="2" max="60" value="12">
  <label>Strength <output id="strengthOut"></output></label><input type="range" id="strength" min=".1" max="12" value="2" step=".1">
  <label>Hardness<output id="hardnessOut"></output></label><input type="range" id="hardness" min="0" max=".95" value=".25" step=".05">
  <p>Brush presets</p><div class="row" id="presets"><button>Detail</button><button>Hills</button><button>Basin</button></div>
  <div class="note">Drag to sculpt. [ and ] resize the brush. Alt-drag orbits. Right-drag pans. Undo removes a full stroke.</div></div>
- <div id="fillTools" hidden><p>Fill a hollow</p><div class="row"><button id="pond">Water</button><button id="magma">Lava</button></div>
+ <div id="fillTools" hidden><p>Create a pool</p><div class="row"><button id="pond">Water</button><button id="magma">Lava</button></div>
+ <select id="poolMode" aria-label="Liquid tool"><option>Carve and fill</option><option>Fill existing hollow</option></select>
+ <label>Radius<output id="poolOut"></output></label><input id="poolRadius" type="range" min="5" max="50" value="12">
  <label>Depth <output id="depthOut"></output></label><input id="depth" type="range" min=".25" max="40" step=".25" value="3">
- <div class="note">Click the low point. The liquid stops at the rim. Click a filled basin to switch liquid.</div>
+ <div class="note">Click dry land to make a pool. Click inside a pool to change its liquid. Adjust the waterline below or drain to leave the hollow.</div>
  <p>Basins</p><div id="pools"></div></div>
  <p id="landReadout">Move over the landscape</p>
  </section><section id="environment">
@@ -131,7 +176,7 @@ export function panel(kit) {
  <button id="upload" class="accent">Choose audio file</button>
  <input type="file" accept="audio/*" hidden id="track">
  <p id="trackName">No track</p>
- <button id="preview">Preview</button>
+ <button id="preview">Preview</button><progress id="audioTime" max="1" value="0"></progress><output id="elapsed">Stopped</output>
  <label>Trim silent edges<input type="checkbox" id="trim" checked></label>
  <label>Volume <input type="range" id="volume" min="0" max="1" step=".01"></label>
  <label>Loop <input type="checkbox" id="loop"></label><button id="remove">Remove track</button></section>
@@ -199,21 +244,44 @@ export function panel(kit) {
     ['hardness', 'hardnessOut'],
     ['strength', 'strengthOut'],
     ['depth', 'depthOut'],
+    ['poolRadius', 'poolOut'],
   ]) {
     $(id).oninput = () =>
       ($(out).textContent =
         id === 'hardness' ? Math.round($(id).value * 100) + '%' : $(id).value + ' m')
     $(id).oninput()
   }
-  let levelMode = false
+  let levelMode = false,
+    checkpoint = false,
+    tab = 'kitTab',
+    onVariants
   const filter = () => {
+    if (tab !== 'kitTab') return onVariants?.(tab)
     for (const b of $('tiles').children)
       b.hidden =
         (!levelMode && b.dataset.asset === 'Finish') ||
+        (!levelMode && !checkpoint && b.dataset.asset === 'Checkpoint') ||
+        (levelMode && ['Flow bolt'].includes(b.dataset.asset)) ||
         !b.textContent.toLowerCase().includes($('search').value.toLowerCase()) ||
         ($('category').selectedIndex > 0 && catalog[b.textContent].group !== $('category').value)
   }
   $('search').oninput = $('category').onchange = filter
+  for (const b of $('assetTabs').children)
+    b.onclick = () => {
+      tab = b.id
+      for (const other of $('assetTabs').children) other.classList.toggle('on', b === other)
+      $('tiles').hidden = $('category').hidden = tab !== 'kitTab'
+      $('variants').hidden = $('nativeTools').hidden = tab === 'kitTab'
+      $('nativeFamily').hidden = tab !== 'nativeTab'
+      $('search').value = ''
+      $('assetHelp').textContent =
+        tab === 'nativeTab'
+          ? 'Original geometry from this scene. Select a variant to place a copy.'
+          : tab === 'savedTab'
+            ? 'Save an original or a custom platform from the inspector to reuse it in another scene.'
+            : ''
+      filter()
+    }
   const preview = new T.WebGLRenderer({ alpha: true, antialias: true })
   preview.setSize(150, 104)
   const scene = new T.Scene(),
@@ -239,6 +307,7 @@ export function panel(kit) {
     dispose(group)
   }
   for (const [kind, asset] of Object.entries(catalog)) {
+    if (kind === 'Replica') continue
     const button = document.createElement('button')
     thumbnail(kind, asset, button)
     button.dataset.asset = kind
@@ -248,9 +317,12 @@ export function panel(kit) {
     $,
     ui,
     host,
-    setScope(level) {
+    thumbnail,
+    setScope(level, isCheckpoint, variants) {
+      onVariants = variants
+      checkpoint = isCheckpoint
       levelMode = level
-      filter()
+      $('kitTab').click()
     },
     updateIcon: () =>
       thumbnail('Collectible', catalog.Collectible, ui.querySelector('[data-asset="Collectible"]')),

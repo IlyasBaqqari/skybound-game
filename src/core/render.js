@@ -40,7 +40,7 @@ export function createRender({
   function render(now, dt) {
     updateShadow()
     const normalFov = followPlayer(dt)
-    drawEruption(region.isles, now * 0.001)
+    drawEruption(region.isles && !session.studioBlank, now * 0.001)
     motionTrail(
       session.paused ? 0 : dt,
       powerState.surfTime > 0 && !player.crash && !powerState.hover && !powerState.dash,

@@ -212,6 +212,7 @@ export function foothills(level, kit) {
       dz = z - a.z
     a.heading = Math.atan2(-dx, -dz)
     const arrow = group(blocks, a.x, a.y + 0.075, a.z)
+    blocks.userData.attachPart?.(a, arrow)
     arrow.rotation.y = a.heading
     const long = hypot(dx, dz) > 14
     for (const k of [-1, 1]) {

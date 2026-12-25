@@ -45,7 +45,7 @@ export function createCollision({
 
   function below() {
     let top =
-      region.isles && atLava(pos.x, pos.z)
+      region.isles && !region.studioBlank && atLava(pos.x, pos.z)
         ? lavaY
         : wet(pos.x, pos.z)
           ? waterAt(pos.x, pos.z)

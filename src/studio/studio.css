@@ -399,18 +399,58 @@ section > button,
   width: 100%;
   margin-top: 8px;
 }
+#newForm {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: var(--panel);
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+#newName {
+  grid-column: 1/-1;
+}
+#pathList,
+#pathName,
+#poiList,
+#poiName,
+#nativeFamily,
+#poolMode,
+#assetTabs,
+#nativeTools .row,
+#pathTools .row,
+#newForm label,
+#audioTime {
+  width: 100%;
+  margin: 10px 0 0;
+}
+#pageNo {
+  flex: auto;
+  text-align: center;
+}
+#variants button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#variants,
 #tiles {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 7px;
   margin-top: 14px;
 }
+#variants button,
 #tiles button {
   font-size: 13px;
   padding: 4px 4px 9px;
   background: linear-gradient(145deg, #2b3644, #202834);
   border-color: transparent;
 }
+#variants button:hover,
+#variants button.on,
 #tiles button:hover,
 #tiles button.on {
   border-color: var(--mint);
@@ -583,7 +623,7 @@ output {
   padding: 6px;
 }
 #pools:empty::before {
-  content: 'No fills yet. Try the Basin preset in Sculpt.';
+  content: 'No pools yet. Click on the terrain to create one.';
   color: var(--muted);
 }
 details {

@@ -17,7 +17,7 @@ export function createGrid({ region }) {
     return x < a ? (x + 400) / 2 : (a + 400) / 2 + (x < b ? x - a : b - a + (x - b) / 2)
   }
 
-  function height(x, z) {
+  function baseHeight(x, z) {
     const u = axisIndex(x, -164, 76),
       v = axisIndex(z, -320, -92),
       i = Math.floor(u),
@@ -25,11 +25,17 @@ export function createGrid({ region }) {
     const a = u - i,
       b = v - j,
       k = i + grid.stride * j
-    return a + b <= 1
-      ? heights[k] * (1 - a - b) + heights[k + 1] * a + heights[k + grid.stride] * b
-      : heights[k + grid.stride + 1] * (a + b - 1) +
+    const y =
+      a + b <= 1
+        ? heights[k] * (1 - a - b) + heights[k + 1] * a + heights[k + grid.stride] * b
+        : heights[k + grid.stride + 1] * (a + b - 1) +
           heights[k + 1] * (1 - b) +
           heights[k + grid.stride] * (1 - a)
+    return y
   }
-  return { wideGrid, localX, localZ, grid, heights, flooded, axisIndex, height }
+  function height(x, z) {
+    const y = baseHeight(x, z)
+    return grid.volumeFloor?.(x, z, y) ?? y
+  }
+  return { wideGrid, localX, localZ, grid, heights, flooded, axisIndex, height, baseHeight }
 }

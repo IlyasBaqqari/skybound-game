@@ -5,6 +5,15 @@ import { terrainHit, sculpt } from '../src/studio/project.js'
 import { createGrid } from '../src/worlds/shared/grid.js'
 import { pullFace } from '../src/studio/extrude.js'
 import { angles, collider } from '../src/studio/catalog.js'
+import { column, volumes } from '../src/studio/volume.js'
+
+assert.deepEqual(column(0, 0, 15, [{ x: 0, y: 6, z: 0, radius: 3, mode: 'Dig' }]), [
+  [-Infinity, 3],
+  [9, 15],
+])
+assert.deepEqual(column(0, 0, 15, [{ x: 0, y: 16, z: 0, radius: 3, mode: 'Grow' }]), [
+  [-Infinity, 19],
+])
 
 for (const isles of [false, true]) {
   const surface = createGrid({ region: { isles } })
@@ -59,6 +68,31 @@ for (const isles of [false, true]) {
       ref = ray.intersectObject(mesh)[0].point
     assert.ok(point.distanceTo(ref) < 0.0001)
   }
+  mesh.geometry.setAttribute(
+    'color',
+    new T.Float32BufferAttribute(new Float32Array(p.count * 3), 3),
+  )
+  const draft = { volumes: [] },
+    actor = { pos: new T.Vector3(0, 10, 0) }
+  const vol = volumes(
+    { terrain: { surface }, landscapeSource: { mesh }, display: { scene: new T.Scene() }, actor },
+    () => draft,
+  )
+  const index = mesh.geometry.index.array.slice()
+  const point = new T.Raycaster(new T.Vector3(0, 55, 0), new T.Vector3(0, -1, 0))
+  const originalY = vol.hit(point).y
+  const dig = { mode: 'Dig', x: 0, y: originalY, z: 0, radius: 5 }
+  draft.volumes.push(dig)
+  vol.update(dig)
+  assert.ok(Math.abs(vol.hit(point).y - originalY + 5) < 0.05)
+  vol.play(true)
+  assert.equal(surface.height(0, 0), originalY - 5)
+  vol.reset()
+  assert.deepEqual(mesh.geometry.index.array, index)
+  assert.equal(vol.hit(point).y, originalY)
+  vol.update({ ...dig, mode: 'Grow' })
+  assert.ok(Math.abs(vol.hit(point).y - originalY - 5) < 0.05)
+  vol.reset()
 }
 const o = { x: 1, y: 2, z: 3, w: 4, h: 5, d: 6, pitch: 34, roll: 15, yaw: 80 }
 function face(o, axis, sign) {

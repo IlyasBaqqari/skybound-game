@@ -13,6 +13,9 @@ export function sources(game) {
     original,
     previous = new Set()
   const key = (x, z) => x.toFixed(3) + ':' + z.toFixed(3)
+  const attachments = new WeakMap()
+  blocks.userData.attachPart = (p, child) => attachments.set(child, p)
+  let library = []
   blocks.userData.linkSurface = (p, first) => links.set(first, { p, end: blocks.children.length })
   blocks.userData.beforeBatch = () => {
     entries.clear()
@@ -25,15 +28,31 @@ export function sources(game) {
       const link = links.get(i),
         start = offset,
         end = Math.max(i + 1, link?.end ?? 0)
-      const id = 'mesh:' + i
+      const child = blocks.children[i],
+        id = 'mesh:' + i,
+        owner = attachments.get(child)
       while (i < end)
         blocks.children[i++].traverse((m) => {
           if (m.isMesh) offset += m.geometry.index?.count ?? m.geometry.attributes.position.count
         })
       if (start === offset) continue
       const record = { id, start, end: offset, p: link?.p, label: link?.p?.kind || 'Scenery' }
+      record.family = link?.p ? 'Platforms' : child.isGroup ? 'Structures' : 'Details'
+      if (!link?.p)
+        record.label = child.isGroup
+          ? 'Structure'
+          : (child.geometry?.type ?? 'Scenery').replace('Geometry', '')
+      record.owner = owner
       ranges.push(record)
       entries.set(id, record)
+    }
+    const surfaces = new Map(ranges.filter((r) => r.p).map((r) => [r.p, r]))
+    for (const part of ranges) {
+      const parent = surfaces.get(part.owner)
+      if (!parent || parent === part) continue
+      part.parent = parent
+      ;(parent.parts ??= []).push(part)
+      entries.delete(part.id)
     }
     links.clear()
   }
@@ -68,6 +87,13 @@ export function sources(game) {
         entries.set(r.id, r)
       }
     })
+    library = Array.from(entries.values())
+    if (session.studioBlank) {
+      entries.clear()
+      ranges.length = 0
+      instances.clear()
+      return
+    }
     rings.forEach((m, i) =>
       register('collectible:' + (m.ringId ?? i), 'Collectible', m, {
         ring: true,
@@ -100,7 +126,7 @@ export function sources(game) {
         if (ranges[mid].end <= faceIndex * 3) lo = mid + 1
         else hi = mid
       }
-      return ranges[lo]
+      return ranges[lo]?.parent ?? ranges[lo]
     }
     return interactive.get(object) ?? instances.get(object)?.[instanceId]
   }
@@ -185,11 +211,12 @@ export function sources(game) {
     } else {
       const a = baked.geometry.attributes.position,
         v = new T.Vector3()
-      for (let i = r.start; i < r.end; i++) {
-        v.fromArray(original, 3 * i).applyMatrix4(matrix)
-        if (o.removed) v.set(0, 0, 0)
-        a.setXYZ(i, v.x, v.y, v.z)
-      }
+      for (const part of [r, ...(r.parts ?? [])])
+        for (let i = part.start; i < part.end; i++) {
+          v.fromArray(original, 3 * i).applyMatrix4(matrix)
+          if (o.removed || (o.hideMarks && part !== r)) v.set(0, 0, 0)
+          a.setXYZ(i, v.x, v.y, v.z)
+        }
       a.needsUpdate = true
       baked.geometry.boundingSphere = null
     }
@@ -218,6 +245,7 @@ export function sources(game) {
     for (const o of Object.values(edits)) apply(o)
   }
   function pick(ray) {
+    if (session.studioBlank) return
     return ray.intersectObjects([baked, ...instances.keys(), ...interactive.keys()], false)[0]
   }
   function proxy(o) {
@@ -228,5 +256,76 @@ export function sources(game) {
     positionAsset(box, o)
     return box
   }
-  return { entries, identify, capture, describe, apply, sync, pick, proxy }
+  function familyKey(r) {
+    if (r.mesh) return r.mesh.uuid
+    const color = baked.geometry.attributes.color
+    const sample = (i) =>
+      Math.round(15 * color.getX(i)) +
+      16 * Math.round(15 * color.getY(i)) +
+      256 * Math.round(15 * color.getZ(i))
+    return [
+      r.label,
+      r.end - r.start,
+      sample(r.start),
+      sample(r.end - 1),
+      r.parts?.length,
+      r.p?.w,
+      r.p?.d,
+    ].join(':')
+  }
+  function replica(r) {
+    if (!r || r.root) return
+    const b = describe(r),
+      position = [],
+      color = [],
+      v = new T.Vector3(),
+      c = new T.Color()
+    const geo = r.mesh?.geometry ?? baked.geometry
+    function append(i) {
+      if (r.mesh) v.fromBufferAttribute(geo.attributes.position, i).applyMatrix4(r.matrix)
+      else v.fromArray(original, i * 3)
+      position.push(
+        ...[(v.x - b.x) / b.w, (v.y - b.y) / b.h, (v.z - b.z) / b.d].map(
+          (n) => Math.round(n * 10000) / 10000,
+        ),
+      )
+      if (geo.attributes.color) c.fromBufferAttribute(geo.attributes.color, i)
+      else c.copy(r.mesh.material.color)
+      if (r.mesh?.instanceColor)
+        c.multiply(new T.Color().fromBufferAttribute(r.mesh.instanceColor, r.index))
+      color.push(...[c.r, c.g, c.b].map((n) => Math.round(n * 10000) / 10000))
+    }
+    if (r.mesh) {
+      for (let i = 0; i < (geo.index?.count ?? geo.attributes.position.count); i++)
+        append(geo.index ? geo.index.getX(i) : i)
+    } else {
+      const parts = [r, ...(r.parts ?? [])]
+      if (parts.reduce((sum, p) => sum + p.end - p.start, 0) > 300000) return
+      for (const part of parts) for (let i = part.start; i < part.end; i++) append(i)
+    }
+    return {
+      w: Math.min(b.w, 150),
+      h: Math.min(b.h, 150),
+      d: Math.min(b.d, 150),
+      solid: b.solid,
+      color: '#ffffff',
+      model: { position, color },
+      name: b.name,
+    }
+  }
+  return {
+    entries,
+    identify,
+    capture,
+    describe,
+    apply,
+    sync,
+    pick,
+    proxy,
+    replica,
+    familyKey,
+    get library() {
+      return library
+    },
+  }
 }

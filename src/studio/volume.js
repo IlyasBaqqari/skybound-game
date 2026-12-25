@@ -1,0 +1,245 @@
+import * as T from 'three'
+import { terrainHit } from './project.js'
+
+// Constructive brushes are evaluated in order. A column can have several
+// disjoint solid intervals, unlike the fast landscape height field.
+export function column(x, z, ground, ops) {
+  let spans = [[-Infinity, ground]]
+  for (const op of ops) {
+    const d = op.radius ** 2 - (op.x - x) ** 2 - (op.z - z) ** 2
+    if (d <= 0) continue
+    const h = Math.sqrt(d),
+      lo = op.y - h,
+      hi = op.y + h
+    if (op.mode === 'Dig') {
+      spans = spans.flatMap(([a, b]) =>
+        b <= lo || a >= hi
+          ? [[a, b]]
+          : [...(a < lo ? [[a, lo]] : []), ...(b > hi ? [[hi, b]] : [])],
+      )
+    } else {
+      spans.push([lo, hi])
+      spans.sort((a, b) => a[0] - b[0])
+      const merged = []
+      for (const s of spans) {
+        if (merged.length && merged.at(-1)[1] >= s[0])
+          merged.at(-1)[1] = Math.max(s[1], merged.at(-1)[1])
+        else merged.push(s)
+      }
+      spans = merged
+    }
+  }
+  return spans
+}
+// The bottom/top faces use the same diagonal as the underlying plane.
+const tets = [
+  [1, 0, 2, 6],
+  [1, 2, 3, 6],
+  [1, 3, 7, 6],
+  [1, 7, 5, 6],
+  [1, 5, 4, 6],
+  [1, 4, 0, 6],
+]
+function patch(surface, mesh, cells, ops) {
+  const {
+    grid: { xGrid: X, zGrid: Z, stride: s },
+    heights,
+  } = surface
+  const pos = [],
+    colors = [],
+    uv = [],
+    color = new T.Color(),
+    span = X.at(-1) * 2
+  const vertices = Array.from({ length: 8 }, () => new T.Vector3())
+  const f = new Float64Array(8)
+  const edge = (a, b) => vertices[a].clone().lerp(vertices[b], f[a] / (f[a] - f[b]))
+  function vertex(p) {
+    pos.push(p.x, p.y, p.z)
+    colors.push(color.r, color.g, color.b)
+    uv.push(0.5 + p.x / span, 0.5 - p.z / span)
+  }
+  function tri(a, b, c, inward) {
+    const n = b.clone().sub(a).cross(c.clone().sub(a))
+    if (n.lengthSq() < 1e-13) return
+    if (n.dot(vertices[inward].clone().sub(a)) > 0) {
+      vertex(c)
+      vertex(b)
+    } else {
+      vertex(b)
+      vertex(c)
+    }
+    vertex(a)
+  }
+  for (const k of cells) {
+    const i = k % s,
+      j = Math.floor(k / s),
+      ids = [k, k + 1, k + s, k + s + 1]
+    const local = ops.filter(
+      (o) =>
+        o.x + o.radius > X[i] &&
+        o.x - o.radius < X[i + 1] &&
+        o.z + o.radius > Z[j] &&
+        o.z - o.radius < Z[j + 1],
+    )
+    let lo = Math.min(...ids.map((n) => heights[n])),
+      hi = Math.max(...ids.map((n) => heights[n]))
+    for (const op of local) {
+      lo = Math.min(lo, op.y - op.radius)
+      hi = Math.max(hi, op.y + op.radius)
+    }
+    const bottom = Math.floor(lo) - 1,
+      top = Math.ceil(hi) + 1
+    for (let y = bottom; y < top; y++) {
+      let negative = 0
+      for (let n = 0; n < 8; n++) {
+        const v = vertices[n].set(X[i + (n & 1)], y + (n >> 2) + 0.001, Z[j + ((n >> 1) & 1)])
+        let value = v.y - heights[ids[n & 3]]
+        for (const op of local) {
+          const r = Math.sqrt((v.x - op.x) ** 2 + (v.y - op.y) ** 2 + (v.z - op.z) ** 2) - op.radius
+          value = op.mode === 'Dig' ? Math.max(value, -r) : Math.min(value, r)
+        }
+        f[n] = value
+        if (value < 0) negative++
+      }
+      if (!negative || negative === 8) continue
+      color.fromBufferAttribute(mesh.geometry.attributes.color, k)
+      if (y < heights[k] - 1) color.lerp(new T.Color(0x786253), 0.85)
+      for (const tet of tets) {
+        const a = [],
+          b = []
+        for (const n of tet) (f[n] < 0 ? a : b).push(n)
+        if (!a.length || !b.length) continue
+        if (a.length === 2) {
+          const p = edge(a[0], b[0]),
+            q = edge(a[0], b[1]),
+            r = edge(a[1], b[0]),
+            v = edge(a[1], b[1])
+          tri(p, q, r, a[0])
+          tri(q, r, v, a[0])
+        } else {
+          const [single, many] = a.length === 1 ? [a, b] : [b, a]
+          tri(...many.map((n) => edge(single[0], n)), a[0])
+        }
+      }
+    }
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geo.computeVertexNormals()
+  return geo
+}
+export function volumes(game, getDraft) {
+  const {
+    terrain: { surface },
+    landscapeSource,
+    display,
+    actor,
+  } = game
+  const { grid, axisIndex } = surface
+  const group = new T.Group(),
+    regions = new Map(),
+    hidden = new Set()
+
+  display.scene.add(group)
+  function clear() {
+    for (const g of group.children) g.geometry.dispose()
+    group.clear()
+    regions.clear()
+    hidden.clear()
+    grid.volumeFloor = grid.volumeContact = grid.cutMask = undefined
+  }
+  function render(tile) {
+    const mesh = landscapeSource.mesh
+    tile.obj?.geometry.dispose()
+    tile.obj?.removeFromParent()
+    const obj = new T.Mesh(patch(surface, mesh, tile.cells, tile.ops), mesh.material)
+    obj.receiveShadow = true
+    obj.castShadow = true
+    tile.obj = obj
+    group.add(obj)
+  }
+  function update(op, defer = false) {
+    const { xGrid: X, zGrid: Z, stride: s } = grid
+    const index = landscapeSource.mesh.geometry.index
+    const i0 = Math.max(0, Math.floor(axisIndex(op.x - op.radius, -164, 76)) - 1)
+    const i1 = Math.min(X.length - 2, Math.ceil(axisIndex(op.x + op.radius, -164, 76)))
+    const j0 = Math.max(0, Math.floor(axisIndex(op.z - op.radius, -320, -92)) - 1)
+    const j1 = Math.min(Z.length - 2, Math.ceil(axisIndex(op.z + op.radius, -320, -92)))
+    const touched = new Set()
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const key = (j >> 3) * 1024 + (i >> 3)
+        if (!regions.has(key)) regions.set(key, { cells: new Set(), ops: [] })
+        const tile = regions.get(key)
+        if (!touched.has(tile)) {
+          tile.ops.push(op)
+          touched.add(tile)
+        }
+        const k = j * s + i
+        if (hidden.has(k)) continue
+        hidden.add(k)
+        tile.cells.add(k)
+        const offset = 6 * (j * (s - 1) + i)
+        index.array.fill(0, offset, offset + 6)
+      }
+    grid.cutMask = hidden
+    index.needsUpdate = true
+    if (!defer) for (const tile of touched) render(tile)
+  }
+  function reset() {
+    const { stride: s } = grid,
+      index = landscapeSource.mesh.geometry.index
+    for (const k of hidden) {
+      const j = Math.floor(k / s),
+        i = k % s
+      index.array.set([k, k + s, k + 1, k + s, k + s + 1, k + 1], 6 * (j * (s - 1) + i))
+    }
+    if (hidden.size) index.needsUpdate = true
+    clear()
+  }
+  function rebuild() {
+    reset()
+    for (const op of getDraft().volumes) update(op, true)
+    for (const tile of regions.values()) render(tile)
+  }
+  function hit(ray) {
+    const p = terrainHit(surface, ray.ray)
+    const carved = ray.intersectObject(group, true)[0]
+    return carved && (!p || carved.distance < ray.ray.origin.distanceTo(p)) ? carved.point : p
+  }
+  function play(active) {
+    grid.volumeFloor = grid.volumeContact = undefined
+    if (!active || !hidden.size) return
+    function spans(x, z, y) {
+      const tile = regions.get(
+        (Math.floor(axisIndex(z, -320, -92)) >> 3) * 1024 +
+          (Math.floor(axisIndex(x, -164, 76)) >> 3),
+      )
+      return tile ? column(x, z, y, tile.ops) : null
+    }
+    grid.volumeFloor = (x, z, y) => {
+      const layers = spans(x, z, y)
+      if (!layers) return y
+      let ground = layers[0][1]
+      for (const [a, b] of layers) if (a < actor.pos.y + 1.3) ground = b
+      return ground
+    }
+    grid.volumeContact = (pos, player, lastX, lastY, lastZ) => {
+      const levels = spans(pos.x, pos.z, surface.baseHeight(pos.x, pos.z))
+      if (!levels) return
+      for (const [a, b] of levels) {
+        if (b <= pos.y + 0.4 || a >= pos.y + 1.9) continue
+        if (lastY + 1.9 <= a && player.vy > 0) {
+          pos.y = a - 1.9
+          player.vy = 0
+        } else if (a > lastY) {
+          pos.x = lastX
+          pos.z = lastZ
+        }
+      }
+    }
+  }
+  return { reset, clear, update, rebuild, hit, play }
+}
