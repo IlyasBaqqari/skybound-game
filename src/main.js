@@ -21,7 +21,6 @@ import { Abilities } from './player/abilities.js'
 import { FollowCamera, baseFov } from './core/camera.js'
 
 import { createSession } from './progression/session.js'
-import '@fontsource/barlow/latin-600.css'
 import '@fontsource/barlow/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import '../styles/style.css'
@@ -71,6 +70,9 @@ import { createSpeedEffects } from './effects/speed.js'
 import { createInstruments } from './ui/instruments.js'
 import { createRender } from './core/render.js'
 import { createWorldBuilder } from './worlds/shared/build.js'
+import { createLoading } from './ui/loading.js'
+
+const loading = await createLoading()
 
 // Live state is shared by reference. Position stays on the runner.
 const session = { mode: 0, paused: false }
@@ -843,10 +845,12 @@ function frame(now) {
   }
 
   render(now, dt)
+  loading.reveal()
   requestAnimationFrame(frame)
 }
 
 startGame()
+loading.built()
 requestAnimationFrame(frame)
 
 // Developer tools, only under `npm run dev:tools`. Builds drop this block.
