@@ -33,28 +33,28 @@ export function shadeBrasa(shader, clock) {
  }`,
     )
 }
-export function islandEffects(scene) {
-  const root = new T.Group()
-  root.position.set(brasaX, lavaY, brasaZ)
-  scene.add(root)
-  const lava = new T.Mesh(
-    new T.CircleGeometry(41, 64),
-    new T.ShaderMaterial({
-      uniforms: { t: { value: 0 }, mist: { value: 0 } },
-      vertexShader: `varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `uniform float t,mist;varying vec2 v;
+export function lavaMaterial() {
+  return new T.ShaderMaterial({
+    uniforms: { t: { value: 0 }, mist: { value: 0 } },
+    vertexShader: `varying vec2 v;varying vec3 worldPoint;void main(){v=position.xy;worldPoint=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `uniform float t,mist;varying vec2 v;varying vec3 worldPoint;
  void main(){
  vec2 p=v*.58;
  p+=.7*sin(p.yx*1.3+t*.5)+.3*cos(p*.78-t*.3);
  float a=abs(sin(p.x+t*.4)+sin(p.y-t*.3)+.59*cos(p.y*2.+p.x));
  vec3 col=mix(vec3(1.,.18,.006),vec3(.24,.009,.004),smoothstep(.18,.9,a));
  col+=vec3(.73,.68,.04)*(1.-smoothstep(.0,.16,a));
- float eye=length(cameraPosition-vec3(v.x-276.,14.,-278.-v.y));
+ float eye=length(cameraPosition-worldPoint);
  gl_FragColor=vec4(mix(vec3(.345,.831,.855),col,exp(-pow(eye*mist,2.))),1.);
  #include <colorspace_fragment>
  }`,
-    }),
-  )
+  })
+}
+export function islandEffects(scene) {
+  const root = new T.Group()
+  root.position.set(brasaX, lavaY, brasaZ)
+  scene.add(root)
+  const lava = new T.Mesh(new T.CircleGeometry(41, 64), lavaMaterial())
   lava.rotation.x = -PI / 2
   root.add(lava)
   const sparks = new T.InstancedMesh(

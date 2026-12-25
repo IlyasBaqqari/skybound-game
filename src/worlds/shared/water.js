@@ -181,5 +181,5 @@ export function createWater({ scene, session, region, surface }) {
   function deepWater(x, z) {
     return wet(x, z) && waterAt(x, z) - height(x, z) >= 0.93
   }
-  return { waterMaterial, waterMesh, waterAt, fillWater, wet, deepWater }
+  return { waterMaterial, waterMesh, waterLayers, waterAt, fillWater, wet, deepWater }
 }

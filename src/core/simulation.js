@@ -85,14 +85,10 @@ export function createSimulation({
       player.vx,
       player.vz,
     )
-    if (
-      region.isles &&
-      atLava(pos.x, pos.z) &&
-      pos.y <= lavaY &&
-      !transition.wipe &&
-      !player.crash
-    ) {
-      pos.y = lavaY
+    const heat =
+      region.lavaAt?.(pos.x, pos.z) ?? (region.isles && atLava(pos.x, pos.z) ? lavaY : -Infinity)
+    if (pos.y <= heat && !transition.wipe && !player.crash) {
+      pos.y = heat
       player.camY = pos.y
       wreck(true)
     }

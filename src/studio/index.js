@@ -3,7 +3,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import { catalog, makeAsset, positionAsset, dispose, collider } from './catalog.js'
 import { panel } from './panel.js'
-import { blank, database, readAudio, sculpt, validate } from './project.js'
+import { blank, database, readAudio, sculpt, validate, terrainHit } from './project.js'
+import { createBasins } from './basins.js'
+import { scenes } from './scenes.js'
+import { extrusion } from './extrude.js'
 import { playtest } from './play.js'
 import { trainingRoute, jumpGuide } from './routes.js'
 import { sources } from './sources.js'
@@ -84,6 +87,16 @@ export async function createStudio(game) {
     sourcePage = 0,
     relocate = null
   const current = () => sourceObject ?? draft.objects.find((o) => o.id === selected)
+  const basins = createBasins(game, $, notify, change, () => draft, focus)
+  const sceneTitle = scenes($, storage, load, () => level)
+  let liquid = '',
+    mode = 'select',
+    cameraMode = 'flat',
+    lastMotion = 0
+  const motion = () => {
+    lastMotion = performance.now()
+  }
+  orbit.addEventListener('change', motion)
   function commitSource() {
     if (!sourceObject) return
     draft.edits[sourceObject.id] = sourceObject
@@ -97,20 +110,30 @@ export async function createStudio(game) {
     $('undo').disabled = !past.length
     $('redo').disabled = !future.length
   }
-  function snapshot() {
+  function snapshot(soil = false) {
+    if (soil) return { soil: true, brushes: draft.brushes.slice() }
     return { draft: structuredClone(draft), music, selected }
   }
-  function change() {
-    past.push(snapshot())
+  function change(soil = false) {
+    past.push(snapshot(soil))
     if (past.length > 50) past.shift()
     future.length = 0
     setDirty(true)
   }
   function restore(from, to) {
     if (!from.length) return
-    to.push(snapshot())
-    ;({ draft, music, selected } = from.pop())
-    refresh(true)
+    const entry = from.pop()
+    to.push(snapshot(entry.soil))
+    if (entry.soil) {
+      draft.brushes = entry.brushes
+      rebuildTerrain()
+      renderer.shadowMap.needsUpdate = true
+    } else {
+      const activeTool = brush || liquid
+      ;({ draft, music, selected } = entry)
+      refresh(true)
+      if (activeTool && !$('land').hidden) landTool(activeTool)
+    }
     setDirty(true)
   }
   $('undo').onclick = () => restore(past, future)
@@ -148,10 +171,76 @@ export async function createStudio(game) {
   function home() {
     focus(race.start, 22)
   }
+  function pivot() {
+    const o = current()
+    if (o) return new T.Box3().setFromObject(models.get(o.id)).getCenter(new T.Vector3())
+    cast(innerWidth / 2, innerHeight / 2)
+    return hit() ?? orbit.target.clone()
+  }
+  function setCamera(next) {
+    cameraMode = next
+    for (const k of ['flat', 'free', 'orbit']) $(k).classList.toggle('on', next === k)
+    if (next === 'orbit') {
+      orbit.target.copy(pivot())
+      orbit.update()
+    }
+    $('hint').textContent =
+      next === 'flat'
+        ? 'Level travel · WASD to move · Q / E for height'
+        : next === 'free'
+          ? 'Fly · W follows your view · Right-drag to look'
+          : 'Orbit · Drag around the pivot · Scroll to zoom'
+  }
+  for (const k of ['flat', 'free', 'orbit']) $(k).onclick = () => setCamera(k)
+  let look
+  viewport.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.button === 0 && e.altKey) {
+        orbit.mouseButtons.LEFT = T.MOUSE.ROTATE
+        if (current()) orbit.target.copy(pivot())
+        orbit.update()
+      }
+      if (cameraMode === 'free' && e.button === 2) {
+        e.stopImmediatePropagation()
+        viewport.setPointerCapture(e.pointerId)
+        look = {
+          x: e.clientX,
+          y: e.clientY,
+          dist: orbit.getDistance(),
+          angle: camera.rotation.clone().reorder('YXZ'),
+        }
+      }
+    },
+    true,
+  )
+  viewport.addEventListener('pointermove', (e) => {
+    if (!look) return
+    camera.rotation.set(
+      clamp(look.angle.x - (e.clientY - look.y) * 0.004, -1.55, 1.55),
+      look.angle.y - (e.clientX - look.x) * 0.004,
+      0,
+      'YXZ',
+    )
+    orbit.target
+      .copy(camera.position)
+      .addScaledVector(camera.getWorldDirection(new T.Vector3()), look.dist)
+    orbit.update()
+  })
+  viewport.addEventListener('lostpointercapture', () => {
+    look = null
+    orbit.mouseButtons.LEFT = brush || liquid ? null : T.MOUSE.ROTATE
+  })
   $('home').onclick = home
   $('focus').onclick = () => {
     const o = current()
-    if (o) focus({ ...o, y: o.y + o.h / 2 }, Math.max(4, o.h, o.w, o.d) * 1.6)
+    if (o) {
+      const centre = pivot()
+      const dir = camera.position.clone().sub(orbit.target).normalize()
+      orbit.target.copy(centre)
+      camera.position.copy(centre).addScaledVector(dir, Math.max(4, o.h, o.w, o.d) * 1.9)
+      setCamera('orbit')
+    }
   }
   $('top').onclick = () => {
     camera.position
@@ -244,6 +333,8 @@ export async function createStudio(game) {
   $('collision').onchange = colliders
   function fields() {
     const o = current()
+    $('empty').hidden = !!o
+    $('work').classList.toggle('selected', !!o)
     $('inspector').hidden = !o
     $('objectName').textContent = o ? o.kind : 'No selection'
     outline.visible = !!o
@@ -253,33 +344,43 @@ export async function createStudio(game) {
     $('delete').disabled = !!o.removed
     const fixed = ['Collectible', 'Jump', 'Dash', 'Run'].includes(o.kind) || o.native
     $('colourField').hidden = !!fixed
-    $('solidField').hidden = !!fixed || ['Water', 'Lava'].includes(o.kind)
+    $('solidField').hidden = !!fixed
     outline.setFromObject(models.get(o.id))
     $('rename').value = o.name
-    for (const key of ['x', 'y', 'z', 'w', 'h', 'd', 'yaw', 'parts']) $(key).value = round(o[key])
+    for (const key of ['x', 'y', 'z', 'w', 'h', 'd', 'pitch', 'yaw', 'roll', 'parts'])
+      $(key).value = round(o[key] ?? 0)
     $('solid').checked = o.solid
     $('color').value = o.color
-    $('yaw').step = o.solid ? 90 : 15
+    $('boxWarning').hidden = !(o.solid && (o.pitch || o.roll || o.yaw % 90))
     $('planks').hidden = !['Deck', 'Bridge', 'Beam'].includes(o.kind)
-    gizmo.showX = gizmo.showZ = gizmo.mode !== 'rotate'
-    gizmo.setRotationSnap(T.MathUtils.degToRad(o.solid ? 90 : 15))
+    gizmo.setRotationSnap(T.MathUtils.degToRad(Number($('angle').value)) || null)
   }
-  function tool(mode = 'select') {
+  $('angle').onchange = fields
+  function tool(next = 'select') {
+    mode = next
+    liquid = ''
+    $('pond').classList.remove('on')
+    $('magma').classList.remove('on')
     clearHover()
     relocate = null
     orbit.mouseButtons.LEFT = T.MOUSE.ROTATE
     asset = brush = ''
     flat = null
     for (const b of ui.querySelectorAll('#tiles button,#brushes button')) b.classList.remove('on')
-    for (const k of ['select', 'translate', 'rotate', 'scale'])
+    for (const k of ['select', 'translate', 'rotate', 'scale', 'extrude'])
       $(k).classList.toggle('on', mode === k)
     gizmo.detach()
-    if (mode !== 'select' && current()) {
+    if (mode !== 'select' && mode !== 'extrude' && current()) {
       gizmo.setMode(mode)
       gizmo.attach(models.get(selected))
       fields()
     }
-    $('hint').textContent = 'Choose an asset, then click to place · F to focus'
+    $('hint').textContent =
+      mode === 'extrude'
+        ? 'Drag a coloured face handle · Opposite face stays fixed'
+        : mode === 'rotate'
+          ? 'Drag a ring · X pitch · Y yaw · Z roll'
+          : 'Click to select · F to orbit · Alt-drag to look around'
   }
   function select(id) {
     if (sourceProxy) {
@@ -318,7 +419,8 @@ export async function createStudio(game) {
     $('report').textContent = 'Select another object…'
     tool()
   }
-  for (const id of ['select', 'translate', 'rotate', 'scale']) $(id).onclick = () => tool(id)
+  for (const id of ['select', 'translate', 'rotate', 'scale', 'extrude'])
+    $(id).onclick = () => tool(id)
   function redraw() {
     sourceProxy = sourceObject = null
     for (const m of models.values()) dispose(m)
@@ -339,6 +441,7 @@ export async function createStudio(game) {
   }
   function refresh(soil = false) {
     if (soil) rebuildTerrain()
+    else basins.rebuild()
     redraw()
     syncSound()
     light()
@@ -349,24 +452,40 @@ export async function createStudio(game) {
     rebuildWater()
   }
   function rebuildWater() {
-    // Local pools have their own surface mesh. Don't fold them into the ocean flood fill.
-    surface.pondAt = undefined
+    basins.clear()
     terrain.water.fillWater(landscapeSource.mesh.geometry)
-    surface.pondAt = (x, z) => poolAt('Water', x, z)
+    basins.rebuild()
   }
-  async function load(n) {
+  async function load(n, discard = false) {
     if (loading) return
-    if (dirty && !confirm('Discard unsaved edits and switch level?')) {
+    if (dirty && !discard) {
       $('level').selectedIndex = level
+      $('pending').textContent = 'Switch to ' + $('level').options[n].textContent
+      $('unsaved').showModal()
+      $('stay').onclick = () => $('unsaved').close()
+      $('discard').onclick = () => {
+        $('unsaved').close()
+        load(n, true)
+      }
+      $('saveSwitch').onclick = async () => {
+        await $('save').onclick()
+        $('unsaved').close()
+        if (!dirty) load(n, true)
+      }
       return
     }
     loading = true
+    $('busy').hidden = false
+    $('busy').textContent = 'Opening ' + $('level').options[n].textContent + '…'
+    keys.clear()
     $('work').inert = true
     try {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       const data = storage ? await storage('scene:' + n) : null
       const next = data ? validate(data) : { draft: blank(), music: null }
       level = n
-      surface.pondAt = undefined
+      basins.clear()
+      sceneTitle(n)
       region.selectedWorld = n < 3 ? n : 0
       build(n < 3 ? 0 : n - 2)
       native.capture()
@@ -378,12 +497,13 @@ export async function createStudio(game) {
       session.paused = true
       actor.avatar.runner.visible = false
       original = surface.heights.slice()
+      surface.waterCeiling = Math.max(terrain.water.waterAt(0, 0), n === 18 ? 100 : 6)
       draft = next.draft
-      surface.pondAt = (x, z) => poolAt('Water', x, z)
       music = next.music
       selected = measuring = null
       past.length = future.length = 0
       test.clear()
+      $('library').click()
       home()
       refresh(!!draft.brushes.length)
       setDirty(false)
@@ -399,6 +519,7 @@ export async function createStudio(game) {
       $('level').selectedIndex = level
       console.error(e)
     } finally {
+      $('busy').hidden = true
       loading = false
       $('work').inert = false
     }
@@ -536,7 +657,21 @@ export async function createStudio(game) {
     colliders()
     renderer.shadowMap.needsUpdate = true
   }
-  for (const k of ['x', 'y', 'z', 'w', 'h', 'd', 'yaw', 'parts', 'solid', 'color', 'rename'])
+  for (const k of [
+    'x',
+    'y',
+    'z',
+    'w',
+    'h',
+    'd',
+    'pitch',
+    'yaw',
+    'roll',
+    'parts',
+    'solid',
+    'color',
+    'rename',
+  ])
     $(k).onchange = () => {
       const o = current()
       if (!o) return
@@ -546,7 +681,6 @@ export async function createStudio(game) {
       else if (k === 'color') o.color = $(k).value
       else if (k === 'parts') o.parts = Math.round(number(k, 1, 48))
       else o[k] = 'whd'.includes(k) ? number(k, 0.1, 150) : number(k, -1500, 1500)
-      if (o.solid) o.yaw = Math.round(o.yaw / 90) * 90
       if (k === 'color' || k === 'parts') redraw()
       else {
         updateModel(o)
@@ -588,6 +722,19 @@ export async function createStudio(game) {
     redraw()
   }
   const snap = () => Number($('snap').value) || 0
+  const drawFaces = extrusion(
+    $,
+    camera,
+    current,
+    change,
+    (s) => {
+      commitSource()
+      positionAsset(models.get(s.id), s)
+      fields()
+      motion()
+    },
+    snap,
+  )
   $('snap').onchange = () => gizmo.setTranslationSnap(snap() || null)
   gizmo.addEventListener('dragging-changed', (e) => {
     dragging = e.value
@@ -604,8 +751,10 @@ export async function createStudio(game) {
       h: clamp(m.scale.y, 0.1, 150),
       d: clamp(m.scale.z, 0.1, 150),
     })
-    const step = o.solid ? 90 : 15
-    o.yaw = Math.round(T.MathUtils.radToDeg(m.rotation.y) / step) * step
+    const rot = m.rotation.clone().reorder('YXZ')
+    o.pitch = T.MathUtils.radToDeg(rot.x)
+    o.yaw = T.MathUtils.radToDeg(rot.y)
+    o.roll = T.MathUtils.radToDeg(rot.z)
     if (o.native) native.apply(o)
     fields()
   })
@@ -628,35 +777,61 @@ export async function createStudio(game) {
         : 'World full · Pick a collectible to relocate'
     }
   }
-  $('pond').onclick = () => ui.querySelector('[data-asset="Water"]').click()
-  $('magma').onclick = () => ui.querySelector('[data-asset="Lava"]').click()
-  function poolAt(kind, x, z) {
-    let top
-    for (const o of draft.objects) {
-      if (o.kind !== kind) continue
-      const a = T.MathUtils.degToRad(o.yaw),
-        dx = x - o.x,
-        dz = z - o.z
-      const u = (dx * Math.cos(a) - dz * Math.sin(a)) / o.w,
-        v = (dx * Math.sin(a) + dz * Math.cos(a)) / o.d
-      if (u * u + v * v <= 0.25) top = Math.max(top ?? -Infinity, o.y + o.h)
-    }
-    return top
+  const brushHelp = {
+    Raise: 'Lift the ground to form hills and ridges.',
+    Lower: 'Carve a depression, then use Fill to add water or lava.',
+    Smooth: 'Soften sharp changes without flattening the landscape.',
+    Flatten: 'Paint at the elevation of your first click.',
+    Plateau: 'Create a raised shelf above your first click.',
+    Restore: 'Blend the ground back towards its original elevation.',
   }
-  $('brushes').onclick = (e) => {
-    if (e.target.tagName !== 'BUTTON') return
+  function landTool(id) {
     select(null)
-    brush = e.target.textContent
     orbit.mouseButtons.LEFT = null
-    e.target.classList.add('on')
-    $('hint').textContent = brush + ' · Drag to paint · Esc to cancel'
+    const isFill = ['Water', 'Lava'].includes(id)
+    $('sculptTab').classList.toggle('on', !isFill)
+    $('fillTab').classList.toggle('on', isFill)
+    $('sculptTools').hidden = isFill
+    $('fillTools').hidden = !isFill
+    if (isFill) {
+      liquid = id
+      $(id === 'Water' ? 'pond' : 'magma').classList.add('on')
+      $('hint').textContent =
+        'Click inside a hollow to fill with ' + id.toLowerCase() + ' · Esc cancels'
+    } else {
+      brush = id
+      $('brushInfo').textContent = brushHelp[id]
+      for (const b of $('brushes').children) b.classList.toggle('on', b.textContent === id)
+      $('hint').textContent = id + ' · Drag to paint · [ ] radius · Alt-drag to orbit'
+    }
+  }
+  $('sculptTab').onclick = () => landTool('Lower')
+  $('fillTab').onclick = $('pond').onclick = () => landTool('Water')
+  $('magma').onclick = () => landTool('Lava')
+  $('brushes').onclick = (e) => {
+    if (e.target.tagName === 'BUTTON') landTool(e.target.textContent)
+  }
+  $('presets').onclick = (e) => {
+    const preset = { Detail: [4, 0.6, 0.15], Hills: [28, 4, 0.12], Basin: [18, 7, 0.47] }[
+      e.target.textContent
+    ]
+    if (!preset) return
+    ;['worldRadius', 'strength', 'hardness'].forEach((k, i) => {
+      $(k).value = preset[i]
+      $(k).oninput()
+    })
+    landTool(e.target.textContent === 'Basin' ? 'Lower' : 'Raise')
   }
   const ray = new T.Raycaster()
   function cast(x, y) {
     ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera)
   }
   function hit() {
-    return ray.intersectObjects([landscapeSource.mesh, blocks, layer], true)[0]?.point
+    const ground = terrainHit(surface, ray.ray),
+      solid = ray.intersectObjects([blocks, layer], true)[0]
+    return !solid || (ground && ray.ray.origin.distanceToSquared(ground) < solid.distance ** 2)
+      ? ground
+      : solid.point
   }
   $('course').onclick = () => {
     cast(innerWidth / 2, innerHeight / 2)
@@ -723,6 +898,7 @@ export async function createStudio(game) {
     redraw()
     if (repeat) ui.querySelector('[data-asset="' + kind + '"]').click()
   }
+  let shorelineDirty = false
   let down,
     hover,
     hoverId,
@@ -808,11 +984,11 @@ export async function createStudio(game) {
     const radius = number('worldRadius', 2, 60)
     if (
       !p ||
-      draft.brushes.length >= 500 ||
+      draft.brushes.length >= 4000 ||
       (lastStamp && Math.hypot(p.x - lastStamp.x, p.z - lastStamp.z) < radius * 0.32)
     )
       return
-    if (!lastStamp) change()
+    if (!lastStamp) change(true)
     lastStamp = p
     flat ??= p.y
     const stamp = {
@@ -824,17 +1000,29 @@ export async function createStudio(game) {
       hardness: number('hardness', 0, 0.95),
     }
     draft.brushes.push(stamp)
-    sculpt(surface, landscapeSource.mesh, original, [stamp], true)
-    renderer.shadowMap.needsUpdate = true
+    const touched = sculpt(surface, landscapeSource.mesh, original, [stamp], true)
+    shorelineDirty ||= touched
+    motion()
   }
   function cursor(e) {
     cast(e.clientX, e.clientY)
-    if (brush) {
-      const p = ray.intersectObject(landscapeSource.mesh)[0]?.point
+    if (brush || liquid) {
+      const p = terrainHit(surface, ray.ray)
       ring.visible = !!p
       if (p) {
         ring.position.copy(p)
-        ring.scale.setScalar(number('worldRadius', 2, 60))
+        const size = liquid ? 1 : number('worldRadius', 2, 60)
+        ring.scale.set(size, 1, size)
+        const vertices = ring.geometry.attributes.position
+        for (let i = 0; i < vertices.count; i++) {
+          const y = surface.height(p.x + vertices.getX(i) * size, p.z + vertices.getZ(i) * size)
+          vertices.setY(i, Number.isFinite(y) ? y - p.y + 0.08 : 0)
+        }
+        vertices.needsUpdate = true
+        ring.frustumCulled = false
+        ring.material.color.set(liquid === 'Lava' ? 0xff7536 : liquid ? 0x66dcff : 0x76ffe1)
+        $('landReadout').textContent =
+          'X ' + p.x.toFixed(1) + '   Y ' + p.y.toFixed(1) + '   Z ' + p.z.toFixed(1)
       }
       if (painting) paint(p)
     } else if (!asset || (asset === 'Collectible' && !relocate && !session.mode)) preview(pick())
@@ -850,7 +1038,10 @@ export async function createStudio(game) {
     ui.activeElement?.blur()
     pointer = null
     clearHover()
-    down = e.button === 0 && !dragging && !gizmo.axis ? [e.clientX, e.clientY] : null
+    down =
+      !e.altKey && e.button === 0 && !dragging && (!gizmo.object || !gizmo.axis)
+        ? [e.clientX, e.clientY]
+        : null
     if (brush && down) {
       painting = true
       lastStamp = null
@@ -859,7 +1050,13 @@ export async function createStudio(game) {
     }
   })
   function endStroke() {
-    if (painting && lastStamp) rebuildWater()
+    if (painting && lastStamp) {
+      renderer.shadowMap.needsUpdate = true
+      // Skip regenerating the entire ocean for edits safely above water.
+      if (shorelineDirty) rebuildWater()
+      else basins.rebuild()
+      shorelineDirty = false
+    }
     painting = false
     lastStamp = null
   }
@@ -874,7 +1071,9 @@ export async function createStudio(game) {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return
     down = null
     cast(e.clientX, e.clientY)
-    if (asset === 'Collectible' && !relocate && !session.mode) {
+    if (liquid) {
+      basins.fill(liquid, terrainHit(surface, ray.ray))
+    } else if (asset === 'Collectible' && !relocate && !session.mode) {
       const r = native.entries.get(pick())
       if (!r?.ring) return notify('Choose an existing collectible, or use Scene to find one')
       relocate = draft.edits[r.id] ?? native.describe(r)
@@ -888,6 +1087,7 @@ export async function createStudio(game) {
     }
   })
   function play(start = false) {
+    isolate(false)
     clearHover()
     game.collision.indexIsles()
     const o = current()
@@ -901,6 +1101,7 @@ export async function createStudio(game) {
     cast(innerWidth / 2, innerHeight / 2)
     const p = start ? race.start : o?.solid ? { x: o.x, y: o.y + o.h, z: o.z } : hit() || race.start
     keys.clear()
+    $('faces').hidden = true
     ui.activeElement?.blur()
     test.start(
       draft.objects,
@@ -923,6 +1124,12 @@ export async function createStudio(game) {
       }
       e.stopImmediatePropagation()
       if (loading) return
+      if ($('browser').open || $('unsaved').open) return
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') {
+        e.preventDefault()
+        $('browse').click()
+        return
+      }
       if (e.ctrlKey || e.metaKey) {
         const action = { KeyZ: e.shiftKey ? 'redo' : 'undo', KeyS: 'save', KeyD: 'clone' }[e.code]
         if (action) {
@@ -944,6 +1151,17 @@ export async function createStudio(game) {
         measuring = null
         select(null)
       }
+      if (e.code === 'Tab') {
+        e.preventDefault()
+        $('hidePanels').click()
+      }
+      if (brush && ['BracketLeft', 'BracketRight'].includes(e.code)) {
+        $('worldRadius').value =
+          Number($('worldRadius').value) + (e.code === 'BracketLeft' ? -1 : 1)
+        $('worldRadius').oninput()
+      }
+      const id = { KeyG: 'translate', KeyR: 'rotate', KeyT: 'scale', KeyX: 'extrude' }[e.code]
+      if (current() && id) tool(id)
       if (e.code === 'KeyF') $('focus').click()
       if (e.code === 'Delete' || e.code === 'Backspace') $('delete').click()
       if (e.code === 'F5') {
@@ -975,17 +1193,37 @@ export async function createStudio(game) {
   let wasPlaying = false
   let last = 0,
     frames = 0
-  function frame(now, dt) {
-    if (test.active && !actor.player.crash && !session.paused && !game.transition.wipe) {
-      const p = actor.pos,
-        lava = poolAt('Lava', p.x, p.z)
-      if (lava !== undefined && p.y <= lava && surface.height(p.x, p.z) <= lava)
-        game.recovery.wreck(true)
+  let resolution = renderer.getPixelRatio()
+  function adjustResolution(now) {
+    const full = Math.min(devicePixelRatio, 1.6)
+    const wanted = test.active
+      ? full
+      : {
+          Full: full,
+          Balanced: Math.min(1, full),
+          Fast: Math.min(0.65, full),
+          Auto: now - lastMotion < 300 ? Math.min(0.8, full) : full,
+        }[$('quality').value]
+    if (wanted !== resolution || renderer.getPixelRatio() !== wanted) {
+      renderer.setPixelRatio(wanted)
+      resolution = wanted
     }
+  }
+  let isolated = false
+  function isolate(value) {
+    if (isolated === value) return
+    isolated = value
+    for (const root of [game.blocks.parent, game.grove, layer]) root.visible = !value
+    renderer.shadowMap.needsUpdate = true
+  }
+  function frame(now, dt) {
+    if (loading || $('browser').open || $('unsaved').open) return true
+    adjustResolution(now)
     if (test.step(dt, draft.objects)) {
       wasPlaying = true
       return false
     }
+    isolate(!$('land').hidden && $('isolate').checked)
     if (wasPlaying) {
       light()
       actor.avatar.shadow.visible = false
@@ -996,13 +1234,13 @@ export async function createStudio(game) {
     }
     if (keys.size) {
       const dir = camera.getWorldDirection(new T.Vector3())
-      dir.y = 0
+      if (cameraMode !== 'free') dir.y = 0
       dir.normalize()
       const right = new T.Vector3().crossVectors(dir, camera.up).normalize()
       const delta = dir
         .multiplyScalar(count('W', 'S', 'ArrowUp', 'ArrowDown'))
         .addScaledVector(right, count('D', 'A', 'ArrowRight', 'ArrowLeft'))
-      delta.y = count('E', 'Q', 'PageUp', 'PageDown')
+      delta.y += count('E', 'Q', 'PageUp', 'PageDown')
       delta
         .normalize()
         .multiplyScalar(
@@ -1016,7 +1254,9 @@ export async function createStudio(game) {
       cursor(pointer)
       pointer = null
     }
-    if (!brush) ring.visible = false
+    if (!brush && !liquid) ring.visible = false
+    camera.updateMatrixWorld()
+    drawFaces(mode === 'extrude')
     lighting.sky.position.copy(camera.position)
     renderer.render(scene, camera)
     frames++

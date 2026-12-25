@@ -72,7 +72,7 @@ export function createKit(game) {
       level = !!session.mode
     $('rules').hidden = level
     $('practice').hidden = !level
-    $('worldTab').textContent = level ? 'Level' : 'World'
+    $('worldTab').querySelector('span').textContent = level ? 'Level' : 'World'
     $('kind').textContent = level ? 'Timed level' : i === 2 ? 'Checkpoint world' : 'Standard world'
     $('spawn').textContent = level ? 'Play from level start' : 'Play from world start'
     const empty = Object.values(draft.edits).filter(

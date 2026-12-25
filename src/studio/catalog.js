@@ -32,8 +32,6 @@ asset('Course', 'Finish', '#ff773c', 5, 4, 0.6)
 asset('Course', 'Jump', '#51caff', 1, 1, 1)
 asset('Course', 'Dash', '#c899ff', 1, 1, 1)
 asset('Course', 'Run', '#ffd457', 1, 1, 1)
-asset('Terrain', 'Water', '#35c2dc', 14, 1, 14)
-asset('Terrain', 'Lava', '#ff5b19', 14, 1, 14)
 
 export function makeAsset(o, kit) {
   const root = new T.Group(),
@@ -140,22 +138,6 @@ export function makeAsset(o, kit) {
       for (let i = 0; i < 10; i++)
         box(i % 2 ? dark : '#ffffff', i * 0.09 - 0.405, 0.94, 0.52, 0.09, 0.08, 0.05)
       break
-    case 'Water':
-    case 'Lava': {
-      const tile = part(new T.CircleGeometry(0.5, 64), c, 0, 1, 0, 1, 1, 1)
-      tile.rotation.x = -Math.PI / 2
-      tile.material.side = T.DoubleSide
-      tile.castShadow = false
-      if (k === 'Water')
-        Object.assign(tile.material, {
-          transparent: true,
-          opacity: 0.68,
-          depthWrite: false,
-          roughness: 0.15,
-        })
-      else tile.material.emissive.set(c).multiplyScalar(0.75)
-      break
-    }
     case 'Collectible':
     case 'Jump':
     case 'Dash':
@@ -188,10 +170,14 @@ export function makeAsset(o, kit) {
   positionAsset(root, o)
   return root
 }
+export function angles(o) {
+  const rad = T.MathUtils.degToRad
+  return new T.Euler(rad(o.pitch || 0), rad(o.yaw || 0), rad(o.roll || 0), 'YXZ')
+}
 export function positionAsset(root, o) {
   root.position.set(o.x, o.y, o.z)
   root.scale.set(o.w, o.h, o.d)
-  root.rotation.y = T.MathUtils.degToRad(o.yaw)
+  root.rotation.copy(angles(o))
 }
 export function dispose(root) {
   root.traverse((n) => {
@@ -201,14 +187,16 @@ export function dispose(root) {
   root.removeFromParent()
 }
 export function collider(o) {
-  const swap = Math.abs(o.yaw % 180) === 90
+  const box = new T.Box3(new T.Vector3(-o.w / 2, 0, -o.d / 2), new T.Vector3(o.w / 2, o.h, o.d / 2))
+  box.applyMatrix4(new T.Matrix4().makeRotationFromEuler(angles(o)))
+  const centre = box.getCenter(new T.Vector3())
   return {
-    x: o.x,
-    y: o.y + o.h,
-    z: o.z,
-    w: swap ? o.d : o.w,
-    d: swap ? o.w : o.d,
-    bottom: o.y,
+    x: o.x + centre.x,
+    y: o.y + box.max.y,
+    z: o.z + centre.z,
+    w: box.max.x - box.min.x,
+    d: box.max.z - box.min.z,
+    bottom: o.y + box.min.y,
     kind: 'deck',
     studio: true,
   }

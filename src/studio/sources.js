@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { positionAsset } from './catalog.js'
+import { positionAsset, angles } from './catalog.js'
 
 // Remember triangle ownership before the renderer turns the city into one draw.
 export function sources(game) {
@@ -151,7 +151,7 @@ export function sources(game) {
   function matrixFor(o, b) {
     return new T.Matrix4()
       .makeTranslation(o.x, o.y, o.z)
-      .multiply(new T.Matrix4().makeRotationY(T.MathUtils.degToRad(o.yaw)))
+      .multiply(new T.Matrix4().makeRotationFromEuler(angles(o)))
       .multiply(new T.Matrix4().makeScale(o.w / b.w, o.h / b.h, o.d / b.d))
       .multiply(new T.Matrix4().makeTranslation(-b.x, -b.y, -b.z))
   }
@@ -162,7 +162,7 @@ export function sources(game) {
       matrix = matrixFor(o, b)
     if (r.root) {
       r.root.position.copy(r.base).applyMatrix4(matrix)
-      r.root.rotation.y = T.MathUtils.degToRad(o.yaw)
+      r.root.rotation.copy(angles(o))
       r.root.scale.set(o.w / b.w, o.h / b.h, o.d / b.d)
       if (r.ring) {
         r.studioScale = r.root.scale.clone()
@@ -194,13 +194,20 @@ export function sources(game) {
       baked.geometry.boundingSphere = null
     }
     if (r.p) {
-      const p = r.baseP,
-        centre = new T.Vector3(p.x, p.y, p.z).applyMatrix4(matrixFor(o, b))
-      let w = (p.w * o.w) / b.w,
-        d = (p.d * o.d) / b.d
-      if (Math.abs(o.yaw % 180) === 90) [w, d] = [d, w]
-      Object.assign(r.p, { x: centre.x, y: o.removed ? -10000 : centre.y, z: centre.z, w, d })
-      if (p.bottom !== undefined) r.p.bottom = o.y + ((p.bottom - b.y) * o.h) / b.h
+      const p = r.baseP
+      const box = new T.Box3(
+        new T.Vector3(p.x - p.w / 2, p.bottom ?? Math.min(b.y, p.y), p.z - p.d / 2),
+        new T.Vector3(p.x + p.w / 2, p.y, p.z + p.d / 2),
+      ).applyMatrix4(matrixFor(o, b))
+      const centre = box.getCenter(new T.Vector3())
+      Object.assign(r.p, {
+        x: centre.x,
+        y: o.removed ? -10000 : box.max.y,
+        z: centre.z,
+        w: box.max.x - box.min.x,
+        d: box.max.z - box.min.z,
+      })
+      if (p.bottom !== undefined) r.p.bottom = box.min.y
       if (p.radius) r.p.radius = p.radius * Math.max(o.w / b.w, o.d / b.d)
     }
     previous.add(r.id)
