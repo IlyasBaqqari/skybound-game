@@ -22,6 +22,7 @@ See [running checks](documentation/DEVELOPMENT.md#running-checks) for setup and 
 | Collectibles, puzzles or progression | `npm run test:isles` |
 | Worlds | `npm test` and `npm run test:views` |
 | Movement or flight | `npm test` and `npm run verify:full -- --only replay` |
+| Developer tools | `npm run test:dev-tools` |
 | Shared, unclear or unlisted code | `npm test` |
 | Markdown only | `npm run check:docs` |
 | Before pushing game changes | `npm run verify:full`, once. See the [full check](documentation/DEVELOPMENT.md#full-check) |

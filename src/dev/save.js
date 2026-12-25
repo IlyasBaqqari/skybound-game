@@ -1,0 +1,237 @@
+import { levelKey, medals, order, sets } from '../levels/campaign.js'
+import { hasLesson } from '../levels/lessons.js'
+import { worlds } from '../worlds/shared/portal.js'
+import { backup, isGameKey, readSave, writeSave } from './backup.js'
+
+const WARDROBE = 'skybound-highland-outfits-v1'
+const JOURNEY = 'skybound-onboarding-v1'
+const KEEPSAKES = 'skybound-campaign-keepsakes-v1'
+const LESSONS = 'skybound-lessons-1'
+const AUTO_RUN = 'skybound-auto-run'
+const CURRENCIES = ['rings', 'coins', 'slices']
+export const lessonIds = order.filter(hasLesson)
+
+const parse = (text, fallback) => {
+  try {
+    return JSON.parse(text) ?? fallback
+  } catch {
+    return fallback
+  }
+}
+const isRecord = (key) => /^(valley-|skybound-(rift|isles)-(run|flight)-)/.test(key)
+
+// Edits collect in a draft. Apply writes them together, then the page reloads
+// so the game reads the new save the way a player's browser would.
+export function createSaveEditor({ session, region, rings, collections, tide, build, menu }) {
+  const draft = new Map()
+  const stored = (key) => localStorage.getItem(key)
+  const get = (key) => (draft.has(key) ? draft.get(key) : stored(key))
+  function set(key, value) {
+    if (value === stored(key)) draft.delete(key)
+    else draft.set(key, value)
+  }
+  const wardrobe = () => {
+    const data = parse(get(WARDROBE), {})
+    for (const name of CURRENCIES) if (!Array.isArray(data[name])) data[name] = []
+    return data
+  }
+  const setWardrobe = (patch) => set(WARDROBE, JSON.stringify({ ...wardrobe(), ...patch }))
+
+  // Highland ring IDs come from their positions, so they need a built world.
+  let highland = null
+  function captureHighland() {
+    if (highland || session.mode || region.worldIndex || !rings.length) return
+    highland = [...collections.areas, collections.trails].map((area, index) => ({
+      index,
+      name: area.name,
+      color: area.color,
+      ids: rings.filter((r) => r.area === area).map((r) => r.ringId),
+    }))
+  }
+  // Only needed when the tools open during training, before Highland exists.
+  function ensureHighland() {
+    captureHighland()
+    if (highland) return
+    const { mode } = session
+    const world = region.selectedWorld
+    region.selectedWorld = 0
+    build(0)
+    captureHighland()
+    region.selectedWorld = world
+    build(mode)
+    menu()
+  }
+  function catalog(world) {
+    if (!world) {
+      ensureHighland()
+      return highland
+    }
+    const areas = world === 1 ? collections.coinAreas : collections.sliceAreas
+    return areas.map(({ index, name, color, total }) => ({
+      index,
+      name,
+      color,
+      ids: Array.from({ length: total }, (_, n) => index + ':' + n),
+    }))
+  }
+
+  function areaStats(world) {
+    const collected = new Set(wardrobe()[CURRENCIES[world]])
+    return catalog(world).map(({ index, name, color, ids }) => ({
+      index,
+      name,
+      color,
+      total: ids.length,
+      found: ids.filter((id) => collected.has(id)).length,
+    }))
+  }
+  function setCount(world, count) {
+    const target = Math.max(0, Math.min(worlds[world].total, Math.round(count) || 0))
+    const all = catalog(world).flatMap((a) => a.ids)
+    const known = new Set(all)
+    const ids = new Set(wardrobe()[CURRENCIES[world]].filter((id) => known.has(id)))
+    for (const id of all) if (ids.size < target) ids.add(id)
+    setWardrobe({ [CURRENCIES[world]]: [...ids].slice(0, target) })
+  }
+  function setAreaCount(world, index, count) {
+    const area = catalog(world).find((a) => a.index === index)
+    const own = new Set(area.ids)
+    const kept = wardrobe()[CURRENCIES[world]].filter((id) => !own.has(id))
+    setWardrobe({ [CURRENCIES[world]]: [...kept, ...area.ids.slice(0, Math.max(0, count))] })
+  }
+
+  const bits = (world) => Number(get(tide.stats[world].key)) || 0
+  const setBits = (world, value) => set(tide.stats[world].key, value ? String(value) : null)
+  const setPuzzleCount = (world, count) => setBits(world, (1 << count) - 1)
+  const togglePiece = (world, piece) => setBits(world, bits(world) ^ (1 << piece))
+
+  const best = (id) => Math.max(0, Number(get(levelKey(id))) || 0)
+  function setTime(id, seconds) {
+    const time = Number(seconds)
+    set(levelKey(id), time > 0 && Number.isFinite(time) ? String(Math.max(0.001, time)) : null)
+  }
+  const setCleared = (id, cleared, time = 42) => setTime(id, cleared ? best(id) || time : 0)
+  function setSetCleared(index, mode) {
+    const { ids } = sets[index]
+    ids.forEach((id, i) =>
+      setCleared(id, mode === 'all' || (mode === 'exceptLast' && i < ids.length - 1), 35 + i * 7),
+    )
+  }
+
+  const journey = () => ({ phase: 'welcome', seen: 0, ...parse(get(JOURNEY), {}) })
+  const setJourney = (patch) => set(JOURNEY, JSON.stringify({ ...journey(), ...patch }))
+  const lessons = () => parse(get(LESSONS), [])
+  const setLessons = (ids) => set(LESSONS, ids.length ? JSON.stringify(ids) : null)
+
+  function clear(match = () => true) {
+    for (const key of new Set([...Object.keys(readSave()), ...draft.keys()]))
+      if (match(key)) set(key, null)
+  }
+
+  // Work out a preset's whole save. Auto-run is a control choice, so it stays.
+  function loadPreset(preset) {
+    const pick = (world, count, areas) => {
+      const list = count || areas ? catalog(world) : []
+      if (!areas) return list.flatMap((a) => a.ids).slice(0, count)
+      return list.flatMap(({ name, ids }) => {
+        const wanted = areas[name] ?? 0
+        return ids.slice(0, wanted === 'all' ? ids.length : wanted === 'all-1' ? -1 : wanted)
+      })
+    }
+    const saved = {
+      rings: pick(0, preset.rings, preset.ringAreas),
+      coins: pick(1, preset.coins),
+      slices: pick(2, preset.slices),
+      look: preset.look ?? 0,
+      gear: preset.gear ?? undefined,
+    }
+    clear((key) => key !== AUTO_RUN)
+    set(WARDROBE, JSON.stringify(saved))
+    set(KEEPSAKES, '[]')
+    preset.clearedLevels.forEach((id, i) => setTime(id, 32 + (i % 9) * 4.5))
+    const read = preset.lessons
+    setLessons(read === 'all' ? lessonIds : read === 'none' ? [] : read)
+    preset.puzzles.forEach((count, world) => {
+      const { total } = tide.stats[world]
+      setPuzzleCount(world, count === 'all' ? total : count === 'all-1' ? total - 1 : count)
+    })
+    set(JOURNEY, JSON.stringify({ phase: preset.phase, seen: preset.seen }))
+  }
+
+  function exportJson() {
+    const save = { ...readSave(), ...Object.fromEntries(draft) }
+    for (const key of Object.keys(save)) if (save[key] === null) delete save[key]
+    return JSON.stringify(save, null, 2)
+  }
+  function importJson(text) {
+    const next = JSON.parse(text)
+    if (!next || typeof next !== 'object' || Array.isArray(next))
+      throw Error('expected an object of save keys')
+    const entries = Object.entries(next)
+    if (!entries.length) throw Error('the save is empty. Use Wipe to start fresh')
+    for (const [key, value] of entries) {
+      if (!isGameKey(key)) throw Error('"' + key + '" is not a Skybound save key')
+      if (!['string', 'number'].includes(typeof value)) throw Error('"' + key + '" must be text')
+      if ([WARDROBE, JOURNEY, LESSONS, KEEPSAKES].includes(key)) JSON.parse(value)
+    }
+    clear()
+    for (const [key, value] of entries) set(key, String(value))
+  }
+
+  function apply() {
+    backup.protect()
+    writeSave(JSON.parse(exportJson()))
+    draft.clear()
+  }
+
+  function snapshot() {
+    const data = wardrobe()
+    const counts = CURRENCIES.map((name) => data[name].length)
+    const puzzles = tide.stats.map(({ power, place, total }, world) => {
+      const owned = bits(world)
+      const count = owned.toString(2).split('1').length - 1
+      return { power, place, total, bits: owned, count }
+    })
+    const solved = puzzles.filter((p) => p.count === p.total).length
+    return {
+      counts,
+      puzzles,
+      solved,
+      slots: Number(solved >= 1) + Number(solved >= 3) + Number(counts[2] >= 450),
+      look: data.look ?? 0,
+      gear: data.gear ?? null,
+      journey: journey(),
+      lessons: lessons(),
+      autoRun: get(AUTO_RUN) === 'on',
+      cleared: medals.filter((m) => best(m.id) > 0).length,
+    }
+  }
+
+  return {
+    captureHighland,
+    areaStats,
+    setCount,
+    setAreaCount,
+    togglePiece,
+    setPuzzleCount,
+    best,
+    setTime,
+    setCleared,
+    setSetCleared,
+    setJourney,
+    setLessons,
+    setAutoRun: (on) => set(AUTO_RUN, on ? 'on' : 'off'),
+    setCosmetics: (patch) => setWardrobe(patch),
+    clearRecords: () => clear(isRecord),
+    wipe: () => clear(),
+    loadPreset,
+    exportJson,
+    importJson,
+    apply,
+    snapshot,
+    discard: () => draft.clear(),
+    get changes() {
+      return draft.size
+    },
+  }
+}

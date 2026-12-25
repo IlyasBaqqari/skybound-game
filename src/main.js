@@ -234,6 +234,7 @@ const {
   journey,
   tour,
   beginGuide,
+  startTour,
   enterPlayground,
   advanceTransition,
   advanceTour,
@@ -847,3 +848,39 @@ function frame(now) {
 
 startGame()
 requestAnimationFrame(frame)
+
+// Developer tools, only under `npm run dev:tools`. Builds drop this block.
+if (import.meta.env.DEV && import.meta.env.MODE === 'devtools') {
+  import('./dev/tools.js').then(({ mountDevTools }) =>
+    mountDevTools({
+      $,
+      session,
+      region,
+      player,
+      pos,
+      powerState,
+      race,
+      route,
+      rings,
+      platforms,
+      collections,
+      abilities,
+      tide,
+      avatar,
+      gear,
+      closet,
+      journey,
+      surface,
+      water,
+      collision,
+      recovery,
+      build,
+      update,
+      menu,
+      resume,
+      hud,
+      beginGuide,
+      startTour,
+    }),
+  )
+}

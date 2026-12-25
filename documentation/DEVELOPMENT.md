@@ -1,6 +1,6 @@
 # Developing Skybound
 
-[Code map](#code-map) · [Trace a frame](#trace-a-frame) · [Register a world](#register-a-world) · [Change a course](#change-a-course) · [Change a jump](#change-a-jump) · [Running checks](#running-checks)
+[Code map](#code-map) · [Trace a frame](#trace-a-frame) · [Register a world](#register-a-world) · [Change a course](#change-a-course) · [Change a jump](#change-a-jump) · [Developer tools](#developer-tools) · [Running checks](#running-checks)
 
 ## Code map
 
@@ -8,6 +8,7 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 
 | Area | Where to look |
 | --- | --- |
+| Speeds, jumps, gravity, power and Flow numbers | [Mechanics](../src/core/mechanics.js) |
 | Input, pause, onboarding and travel | [Bindings](../src/core/input.js), [control state](../src/core/controls.js), [menu](../src/ui/menu.js) and [session](../src/progression/session.js) |
 | Running, jumping, landing and retries | [Locomotion](../src/player/locomotion.js), [steering](../src/player/steering.js), [jumps](../src/player/jumps.js), [walls](../src/player/walls.js), [collision](../src/player/collision.js), [landing](../src/player/landing.js) and [recovery](../src/player/recovery.js) |
 | Flight, swimming and Super Run | [Flight](../src/player/flight.js), [swimming](../src/player/swimming.js) and [surf](../src/player/surf.js) |
@@ -21,6 +22,7 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 | Jigsaws, clues, Flow Charges and rewards | [Progression](../src/progression/) |
 | Wardrobe, runner models and flight gear | [Wardrobe](../src/ui/wardrobe.js), [cosmetics](../src/cosmetics/) and [gear patterns](../src/cosmetics/patterns/) |
 | Dash ghost, charging, water spray and finish celebration | [Effects](../src/effects/) |
+| Presets, warps, save editing and sliders for testing | [Developer tools](#developer-tools) |
 
 **What to preserve**
 
@@ -88,9 +90,28 @@ With Vite running, run `node tests/gameplay/course-test.mjs 14`. A line beginnin
 
 ## Change a jump
 
-For the timing of a chained ground jump, follow the buffered input to `groundJump` in [jumps.js](../src/player/jumps.js). The current rule requires speed above 6.6 m/s and alignment above 0.65. Contact must be shorter than 180 ms, or 320 ms above 11 m/s. Change the window there. Check the separate chain reset in [locomotion.js](../src/player/locomotion.js) and contact reset on [landing](../src/player/landing.js). Preserve vault priority and the distinction between a chain and a banked Playground reward.
+For the timing of a chained ground jump, follow the buffered input to `groundJump` in [jumps.js](../src/player/jumps.js). The current rule requires speed above 6.6 m/s and alignment above 0.65. Contact must be shorter than 180 ms, or 320 ms above 11 m/s. Change the contact times in [mechanics.js](../src/core/mechanics.js) and the other conditions in `groundJump`. Check the separate chain reset in [locomotion.js](../src/player/locomotion.js) and contact reset on [landing](../src/player/landing.js). Preserve vault priority and the distinction between a chain and a banked Playground reward.
 
 With Vite running, use `node tests/gameplay/physics.mjs`. It prints measurements on success and throws on a failed assertion such as `momentum chain`. Add boundary cases there when tuning the rule. Then [compare movement](#compare-movement). A course test can correct its steering mid-run.
+
+## Developer tools
+
+Run `npm run dev:tools`, pause the game and choose **Dev Tools**. The block at the end of [main.js](../src/main.js) loads them in that mode only. `npm run dev` and builds contain none of it.
+
+- **Instant:** warps, sliders, cheats and the HUD. Sliders last until you reset them or close the browser tab.
+- **Needs Apply:** collectibles, jigsaws, levels, lessons and cosmetics. Apply writes the save, refreshes the page and puts you back where you were. Presets and raw saves do this in one click.
+- **Your save is safe:** it is copied before the first warp, slider or save change. After that you're on a test save, even across refreshes. **Restore My Save** brings the real one back exactly. **Keep This Save** makes the test save the real one.
+
+Saves belong to one address, so a different port has a separate save.
+
+| To add | Edit |
+| --- | --- |
+| A slider or cheat | Put the number in [mechanics.js](../src/core/mechanics.js), map it in [switches.js](../src/dev/switches.js) and add a control in [tabs](../src/dev/tabs/) |
+| A preset | [presets.js](../src/dev/presets.js) |
+| A kind of warp | [warp.js](../src/dev/warp.js) |
+| A save edit | [save.js](../src/dev/save.js) |
+
+`window.skyboundDev` offers the same actions in the console, such as `skyboundDev.loadPreset('before-bonus-slot')`. Check changes with `npm run test:dev-tools`, which takes about a minute and starts its own servers.
 
 ## Running checks
 
