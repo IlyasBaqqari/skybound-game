@@ -30,7 +30,7 @@ const manualFrames=()=>{
  window.frames_=(n=1,ms=1000/60)=>{while(n--){const now=queue;queue=[];clock+=ms;for(const f of now)f(performance.now()+clock)}}
 }
 const probe=`
-window.game={camera,scene,canvas:renderer.domElement,runner:avatar.runner,player,pos,powerState,session,region,race,rings,platforms,abilities,keys,controls,surface,water,tide,closet,journey,tour,recovery,charging,surf,flightGearControls,mechanics,build,step,resume}
+window.game={camera,scene,canvas:renderer.domElement,runner:avatar.runner,player,pos,powerState,session,region,race,rings,platforms,abilities,keys,controls,surface,collision,water,tide,closet,journey,tour,recovery,charging,surf,flightGearControls,mechanics,build,step,resume}
 if(window.skipDrawing)renderer.render=()=>{}
 window.ticks=n=>{while(n--)step(1/120)}
 `
@@ -448,6 +448,45 @@ const parts={
   assert(result.corner);assert(result.pickup>=40);assert(!result.bad)
   result.worlds.forEach((n,i)=>assert(n>30,'place '+i+' drew '+n+' lines'))
   assert(result.ms<20,'redraw takes '+result.ms+' ms')
+  await page.context().close()
+ },
+
+ async edges(){
+  const page=await tools()
+  const result=await page.evaluate(()=>{
+   const {shapes,warp}=skyboundDev,{pos,player,platforms,charging,collision,session}=game,out={}
+   const read=(child,n)=>{const a=shapes.group.children[child].geometry.attributes.position,l=[];for(let i=0;i<a.count;i++)l.push([a.getX(i),a.getY(i),a.getZ(i)]);return l}
+   // Real jumps either side of the drawn line, straight on and at an angle.
+   const deck={x:0,y:300,z:0,w:30,d:20,kind:'deck'};platforms.push(deck)
+   const jump=(x,z,vx,vz)=>{warp.place(x,300,z,Math.atan2(-vx,-vz));ticks(2);pos.set(x,300,z);player.vx=vx;player.vz=vz;player.edgeTime=0;player.contact=1;game.keys.add('KeyW');ticks(1);const armed=player.edgeTime>0;charging.pressJump();ticks(1);game.keys.clear();return [armed,player.vy]}
+   shapes.set({edge:true});const line=15-1.18
+   out.line=read(0).some(([x,y])=>Math.abs(x-line)<.001&&Math.abs(y-300.04)<.001)
+   out.outside=jump(line-.15,0,8,0);out.inside=jump(line+.05,0,8,0)
+   out.away=jump(line+.05,0,-8,0);out.slow=jump(line+.05,0,2,0)
+   const s=8*Math.SQRT1_2;out.angled=[jump(line+.05,0,s,s)[0],jump(15-1.18*Math.SQRT1_2+.05,0,s,s)[0]]
+   // A start deck never arms, so it has no band.
+   const bands=()=>read(0).filter(([,y])=>Math.abs(y-300.04)<.001).length
+   deck.kind='start';shapes.set({});out.start=[bands(),jump(line+.05,0,8,0)[0]]
+   platforms.splice(platforms.indexOf(deck),1)
+   // Each arrow on open ground is somewhere the game agrees with.
+   warp.toLandmark(0,3);shapes.set({});const arrows=read(2);out.arrows=arrows.length/6;out.wrong=0
+   const floor=(()=>{warp.toCoords(-8,NaN,-247);ticks(90);return player.ground})();out.floor=floor.kind
+   warp.toLandmark(0,3);shapes.set({})
+   const lines=read(2).slice(-6*40);out.tried=0
+   for(let i=0;i<lines.length;i+=6){const [a,b]=[lines[i],lines[i+1]];if(Math.hypot(b[0]-a[0],b[2]-a[2])<.99)continue
+    pos.set(a[0],a[1]-.12,a[2]);player.ground=floor;player.vx=(b[0]-a[0])*5;player.vz=(b[2]-a[2])*5;out.tried++;if(!collision.edgeReady(5))out.wrong++}
+   warp.toLandmark(0,3);const t=performance.now();for(let i=0;i<20;i++)shapes.set({});out.ms=(performance.now()-t)/20
+   shapes.toggle();out.off=Object.values(shapes.config);shapes.toggle();out.back=shapes.config.edge
+   return out
+  })
+  if(process.env.DETAIL)console.log(result)
+  assert(result.line,'band drawn at the trigger line')
+  assert.deepEqual([result.outside[0],result.inside[0],result.away[0],result.slow[0]],[false,true,false,false])
+  assert(result.inside[1]-result.outside[1]>2,'edge jumps are higher')
+  assert.deepEqual(result.angled,[false,true]);assert.deepEqual(result.start,[0,false])
+  assert.equal(result.floor,'field');assert(result.tried>=20);assert.equal(result.wrong,0)
+  assert(result.ms<20,'redraw takes '+result.ms+' ms')
+  assert(!result.off.includes(true)&&result.back)
   await page.context().close()
  },
 

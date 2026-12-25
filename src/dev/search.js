@@ -26,7 +26,7 @@ const PAGES = [
   [
     'hud',
     'HUD & Shapes',
-    'dev hud fps speed velocity coordinates overlay telemetry collision boxes hitboxes pickup ranges gates',
+    'dev hud fps speed velocity coordinates overlay telemetry collision boxes hitboxes edge jump zones pickup ranges gates',
   ],
 ]
 

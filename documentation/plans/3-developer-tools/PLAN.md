@@ -13,8 +13,8 @@ updated: 2026-12-25
 - **State:** all five stages are done on `claude/developer-tools`, and the full check passed at `7c5bc8b`. `claude/dev-tools-ux` adds an easier menu, compare, copy changes, hidden shapes and camera tools. It passes `npm run test:dev-tools`.
 - **Next:** the owner compares the two menus, then decides whether to merge the new one.
 - **Blockers:** none.
-- **Unverified:** the full check on `claude/dev-tools-ux`. It changes the Flow gauge and moves camera numbers into `mechanics.js`.
-- **Last checked commit:** `7c5bc8b`
+- **Unverified:** the full check on the edge jump zones, which change only the tools, their styles, tests and docs. At `c81c494`, 45 of 47 checks passed in one run. The offline test timed out on a busy machine, then it and the skipped smoke test passed on their own.
+- **Last checked commit:** `c81c494`
 
 ## Goal and limits
 

@@ -7,15 +7,30 @@ const KEY = 'skybound-dev-shapes'
 const HALF = 0.23,
   TALL = 1.96
 const RANGE = 55
+// From edgeReady in collision.js: how far ahead the game looks for an edge.
+const LOOK = 1.18,
+  GROUND_LOOK = LOOK + 2,
+  GROUND_DROP = 0.7
+// How solid the coloured areas are. The edge band has to show on any deck.
+const FILL = 0.2,
+  EDGE_FILL = 0.6
+const GRID = 2,
+  GROUND_RANGE = 26
 const COLORS = {
   solid: 0x38d5ff,
   tree: 0x7dff6a,
   under: 0xffe14a,
   pickup: 0xffa63d,
   gate: 0xff5cc8,
+  edge: 0x9a3dff,
 }
 export const SHAPES = [
   ['solid', 'Collision Boxes', 'Everything you can stand on or bump into. Yellow is under you.'],
+  [
+    'edge',
+    'Edge Jump Zones',
+    'Jump inside the purple band while running at the edge. Arrows show it on open ground.',
+  ],
   ['pickup', 'Pickup Ranges', 'Where your middle has to be to collect something.'],
   ['gate', 'Level Gates', 'The areas that count as reaching a gate, checkpoint or finish.'],
 ]
@@ -31,8 +46,8 @@ export function createShapes({
   route,
   ...world
 }) {
-  const { platforms, rings, bolts, tide, abilities, surface, region } = world
-  const config = { solid: false, pickup: false, gate: false }
+  const { platforms, rings, bolts, tide, abilities, surface, water, region } = world
+  const config = { solid: false, edge: false, pickup: false, gate: false }
   try {
     const saved = JSON.parse(localStorage.getItem(KEY)) || {}
     for (const key of Object.keys(config)) config[key] = saved[key] === true
@@ -59,7 +74,6 @@ export function createShapes({
     new T.MeshBasicMaterial({
       vertexColors: true,
       transparent: true,
-      opacity: 0.2,
       depthWrite: false,
       side: T.DoubleSide,
       toneMapped: false,
@@ -72,8 +86,34 @@ export function createShapes({
   )
   runner.matrixAutoUpdate = false
   // Read the position as it's drawn, so the box never trails behind.
-  runner.onBeforeRender = () => runner.matrixWorld.makeTranslation(pos.x, pos.y, pos.z)
-  group.add(fill, hidden, clear, runner)
+  runner.onBeforeRender = () => {
+    runner.matrixWorld.makeTranslation(pos.x, pos.y, pos.z)
+    // Purple while a jump right now would be an edge jump.
+    const ready = config.edge && player.edgeTime > 0 && (player.ground || player.grace > 0)
+    runner.material.color.set(ready ? COLORS.edge : 0xffffff)
+  }
+  // Reaches as far ahead as the game looks. Past the edge means it's armed.
+  const feeler = new T.LineSegments(
+    new T.BufferGeometry().setFromPoints(
+      [
+        [0, 0, 0],
+        [0, 0, LOOK],
+        [-0.16, 0, LOOK],
+        [0.16, 0, LOOK],
+      ].map(([x, y, z]) => new T.Vector3(x, y + 0.06, z)),
+    ),
+    runner.material,
+  )
+  feeler.matrixAutoUpdate = false
+  feeler.onBeforeRender = () => {
+    const speed = Math.hypot(player.vx, player.vz)
+    const size = config.edge && player.ground && speed >= 3 ? 1 : 0
+    feeler.matrixWorld
+      .makeRotationY(Math.atan2(player.vx, player.vz))
+      .scale(new T.Vector3(size, size, size))
+      .setPosition(pos.x, pos.y, pos.z)
+  }
+  group.add(fill, hidden, clear, runner, feeler)
   for (const o of group.children) {
     o.frustumCulled = false
     o.renderOrder = 50
@@ -99,8 +139,9 @@ export function createShapes({
     if (!solid) return
     for (let i = 1; i < outline.length - 1; i++)
       for (const [x, z] of [outline[0], outline[i], outline[i + 1]]) {
-        faces.push(x, top, z)
-        faceColors.push(ink.r, ink.g, ink.b)
+        // Just above the deck, or the two flicker.
+        faces.push(x, top + 0.02, z)
+        faceColors.push(ink.r, ink.g, ink.b, FILL)
       }
   }
   const circle = (x, z, r, sides = 24) =>
@@ -157,6 +198,82 @@ export function createShapes({
       prism(outline, bottomOf(p), p.y, p.radius ? 6 : 1, true)
     }
   }
+  const quad = (y, a, b, c, d) => {
+    for (const [x, z] of [a, b, c, a, c, d]) {
+      faces.push(x, y, z)
+      faceColors.push(ink.r, ink.g, ink.b, EDGE_FILL)
+    }
+  }
+  // The band within reach of an edge when you run straight at it. Coming in at
+  // an angle, the feeler has to cross the edge, so the band is a little thinner.
+  function drawEdges() {
+    ink = new T.Color(COLORS.edge)
+    for (const p of platforms) {
+      if (p.kind === 'start' || p.kind === 'bend' || p.kind === 'tree') continue
+      if (!near(p.x, p.z, Math.hypot(p.w, p.d) / 2)) continue
+      const y = p.y + 0.04
+      const w = Math.max(0, p.w / 2 - LOOK),
+        d = Math.max(0, p.d / 2 - LOOK)
+      // Round decks use the same square rule, cut to the circle.
+      const sides = p.radius ? 48 : 4
+      const outer = p.radius ? circle(p.x, p.z, p.radius, sides) : rounded(p, 0)
+      const inner = p.radius
+        ? outer.map(([x, z]) => {
+            const dx = x - p.x,
+              dz = z - p.z
+            const k = Math.min(1, w / (Math.abs(dx) || 1e-9), d / (Math.abs(dz) || 1e-9))
+            return [p.x + dx * k, p.z + dz * k]
+          })
+        : rounded({ x: p.x, z: p.z, w: w * 2, d: d * 2 }, 0)
+      loop(inner, y)
+      outer.forEach((_, i) => {
+        const j = (i + 1) % sides
+        quad(y, outer[i], outer[j], inner[j], inner[i])
+      })
+    }
+    drawSlopes()
+  }
+  // Open ground has no edge line, so mark spots with the way to run from them.
+  const slopes = new Map()
+  let slopesOf = null
+  function drawSlopes() {
+    // The ground is the same until another world or level is built.
+    const place = region.worldIndex + ':' + session.mode
+    if (slopesOf !== place) slopes.clear()
+    slopesOf = place
+    const middle = freeCamera.on ? camera.position : pos
+    const cx = Math.round(middle.x / GRID),
+      cz = Math.round(middle.z / GRID),
+      n = Math.ceil(GROUND_RANGE / GRID)
+    for (let i = cx - n; i <= cx + n; i++)
+      for (let j = cz - n; j <= cz + n; j++) {
+        if (Math.hypot(i - cx, j - cz) > n) continue
+        const key = i + ':' + j
+        if (!slopes.has(key)) slopes.set(key, steepest(i * GRID, j * GRID))
+        const spot = slopes.get(key)
+        if (!spot) continue
+        const { x, y, z, dx, dz } = spot
+        const tip = [x + dx, y, z + dz]
+        line([x, y, z], tip)
+        for (const side of [-0.3, 0.3])
+          line(tip, [x + dx * 0.65 + dz * side, y, z + dz * 0.65 - dx * side])
+      }
+  }
+  function steepest(x, z) {
+    if (water.wet(x, z)) return null
+    const y = surface.height(x, z)
+    let best = y - GROUND_DROP,
+      found = null
+    for (let i = 0; i < 12; i++) {
+      const dx = Math.sin((i * Math.PI) / 6),
+        dz = Math.cos((i * Math.PI) / 6)
+      const ahead = surface.height(x + dx * GROUND_LOOK, z + dz * GROUND_LOOK)
+      if (ahead >= best) continue
+      best = ahead
+      found = { x, y: y + 0.12, z, dx, dz }
+    }
+    return found
+  }
   function drawPickups() {
     ink = new T.Color(COLORS.pickup)
     const range = (x, y, z, r, up) => {
@@ -208,17 +325,18 @@ export function createShapes({
     faces = []
     faceColors = []
     if (config.solid) drawSolid()
+    if (config.edge) drawEdges()
     if (config.pickup) drawPickups()
     if (config.gate) drawGates()
-    const put = (geometry, spots, tints) => {
+    const put = (geometry, spots, tints, size) => {
       geometry.setAttribute('position', new T.Float32BufferAttribute(spots, 3))
-      geometry.setAttribute('color', new T.Float32BufferAttribute(tints, 3))
+      geometry.setAttribute('color', new T.Float32BufferAttribute(tints, size))
     }
     // Free the old buffers. Each redraw can be a different size.
     lines.dispose()
     tops.dispose()
-    put(lines, points, colors)
-    put(tops, faces, faceColors)
+    put(lines, points, colors, 3)
+    put(tops, faces, faceColors, 4)
   }
 
   let timer = 0
@@ -254,7 +372,7 @@ export function createShapes({
       const last = this.last || { solid: true }
       if (anyOn()) {
         this.last = { ...config }
-        set({ solid: false, pickup: false, gate: false })
+        set(Object.fromEntries(Object.keys(config).map((key) => [key, false])))
       } else set(last)
       return anyOn()
     },

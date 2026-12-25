@@ -108,7 +108,7 @@ These keys work while you play:
 | --- | --- |
 | `` ` `` | Open or close the tools |
 | `C` | Compare your settings with the normal game |
-| `B` | Show or hide collision boxes, or whichever shapes you last had on |
+| `B` | Show or hide collision boxes, edge jump zones or whichever shapes you last had on |
 | `V` | Next view, such as first person |
 | `F` | Free camera. `G` moves the runner there |
 | `H` | Hide the HUD |
