@@ -8,7 +8,8 @@ export async function createLoading() {
   // The welcome card can be open and focused under the screen, so don't let anyone
   // dismiss it unseen. Movement keys still count, so they can be held early.
   const block = (event) => {
-    if (!screen?.isConnected || (event.type === 'keydown' && event.code !== 'Escape')) return
+    if (!screen.isConnected) return
+    if (event.type === 'keydown' && !['Enter', 'Space', 'Escape'].includes(event.code)) return
     event.preventDefault()
     event.stopImmediatePropagation()
   }
@@ -25,19 +26,28 @@ export async function createLoading() {
 
   let drawWipe = null
   let time = 0
+  const end = () => {
+    for (const type of blocked) removeEventListener(type, block, true)
+    screen.remove()
+    screen = drawWipe = null
+  }
   return {
     built() {
-      if (!screen?.isConnected) return
+      if (!screen.isConnected) return
+      // Whatever went wrong on the way, the game did start.
+      screen.classList.remove('failed')
       // On a first visit the welcome card is already open, and only a popover can cover it.
       screen.popover = 'manual'
       screen.showPopover?.()
     },
     // Called after every frame. The travel wipe closes over the screen, then opens on the game.
-    // The game underneath is already running, and takes clicks once the scene is gone.
+    // The game underneath is already running, and takes clicks once the wipe is over.
     wipe(dt) {
-      if (!screen?.isConnected) return
+      if (!screen) return
       if (!screen.classList.contains('started')) {
         screen.classList.add('started')
+        // The game has started, so index.html can stop watching for a failure.
+        window.onerror = window.onunhandledrejection = null
         return
       }
       if (!drawWipe) {
@@ -46,16 +56,12 @@ export async function createLoading() {
         return
       }
       time += dt
-      if (time >= 0.95) {
-        screen.remove()
-        screen = drawWipe = null
+      if (time >= 0.95 || !screen.isConnected) {
+        end()
         return
       }
       drawWipe(time)
-      if (time >= 0.4 && !screen.classList.contains('covered')) {
-        screen.classList.add('covered')
-        for (const type of blocked) removeEventListener(type, block, true)
-      }
+      if (time >= 0.4) screen.classList.add('covered')
     },
   }
 }

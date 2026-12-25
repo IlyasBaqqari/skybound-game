@@ -56,6 +56,8 @@ try{
   const page=await open(phase=>{
    if(phase==='tour')localStorage.setItem('skybound-onboarding-v1',JSON.stringify({phase,seen:0}))
    window.requestAnimationFrame=f=>window.next=f
+   // Something else on the page can fail without stopping the game.
+   document.addEventListener('DOMContentLoaded',()=>window.dispatchEvent(new ErrorEvent('error')))
   },{},phase)
   const step=n=>page.evaluate(n=>{
    window.testTime??=performance.now()
@@ -78,19 +80,24 @@ try{
    document.body.append(image)
    image.src='data:,'
   }))
-  assert.deepEqual(await step(1),['started','visible'],phase+' first frame, and a broken image is no failure')
+  await page.waitForFunction(()=>window.next,null,{polling:50})
+  assert(!await page.locator('#loading.failed').count(),'a started game is no failure')
+  assert.deepEqual(await step(1),['started','visible'],phase+' first frame')
   assert(await black()<.1,phase+' starts on the loading screen')
   assert.deepEqual(await step(6),['started','visible'],phase+' closing')
-  if(phase==='welcome'){
+  const poke=async when=>{
+   if(phase!=='welcome')return
    const box=await page.locator('#lesson button').first().boundingBox()
    await page.mouse.click(box.x+box.width/2,box.y+box.height/2)
    for(const key of ['Enter','Space','Escape'])await page.keyboard.press(key)
-   assert(await page.evaluate(()=>document.getElementById('lesson').open),'the welcome card can\'t be dismissed unseen')
+   assert(await page.evaluate(()=>document.getElementById('lesson').open),'the welcome card can\'t be dismissed '+when)
   }
+  await poke('behind the loading screen')
   const closing=await black()
   assert(closing>.2&&closing<.9,phase+' dots close over the screen, black '+closing)
   assert.deepEqual(await step(4),['started covered','hidden'],phase+' covered')
   assert.equal(await black(),1,phase+' covers everything, cards included')
+  await poke('behind the black')
   await step(5)
   const opening=await black()
   assert(opening>.1&&opening<.95,phase+' dots open on the game, black '+opening)
@@ -101,12 +108,13 @@ try{
   else if(file){
    assert(await page.isVisible('#lesson'))
    await page.keyboard.press('Enter')
-   assert(!await page.isVisible('#lesson'),'the welcome card works after the wipe')
+   // The first lesson can open straight away in the same card, so check the save.
+   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('skybound-onboarding-v1')).phase==='training',null,{polling:50})
   }
   await page.close()
  }
  const broken=await open(()=>HTMLCanvasElement.prototype.getContext=()=>null)
  await broken.locator('#loading.failed').waitFor()
- assert.match(await broken.textContent('#loadingTip'),/couldn’t start/)
+ assert.match(await broken.innerText('#loading .tip'),/couldn’t start/)
  console.log('Loading screen paints first, fits, wipes to the game and reports a failed start')
 }finally{await browser.close()}

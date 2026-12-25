@@ -35,7 +35,6 @@ html {
 /* The wipe is solid black by now, so take the scene away behind it. */
 #loading.covered {
   background: none;
-  pointer-events: none;
 }
 #loading.covered > :not(canvas) {
   visibility: hidden;
@@ -113,6 +112,8 @@ html {
   /* Transforms keep turning while the game builds and blocks the page. */
   animation: loading-turn 0.9s linear infinite;
 }
+#loading:not(.failed) .error,
+#loading.failed #loadingTip,
 #loading.failed .spinner {
   display: none;
 }
