@@ -23,6 +23,7 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 | Wardrobe, runner models and flight gear | [Wardrobe](../src/ui/wardrobe.js), [cosmetics](../src/cosmetics/) and [gear patterns](../src/cosmetics/patterns/) |
 | Dash ghost, charging, water spray and finish celebration | [Effects](../src/effects/) |
 | Local world editor | [Studio](../src/studio/), with [platform and prop styles](../src/studio/styles.js), [liquids](../src/studio/liquids.js) and [areas](../src/studio/areas.js) |
+| Studio's changes to original pieces | [World edits](#world-edits) |
 | Presets, warps, save editing and sliders for testing | [Developer tools](#developer-tools) |
 
 **What to preserve**
@@ -143,6 +144,35 @@ Saves belong to one address, so a different port has a separate save.
 Worlds are 0 to 2 and levels use their saved IDs. For tests that must be exact, use the [browser probes](../tests/helpers/browser.mjs) instead.
 
 Check changes with `npm run test:dev-tools`, which takes about a minute and starts its own servers.
+
+## World edits
+
+[Skybound Studio](../README.md#skybound-studio) can change original pieces in the real game. **Project → Send edits to game** writes the open world's file in [edits](../src/worlds/edits/). The whole file is replaced each time. Commit it to keep the change, or set `edits` to `[]` to undo everything.
+
+```json
+{
+  "edits": [
+    { "type": "crate platform", "name": "Crate", "at": [143.4, 20, -73.65], "to": [146, 20, -73.65] },
+    { "type": "plant 2", "name": "Green oak", "at": [24.739, 6.289, 119.078], "removed": true }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `type`, `at` | Which piece: its type and the middle of its original base, within 2 cm. Pickups use their own position |
+| `to` | Where it goes |
+| `scale`, `turn` | Optional size multipliers, and pitch, yaw and roll in degrees |
+| `removed` | Takes the piece out |
+| `name` | For readers. The game ignores it |
+
+[edits.js](../src/worlds/shared/edits.js) applies the file after the world is built, so collectibles keep their positions, order and IDs. Levels ignore it. An edit without exactly one match is skipped and listed in the browser console, which can happen after a world generator changes. An empty file does nothing.
+
+- **Not sent:** collectibles, puzzle pieces, start and portal platforms, hidden markings, and originals swapped for a Studio platform. Studio lists each one. New pieces, terrain, water, paths, areas and levels also stay in Studio.
+- **Collectibles stay put:** moving or removing a platform leaves its collectibles where they were.
+- **Drafts come first:** Studio opens the game's edits only when that world has no saved draft.
+
+`node tests/worlds/world-edits.mjs` checks this from Studio to the game. It is part of `npm test`.
 
 ## Running checks
 

@@ -4,7 +4,8 @@ import { liquidSolver } from '../src/studio/liquids.js'
 import { terrainHit, sculpt } from '../src/studio/project.js'
 import { createGrid } from '../src/worlds/shared/grid.js'
 import { pullFace } from '../src/studio/extrude.js'
-import { angles, collider } from '../src/studio/catalog.js'
+import { collider } from '../src/studio/catalog.js'
+import { angles } from '../src/worlds/shared/pieces.js'
 import { column, gaps, volumes } from '../src/studio/volume.js'
 
 assert.deepEqual(column(0, 0, 15, [{ x: 0, y: 6, z: 0, radius: 3, mode: 'Dig' }]), [

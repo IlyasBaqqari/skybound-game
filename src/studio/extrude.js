@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { angles } from './catalog.js'
+import { angles } from '../worlds/shared/pieces.js'
 
 function project(p, camera) {
   const v = p.clone().project(camera)

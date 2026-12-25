@@ -4,7 +4,9 @@ export function instrumentStudio(page) {
   return injectMain(
     page,
     `
+    import {mechanics as rules} from '/src/core/mechanics.js'
     window.studioProbe={
+      lavaBurns(on){rules.lava.burns=on},
       basinPoint(){
         for(let x=-25;x<=25;x++)for(let z=-25;z<=25;z++){
           const body=surface.liquidAt?.(x,z)

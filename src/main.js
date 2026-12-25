@@ -70,6 +70,7 @@ import { createAim } from './effects/aim.js'
 import { createSpeedEffects } from './effects/speed.js'
 import { createInstruments } from './ui/instruments.js'
 import { createRender } from './core/render.js'
+import { createWorldEdits } from './worlds/shared/edits.js'
 import { createWorldBuilder } from './worlds/shared/build.js'
 
 // Live state is shared by reference. Position stays on the runner.
@@ -817,6 +818,21 @@ const { build } = createWorldBuilder({
   portal,
   recovery,
   resume,
+  // Studio starts from the original worlds, and keeps these edits in its drafts.
+  edits:
+    import.meta.env.MODE === 'studio'
+      ? null
+      : createWorldEdits({
+          blocks,
+          grove,
+          platforms,
+          abilities,
+          bolts,
+          tide,
+          region,
+          collision,
+          navigation,
+        }),
 })
 
 let studio

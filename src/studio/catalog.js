@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { angles } from '../worlds/shared/pieces.js'
 import { buildPlatform, platformStyles, propModel, propStyles } from './styles.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -262,10 +263,6 @@ export function makeAsset(o, kit) {
   root.userData.id = o.id
   positionAsset(root, o)
   return root
-}
-export function angles(o) {
-  const rad = T.MathUtils.degToRad
-  return new T.Euler(rad(o.pitch || 0), rad(o.yaw || 0), rad(o.roll || 0), 'YXZ')
 }
 // Real pieces keep their board, brick and arrow sizes at any deck size. Rebuild
 // them in metres and cancel the scale that the move and resize handles use.

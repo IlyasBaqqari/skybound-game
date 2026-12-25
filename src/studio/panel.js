@@ -56,7 +56,7 @@ export function panel(kit) {
  <select hidden aria-label="World or level" id="level"><optgroup label="Standard worlds">${options(['Highland Park', 'Saffron Rift'])}</optgroup><optgroup label="Checkpoint worlds"><option>Solara Isles</option></optgroup><optgroup label="Timed levels">${options(names)}</optgroup></select>
  <div class="cluster"><button id="undo" title="Undo (Cmd/Ctrl + Z)" aria-label="Undo">↶</button><button id="redo" title="Redo (Shift + Cmd/Ctrl + Z)" aria-label="Redo">↷</button></div>
  <span class="spacer"></span><small id="dirty">Saved</small><button id="save">Save</button>
- <div class="menu"><button id="fileMenu" aria-haspopup="true" aria-expanded="false" title="Project">Project ⌄</button><div class="popover" hidden><button id="import">Import project</button><button id="export">Export project</button><button id="photo">Capture view</button></div></div>
+ <div class="menu"><button id="fileMenu" aria-haspopup="true" aria-expanded="false" title="Project">Project ⌄</button><div class="popover" hidden><button id="import">Import project</button><button id="export">Export project</button><button id="publish">Send edits to game</button><button id="photo">Capture view</button></div></div>
  <input hidden id="file" type="file" accept=".json">
  <div class="cluster"><button class="accent" id="play" title="Play from the view centre or selection (F5)">▶ Play here</button><button id="spawn">From start</button></div></header>
 
@@ -224,6 +224,7 @@ export function panel(kit) {
  <input type="search" id="sceneSearch" placeholder="Search worlds, levels and techniques" aria-label="Search scenes">
  <div class="chips" id="filters"><button class="on">All</button><button>Worlds</button><button>Levels</button><button>Drafts</button><button>Pinned</button></div>
  <div id="catalogue"></div></dialog>
+ <dialog id="published"><h2>Edits sent to the game</h2><p id="publishedInfo"></p><ul id="publishedSkips"></ul><p class="note">Only moved, resized, turned and removed originals are sent. New pieces, terrain, water, paths, areas and collectibles stay in Studio.</p><div class="row"><button id="publishedClose" class="accent">Done</button></div></dialog>
  <dialog id="unsaved"><h2>Keep your changes?</h2><p id="pending" class="note"></p><div class="row"><button id="stay">Cancel</button><button id="discard" class="danger">Discard</button><button class="accent" id="saveSwitch">Save and switch</button></div></dialog>
  <dialog id="mapDialog"><div class="dialogHead"><h2 id="mapTitle"></h2><span id="mapCount"></span><button id="closeMap" aria-label="Close">×</button></div><canvas id="bigMap" width="920" height="920"></canvas><p class="note">Click anywhere to travel there.</p></dialog>
  <div id="busy" hidden></div>

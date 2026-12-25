@@ -35,6 +35,7 @@ export const suites = {
     'node tests/progression/reset.mjs',
     'node tests/worlds/rift.mjs',
     'node tests/worlds/rift-traversal.mjs',
+    'node tests/worlds/world-edits.mjs',
     ...isles,
   ],
   isles,

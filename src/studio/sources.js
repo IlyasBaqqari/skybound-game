@@ -1,8 +1,8 @@
 import * as T from 'three'
-import { positionAsset, angles } from './catalog.js'
+import { createPieces, angles } from '../worlds/shared/pieces.js'
+import { positionAsset } from './catalog.js'
 import { propStyles } from './styles.js'
 
-// Remember triangle ownership before the renderer turns the city into one draw.
 const pieceNames = {
   deck: 'Timber deck',
   crate: 'Crate',
@@ -31,70 +31,32 @@ const detailNames = {
   SphereGeometry: 'Dome',
 }
 export function sources(game, placeName = () => '') {
-  const { blocks, grove, platforms, rings, abilities, bolts, tide, session } = game
-  const entries = new Map(),
-    ranges = [],
-    links = new Map(),
-    instances = new Map(),
-    interactive = new Map()
-  let baked,
-    original,
-    previous = new Set()
-  const key = (x, z) => x.toFixed(3) + ':' + z.toFixed(3)
-  const attachments = new WeakMap()
-  blocks.userData.attachPart = (p, child) => attachments.set(child, p)
-  let library = []
-  blocks.userData.linkSurface = (p, first) => links.set(first, { p, end: blocks.children.length })
-  blocks.userData.beforeBatch = () => {
-    entries.clear()
-    ranges.length = 0
-    instances.clear()
+  const { blocks, rings, session } = game
+  const pieces = createPieces({ ...game, blocks })
+  const { entries, ranges, instances, bounds } = pieces
+  const interactive = new Map(),
+    pickupNames = {
+      'jump pickup': 'Jump',
+      'dash pickup': 'Dash',
+      'run pickup': 'Run',
+      'run token': 'Run',
+      'flow bolt': 'Flow bolt',
+      'puzzle piece': 'Puzzle piece',
+    }
+  let previous = new Set(),
+    library = []
+  pieces.watch(true, () => {
     interactive.clear()
     previous.clear()
-    let offset = 0
-    for (let i = 0; i < blocks.children.length;) {
-      const link = links.get(i),
-        start = offset,
-        end = Math.max(i + 1, link?.end ?? 0)
-      const child = blocks.children[i],
-        id = 'mesh:' + i,
-        owner = attachments.get(child)
-      while (i < end)
-        blocks.children[i++].traverse((m) => {
-          if (m.isMesh) offset += m.geometry.index?.count ?? m.geometry.attributes.position.count
-        })
-      if (start === offset) continue
-      const record = {
-        id,
-        start,
-        end: offset,
-        p: link?.p,
-        label: pieceNames[link?.p?.kind] ?? 'Platform',
-      }
-      record.family = link?.p ? 'Platforms' : child.isGroup ? 'Structures' : 'Details'
-      if (!link?.p)
-        record.label = child.isGroup ? 'Structure' : (detailNames[child.geometry?.type] ?? 'Detail')
-      record.owner = owner
-      ranges.push(record)
-      entries.set(id, record)
+    for (const r of ranges) {
+      r.family = r.p ? 'Platforms' : r.shape === 'structure' ? 'Structures' : 'Details'
+      r.label = r.p
+        ? (pieceNames[r.p.kind] ?? 'Platform')
+        : r.shape === 'structure'
+          ? 'Structure'
+          : (detailNames[r.shape] ?? 'Detail')
     }
-    const surfaces = new Map(ranges.filter((r) => r.p).map((r) => [r.p, r]))
-    for (const part of ranges) {
-      const parent = surfaces.get(part.owner)
-      if (!parent || parent === part) continue
-      part.parent = parent
-      ;(parent.parts ??= []).push(part)
-      entries.delete(part.id)
-    }
-    links.clear()
-  }
-  function register(id, label, root, extra = {}) {
-    const r = { id, label, root, base: root.position.clone(), ...extra }
-    entries.set(id, r)
-    root.traverse((n) => {
-      if (n.isMesh) interactive.set(n, r)
-    })
-  }
+  })
   // The same species names the library uses.
   function plants(t) {
     const { region } = game.terrain
@@ -103,30 +65,13 @@ export function sources(game, placeName = () => '') {
     return propStyles[id] && { id, name: propStyles[id].name }
   }
   function capture() {
-    baked = blocks.children[0]
-    original = baked.geometry.attributes.position.array.slice()
-    const trees = new Map(platforms.filter((p) => p.kind === 'tree').map((p) => [key(p.x, p.z), p]))
-    grove.children.forEach((m, j) => {
-      const records = []
-      instances.set(m, records)
-      for (let i = 0; i < m.count; i++) {
-        const matrix = new T.Matrix4()
-        m.getMatrixAt(i, matrix)
-        const point = new T.Vector3().setFromMatrixPosition(matrix)
-        const p = trees.get(key(point.x, point.z))
-        const r = {
-          id: 'plant:' + j + ':' + i,
-          label: plants(m.userData.species)?.name ?? (p ? 'Tree' : 'Plant'),
-          style: plants(m.userData.species)?.id,
-          mesh: m,
-          index: i,
-          matrix,
-          p,
-        }
-        records.push(r)
-        entries.set(r.id, r)
+    pieces.capture(true)
+    for (const r of entries.values())
+      if (r.mesh) {
+        const species = plants(r.mesh.userData.species)
+        r.label = species?.name ?? (r.p ? 'Tree' : 'Plant')
+        r.style = species?.id
       }
-    })
     library = Array.from(entries.values())
     if (session.studioBlank) {
       entries.clear()
@@ -135,30 +80,25 @@ export function sources(game, placeName = () => '') {
       return
     }
     rings.forEach((m, i) =>
-      register('collectible:' + (m.ringId ?? i), 'Collectible', m, {
+      pieces.register('collectible:' + (m.ringId ?? i), 'collectible', m, {
+        label: 'Collectible',
         ring: true,
         geometry: m.geometry,
         material: m.material,
       }),
     )
-    abilities.items.forEach((a, i) => {
-      a.root.position.set(a.x, a.y, a.z)
-      register(
-        'power:' + i,
-        a.kind === 'surf' ? 'Run' : a.kind === 'dash' ? 'Dash' : 'Jump',
-        a.root,
-        { power: a, pad: a.pad },
-      )
-    })
-    bolts.forEach((b, i) => register('bolt:' + i, 'Flow bolt', b.o, { bolt: b }))
-    if (!session.mode)
-      tide.items.forEach((t, i) => {
-        if (t.root.visible) register('tide:' + i, t.piece ? 'Puzzle piece' : 'Run', t.root)
-      })
+    pieces.capturePickups(!!session.mode)
+    for (const r of entries.values())
+      if (r.root) {
+        r.label ??= pickupNames[r.type]
+        r.root.traverse((n) => {
+          if (n.isMesh) interactive.set(n, r)
+        })
+      }
   }
   function identify(hit) {
     const { object, faceIndex, instanceId } = hit
-    if (object === baked) {
+    if (object === pieces.baked) {
       let lo = 0,
         hi = ranges.length
       while (lo < hi) {
@@ -172,18 +112,12 @@ export function sources(game, placeName = () => '') {
   }
   function describe(r) {
     if (r.o) return r.o
-    const box = new T.Box3()
-    if (r.mesh) {
-      r.mesh.geometry.computeBoundingBox()
-      box.copy(r.mesh.geometry.boundingBox).applyMatrix4(r.matrix)
-    } else if (r.root) {
+    const box = r.root ? new T.Box3() : bounds(r)
+    if (r.root) {
       if (r.ring) box.setFromCenterAndSize(r.base, new T.Vector3(1.1, 1.1, 0.25))
       else if (r.label === 'Puzzle piece')
         box.setFromCenterAndSize(r.base, new T.Vector3(1.6, 1.6, 0.4))
       else box.setFromObject(r.root)
-    } else {
-      const attr = new T.BufferAttribute(original.subarray(r.start * 3, r.end * 3), 3)
-      box.setFromBufferAttribute(attr)
     }
     const size = box.getSize(new T.Vector3()),
       centre = box.getCenter(new T.Vector3())
@@ -204,16 +138,6 @@ export function sources(game, placeName = () => '') {
       color: '#ffffff',
       native: true,
     }
-    if (r.p)
-      r.baseP = {
-        x: r.p.x,
-        y: r.p.y,
-        z: r.p.z,
-        w: r.p.w,
-        d: r.p.d,
-        bottom: r.p.bottom,
-        radius: r.p.radius,
-      }
     return r.o
   }
   function matrixFor(o, b) {
@@ -226,58 +150,18 @@ export function sources(game, placeName = () => '') {
   function apply(o) {
     const r = entries.get(o.id)
     if (!r) return
-    const b = describe(r),
-      matrix = matrixFor(o, b)
-    if (r.root) {
-      r.root.position.copy(r.base).applyMatrix4(matrix)
-      r.root.rotation.copy(angles(o))
-      r.root.scale.set(o.w / b.w, o.h / b.h, o.d / b.d)
-      if (r.ring) {
-        r.studioScale = r.root.scale.clone()
-        r.root.scale.multiplyScalar(r.styleSize ?? 1)
-      }
-      r.root.visible = !o.removed
-      if (o.removed) r.root.position.y = -10000
-      if (r.power) {
-        const { x, y, z } = r.root.position
-        Object.assign(r.power, { x, y, z, pad: o === b ? r.pad : null })
-      }
-      if (r.bolt) r.bolt.y = r.root.position.y
-    } else if (r.mesh) {
-      r.mesh.setMatrixAt(
-        r.index,
-        o.removed ? new T.Matrix4().makeScale(0, 0, 0) : matrix.multiply(r.matrix),
-      )
-      r.mesh.instanceMatrix.needsUpdate = true
-      r.mesh.boundingSphere = null
-    } else {
-      const a = baked.geometry.attributes.position,
-        v = new T.Vector3()
-      for (const part of [r, ...(r.parts ?? [])])
-        for (let i = part.start; i < part.end; i++) {
-          v.fromArray(original, 3 * i).applyMatrix4(matrix)
-          if (o.removed || (o.hideMarks && part !== r)) v.set(0, 0, 0)
-          a.setXYZ(i, v.x, v.y, v.z)
-        }
-      a.needsUpdate = true
-      baked.geometry.boundingSphere = null
-    }
-    if (r.p) {
-      const p = r.baseP
-      const box = new T.Box3(
-        new T.Vector3(p.x - p.w / 2, p.bottom ?? Math.min(b.y, p.y), p.z - p.d / 2),
-        new T.Vector3(p.x + p.w / 2, p.y, p.z + p.d / 2),
-      ).applyMatrix4(matrixFor(o, b))
-      const centre = box.getCenter(new T.Vector3())
-      Object.assign(r.p, {
-        x: centre.x,
-        y: o.removed ? -10000 : box.max.y,
-        z: centre.z,
-        w: box.max.x - box.min.x,
-        d: box.max.z - box.min.z,
-      })
-      if (p.bottom !== undefined) r.p.bottom = box.min.y
-      if (p.radius) r.p.radius = p.radius * Math.max(o.w / b.w, o.d / b.d)
+    const b = describe(r)
+    pieces.place(r, {
+      matrix: matrixFor(o, b),
+      scale: new T.Vector3(o.w / b.w, o.h / b.h, o.d / b.d),
+      turn: angles(o),
+      removed: o.removed,
+      hideMarks: o.hideMarks,
+      reset: o === b,
+    })
+    if (r.ring) {
+      r.studioScale = r.root.scale.clone()
+      r.root.scale.multiplyScalar(r.styleSize ?? 1)
     }
     previous.add(r.id)
   }
@@ -288,7 +172,10 @@ export function sources(game, placeName = () => '') {
   }
   function pick(ray) {
     if (session.studioBlank) return
-    return ray.intersectObjects([baked, ...instances.keys(), ...interactive.keys()], false)[0]
+    return ray.intersectObjects(
+      [pieces.baked, ...instances.keys(), ...interactive.keys()],
+      false,
+    )[0]
   }
   function proxy(o) {
     const box = new T.Mesh(
@@ -300,7 +187,7 @@ export function sources(game, placeName = () => '') {
   }
   function familyKey(r) {
     if (r.mesh) return r.mesh.uuid
-    const color = baked.geometry.attributes.color
+    const color = pieces.baked.geometry.attributes.color
     const sample = (i) =>
       Math.round(15 * color.getX(i)) +
       16 * Math.round(15 * color.getY(i)) +
@@ -322,10 +209,10 @@ export function sources(game, placeName = () => '') {
       color = [],
       v = new T.Vector3(),
       c = new T.Color()
-    const geo = r.mesh?.geometry ?? baked.geometry
+    const geo = r.mesh?.geometry ?? pieces.baked.geometry
     function append(i) {
       if (r.mesh) v.fromBufferAttribute(geo.attributes.position, i).applyMatrix4(r.matrix)
-      else v.fromArray(original, i * 3)
+      else v.fromArray(pieces.original, i * 3)
       position.push(
         ...[(v.x - b.x) / b.w, (v.y - b.y) / b.h, (v.z - b.z) / b.d].map(
           (n) => Math.round(n * 10000) / 10000,
@@ -357,6 +244,8 @@ export function sources(game, placeName = () => '') {
   }
   return {
     entries,
+    pieces,
+    matrixFor,
     identify,
     capture,
     describe,

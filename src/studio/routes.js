@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mechanics } from '../core/mechanics.js'
 import { RUN, WALK } from '../player/speeds.js'
 import { collider, variant } from './catalog.js'
 
@@ -32,7 +33,23 @@ export function trainingRoute(point, heading, gap, rise) {
   return result
 }
 
+// The same launch rule as groundJump in jumps.js. Its curve runs between two
+// fixed speeds. An edge jump also adds 1.9 m/s along the ground.
+const edgeGain = 1.9
+function launches() {
+  const { movement, jump } = mechanics,
+    lift = (speed) =>
+      T.MathUtils.lerp(jump.walking, jump.running, T.MathUtils.smoothstep(speed, WALK, RUN))
+  const { walk, run } = movement
+  return [
+    ['Walk', walk, lift(walk), 0xffdd6a],
+    ['Run', run, lift(run), 0x61f6cd],
+    ['Edge', run + edgeGain, lift(run) + jump.edgeBonus, 0xff8766],
+  ]
+}
+
 export function jumpGuide(from, to) {
+  const gravity = mechanics.gravity.normal
   const a = collider(from),
     b = collider(to)
   const rise = b.y - a.y,
@@ -51,13 +68,9 @@ export function jumpGuide(from, to) {
   const dir = new T.Vector3(x, 0, z).normalize()
   const group = new T.Group()
   const description = ['Gap ' + gap.toFixed(1) + ' m · Rise ' + rise.toFixed(1) + ' m']
-  for (const [name, speed, vy, color] of [
-    ['Walk', WALK, 10.3, 0xffdd6a],
-    ['Run', RUN, 8.65, 0x61f6cd],
-    ['Edge', RUN + 1.9, 10.95, 0xff8766],
-  ]) {
-    const discriminant = vy * vy - 48 * rise
-    const t = (vy + Math.sqrt(Math.max(0, discriminant))) / 24
+  for (const [name, speed, vy, color] of launches()) {
+    const discriminant = vy * vy - 2 * gravity * rise
+    const t = (vy + Math.sqrt(Math.max(0, discriminant))) / gravity
     const range = t * speed
     description.push(
       name +
@@ -68,7 +81,7 @@ export function jumpGuide(from, to) {
     const points = Array.from({ length: 41 }, (_, i) => {
       const s = (t * i) / 40,
         p = start.clone().addScaledVector(dir, s * speed)
-      p.y += vy * s - 12 * s * s
+      p.y += vy * s - (gravity / 2) * s * s
       return p
     })
     group.add(

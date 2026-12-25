@@ -27,6 +27,7 @@ import { extrusion } from './extrude.js'
 import { setupTemplate } from './templates.js'
 import { volumes } from './volume.js'
 import { playtest } from './play.js'
+import { fromEdits, publish, worldFiles } from './publish.js'
 import { trainingRoute, jumpGuide } from './routes.js'
 import { sources } from './sources.js'
 import { createKit } from './kit.js'
@@ -788,6 +789,10 @@ export async function createStudio(game) {
       surface.waterCeiling = Math.max(terrain.water.waterAt(0, 0), base === 18 ? 100 : 6)
       draft = next.draft
       music = next.music
+      // Without a saved draft, start from the edits the game already has.
+      const shipped = !data && n < 3 ? fromEdits(native, n) : null
+      if (shipped) draft.edits = shipped.edits
+      $('publish').hidden = n > 2
       selected = measuring = null
       past.length = future.length = 0
       test.clear()
@@ -801,7 +806,11 @@ export async function createStudio(game) {
       document.title = 'Skybound Studio · ' + title
       notify(
         storage
-          ? 'Local draft · ' + (data ? 'Restored' : 'Ready')
+          ? 'Local draft · ' +
+              (data ? 'Restored' : 'Ready') +
+              (shipped?.skipped.length
+                ? ' · ' + shipped.skipped.length + ' game edits no longer match'
+                : '')
           : 'Storage unavailable · use Export',
       )
     } catch (e) {
@@ -844,6 +853,32 @@ export async function createStudio(game) {
     download('skybound-' + level + '.json', url)
     setTimeout(() => URL.revokeObjectURL(url), 30000)
   }
+  $('publish').onclick = async () => {
+    try {
+      const { edits, skipped, dropped } = await publish(native, draft, level),
+        lines = [
+          ...skipped.map(({ name, reason }) => 'Not sent: ' + name + '. ' + reason + '.'),
+          ...dropped.map((e) => 'No longer in the game: ' + (e.name ?? e.type) + '.'),
+        ]
+      $('publishedInfo').textContent =
+        edits.length +
+        (edits.length === 1 ? ' edit is' : ' edits are') +
+        ' now in src/worlds/edits/' +
+        worldFiles[level] +
+        '.json.'
+      $('publishedSkips').replaceChildren(
+        ...lines.map((text) => {
+          const li = document.createElement('li')
+          li.textContent = text
+          return li
+        }),
+      )
+      $('published').showModal()
+    } catch (e) {
+      notify('Edits were not sent · ' + e.message)
+    }
+  }
+  $('publishedClose').onclick = () => $('published').close()
   $('import').onclick = () => $('file').click()
   $('file').onchange = async () => {
     const file = $('file').files[0]
@@ -1617,7 +1652,8 @@ export async function createStudio(game) {
       }
       e.stopImmediatePropagation()
       if (loading) return
-      if ($('browser').open || $('unsaved').open || $('mapDialog').open) return
+      if ($('browser').open || $('unsaved').open || $('published').open || $('mapDialog').open)
+        return
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') {
         e.preventDefault()
         $('browse').click()
@@ -1715,7 +1751,14 @@ export async function createStudio(game) {
     renderer.shadowMap.needsUpdate = true
   }
   function frame(now, dt) {
-    if (loading || $('browser').open || $('unsaved').open || $('mapDialog').open) return true
+    if (
+      loading ||
+      $('browser').open ||
+      $('unsaved').open ||
+      $('published').open ||
+      $('mapDialog').open
+    )
+      return true
     adjustResolution(now)
     if (test.step(dt, draft.objects)) {
       wasPlaying = true

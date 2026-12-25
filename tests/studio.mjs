@@ -87,7 +87,13 @@ try {
   await get('pools')
     .getByText(/Lava 1/)
     .waitFor()
+  // Placed lava follows the same switch as the game's. Play starts beside the pool.
+  await page.evaluate(() => window.studioProbe.lavaBurns(false))
   await click('play')
+  await page.evaluate(([x, y, z]) => window.studioProbe.lava(x, y - 0.1, z), [x, y, z])
+  await page.waitForTimeout(1500)
+  assert.equal(await page.evaluate(() => window.studioProbe.burning()), false)
+  await page.evaluate(() => window.studioProbe.lavaBurns(true))
   await page.evaluate(([x, y, z]) => window.studioProbe.lava(x, y - 0.1, z), [x, y, z])
   await page.waitForFunction(() => window.studioProbe.burning())
   await click('back')

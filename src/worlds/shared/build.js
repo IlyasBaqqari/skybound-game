@@ -18,6 +18,7 @@ export function createWorldBuilder({
   portal,
   recovery,
   resume,
+  edits,
 }) {
   const { region, surface } = terrain
   const { race, session, route, update } = progress
@@ -68,6 +69,7 @@ export function createWorldBuilder({
     transition.wipe = 0
     transition.returning = false
     selectWorld(level)
+    edits?.begin(level)
     worldScene.clearObjects()
     resetRoutes(level)
     // Playground routes sample the terrain. Level geometry defines it.
@@ -83,6 +85,7 @@ export function createWorldBuilder({
     landscape.populate(level)
     navigation.refreshAtlas(level)
     worldScene.finishScene()
+    edits?.apply(level)
     $('score').disabled = !!session.mode
     $('score').title = session.mode
       ? 'Level rings'

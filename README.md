@@ -4,7 +4,7 @@ You need Node.js 24+, or 22.13+ on the 22.x line, and a WebGL 2 browser.
 
 - **Play:** run `npm ci`, then `npm run build`, and open `dist/index.html`. The single file works offline.
 - **Develop:** run `npm ci`, then `npm run dev -- --port 3000 --strictPort`.
-- **Edit worlds:** run `npm run studio` after installing dependencies. Open [Skybound Studio](http://localhost:41873) in a desktop browser. This local prototype is separate from the shipped game.
+- **Edit worlds:** run `npm run studio` after installing dependencies. Open [Skybound Studio](http://localhost:41873) in a desktop browser. It runs only on your computer. Edits to original pieces can be [sent to the game](#skybound-studio).
 - **Test and tweak:** run `npm ci`, then `npm run dev:tools`. See [developer tools](#developer-tools).
 
 ### Skybound Studio
@@ -30,8 +30,9 @@ To build a test route, open Meadow Run, choose **Level → Create six decks**, t
 - **Test:** F5 or Play here starts on the selected platform, or where the view is centred. Measure to next compares walk, sprint and edge-jump arcs between two decks. It ignores obstacles, assistance and takeoff timing.
 - **Music:** choose an audio file up to 32 MiB. Turn off Trim silent edges to keep intentional silence. Audio stays local and is embedded in exports, so don't commit exports containing private or unlicensed music.
 - **Save:** Ctrl/Cmd+S stores one draft per scene in this browser. Use Project → Export for a JSON backup before clearing site data or changing port. Older drafts are upgraded when opened. Playtest progress is kept apart from the normal game profile.
+- **Send edits to game:** in the three original worlds, Project → Send edits to game writes your changes to original pieces to a file for that world. The normal game, developer tools and builds then use it. See [world edits](documentation/DEVELOPMENT.md#world-edits) for what is left out.
 
-The editor saves overrides, not rewritten world generators. Original piece IDs depend on generation order, so keep an export and recheck placement if a generator changes. Limits per draft: 1,500 objects, 4,000 height stamps, 800 Dig and Grow stamps, 500 paths, 150 areas and 100 pools. Exported projects do not change the production build.
+The editor saves overrides, not rewritten world generators. In drafts, original piece IDs depend on generation order, so keep an export and recheck placement if a generator changes. Limits per draft: 1,500 objects, 4,000 height stamps, 800 Dig and Grow stamps, 500 paths, 150 areas and 100 pools. Exported projects do not change the game.
 
 After browser setup, run `npm run test:studio` for editing, saving and playing, and `node tests/studio-authoring.mjs` for scenes, areas, arrows, pools and paths. `node tests/studio-geometry.mjs` checks brushes, liquids and extrusion. `node tests/studio-performance.mjs` times 50 picks and height stamps on both grid layouts, without GPU work.
 
