@@ -1,3 +1,4 @@
+import './core/save.js'
 import { createLandscapePass } from './worlds/shared/landscape-pass.js'
 import { createNavigation } from './worlds/shared/navigation.js'
 import { createLayout } from './worlds/shared/layout.js'

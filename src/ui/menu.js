@@ -1,3 +1,4 @@
+import { autoRunKey } from '../core/save.js'
 import { hasLesson, teach } from '../levels/lessons.js'
 import { hasLagoon } from '../worlds/solara-isles/wave-park.js'
 import {
@@ -73,7 +74,7 @@ export function createMenu({
   $('autorun').onclick = () => {
     controls.autoRun = !controls.autoRun
     try {
-      localStorage.setItem('skybound-auto-run', controls.autoRun ? 'on' : 'off')
+      localStorage.setItem(autoRunKey, controls.autoRun ? 'on' : 'off')
     } catch {}
     menu()
   }

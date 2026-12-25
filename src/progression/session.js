@@ -80,7 +80,7 @@ export function createSession({
     (index) => journey.seen(index),
     kit,
   )
-  const journey = onboarding(closet.counts, tide.stats)
+  const journey = onboarding()
   const tour = worldTour()
 
   function updateAccess() {

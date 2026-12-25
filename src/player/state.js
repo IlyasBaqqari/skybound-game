@@ -54,9 +54,8 @@ export function createPlayer(avatar, abilities) {
     leap: false,
     dash: null,
     powerHold: null,
-    // In a Super Jump, and whether it was charged during a Flow Charge.
+    // In a Super Jump.
     boostJump: false,
-    flowJump: false,
     autoChute: false,
     // Flow Charge time left, and whether its gravity lasts until landing.
     flowTime: 0,

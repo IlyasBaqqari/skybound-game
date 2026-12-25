@@ -306,9 +306,10 @@ function run(){
  for(const kind of ['jump','dash','surf'])abilities.badges.set(kind,2)
  pad();player.ground=null;pos.y+=60;abilities.stack=['dash'];player.pitch=-1.1;hold();tick(112);const flat=pos.y;release();while(powerState.dash)tick()
  assert(Math.abs(pos.y-flat)<.05,'level II dashes flat');player.pitch=.13
- // Only a jump charged and launched inside a Flow Charge rises higher.
+ // A Flow Charge lightens a Super Jump like any other jump, until landing.
  abilities.badges.reset()
  const calm=()=>{powerState.flowTime=powerState.surfTime=0;powerState.floating=false}
+ const gravityOf=()=>{const v=player.vy;tick();return (v-player.vy)*120}
  // Returns the rise and whether the landing was survived.
  function flowJump({before=0,during=0,after=0,surf=0,ticks=76,level=1}){
  abilities.badges.set('jump',level);pad();calm();abilities.stack=['jump'];powerState.flowTime=before;powerState.surfTime=surf
@@ -321,8 +322,8 @@ function run(){
  ['charged in the window',{before:4},21.4,true],
  ['expires in flight',{before:.8},21.4,true],
  ['expires while charging',{before:.3},15,true],
- ['Flow pressed mid-charge',{during:4},15,true],
- ['Flow pressed after launch',{after:4},15,true],
+ ['Flow pressed mid-charge',{during:4},21.4,true],
+ ['Flow pressed after launch',{after:4},21.4,true],
  ['in a Super Run',{surf:20},15,true],
  ['full',{ticks:152,level:2},30,false],
  ['full in the window',{before:4,ticks:152,level:2},42.9,false],
@@ -330,7 +331,12 @@ function run(){
  const [rise,lived]=flowJump(options)
  assert(Math.abs(rise-top)<.4&&lived===safe,'Super Jump '+name+' '+[rise,lived])
  }
- // A bank needs the Flow Charge at both ends too.
+ // Pressing E on the way up works too, and the aura stays after the timer ends.
+ pad();calm();abilities.stack=['jump'];hold();tick(76);release();tick(20);abilities.points=mechanics.flow.gaugeSize;charging.pressFlow()
+ assert(powerState.flowTime>3.9&&Math.abs(gravityOf()-25.2)<.01,'light at once');powerState.flowTime=.05;tick(20)
+ assert(!powerState.flowTime&&powerState.floating&&abilities.flowing&&Math.abs(gravityOf()-25.2)<.01,'light until landing')
+ for(let i=0;i<900&&!player.ground;i++)tick();tick(2);assert(!player.crash&&!powerState.floating&&!abilities.flowing,'landing ends it');calm()
+ // A banked jump goes by the Flow Charge it launches in.
  for(const [flow,top] of [[4,42.9],[1.6,30]]){
  master(['jump']);calm();powerState.flowTime=flow;hold();tick(152);keys.add('KeyW');tick();keys.clear();release();tick(60);assert(powerState.banked,'banked in the window')
  const base=pos.y;hold();let rise=0;while(player.vy>0){tick();rise=pos.y-base}release();assert(Math.abs(rise-top)<.4,'banked rise '+rise);recovery.spawn();calm()

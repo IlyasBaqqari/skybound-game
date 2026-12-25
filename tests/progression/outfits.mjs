@@ -57,12 +57,6 @@ try{
  assert.equal((await stats())[4],0xfff6db,'Solar Crown after reload')
  assert.deepEqual(await stats(),[0,300,300,300,0xfff6db,false])
  assert.deepEqual(await page.evaluate(()=>window.checkWorld()),[300,300])
- // Two rings have moved. A save from before that still counts them.
- const old={'-236.70,10.13,39.30':'-236.00,10.13,40.00','110.20,37.13,-203.30':'111.00,37.13,-204.00'}
- assert.equal(await page.evaluate(old=>{const key='skybound-highland-outfits-v1',data=JSON.parse(localStorage.getItem(key));let n=0
- data.rings=data.rings.map(id=>old[id]?(n++,old[id]):id);localStorage.setItem(key,JSON.stringify(data));return n},old),2)
- await page.reload()
- assert.deepEqual(await stats(),[0,300,300,300,0xfff6db,false],'an older save keeps all 300 rings and Solar Crown')
  await draw();await shot('game')
  await page.keyboard.press('o')
  assert.equal(await page.getAttribute('#kitTab','aria-pressed'),'true','O opens Gear')

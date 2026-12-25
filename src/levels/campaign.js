@@ -121,47 +121,7 @@ export const medals = series.flatMap(([title, reward, design, ids, tones, skills
 export const order = medals.map((m) => m.id)
 export const courseInfo = (id) => medals.find((m) => m.id === id)
 export const levelKey = (id) => (id === 13 ? 'skybound-master-storm' : 'skybound-trails-' + id)
-// Carry already earned looks and prints across the syllabus change, even
-// when their new course is further down the track. Never grant new clears.
 const journeyKey = 'skybound-onboarding-v1'
-const prior = 'skybound-campaign-keepsakes-v1'
-let keepsakes = [],
-  priorFlight = false
-try {
-  const old = localStorage.getItem(prior)
-  priorFlight = [15, 4, 11, 5].every((id) => Number(localStorage.getItem(levelKey(id))) > 0)
-  if (old) {
-    keepsakes = JSON.parse(old)
-    // Preserve gear earned before Footwork became the introduction.
-    if (!localStorage.getItem(journeyKey)) {
-      for (const m of medals)
-        if (
-          m.set === 0 &&
-          Number(localStorage.getItem(levelKey(m.id))) > 0 &&
-          !keepsakes.includes(m.name)
-        )
-          keepsakes.push(m.name)
-      localStorage.setItem(prior, JSON.stringify(keepsakes))
-    }
-  } else if (!localStorage.getItem(journeyKey)) {
-    const earned = (id) => Number(localStorage.getItem('skybound-trails-' + id)) > 0
-    const previous = [
-      [1, 2, 14, 3],
-      [6, 7, 16, 8],
-      [15, 11, 4, 5],
-      [9, 10, 12, 13],
-    ]
-    for (const [i, ids] of previous.entries()) {
-      const line = medals.filter((m) => m.design === i && m.id <= 26)
-      ids.forEach((id, j) => {
-        if (earned(id)) keepsakes.push(line[j].name)
-      })
-      if (ids.every(earned)) keepsakes.push(line.at(-1).outfit)
-    }
-    localStorage.setItem(prior, JSON.stringify(keepsakes))
-  }
-} catch {}
-export const retained = (name) => keepsakes.includes(name)
 const memory = new Map()
 export function best(id) {
   try {
@@ -182,19 +142,14 @@ export function finish(id, time) {
 }
 export function clearTimes() {
   memory.clear()
-  keepsakes = []
-  priorFlight = false
-  localStorage.setItem(prior, '[]')
-  localStorage.removeItem('skybound-trails-13')
   for (const id of order) localStorage.removeItem(levelKey(id))
 }
 const regular = sets.slice(0, -1).flatMap((s) => s.ids)
-export const mastered = (set) =>
-  (set === 1 && priorFlight) || sets[set].ids.every((id) => best(id) > 0)
-export const earnedGear = (m) => retained(m.name) || (m.set === 0 ? mastered(0) : !!best(m.id))
+export const mastered = (set) => sets[set].ids.every((id) => best(id) > 0)
+export const earnedGear = (m) => (m.set === 0 ? mastered(0) : !!best(m.id))
 export const gearCourse = (m) => (m.set === 0 ? courseInfo(sets[0].ids.at(-1)).title : m.title)
 const training = sets[0].ids.slice(0, -1)
-export function onboarding(counts, puzzles) {
+export function onboarding() {
   const fresh = () => ({ phase: 'welcome', seen: 0 })
   let data
   try {
@@ -208,19 +163,7 @@ export function onboarding(counts, puzzles) {
     }
   }
   if (!data) {
-    const visited = counts.map((n, i) => n > 0 || !!puzzles[i].bits)
-    // Older builds did not store visits. A local trial time is also evidence.
-    try {
-      for (const key of Object.keys(localStorage)) {
-        if (key.startsWith('skybound-rift-run-')) visited[1] = true
-        if (key.startsWith('skybound-isles-run-')) visited[2] = true
-      }
-    } catch {}
-    if (visited[2]) visited[1] = true
-    data =
-      completed() || keepsakes.length || visited.some(Boolean)
-        ? { phase: 'ready', seen: 1 | (visited[1] ? 2 : 0) | (visited[2] ? 4 : 0) }
-        : fresh()
+    data = fresh()
     save()
   }
   return {
@@ -269,10 +212,7 @@ export function canEnter(id) {
   if (trial >= 0) return mastered(trial)
   return (
     regular.includes(id) &&
-    (!!best(id) ||
-      regular
-        .slice(0, regular.indexOf(id))
-        .every((n) => best(n) > 0 || (priorFlight && [27, 28].includes(n))))
+    (!!best(id) || regular.slice(0, regular.indexOf(id)).every((n) => best(n) > 0))
   )
 }
 export function nextLevel(id) {
@@ -398,9 +338,7 @@ export function progress(counts, puzzles, storage) {
           '<article>' +
           meter(s.title, s.ids.filter((id) => best(id)).length, s.ids.length, s.color) +
           '<em>' +
-          (mastered(i) || retained(s.reward)
-            ? '✓ ' + s.reward + ' unlocked'
-            : 'Master outfit locked') +
+          (mastered(i) ? '✓ ' + s.reward + ' unlocked' : 'Master outfit locked') +
           '</em></article>',
       )
       .join('') +

@@ -28,8 +28,6 @@ export function createCharging({
   const { localPlatforms, inside, HEAD_HEIGHT } = collision
 
   const JUMP_HEIGHT = 2.1675
-  // Whether the current or banked charge began during a Flow Charge.
-  let begunInFlow = false
   // Starting a charge arrests a fall. Upward velocity finishes its arc.
 
   function holdPower() {
@@ -176,7 +174,6 @@ export function createCharging({
       if (abilities.level('jump') > 2 && powerState.boostJump && !player.ground) {
         powerState.powerHold = source
         powerState.airCharge = true
-        begunInFlow = powerState.flowTime > 0
         // The charge replaces a paraglider queued for the top of the jump.
         powerState.autoChute = false
         abilities.charge = 0
@@ -195,7 +192,6 @@ export function createCharging({
       ({ kind, pad }) => pad && pad === ground && kind === abilities.armed,
     )
     abilities.charge = 0
-    begunInFlow = powerState.flowTime > 0
     holdPower()
     hoverStep(0)
   }
@@ -203,7 +199,6 @@ export function createCharging({
   function launch(height) {
     player.vy = Math.sqrt(mechanics.superJump.launchFactor * height) + 0.1
     powerState.boostJump = true
-    powerState.flowJump = begunInFlow && powerState.flowTime > 0
   }
 
   // Badge level III: moving off after a full charge banks it for a few seconds.

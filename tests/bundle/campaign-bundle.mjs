@@ -23,7 +23,6 @@ try{
  return [document.querySelectorAll('#choices button').length,...[17,22,23,24,25,13,26].map(canPlay)]
  })
  assert.deepEqual(check,[28,true,true,true,false,false,false,false])
- assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('skybound-campaign-keepsakes-v1')).length),20)
  await page.evaluate(()=>{
  document.querySelector('[data-level="1"]').click()
  let at=performance.now()
@@ -36,5 +35,5 @@ try{
  await card.locator('button').tap({timeout:20000})
  assert.equal(await card.isVisible(),false)
  assert.deepEqual(errors,[])
- console.log('Offline game on landscape touch screen, earlier campaign cosmetics, access rules and level start passed')
+ console.log('Offline game on landscape touch screen, access rules and level start passed')
 }finally{await browser.close()}

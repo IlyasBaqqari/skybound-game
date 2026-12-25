@@ -52,7 +52,7 @@ export const mechanics = {
     boltPoints: 4,
     // Seconds of light gravity from a full gauge.
     chargeTime: 4,
-    // A Super Jump charged and launched in that time also gets the light gravity.
+    // Super Jumps get the light gravity too.
     liftsSuperJump: true,
     // Extra jump height at chains of one, two, and three or more.
     firstLift: 1.056,
@@ -63,7 +63,7 @@ export const mechanics = {
   // Charges have two stages, reached at stageOneTime and at the full chargeTime.
   // Letting go before the first cancels. The launch factor turns height into
   // launch speed. It is twice normal gravity, and separate on purpose: a jump
-  // charged and launched during a Flow Charge then rises higher.
+  // during a Flow Charge then rises higher.
   superJump: {
     stageOneTime: 0.625,
     chargeTime: 1.25,

@@ -293,7 +293,7 @@ const parts={
   const raw=page.locator('.dtTextarea')
   assert(!(await raw.inputValue()).includes('skybound-dev-'))
   const edited=await saveOf(page)
-  for(const bad of ['nope','[]','{}','{"other":"1"}','{"skybound-onboarding-v1":"{"}','{"skybound-highland-outfits-v1":"\\"x\\""}','{"skybound-highland-outfits-v1":"{\\"rings\\":5}"}','{"skybound-lessons-1":"{}"}']){
+  for(const bad of ['nope','[]','{}','{"other":"1"}','{"skybound-onboarding-v1":"{"}','{"skybound-highland-outfits-v1":"\\"x\\""}','{"skybound-highland-outfits-v1":"{\\"rings\\":5}"}','{"skybound-lessons-1":"{}"}','{"skybound-auto-run":"on"}','{"skybound-save-version":"0"}']){
    await raw.fill(bad);await page.getByRole('button',{name:'Apply JSON & Reload'}).click()
    assert.match(await page.textContent('.dtStatus'),/Invalid save/,bad)
    assert.deepEqual(await saveOf(page),edited,'bad save changed nothing: '+bad)

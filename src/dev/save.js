@@ -2,13 +2,12 @@ import { levelKey, medals, order, sets } from '../levels/campaign.js'
 import { hasLesson } from '../levels/lessons.js'
 import { worlds } from '../worlds/shared/portal.js'
 import { sliceSlotCost } from '../player/abilities.js'
-import { backup, isGameKey, readSave, writeSave } from './backup.js'
+import { SAVE_VERSION, autoRunKey, isGameKey, versionKey } from '../core/save.js'
+import { backup, readSave, writeSave } from './backup.js'
 
 const WARDROBE = 'skybound-highland-outfits-v1'
 const JOURNEY = 'skybound-onboarding-v1'
-const KEEPSAKES = 'skybound-campaign-keepsakes-v1'
 const LESSONS = 'skybound-lessons-1'
-const AUTO_RUN = 'skybound-auto-run'
 const CURRENCIES = ['rings', 'coins', 'slices']
 export const lessonIds = order.filter(hasLesson)
 
@@ -25,7 +24,6 @@ const SHAPES = {
   [WARDROBE]: (v) => isObject(v) && CURRENCIES.every((k) => !(k in v) || Array.isArray(v[k])),
   [JOURNEY]: isObject,
   [LESSONS]: Array.isArray,
-  [KEEPSAKES]: Array.isArray,
 }
 const isRecord = (key) => /^(valley-|skybound-(rift|isles)-(run|flight)-)/.test(key)
 
@@ -135,9 +133,10 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
   const lessons = () => parse(get(LESSONS), [])
   const setLessons = (ids) => set(LESSONS, ids.length ? JSON.stringify(ids) : null)
 
+  // The version stays, or the next load would reset the new save too.
   function clear(match = () => true) {
     for (const key of new Set([...Object.keys(readSave()), ...draft.keys()]))
-      if (match(key)) set(key, null)
+      if (key !== versionKey && match(key)) set(key, null)
   }
 
   // Work out a preset's whole save. Auto-run is a control choice, so it stays.
@@ -157,9 +156,8 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
       look: preset.look ?? 0,
       gear: preset.gear ?? undefined,
     }
-    clear((key) => key !== AUTO_RUN)
+    clear((key) => key !== autoRunKey)
     set(WARDROBE, JSON.stringify(saved))
-    set(KEEPSAKES, '[]')
     preset.clearedLevels.forEach((id, i) => setTime(id, 32 + (i % 9) * 4.5))
     const read = preset.lessons
     setLessons(read === 'all' ? lessonIds : read === 'none' ? [] : read)
@@ -187,6 +185,8 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
       if (SHAPES[key] && !SHAPES[key](JSON.parse(value)))
         throw Error('"' + key + '" has the wrong kind of value')
     }
+    if (String(next[versionKey]) !== SAVE_VERSION)
+      throw Error('"' + versionKey + '" must be ' + SAVE_VERSION)
     clear()
     for (const [key, value] of entries) set(key, String(value))
   }
@@ -215,7 +215,7 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
       gear: data.gear ?? null,
       journey: journey(),
       lessons: lessons(),
-      autoRun: get(AUTO_RUN) === 'on',
+      autoRun: get(autoRunKey) === 'on',
       cleared: medals.filter((m) => best(m.id) > 0).length,
     }
   }
@@ -234,7 +234,7 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
     setSetCleared,
     setJourney,
     setLessons,
-    setAutoRun: (on) => set(AUTO_RUN, on ? 'on' : 'off'),
+    setAutoRun: (on) => set(autoRunKey, on ? 'on' : 'off'),
     setCosmetics: (patch) => setWardrobe(patch),
     clearRecords: () => clear(isRecord),
     wipe: () => clear(),

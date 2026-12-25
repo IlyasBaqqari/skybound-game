@@ -84,7 +84,7 @@ export const CONTROLS = [
     key: 'flowLiftsJump',
     section: 'Powers',
     label: 'Flow Charge Lifts Super Jump',
-    hint: 'Light gravity for a Super Jump charged and launched during a Flow Charge. Off uses normal gravity.',
+    hint: 'Light gravity for Super Jumps during a Flow Charge. Off uses normal gravity.',
   },
   {
     key: 'jumpChargeScale',

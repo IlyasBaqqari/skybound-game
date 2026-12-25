@@ -1,14 +1,6 @@
 import { showRewards, slotArt } from '../progression/rewards.js'
 import { sliceSlotCost } from '../player/abilities.js'
-import {
-  medals,
-  completed,
-  mastered,
-  earnedGear,
-  gearCourse,
-  sets,
-  retained,
-} from '../levels/campaign.js'
+import { medals, completed, mastered, earnedGear, gearCourse, sets } from '../levels/campaign.js'
 import * as T from 'three'
 import { makeRunner, outfits } from '../cosmetics/outfits.js'
 import { flightGear, wingArms } from '../cosmetics/flight-gear.js'
@@ -20,12 +12,6 @@ import { worlds, accessible, threshold, worldName } from '../worlds/shared/porta
 
 const $ = (id) => document.getElementById(id)
 const key = 'skybound-highland-outfits-v1'
-// Highland rings are saved by position. These two have moved, so older saves
-// still hold where they were.
-const movedRings = {
-  '-236.00,10.13,40.00': '-236.70,10.13,39.30',
-  '111.00,37.13,-204.00': '110.20,37.13,-203.30',
-}
 const lock =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>'
 const sheet =
@@ -235,7 +221,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
   const awaitingVisit = (i) => (i === starts[1] || i === starts[2]) && !visited(worldOf(i))
   const available = (i) =>
     i >= 19
-      ? mastered(setOf(i)) || retained(outfits[i].name)
+      ? mastered(setOf(i))
       : !awaitingVisit(i) &&
         accessible(worldOf(i), counts()) &&
         saved[worldOf(i)].size >= outfits[i].cost
@@ -253,16 +239,13 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
   try {
     const data = JSON.parse(localStorage.getItem(key))
     activeGear = allPatterns.slice(1).find((a) => a.name === data?.gear) ?? null
-    if (Array.isArray(data?.rings)) saved[0] = new Set(data.rings.map((id) => movedRings[id] ?? id))
+    if (Array.isArray(data?.rings)) saved[0] = new Set(data.rings)
     for (const [i, ids] of [
       [1, data?.coins],
       [2, data?.slices],
     ]) {
       if (!Array.isArray(ids)) continue
       const known = new Set(ids)
-      // Twelve former sea-lane slices now follow the open-water slalom.
-      if (i === 2)
-        for (let j = 0; j < 12; j++) if (known.has('21:' + (58 + j))) known.add('22:' + j)
       for (const area of groups[i])
         for (let n = 0; n < area.total; n++) {
           const id = area.index + ':' + n

@@ -1,3 +1,5 @@
+import { autoRunKey } from './save.js'
+
 export function createControls({ powerState, player, pos, abilities, $, session }) {
   const keys = new Set()
   const controls = {
@@ -49,7 +51,7 @@ export function createControls({ powerState, player, pos, abilities, $, session 
     resetInput()
   }
   try {
-    controls.autoRun = localStorage.getItem('skybound-auto-run') === 'on'
+    controls.autoRun = localStorage.getItem(autoRunKey) === 'on'
   } catch {}
 
   function autoAdvancing() {

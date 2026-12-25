@@ -6,13 +6,13 @@ export const HARD_FALL = mechanics.falling.hardLanding,
   OPEN_SUIT = mechanics.flight.suitOpenTime,
   OPEN_CHUTE = mechanics.flight.chuteOpenTime
 
-export function gravityFor({ surfTime, coasting, flowTime, floating, boostJump, flowJump }) {
+export function gravityFor({ surfTime, coasting, flowTime, floating, boostJump }) {
   const { normal, flowCharge, superRun } = mechanics.gravity
-  // A Super Jump keeps the gravity it launched with. Only one charged and
-  // launched during a Flow Charge is light.
-  if (boostJump) return flowJump && mechanics.flow.liftsSuperJump ? flowCharge : normal
+  const flowing = flowTime > 0 || floating
+  // A Flow Charge lightens a Super Jump like any other jump. A Super Run doesn't.
+  if (boostJump) return flowing && mechanics.flow.liftsSuperJump ? flowCharge : normal
   if (surfTime > 0 || coasting) return superRun
-  return flowTime || floating ? flowCharge : normal
+  return flowing ? flowCharge : normal
 }
 // Light gravity lands more softly, so it allows a longer drop.
 export function hardFall(powerState) {

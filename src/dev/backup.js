@@ -1,8 +1,8 @@
+import { isGameKey } from '../core/save.js'
+
 // Landing gear. The real save is copied before the tools can change anything.
 // While a test save is in use the copy is frozen, even across reloads.
 const KEY = 'skybound-dev-backup'
-export const isGameKey = (key) =>
-  /^(skybound|valley)-/.test(key) && !key.startsWith('skybound-dev-')
 
 export function readSave() {
   const save = {}
