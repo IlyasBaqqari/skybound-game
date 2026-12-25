@@ -36,15 +36,17 @@ export class FollowCamera {
     camera.updateProjectionMatrix()
   }
 
-  follow(dt, { pos, camY, yaw, pitch, impact, flight, pull, incline }) {
+  follow(dt, { pos, camY, yaw, pitch, impact, flight, pull, incline, blast = 0 }) {
     const { camera, zoomPose, shoulder, aim } = this
     const settings = mechanics.camera
     const { flightDistance, portraitDistance } = settings
     const distance =
       (flight ? flightDistance : camera.aspect < 1 ? portraitDistance : settings.distance) *
-      (1 + 1.12 * pull + 0.105 * zoomPose)
+      (1 + 1.12 * pull + 0.105 * zoomPose + 1.5 * blast)
     this.bankPitch = damp(this.bankPitch, incline, 12, dt)
-    const angle = lerp(pitch - this.bankPitch * 0.82, 0.074, zoomPose) + 0.014 * shoulder
+    // Rise as well as retreat after a wall hit, to look down on the blast.
+    const level = lerp(pitch - this.bankPitch * 0.82, 0.074, zoomPose) + 0.014 * shoulder
+    const angle = lerp(level, Math.max(level, 0.42), blast)
     const orbit =
       this.bankPitch > 0.1 ? Math.max(-1.12, angle) : Math.max(-0.19, Math.min(1.42, angle))
     const radius = distance * Math.cos(orbit)

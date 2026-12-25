@@ -16,6 +16,7 @@ export function createEdges({
   powerState,
   region,
   feedback,
+  abilities,
 }) {
   const { runner } = avatar
   const { gateAt } = gates
@@ -57,6 +58,7 @@ export function createEdges({
         !player.crash &&
         (missed || missedFloor || outside(pos, race.start, route, session.mode)))
     ) {
+      if (!transition.wipe && !player.crash) abilities.points = 0
       const before = transition.wipe
       transition.wipe += dt
       if (before < 0.47 && transition.wipe >= 0.47) {

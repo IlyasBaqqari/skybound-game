@@ -36,12 +36,20 @@ export function createJumps({ actor, progress, practiceRuns, feedback }) {
       const range = Math.hypot(next.x - pos.x, next.z - pos.z)
       const along = ((next.x - pos.x) * dx + (next.z - pos.z) * dz) / range
       if (along > 0.72 && (!session.mode || (!next.aerial && !next.wave && range < 15.6))) {
-        const light = powerState.flowTime > 0
-        const seconds = T.MathUtils.clamp(range / Math.hypot(player.vx, player.vz), 0.57, 0.93)
+        // These arcs were drawn at 24 m/s². A stronger pull needs a quicker hop
+        // to clear the same height, so times shrink and launch speeds grow.
+        const { normal, flowCharge } = mechanics.gravity
+        const gravity = powerState.flowTime > 0 ? flowCharge : normal
+        const pull = Math.max(1, Math.sqrt(gravity / 24))
+        const seconds = T.MathUtils.clamp(
+          range / Math.hypot(player.vx, player.vz),
+          0.57 / pull,
+          0.93 / pull,
+        )
         player.vy = T.MathUtils.clamp(
-          (light ? mechanics.gravity.flowCharge / 2 : 12) * seconds + (next.y - pos.y) / seconds,
-          5.6,
-          dir < 0 ? 14.9 : 11.2,
+          (gravity / 2) * seconds + (next.y - pos.y) / seconds,
+          5.6 * pull,
+          (dir < 0 ? 14.9 : 11.2) * pull,
         )
       }
     }

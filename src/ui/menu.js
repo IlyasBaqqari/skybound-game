@@ -221,7 +221,10 @@ export function createMenu({
     }
     $('restart').hidden = choose || tracking || finalLesson
     $('restart').textContent = session.mode ? 'Restart run' : 'Return to Portal'
-    $('restart').onclick = () => changeMode(session.mode)
+    $('restart').onclick = () => {
+      changeMode(session.mode)
+      transition.toPortal = !session.mode && !!transition.wipe
+    }
   }
 
   function openRewards() {

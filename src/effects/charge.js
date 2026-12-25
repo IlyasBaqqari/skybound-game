@@ -1,12 +1,7 @@
 import * as T from 'three'
 import { types } from '../player/abilities.js'
 
-// The halo sits behind the runner's opaque meshes. Depth testing also keeps
-// the light and particles hidden behind nearby walls.
-export function chargeEffect(runner) {
-  const root = new T.Group()
-  root.position.y = 1
-  runner.add(root)
+function glowTexture() {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 128
   const ctx = canvas.getContext('2d')
@@ -21,7 +16,56 @@ export function chargeEffect(runner) {
     gradient.addColorStop(r, 'rgba(255,255,255,' + a + ')')
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, 128, 128)
-  const texture = new T.CanvasTexture(canvas)
+  return new T.CanvasTexture(canvas)
+}
+
+// A soft green glow while Flow Charge lasts. When the time runs out mid-jump it
+// fades but stays lit until landing, because the light gravity does too.
+export function flowAura(runner) {
+  const root = new T.Group()
+  root.position.y = 1.05
+  root.visible = false
+  runner.add(root)
+  const glow = new T.Sprite(
+    new T.SpriteMaterial({ map: glowTexture(), color: 0x3dff9e, transparent: true }),
+  )
+  glow.material.depthWrite = false
+  root.add(glow)
+  const ink = new T.MeshBasicMaterial({ color: 0xa6ffd0, transparent: true, depthWrite: false })
+  const shard = new T.OctahedronGeometry(1)
+  const motes = Array.from({ length: 10 }, () => {
+    const mote = new T.Mesh(shard, ink)
+    root.add(mote)
+    return mote
+  })
+  let level = 0,
+    clock = 0
+  return (dt, { flowTime, floating }) => {
+    const goal = flowTime > 0 ? 1 : floating ? 0.3 : 0
+    level = T.MathUtils.damp(level, goal, flowTime > 0 ? 9 : floating ? 1.6 : 7, dt)
+    root.visible = level > 0.02
+    if (!root.visible) return
+    clock += dt
+    const pulse = 1 + 0.06 * Math.sin(clock * 5)
+    glow.scale.set(2.7 * pulse, 3.5 * pulse, 1)
+    glow.material.opacity = 0.72 * level
+    ink.opacity = 0.85 * level
+    motes.forEach((mote, i) => {
+      const turn = i * 2.4 + clock * 1.3,
+        rise = (clock * 0.55 + i * 0.237) % 1
+      mote.position.set(0.72 * Math.cos(turn), rise * 2.3 - 1.05, 0.72 * Math.sin(turn))
+      mote.scale.set(0.022, 0.075, 0.022).multiplyScalar(Math.sin(rise * Math.PI))
+    })
+  }
+}
+
+// The halo sits behind the runner's opaque meshes. Depth testing also keeps
+// the light and particles hidden behind nearby walls.
+export function chargeEffect(runner) {
+  const root = new T.Group()
+  root.position.y = 1
+  runner.add(root)
+  const texture = glowTexture()
   const halo = new T.Sprite(
     new T.SpriteMaterial({
       map: texture,
@@ -180,6 +224,7 @@ export function dashGhost(body, limbs) {
     const { r, b } = part.material.color
     const tone = b > 0.8 ? 0xe4bcff : r > 0.5 ? 0x9b39ff : 0x5414ad
     if (!palette.has(tone)) {
+      const shade = new T.Color(tone).getHSL({}).l
       const material = new T.MeshStandardMaterial({
         color: tone,
         emissive: tone,
@@ -198,6 +243,10 @@ export function dashGhost(body, limbs) {
  `,
         )
       }
+      material.userData = {
+        grey: new T.Color().setHSL(0.6, 0.06, 0.3 + shade * 0.5),
+        purple: new T.Color(tone),
+      }
       palette.set(tone, material)
     }
     part.material = palette.get(tone)
@@ -205,6 +254,16 @@ export function dashGhost(body, limbs) {
   for (const { leg, arm, k } of limbs) {
     ghost.children[body.children.indexOf(leg)].rotation.x = 0.5 * k
     ghost.children[body.children.indexOf(arm)].rotation.set(-0.5 * k, 0, k * 0.32)
+  }
+  // Grey while a release would only cancel, purple at stage I, vivid at stage II.
+  ghost.userData.showStage = (stage) => {
+    for (const material of palette.values()) {
+      const { grey, purple } = material.userData
+      material.color.copy(grey).lerp(purple, [0, 0.72, 1][stage])
+      material.emissive.copy(material.color)
+      material.emissiveIntensity = [0.12, 0.4, 0.95][stage]
+      material.opacity = [0.6, 0.82, 0.95][stage]
+    }
   }
   return ghost
 }

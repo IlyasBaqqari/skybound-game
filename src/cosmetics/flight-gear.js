@@ -73,7 +73,8 @@ export function flightGear(body, runner, paint) {
   const wings = [],
     borders = [],
     panels = [],
-    cords = []
+    cords = [],
+    gores = []
   const add = (parent, geometry, material, x, y, z) => {
     const mesh = new T.Mesh(geometry, material)
     mesh.position.set(x, y, z)
@@ -82,31 +83,16 @@ export function flightGear(body, runner, paint) {
   }
   paint.shell.side = T.DoubleSide
   for (const side of [-1, 1]) {
-    const geo = new T.BufferGeometry()
-    geo.setAttribute(
-      'position',
-      new T.Float32BufferAttribute(
-        [0, 0.25, 0, side * 1.08, 0.16, 0, side * 0.3, -0.93, 0, 0, -0.83, 0],
-        3,
-      ),
-    )
-    geo.setAttribute(
-      'uv',
-      new T.Float32BufferAttribute([0.5, 1, 0.5 + side * 0.5, 1, 0.5 + side * 0.14, 0, 0.5, 0], 2),
-    )
-    geo.setIndex([0, 1, 2, 2, 3, 0])
-    geo.computeVertexNormals()
-    wings.push(add(suit, geo, paint.shell, 0, 0, 0))
-    const stripe = add(
-      suit,
-      new T.BoxGeometry(0.07, 1.32, 0.035),
-      paint.plate,
-      side * 0.64,
-      -0.4,
-      0,
-    )
-    stripe.rotation.z = -side * 0.61
-    borders.push(stripe)
+    // One sheet of cloth per side. spread() shapes it from a cape to a wing.
+    const cloak = new T.PlaneGeometry(1, 1, 10, 8)
+    const grid = Array.from({ length: cloak.attributes.position.count }, (_, j) => ({
+      across: cloak.attributes.position.getX(j) + 0.5,
+      down: 0.5 - cloak.attributes.position.getY(j),
+    }))
+    const wing = add(suit, cloak, paint.shell, 0, 0, 0)
+    wing.frustumCulled = false
+    wings.push({ wing, grid, side, width: 1.08, tail: 0.3, drop: -0.93 })
+    borders.push(add(suit, new T.BoxGeometry(0.07, 1.32, 0.05), paint.plate, 0, 0, 0))
     for (const depth of [-1, 1]) {
       const start = new T.Vector3(side * 0.36, 1.35, depth * 0.12),
         end = new T.Vector3(side * 2.7, 4.6, depth * 0.84)
@@ -138,12 +124,17 @@ export function flightGear(body, runner, paint) {
     panel.rotation.z = -x * 0.205
     panels.push({ panel, original })
   }
-  const gores = 12
-  for (let i = 0; i < gores; i++) {
-    const turn = (2 * Math.PI) / gores
+  const goreCount = 12
+  for (let i = 0; i < goreCount; i++) {
+    const turn = (2 * Math.PI) / goreCount
     const gore = new T.SphereGeometry(2.7, 3, 7, i * turn, turn, 0, Math.PI * 0.46)
-    const panel = add(dome, gore, i % 2 ? paint.plate : paint.shell, 0, 3.9, 0)
+    // One print runs right round the dome. Its mirrored ends meet at the seam.
+    const { uv } = gore.attributes
+    for (let j = 0; j < uv.count; j++) uv.setX(j, (i + uv.getX(j)) / goreCount)
+    const original = i % 2 ? paint.plate : paint.shell
+    const panel = add(dome, gore, original, 0, 3.9, 0)
     panel.scale.y = 0.72
+    gores.push({ panel, original })
     const angle = i * turn,
       start = new T.Vector3(0, 1.45, 0),
       end = new T.Vector3(-2.66 * Math.cos(angle), 4.14, 2.66 * Math.sin(angle))
@@ -155,6 +146,84 @@ export function flightGear(body, runner, paint) {
     )
     cord.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), end.sub(start).normalize())
   }
+  // Shoulder pads and a harness go on when the suit is readied and stay on in flight.
+  const ready = new T.Group()
+  ready.visible = false
+  body.add(ready)
+  for (const side of [-1, 1]) {
+    const pad = add(
+      ready,
+      new RoundedBoxGeometry(0.36, 0.17, 0.5, 1, 0.07),
+      paint.plate,
+      side * 0.47,
+      1.45,
+      0,
+    )
+    pad.rotation.z = -side * 0.3
+    add(ready, new RoundedBoxGeometry(0.2, 0.07, 0.52, 1, 0.03), cable, side * 0.5, 1.545, 0)
+    const strap = add(ready, new T.BoxGeometry(0.09, 0.62, 0.04), cable, side * 0.14, 1.14, -0.25)
+    strap.rotation.z = side * 0.42
+  }
+  add(ready, new T.BoxGeometry(0.17, 0.15, 0.06), paint.plate, 0, 1.1, -0.27)
+
+  // Shape the cloth, always behind the runner. At 0 it hangs from the shoulders
+  // as a pleated cape that trails behind a run. At 1 its top edge is pulled out
+  // along the backs of the arms. A stiff edge runs down each side throughout.
+  const mix = T.MathUtils.lerp
+  const up = new T.Vector3(0, 1, 0),
+    top = new T.Vector3(),
+    hem = new T.Vector3()
+  let shaped = 1
+  // Wind sends ripples down the cloth, strongest at the hem and still at the arms.
+  function spread(amount, trail = 0, wind = 0, time = 0) {
+    shaped = amount
+    const sin = Math.sin(-trail),
+      cos = Math.cos(trail)
+    for (const [i, { wing, grid, side, width, tail, drop }] of wings.entries()) {
+      const { position, uv } = wing.geometry.attributes
+      function place(point, across, down) {
+        // Clear the backpack in the middle, and stay close to the arms outside.
+        const pack = 0.16 * Math.min(1, down * 3) * (1 - across * across)
+        const pleat = Math.sin(across * 13) * (0.25 + down)
+        const hang = -down * (1.02 + 0.2 * across),
+          back = 0.05 + 0.2 * down + pack + 0.085 * pleat - 0.16 * across * across
+        const cape = across * (0.55 + 0.3 * down),
+          wingX = across * mix(width, tail + 0.42, down)
+        const loose = wind * down * (1 - 0.75 * across ** 4)
+        const ruffle =
+          loose *
+          (0.075 * Math.sin(down * 6 - time * 15 + side * across * 2.2) +
+            0.035 * Math.sin(across * 9 + side - time * 23))
+        return point.set(
+          side * mix(cape, wingX, amount),
+          mix(0.35 + hang * cos - back * sin, mix(0.3, drop + 0.1 * (1 - across), down), amount),
+          ruffle +
+            mix(
+              0.25 + hang * sin + back * cos,
+              0.27 +
+                0.24 * Math.min(1, 0.4 + down * 3) * (1 - across * across) +
+                0.03 * pleat -
+                0.09 * across,
+              amount,
+            ),
+        )
+      }
+      for (const [j, { across, down }] of grid.entries()) {
+        place(top, across, down)
+        position.setXYZ(j, top.x, top.y, top.z)
+        uv.setXY(j, 0.5 + side * across * 0.5, 1 - down)
+      }
+      position.needsUpdate = uv.needsUpdate = true
+      wing.geometry.computeVertexNormals()
+      place(top, 1, 0)
+      place(hem, 1, 1)
+      const edge = borders[i]
+      edge.position.lerpVectors(top, hem, 0.5)
+      edge.scale.y = top.distanceTo(hem) / 1.32
+      edge.quaternion.setFromUnitVectors(up, top.sub(hem).normalize())
+    }
+  }
+
   // Cut, camber and sweep belong to the equipped set across all worlds.
   function apply(area, look = 0) {
     const map = area ? fabric(area) : null
@@ -191,28 +260,15 @@ export function flightGear(body, runner, paint) {
     ][shape]
     const width = reach + variant * 0.042,
       drop = tip - variant * 0.042
-    wings.forEach((wing, i) => {
-      const side = i ? 1 : -1,
-        geo = wing.geometry,
+    wings.forEach((sheet, i) => {
+      const { wing } = sheet,
         edge = borders[i]
-      const v = geo.attributes.position
-      v.setXYZ(1, side * width, 0.16, 0)
-      v.setXYZ(2, side * tail, drop, 0)
-      v.needsUpdate = true
-      geo.computeVertexNormals()
-      geo.computeBoundingSphere()
+      Object.assign(sheet, { width, tail, drop })
       wing.material = area ? cloth : paint.shell
       edge.material = area ? cable : paint.plate
-      if (shape) {
-        edge.position.set((side * (width + tail)) / 2, (0.16 + drop) / 2, 0)
-        edge.rotation.z = -side * Math.atan2(width - tail, 0.16 - drop)
-        edge.scale.y = Math.hypot(width - tail, 0.16 - drop) / 1.32
-      } else {
-        edge.position.set(side * 0.64, -0.4, 0)
-        edge.rotation.z = -side * 0.61
-        edge.scale.y = 1
-      }
     })
+    spread(shaped)
+    for (const { panel, original } of gores) panel.material = area ? cloth : original
     const arch = bow + variant * 0.008
     for (const [j, { panel, original }] of panels.entries()) {
       const i = j - 6,
@@ -234,5 +290,5 @@ export function flightGear(body, runner, paint) {
       cord.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), end.sub(start).normalize())
     }
   }
-  return { suit, canopy, dome, apply }
+  return { suit, canopy, dome, ready, spread, apply }
 }

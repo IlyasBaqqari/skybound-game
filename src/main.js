@@ -17,11 +17,11 @@ import { createTide } from './progression/tide.js'
 import { islandEffects, islandFlights } from './worlds/solara-isles/isles.js'
 import { riftFlights } from './worlds/saffron-rift/rift.js'
 import { flightGear } from './cosmetics/flight-gear.js'
-import { chargeEffect } from './effects/charge.js'
+import { chargeEffect, flowAura } from './effects/charge.js'
 import { createEquipment } from './player/equipment.js'
 import { createFinds } from './progression/finds.js'
+import { createSpares } from './progression/spares.js'
 import { createKit } from './ui/gear.js'
-import { introduction } from './levels/lessons.js'
 import { Abilities } from './player/abilities.js'
 import { FollowCamera, baseFov } from './core/camera.js'
 
@@ -185,7 +185,11 @@ const tide = createTide(
     resetInput()
   },
   () => abilities.capacity,
+  (kind) => spares.place(kind),
+  (item, distance) =>
+    abilities.fade(item, distance < 14 && abilities.owns('surf') && abilities.refuses('surf')),
 )
+const spares = createSpares({ region: terrain.region, session, abilities, tide })
 const chargeFX = chargeEffect(runner)
 
 const decks = createPlatforms({
@@ -231,7 +235,7 @@ const practiceRuns = createPractice({
   withinDeck: (value) => withinDeck(value),
 })
 const { runs, practiceRecords, practice, checkPracticeGates, practiceLanding } = practiceRuns
-const navigation = createNavigation({ terrain, platforms, collections, runs, race })
+const navigation = createNavigation({ terrain, platforms, collections, runs, race, fieldFloor })
 const input = createControls({ powerState, player, pos, abilities, $, session })
 const { cancelHold, resetInput, resume, keys, controls, showAutoRun, forwardPress } = input
 const {
@@ -276,11 +280,11 @@ const finds = createFinds({
   region,
   session,
   mountainPath: mountain.mountainPath,
-  height,
+  platforms,
   onFind: (id) => {
     session.paused = true
     resetInput()
-    introduction(id, resume)
+    closet.unveil(id, resume)
   },
 })
 
@@ -291,6 +295,8 @@ const recovery = createRecovery({
   suit,
   canopy,
   dome,
+  ready: gear.ready,
+  spread: gear.spread,
   avatar,
   region,
   mountain,
@@ -469,6 +475,7 @@ const { splash, swim } = createSwimming({
 })
 const flightGearControls = createFlight({
   pos,
+  platforms,
   collision,
   feedback,
   powerState,
@@ -477,7 +484,10 @@ const flightGearControls = createFlight({
   canopy,
   suit,
   dome,
+  ready: gear.ready,
+  spread: gear.spread,
   equipment,
+  abilities,
   session,
   portal,
   transition,
@@ -508,6 +518,7 @@ const { turn, boundaries } = createEdges({
   powerState,
   region,
   feedback,
+  abilities,
 })
 const { stepSpecial } = createSpecialMoves({
   actor,
@@ -723,6 +734,7 @@ const aim = createAim({
 const { dashTrail, showDashAim } = aim
 const { speedEffects } = createSpeedEffects({
   chargeFX,
+  drawAura: flowAura(runner),
   abilities,
   chase,
   powerState,
@@ -847,6 +859,7 @@ const { build } = createWorldBuilder({
   recovery,
   resume,
   finds,
+  spares,
 })
 
 let previous = performance.now(),

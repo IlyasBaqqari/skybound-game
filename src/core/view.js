@@ -53,6 +53,7 @@ export function createView({
       impact: player.impact,
       flight: player.flight,
       pull: portal.pull,
+      blast: player.crash?.burst ? T.MathUtils.smoothstep(player.crash.time, 0, 0.4) : 0,
       incline: powerState.surfTime ? (park.riding ? park.tilt : Math.atan(powerState.grade)) : 0,
     })
     runner.visible = camera.position.distanceTo(aim) > 1.18

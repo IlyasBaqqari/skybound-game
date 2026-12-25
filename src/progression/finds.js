@@ -3,7 +3,15 @@ import { items } from '../player/equipment.js'
 
 // Equipment waiting at the top of a climb: the paraglider on the Highland
 // summit and the wingsuit on Sunspire.
-export function createFinds({ scene, equipment, region, session, mountainPath, height, onFind }) {
+export function createFinds({
+  scene,
+  equipment,
+  region,
+  session,
+  mountainPath,
+  platforms,
+  onFind,
+}) {
   const root = new T.Group()
   root.visible = false
   scene.add(root)
@@ -37,23 +45,19 @@ export function createFinds({ scene, equipment, region, session, mountainPath, h
   beam.position.y = 17
   root.add(crate, ring, beam)
   let waiting = null
-  // A Super Jump token already stands on the Highland summit, so set the crate
-  // beside it on the most level side.
-  function beside({ x, y, z }) {
-    const spots = Array.from({ length: 16 }, (_, i) => {
-      const u = x + 4 * Math.sin((i * Math.PI) / 8),
-        v = z + 4 * Math.cos((i * Math.PI) / 8)
-      return { x: u, y: height(u, v), z: v }
-    })
-    return spots.reduce((a, b) => (Math.abs(b.y - y) < Math.abs(a.y - y) ? b : a))
+  // The wingsuit waits near the end of Sunspire's launch deck, facing the hoops.
+  function spot() {
+    if (!region.worldIndex) return mountainPath.at(-1)
+    const deck = platforms.find((p) => p.sailRun === 'Sunwake')
+    return deck && { x: deck.x + deck.w / 2 - 4.5, y: deck.y, z: deck.z }
   }
   return {
     place() {
       const id = session.mode ? null : ['glider', 'wingsuit'][region.worldIndex]
-      const top = mountainPath.at(-1)
-      waiting = id && top && !equipment.owns(id) ? id : null
+      const top = id && spot()
+      waiting = top && !equipment.owns(id) ? id : null
       root.visible = !!waiting
-      if (waiting) root.position.copy(region.worldIndex ? top : beside(top))
+      if (waiting) root.position.copy(top)
     },
     get waiting() {
       return waiting && items[waiting]

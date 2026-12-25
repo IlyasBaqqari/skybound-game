@@ -50,7 +50,12 @@ export function createRender({
       pos,
       player.yaw,
       powerState.surfTime,
-      player.crash?.burning ? player.crash.time : null,
+      // Lava keeps burning. A wall hit throws the same embers, faster.
+      player.crash?.burning
+        ? player.crash.time
+        : player.crash?.burst
+          ? player.crash.time * 1.35
+          : null,
     )
     updateLight()
     hud()

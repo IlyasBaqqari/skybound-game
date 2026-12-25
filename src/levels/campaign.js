@@ -331,10 +331,10 @@ export function levelList(enter, format) {
         '</small>'
       btn.title =
         m.set === 0
-          ? m.skill + ' · Four flight sets and a master outfit at ' + gearCourse(m)
+          ? m.skill + ' · Four wraps and a master outfit at ' + gearCourse(m)
           : m.skill +
             ' · ' +
-            (earnedGear(m) ? m.name + ' flight set' : 'Flight set') +
+            (earnedGear(m) ? m.name + ' wrap' : 'Wrap') +
             (m.outfit ? ' + ' + (mastered(m.set) ? m.outfit : 'master outfit') : '')
       btn.onclick = () => {
         if (canEnter(id)) enter(id)
@@ -391,7 +391,7 @@ export function progress(counts, puzzles, storage) {
     medals.filter(earnedGear).length +
     ' / ' +
     order.length +
-    ' flight sets</span></h3><div class="seriesStats">' +
+    ' wraps</span></h3><div class="seriesStats">' +
     sets
       .map(
         (s, i) =>

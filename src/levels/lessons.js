@@ -427,34 +427,12 @@ export function introduction(stage, done) {
       'Switch modes',
       '#88e8ff',
       pause + ', then choose Levels for timed courses or Playground to explore.',
-      'Try Frostline Pass in Levels to earn Street Rebel and four flight sets.',
+      'Try Frostline Pass in Levels to earn Street Rebel and four wraps.',
       'Start exploring',
     ],
-    glider: [
-      'New equipment',
-      'Paraglider',
-      '#6efab9',
-      (coarse ? 'Jump, then tap Paraglider' : 'Jump, then press Q') +
-        ' once you are over 10 m up. It works after a Super Jump too.',
-      (coarse ? 'Tap the bag icon' : 'Press G') + ' to open Gear and choose what you carry.',
-      'Got it',
-    ],
-    wingsuit: [
-      'New equipment',
-      'Wingsuit',
-      '#ffae70',
-      (coarse ? 'Tap Wingsuit' : 'Press Q') +
-        ' on the ground to ready the suit, then leave the edge. It opens as you fall.',
-      (coarse ? 'Tap it again' : 'Press Q again') +
-        ' for the emergency parachute, which drops almost straight down. ' +
-        (coarse ? 'The bag icon' : 'G') +
-        ' opens Gear.',
-      'Got it',
-      'hoop',
-    ],
   }
-  const [label, name, color, first, second, button, art = stage] = cards[stage]
-  present(label, name, art, color, first, second, button, done)
+  const [label, name, color, first, second, button] = cards[stage]
+  present(label, name, stage, color, first, second, button, done)
 }
 function present(label, name, type, color, first, second, button, done) {
   card.style.setProperty('--ink', color)

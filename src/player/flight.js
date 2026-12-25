@@ -5,6 +5,7 @@ import * as T from 'three'
 
 export function createFlight({
   pos,
+  platforms,
   collision,
   feedback,
   powerState,
@@ -13,7 +14,10 @@ export function createFlight({
   canopy,
   suit,
   dome,
+  ready,
+  spread,
   equipment,
+  abilities,
   session,
   portal,
   transition,
@@ -36,26 +40,22 @@ export function createFlight({
   const { waterAt, deepWater } = water
   const { finishLanding } = landing
 
-  // The suit hangs like a short cape while it waits.
-  const FOLDED = 0.42
-
   function enoughHeight() {
     if (pos.y - below() > mechanics.flight.minHeight) return true
     feedback('Need over 10 m')
     return false
   }
 
-  function openQuickChute() {
+  function openGlider() {
     powerState.autoChute = false
     if (!enoughHeight()) return
     if (powerState.surfTime) endSurf()
-    powerState.boostJump = powerState.autoChute = false
-    player.flight = 'land'
-    player.deploy = OPEN_CHUTE
-    player.vy = -3
-    canopy.visible = true
+    powerState.boostJump = player.cutAway = false
+    player.flight = 'chute'
+    player.deploy = 0
     suit.visible = false
-    canopy.scale.setScalar(1)
+    canopy.scale.setScalar(0.01)
+    canopy.visible = true
   }
 
   function canFly() {
@@ -102,8 +102,6 @@ export function createFlight({
     }
     if (player.ground) {
       player.prepared = !player.prepared
-      suit.visible = player.prepared
-      suit.scale.setScalar(FOLDED)
       feedback(player.prepared ? 'Wingsuit ready · Leave the edge' : 'Wingsuit stowed', 1)
       return
     }
@@ -111,12 +109,63 @@ export function createFlight({
       feedback(player.prepared ? 'Opens over 10 m' : 'Ready the wingsuit on the ground', 1)
   }
 
-  // A ready suit opens by itself once the player is falling from a real height.
+  // Drape the suit as a cape while it waits, pull it taut to fly, and let it
+  // hang again under the parachute.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)')
+  let taut = 0,
+    trail = 0,
+    flutter = 0
+  function shapeSuit(dt) {
+    ready.visible = player.prepared
+    if (!player.flight) suit.visible = player.prepared
+    if (!suit.visible) return
+    const flying = player.flight && player.flight !== 'land'
+    const speed = Math.hypot(player.vx, player.vz)
+    const wind = flying ? 0 : Math.min(1.05, speed * 0.045 + Math.max(0, -player.vy) * 0.05)
+    trail = T.MathUtils.damp(trail, wind, 7, dt)
+    taut = flying ? Math.min(1, taut + dt / OPEN_SUIT) : Math.max(0, taut - dt * 3)
+    flutter += dt
+    const ripple = calm.matches ? 0 : Math.min(1, Math.hypot(speed, player.vy) / 24)
+    spread(taut * taut * (3 - 2 * taut), trail, ripple, flutter)
+  }
+
+  // Whether a deck is still within reach: close ahead and just below, or under
+  // the current arc. The suit waits for these, so it never spoils a normal hop.
+  function deckAhead() {
+    const speed = Math.hypot(player.vx, player.vz)
+    for (const p of platforms) {
+      const drop = pos.y - p.y
+      if (drop < 0 || drop > 20) continue
+      if (inside(p)) return true
+      if (drop > 8) continue
+      const dx = p.x - pos.x,
+        dz = p.z - pos.z
+      const gap = Math.max(Math.abs(dx) - p.w / 2, Math.abs(dz) - p.d / 2)
+      const along = dx * player.vx + dz * player.vz
+      if (gap < 9 && along > 0.4 * speed * Math.hypot(dx, dz)) return true
+    }
+    let from = pos.y
+    for (let t = 0.08; t < 1.21; t += 0.08) {
+      const spot = { x: pos.x + player.vx * t, z: pos.z + player.vz * t }
+      spot.y = pos.y + player.vy * t - (mechanics.gravity.normal / 2) * t * t
+      if (spot.y <= height(spot.x, spot.z)) return t < 0.81
+      for (const p of localPlatforms(spot))
+        if (from >= p.y && spot.y <= p.y && inside(p, spot)) return true
+      from = spot.y
+    }
+    return false
+  }
+
+  // A power chain keeps the suit folded, so it can't cut in between two powers.
+  const chaining = () => session.mode && abilities.trialSlots > 1 && abilities.stack.length > 0
+
+  // A ready suit opens by itself at the top of a jump into open air. Hops between
+  // decks leave it folded.
   function openPreparedSuit() {
-    if (!player.prepared || player.flight || player.vy > 0 || !canFly()) return
-    if (pos.y - below() <= mechanics.flight.minHeight) return
+    if (!player.prepared || player.flight || player.vy > 0 || player.grace > 0 || !canFly()) return
+    if (pos.y - below() <= mechanics.flight.minHeight || chaining() || deckAhead()) return
     if (powerState.surfTime) endSurf()
-    powerState.boostJump = powerState.autoChute = player.cutAway = player.prepared = false
+    powerState.boostJump = powerState.autoChute = player.cutAway = false
     player.flight = 'opening'
     player.deploy = 0
     suit.visible = true
@@ -150,22 +199,15 @@ export function createFlight({
         return
       }
       // A queued glider still checks the actual surface at the apex.
-      if (pos.y - below() + (player.vy * player.vy) / 48 > mechanics.flight.minHeight)
+      if (
+        pos.y - below() + (player.vy * player.vy) / (2 * mechanics.gravity.normal) >
+        mechanics.flight.minHeight
+      )
         powerState.autoChute = true
       else feedback('Need over 10 m')
       return
     }
-    if (!enoughHeight()) return
-    if (powerState.boostJump) {
-      openQuickChute()
-      return
-    }
-    if (powerState.surfTime) endSurf()
-    player.cutAway = false
-    player.flight = 'chute'
-    player.deploy = 0
-    canopy.scale.setScalar(0.01)
-    canopy.visible = true
+    openGlider()
   }
 
   function fly(dt, x, z) {
@@ -173,7 +215,7 @@ export function createFlight({
     if (player.flight === 'opening' && player.deploy >= OPEN_SUIT - 1e-8) player.flight = 'glide'
     if (player.flight === 'chute' && player.deploy >= OPEN_CHUTE - 1e-8) {
       player.flight = 'land'
-      suit.visible = false
+      suit.visible = player.dome
     }
     const open = player.flight === 'opening' ? player.deploy / OPEN_SUIT : 1
     const brake = player.flight === 'land' ? 1 : 0
@@ -225,7 +267,6 @@ export function createFlight({
       arm.rotation.set(0, 0, k * (1.62 + brake * 0.92))
       leg.rotation.set(0.2, 0, k * 0.18)
     }
-    suit.scale.setScalar(Math.max(0.001, open * (1 - brake)))
     // The gathered canopy stays visibly narrow until the landing check switches.
     if (player.dome) {
       const t = Math.min(1, player.flight === 'land' ? 1 : player.deploy / OPEN_CHUTE)
@@ -240,20 +281,23 @@ export function createFlight({
     if (surface.y < pos.y) surface = gateLanding(from) || surface
     const level = waterAt(pos.x, pos.z)
     if (pos.y <= level && surface.y < level && deepWater(pos.x, pos.z)) {
-      splash(Math.max(player.apex - level, (player.vy * player.vy) / 48))
+      // An open parachute or glider has already broken the fall.
+      const speedDrop = (player.vy * player.vy) / (2 * mechanics.gravity.normal)
+      splash(player.flight === 'land' ? speedDrop : Math.max(player.apex - level, speedDrop))
       return
     }
     if (mechanics.lava.burns && region.isles && atLava(pos.x, pos.z) && pos.y <= lavaY) return
     if (pos.y <= surface.y) {
       pos.y = surface.y
-      if (player.flight !== 'land' && mechanics.falling.canCrash) {
+      // Touching down before the suit is fully open is still an ordinary landing.
+      if (player.flight !== 'land' && player.flight !== 'opening' && mechanics.falling.canCrash) {
         wreck()
         return
       }
-      clearFlight()
+      clearFlight(true)
       player.apex = pos.y
       finishLanding(surface)
     }
   }
-  return { openQuickChute, openPreparedSuit, canFly, useEquipment, fly }
+  return { openGlider, openPreparedSuit, shapeSuit, canFly, useEquipment, fly }
 }

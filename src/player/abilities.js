@@ -38,6 +38,8 @@ function drawSlot(slot, power, next) {
   slot.innerHTML = power ? powerIcon(power) : ''
 }
 const cells = $('cells').children
+const dullShell = new T.MeshBasicMaterial({ color: '#646e79' })
+const dullInk = new T.MeshBasicMaterial({ color: '#aeb7c2' })
 export class Abilities {
   constructor(world) {
     this.world = world
@@ -54,6 +56,7 @@ export class Abilities {
     this.auto = null
     this.flash = 0
     this.points = 0
+    this.flowing = false
     this.stack = []
     this.charge = null
     for (const item of this.items) {
@@ -94,7 +97,9 @@ export class Abilities {
     if (this.armed === 'dash') return mechanics.superDash.chargeTime
     return 1
   }
+  // Points banked while Flow Charge runs would start the next one early.
   gain(n) {
+    if (this.flowing) return
     this.points = Math.min(mechanics.flow.gaugeSize, this.points + n)
   }
   get full() {
@@ -108,12 +113,12 @@ export class Abilities {
     return this.inLevel ? this.trialSlots || 1 : this.capacity
   }
   // Full storage turns pickups away. The Playground holds one of each power.
-  refusal(kind) {
-    if (!this.inLevel && this.stack.includes(kind)) return types[kind].name + ' already stored'
-    return this.stack.length >= this.slots ? 'Power slots full' : ''
+  // Pickups that would be turned away go grey as the player gets close.
+  refuses(kind) {
+    return (!this.inLevel && this.stack.includes(kind)) || this.stack.length >= this.slots
   }
   store(kind) {
-    if (this.refusal(kind)) return false
+    if (this.refuses(kind)) return false
     this.stack.push(kind)
     return true
   }
@@ -124,10 +129,25 @@ export class Abilities {
   get fraction() {
     return Math.min(1, (this.charge || 0) / this.duration)
   }
-  // Stage one arrives halfway through the charge, stage two at the end.
+  // How far through the charge stage one arrives. Stage two takes all of it.
+  get stageOneAt() {
+    const { superJump, superDash } = mechanics
+    const { stageOneTime, chargeTime } = this.armed === 'dash' ? superDash : superJump
+    return stageOneTime / chargeTime
+  }
   get chargeStage() {
     if (this.charge === null) return 0
-    return this.fraction >= 1 - 1e-6 ? 2 : this.fraction >= 0.5 - 1e-6 ? 1 : 0
+    return this.fraction >= 1 - 1e-6 ? 2 : this.fraction >= this.stageOneAt - 1e-6 ? 1 : 0
+  }
+  // Where the aiming ghost stands. It leaves the runner and passes each stage's
+  // distance as that stage arrives.
+  get reach() {
+    if (this.auto) return this.auto.amount * this.fraction
+    const { stageOneDistance, stageTwoDistance } = mechanics.superDash
+    const { fraction, stageOneAt } = this
+    return fraction < stageOneAt
+      ? stageOneDistance * (fraction / stageOneAt)
+      : T.MathUtils.mapLinear(fraction, stageOneAt, 1, stageOneDistance, stageTwoDistance)
   }
   get distance() {
     if (!this.armed) return 0
@@ -171,6 +191,16 @@ export class Abilities {
     this.world.add(root)
     this.items.push({ kind: 'surf', x, y: y + 1.95, z, root, shared: true, refill, cooldown: 0 })
   }
+  // Super Run tokens share their materials, so swap them rather than recolour.
+  fade(item, grey) {
+    if (!!item.grey === grey) return
+    item.grey = grey
+    item.root.traverse((part) => {
+      if (!part.isMesh) return
+      part.userData.lit ??= part.material
+      part.material = !grey ? part.userData.lit : part.userData.lit.metalness ? dullShell : dullInk
+    })
+  }
   // Course pads lend their power. Leftovers are cleared unless the pad adds to
   // a marked sequence.
   lend(item) {
@@ -186,6 +216,11 @@ export class Abilities {
     }
     for (const item of this.items) {
       item.cooldown = Math.max(0, item.cooldown - dt)
+      item.spare =
+        !this.inLevel &&
+        this.owns(item.kind) &&
+        this.refuses(item.kind) &&
+        Math.hypot(pos.x - item.x, pos.y - item.y, pos.z - item.z) < 14
       // Entering a pad grants one power. Waiting on it cannot fill the stack.
       if (item.receive && ground) {
         item.receive = false
@@ -206,23 +241,15 @@ export class Abilities {
         Math.abs(pos.y + 1.55 - item.y) > (item.refill ? 3.2 : 1.7) ||
         Math.hypot(pos.x - item.x, pos.z - item.z) >
           (item.refill ? 3.8 : item.kind === 'surf' ? 2.15 : 1.55)
-      ) {
-        item.refused = false
+      )
         continue
-      }
       // Some course pickups only count once an earlier one is stored.
       if (item.after && !this.stack.includes(item.after)) continue
       if (this.trial?.(item)) {
         item.cooldown = item.refill ? Infinity : item.pad ? 2 : 26
       } else {
         this.lend(item)
-        const reason = this.refusal(item.kind)
-        if (reason) {
-          if (!item.refused || item.pad) this.onRefuse?.(reason)
-          item.refused = true
-          continue
-        }
-        this.store(item.kind)
+        if (!this.store(item.kind)) continue
         item.cooldown = item.pad ? 2 : this.inLevel ? Infinity : 30
       }
     }
@@ -230,12 +257,13 @@ export class Abilities {
   draw(yaw, chain = 0, remaining = 0, span = 20, grade = 0, flowTime = 0) {
     const time = performance.now() * 0.003
     for (const p of this.items) {
-      const inactive = p.cooldown > 0 || (p.after && !this.stack.includes(p.after))
+      const inactive = p.cooldown > 0 || p.spare || (p.after && !this.stack.includes(p.after))
       p.root.visible = !(p.pad || this.inLevel) || !(p.cooldown > 0 || p.claimed)
       p.root.position.set(p.x, p.y + (inactive ? 0 : 0.18 * Math.sin(time + p.x)), p.z)
       p.root.rotation.y = yaw
       if (p.shared) {
         p.root.rotation.y += 0.55 * Math.sin(time * 0.8)
+        this.fade(p, inactive)
         continue
       }
       p.shell.color.set(inactive ? '#646e79' : types[p.kind].color)
@@ -296,6 +324,7 @@ export class Abilities {
         drawSlot(icons[i], stored, i === 0)
       }
       const pending = this.charge === null
+      $('ready').style.setProperty('--stage-one', this.stageOneAt * 100 + '%')
       $('ready').dataset.stage = pending ? '' : this.chargeStage
       $('chargeStage').textContent = pending ? '' : ['Hold', 'I', 'II'][this.chargeStage]
       $('charge').style.transform =

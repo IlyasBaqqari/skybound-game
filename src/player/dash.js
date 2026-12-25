@@ -28,7 +28,7 @@ export function createDash({ pos, player, collision, surface, powerState, avatar
       count++
       if (Math.hypot(point.x - from.x, point.z - from.z) < 0.01) break
     }
-    return { heading, count, index: 0, blocked: count < ticks }
+    return { heading, count, ticks, index: 0, blocked: count < ticks }
   }
 
   function dashStep(dx, dz) {

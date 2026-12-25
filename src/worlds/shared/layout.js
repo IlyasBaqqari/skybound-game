@@ -36,7 +36,6 @@ export function createLayout({
     for (const [kind, x, y, z] of [
       ['jump', -259, 66, -244],
       ['jump', 208, 45, 161],
-      ['jump', -38, 162, -214],
     ]) {
       const top = platforms.find((p) => p.x === x && p.z === z && p.kind === 'house')
       abilities.place(kind, x, top?.y ?? y, z)

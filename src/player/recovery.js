@@ -1,5 +1,6 @@
 import { OPEN_SUIT, OPEN_CHUTE } from './flight-limits.js'
 import { hideFlow } from '../ui/hud.js'
+import { mechanics } from '../core/mechanics.js'
 import { chime } from '../effects/sound.js'
 import * as T from 'three'
 
@@ -8,6 +9,8 @@ export function createRecovery({
   suit,
   canopy,
   dome,
+  ready,
+  spread,
   avatar,
   region,
   mountain,
@@ -33,10 +36,13 @@ export function createRecovery({
   const { body, limbs, runner } = avatar
   const { peakX, peakZ } = mountain
 
-  function clearFlight() {
+  // A landing keeps the wingsuit readied. Crashes and respawns pack it away.
+  function clearFlight(keepReady = false) {
     player.flight = ''
     player.deploy = 0
-    player.dome = player.prepared = false
+    player.dome = false
+    player.prepared = keepReady && player.prepared
+    ready.visible = player.prepared
     suit.visible = canopy.visible = dome.visible = false
     body.visible = true
     body.position.set(0, 0, 0)
@@ -62,7 +68,7 @@ export function createRecovery({
     if (race.won) return
     const burning = cause === 'lava',
       burst = cause === 'wall'
-    player.chain = 0
+    player.chain = abilities.points = 0
     calmFlow()
     park.reset()
     powerState.hover = powerState.powerHold = null
@@ -96,18 +102,21 @@ export function createRecovery({
     feedback(burning ? 'Lava' : burst ? 'Wall hit' : 'Hard landing', 1.45)
   }
 
+  // Long enough to see the wall, the blast and where it happened.
+  const BLAST = 1.35
+
   function tumble(dt) {
     const { nodes } = player.crash
     if (player.crash.burst) {
       player.crash.time += dt
-      if (player.crash.time > 0.62) transition.wipe = dt
+      if (player.crash.time > BLAST) transition.wipe = dt
       return
     }
     for (const { p, old } of nodes) {
       const delta = p.clone().sub(old).multiplyScalar(0.99)
       old.copy(p)
       p.add(delta)
-      p.y -= 24 * dt * dt
+      p.y -= mechanics.gravity.normal * dt * dt
     }
     for (let i = 0; i < 6; i++) {
       for (const [a, b, length] of [
@@ -164,11 +173,14 @@ export function createRecovery({
 
   function calmFlow() {
     powerState.flowTime = 0
-    powerState.floating = powerState.dashCarry = false
+    powerState.floating = powerState.dashCarry = abilities.flowing = false
   }
 
-  function requestRespawn() {
-    if (!transition.wipe && !player.crash && !race.won) transition.wipe = 1 / 120
+  // Pass true when the player failed, rather than asked. Failing empties Flow.
+  function requestRespawn(failed) {
+    if (transition.wipe || player.crash || race.won) return
+    if (failed === true) abilities.points = 0
+    transition.wipe = 1 / 120
   }
 
   function spawn(afterCrash = false) {
@@ -201,6 +213,9 @@ export function createRecovery({
     trials.attempt = trials.practiceGate = null
     player.swimming = player.cutAway = false
     clearFlight()
+    // A run that ends in a wall goes back to where it began.
+    const rerun = player.crash?.burst && !session.mode ? powerState.runStart : null
+    powerState.runStart = null
     player.crash = null
     effects.flowFlash = effects.approach = powerState.surfTime = 0
     tide.clearTrail()
@@ -212,8 +227,9 @@ export function createRecovery({
     player.chain = player.impact = player.wallTime = 0
     player.contact = 1
     player.kicked = false
-    const p =
-      afterCrash && !session.mode && race.summitSave && nearSummit(pos.x, pos.z)
+    const p = rerun
+      ? rerun
+      : afterCrash && !session.mode && race.summitSave && nearSummit(pos.x, pos.z)
         ? race.summitSave
         : afterCrash && !session.mode && player.safe
           ? player.safe
@@ -225,8 +241,12 @@ export function createRecovery({
     if (p.kind === 'portal' || p.surface?.kind === 'portal') portal.suppressUntilExit()
     for (const item of abilities.items) item.receive = false
     const heading =
-      session.mode || p.kind === 'portal' ? p.heading || 0 : p === race.start ? 0 : player.yaw
-    pos.set(p.x, p.y, p.z + (p === race.start && !region.worldIndex ? 1.25 : 0))
+      session.mode || p.kind === 'portal' || p.facing || rerun
+        ? p.heading || 0
+        : p === race.start
+          ? 0
+          : player.yaw
+    pos.set(p.x, p.y, p.z + (p === race.start && !p.facing && !region.worldIndex ? 1.25 : 0))
     player.camY = p.y
     player.apex = pos.y
     player.ground = p.surface || p
@@ -250,8 +270,8 @@ export function createRecovery({
       }
       player.flight = 'glide'
       player.deploy = OPEN_SUIT
-      suit.visible = true
-      suit.scale.setScalar(1)
+      player.prepared = suit.visible = true
+      spread(1)
       player.vx = -25 * Math.sin(player.yaw)
       player.vz = -25 * Math.cos(player.yaw)
       player.vy = -7

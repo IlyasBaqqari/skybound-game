@@ -207,6 +207,12 @@ export const CONTROLS = [
     value: range(movement.walk, movement.run, 'm/s'),
   },
   {
+    key: 'oldGravity',
+    section: 'Movement',
+    label: 'Old Gravity',
+    hint: 'The lighter gravity from before, 24 instead of 36 m/s². Super Jump keeps its height.',
+  },
+  {
     key: 'gravityScale',
     section: 'Movement',
     label: 'Gravity',

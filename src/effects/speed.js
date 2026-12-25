@@ -1,6 +1,14 @@
 import * as T from 'three'
 
-export function createSpeedEffects({ chargeFX, abilities, chase, powerState, portal, effects }) {
+export function createSpeedEffects({
+  chargeFX,
+  drawAura,
+  abilities,
+  chase,
+  powerState,
+  portal,
+  effects,
+}) {
   // Screen-space streaks stay at the periphery and behind all controls.
   const wind = document.createElement('canvas')
   wind.id = 'wind'
@@ -9,6 +17,7 @@ export function createSpeedEffects({ chargeFX, abilities, chase, powerState, por
 
   function speedEffects(speed, dt) {
     chargeFX.draw(dt, abilities)
+    drawAura(dt, powerState)
     const intensity = T.MathUtils.smoothstep(speed, 8.6, 17)
     chase.updateLens(dt, {
       speed,

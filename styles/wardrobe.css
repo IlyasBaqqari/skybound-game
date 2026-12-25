@@ -90,16 +90,23 @@
  .options{gap:6px}
 }
 
-#kitTabs,#gearViews{display:flex;align-items:center;gap:3px;background:#09172c;padding:4px;border-radius:13px}
+#kitTabs{display:flex;align-items:center;gap:9px}
+#kitTabs i{width:1px;height:24px;background:#4a6182}
+.tabSet,#gearViews{display:flex;align-items:center;gap:3px;background:#09172c;padding:4px;border-radius:13px}
+#kitTabs [hidden],#gearViews[hidden]{display:none}
 #kitTabs button,#gearViews button{position:relative;background:transparent;border-radius:9px;height:34px;padding:0 15px;color:#b6c9e3;font-weight:700;box-shadow:none}
 #kitTabs button[aria-pressed=true]{background:#fa7125;color:white}
 #kitTabs .newLook::after{content:"";position:absolute;right:2px;top:2px;width:8px;height:8px;border-radius:50%;background:#ffda46}
 #kitTabs button:hover,#gearViews button:hover{color:white}
-#gearViews{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:1;background:#0c1c33d4}
-#gearViews button{font-size:14px;height:29px}
+#gearViews{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:1;background:#0c1c33d4}
+#gearViews button{height:34px;padding:0 13px}
+#wardrobe #gearViews svg{width:23px;height:23px;stroke:none}
 #gearViews button[aria-pressed=true]{background:#445c80;color:white}
 .gearMode .podium{display:none}
-.gearMode #tryOn{top:48px;height:calc(100% - 114px)}
+.gearMode #tryOn{height:calc(100% - 104px)}
+.gearMode .caption{bottom:62px}
+.gearMode .caption span{display:none}
+.gearMode.lockedLook .caption{bottom:24px}
 #gearPanel{display:flex;flex-direction:column;min-height:0;gap:9px}
 .kitHelp{font-size:14px;color:#cbdbed}
 #patterns{display:flex;flex-direction:column;position:relative;overflow-y:auto;gap:6px;padding-right:6px;scrollbar-width:thin;scrollbar-color:#506784 transparent;overscroll-behavior:contain}
@@ -107,7 +114,8 @@
 #patterns button{flex:none;width:100%;height:58px;background:#1c304d;box-shadow:none;border:2px solid transparent;justify-content:flex-start;text-align:left;padding:5px 10px;gap:12px;font-weight:700}
 #patterns button:hover{background:#28415e}
 #patterns button[aria-pressed=true]{border-color:var(--tint);background:color-mix(in srgb,var(--tint) 11%,#172a47)}
-#patterns canvas{width:72px;height:29px;border-radius:12px 12px 5px 5px;transform:skew(-7deg)}
+#patterns canvas{width:61px;height:50px}
+#patterns button{padding-block:1px}
 #patterns em{display:block;font:600 13px Barlow;color:#b5c9e3;margin-top:2px}
 #patterns button:not([data-worn]) .lock{color:#92accb}
 #unlocked{max-width:94vw;white-space:normal;height:auto;min-height:46px;padding-block:6px}
@@ -116,14 +124,15 @@
  #kitTabs button{padding:0 10px;font-size:14px}
  .lockerHead{gap:9px}
  #patterns button{height:51px;gap:9px;padding:4px 7px;font-size:15px}
- #patterns canvas{width:54px;height:24px}
+ #patterns canvas{width:51px;height:42px}
  .kitHelp{font-size:13px}
 }
 @media(max-width:610px){
  #gearPanel{height:clamp(221px,36dvh,295px);gap:6px}
- #gearViews{top:6px;padding:3px}
- #gearViews button{font-size:13px;height:25px;padding-inline:12px}
- .gearMode #tryOn{top:35px;height:calc(100% - 84px)}
+ #gearViews{bottom:7px;padding:3px}
+ #gearViews button{height:29px}
+ .gearMode #tryOn{height:calc(100% - 76px)}
+ .gearMode .caption{bottom:46px}
  #kitTabs button{padding:0 8px;height:30px;font-size:13px}
  #patterns button{height:44px}
  #patterns em{display:inline;margin-left:6px;font-size:12px}
@@ -135,16 +144,17 @@
 }
 @media(max-width:380px){
  .tally i{display:none}
- #patterns canvas{width:40px;height:20px}
+ #patterns canvas{width:44px;height:36px}
  #patterns em{font-size:11px}
  .lockerHead{gap:5px}
  #kitTabs button{padding:0 6px}
 }
 @media(max-height:515px) and (min-width:611px){
  #kitTabs button{height:24px;font-size:14px}
- #gearViews{top:5px;padding:2px}
- #gearViews button{height:23px;font-size:12px}
- .gearMode #tryOn{top:32px;height:calc(100% - 88px)}
+ #gearViews{bottom:5px;padding:2px}
+ #gearViews button{height:26px}
+ .gearMode #tryOn{height:calc(100% - 68px)}
+ .gearMode .caption{bottom:40px}
  #patterns button{height:45px}
 }
 
@@ -249,4 +259,4 @@
 #unlocked:has(.slotPrize){white-space:normal;height:auto}
 #wardrobe :is(#looks,#patterns) button b{display:block;height:auto;margin:0;background:none;font:inherit}
 #patterns [data-locked]{color:#99a6b8}
-#patterns [data-locked] canvas{filter:brightness(0) invert(50%)}
+#wardrobe.gearMode.lockedLook #tryOn{filter:none}

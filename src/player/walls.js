@@ -80,7 +80,7 @@ export function createWalls({ actor, signals }) {
       player.vz += player.wall.nz * 9
     } else if (player.wall.axis === 'x') player.vx = player.wall.n * 9
     else player.vz = player.wall.n * 9
-    player.vy = 11.4
+    player.vy = mechanics.jump.wallKick
     player.kicked = true
     player.kickLock = 0.19
     player.wallTime = player.buffer = 0

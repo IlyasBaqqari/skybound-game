@@ -59,7 +59,15 @@ export function createSurf({
     return true
   }
 
+  function markRunStart() {
+    const floor = player.ground
+    const firm = floor && floor !== seaFloor && !['ramp', 'tree', 'pad'].includes(floor.kind)
+    const place = firm ? { x: pos.x, y: pos.y, z: pos.z, surface: floor } : player.safe
+    powerState.runStart = place && { ...place, heading: player.yaw }
+  }
+
   function startSurf(seconds) {
+    if (!powerState.surfTime) markRunStart()
     powerState.surfTime = powerState.surfSpan = Math.max(powerState.surfTime, seconds)
     powerState.surfYaw =
       Math.hypot(player.vx, player.vz) > 2 ? Math.atan2(-player.vx, -player.vz) : player.yaw
@@ -78,9 +86,9 @@ export function createSurf({
       startSurf(seconds)
       return true
     }
-    const reason = abilities.refusal('surf')
-    feedback(reason || 'Super Run stored', 0.65, true)
-    return !reason && abilities.store('surf')
+    const stored = abilities.store('surf')
+    if (stored) feedback('Super Run stored', 0.65, true)
+    return stored
   }
 
   function endSurf() {

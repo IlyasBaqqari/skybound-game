@@ -115,7 +115,25 @@ export function brasaClimbs(kit) {
         q = line[j + 1]
       wall(p, q)
     }
+    if (area === 4)
+      for (const [i, p] of line.entries()) if (line[i + 1]?.y - p.y > 30) halfway(p, i)
     routes.push(line)
+  }
+  // The inner walls are taller than one Super Jump. A ledge over the caldera
+  // splits each climb in two. Even halves keep the drop from a full charge safe.
+  function halfway(p, i) {
+    const out = 10 / hypot(p.x - brasaX, p.z - brasaZ)
+    const x = p.x + (brasaX - p.x) * out,
+      z = p.z + (brasaZ - p.z) * out,
+      y = p.y + 17
+    const ledge = solid(x, y, z, 6.6, 6.6)
+    ledge.halfway = i
+    p.halfway = ledge
+    supports(x, y, z, true, i)
+    beam(basalt, x, y - 0.59, z, 6.8, 0.95, 6.8)
+    beam(0x9e4d39, x, y - 0.12, z, 6.6, 0.24, 6.6)
+    for (const k of [-1, 1]) beam(0x37b6ff, x + k * 3.18, y + 0.016, z, 0.24, 0.04, 6.6)
+    power(ledge, 'jump')
   }
 }
 

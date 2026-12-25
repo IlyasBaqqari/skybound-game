@@ -1,0 +1,46 @@
+/* Guide cards for equipment and powers, and the reveal when equipment is found. */
+#guideCard{width:min(440px,93vw);max-height:94dvh;padding:0;margin:auto;overflow:hidden auto;touch-action:pan-y;border-radius:26px;color:white;font:600 16px Barlow,sans-serif;text-align:center;border:1px solid color-mix(in srgb,var(--tint) 55%,#1a3050);background:radial-gradient(ellipse 90% 46% at 50% 21%,color-mix(in srgb,var(--tint) 38%,#16304f),#0e2039 100%);box-shadow:0 24px 90px #06152bb0,0 0 60px color-mix(in srgb,var(--tint) 22%,transparent)}
+#guideCard:focus{outline:none}
+#guideCard::backdrop{background:#071a30b8;backdrop-filter:blur(5px)}
+.guideArt{position:relative;height:clamp(150px,34dvh,270px);overflow:hidden;transition:height .5s cubic-bezier(.3,0,.2,1)}
+.guideArt canvas{position:absolute;inset:0;margin:auto;height:100%;max-width:100%;object-fit:contain}
+.power .guideArt canvas,#guideCard:not(.power) .guideArt span{display:none}
+/* Slow rays behind the item. */
+.guideArt i{position:absolute;left:50%;top:50%;width:640px;height:640px;margin:-320px;opacity:.34;background:repeating-conic-gradient(var(--tint) 0 7deg,transparent 7deg 24deg);mask:radial-gradient(circle,#000 8%,transparent 54%);transition:opacity .5s}
+.revealing:not(.opened) .guideArt i{opacity:0}
+.revealing .guideArt{height:min(52dvh,380px)}
+.power .guideArt{height:clamp(110px,24dvh,172px)}
+.guideArt span{position:absolute;left:50%;top:50%;display:grid;place-items:center;width:104px;height:104px;margin:-52px;border-radius:50%;color:var(--tint);background:radial-gradient(circle,color-mix(in srgb,var(--tint) 24%,#122039) 0 60%,transparent 62%),var(--tint);box-shadow:0 0 34px color-mix(in srgb,var(--tint) 60%,transparent)}
+.guideArt svg{width:58px;height:58px}
+.guideTitle{padding:0 24px}
+.guideTitle small{color:var(--tint);text-transform:uppercase;letter-spacing:2px;font-size:13px;font-weight:800}
+#guideCard h2{margin:2px 0 4px;font:italic 800 44px/1 'Barlow Condensed';text-transform:uppercase;letter-spacing:.6px}
+#guideCard p{margin:0;line-height:1.35;color:#d3e4f4}
+.revealing .guideTitle{padding-bottom:26px;opacity:0;transform:translateY(16px) scale(.9)}
+.revealing.opened .guideTitle{opacity:1;transform:none;transition:opacity .4s .65s,transform .5s .65s cubic-bezier(.2,1.4,.4,1)}
+.guideHow{display:grid;grid-template-rows:1fr;transition:grid-template-rows .5s cubic-bezier(.3,0,.2,1)}
+.guideHow>div{min-height:0;overflow:hidden;padding:0 22px}
+.revealing .guideHow{grid-template-rows:0fr;visibility:hidden}
+#guideCard ul{display:grid;gap:7px;margin:18px 0 0;padding:0;list-style:none;text-align:left}
+#guideCard li{display:grid;grid-template-columns:minmax(58px,auto) 1fr;align-items:center;gap:13px;padding:9px 13px;border-radius:13px;background:#0a1a30a6;font-size:15px;line-height:1.28}
+#guideCard kbd{margin:0;padding:4px 9px;text-align:center;font-size:14px;color:#0c1c33;background:var(--tint);border:0;border-radius:8px;white-space:nowrap}
+#guideCard .guideNote{margin-top:12px;font-size:14px;color:#a9c1da}
+#guideCard .guideNote:empty{display:none}
+#guideCard button{width:100%;height:46px;margin:16px 0 22px;color:#0c1c33;background:var(--tint);font-weight:800;font-size:17px;box-shadow:none}
+@media(prefers-reduced-motion:no-preference){
+ .guideArt i{animation:guideRays 40s linear infinite}
+ .revealing.opened .guideArt::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 70%,white,transparent 70%);animation:guideFlash .55s ease-out both}
+}
+@keyframes guideRays{to{transform:rotate(1turn)}}
+@keyframes guideFlash{from{opacity:.95}to{opacity:0}}
+@media(max-height:520px) and (min-width:620px){
+ #guideCard:not(.revealing){width:min(700px,94vw)}
+ #guideCard:not(.revealing)[open]{display:grid;grid-template-columns:1fr 1.25fr;align-items:center}
+ #guideCard:not(.revealing) .guideArt{height:46dvh}
+ #guideCard:not(.revealing) .guideTitle{grid-row:2;align-self:start;padding-bottom:16px}
+ #guideCard:not(.revealing) .guideHow{grid-column:2;grid-row:1/3}
+ #guideCard h2{font-size:31px}
+ #guideCard ul{margin-top:14px;gap:5px}
+ #guideCard li{padding:6px 11px;font-size:14px}
+ #guideCard button{height:40px;margin:11px 0 14px}
+}

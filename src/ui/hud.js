@@ -357,7 +357,10 @@ export function drawFlight(context, state) {
   $('datum').textContent = swimming || afloat ? 'SURFACE' : elevated ? 'TERRAIN' : 'GROUND'
   const suitOn = flight === 'opening' || flight === 'glide',
     chuteOn = flight === 'chute' || flight === 'land'
-  const canQueue = boostJump && vy > 0 && clearance + (vy * vy) / 48 > mechanics.flight.minHeight
+  const canQueue =
+    boostJump &&
+    vy > 0 &&
+    clearance + (vy * vy) / (2 * mechanics.gravity.normal) > mechanics.flight.minHeight
   const label = flightHint(context, state, canQueue, safeDrop)
   $('air').hidden = !label
   $('air').textContent = !label
@@ -382,7 +385,7 @@ export function drawFlight(context, state) {
   $('gearChip').classList.toggle('on', on)
   $('gearChip').querySelector('span').textContent = dome
     ? 'Parachute open'
-    : prepared
+    : prepared && !flight
       ? 'Wingsuit ready'
       : name
   $('flowCharge').hidden = !flowReady || !!flight || swimming

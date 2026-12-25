@@ -26,6 +26,7 @@ export const DEFAULTS = Object.freeze({
   noCrash: false,
   noLavaBurn: false,
   speedScale: 1,
+  oldGravity: false,
   gravityScale: 1,
   jumpPowerScale: 1,
   wallRunDurationScale: 1,
@@ -48,6 +49,12 @@ const KEY = 'skybound-dev-switches'
 // A charge shorter than this leaves no time to aim between minimum and full power.
 const SHORTEST_CHARGE = 0.12
 export const original = structuredClone(mechanics)
+// How the game fell before gravity rose by half. Launch speeds go back with it.
+const OLD_GRAVITY = {
+  gravity: { normal: 24, flowCharge: 18 },
+  jump: { wallKick: 11.4, pad: 15, swimExit: 8 },
+  superJump: { launchFactor: 48 },
+}
 const values = { ...DEFAULTS }
 
 // While comparing, the game runs on its own values and yours wait here.
@@ -68,10 +75,14 @@ function fill(m, s) {
   scale('superRun', s.infiniteSurf ? 0 : s.surfDrainScale, ['drain', 'climbDrain', 'rampDrain'])
   scale('superJump', s.jumpHeightScale, ['stageOneHeight', 'stageTwoHeight'])
   scale('superDash', s.dashDistanceScale, ['stageOneDistance', 'stageTwoDistance'])
-  scale('superJump', s.jumpChargeScale, ['chargeTime'])
-  scale('superDash', s.dashChargeScale, ['chargeTime'])
-  for (const power of [m.superJump, m.superDash])
-    power.chargeTime = Math.max(SHORTEST_CHARGE, power.chargeTime)
+  for (const [name, amount] of [
+    ['superJump', s.jumpChargeScale],
+    ['superDash', s.dashChargeScale],
+  ]) {
+    const { chargeTime, stageOneTime } = original[name]
+    m[name].chargeTime = Math.max(SHORTEST_CHARGE, chargeTime * amount)
+    m[name].stageOneTime = (m[name].chargeTime * stageOneTime) / chargeTime
+  }
 
   m.storage.needsPuzzle = !s.flowAlwaysEnabled
   m.flow.gaugeSize = s.flowMax
@@ -84,7 +95,9 @@ function fill(m, s) {
   m.lava.burns = !s.noLavaBurn
   scale('movement', s.speedScale, ['walk', 'jog', 'run'])
   scale('movement', s.wallRunDurationScale, ['wallRunTime'])
-  scale('gravity', s.gravityScale, ['normal', 'flowCharge', 'wingsuitOpening'])
+  if (s.oldGravity)
+    for (const [group, numbers] of Object.entries(OLD_GRAVITY)) Object.assign(m[group], numbers)
+  for (const name of Object.keys(m.gravity)) m.gravity[name] *= s.gravityScale
   scale('jump', s.jumpPowerScale, ['walking', 'running', 'edgeBonus'])
   scale('pickups', s.pickupRadiusScale, ['reach', 'landedReach', 'superJumpReach'])
 

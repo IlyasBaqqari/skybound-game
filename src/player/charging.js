@@ -56,7 +56,7 @@ export function createCharging({
 
   function hoverStep(dt) {
     const h = powerState.hover
-    h.rise = Math.max(0, h.rise - 24 * dt)
+    h.rise = Math.max(0, h.rise - mechanics.gravity.normal * dt)
     h.base += h.rise * dt
     const lift =
       abilities.armed === 'dash'
@@ -89,8 +89,6 @@ export function createCharging({
     if (abilities.armed === 'jump') chime(...(stage === 1 ? [330] : [494, 740]))
     else chime(...(stage === 1 ? [392] : [587, 880]))
   }
-  abilities.onRefuse = (reason) => feedback(reason, 0.9, true)
-
   // Four seconds of light gravity, on the ground or in the air.
   function pressFlow() {
     if (
@@ -106,6 +104,7 @@ export function createCharging({
     )
       return
     abilities.points = 0
+    abilities.flowing = true
     powerState.flowTime = mechanics.flow.chargeTime
     powerState.floating = !player.ground
     race.started = true

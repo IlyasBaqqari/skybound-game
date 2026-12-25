@@ -34,9 +34,9 @@ const {collectible}=decks
 const {below,edgeReady}=collision
 const {clearFlight,requestRespawn,spawn}=recovery
 const {gateAt,gateLanding,checkProgress}=gates
-const {choose,pressJump,pressPower,releasePower}=charging
+const {pressJump,pressPower,releasePower,pressFlow}=charging
 const {finishLanding,land}=landing
-const {toggleSuit,toggleGlider,fly}=flightGearControls
+const {useEquipment,fly}=flightGearControls
 `
 export async function injectMain(page,script){
  await page.route('**/src/main.js*',async route=>{

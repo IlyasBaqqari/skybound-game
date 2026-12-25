@@ -10,6 +10,7 @@ import { button, copyText, el } from './elements.js'
 import { createDevHud } from './hud.js'
 import { PRESETS } from './presets.js'
 import { createSaveEditor } from './save.js'
+import { items } from '../player/equipment.js'
 import { renderSearch } from './search.js'
 import { createShapes } from './shapes.js'
 import { active, connectSwitches, DEFAULTS, realChanges, switches } from './switches.js'
@@ -85,6 +86,16 @@ export function mountDevTools(game) {
     switches.reset()
   }
   const save = createSaveEditor(game)
+  // Unlock or lock one piece of equipment. The crate comes back when it is locked.
+  game.setGear = (id, unlocked) => {
+    const { equipment, recovery, finds } = game
+    if (!items[id]) throw Error('Unknown gear: ' + id)
+    recovery.clearFlight()
+    if (unlocked) equipment.find(id)
+    else equipment.lose(id)
+    finds.place()
+    return equipment.owned
+  }
   const warp = createWarp(game)
   const devHud = createDevHud(game)
   const view = createCameraTools(game)
@@ -711,6 +722,8 @@ export function mountDevTools(game) {
     realChanges,
     backup,
     reveal: tide.reveal,
+    // gear('wingsuit') unlocks it, gear('wingsuit', false) locks it again.
+    gear: (id, unlocked = true) => game.setGear(id, unlocked),
   }
 
   drawPill()

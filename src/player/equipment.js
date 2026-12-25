@@ -44,6 +44,12 @@ export function createEquipment(session) {
       save()
       return true
     },
+    // Take an item away again. Only the developer tools do this.
+    lose(id) {
+      owned = owned.filter((other) => other !== id)
+      if (selected === id) selected = owned[0] ?? null
+      save()
+    },
     select(id) {
       if (id && !owned.includes(id)) return
       selected = id

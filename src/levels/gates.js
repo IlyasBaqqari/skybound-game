@@ -120,7 +120,7 @@ export function createGates({
     if (turn && player.flight) {
       if (nearHoop(turn)) p.airIndex++
       else if ((pos.x - turn.x) * turn.nx + (pos.z - turn.z) * turn.nz > 3) {
-        requestRespawn()
+        requestRespawn(true)
       }
       return
     }

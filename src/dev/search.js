@@ -17,7 +17,11 @@ const PAGES = [
   ['cosmetics', 'Cosmetics', 'outfits looks wingsuit glider pattern wardrobe'],
   ['raw', 'Raw Save', 'json copy paste export import wipe reset records'],
   ['warp', 'Warp & Teleport', 'coordinates position checkpoint portal collectible world'],
-  ['powerups', 'Powers & Flow', 'fill flow beacons add power stack'],
+  [
+    'powerups',
+    'Powers & Flow',
+    'fill flow beacons add power stack gear unlock paraglider wingsuit',
+  ],
   [
     'camera',
     'Camera',

@@ -17,7 +17,7 @@ try{
 
 function traverseIsles(){
  region.selectedWorld=2
- build(0)
+ equipment.find('wingsuit');build(0)
  let passed=0
  const failed=[]
  function launch(a,b,speed,offset,boost=false){
@@ -36,7 +36,7 @@ function traverseIsles(){
  const charging=abilities.armed
  if(!charging)return false
  pressPower()
- const hold=charging==='dash'?.1+.65*(d-8)/22:3
+ const hold=charging==='dash'?(d>19?.95:.5):b.y-a.y>12?1.3:.8
  for(let i=0;i<hold*120;i++)step(1/120)
  releasePower()
  }else{
@@ -48,7 +48,10 @@ function traverseIsles(){
  }
  for(let i=0;i<440;i++){
  if(boost&&a.launch.includes('Jump')){
- if(player.vy<15&&Math.hypot(b.x-pos.x,b.z-pos.z)>1)keys.add('KeyW')
+ const off=Math.hypot(b.x-pos.x,b.z-pos.z)
+ // Drift beside the ledge on the way up, then push over once above it.
+ player.yaw=Math.atan2(pos.x-b.x,pos.z-b.z)
+ if(off>(pos.y>b.y-1?1:b.w*.5+1.8))keys.add('KeyW')
  else keys.delete('KeyW')
  }
  step(1/120)
@@ -85,6 +88,9 @@ function traverseIsles(){
  if(!region.islandRoutes.includes(run.points))trips.push([run.name,run.points])
  trips.push([run.name+' back',run.points.slice().reverse()])
  }
+ // The market's low awning is the way back over the stalls.
+ const market=trips.find(([name])=>name==='Night Market back')[1]
+ market.splice(15,0,platforms.find(p=>p.x===120&&p.z===112&&p.w===4.6))
  for(let id=0;id<35;id++){
  const line=platforms.filter(p=>p.lane===id)
  if(!line[0].practice)trips.push(['Sea lane '+(id+1),line],['Sea lane '+(id+1)+' back',line.slice().reverse()])
@@ -107,7 +113,9 @@ function traverseIsles(){
  walk('West fort',region.islandRoutes[6][10],[-420,-316])
  const steps=Array.from({length:8},(_,j)=>[144-10*Math.cos(j*Math.PI/7),-242-7*Math.sin(j*Math.PI/7)])
  walk('Sundial',shrine.at(-2),...steps,[151,-239],[144,-235])
- for(const [name,track] of trips){
+ for(const [name,direct] of trips){
+ // Tall inner climbs go by way of a halfway ledge.
+ const track=direct.flatMap((p,j)=>p.halfway&&direct[j+1]?.y>p.y+30?[p,p.halfway]:[p])
  for(let j=1;j<track.length;j++){
  const a=track[j-1],b=track[j]
  const d=Math.hypot(a.x-b.x,a.z-b.z)
@@ -128,7 +136,7 @@ function traverseIsles(){
  player.yaw=-Math.PI/2
  keys.add('KeyW');setTouchSprint(true)
  for(let i=0;i<3200;i++){
- if(!player.ground&&!player.flight)toggleSuit()
+ if(player.ground&&!player.prepared)useEquipment()
  if(trials.descent.target){
  const t=trials.descent.target
  const error=player.yaw-Math.atan2(pos.x-t.x,pos.z-t.z)

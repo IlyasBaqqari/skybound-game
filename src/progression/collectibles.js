@@ -34,7 +34,7 @@ export function createPickups({
       const downhill = Math.max(0, -runIncline())
       powerState.surfTime -= dt * (1 - 0.2 * downhill) * mechanics.superRun.drain
       if (powerState.surfTime <= 1e-8) {
-        if (session.mode === 16 && race.nextGate > 24 && !park.flying) requestRespawn()
+        if (session.mode === 16 && race.nextGate > 24 && !park.flying) requestRespawn(true)
         endSurf()
       }
     }

@@ -37,6 +37,8 @@ export function createPlayer(avatar, abilities) {
     surfTime: 0,
     surfYaw: 0,
     surfSpan: 20,
+    // Where the current run began, or the last safe ground before it.
+    runStart: null,
     grade: 0,
     hover: null,
     dash: null,

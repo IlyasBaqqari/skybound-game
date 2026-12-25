@@ -1,5 +1,4 @@
 import '../../styles/gear.css'
-import { mechanics } from '../core/mechanics.js'
 import { items } from '../player/equipment.js'
 import { powerIcon, sliceSlotCost, types } from '../player/abilities.js'
 
@@ -9,11 +8,13 @@ export const marks = {
   glider:
     '<path fill="currentColor" d="M2 14C2 6 9 2 16 2s14 4 14 12q-3.4-3-7 0-3.4-3-7 0-3.4-3-7 0-3.4-3-7 0Z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="m4 15 11 10m-5-10 6 10 6-10m6 0L17 25"/><rect x="13" y="23" width="6" height="7" rx="2" fill="currentColor"/>',
 }
-const techniques = {
-  jump: 'Hold on solid ground. 15 m at stage I, 30 m at stage II.',
-  dash: 'Hold to aim, on the ground or in the air. 14 m, then 27 m.',
-  surf: 'Tap to run at full speed over land and water. Walls are fatal.',
+// One short line under each item on the left of the menu.
+const lines = {
+  glider: 'Glides far, lands softly',
+  wingsuit: 'Fast and nimble, with a parachute',
 }
+const puzzle =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M4 8h4.2c-.9-2.6.2-4.6 2.3-4.6s3.200 2 2.300 4.600H17v4.200c2.600-.9 4.600.2 4.600 2.300s-2 3.200-4.600 2.300V21h-4.400c.8-2.500-.2-4.200-2.100-4.200S7.600 18.500 8.400 21H4z"/></svg>'
 const $ = (id) => document.getElementById(id)
 const make = (tag, className, text = '') => {
   const el = document.createElement(tag)
@@ -26,8 +27,7 @@ const make = (tag, className, text = '') => {
 // far. The wardrobe owns the 3D preview and the button that confirms a choice.
 export function createKit({ equipment, abilities, tide, actor, session, suit }) {
   const { player, powerState } = actor
-  let chosen = null,
-    badge = 'jump'
+  let chosen = null
 
   // Swaps need the player standing still on stable ground.
   function steady() {
@@ -45,54 +45,41 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
   const shown = () =>
     session.mode ? [equipment.current].filter(Boolean) : Object.keys(items).filter(equipment.owns)
 
-  function drawItems(paint, choose) {
-    const list = shown()
-    $('kitItems').classList.toggle('single', list.length === 1)
-    $('kitItems').replaceChildren(
-      ...list.map((id) => {
-        const el = make('button', ''),
-          canvas = make('canvas', '')
-        canvas.width = list.length === 1 ? 700 : 340
-        canvas.height = 190
-        el.dataset.item = id
-        el.setAttribute('aria-pressed', String(id === chosen))
-        const worn = id === equipment.current
-        el.append(canvas, make('b', '', items[id].name))
-        if (worn) el.append(make('i', '', session.mode ? 'On loan' : 'Equipped'))
-        paint(canvas, id)
-        el.onclick = () => choose(id)
-        return el
-      }),
-    )
+  // A small question mark that opens an item's guide card.
+  function helpButton(id, name, help) {
+    const el = make('button', 'kitHelpMark', '?')
+    el.setAttribute('aria-label', 'How ' + name + ' works')
+    el.onclick = () => help(id, note(id))
+    return el
+  }
+  // Tell players who own a power how to carry more of them.
+  function note(id) {
+    if (!types[id]) return ''
+    const { solved, capacity } = abilities
+    return solved < 3
+      ? 'Solve every puzzle for another power slot.'
+      : capacity < 3
+        ? 'Collect ' + sliceSlotCost + ' slices for another power slot.'
+        : ''
   }
 
-  function drawGuide() {
-    const { flight } = mechanics
-    const glider = chosen === 'glider'
-    const guide = $('kitGuide')
-    if (!chosen) {
-      const text = session.mode ? 'This course uses no equipment.' : 'You have no equipment yet.'
-      guide.replaceChildren(make('p', '', text))
-      return
-    }
-    const facts = make('div', 'kitFacts')
-    for (const [value, label] of [
-      [glider ? flight.gliderSpeed : flight.wingsuitSpeed, 'forward'],
-      [glider ? flight.gliderSink : flight.wingsuitSink, 'descent'],
-    ]) {
-      const fact = make('span', '')
-      fact.append(make('b', '', value + ' m/s'), ' ' + label)
-      facts.append(fact)
-    }
-    const steps = glider
-      ? ['Open it in the air, over 10 m up', 'Close it again near the ground']
-      : ['Ready it on the ground, then leave the edge', 'In flight, open the emergency parachute']
-    guide.replaceChildren(
-      facts,
-      ...steps.map((text) => {
-        const step = make('div', 'kitStep')
-        step.append(make('kbd', '', 'Q'), make('span', '', text))
-        return step
+  function drawItems(paint, choose, help) {
+    $('kitItems').replaceChildren(
+      ...shown().map((id) => {
+        const { name } = items[id]
+        const card = make('div', 'kitCard'),
+          el = make('button', 'kitPick'),
+          canvas = make('canvas', '')
+        canvas.width = canvas.height = 260
+        el.dataset.item = id
+        el.setAttribute('aria-pressed', String(id === chosen))
+        el.append(canvas, make('b', '', name))
+        if (id === equipment.current)
+          el.append(make('i', '', session.mode ? 'On loan' : 'Equipped'))
+        paint(canvas, id)
+        el.onclick = () => choose(id)
+        card.append(el, helpButton(id, name, help))
+        return card
       }),
     )
   }
@@ -118,47 +105,35 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
       : ''
   }
 
-  // A power appears once its world's puzzle has been started.
-  const met = () => tide.stats.filter(({ count }, world) => !world || count > 0)
+  // A power appears once its puzzle is started. Until it is solved, only the
+  // colour and the filling rim hint at what it is.
+  const met = () => tide.stats.filter(({ kind, count }) => count > 0 || tide.has(kind))
 
-  function drawBadges() {
+  function drawBadges(help) {
     $('kitBadges').replaceChildren(
       ...met().map(({ kind, power, count, total }) => {
         const earned = tide.has(kind)
-        const el = make('button', earned ? 'earned' : '')
+        const el = make('div', 'kitCard kitBadge' + (earned ? ' earned' : ''))
+        el.dataset.power = kind
         el.style.setProperty('--tint', types[kind].color)
         el.style.setProperty('--part', count / total)
-        el.setAttribute('aria-pressed', String(kind === badge))
         const mark = make('span', 'medal')
-        mark.innerHTML = powerIcon(kind)
-        el.append(mark, make('b', '', power))
-        el.onclick = () => {
-          badge = kind
-          drawBadges()
+        mark.innerHTML = earned ? powerIcon(kind) : puzzle
+        el.append(mark)
+        if (earned) el.append(make('b', '', power), helpButton(kind, power, help))
+        else {
+          el.setAttribute('role', 'img')
+          el.setAttribute('aria-label', 'Puzzle, ' + count + ' of ' + total + ' pieces found')
         }
         return el
       }),
     )
-    const { kind, place, count, total } = tide.stats.find((p) => p.kind === badge)
-    const { solved, capacity } = abilities
-    const slot =
-      solved < 1
-        ? ''
-        : solved < 3
-          ? ' Solve every puzzle for another slot.'
-          : capacity < 3
-            ? ' Collect ' + sliceSlotCost + ' slices for another slot.'
-            : ''
-    $('kitBadgeNote').textContent = tide.has(kind)
-      ? techniques[kind] + slot
-      : count + ' of ' + total + ' puzzle pieces found in ' + place + '.'
   }
 
   return {
-    // Models the Colours page can show. The paraglider comes first and is always
-    // there. Others join it once they have been found.
+    // Equipment a wrap can be previewed on: whatever has been found.
     get models() {
-      return Object.keys(items).filter((id, i) => !i || equipment.owns(id))
+      return Object.keys(items).filter(equipment.owns)
     },
     label: (id) => items[id].name,
     get chosen() {
@@ -167,6 +142,9 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
     get name() {
       return items[chosen]?.name || ''
     },
+    get line() {
+      return lines[chosen] || ''
+    },
     // Start from whatever is in use each time the page opens.
     open() {
       chosen = equipment.current || shown()[0] || null
@@ -174,11 +152,15 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
     choose(id) {
       chosen = id
     },
-    draw(paint, choose) {
-      drawItems(paint, choose)
-      drawGuide()
+    draw(paint, choose, help) {
+      const gear = shown().length > 0,
+        powers = met().length > 0 || abilities.slots > 0
+      $('kitPowers').hidden = !powers
+      $('kitGear').hidden = !gear
+      $('kitEmpty').hidden = gear || powers
       drawSlots()
-      drawBadges()
+      drawBadges(help)
+      drawItems(paint, choose, help)
     },
     // The confirm button: its label, whether it works, and whether it is worn.
     get action() {

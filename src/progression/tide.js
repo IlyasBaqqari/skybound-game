@@ -239,7 +239,7 @@ function sprite(t, color, size) {
   s.scale.setScalar(size)
   return s
 }
-export function createTide(scene, pause, capacity) {
+export function createTide(scene, pause, capacity, onComplete, dull) {
   const group = new T.Group()
   scene.add(group)
   const stats = puzzles.map((p) => {
@@ -369,6 +369,7 @@ export function createTide(scene, pause, capacity) {
     if (last < 0) return
     clearTimeout(timer)
     if (celebrate) {
+      onComplete?.(theme.kind)
       celebratePiece(piece, last, total)
       return
     }
@@ -606,6 +607,7 @@ export function createTide(scene, pause, capacity) {
       for (const o of items) {
         if (!o.root.visible) continue
         const dist = pos.distanceTo(o.root.position)
+        if (!o.piece) dull(o, dist)
         o.icon.position.y = 0.19 * sin(time * 2.7 + o.i)
         o.halo.material.opacity = 0.76 + 0.16 * sin(time * 3 + o.i)
         o.icon.rotation.y = yaw + (o.piece ? 0.42 : 0.89) * sin(time * 2 + o.i)
