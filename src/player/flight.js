@@ -1,5 +1,6 @@
 import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
-import { MIN_FLIGHT, OPEN_SUIT, OPEN_CHUTE } from './flight-limits.js'
+import { mechanics } from '../core/mechanics.js'
+import { OPEN_SUIT, OPEN_CHUTE } from './flight-limits.js'
 import * as T from 'three'
 
 export function createFlight({
@@ -34,7 +35,7 @@ export function createFlight({
   const { finishLanding } = landing
 
   function enoughHeight() {
-    if (pos.y - below() > MIN_FLIGHT) return true
+    if (pos.y - below() > mechanics.flight.minHeight) return true
     feedback('Need over 10 m')
     return false
   }
@@ -107,7 +108,8 @@ export function createFlight({
         return
       }
       // A queued glider still checks the actual surface at the apex.
-      if (pos.y - below() + (player.vy * player.vy) / 48 > MIN_FLIGHT) powerState.autoChute = true
+      if (pos.y - below() + (player.vy * player.vy) / 48 > mechanics.flight.minHeight)
+        powerState.autoChute = true
       else feedback('Need over 10 m')
       return
     }
@@ -138,14 +140,17 @@ export function createFlight({
     const roll = T.MathUtils.clamp(x, -1, 1)
     player.yaw -= roll * dt * (1.65 - brake * 0.45)
     const fromSuit = suit.visible
-    const speed = fromSuit ? (25 - 5 * z) * (1 - brake) + (7 - 5 * z) * brake : 7 - 5 * z
+    const { wingsuitSpeed, gliderSpeed, speedLean, wingsuitSink, gliderSink, sinkLean } =
+      mechanics.flight
+    const glide = gliderSpeed - speedLean * z
+    const speed = fromSuit ? (wingsuitSpeed - speedLean * z) * (1 - brake) + glide * brake : glide
     if (!falling) {
       player.vx = T.MathUtils.damp(player.vx, -Math.sin(player.yaw) * speed, 5, dt)
       player.vz = T.MathUtils.damp(player.vz, -Math.cos(player.yaw) * speed, 5, dt)
     }
     // Reduce sink on low approaches so a late opening or a wide turn
     // doesn't compound into a missed final landing. Never gain altitude.
-    let sink = (-7 + 2 * z) * (1 - brake) - 3 * brake
+    let sink = (-wingsuitSink + sinkLean * z) * (1 - brake) - gliderSink * brake
 
     const airTarget = session.mode && gateAt()
     if (airTarget && (airSchool() || airTarget.dive) && player.flight !== 'opening') {
@@ -155,9 +160,9 @@ export function createFlight({
       sink *= 1 - 0.5 * relief
     }
     player.vy = falling
-      ? player.vy - 24 * dt
+      ? player.vy - mechanics.gravity.normal * dt
       : player.flight === 'opening'
-        ? player.vy - 22 * dt
+        ? player.vy - mechanics.gravity.wingsuitOpening * dt
         : T.MathUtils.damp(player.vy, sink, 5, dt)
     const from = pos.y
     move('x', player.vx * dt)
@@ -189,10 +194,10 @@ export function createFlight({
       splash(Math.max(player.apex - level, (player.vy * player.vy) / 48))
       return
     }
-    if (region.isles && atLava(pos.x, pos.z) && pos.y <= lavaY) return
+    if (mechanics.lava.burns && region.isles && atLava(pos.x, pos.z) && pos.y <= lavaY) return
     if (pos.y <= surface.y) {
       pos.y = surface.y
-      if (player.flight !== 'land') {
+      if (player.flight !== 'land' && mechanics.falling.canCrash) {
         wreck()
         return
       }

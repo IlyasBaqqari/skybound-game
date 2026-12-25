@@ -1,7 +1,7 @@
 import { createSteering } from './steering.js'
 import { createJumps } from './jumps.js'
 import { createWalls } from './walls.js'
-import { JOG, RUN, WALK } from './speeds.js'
+import { mechanics } from '../core/mechanics.js'
 import { curves, contactCurve, slideCurve } from '../core/curves.js'
 import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
 import { HARD_FALL } from './flight-limits.js'
@@ -207,7 +207,8 @@ export function createLocomotion({
     const alignment = speed ? (player.vx * dx + player.vz * dz) / speed : 1
     const sprint = controls.touchSprint || keys.has(controls.sprintKey)
     updatePace(dt, sprint, input, alignment, speed)
-    const target = (sprint ? T.MathUtils.lerp(JOG, RUN, player.pace) : WALK) * Math.min(1, input)
+    const { walk, jog, run } = mechanics.movement
+    const target = (sprint ? T.MathUtils.lerp(jog, run, player.pace) : walk) * Math.min(1, input)
     if (player.pivot) turn(dt)
     else if (powerState.surfTime > 0 && park.flying) {
       // Keep the launch vector. Steering only adds a small correction in the air.
@@ -252,7 +253,7 @@ export function createLocomotion({
       wallKick()
     }
     player.wallTime = Math.max(0, player.wallTime - dt)
-    if (player.contact > 0.34 || speed < 4) player.chain = 0
+    if (player.contact > mechanics.jump.chainEnds || speed < 4) player.chain = 0
     player.impact = Math.max(0, player.impact - dt * 5)
     player.buffer = Math.max(0, player.buffer - dt)
     player.grace -= dt
@@ -273,7 +274,7 @@ export function createLocomotion({
     move('x', player.vx * stride)
     move('z', player.vz * stride)
     if (curves.length) slideCurve(pos, lastX, lastZ)
-    player.vy -= 24 * dt
+    player.vy -= mechanics.gravity.normal * dt
     pos.y += player.vy * dt
     fieldFloor.y = height(pos.x, pos.z)
     const strideDistance = Math.hypot(pos.x - lastX, pos.z - lastZ)
@@ -285,7 +286,11 @@ export function createLocomotion({
     // airborne approach never enters ground grip. Water ramps have their own arc.
     const grip = follow && strideDistance > 0.001 && Math.abs(slope) <= 9
     powerState.grade = grip ? T.MathUtils.damp(powerState.grade, slope, 19, dt) : 0
-    if (grip && rise > 0) powerState.surfTime = Math.max(0.001, powerState.surfTime - rise * 0.085)
+    if (grip && rise > 0)
+      powerState.surfTime = Math.max(
+        0.001,
+        powerState.surfTime - rise * mechanics.superRun.climbDrain,
+      )
     if (
       !grip &&
       (!session.mode || session.mode > 3) &&
@@ -295,7 +300,7 @@ export function createLocomotion({
       stopAtCliff(lastX, lastY, lastZ)
     }
     let floor = platformFloor(lastY)
-    if (region.isles && atLava(pos.x, pos.z) && pos.y <= lavaY) return
+    if (mechanics.lava.burns && region.isles && atLava(pos.x, pos.z) && pos.y <= lavaY) return
     if (!floor && !player.ground) floor = gateLanding(lastY)
     if (player.vy <= 0 && (pos.y <= level || grip) && (!floor || floor.y < level) && overWater) {
       if (powerState.surfTime > 0) {
@@ -315,7 +320,8 @@ export function createLocomotion({
       floor = fieldFloor
     if (floor) {
       if (park.flying) park.reset()
-      if (!player.ground && floor !== seaFloor && player.apex - floor.y >= HARD_FALL) {
+      const { canCrash } = mechanics.falling
+      if (canCrash && !player.ground && floor !== seaFloor && player.apex - floor.y >= HARD_FALL) {
         pos.y = floor.y
         wreck()
         return

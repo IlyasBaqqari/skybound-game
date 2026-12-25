@@ -1,0 +1,171 @@
+import { mechanics } from '../core/mechanics.js'
+
+// The sliders and toggles. Each change rebuilds mechanics from the game's own
+// values, so switches that share a value never build on each other's leftovers.
+export const DEFAULTS = Object.freeze({
+  // Powerups
+  infinitePowers: false,
+  infiniteSurf: false,
+  surfDuration: mechanics.superRun.duration,
+  surfSpeedScale: 1,
+  surfDrainScale: 1,
+  jumpChargeScale: 1,
+  jumpHeightScale: 1,
+  dashChargeScale: 1,
+  dashDistanceScale: 1,
+  // Flow gauge
+  alwaysFullFlow: false,
+  flowAlwaysEnabled: false,
+  flowMax: mechanics.flow.gaugeSize,
+  flowGainScale: 1,
+  flowBoltGain: mechanics.flow.boltPoints,
+  chainWindowScale: 1,
+  extraSlots: 0,
+  // Physics and player
+  timeScale: 1,
+  noCrash: false,
+  noLavaBurn: false,
+  speedScale: 1,
+  gravityScale: 1,
+  jumpPowerScale: 1,
+  wallRunDurationScale: 1,
+  pickupRadiusScale: 1,
+  // Wingsuit and glider
+  anyAltitudeFlight: false,
+  flightSpeedScale: 1,
+  flightSinkScale: 1,
+  // Camera
+  cameraFov: 0,
+  cameraSpeedZoom: 1,
+  cameraDistance: 1,
+  cameraHeight: mechanics.camera.height,
+  cameraSide: 0,
+  cameraThroughWalls: false,
+  lookSpeed: 1,
+  haze: 1,
+})
+const KEY = 'skybound-dev-switches'
+// A charge shorter than this leaves no time to aim between minimum and full power.
+const SHORTEST_CHARGE = 0.12
+export const original = structuredClone(mechanics)
+const values = { ...DEFAULTS }
+
+// While comparing, the game runs on its own values and yours wait here.
+let comparing = false
+const inUse = () => (comparing ? DEFAULTS : values)
+
+function fill(m, s) {
+  for (const group of Object.keys(original)) Object.assign(m[group], original[group])
+  const scale = (group, amount, names) => {
+    for (const name of names) m[group][name] = original[group][name] * amount
+  }
+
+  m.storage.powersAreSpent = !s.infinitePowers
+  m.storage.extraSlots = s.extraSlots
+  m.superRun.duration = s.surfDuration
+  m.superRun.tidalLiftDuration *= s.surfDuration / original.superRun.duration
+  scale('superRun', s.surfSpeedScale, ['speed'])
+  scale('superRun', s.infiniteSurf ? 0 : s.surfDrainScale, ['drain', 'climbDrain', 'rampDrain'])
+  scale('superJump', s.jumpHeightScale, ['minHeight', 'maxHeight'])
+  scale('superDash', s.dashDistanceScale, ['minDistance', 'maxDistance'])
+  scale('superJump', s.jumpChargeScale, ['chargeTime'])
+  scale('superDash', s.dashChargeScale, ['chargeTime'])
+  for (const power of [m.superJump, m.superDash])
+    power.chargeTime = Math.max(SHORTEST_CHARGE, power.chargeTime)
+
+  m.flow.needsPuzzle = !s.flowAlwaysEnabled
+  m.flow.gaugeSize = s.flowMax
+  m.flow.boltPoints = s.flowBoltGain * s.flowGainScale
+  scale('flow', s.flowGainScale, ['chainStart', 'chainNext'])
+  scale('jump', s.chainWindowScale, ['chainContact', 'fastChainContact', 'chainEnds'])
+
+  m.time.scale = s.timeScale
+  m.falling.canCrash = !s.noCrash
+  m.lava.burns = !s.noLavaBurn
+  scale('movement', s.speedScale, ['walk', 'jog', 'run'])
+  scale('movement', s.wallRunDurationScale, ['wallRunTime'])
+  scale('gravity', s.gravityScale, ['normal', 'wingsuitOpening'])
+  scale('jump', s.jumpPowerScale, ['walking', 'running', 'edgeBonus'])
+  scale('pickups', s.pickupRadiusScale, ['reach', 'landedReach', 'superJumpReach'])
+
+  if (s.anyAltitudeFlight) m.flight.minHeight = 0.01
+  scale('flight', s.flightSpeedScale, ['wingsuitSpeed', 'gliderSpeed', 'speedLean'])
+  scale('flight', s.flightSinkScale, ['wingsuitSink', 'gliderSink', 'sinkLean'])
+
+  m.camera.fov += s.cameraFov
+  m.camera.portraitFov += s.cameraFov
+  scale('camera', s.cameraSpeedZoom, ['movingFov', 'speedFov', 'superRunFov'])
+  scale('camera', s.cameraDistance, ['distance', 'portraitDistance', 'flightDistance'])
+  m.camera.height = s.cameraHeight
+  m.camera.side = s.cameraSide
+  m.camera.avoidsWalls = !s.cameraThroughWalls
+  scale('camera', s.lookSpeed, ['turnSpeed', 'tiltSpeed'])
+  m.camera.haze = s.haze
+}
+const apply = () => fill(mechanics, inUse())
+
+// What your settings change in mechanics.js, as [name, normal, yours].
+export function realChanges() {
+  const yours = structuredClone(original)
+  fill(yours, values)
+  const tidy = (v) => (typeof v === 'number' ? Number(v.toFixed(4)) : v)
+  return Object.entries(original).flatMap(([group, numbers]) =>
+    Object.keys(numbers)
+      .filter((name) => yours[group][name] !== numbers[name])
+      .map((name) => [group + '.' + name, tidy(numbers[name]), tidy(yours[group][name])]),
+  )
+}
+
+// Kept for this browser tab only, so a refresh doesn't lose a tuning session.
+function remember() {
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify(Object.fromEntries(active())))
+  } catch {}
+}
+const valid = (key, value) =>
+  Object.hasOwn(DEFAULTS, key) &&
+  typeof value === typeof DEFAULTS[key] &&
+  (typeof value !== 'number' || Number.isFinite(value))
+
+export const active = () => Object.entries(values).filter(([k, v]) => v !== DEFAULTS[k])
+
+export const switches = {
+  get: (key) => values[key],
+  set(key, value) {
+    if (!valid(key, value)) throw Error('Unknown switch or value: ' + key + ' = ' + value)
+    values[key] = value
+    comparing = false
+    apply()
+    remember()
+  },
+  reset(keys = Object.keys(DEFAULTS)) {
+    for (const key of keys) values[key] = DEFAULTS[key]
+    comparing = false
+    apply()
+    remember()
+  },
+  get comparing() {
+    return comparing
+  },
+  compare(on = !comparing) {
+    comparing = on && active().length > 0
+    apply()
+  },
+  changed: (keys) => keys.filter((key) => values[key] !== DEFAULTS[key]).length,
+}
+
+// Keeping the gauge full is a cheat, not a game rule, so it stays out here.
+export function connectSwitches(abilities) {
+  const tick = abilities.tick
+  abilities.tick = function (...args) {
+    if (inUse().alwaysFullFlow && this.flowEnabled) this.points = mechanics.flow.gaugeSize
+    // A smaller gauge can't hold what a bigger one did.
+    this.points = Math.min(this.points, mechanics.flow.gaugeSize)
+    return tick.apply(this, args)
+  }
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(KEY)) || {}
+    for (const [key, value] of Object.entries(saved)) if (valid(key, value)) values[key] = value
+  } catch {}
+  apply()
+}

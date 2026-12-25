@@ -65,6 +65,7 @@ import { createFlightSchool } from './levels/flight-school.js'
 import { createCourses } from './levels/layout.js'
 import { createLandscape } from './worlds/shared/landscape.js'
 import { bindInput } from './core/input.js'
+import { mechanics } from './core/mechanics.js'
 import { createAim } from './effects/aim.js'
 import { createSpeedEffects } from './effects/speed.js'
 import { createInstruments } from './ui/instruments.js'
@@ -233,6 +234,7 @@ const {
   journey,
   tour,
   beginGuide,
+  startTour,
   enterPlayground,
   advanceTransition,
   advanceTour,
@@ -393,7 +395,6 @@ const charging = createCharging({
   abilities,
   collision,
   collectRings,
-  tide,
   session,
   transition,
   portal,
@@ -833,7 +834,7 @@ function frame(now) {
   } else if (tour.active) {
     advanceTour(dt)
   } else if (!session.paused) {
-    acc += dt
+    acc += dt * mechanics.time.scale
     while (acc >= 1 / 120 && !session.paused) {
       step(1 / 120)
       acc -= 1 / 120
@@ -847,3 +848,48 @@ function frame(now) {
 
 startGame()
 requestAnimationFrame(frame)
+
+// Developer tools, only under `npm run dev:tools`. Builds drop this block.
+if (import.meta.env.DEV && import.meta.env.MODE === 'devtools') {
+  import('./dev/tools.js').then(({ mountDevTools }) =>
+    mountDevTools({
+      $,
+      scene,
+      camera,
+      renderer,
+      chase,
+      controls,
+      tour,
+      portal,
+      transition,
+      session,
+      region,
+      player,
+      pos,
+      powerState,
+      race,
+      route,
+      rings,
+      bolts,
+      platforms,
+      collections,
+      abilities,
+      tide,
+      avatar,
+      gear,
+      closet,
+      journey,
+      surface,
+      water,
+      collision,
+      recovery,
+      build,
+      update,
+      menu,
+      resume,
+      hud,
+      beginGuide,
+      startTour,
+    }),
+  )
+}
