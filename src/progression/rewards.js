@@ -20,16 +20,14 @@ const mystery =
 const check = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>'
 
 function milestones(index, first, end) {
-  const steps = outfits
-    .slice(first, end)
-    .map(({ name, cost, accent }, i) => ({
-      name,
-      cost,
-      accent,
-      look: first + i,
-      type: 'Outfit',
-      kind: 'New outfit',
-    }))
+  const steps = outfits.slice(first, end).map(({ name, cost, accent }, i) => ({
+    name,
+    cost,
+    accent,
+    look: first + i,
+    type: 'Outfit',
+    kind: 'New outfit',
+  }))
   const destination = worlds[index + 1]
   steps.push({
     cost: worlds[index].goal,
