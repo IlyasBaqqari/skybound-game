@@ -227,5 +227,10 @@ export function createLandscape({
       if (lavaRock) shadeBrasa(shader, waterMaterial.uniforms.time)
     }
   }
-  return { field }
+  return {
+    field,
+    get mesh() {
+      return terrain
+    },
+  }
 }

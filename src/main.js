@@ -639,7 +639,7 @@ const { course } = createCourses({
   superCourse,
   skyRace,
 })
-const { field } = createLandscape({
+const landscapeSource = createLandscape({
   session,
   platforms,
   airSchool,
@@ -654,6 +654,7 @@ const { field } = createLandscape({
   paving,
 })
 
+const { field } = landscapeSource
 bindInput({
   $,
   charging,
@@ -817,12 +818,17 @@ const { build } = createWorldBuilder({
   resume,
 })
 
+let studio
 let previous = performance.now(),
   acc = 0
 function frame(now) {
   waterMaterial.uniforms.time.value = now * 0.001
   const dt = Math.min(0.1, (now - previous) / 1000)
   previous = now
+  if (studio?.frame(now, dt)) {
+    requestAnimationFrame(frame)
+    return
+  }
   // Paint one fully covered frame before constructing the new scene.
   if (transition.pendingLevel !== null) {
     if (!advanceTransition(dt)) {
@@ -845,5 +851,30 @@ function frame(now) {
   requestAnimationFrame(frame)
 }
 
-startGame()
-requestAnimationFrame(frame)
+if (import.meta.env.DEV && import.meta.env.MODE === 'studio') {
+  import('./studio/index.js').then(async ({ createStudio }) => {
+    studio = await createStudio({
+      display,
+      lighting,
+      terrain,
+      landscapeSource,
+      build,
+      actor,
+      recovery,
+      platforms,
+      collision,
+      blocks,
+      session,
+      race,
+      resetInput,
+      resume,
+      transition,
+      abilities,
+      waterMaterial,
+    })
+    requestAnimationFrame(frame)
+  })
+} else {
+  startGame()
+  requestAnimationFrame(frame)
+}

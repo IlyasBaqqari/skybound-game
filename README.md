@@ -4,6 +4,20 @@ You need Node.js 24+, or 22.13+ on the 22.x line, and a WebGL 2 browser.
 
 - **Play:** run `npm ci`, then `npm run build`, and open `dist/index.html`. The single file works offline.
 - **Develop:** run `npm ci`, then `npm run dev -- --port 3000 --strictPort`.
+- **Edit worlds:** run `npm run studio` after installing dependencies. Open [Skybound Studio](http://localhost:5186) in a desktop browser. This local prototype is separate from the shipped game.
+
+### Skybound Studio
+
+Choose one of the three worlds or a timed level in the top bar. Try **World → Create six decks**, then **Play here**. Use **Retry** for the latest Studio checkpoint and **Esc** to edit again. The orange line shows your last attempt. Course tokens, checkpoint flags, powers and finish timing are practice tools, not campaign rewards.
+
+- **Navigate:** drag to orbit, right-drag to pan, scroll to zoom. WASD flies, Q/E moves down/up and Shift speeds up. Save camera bookmarks in Scene. Home frames the level start.
+- **Place:** choose an asset and click a surface. Shift-click to repeat. Increase Scatter count to place a cluster. Use Scene to find objects. F frames the selection. Use the gizmo or inspector for position, dimensions, heading, tint and collision. Solid boxes rotate in 90-degree steps. Ctrl/Cmd+D duplicates, Delete removes, Ctrl/Cmd+Z undoes and Shift+Ctrl/Cmd+Z redoes.
+- **Test:** select a solid deck to spawn on top, or aim the centre of the view at a surface. F5 or Play here starts a test. World also provides a start power and level-start spawn. Select one deck, choose Measure to next selection, then select the other to compare ideal walk, sprint and edge-jump arcs. These ignore obstacles, assistance and actual takeoff timing.
+- **Sculpt:** choose Raise, Lower, Smooth or Flatten in World and click to stamp. Flatten samples the first point until you leave the tool. Esc cancels placement. Sculpting updates ground collision and water, but does not move original scenery, paths or rewards. World also controls light, fog and PNG capture.
+- **Music:** use Music → Choose audio file, preview it, set volume and looping, then Save. One browser-playable audio file up to 32 MiB per level. Play here restarts the track. Remove track and save to clear it. Audio stays local and is embedded in project exports. Do not commit exports containing private or unlicensed music.
+- **Save:** Save or Ctrl/Cmd+S stores one draft per level in IndexedDB for this browser and origin. Export a JSON backup before clearing site data or changing browser or port. Import on the matching level, then Save. Playtest progress uses tab storage instead of the normal game profile.
+
+This is an overlay, not a conversion of the original worlds. Generated scenery is not individually editable. The prototype supports up to 1,500 placed objects and 500 terrain stamps per draft; large scenes can slow down. Exported projects do not change the production build. Run `npm run test:studio` after the browser setup below for an isolated edit/save/play regression test.
 
 ### Development
 
