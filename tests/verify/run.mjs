@@ -35,6 +35,8 @@ const idOf = (command) =>
     .map((word) => word.replace(/\.\w+$/, '').replace(':', '-'))
     .join('-')
 
+const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's')
+
 const lines = []
 function say(line) {
   console.log(line)
@@ -78,7 +80,10 @@ async function verify() {
     times = {},
     recorded = new Set(),
     servers = []
-  let unsure, built
+  let unsure,
+    built,
+    differing = 0,
+    uncompared = 0
 
   async function check({ id, command }) {
     if (signal.aborted) return
@@ -98,11 +103,13 @@ async function verify() {
     if (!recorded.has(id)) return
     if (!recorded.has('old ' + id)) {
       say('  ' + id + ' · not compared, it doesn’t run on the old version')
+      uncompared++
       if (args.same) unsure = id + ' was not compared'
       return
     }
     const found = compare(dir + '/old/' + id, dir + '/' + id)
-    say('  ' + id + ' · ' + (found.length || 'no') + ' differences')
+    differing += found.length
+    say('  ' + id + ' · ' + (found.length ? plural(found.length, 'difference') : 'no differences'))
     for (const line of found.slice(0, 6)) say('    ' + line)
     if (found.length > 6) say('    and ' + (found.length - 6) + ' more')
     if (args.same && found.length) failures.push(id + ' · differs, with --same')
@@ -123,6 +130,7 @@ async function verify() {
           else if (!side) return failures.push('frames · ' + error + '\n    ' + out + '/output.log')
         }
       if (samples[1].length < 2) {
+        uncompared++
         if (args.same) unsure = 'frame times were not compared'
         return say('Frame times · not compared, they don’t run on the old version')
       }
@@ -194,7 +202,13 @@ async function verify() {
     edits.push('dist/index.html')
   if (edits.length) failures.push('Files changed during the run · ' + edits.slice(0, 5).join(', '))
 
-  const result = failures.length ? 'FAILED' : unsure ? 'INCONCLUSIVE' : 'PASSED'
+  // A pass that still needs someone to look says so.
+  const review = [
+    differing && plural(differing, 'difference'),
+    uncompared && plural(uncompared, 'check') + ' not compared',
+  ].filter(Boolean)
+  const passed = 'PASSED' + (review.length ? ', REVIEW ' + review.join(' and ').toUpperCase() : '')
+  const result = failures.length ? 'FAILED' : unsure ? 'INCONCLUSIVE' : passed
   for (const failure of failures) say('FAILED ' + failure)
   if (unsure) say('INCONCLUSIVE ' + unsure)
   const seconds = Math.round((Date.now() - started) / 1000)
@@ -202,14 +216,14 @@ async function verify() {
   const scope = args.only ? 'Only ' + args.only : 'Full check'
   say(scope + ' of ' + before.commit.slice(0, 8) + ' · ' + result + ' in ' + time)
   save(root + '/last.json', { result, seconds, base, times, lines, inputs: before })
-  if (result !== 'PASSED') process.exitCode = 1
+  if (!result.startsWith('PASSED')) process.exitCode = 1
 }
 
 function report() {
   const last = read(root + '/last.json')
   console.log(last.lines.join('\n'))
   const now = inputs()
-  if (last.result !== 'PASSED') process.exitCode = 1
+  if (!last.result.startsWith('PASSED')) process.exitCode = 1
   if (last.inputs.commit === now.commit && !changed(last.inputs, now).length) return
   console.log('STALE · files have changed since')
   process.exitCode = 1

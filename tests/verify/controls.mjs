@@ -43,7 +43,7 @@ async function control(name, options, plant, expected, during) {
   if (during) setTimeout(() => during(child), 5000)
   await new Promise((done) => child.once('close', done))
   for (const pattern of expected) assert.match(output, pattern, name + '\n' + output)
-  assert.equal(child.exitCode, output.includes('· PASSED in') ? 0 : 1, name)
+  assert.equal(child.exitCode, / · PASSED.* in /.test(output) ? 0 : 1, name)
   const left = execFileSync('ps', ['-axo', 'command'], { encoding: 'utf8' })
   assert.ok(!left.includes(copy), name + ' left something running')
   console.log(name + ' ✓ ' + output.match(expected[0])[0])
@@ -81,7 +81,7 @@ try {
         `\ndocument.body.appendChild(document.createElement('div')).style.cssText =
   'position:fixed;inset:0;z-index:99999;border:12px solid red;pointer-events:none'\n`,
       ),
-    [/flight\.png looks different/, /PASSED in/],
+    [/flight\.png looks different/, /· PASSED, REVIEW \d+ DIFFERENCES? in/],
   )
   await control(
     'extra-listener',
@@ -137,7 +137,7 @@ try {
       )
       edit('tests/suites.mjs', 'extra: [', "extra: ['node --test tests/verify/planted.test.mjs',")
     },
-    [/Test lines changed or removed[^]*replay\.mjs/, /PASSED in/],
+    [/Test lines changed or removed[^]*replay\.mjs/, /· PASSED in/],
   )
   await control(
     'edited-during',
@@ -160,7 +160,11 @@ try {
     'old-broken',
     ['--only', 'replay,frames'],
     () => inCopy('checkout', '-q', 'HEAD~1', '--', 'src/main.js'),
-    [/replay · not compared.*/, /Frame times · not compared.*/, /PASSED in/],
+    [
+      /replay · not compared.*/,
+      /Frame times · not compared.*/,
+      /· PASSED, REVIEW 2 CHECKS NOT COMPARED in/,
+    ],
   )
 } finally {
   rmSync(copy, { recursive: true, force: true })

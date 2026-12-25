@@ -193,6 +193,8 @@ npm run verify:full
 - `--base COMMIT` compares with another version. Both versions run your current tests. If a comparison can't run on the old one, it says "not compared".
 - `npm run verify:report` shows the latest result again and says if files have changed since.
 
+`PASSED, REVIEW 3 DIFFERENCES` is a pass, but something differs from `main` or couldn't be compared. Say in the PR whether each difference was intended. Changed test lines don't count towards it.
+
 Inconclusive is not a pass. It means frame times varied too much to judge, so close heavy apps and run `npm run verify:full -- --only frames`. Don't loosen its limits.
 
 If you change `tests/verify/`, run `node tests/verify/controls.mjs`. It plants faults and harmless test edits in a throwaway copy, and fails unless each gets the right result.
