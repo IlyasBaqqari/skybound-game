@@ -73,7 +73,7 @@
   // Say so if the game can't start, instead of loading forever.
   const fail = () => {
     const screen = document.getElementById('loading')
-    if (!screen || screen.classList.contains('done')) return
+    if (!screen || screen.classList.contains('started')) return
     screen.classList.add('failed')
     screen.querySelector('iframe')?.remove()
     tip.textContent = 'Skybound couldn’t start. Try reloading, or check that your browser supports WebGL 2.'

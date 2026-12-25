@@ -4,10 +4,10 @@ import assert from 'node:assert/strict'
 const file=process.argv[2]
 const url=file?baseURL+'/loading-check/':baseURL
 const browser=await launchBrowser({loading:true})
-async function open(init,options={}){
+async function open(init,options={},arg){
  const page=await browser.newPage({viewport:{width:900,height:560},...options})
  if(file)await page.route(url,r=>r.fulfill({path:file,contentType:'text/html'}))
- await page.addInitScript(init)
+ await page.addInitScript(init,arg)
  await page.goto(url)
  return page
 }
@@ -51,8 +51,43 @@ try{
   await page.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:20000})
   await page.close()
  }
+ // Step through the wipe on a first visit, when the welcome card is already open, and in a world tour.
+ for(const phase of ['welcome','tour']){
+  const page=await open(phase=>{
+   if(phase==='tour')localStorage.setItem('skybound-onboarding-v1',JSON.stringify({phase,seen:0}))
+   window.requestAnimationFrame=f=>window.next=f
+  },{},phase)
+  const step=n=>page.evaluate(n=>{
+   window.testTime??=performance.now()
+   while(n--)window.next(window.testTime+=50)
+   const screen=document.getElementById('loading')
+   return screen&&[screen.className,getComputedStyle(screen.querySelector('.logo')).visibility]
+  },n)
+  const black=async()=>page.evaluate(async data=>{
+   const image=await createImageBitmap(await (await fetch('data:image/png;base64,'+data)).blob())
+   const c=new OffscreenCanvas(image.width,image.height).getContext('2d')
+   c.drawImage(image,0,0)
+   const d=c.getImageData(0,0,image.width,image.height).data
+   let n=0
+   for(let i=0;i<d.length;i+=4)if(d[i]+d[i+1]+d[i+2]<30)n++
+   return n/(d.length/4)
+  },(await page.screenshot()).toString('base64'))
+  assert.deepEqual(await step(1),['started','visible'],phase+' first frame')
+  assert(await black()<.1,phase+' starts on the loading screen')
+  assert.deepEqual(await step(5),['started','visible'],phase+' closing')
+  const closing=await black()
+  assert(closing>.2&&closing<.9,phase+' dots close over the screen, black '+closing)
+  assert.deepEqual(await step(4),['started covered','hidden'],phase+' covered')
+  assert.equal(await black(),1,phase+' covers everything, cards included')
+  await step(5)
+  const opening=await black()
+  assert(opening>.1&&opening<.95,phase+' dots open on the game, black '+opening)
+  assert.equal(await step(6),null,phase+' cleared')
+  assert.equal(await page.isVisible('#lesson'),phase==='welcome')
+  await page.close()
+ }
  const broken=await open(()=>HTMLCanvasElement.prototype.getContext=()=>null)
  await broken.locator('#loading.failed').waitFor()
  assert.match(await broken.textContent('#loadingTip'),/couldn’t start/)
- console.log('Loading screen paints first, fits, clears after the first frame and reports a failed start')
+ console.log('Loading screen paints first, fits, wipes to the game and reports a failed start')
 }finally{await browser.close()}

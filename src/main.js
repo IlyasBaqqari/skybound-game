@@ -845,7 +845,7 @@ function frame(now) {
   }
 
   render(now, dt)
-  loading.reveal()
+  loading.wipe(dt)
   requestAnimationFrame(frame)
 }
 

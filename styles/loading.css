@@ -11,6 +11,11 @@ html {
   position: fixed;
   inset: 0;
   z-index: 200;
+  /* These four undo the browser's popover styles. */
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -18,7 +23,7 @@ html {
   gap: 24px;
   padding: 19vh 20px max(6vh, 24px);
   overflow: hidden;
-  /* The game underneath is ready as soon as the fade starts. */
+  /* The game underneath is ready as soon as the wipe starts. */
   pointer-events: none;
   color: white;
   font:
@@ -28,10 +33,13 @@ html {
     radial-gradient(circle at 90% 9%, #fff6d8 0 3.2vmax, #fff6d800 3.4vmax),
     radial-gradient(circle at 90% 9%, #ffffff8c, #ffffff38 12vmax, #fff0 30vmax),
     linear-gradient(#2c97e6, #86d8fa 52%, #dff5fb 78%);
-  transition: opacity 0.45s ease-out;
 }
-#loading.done {
-  opacity: 0;
+/* The wipe is solid black by now, so take the scene away behind it. */
+#loading.covered {
+  background: none;
+}
+#loading.covered > :not(canvas) {
+  visibility: hidden;
 }
 #loading * {
   box-sizing: border-box;
