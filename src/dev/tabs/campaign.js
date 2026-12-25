@@ -1,17 +1,24 @@
 import { courseInfo, order, sets } from '../../levels/campaign.js'
 import { worlds } from '../../worlds/shared/portal.js'
-import { el } from '../elements.js'
+import { button, el, sectionBar } from '../elements.js'
 import { lessonIds } from '../save.js'
 
 const POWER_ACCENTS = ['#3dbaff', '#b875ff', '#ffda1f']
-const PHASES = ['welcome', 'training', 'tour', 'explore', 'modes', 'ready']
+const PHASES = {
+  welcome: 'Welcome',
+  training: 'Training',
+  tour: 'First tour',
+  explore: 'Explore card',
+  modes: 'Levels card',
+  ready: 'All done',
+}
 
 export function renderCampaign(ui, snap) {
   const { body, render, setStatus, save } = ui
   const { best } = save
   const solvedCount = snap.solved
-  const slotBar = el('div', { class: 'dtSlotBar' }, [
-    el('strong', { text: 'POWER SLOTS: ' + snap.slots + ' / 3' }),
+  const slotBar = el('div', { class: 'dtSlotBar', 'data-section': 'Jigsaws' }, [
+    el('strong', { text: 'Power slots: ' + snap.slots + ' / 3' }),
     el('span', {
       class: 'dtSlotPill' + (solvedCount >= 1 ? ' on' : ''),
       text: 'Slot 1 · Any 1 puzzle + Flow',
@@ -31,7 +38,7 @@ export function renderCampaign(ui, snap) {
     { class: 'dtPuzzleGrid' },
     snap.puzzles.map((p, worldIndex) => {
       const accent = POWER_ACCENTS[worldIndex]
-      const card = el('div', { class: 'dtCard', style: { '--ink': accent } })
+      const card = el('div', { class: 'dtCard dtPuzzle', style: { '--ink': accent } })
       card.append(
         el('div', { class: 'dtCardHead' }, [
           el('h3', { text: p.power }),
@@ -95,32 +102,26 @@ export function renderCampaign(ui, snap) {
     }),
   )
 
-  const onboardingCard = el('div', { class: 'dtCard' }, [
+  const onboardingCard = el('div', { class: 'dtCard', 'data-section': 'Intro & lessons' }, [
     el('div', { class: 'dtCardHead' }, [
-      el('h3', { text: 'Onboarding, Tours & Lessons' }),
+      el('h3', { text: 'Intro & lessons' }),
       el('span', {
         class: 'dtCardSub',
-        text:
-          'Phase: ' +
-          snap.journey.phase +
-          ' · Lessons read: ' +
-          snap.lessons.length +
-          '/' +
-          lessonIds.length,
+        text: 'Lessons read: ' + snap.lessons.length + '/' + lessonIds.length,
       }),
     ]),
     el(
       'div',
       { class: 'dtPhaseRow' },
-      PHASES.map((phase) =>
+      Object.entries(PHASES).map(([phase, label]) =>
         el('button', {
           class: 'dtBtn sm',
           type: 'button',
           'aria-pressed': String(snap.journey.phase === phase),
-          text: phase,
+          text: label,
           onclick: () => {
             save.setJourney({ phase })
-            setStatus('Onboarding phase set to "' + phase + '"')
+            setStatus('Intro progress set to: ' + label)
             render()
           },
         }),
@@ -176,27 +177,20 @@ export function renderCampaign(ui, snap) {
           render()
         },
       }),
-      el('button', {
-        class: 'dtBtn sm mint',
-        type: 'button',
-        text: 'Complete All 28 Courses',
-        onclick: () => {
-          sets.forEach((_, idx) => save.setSetCleared(idx, 'all'))
-          setStatus('Marked all 28 campaign courses cleared')
-          render()
-        },
-      }),
-      el('button', {
-        class: 'dtBtn sm danger',
-        type: 'button',
-        text: 'Clear All Course Times',
-        onclick: () => {
-          sets.forEach((_, idx) => save.setSetCleared(idx, 'none'))
-          setStatus('Cleared all campaign course times')
-          render()
-        },
-      }),
     ]),
+  ])
+
+  const setAll = (mode, message) => {
+    sets.forEach((_, index) => save.setSetCleared(index, mode))
+    setStatus(message)
+    render()
+  }
+  const levelHead = el('div', { class: 'dtSlotBar', 'data-section': 'Levels' }, [
+    el('strong', { text: 'Levels cleared: ' + snap.cleared + ' / ' + order.length }),
+    button('Complete All ' + order.length, 'sm mint', () =>
+      setAll('all', 'Marked every level cleared'),
+    ),
+    button('Clear All Times', 'sm danger', () => setAll('none', 'Removed every level time')),
   ])
 
   const setGrid = el(
@@ -297,6 +291,7 @@ export function renderCampaign(ui, snap) {
   )
 
   body.replaceChildren(
-    el('div', { class: 'dtStack' }, [slotBar, puzzleGrid, onboardingCard, setGrid]),
+    sectionBar(['Jigsaws', 'Levels', 'Intro & lessons']),
+    el('div', { class: 'dtStack' }, [slotBar, puzzleGrid, levelHead, setGrid, onboardingCard]),
   )
 }

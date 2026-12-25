@@ -1,0 +1,263 @@
+import { original } from './switches.js'
+
+// Every slider and switch, described once. The tabs, search and the list of
+// active changes all read this. `value` says what a setting means in the game.
+const { movement, gravity, jump, pickups, flight, superRun, superJump, superDash } = original
+const tidy = (n, places = 1) => String(Number(n.toFixed(places)))
+const times = (base, unit, places) => (v) => tidy(base * v, places) + ' ' + unit
+const range = (low, high, unit) => (v) => tidy(low * v) + '–' + tidy(high * v) + ' ' + unit
+const seconds = (base) => (v) => tidy(Math.max(0.12, base * v), 2) + ' s'
+const jumpHeight = jump.walking ** 2 / (2 * gravity.normal)
+
+const YELLOW = '#ffda1f',
+  BLUE = '#3dbaff',
+  PURPLE = '#b875ff',
+  MINT = '#53f6d8',
+  SKY = '#79caff',
+  ORANGE = '#ff9852'
+const scale = (min, max, step = 0.1) => ({ min, max, step, unit: '×' })
+
+export const CONTROLS = [
+  {
+    key: 'infinitePowers',
+    section: 'Powers',
+    label: 'Infinite Stored Powers',
+    hint: 'Using a power keeps it in your slots.',
+  },
+  {
+    key: 'infiniteSurf',
+    section: 'Powers',
+    label: 'Infinite Super Run',
+    hint: 'Never drains on flat ground, hills or ramps.',
+  },
+  {
+    key: 'surfDuration',
+    section: 'Powers',
+    label: 'Super Run Duration',
+    hint: 'Also scales Tidal Lift',
+    min: 5,
+    max: 60,
+    step: 1,
+    unit: 's',
+    accent: YELLOW,
+    value: (v) => v + ' s',
+  },
+  {
+    key: 'surfSpeedScale',
+    section: 'Powers',
+    label: 'Super Run Speed',
+    hint: 'On flat ground',
+    ...scale(0.5, 2.5),
+    accent: YELLOW,
+    value: times(superRun.speed, 'm/s'),
+  },
+  {
+    key: 'surfDrainScale',
+    section: 'Powers',
+    label: 'Super Run Drain',
+    hint: '0 never drains, 2 runs out twice as fast',
+    ...scale(0, 2),
+    accent: YELLOW,
+    value: (v) => tidy(v * 100, 0) + '%',
+  },
+  {
+    key: 'jumpHeightScale',
+    section: 'Powers',
+    label: 'Super Jump Height',
+    hint: 'Shortest to full charge, at normal gravity',
+    ...scale(0.5, 2.5),
+    accent: BLUE,
+    value: range(superJump.minHeight, superJump.maxHeight, 'm'),
+  },
+  {
+    key: 'jumpChargeScale',
+    section: 'Powers',
+    label: 'Super Jump Charge Time',
+    hint: 'Time to reach full charge',
+    ...scale(0.1, 2),
+    accent: BLUE,
+    value: seconds(superJump.chargeTime),
+  },
+  {
+    key: 'dashDistanceScale',
+    section: 'Powers',
+    label: 'Super Dash Distance',
+    hint: 'Shortest to full charge',
+    ...scale(0.5, 2.5),
+    accent: PURPLE,
+    value: range(superDash.minDistance, superDash.maxDistance, 'm'),
+  },
+  {
+    key: 'dashChargeScale',
+    section: 'Powers',
+    label: 'Super Dash Charge Time',
+    hint: 'Time to reach full charge',
+    ...scale(0.1, 2),
+    accent: PURPLE,
+    value: seconds(superDash.chargeTime),
+  },
+  {
+    key: 'alwaysFullFlow',
+    section: 'Flow',
+    label: 'Always Full Flow',
+    hint: 'Pick a power whenever you like. Flow must be unlocked.',
+  },
+  {
+    key: 'flowAlwaysEnabled',
+    section: 'Flow',
+    label: 'Unlock Flow & All 3 Choices',
+    hint: 'Use Flow and pick powers without solving a jigsaw.',
+  },
+  {
+    key: 'flowMax',
+    section: 'Flow',
+    label: 'Flow Gauge Size',
+    hint: 'Points needed to fill it',
+    min: 4,
+    max: 24,
+    step: 1,
+    unit: 'pts',
+    accent: MINT,
+    value: (v) => v + ' pts',
+  },
+  {
+    key: 'flowGainScale',
+    section: 'Flow',
+    label: 'Flow Gain',
+    hint: 'Points from chains and bolts',
+    ...scale(0.25, 4, 0.25),
+    accent: MINT,
+    value: (v) => tidy(v * 100, 0) + '%',
+  },
+  {
+    key: 'flowBoltGain',
+    section: 'Flow',
+    label: 'Points per Flow Charge',
+    hint: 'Green bolts, before Flow Gain',
+    min: 1,
+    max: 12,
+    step: 1,
+    unit: 'pts',
+    accent: MINT,
+    value: (v) => v + ' pts',
+  },
+  {
+    key: 'chainWindowScale',
+    section: 'Flow',
+    label: 'Jump Chain Window',
+    hint: 'Time to jump again: normal and fast',
+    ...scale(0.5, 3),
+    accent: MINT,
+    value: (v) =>
+      Math.round(jump.chainContact * v * 1000) +
+      ' / ' +
+      Math.round(jump.fastChainContact * v * 1000) +
+      ' ms',
+  },
+  {
+    key: 'extraSlots',
+    section: 'Flow',
+    label: 'Extra Power Slots',
+    hint: 'Added to the slots you have, up to ' + original.storage.maxSlots,
+    min: 0,
+    max: 3,
+    step: 1,
+    unit: 'slots',
+    accent: MINT,
+    value: (v) => '+' + v,
+  },
+  {
+    key: 'noCrash',
+    section: 'World',
+    label: 'No Fall / Impact Crash',
+    hint: 'Survive hard falls and wingsuit impacts.',
+  },
+  {
+    key: 'noLavaBurn',
+    section: 'World',
+    label: 'No Lava Burn',
+    hint: 'Lava no longer sends you back.',
+  },
+  {
+    key: 'timeScale',
+    section: 'World',
+    label: 'Game Speed',
+    hint: 'Slow motion or fast forward',
+    ...scale(0.2, 2),
+    accent: ORANGE,
+    value: (v) => tidy(v * 100, 0) + '%',
+  },
+  {
+    key: 'pickupRadiusScale',
+    section: 'World',
+    label: 'Collectible Magnet',
+    hint: 'How close you need to be',
+    ...scale(0.5, 4, 0.25),
+    accent: YELLOW,
+    value: times(pickups.reach, 'm', 2),
+  },
+  {
+    key: 'speedScale',
+    section: 'Movement',
+    label: 'Run & Sprint Speed',
+    hint: 'Walk and sprint',
+    ...scale(0.5, 2.5),
+    accent: MINT,
+    value: range(movement.walk, movement.run, 'm/s'),
+  },
+  {
+    key: 'gravityScale',
+    section: 'Movement',
+    label: 'Gravity',
+    hint: 'Affects jumps, falls and Super Jump',
+    ...scale(0.25, 2, 0.05),
+    accent: MINT,
+    value: times(gravity.normal, 'm/s²'),
+  },
+  {
+    key: 'jumpPowerScale',
+    section: 'Movement',
+    label: 'Jump Power',
+    hint: 'Standing jump height, at normal gravity',
+    ...scale(0.5, 2.5),
+    accent: MINT,
+    value: (v) => tidy(jumpHeight * v ** 2) + ' m',
+  },
+  {
+    key: 'wallRunDurationScale',
+    section: 'Movement',
+    label: 'Wall-Run Duration',
+    hint: 'Longest run along a wall',
+    ...scale(0.5, 3),
+    accent: MINT,
+    value: times(movement.wallRunTime, 's', 2),
+  },
+  {
+    key: 'anyAltitudeFlight',
+    section: 'Flight',
+    label: 'Fly From Any Height',
+    hint: 'Removes the ' + flight.minHeight + ' m minimum for wingsuit and glider.',
+  },
+  {
+    key: 'flightSpeedScale',
+    section: 'Flight',
+    label: 'Flight Speed',
+    hint: 'Glider and wingsuit, level flight',
+    ...scale(0.5, 2.5),
+    accent: SKY,
+    value: (v) => tidy(flight.gliderSpeed * v) + ' / ' + tidy(flight.wingsuitSpeed * v) + ' m/s',
+  },
+  {
+    key: 'flightSinkScale',
+    section: 'Flight',
+    label: 'Flight Sink Rate',
+    hint: 'Glider and wingsuit, lower glides farther',
+    ...scale(0.2, 2),
+    accent: SKY,
+    value: (v) => tidy(flight.gliderSink * v) + ' / ' + tidy(flight.wingsuitSink * v) + ' m/s',
+  },
+]
+export const inSection = (section) => CONTROLS.filter((c) => c.section === section)
+export const keysIn = (...sections) => sections.flatMap((s) => inSection(s).map((c) => c.key))
+export const control = (key) => CONTROLS.find((c) => c.key === key)
+export const describe = ({ label, value }, now) => (value ? label + ' ' + value(now) : label)

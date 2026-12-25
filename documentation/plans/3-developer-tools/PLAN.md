@@ -10,11 +10,11 @@ updated: 2026-12-25
 
 ## Resume here
 
-- **State:** stages 1 to 4 are built and pass `npm run test:dev-tools`.
-- **Next:** run the full check, then ask the owner to try the tools.
+- **State:** all five stages are done on `claude/developer-tools`, and the full check passed at `7c5bc8b`. A usability pass on the menu is on `claude/dev-tools-ux` and passes `npm run test:dev-tools`.
+- **Next:** the owner compares the two menus, then decides whether to merge the new one.
 - **Blockers:** none.
-- **Unverified:** the full check.
-- **Last checked commit:** `583c185`
+- **Unverified:** the full check on the usability pass. It changes only the tools, their styles, tests and docs.
+- **Last checked commit:** `7c5bc8b`
 
 ## Goal and limits
 
@@ -28,7 +28,7 @@ Normal play, save formats, the old branch and other worktrees stay as they are. 
 - [x] **2. Bring the cockpit back.** Port all nine tabs, 18 presets, 27 switches and the HUD into `src/dev/`. `main.js` loads them in one guarded block under `npm run dev:tools`. Test every switch, and check that normal runs and builds contain none of it.
 - [x] **3. Landing gear.** Back up the real save before the tools do anything, and restore it in one click. Queue save edits, then **Apply** writes them, refreshes and returns the player to where they were.
 - [x] **4. Better warps.** Reuse the game's respawn to clear old movement, list landmarks for every world and start levels at a checkpoint. Check every landing for safety.
-- [ ] **5. Final inspection.** Run the suites and full check, look at desktop and touch layouts, and update the README and developer guide.
+- [x] **5. Final inspection.** Run the suites and full check, look at desktop and touch layouts, and update the README and developer guide.
 
 ## Decisions
 

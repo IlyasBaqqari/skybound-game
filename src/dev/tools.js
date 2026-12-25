@@ -3,17 +3,19 @@ import { names, order } from '../levels/campaign.js'
 import { newLesson } from '../levels/lessons.js'
 import { worlds } from '../worlds/shared/portal.js'
 import { backup } from './backup.js'
-import { el, sliderControl, toggleCard } from './elements.js'
+import { CONTROLS, control, describe, keysIn } from './controls.js'
+import { button, el } from './elements.js'
 import { createDevHud } from './hud.js'
 import { PRESETS } from './presets.js'
 import { createSaveEditor } from './save.js'
+import { renderSearch } from './search.js'
 import { active, connectSwitches, switches } from './switches.js'
 import { renderCampaign } from './tabs/campaign.js'
 import { renderCollectibles } from './tabs/collectibles.js'
 import { renderCosmetics } from './tabs/cosmetics.js'
 import { renderHud } from './tabs/hud.js'
-import { physicsSwitches, renderPhysics } from './tabs/physics.js'
-import { powerSwitches, renderPowers } from './tabs/powers.js'
+import { renderPhysics } from './tabs/physics.js'
+import { renderPowers } from './tabs/powers.js'
 import { renderPresets } from './tabs/presets.js'
 import { disarmWipe, renderRaw } from './tabs/raw.js'
 import { renderWarp } from './tabs/warp.js'
@@ -39,8 +41,8 @@ const GROUPS = [
   {
     label: 'Tinkering',
     tabs: [
-      { id: 'powerups', label: 'Powerups & Flow', draw: renderPowers },
-      { id: 'physics', label: 'Physics & Player', draw: renderPhysics },
+      { id: 'powerups', label: 'Powers & Flow', draw: renderPowers },
+      { id: 'physics', label: 'Physics & Movement', draw: renderPhysics },
       { id: 'hud', label: 'Dev HUD', draw: renderHud },
     ],
   },
@@ -48,8 +50,23 @@ const GROUPS = [
 const TABS = GROUPS.flatMap((g) => g.tabs)
 const RETURN = 'skybound-dev-return'
 
-const button = (text, style, onclick) =>
-  el('button', { class: 'dtBtn ' + style, type: 'button', text, onclick })
+const LAST_PRESET = 'skybound-dev-last-preset'
+// What the footer says when there's no news.
+const TIPS = {
+  presets: 'A preset loads a ready-made save and refreshes the page.',
+  warp: 'Warps happen straight away.',
+  save: 'Changes wait here until you apply them.',
+  raw: 'Applying a pasted save refreshes the page.',
+  live: 'Settings change straight away.',
+}
+const TIP_OF = {
+  presets: 'presets',
+  warp: 'warp',
+  collectibles: 'save',
+  campaign: 'save',
+  cosmetics: 'save',
+  raw: 'raw',
+}
 
 // main.js calls this once, only under `npm run dev:tools`.
 export function mountDevTools(game) {
@@ -63,6 +80,10 @@ export function mountDevTools(game) {
 
   let tab = 'presets'
   let keepPlaying = false
+  let openedFromPlay = false
+  let query = ''
+  let keepArmed = false
+  let newsTimer = 0
 
   const trigger = el('button', {
     id: 'devToolsTrigger',
@@ -73,8 +94,9 @@ export function mountDevTools(game) {
     html:
       '<svg viewBox="0 0 24 24" aria-hidden="true">' +
       '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>' +
-      '</svg><span>Dev Tools</span><em>DEV</em>',
-    onclick: open,
+      '</svg><span>Dev Tools</span><em>`</em>',
+    title: 'Press ` to open or close',
+    onclick: () => open(),
   })
   const dialog = el('dialog', { id: 'devTools', 'aria-labelledby': 'dtHeading' })
   const loading = el('div', { id: 'devLoading', role: 'status', text: 'Loading save…' })
@@ -82,6 +104,8 @@ export function mountDevTools(game) {
   document.body.append(trigger, dialog, loading)
 
   const stats = el('div', { class: 'dtStats' })
+  const saveBar = el('div', { class: 'dtSaveBar' })
+  const tweaks = el('div', { class: 'dtTweaks', 'aria-label': 'Changed settings' })
   const nav = el('nav', {
     class: 'dtSide',
     role: 'tablist',
@@ -90,6 +114,19 @@ export function mountDevTools(game) {
   const body = el('div', { class: 'dtBody' })
   const status = el('span', { role: 'status' })
   const actions = el('div', { class: 'dtFootActions' })
+  const touch = matchMedia('(pointer: coarse)').matches
+  const search = el('input', {
+    class: 'dtSearch',
+    type: 'search',
+    placeholder: touch ? 'Search everything' : 'Search everything  /',
+    'aria-label': 'Search settings, presets, places and levels',
+    oninput: () => {
+      query = search.value.trim()
+      body.scrollTop = 0
+      render()
+      showTip()
+    },
+  })
   const close = el('button', {
     class: 'dtClose',
     type: 'button',
@@ -99,13 +136,12 @@ export function mountDevTools(game) {
   })
   dialog.append(
     el('div', { class: 'dtHead' }, [
-      el('div', { class: 'dtBrand' }, [
-        el('span', { class: 'dtBadge', text: 'DEV' }),
-        el('h2', { id: 'dtHeading', text: 'Developer Tools' }),
-      ]),
+      el('h2', { id: 'dtHeading', text: 'Dev Tools' }),
+      search,
       stats,
       close,
     ]),
+    el('div', { class: 'dtBars' }, [saveBar, tweaks]),
     el('div', { class: 'dtShell' }, [nav, body]),
     el('div', { class: 'dtFoot' }, [
       el('div', { class: 'dtStatus' }, [el('span', { class: 'dtDot' }), status]),
@@ -113,8 +149,31 @@ export function mountDevTools(game) {
     ]),
   )
 
+  // News shows for a few seconds, then the footer explains the open tab again.
+  function showTip() {
+    clearTimeout(newsTimer)
+    status.textContent = query
+      ? 'Results from every tab. Settings here change straight away.'
+      : TIPS[TIP_OF[tab] || 'live']
+    status.parentElement.classList.remove('news')
+  }
   function setStatus(text) {
+    clearTimeout(newsTimer)
     status.textContent = text
+    status.parentElement.classList.add('news')
+    newsTimer = setTimeout(showTip, 6000)
+  }
+  function show(id) {
+    tab = id
+    query = search.value = ''
+    disarm()
+    body.scrollTop = 0
+    render()
+    showTip()
+  }
+  function disarm() {
+    disarmWipe()
+    keepArmed = false
   }
   // Runs an action, or explains why it could not and leaves things as they were.
   function attempt(action) {
@@ -152,6 +211,13 @@ export function mountDevTools(game) {
       render()
     })
   }
+  function resetSwitches(keys, message) {
+    switches.reset(keys)
+    hud()
+    devHud.refresh()
+    setStatus(message)
+    render()
+  }
 
   function reload(next) {
     try {
@@ -172,6 +238,7 @@ export function mountDevTools(game) {
     const { world = 0, level = 0, launch, spawnAt } = preset
     attempt(() => {
       save.loadPreset(preset)
+      sessionStorage.setItem(LAST_PRESET, preset.id)
       apply({ world, level, launch, spawnAt })
     })
   }
@@ -216,7 +283,6 @@ export function mountDevTools(game) {
         el('span', {}, [el('b', { text: value }), '/' + total]),
       ])
     const where = session.mode ? names[session.mode - 1] : worlds[region.worldIndex].name
-    const tweaks = active().length
     stats.replaceChildren(
       el('span', { class: 'dtChip' }, [el('b', { text: where })]),
       chip('Rings', snap.counts[0], 300),
@@ -225,15 +291,64 @@ export function mountDevTools(game) {
       chip('Slots', snap.slots, 3),
       chip('Levels', snap.cleared, order.length),
     )
-    if (tweaks)
-      stats.append(
-        el('span', { class: 'dtChip mod', text: tweaks + (tweaks === 1 ? ' Tweak' : ' Tweaks') }),
-      )
+  }
+  // Only there while your real save is set aside.
+  function drawSaveBar() {
+    saveBar.hidden = !backup.testing
+    if (saveBar.hidden) return
+    saveBar.replaceChildren(
+      el('p', {}, [
+        el('b', { text: 'Test save.' }),
+        el('span', { text: ' Your real save is backed up.' }),
+      ]),
+      button(keepArmed ? 'Replace my real save?' : 'Keep This Save', 'sm', () => {
+        if (!keepArmed) {
+          keepArmed = true
+          setStatus('Click again to make this your real save. The backup will be replaced')
+          render()
+          return
+        }
+        keepArmed = false
+        attempt(() => {
+          backup.keep()
+          setStatus('This is now your real save')
+          render()
+        })
+      }),
+      button('Restore My Save', 'sm mint', restore),
+    )
+  }
+  // Everything you've changed, whichever tab it's on.
+  function drawTweaks() {
+    const changed = active()
+    tweaks.hidden = !changed.length
+    tweaks.replaceChildren(
+      button('Reset All', 'sm danger', () =>
+        resetSwitches(
+          CONTROLS.map((c) => c.key),
+          'Every setting is back to normal',
+        ),
+      ),
+      ...changed.map(([key, value]) => {
+        const c = control(key)
+        return el(
+          'button',
+          {
+            class: 'dtTweak',
+            type: 'button',
+            title: 'Back to normal',
+            'aria-label': 'Reset ' + describe(c, value),
+            onclick: () => resetSwitches([key], c.label + ' is back to normal'),
+          },
+          [describe(c, value), el('span', { 'aria-hidden': 'true', text: '×' })],
+        )
+      }),
+    )
   }
   function drawNav() {
     const badges = {
-      powerups: switches.changed(powerSwitches),
-      physics: switches.changed(physicsSwitches),
+      powerups: switches.changed(keysIn('Powers', 'Flow')),
+      physics: switches.changed(keysIn('Movement', 'Flight', 'World')),
       hud: devHud.config.enabled ? 'ON' : 0,
     }
     nav.replaceChildren(
@@ -246,13 +361,8 @@ export function mountDevTools(game) {
               {
                 type: 'button',
                 role: 'tab',
-                'aria-selected': String(tab === id),
-                onclick: () => {
-                  tab = id
-                  disarmWipe()
-                  body.scrollTop = 0
-                  render()
-                },
+                'aria-selected': String(!query && tab === id),
+                onclick: () => show(id),
               },
               [
                 el('span', { text: label }),
@@ -271,56 +381,58 @@ export function mountDevTools(game) {
   }
   function drawActions() {
     const { changes } = save
-    const buttons = []
-    if (changes)
-      buttons.push(
-        button('Discard', '', () => {
-          save.discard()
-          setStatus('Discarded your save changes')
-          render()
-        }),
-        button('Apply Save Changes', 'primary', () => apply()),
-      )
-    else {
-      if (active().length)
-        buttons.push(
-          button('Reset Tweaks', 'danger', () => {
-            switches.reset()
-            hud()
-            devHud.refresh()
-            setStatus('Reset every slider and switch')
-            render()
-          }),
-        )
-      if (backup.testing)
-        buttons.push(
-          button('Keep This Save', '', () => {
-            attempt(() => {
-              backup.keep()
-              setStatus('This is now your real save')
+    actions.replaceChildren(
+      ...(changes
+        ? [
+            button('Discard', '', () => {
+              save.discard()
+              setStatus('Discarded your save changes')
               render()
-            })
-          }),
-          button('Restore My Save', 'mint', restore),
-        )
-      buttons.push(
-        button('Reload Page', '', () => location.reload()),
-        button('Resume Game', 'primary', closeAndPlay),
-      )
-    }
-    actions.replaceChildren(...buttons)
+            }),
+            button('Apply Save Changes', 'primary', () => apply()),
+          ]
+        : [
+            button('Reload Page', '', () => location.reload()),
+            button('Resume Game', 'primary', closeAndPlay),
+          ]),
+    )
+  }
+  // Redrawing replaces the control in use, so hand the focus to its successor.
+  const focusable = 'button, input, select, textarea, summary'
+  function keepingFocus(draw) {
+    const area = [body, nav, saveBar, tweaks, actions].find((a) =>
+      a.contains(document.activeElement),
+    )
+    const place = area && [...area.querySelectorAll(focusable)].indexOf(document.activeElement)
+    const label = document.activeElement?.getAttribute('aria-label')
+    draw()
+    if (!area) return
+    const now = [...area.querySelectorAll(focusable)]
+    const next = (label && now.find((n) => n.getAttribute('aria-label') === label)) || now[place]
+    if (next && !next.disabled) next.focus({ preventScroll: true })
+    else close.focus()
   }
   function render() {
-    const snap = {
-      ...save.snapshot(),
-      mode: session.mode,
-      world: region.worldIndex,
-      pos: { x: pos.x, y: pos.y, z: pos.z },
-    }
-    drawStats(snap)
-    drawNav()
-    TABS.find((t) => t.id === tab).draw(ui, snap)
-    drawActions()
+    keepingFocus(() => {
+      const snap = {
+        ...save.snapshot(),
+        mode: session.mode,
+        world: region.worldIndex,
+        pos: { x: pos.x, y: pos.y, z: pos.z },
+      }
+      drawStats(snap)
+      drawSaveBar()
+      drawTweaks()
+      drawNav()
+      if (query) renderSearch(ui, query)
+      else TABS.find((t) => t.id === tab).draw(ui, snap)
+      drawActions()
+    })
+    // On phones the tabs scroll sideways. Keep the open one in the middle.
+    const current = nav.querySelector('[aria-selected=true]')
+    if (current)
+      nav.scrollLeft =
+        current.offsetLeft - nav.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2
     devHud.refresh()
   }
 
@@ -337,8 +449,11 @@ export function mountDevTools(game) {
     loadPreset,
     setSwitch,
 
-    toggle: (options) => toggleCard(ui, options),
-    slider: (options) => sliderControl(ui, options),
+    resetSwitches,
+    show,
+    get lastPreset() {
+      return sessionStorage.getItem(LAST_PRESET)
+    },
   }
 
   // The button sits above the pause card and follows it as it changes size.
@@ -358,26 +473,49 @@ export function mountDevTools(game) {
   new ResizeObserver(positionTrigger).observe(card)
   window.addEventListener('resize', positionTrigger)
 
-  function open() {
+  function open(fromPlay = false) {
+    if (dialog.open) return
+    openedFromPlay = fromPlay
     save.captureHighland()
-    setStatus(
-      backup.testing
-        ? 'You’re on a test save. Your real one is backed up.'
-        : 'Your save is backed up before anything changes.',
-    )
     render()
+    showTip()
     dialog.showModal()
     positionTrigger()
-    close.focus()
+    // Phones would open their keyboard for the search box.
+    if (touch) close.focus()
+    else search.focus()
   }
+  // The ` key opens the tools from play or the pause menu, and goes back again.
+  const isShortcut = (e) => (e.code === 'Backquote' || e.key === '`') && !e.repeat
+  window.addEventListener('keydown', (e) => {
+    if (!isShortcut(e) || document.querySelector('dialog[open]')) return
+    // Otherwise the key is typed into the search box.
+    e.preventDefault()
+    const playing = overlay.hidden
+    if (playing) $('pause').click()
+    // The game refuses to pause during tours and travel.
+    if (!overlay.hidden) open(playing)
+  })
   dialog.addEventListener('keydown', (e) => {
     e.stopPropagation()
-    if (e.code !== 'Escape') return
-    e.preventDefault()
-    dialog.close()
+    const typing = e.target.matches('textarea, input[type=search], input[type=number]')
+    if (e.code === 'Escape') {
+      e.preventDefault()
+      if (query) show(tab)
+      else dialog.close()
+    } else if (isShortcut(e) && !e.target.matches('textarea')) {
+      e.preventDefault()
+      if (openedFromPlay) closeAndPlay()
+      else dialog.close()
+    } else if (e.key === '/' && !typing) {
+      e.preventDefault()
+      search.focus()
+    }
   })
   dialog.addEventListener('close', () => {
-    disarmWipe()
+    disarm()
+    query = search.value = ''
+    clearTimeout(newsTimer)
     // Redraw the pause card behind, unless we're heading back into the game.
     if (!keepPlaying && !overlay.hidden) menu()
     keepPlaying = false

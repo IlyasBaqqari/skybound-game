@@ -1,49 +1,23 @@
+import { outfits } from '../../cosmetics/outfits.js'
 import { accessible, worlds } from '../../worlds/shared/portal.js'
 import { el } from '../elements.js'
 
 const WORLD_ACCENTS = ['#ff9852', '#ffb560', '#27f6db']
-const MILESTONES = [
-  [
-    [0, '0'],
-    [29, '29 (Seafoam-1)'],
-    [30, '30'],
-    [79, '79'],
-    [80, '80'],
-    [149, '149'],
-    [150, '150'],
-    [199, '199 (Portal-1)'],
-    [200, '200 (Portal)'],
-    [299, '299'],
-    [300, '300 (All)'],
-  ],
-  [
-    [0, '0'],
-    [29, '29 (Hibiscus-1)'],
-    [30, '30'],
-    [79, '79'],
-    [80, '80'],
-    [149, '149'],
-    [150, '150'],
-    [199, '199 (Portal-1)'],
-    [200, '200 (Portal)'],
-    [299, '299'],
-    [300, '300 (All)'],
-  ],
-  [
-    [0, '0'],
-    [49, '49'],
-    [50, '50'],
-    [149, '149'],
-    [199, '199'],
-    [299, '299'],
-    [349, '349 (Ring-1)'],
-    [350, '350'],
-    [449, '449 (Slot-1)'],
-    [450, '450 (Slot 3)'],
-    [499, '499'],
-    [500, '500 (All)'],
-  ],
+// Stop one short of each reward, or land exactly on it.
+const OUTFIT_RANGES = [
+  [0, 5],
+  [5, 10],
+  [10, 19],
 ]
+function goals(world) {
+  const names = new Map()
+  const add = (count, name) => names.set(count, [...(names.get(count) || []), name])
+  for (const { name, cost } of outfits.slice(...OUTFIT_RANGES[world])) if (cost) add(cost, name)
+  add(worlds[world].goal, world < 2 ? 'Portal' : 'Outer ring')
+  if (world === 2) add(450, 'Power slot')
+  add(worlds[world].total, 'All')
+  return [...names].sort(([a], [b]) => a - b)
+}
 const openAreas = [false, false, false]
 
 export function renderCollectibles(ui, snap) {
@@ -78,7 +52,14 @@ export function renderCollectibles(ui, snap) {
       ]),
     )
 
+    const setTo = (value) => {
+      const next = Math.max(0, Math.min(max, Math.round(value) || 0))
+      save.setCount(worldIndex, next)
+      setStatus(world.name + ' ' + tokenPlural + ' set to ' + next)
+      render()
+    }
     const range = el('input', {
+      'aria-label': world.name + ' ' + tokenPlural,
       type: 'range',
       min: 0,
       max,
@@ -86,11 +67,7 @@ export function renderCollectibles(ui, snap) {
       oninput: (e) => {
         num.value = e.target.value
       },
-      onchange: (e) => {
-        save.setCount(worldIndex, Number(e.target.value))
-        setStatus(world.name + ' ' + tokenPlural + ' set to ' + e.target.value)
-        render()
-      },
+      onchange: (e) => setTo(Number(e.target.value)),
     })
     const num = el('input', {
       class: 'dtNumInput',
@@ -98,12 +75,8 @@ export function renderCollectibles(ui, snap) {
       min: 0,
       max,
       value: count,
-      onchange: (e) => {
-        const val = Math.max(0, Math.min(max, Number(e.target.value) || 0))
-        save.setCount(worldIndex, val)
-        setStatus(world.name + ' ' + tokenPlural + ' set to ' + val)
-        render()
-      },
+      'aria-label': world.name + ' ' + tokenPlural + ' amount',
+      onchange: (e) => setTo(Number(e.target.value)),
     })
     card.append(
       el('div', { class: 'dtSliderRow' }, [
@@ -112,38 +85,27 @@ export function renderCollectibles(ui, snap) {
         el('button', {
           class: 'dtBtn sm',
           type: 'button',
-          text: '0',
-          onclick: () => {
-            save.setCount(worldIndex, 0)
-            setStatus('Cleared ' + world.name + ' ' + tokenPlural)
-            render()
-          },
-        }),
-        el('button', {
-          class: 'dtBtn sm mint',
-          type: 'button',
-          text: 'Max',
-          onclick: () => {
-            save.setCount(worldIndex, max)
-            setStatus('Maxed ' + world.name + ' ' + tokenPlural + ' (' + max + ')')
-            render()
-          },
+          text: 'Clear',
+          onclick: () => setTo(0),
         }),
       ]),
       el(
         'div',
         { class: 'dtMilestones' },
-        MILESTONES[worldIndex].map(([value, label]) =>
-          el('button', {
-            type: 'button',
-            class: count === value ? 'hit' : '',
-            text: label,
-            onclick: () => {
-              save.setCount(worldIndex, value)
-              setStatus(world.name + ' ' + tokenPlural + ' set to ' + value)
-              render()
-            },
-          }),
+        goals(worldIndex).map(([value, names]) =>
+          el('div', { class: 'dtGoal' + (count >= value ? ' hit' : '') }, [
+            el('span', { text: names.join(' · ') }),
+            ...[value - 1, value].map((n) =>
+              el('button', {
+                type: 'button',
+                'aria-pressed': String(count === n),
+                'aria-label':
+                  (n < value ? 'One before ' : 'Reach ') + names[0] + ', ' + n + ' ' + tokenPlural,
+                text: String(n),
+                onclick: () => setTo(n),
+              }),
+            ),
+          ]),
         ),
       ),
     )

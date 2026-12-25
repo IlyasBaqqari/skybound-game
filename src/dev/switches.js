@@ -38,7 +38,7 @@ export const DEFAULTS = Object.freeze({
 const KEY = 'skybound-dev-switches'
 // A charge shorter than this leaves no time to aim between minimum and full power.
 const SHORTEST_CHARGE = 0.12
-const original = structuredClone(mechanics)
+export const original = structuredClone(mechanics)
 const values = { ...DEFAULTS }
 
 function apply() {

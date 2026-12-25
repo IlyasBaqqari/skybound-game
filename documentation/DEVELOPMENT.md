@@ -96,7 +96,7 @@ With Vite running, use `node tests/gameplay/physics.mjs`. It prints measurements
 
 ## Developer tools
 
-Run `npm run dev:tools`, pause the game and choose **Dev Tools**. The block at the end of [main.js](../src/main.js) loads them in that mode only. `npm run dev` and builds contain none of it.
+Run `npm run dev:tools` and press **`` ` ``** to open the tools, and again to go back. You can also pause and choose **Dev Tools**. Search finds any setting, preset, place or level. The block at the end of [main.js](../src/main.js) loads them in that mode only. `npm run dev` and builds contain none of it.
 
 - **Instant:** warps, sliders, cheats and the HUD. Sliders last until you reset them or close the browser tab.
 - **Needs Apply:** collectibles, jigsaws, levels, lessons and cosmetics. Apply writes the save, refreshes the page and puts you back where you were. Presets and raw saves do this in one click.
@@ -106,7 +106,7 @@ Saves belong to one address, so a different port has a separate save.
 
 | To add | Edit |
 | --- | --- |
-| A slider or cheat | Put the number in [mechanics.js](../src/core/mechanics.js), map it in [switches.js](../src/dev/switches.js) and add a control in [tabs](../src/dev/tabs/) |
+| A slider or cheat | Put the number in [mechanics.js](../src/core/mechanics.js), map it in [switches.js](../src/dev/switches.js) and describe it in [controls.js](../src/dev/controls.js). The tab and search pick it up |
 | A preset | [presets.js](../src/dev/presets.js) |
 | A kind of warp | [warp.js](../src/dev/warp.js) |
 | A save edit | [save.js](../src/dev/save.js) |

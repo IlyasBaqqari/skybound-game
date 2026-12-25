@@ -1,4 +1,4 @@
-import { el } from '../elements.js'
+import { el, toggleCard } from '../elements.js'
 
 export function renderHud(ui) {
   const { body, render, setStatus, devHud } = ui
@@ -25,7 +25,7 @@ export function renderHud(ui) {
       }),
     ]),
     el('div', { class: 'dtToggleGrid' }, [
-      ui.toggle({
+      toggleCard({
         title: 'Show Dev HUD Overlay',
         hint: 'Displays live telemetry on screen while playing (persists across reloads).',
         checked: cfg.enabled,
@@ -35,7 +35,7 @@ export function renderHud(ui) {
           render()
         },
       }),
-      ui.toggle({
+      toggleCard({
         title: 'Compact Layout',
         hint: 'Tighter spacing and smaller font for narrow or mobile screens.',
         checked: cfg.compact,
@@ -107,7 +107,7 @@ export function renderHud(ui) {
       'div',
       { class: 'dtToggleGrid', style: { marginBottom: 0 } },
       metrics.map(([key, title, hint]) =>
-        ui.toggle({
+        toggleCard({
           title,
           hint,
           checked: !!cfg[key],

@@ -231,14 +231,14 @@ const parts={
   await showTools(page)
   const was=await page.evaluate(()=>was)
   await tab(page,'Collectibles')
-  await page.getByRole('button',{name:'199 (Portal-1)'}).first().click()
+  await page.getByRole('button',{name:'One before Portal, 199 rings'}).click()
   assert.match(await page.textContent('.dtStats'),/Rings 199\/300/)
   assert.deepEqual(await saveOf(page),real,'edits wait for Apply')
   await page.getByRole('button',{name:'Discard'}).click()
   assert.match(await page.textContent('.dtStats'),/Rings 0\/300/)
-  await page.getByRole('button',{name:'199 (Portal-1)'}).first().click()
+  await page.getByRole('button',{name:'One before Portal, 199 rings'}).click()
   await tab(page,'Campaign & Jigsaws')
-  await page.getByRole('button',{name:'Complete All 28 Courses'}).click()
+  await page.getByRole('button',{name:'Complete All 28'}).click()
   assert.match(await page.textContent('.dtStats'),/Levels 28\/28/)
   await tab(page,/Physics/);await page.locator('.dtToggleCard',{hasText:'No Fall'}).click()
   await tab(page,'Collectibles')
@@ -275,6 +275,76 @@ const parts={
   await full.context().close()
  },
 
+ async usability(){
+  const page=await tools({size:[1280,820]})
+  await page.evaluate(()=>frames_(2))
+  const state=()=>page.evaluate(()=>({open:document.querySelector('#devTools').open,paused:game.session.paused}))
+  const focused=()=>page.evaluate(()=>document.activeElement.getAttribute('aria-label')||document.activeElement.textContent)
+  // One key goes from play to the tools and back.
+  await page.keyboard.press('`');assert.deepEqual(await state(),{open:true,paused:true})
+  await page.keyboard.press('`');assert.deepEqual(await state(),{open:false,paused:false})
+  await page.click('#pause');await page.keyboard.press('`');await page.keyboard.press('`')
+  assert.deepEqual(await state(),{open:false,paused:true},'from the pause menu it goes back there')
+  await page.keyboard.press('`')
+  // Search finds each kind of thing. It has the focus on opening.
+  const find=async text=>{await page.locator('.dtSearch').fill(text);return page.textContent('.dtBody')}
+  assert.match(await focused(),/^Search/)
+  for(const [text,want] of [['gravity',/24 m\/s²/],['saffron amber',/Amber Gate/],['wall garden',/Play/],['seafoam',/Before Seafoam Outfit/],['json',/Raw Save/],['zzzz',/Nothing matches/]])
+   assert.match(await find(text),want,text)
+  await page.keyboard.press('Escape');assert.equal(await page.inputValue('.dtSearch'),'');assert((await state()).open,'Escape clears the search first')
+  // Real values, exact numbers, and arrow keys that keep working.
+  await find('gravity');await page.getByLabel('Gravity amount').fill('1.5');await page.keyboard.press('Enter')
+  assert.equal(await page.evaluate(()=>game.mechanics.gravity.normal),36)
+  assert.match(await page.textContent('.dtBody'),/36 m\/s².*normally 24 m\/s²/s)
+  await page.getByLabel('Gravity amount').fill('99');await page.keyboard.press('Enter')
+  assert.equal(await page.evaluate(()=>skyboundDev.switches.get('gravityScale')),2,'kept in range')
+  await page.getByRole('slider',{name:'Gravity'}).focus()
+  for(let i=0;i<4;i++)await page.keyboard.press('ArrowLeft')
+  assert.equal(await page.evaluate(()=>skyboundDev.switches.get('gravityScale')),1.8);assert.equal(await focused(),'Gravity')
+  await page.getByRole('button',{name:'Reset Gravity 43.2 m/s²'}).click()
+  assert(!(await page.isVisible('.dtTweaks')),'nothing left to reset')
+  // Replacing the real save takes two clicks.
+  await page.getByRole('button',{name:'Keep This Save'}).click()
+  assert(await page.evaluate(()=>skyboundDev.backup.testing))
+  await page.getByRole('button',{name:'Replace my real save?'}).click()
+  assert(!(await page.evaluate(()=>skyboundDev.backup.testing)));assert(!(await page.isVisible('.dtSaveBar')))
+  // Search results act, and the last preset is one click away.
+  await find('amber gate');await page.getByRole('button',{name:'Go Amber Gate'}).click()
+  assert.deepEqual([await state(),await page.evaluate(()=>game.region.worldIndex)],[{open:false,paused:false},1])
+  await refreshing(page,()=>page.evaluate(()=>skyboundDev.loadPreset('before-first-outfit')))
+  await page.evaluate(()=>frames_(2));await page.keyboard.press('`')
+  assert.equal(await page.inputValue('.dtSearch'),'','the shortcut is not typed')
+  await refreshing(page,()=>page.getByRole('button',{name:'↺ Before Seafoam Outfit'}).click())
+  await page.context().close()
+ },
+
+ async layouts(){
+  for(const [width,height,label,touch] of [[1280,820,'desktop',false],[390,844,'portrait',true],[812,375,'landscape',true]]){
+   const page=await tools({size:[width,height],touch})
+   // The fullest state: a test save, changed settings and changes to apply.
+   await page.evaluate(()=>{frames_(2);skyboundDev.backup.protect();for(const [k,v] of [['gravityScale',1.5],['speedScale',1.2],['noCrash',true],['jumpHeightScale',2],['flowMax',8]])skyboundDev.switches.set(k,v);skyboundDev.save.setCount(0,199);skyboundDev.open()})
+   const check=async name=>{
+    const {over,room,small}=await page.evaluate(()=>{const b=document.querySelector('.dtBody');return {over:['#devTools','.dtBody','.dtFoot','.dtHead'].map(s=>{const d=document.querySelector(s);return d.scrollWidth-d.clientWidth}),room:b.clientHeight,small:[...document.querySelectorAll('#devTools button')].filter(n=>n.checkVisibility()&&n.offsetHeight<30).map(n=>n.textContent)}})
+    assert(Math.max(...over)<=1,label+' '+name+' overflows by '+over)
+    assert(room>=height*.3,label+' '+name+' has only '+room+'px for content')
+    const squashed=await page.evaluate(()=>{const width=document.querySelector('.dtBody').clientWidth,wide=n=>n.getBoundingClientRect().width
+     return [...document.querySelectorAll('.dtStack>*')].filter(n=>wide(n)<width-50).map(n=>n.className)
+      .concat([...document.querySelectorAll('.dtTrack')].filter(n=>wide(n)<70).map(()=>'slider'),[...document.querySelectorAll('#devTools button')].filter(n=>n.checkVisibility()&&n.scrollWidth>n.clientWidth+1).map(n=>n.textContent),document.querySelector('.dtStatus').offsetHeight>48?'footer':[])})
+    assert.deepEqual(squashed,[],label+' '+name+' is squashed')
+    if(touch)assert.deepEqual(small,[],label+' '+name+' has small buttons')
+    if(shots)await page.screenshot({path:shots+label+'-'+name+'.png'})
+   }
+   assert.equal(await page.getByRole('tab').count(),9)
+   for(let i=0;i<9;i++){
+    await page.getByRole('tab').nth(i).click();await check(String(i))
+    const seen=await page.evaluate(()=>{const n=document.querySelector('.dtSide').getBoundingClientRect(),b=document.querySelector('[role=tab][aria-selected=true]').getBoundingClientRect();return b.left>=n.left-1&&b.right<=n.right+1})
+    assert(seen,label+' tab '+i+' is cut off')
+   }
+   await page.locator('.dtSearch').fill('jump');await check('search')
+   await page.context().close()
+  }
+ },
+
  async menu(){
   const page=await tools({size:[1280,820]})
   assert(!(await page.isVisible('#devToolsTrigger')),'hidden while playing')
@@ -289,27 +359,15 @@ const parts={
   await page.locator('.dtToggleCard',{hasText:'Show Dev HUD Overlay'}).click()
   await page.locator('.dtToggleCard',{hasText:'Flow & Power Stack'}).click()
   await page.getByRole('button',{name:'Bottom-Left'}).click()
-  await tab(page,/Powerups/);await page.locator('.dtToggleCard',{hasText:'Infinite Stored Powers'}).click()
+  await tab(page,/Powers/);await page.locator('.dtToggleCard',{hasText:'Infinite Stored Powers'}).click()
   assert.match(await page.textContent('#devHud'),/FPS.*POS.*FLOW.*Inf Powers/s)
   assert.equal(await page.getAttribute('#devHud','data-pos'),'bottom-left')
-  assert.match(await page.textContent('.dtStats'),/1 Tweak/)
-  await page.getByRole('button',{name:'Reset Tweaks'}).click()
+  assert.match(await page.textContent('.dtTweaks'),/Infinite Stored Powers/)
+  await page.getByRole('button',{name:'Reset All'}).click()
   assert.equal(await page.evaluate(()=>skyboundDev.switches.get('infinitePowers')),false)
   await tab(page,'Cosmetics')
   await page.locator('.dtSelect').first().selectOption({label:'Seafoam (30)'})
   assert.match(await page.textContent('.dtStatus'),/Trying on Seafoam/)
-  // Every tab fits every layout.
-  const names=await page.getByRole('tab').allTextContents()
-  assert.equal(names.length,9)
-  for(const [width,height,label] of [[1280,820,'desktop'],[390,844,'portrait'],[812,375,'landscape']]){
-   await page.setViewportSize({width,height})
-   for(let i=0;i<9;i++){
-    await page.getByRole('tab').nth(i).click()
-    const over=await page.evaluate(()=>['#devTools','.dtBody'].map(s=>{const d=document.querySelector(s);return d.scrollWidth-d.clientWidth}))
-    assert(Math.max(...over)<=1,label+' '+names[i]+' overflows by '+over)
-    if(shots)await page.screenshot({path:shots+label+'-'+i+'.png'})
-   }
-  }
   await page.getByRole('button',{name:'Resume Game'}).click()
   assert(!(await page.isVisible('#overlay')),'resume returns to play')
   await page.context().close()
