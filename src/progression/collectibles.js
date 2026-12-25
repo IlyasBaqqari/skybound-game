@@ -37,7 +37,9 @@ export function createPickups({
         if (session.mode === 16 && race.nextGate > 24 && !park.flying) requestRespawn(true)
         endSurf()
         // Running out in the air keeps the run's gravity until landing.
-        powerState.coasting = !player.ground && !player.swimming && !player.flight
+        // A charge held on the ground doesn't count as the air.
+        powerState.coasting =
+          !player.ground && !powerState.hover?.from && !player.swimming && !player.flight
       }
     }
     tide.step(

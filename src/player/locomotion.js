@@ -198,7 +198,8 @@ export function createLocomotion({
   }
   // How alarming a fall is, from 0 to 1. It stirs a few metres before the drop is
   // too far to land safely, then takes over. Any water catches a Super Run, and
-  // deep water catches everyone.
+  // deep water catches everyone. Above a half-pipe the ramp can still catch the
+  // runner, so nothing stirs until they drop below its lip.
   function alarm() {
     if (player.ground || player.vy >= 0 || !mechanics.falling.canCrash) return 0
     if (powerState.airCharge || player.wallTime > 0 || park.flying) return 0

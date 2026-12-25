@@ -7,6 +7,7 @@ try{
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  await page.addInitScript(campaignSave,{levels:16,time:'40'})
+ await page.addInitScript(()=>{for(const id of [27,28])localStorage.setItem('skybound-trails-'+id,'40')})
  await page.addInitScript(()=>window.requestAnimationFrame=f=>window.nextFrame=f)
  const url=baseURL+'/standalone/'
  await page.route('**/*',r=>{

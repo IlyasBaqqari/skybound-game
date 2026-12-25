@@ -371,6 +371,7 @@ function run(){
  assert(!player.crash===safe,'after a run, drop '+h);player.crash=null;recovery.spawn();assert(!powerState.coasting,'landing ends it')
  }
  pad();calm();powerState.surfTime=.05;tick(20);assert(!powerState.coasting,'only in the air')
+ pad();calm();abilities.stack=['dash'];powerState.surfTime=.1;hold();tick(30);assert(powerState.hover?.from&&!powerState.surfTime&&!powerState.coasting,'a charge held on the ground is not the air');release();calm();recovery.spawn()
  // Each token is a disc and one trim mesh.
  assert(abilities.items.filter(i=>i.shared).every(i=>i.root.children.length===2),'cheap Super Run tokens')
  abilities.badges.reset();abilities.stack.length=0
