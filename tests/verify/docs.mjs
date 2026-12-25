@@ -1,10 +1,8 @@
-import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { read } from './state.mjs'
+import { git, read } from './state.mjs'
 
 const scripts = read('package.json').scripts
-const git = (...args) => execFileSync('git', args, { encoding: 'utf8' })
 // Finished plans are frozen history. Their links may point at files that have since moved.
 const finished = git('ls-files', '-z', '--', 'documentation/plans/*/PLAN.md')
   .split('\0')

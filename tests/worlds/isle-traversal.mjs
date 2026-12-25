@@ -13,6 +13,7 @@ try{
  const result=await page.evaluate(()=>window.traverseIsles())
  console.log(JSON.stringify(result))
  assert.equal(result.failed.length,0)
+ assert.equal(result.passed,1291)
 }finally{await browser.close()}
 
 function traverseIsles(){

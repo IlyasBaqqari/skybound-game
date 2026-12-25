@@ -23,7 +23,7 @@ See [running checks](documentation/DEVELOPMENT.md#running-checks) for setup and 
 | Courses, lessons or finishes | `npm run test:campaign`, plus `npm run test:chains` for power timing |
 | Collectibles, puzzles or progression | `npm run test:isles` |
 | Worlds | `npm test` and `npm run test:views` |
-| Movement or flight | `npm test` and `npm run verify:full -- --only replay` |
+| Movement or flight | `npm test` and `npm run verify:full -- --only replay`, then read the differences |
 | Developer tools | `npm run test:dev-tools` |
 | Shared, unclear or unlisted code | `npm test` |
 | Markdown only | `npm run check:docs` |

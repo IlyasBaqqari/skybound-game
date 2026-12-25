@@ -22,9 +22,8 @@
     "format": "prettier --write src vite.config.js eslint.config.js",
     "format:check": "prettier --check src vite.config.js eslint.config.js",
     "fix": "npm run lint -- --fix && npm run format",
-    "baseline": "node tests/verify/run.mjs baseline",
-    "verify:full": "node tests/verify/run.mjs full",
-    "verify:report": "node tests/verify/run.mjs report"
+    "verify:full": "node tests/verify/run.mjs",
+    "verify:report": "node tests/verify/run.mjs --report"
   },
   "keywords": [],
   "author": "",

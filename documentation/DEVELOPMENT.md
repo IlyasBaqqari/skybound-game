@@ -148,7 +148,7 @@ Check changes with `npm run test:dev-tools`, which takes about a minute and star
 
 [AGENTS.md](../AGENTS.md#check) says which checks to run. This section covers how.
 
-Install Chromium once with `npm run test:install`. Start `npm run dev -- --port 3000 --strictPort` in a second terminal, then run the tests from the repository root. For another port, start Vite on it and set `SKYBOUND_PORT` for the tests. If Chromium stalls on macOS, set `SKYBOUND_IN_PROCESS_GPU=1`. Tests use `SKYBOUND_CHROMIUM` if set, then `/usr/bin/chromium`, then the local install.
+Install Chromium once with `npm run test:install`. Start `npm run dev -- --port 3000 --strictPort` in a second terminal, then run the tests from the repository root. For another port, start Vite on it and set `SKYBOUND_PORT` for the tests. On macOS tests keep Chromium's GPU work in its main process, because it stalls otherwise. Set `SKYBOUND_IN_PROCESS_GPU=0` to turn that off. Tests use `SKYBOUND_CHROMIUM` if set, then `/usr/bin/chromium`, then the local install.
 
 `npm run check` needs no server. `npm run test:bundle` builds first, because the bundle tests read `dist/index.html`.
 
@@ -165,26 +165,36 @@ Each suite stops at the first failure and names it. After 30 minutes it stops ev
 
 ### Compare movement
 
-Replay runs fixed inputs and compares every tick, plus three images, with the published `main` branch. It takes about a minute, starts its own server and needs no preparation.
+Replay runs fixed inputs and compares every tick, plus three images, with the published `main` branch. It takes under a minute, starts its own servers and needs no preparation.
 
 ```sh
 npm run verify:full -- --only replay
 ```
 
-A difference is expected if you meant to change movement. Otherwise find the first tick that differs and trace it back through the jump buffer and ground contact. Use `--only fabrics` the same way for flight gear textures.
+Differences are listed and don't fail. If you didn't mean to change movement, add `--same`, find the first tick that differs and trace it back through the jump buffer and ground contact. Use `--only fabrics` the same way for flight gear textures.
 
 ### Full check
 
-Run this once before pushing game changes. It compares your work with the published `main` branch across every suite, the offline build, movement, images and performance. It takes about 16 minutes and starts its own server. Keep other browser tests idle and don't edit files while it runs.
+Run this once before pushing game changes. It takes about 9 minutes and starts its own servers. Keep other browser tests idle and don't edit files while it runs.
 
 ```sh
 npm run verify:full
 ```
 
-It stops at the first failure and prints a command that reruns only that check. `npm run verify:report` shows the latest result. A stale, failed, blocked or inconclusive result is not a pass. It refuses to run if nothing differs. Use `--base COMMIT` to compare with another version.
+| Part | Result |
+| --- | --- |
+| Every suite and the offline build | Must pass. It carries on after a failure and lists them all at the end |
+| Movement, images, draw calls and counts, compared with `main` | Listed. Read them and check that you meant each one |
+| Frame times, compared with `main` | Fails on a clear slowdown that shows up twice |
+| Test lines changed or removed | Listed for the reviewer |
 
-If you change `tests/helpers/`, `tests/parity/`, dependencies or the Vite config, the old and new measurements aren't comparable and the check says so. Keep the game unchanged, run `npm run baseline -- --phase NAME`, then use `npm run verify:full -- --phase NAME`.
+- `--same` makes any difference from `main` fail. Use it when the game shouldn't change.
+- `--only replay,outfits` runs just those checks. An unknown name prints the full list.
+- `--base COMMIT` compares with another version. Both versions run your current tests. If a comparison can't run on the old one, it says "not compared".
+- `npm run verify:report` shows the latest result again and says if files have changed since.
 
-Frame timings need a fairly quiet machine. If a run is inconclusive, close heavy apps and rerun that check. Don't loosen its limits.
+`PASSED, REVIEW 3 DIFFERENCES` is a pass, but something differs from `main` or couldn't be compared. Say in the PR whether each difference was intended. Changed test lines don't count towards it.
 
-If you change the runner in `tests/verify/`, capture a named baseline and run `node tests/verify/controls.mjs`. It plants five bugs in disposable copies and fails unless each one is caught.
+Inconclusive is not a pass. It means frame times varied too much to judge, so close heavy apps and run `npm run verify:full -- --only frames`. Don't loosen its limits.
+
+If you change `tests/verify/`, run `node tests/verify/controls.mjs`. It plants faults and harmless test edits in a throwaway copy, and fails unless each gets the right result.
