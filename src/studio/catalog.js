@@ -27,13 +27,15 @@ asset('Town', 'Fence', '#bf8049', 4, 1.5, 0.35)
 asset('Town', 'Lamp', '#455068', 1, 5, 1)
 asset('Town', 'Flag', '#ff6839', 2, 4, 0.4)
 asset('Course', 'Checkpoint', '#50efe1', 2, 3, 1)
-asset('Course', 'Token', '#ffc446', 1.6, 2, 0.45)
+asset('Course', 'Collectible', '#ffc446', 1, 1, 1)
 asset('Course', 'Finish', '#ff773c', 5, 4, 0.6)
-asset('Course', 'Jump', '#51caff', 1.6, 2, 1.6)
-asset('Course', 'Dash', '#c899ff', 1.6, 2, 1.6)
-asset('Course', 'Run', '#ffd457', 1.6, 2, 1.6)
+asset('Course', 'Jump', '#51caff', 1, 1, 1)
+asset('Course', 'Dash', '#c899ff', 1, 1, 1)
+asset('Course', 'Run', '#ffd457', 1, 1, 1)
+asset('Terrain', 'Water', '#35c2dc', 14, 1, 14)
+asset('Terrain', 'Lava', '#ff5b19', 14, 1, 14)
 
-export function makeAsset(o) {
+export function makeAsset(o, kit) {
   const root = new T.Group(),
     c = o.color,
     k = o.kind,
@@ -138,17 +140,31 @@ export function makeAsset(o) {
       for (let i = 0; i < 10; i++)
         box(i % 2 ? dark : '#ffffff', i * 0.09 - 0.405, 0.94, 0.52, 0.09, 0.08, 0.05)
       break
-    case 'Token':
-      part(new T.TorusGeometry(0.39, 0.08, 8, 24), c, 0, 0.56, 0, 1, 0.93, 2)
+    case 'Water':
+    case 'Lava': {
+      const tile = part(new T.CircleGeometry(0.5, 64), c, 0, 1, 0, 1, 1, 1)
+      tile.rotation.x = -Math.PI / 2
+      tile.material.side = T.DoubleSide
+      tile.castShadow = false
+      if (k === 'Water')
+        Object.assign(tile.material, {
+          transparent: true,
+          opacity: 0.68,
+          depthWrite: false,
+          roughness: 0.15,
+        })
+      else tile.material.emissive.set(c).multiplyScalar(0.75)
       break
+    }
+    case 'Collectible':
     case 'Jump':
     case 'Dash':
-    case 'Run':
-      part(new T.OctahedronGeometry(0.47), c, 0, 0.54, 0, 1, 1, 1)
-        .material.emissive.set(c)
-        .multiplyScalar(0.35)
-      box('#ffffff', 0, 0.55, 0.25, 0.26, 0.1, 0.5)
+    case 'Run': {
+      const pickup = kit.model(k)
+      pickup.position.y = k === 'Collectible' ? 1.13 : 1.55
+      root.add(pickup)
       break
+    }
     case 'Bridge':
     case 'Deck':
     case 'Beam':

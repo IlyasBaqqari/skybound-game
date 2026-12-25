@@ -134,7 +134,7 @@ const spray = waterSpray(scene)
 
 const { paving, roads } = createPaving({ region, session, mountain, collections })
 
-const { vegetation } = createVegetation({
+const { vegetation, grove } = createVegetation({
   geometry,
   scene,
   platforms,
@@ -864,6 +864,12 @@ if (import.meta.env.DEV && import.meta.env.MODE === 'studio') {
       platforms,
       collision,
       blocks,
+      rings,
+      collections,
+      tide,
+      bolts,
+      grove,
+      update,
       session,
       race,
       resetInput,

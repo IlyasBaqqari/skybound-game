@@ -3,6 +3,8 @@ export function blank() {
   return {
     version: 1,
     objects: [],
+    edits: {},
+    style: { shape: 'Original', tint: '#ffffff', size: 1 },
     brushes: [],
     light: { sun: 2.1, fill: 1.85, mist: 1 },
     volume: 0.45,
@@ -48,8 +50,33 @@ export function validate({ draft, music }) {
   const num = (v, max = 1500) => Number.isFinite(v) && Math.abs(v) <= max
   const xyz = (o) => num(o.x) && num(o.y) && num(o.z)
   check(draft.version === 1 && Array.isArray(draft.objects) && draft.objects.length <= 1500)
+  draft.edits ??= {}
+  draft.style ??= blank().style
+  const { shape, tint, size } = draft.style
+  check(
+    ['Original', 'Ring', 'Coin', 'Slice'].includes(shape) &&
+      /^#[0-9a-f]{6}$/i.test(tint) &&
+      num(size, 3) &&
+      size >= 0.25,
+  )
+  check(draft.edits && typeof draft.edits === 'object' && !Array.isArray(draft.edits))
+  for (const [id, o] of Object.entries(draft.edits)) {
+    check(
+      o.id === id &&
+        o.native === true &&
+        xyz(o) &&
+        typeof o.name === 'string' &&
+        num(o.yaw, 3600) &&
+        [o.w, o.h, o.d].every((n) => num(n, 2000) && n > 0),
+    )
+  }
   const ids = new Set()
   for (const o of draft.objects) {
+    if (o.kind === 'Token') {
+      o.kind = 'Collectible'
+      o.name = o.name.replace(/^Token/, 'Collectible')
+      o.w = o.d = o.h = 1
+    }
     check(Object.hasOwn(catalog, o.kind) && typeof o.id === 'string' && !ids.has(o.id) && xyz(o))
     ids.add(o.id)
     check(
@@ -69,7 +96,8 @@ export function validate({ draft, music }) {
         num(b.radius, 60) &&
         b.radius >= 1 &&
         num(b.strength, 12) &&
-        ['Raise', 'Lower', 'Flatten', 'Smooth'].includes(b.mode),
+        (b.hardness === undefined || (num(b.hardness, 0.95) && b.hardness >= 0)) &&
+        ['Raise', 'Lower', 'Flatten', 'Smooth', 'Restore', 'Plateau'].includes(b.mode),
     )
   check(
     Array.isArray(draft.bookmarks) &&
@@ -93,10 +121,10 @@ export function validate({ draft, music }) {
 }
 
 // Reapply a short, ordered list to the original grid, not to yesterday's result.
-export function sculpt(surface, mesh, original, brushes) {
+export function sculpt(surface, mesh, original, brushes, incremental = false) {
   const { grid, heights } = surface
   const { xGrid, zGrid, stride } = grid
-  heights.set(original)
+  if (!incremental) heights.set(original)
   for (const b of brushes) {
     const prior = b.mode === 'Smooth' ? heights.slice() : null
     for (let j = 1; j < zGrid.length - 1; j++) {
@@ -106,9 +134,12 @@ export function sculpt(surface, mesh, original, brushes) {
         const r = Math.hypot(xGrid[i] - b.x, dz) / b.radius
         if (r >= 1) continue
         const idx = i + j * stride
-        const weight = 1 - r * r * (3 - 2 * r)
+        const edge = Math.max(0, (r - (b.hardness || 0)) / (1 - (b.hardness || 0)))
+        const weight = 1 - edge * edge * (3 - 2 * edge)
         let delta = b.mode === 'Lower' ? -b.strength : b.strength
         if (b.mode === 'Flatten') delta = b.y - heights[idx]
+        if (b.mode === 'Plateau') delta = b.y + b.strength - heights[idx]
+        if (b.mode === 'Restore') delta = original[idx] - heights[idx]
         if (prior)
           delta =
             (prior[idx - 1] + prior[idx + 1] + prior[idx - stride] + prior[idx + stride]) / 4 -

@@ -48,6 +48,7 @@ export function createGeometry() {
   }
 
   function batch(g) {
+    g.userData.beforeBatch?.(g)
     g.updateWorldMatrix(true, true)
     const inv = g.matrixWorld.clone().invert(),
       parts = []

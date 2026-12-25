@@ -19,7 +19,7 @@ const mystery =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M12 14v4"/></svg>'
 const check = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>'
 
-function milestones(index, first, end) {
+export function milestones(index, first, end) {
   const steps = outfits
     .slice(first, end)
     .map(({ name, cost, accent }, i) => ({ name, cost, accent, look: first + i, type: 'Outfit' }))

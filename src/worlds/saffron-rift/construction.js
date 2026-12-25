@@ -100,7 +100,9 @@ export function createRiftSite(
       kind: isBridge ? 'bridge' : style === 'roof' ? 'house' : style,
     }
     platforms.push(p)
+    const first = g.children.length
     drawPad(p, h, style)
+    g.userData.linkSurface?.(p, first)
     if (collect) placeCoin(x, y, z)
     return p
   }

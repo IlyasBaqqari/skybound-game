@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { collider, dispose } from './catalog.js'
 
-export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify) {
+export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, music) {
   const {
     actor,
     session,
@@ -25,7 +25,19 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify) 
     elapsed = 0,
     ended = false
   const collected = new Set()
-  const music = $('audio')
+  const worldProgress = new Set()
+  let originals = []
+  function resetCollectibles() {
+    if (session.mode) {
+      for (const r of game.rings) r.visible = true
+      race.score = 0
+    } else {
+      for (const r of game.rings) r.visible = !worldProgress.has(r.ringId) && r.position.y > -9999
+      race.score = worldProgress.size
+    }
+    game.update()
+    document.querySelector('#score small').textContent = '/ ' + game.rings.length
+  }
   function toggle(play) {
     active = play
     $('work').hidden = play
@@ -49,6 +61,20 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify) 
     if (active) return
     initial = { ...point, heading }
     checkpoint = initial
+    originals = game.rings.slice()
+    if (session.mode)
+      game.rings.splice(0, game.rings.length, ...originals.filter((r) => r.position.y > -9999))
+    for (const o of objects)
+      if (o.kind === 'Collectible' && session.mode) {
+        const m = models.get(o.id)
+        const r = m.children[0].clone()
+        r.position.set(o.x, o.y + 1.13 * o.h, o.z)
+        r.scale.multiply(m.scale)
+        m.visible = false
+        layer.add(r)
+        game.rings.push(r)
+      }
+    resetCollectibles()
     for (const o of objects) if (o.solid) platforms.push(collider(o))
     collision.indexIsles()
     collected.clear()
@@ -56,14 +82,16 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify) 
     ended = false
     toggle(true)
     restart()
-    if (music.hasAttribute('src')) {
-      music.currentTime = 0
-      music.play().catch(() => notify('Music playback unavailable. Try a different audio format.'))
-    }
+    music.play()
   }
   function exit() {
     if (!active) return
-    music.pause()
+    music.stop()
+    if (!session.mode) {
+      for (const r of originals) if (!r.visible && r.position.y > -9999) worldProgress.add(r.ringId)
+    }
+    for (const r of game.rings) if (r.parent === layer) r.removeFromParent()
+    game.rings.splice(0, game.rings.length, ...originals)
     for (const el of document.querySelectorAll('dialog[open]')) el.close()
     for (let i = platforms.length - 1; i >= 0; i--) if (platforms[i].studio) platforms.splice(i, 1)
     collision.indexIsles()
@@ -81,7 +109,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify) 
     line.renderOrder = 100
     line.visible = $('trail').checked
     helpers.add(line)
-    notify('Back in Studio · ' + count + ' tokens collected')
+    notify('Back in Studio · ' + count + ' collectibles')
   }
   function step(dt, objects) {
     if (!active) return false
@@ -106,8 +134,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify) 
         if (o.kind === 'Checkpoint') {
           checkpoint = { x: pos.x, y: pos.y, z: pos.z, heading: player.yaw }
           race.checkpoint = { ...checkpoint }
-        } else if (o.kind === 'Finish') ended = true
-        else if (o.kind === 'Token') count++
+        } else if (o.kind === 'Finish' && session.mode) ended = true
         else if (['Jump', 'Dash', 'Run'].includes(o.kind))
           abilities.store(o.kind === 'Run' ? 'surf' : o.kind.toLowerCase())
         else continue
@@ -115,12 +142,13 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify) 
         if (!['Checkpoint', 'Finish'].includes(o.kind)) models.get(o.id).visible = false
       }
     }
+    count = race.score
     $('run').textContent =
       (ended ? 'Finish · ' : checkpoint !== initial ? 'Checkpoint · ' : '') +
       elapsed.toFixed(1) +
       ' s · ' +
       count +
-      ' tokens · ' +
+      (count === 1 ? ' collectible · ' : ' collectibles · ') +
       pos.y.toFixed(1) +
       ' m'
     return true
@@ -131,7 +159,8 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify) 
       collected.clear()
       count = elapsed = 0
       ended = false
-      for (const m of models.values()) m.visible = true
+      for (const m of models.values()) if (!m.userData.courseRing) m.visible = true
+      resetCollectibles()
     }
     restart()
   }
@@ -147,6 +176,12 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify) 
       return active
     },
     clear() {
+      worldProgress.clear()
+      if (!session.mode)
+        for (const r of game.rings) {
+          if (!r.visible) worldProgress.add(r.ringId)
+          r.visible = true
+        }
       if (line) dispose(line)
       line = null
     },

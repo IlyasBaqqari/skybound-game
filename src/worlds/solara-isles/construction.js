@@ -175,6 +175,12 @@ export function createIslandKit({
     }
   }
   function deck(x, y, z, size, style, i = 0, c = teal) {
+    const first = g.children.length
+    const p = buildDeck(x, y, z, size, style, i, c)
+    g.userData.linkSurface?.(p, first)
+    return p
+  }
+  function buildDeck(x, y, z, size, style, i, c) {
     const p = solid(x, y, z, size, size)
     const bed = height(x, z),
       w = size

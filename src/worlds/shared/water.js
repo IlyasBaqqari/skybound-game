@@ -64,6 +64,8 @@ export function createWater({ scene, session, region, surface }) {
   scene.add(waterMesh, ...waterLayers)
 
   function waterAt(x, z) {
+    const pond = surface.pondAt?.(x, z)
+    if (pond !== undefined) return pond
     if (session.mode > 0 && session.mode < 4) return -0.65
     return session.mode === 16 && inTarn(x, z) ? lakeLevel : waterline
   }
@@ -162,6 +164,7 @@ export function createWater({ scene, session, region, surface }) {
 
   function wet(x, z) {
     if (height(x, z) >= waterAt(x, z)) return false
+    if (surface.pondAt?.(x, z) !== undefined) return true
     const u = axisIndex(x, -164, 76),
       v = axisIndex(z, -320, -92)
     const i = Math.floor(u),

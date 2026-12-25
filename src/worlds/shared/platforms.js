@@ -44,6 +44,7 @@ export function createPlatforms({
     const p = { x, y: y + base, z, w, d, kind }
     platforms.push(p)
     const g = group(blocks, x, base, z)
+    blocks.userData.linkSurface?.(p, blocks.children.length - 1)
     if (session.mode && session.mode < 4 && kind !== 'start') {
       // Extend piers below the riverbed, even on the deepest bend.
       for (const side of [-1, 1])

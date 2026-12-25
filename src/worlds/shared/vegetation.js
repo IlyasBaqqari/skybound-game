@@ -335,5 +335,5 @@ export function createVegetation({
       grove.add(m)
     }
   }
-  return { vegetation }
+  return { vegetation, grove }
 }

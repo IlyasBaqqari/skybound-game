@@ -29,7 +29,7 @@ export function trainingRoute(point, heading, gap, rise) {
     add('Deck', i)
     if (i === 3) add('Checkpoint', i)
     else if (i === 5) add('Finish', i)
-    else if (i) add('Token', i)
+    else if (i) add('Collectible', i)
   }
   return result
 }

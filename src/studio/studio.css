@@ -290,14 +290,24 @@ img {
   background: #101c2be8;
 }
 #testing {
-  bottom: 64px;
+  top: 5px;
+  width: min(480px, 98vw);
+  font-variant-numeric: tabular-nums;
   left: 50%;
   transform: translateX(-50%);
   border-radius: 8px;
   padding: 6px 12px;
   white-space: nowrap;
 }
+#testing button {
+  flex: none;
+}
+#run {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 #objects button,
+#originals button,
 #marks button {
   display: block;
   width: 100%;
@@ -306,6 +316,40 @@ img {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+#fly {
+  position: absolute;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  left: calc(var(--l) + 12px);
+  bottom: 88px;
+  pointer-events: auto;
+  background: #111b27ce;
+  border-radius: 10px;
+  padding: 5px;
+}
+#fly button {
+  font-size: 11px;
+  touch-action: none;
+}
+#fly button:active {
+  background: var(--mint);
+  color: #132527;
+}
+#kind,
+#quota {
+  color: var(--mint);
+}
+details {
+  margin: 10px 0;
+}
+summary {
+  cursor: pointer;
+}
+#originals {
+  max-height: 35vh;
+  overflow: auto;
 }
 audio {
   width: 100%;
