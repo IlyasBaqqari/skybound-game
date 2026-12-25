@@ -165,7 +165,7 @@ Take the northwest path from Basecamp to Pine Ridge. Follow the ochre trail and 
 
 1. With the wingsuit equipped, press Q on the ground to ready it, then jump out over the drop. It opens by itself once you have more than 10 m of clearance and takes 0.7 seconds.
 2. Steer with A/D or drag. W dives faster, S brakes. Press Q in the wingsuit to open its parachute. With the paraglider equipped, press Q in free fall instead. Both need more than 10 m of clearance and take 0.4 seconds to open. Braking starts only when the canopy fills. The canopy stays narrow until the moment it can support a safe landing. The altitude beside the flight prompt is clearance over the surface directly below you.
-3. Press Q once more to release a fully opened chute. The gauge above the speed display shows clearance and changes colour below the 16 m fall limit. If the terrain drops away after you release, you can still fall too far. A safe release onto the marked landing zone counts as a parachute landing.
+3. Press Q once more to release a fully opened paraglider. The wingsuit's parachute stays open until you land. The gauge above the speed display shows clearance and changes colour below the 16 m fall limit. If the terrain drops away after you release, you can still fall too far. A safe release onto the marked landing zone counts as a parachute landing.
 4. Land under the open canopy to pack your gear. An unprotected fall of at least 16 m or contact before the chute opens triggers a ragdoll. You return to safe ground, a nearby High Peak station or your last level checkpoint.
 
 ## Playground runs

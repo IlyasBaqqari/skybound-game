@@ -9,6 +9,8 @@ formerly: Plan 4
 ---
 
 > The owner's long-term vision, formerly Plan 4. It is a collection of ideas, not permission to build. When the owner picks a piece, give it its own small [plan](../plans/README.md) and read only the sections it needs.
+>
+> **Built so far:** see [progress](PROGRESS.md).
 
 # Skybound — Movement, progression and world design
 
@@ -399,4 +401,4 @@ Dates record when the design was entered into this plan. Append later changes he
 
 ## Progress and handoff
 
-Design captured for review, including the inhabitants and finale. No gameplay phase has started. Start with the single-equipment rules when implementation is requested. Keep the current build and future design clearly separated in player-facing documentation.
+Design captured for review, including the inhabitants and finale. See [progress](PROGRESS.md) for what has been built and where it differs. Keep the current build and future design clearly separated in player-facing documentation.
