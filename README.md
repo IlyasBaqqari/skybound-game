@@ -4,7 +4,24 @@ You need Node.js 24+, or 22.13+ on the 22.x line, and a WebGL 2 browser.
 
 - **Play:** run `npm ci`, then `npm run build`, and open `dist/index.html`. The single file works offline.
 - **Develop:** run `npm ci`, then `npm run dev -- --port 3000 --strictPort`.
-- **Test any part of the game:** run `npm run dev:tools`, then pause and choose **Dev Tools** for presets, warps and sliders. See [developer tools](documentation/DEVELOPMENT.md#developer-tools).
+- **Test and tweak:** run `npm ci`, then `npm run dev:tools`. See [developer tools](#developer-tools).
+
+### Developer tools
+
+Jump to any world or level, tune the physics and try things out without risking your save.
+
+1. Run `npm ci` the first time, then `npm run dev:tools`.
+2. Open the address it prints.
+3. Press the **`` ` ``** key while you play, or pause and choose **Dev Tools**.
+
+- **Presets and warps:** start from a ready-made save, or go straight to a landmark, level or checkpoint.
+- **Physics and powers:** change speed, gravity, jumps, flight and Flow. Press **C** to compare with the normal game.
+- **Shapes:** press **B** to see collision boxes. Turn on edge jump zones, pickup ranges and level gates in **HUD & Shapes**.
+- **Camera:** press **V** to change view or **F** to fly the camera around.
+- **Your save:** it's backed up before your first change. Choose **Restore My Save** to get it back.
+- **Started fresh?** Each address has its own save. To use the one from `npm run dev` above, stop that server and run `npm run dev:tools -- --port 3000 --strictPort`.
+
+`npm run dev` and builds don't include these tools. The [developer guide](documentation/DEVELOPMENT.md#developer-tools) lists every shortcut.
 
 ### Development
 

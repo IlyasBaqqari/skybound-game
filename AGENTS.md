@@ -10,6 +10,8 @@ Finished plans are history. Don't use them for normal work. The [vision](documen
 
 Edit `src/`, `styles/` and `assets/icons/`. `dist/` is a local build that Git ignores. Preserve save keys, level IDs and collectible IDs, or migrate them. Keep test-only access in `tests/helpers/`. Update the README when setup or player-facing behaviour changes.
 
+To see a change in the game, use `skyboundDev` under `npm run dev:tools`. It reaches any world, level or save [from the console](documentation/DEVELOPMENT.md#developer-tools).
+
 ## Check
 
 See [running checks](documentation/DEVELOPMENT.md#running-checks) for setup and details.

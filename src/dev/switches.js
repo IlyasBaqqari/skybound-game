@@ -132,7 +132,7 @@ export const active = () => Object.entries(values).filter(([k, v]) => v !== DEFA
 export const switches = {
   get: (key) => values[key],
   set(key, value) {
-    if (!valid(key, value)) throw Error('Unknown switch or value: ' + key + ' = ' + value)
+    if (!valid(key, value)) throw Error('Unknown setting or value: ' + key + ' = ' + value)
     values[key] = value
     comparing = false
     apply()

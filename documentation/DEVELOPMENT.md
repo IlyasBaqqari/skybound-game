@@ -126,7 +126,22 @@ Saves belong to one address, so a different port has a separate save.
 | A save edit | [save.js](../src/dev/save.js) |
 | A shape or a view | [shapes.js](../src/dev/shapes.js) or [camera.js](../src/dev/camera.js) |
 
-`window.skyboundDev` offers the same actions in the console, such as `skyboundDev.loadPreset('before-bonus-slot')`. Check changes with `npm run test:dev-tools`, which takes about a minute and starts its own servers.
+**From the console:** `skyboundDev` does what the menu does, with the same save backup. It suits agents, because `state()` answers most questions without a screenshot. Wait for `body[data-dev-tools=ready]` first, and again after anything that refreshes.
+
+| Call | What it does |
+| --- | --- |
+| `state()` | Place, speed, contact, flight, powers, race and changed settings |
+| `presets`, `loadPreset('before-bonus-slot')` | List presets, or load one and refresh |
+| `warp.toLandmark(0, 'Pine Ridge')`, `warp.toCoords(x, NaN, z)` | Go to a landmark, or the nearest safe ground |
+| `warp.toWorld(1)`, `warp.toLevel(14)`, `warp.toCheckpoint(1)` | Go to a world, level or checkpoint |
+| `settings()`, `switches.set('gravityScale', 2)`, `switches.reset()` | List, change or reset settings |
+| `shapes.set({ solid: true, edge: true })` | Show shapes. Also `pickup` and `gate` |
+| `save.setCount(0, 199)`, then `apply()` | Edit the save, then write it and refresh |
+| `restore()` | Bring the real save back and refresh |
+
+Worlds are 0 to 2 and levels use their saved IDs. For tests that must be exact, use the [browser probes](../tests/helpers/browser.mjs) instead.
+
+Check changes with `npm run test:dev-tools`, which takes about a minute and starts its own servers.
 
 ## Running checks
 
