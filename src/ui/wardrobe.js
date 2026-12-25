@@ -11,7 +11,7 @@ import {
 } from '../levels/campaign.js'
 import * as T from 'three'
 import { makeRunner, outfits } from '../cosmetics/outfits.js'
-import { flightGear } from '../cosmetics/flight-gear.js'
+import { flightGear, wingArms } from '../cosmetics/flight-gear.js'
 import { createShowcase } from '../cosmetics/showcase.js'
 import { createGuideCard } from './guide-card.js'
 import { marks } from './gear.js'
@@ -108,7 +108,7 @@ function studio(rows) {
   function thumbnails() {
     const angle = model.rotation.y
     model.rotation.y = -0.44
-    gear.suit.visible = gear.ready.visible = gear.canopy.visible = false
+    gear.display(null)
     rows.forEach((row, i) => {
       if (!row.isConnected || row.dataset.painted) return
       wear(i)
@@ -156,7 +156,7 @@ function studio(rows) {
   }
   function show(index, next = 'outfit', pattern = null) {
     if (view !== next)
-      model.rotation.y = next === 'outfit' ? -0.44 : next === 'glider' ? Math.PI - 0.17 : 0
+      model.rotation.y = next === 'outfit' ? -0.44 : Math.PI - (next === 'glider' ? 0.17 : 0.4)
     if (view !== next) roll.turn = 0
     view = next
     wear(index)
@@ -166,13 +166,12 @@ function studio(rows) {
       return
     }
     gear.apply(pattern, index)
-    gear.suit.visible = gear.ready.visible = view === 'wingsuit'
-    gear.canopy.visible = view === 'glider'
+    gear.display(view, true)
     for (const { arm, k } of limbs) {
       arm.rotation.set(
         view === 'outfit' ? -0.16 * k : 0,
         0,
-        k * (view === 'wingsuit' ? 1.62 : view === 'glider' ? 2.54 : 0.18),
+        k * (view === 'wingsuit' ? wingArms : view === 'glider' ? 2.54 : 0.18),
       )
     }
     draw()
@@ -207,7 +206,7 @@ function studio(rows) {
 }
 export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver, visited, kit) {
   const dialog = $('wardrobe'),
-    action = $('equip')
+    note = $('lookNote')
   let deferredNotice = false,
     preferGear = false,
     selected = 0,
@@ -298,7 +297,11 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
             ? 'First visit'
             : 'Starter') +
       '</em></span><span class="lock"></span>'
-    row.onclick = () => select(i)
+    row.onclick = () => {
+      if (available(i)) equipped = i
+      wearChoice()
+      select(i)
+    }
 
     return row
   })
@@ -306,7 +309,11 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     const row = document.createElement('button')
     row.innerHTML =
       '<canvas width="132" height="108"></canvas><span><b></b><em></em></span><span class="lock"></span>'
-    row.onclick = () => selectGear(area)
+    row.onclick = () => {
+      if (unlocked(area)) activeGear = area
+      wearChoice()
+      selectGear(area)
+    }
 
     return row
   })
@@ -388,7 +395,6 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     dialog.style.setProperty('--look', area?.color || look.accent)
     $('lookName').textContent = !unlocked(area) ? 'Locked wrap' : area?.name || look.name
     dialog.classList.toggle('lockedLook', !unlocked(area))
-    $('lookNote').textContent = ''
     drawModels()
     gearRows.forEach((row, i) => {
       const a = patterns[i]
@@ -413,22 +419,12 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       row.querySelector('.lock').innerHTML = worn ? check + 'Equipped' : unlocked(a) ? '' : lock
       paintRow(row, a, known)
     })
-    const worn = area === activeGear
-    action.disabled = worn || !unlocked(area)
-    action.classList.toggle('worn', worn)
-    action.innerHTML = worn
-      ? check + 'Equipped'
-      : unlocked(area)
-        ? 'Equip wrap'
-        : area.id
-          ? lock + 'Finish ' + gearCourse(area)
-          : lock +
-            (area.total - area.found) +
-            ' more ' +
-            area.name +
-            ' ' +
-            worlds[which].token +
-            (area.total - area.found === 1 ? '' : 's')
+    const left = area ? area.total - area.found : 0
+    note.innerHTML = unlocked(area)
+      ? ''
+      : area.id
+        ? 'Finish ' + gearCourse(area)
+        : left + ' more ' + area.name + ' ' + worlds[which].token + (left === 1 ? '' : 's')
     preview(equipped, view, unlocked(area) ? area : 'locked')
   }
   function centerSelection() {
@@ -442,28 +438,23 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
   new ResizeObserver(centerSelection).observe($('patterns'))
   function drawKit() {
     kit.draw((canvas, id) => preview.picture(canvas, id, equipped, activeGear), chooseKit, explain)
-    const { label, worn, ready } = kit.action || {}
     dialog.classList.remove('lockedLook')
     dialog.style.setProperty('--look', activeGear?.color || outfits[equipped].accent)
     $('lookName').textContent = kit.name || outfits[equipped].name
-    $('lookNote').textContent = kit.line
-    action.hidden = !kit.action
-    action.disabled = !ready
-    action.classList.toggle('worn', !!worn)
-    action.innerHTML = (worn ? check : '') + label
+    note.textContent = kit.line
     preview(equipped, kit.chosen || 'outfit', activeGear)
   }
-  const card = createGuideCard(() => preview)
+  const card = createGuideCard(() => preview, kit.badges)
   const dress = () => ({ look: equipped, pattern: activeGear })
-  function explain(id, note) {
-    card.open(id, { look: dress(), note, done: () => dialog.open && tab('kit') })
+  function explain(id) {
+    card.open(id, { look: dress(), done: () => dialog.open && tab('kit') })
   }
   // Wraps mean nothing before there is something to put them on.
   function showWrapTab() {
     $('gearTab').hidden = !kit.models.length
   }
   function chooseKit(id) {
-    kit.choose(id)
+    kit.equip(id)
     drawKit()
     $('kitItems')
       .querySelector('[data-item=' + id + ']')
@@ -477,7 +468,6 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     if (gear && !gearMode) view = 'roll'
     gearMode = gear
     kitMode = page === 'kit'
-    action.hidden = false
     dialog.classList.toggle('kitMode', kitMode)
     $('kitTab').setAttribute('aria-pressed', kitMode)
     $('kitPanel').hidden = !kitMode
@@ -515,8 +505,15 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     $('outfits').classList.toggle('newLook', !!latestGear || latest !== null)
   }
   $('kitTab').onclick = () => tab('kit')
-  $('lookTab').onclick = () => tab('looks')
-  $('gearTab').onclick = () => tab('wraps')
+  // A new reward can belong to another collection, so go to where it is.
+  $('lookTab').onclick = () => {
+    if (latest !== null) showCollection(worldOf(latest))
+    tab('looks')
+  }
+  $('gearTab').onclick = () => {
+    if (latestGear) showCollection(latestGear.id ? 3 : currencyOf(latestGear))
+    tab('wraps')
+  }
   function select(i) {
     selected = i
     const { cost, accent, name } = outfits[i]
@@ -524,7 +521,6 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     dialog.classList.toggle('lockedLook', locked)
     dialog.style.setProperty('--look', locked ? '#8996a3' : accent)
     $('lookName').textContent = locked ? 'Locked outfit' : name
-    $('lookNote').textContent = ''
     rows.forEach((row, n) => {
       row.setAttribute('aria-pressed', i === n)
       row.toggleAttribute('data-worn', n === equipped)
@@ -534,40 +530,22 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
         n === equipped ? check + 'Equipped' : !available(n) ? lock : ''
     })
     const left = cost - (saved[which]?.size || 0)
-    action.disabled = !available(i) || i === equipped
-    action.classList.toggle('worn', i === equipped)
-    action.innerHTML = awaitingVisit(i)
-      ? lock + 'Visit ' + worlds[which].name
+    note.textContent = awaitingVisit(i)
+      ? 'Visit ' + worlds[which].name
       : i >= 19 && !available(i)
-        ? lock + 'Clear ' + sets[setOf(i)].title
+        ? 'Clear ' + sets[setOf(i)].title
         : left > 0
-          ? lock +
-            left +
+          ? left +
             (which ? ' more ' + worlds[which].token : ' more world ring') +
             (left === 1 ? '' : 's')
-          : i === equipped
-            ? check + 'Equipped'
-            : 'Equip outfit'
+          : ''
     preview(i)
     if (which === 2 && dialog.open) rows[i].scrollIntoView({ block: 'nearest' })
   }
-  action.onclick = () => {
-    if (kitMode) {
-      kit.equip()
-      drawKit()
-      return
-    }
-    if (gearMode) {
-      if (!unlocked(selectedGear)) return
-      activeGear = selectedGear
-    } else {
-      if (!available(selected)) return
-      equipped = selected
-    }
+  // Clicking anything unlocked puts it on straight away.
+  function wearChoice() {
     apply()
     save()
-    if (gearMode) selectGear(activeGear)
-    else select(equipped)
   }
   function prizeCard(i, set, reason, fresh = true) {
     const card = document.createElement('span')
@@ -623,7 +601,6 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
   }
   function hideNotice() {
     delete $('unlocked').dataset.slot
-    $('unlocked').querySelector('kbd').hidden = false
     deferredNotice = false
     clearTimeout(noticeTimer)
     $('unlocked').hidden = true
@@ -642,7 +619,6 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
         ' slices · Solara Isles</em></span>'
       rewards.push(card)
       $('unlocked').dataset.slot = 'true'
-      $('unlocked').querySelector('kbd').hidden = true
     }
     if (i > 0) {
       latest = i
@@ -671,14 +647,10 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
   $('cancelReset').onclick = () => prompt.close()
   $('confirmReset').onclick = () => {
     prompt.close()
-    dialog.close('reset')
+    eraseAll()
   }
-  dialog.onclose = () => {
-    if (dialog.returnValue !== 'reset') {
-      resume()
-      return
-    }
-    dialog.returnValue = ''
+  dialog.onclose = resume
+  function eraseAll() {
     try {
       localStorage.removeItem(key)
     } catch {

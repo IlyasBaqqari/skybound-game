@@ -72,6 +72,9 @@ export function createRecovery({
     calmFlow()
     park.reset()
     powerState.hover = powerState.powerHold = null
+    powerState.hoverSpent = abilities.lent = false
+    powerState.airCharge = powerState.leap = false
+    powerState.banked = 0
     powerState.dash = null
     powerState.boostJump = powerState.autoChute = false
     hideFlow()
@@ -193,6 +196,9 @@ export function createRecovery({
     abilities.flash = 0
     chargeFX.reset()
     powerState.hover = powerState.powerHold = null
+    powerState.hoverSpent = abilities.lent = false
+    powerState.airCharge = powerState.leap = false
+    powerState.banked = 0
     powerState.deferredRelease = false
     powerState.dash = null
     powerState.boostJump = powerState.autoChute = false

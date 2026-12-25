@@ -8,6 +8,7 @@ export function createSpeedEffects({
   powerState,
   portal,
   effects,
+  dashTilt,
 }) {
   // Screen-space streaks stay at the periphery and behind all controls.
   const wind = document.createElement('canvas')
@@ -16,7 +17,7 @@ export function createSpeedEffects({
   const air = wind.getContext('2d')
 
   function speedEffects(speed, dt) {
-    chargeFX.draw(dt, abilities)
+    chargeFX.draw(dt, abilities, powerState.banked, dashTilt())
     drawAura(dt, powerState)
     const intensity = T.MathUtils.smoothstep(speed, 8.6, 17)
     chase.updateLens(dt, {

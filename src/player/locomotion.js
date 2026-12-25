@@ -46,7 +46,13 @@ export function createLocomotion({
     player,
     powerState,
   })
-  const { groundJump } = createJumps({ actor, progress, practiceRuns, feedback })
+  const { groundJump, slopeJump } = createJumps({
+    actor,
+    progress,
+    practiceRuns,
+    feedback,
+    terrain,
+  })
   const { tryVault, runBend, runWall, wallKick } = createWalls({ actor, signals })
 
   function updateRuns(dt) {
@@ -81,7 +87,8 @@ export function createLocomotion({
         )
           player.safe = { x: pos.x, y: pos.y, z: pos.z, surface: p }
       }
-    } else player.apex = Math.max(player.apex, pos.y)
+      // Landing at speed on the way down a hill is part of the run, not a fall.
+    } else player.apex = powerState.leap ? pos.y : Math.max(player.apex, pos.y)
   }
   function projectStride(dt, follow, lastX, lastZ) {
     let stride = dt
@@ -128,6 +135,12 @@ export function createLocomotion({
     const next = run + (speed - run) * Math.exp(-mechanics.superDash.exitFade * dt)
     player.vx *= next / speed
     player.vz *= next / speed
+  }
+  // Seconds of run used per metre climbed. Hills burn through it at badge level I.
+  function climbDrain(slope) {
+    const { climbDrain, hillDrain, steepGrade } = mechanics.superRun
+    if (abilities.level('surf') > 1) return climbDrain
+    return T.MathUtils.lerp(climbDrain, hillDrain, T.MathUtils.smoothstep(slope, 0.35, steepGrade))
   }
   function stopAtCliff(lastX, lastY, lastZ) {
     // Check beyond this physics tick so a steep hillside cannot become
@@ -239,7 +252,7 @@ export function createLocomotion({
     const { walk, jog, run } = mechanics.movement
     const target = (sprint ? T.MathUtils.lerp(jog, run, player.pace) : walk) * Math.min(1, input)
     if (player.pivot) turn(dt)
-    else if (park.flying && !player.ground) {
+    else if ((park.flying || powerState.leap) && !player.ground) {
       // Keep the launch vector. Steering only adds a small correction in the air.
       if (input && (!park.vertical || x || z > 0)) {
         player.vx += dx * dt * 2.4
@@ -278,7 +291,7 @@ export function createLocomotion({
     }
     fadeDashSpeed(dt)
     if (player.buffer > 0 && player.grace > 0) {
-      groundJump(speed, alignment, dx, dz)
+      if (!slopeJump()) groundJump(speed, alignment, dx, dz)
     } else if (player.buffer > 0 && player.wallTime > 0 && !player.kicked) {
       wallKick()
     }
@@ -318,12 +331,12 @@ export function createLocomotion({
     const grip = follow && strideDistance > 0.001 && Math.abs(slope) <= 9
     powerState.grade = grip ? T.MathUtils.damp(powerState.grade, slope, 19, dt) : 0
     if (grip && rise > 0)
-      powerState.surfTime = Math.max(
-        0.001,
-        powerState.surfTime - rise * mechanics.superRun.climbDrain,
-      )
+      powerState.surfTime = Math.max(0.001, powerState.surfTime - rise * climbDrain(slope))
     if (
       !grip &&
+      // Meeting a hillside in the air during a Super Run lands on it.
+      !(powerState.surfTime > 0 && slope <= 9) &&
+      !powerState.leap &&
       (!session.mode || session.mode > 3) &&
       fieldFloor.y > Math.max(lastY, pos.y) + 1.15 * strideDistance + 0.001 &&
       (session.mode || region.worldIndex || highlandDetail(pos.x, pos.z).distance > 3.2)

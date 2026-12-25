@@ -96,8 +96,8 @@ try{
  await click('#outfits');await click('#lookTab')
  await page.selectOption('#collection',String(i))
  assert.equal(await page.textContent('#lookName'),'Locked outfit')
- assert(await page.isDisabled('#equip'))
- assert.match(await page.textContent('#equip'),/Visit/)
+ assert(await page.textContent('#lookNote'),'says what is missing')
+ assert.match(await page.textContent('#lookNote'),/Visit/)
  await click('#closeLooks')
  await page.waitForFunction(()=>!window.qa.state()[1],null,{polling:30})
  }
@@ -109,8 +109,8 @@ try{
  assert.equal(await page.textContent('#reward b'),outfit)
  await click('#unlocked')
  assert.equal(await page.textContent('#lookName'),outfit)
- assert(await page.isEnabled('#equip'))
- await click('#equip')
+ assert(!await page.textContent('#lookNote'))
+ await click('#wardrobe :is(#looks,#patterns) button[aria-pressed=true]:visible')
  await click('#closeLooks')
  await page.waitForFunction(()=>!window.qa.state()[1],null,{polling:30})
  }else{

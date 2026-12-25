@@ -131,16 +131,16 @@ try{
  // The menu opens on the newest unlock, which is still a Highland outfit here.
  await open();await page.selectOption('#collection','1')
  assert.equal(await page.textContent('#lookName'),'Dune Scout')
- await page.click('#equip')
+ await page.click('#wardrobe :is(#looks,#patterns) button[aria-pressed=true]:visible')
  await close()
  for(const [i,n] of [[1,30],[2,80],[3,150],[4,300]]){
  await run('earn',n-1)
  if(n===300)await run('tick',950)
- await open();await look(i).click();assert(await page.isDisabled('#equip'));await close()
+ await open();await look(i).click();assert(await page.textContent('#lookNote'),'says what is missing');await close()
  await run('earn',n)
  await page.click('#unlocked')
  assert.equal(await look(i).getAttribute('aria-pressed'),'true')
- await page.click('#equip')
+ await page.click('#wardrobe :is(#looks,#patterns) button[aria-pressed=true]:visible')
  if(i===4)await shot('wardrobe')
  await close()
  }
@@ -149,7 +149,6 @@ try{
  const designs=await page.evaluate(()=>[...document.querySelectorAll('#patterns canvas')].map(canvas=>canvas.toDataURL()))
  assert.equal(new Set(designs).size,16)
  await page.locator('#patterns button').nth(4).click()
- await page.click('#equip')
  await close()
  await run('pad',7);await run('tick',3);await run('pad');await run('tick',345)
  await page.click('#travel');await run('tick',110)
@@ -160,7 +159,7 @@ try{
  assert.deepEqual(await run('appearance'),[0x391757,true])
  await run('pad');await run('tick',345);await page.click('#travel');await run('tick',110)
  assert.deepEqual(await run('stats'),[true,300,300,300,true,200,300])
- await open();await page.click('#resetProgress');await page.click('#confirmReset')
+ await page.click('#pause');await page.click('#progress');await page.click('#resetProgress');await page.click('#confirmReset')
  await page.waitForFunction(()=>window.sim.resetPending(),null,{polling:25})
  await run('resetFrames')
  // Reset returns to Meadow Run. Check that first, then inspect Highland

@@ -8,7 +8,8 @@
 export const mechanics = {
   time: { scale: 1 },
   // Super Run and its ramps keep the lighter gravity they were built around.
-  gravity: { normal: 36, flowCharge: 30, superRun: 24, wingsuitOpening: 22 },
+  // Flow Charge takes three tenths off, close to how the game first felt.
+  gravity: { normal: 36, flowCharge: 25.2, superRun: 24, wingsuitOpening: 22 },
   movement: { walk: 9, jog: 11, run: 15, paceTime: 1.65, wallRunTime: 1.3 },
   jump: {
     // Launch speeds. A faster run gives a flatter jump.
@@ -65,6 +66,8 @@ export const mechanics = {
     chargeTime: 1.25,
     stageOneHeight: 15,
     stageTwoHeight: 30,
+    // Badge level III keeps a full charge for this long once the player moves.
+    bankTime: 5,
     launchFactor: 72,
   },
   superDash: {
@@ -75,6 +78,8 @@ export const mechanics = {
     // Holding forward keeps this speed on exit, fading to a sprint.
     exitSpeed: 30,
     exitFade: 6,
+    // Badge level III aims up and down, in degrees from level.
+    maxTilt: 45,
   },
   superRun: {
     speed: 22.5,
@@ -84,6 +89,16 @@ export const mechanics = {
     drain: 1,
     climbDrain: 0.085,
     rampDrain: 1.65,
+    // Climbing a hill at badge level I burns through the run at up to this rate.
+    hillDrain: 0.8,
+    // Jumping off a hill steeper than this throws the player clear and spends some
+    // of the run. Level III turns that jump into a long leap.
+    steepGrade: 1.15,
+    slopeJumpCost: 3,
+    hopLift: 9,
+    hopAway: 4,
+    leapLift: 17,
+    leapAway: 16,
   },
   pickups: { reach: 2.25, landedReach: 2.85, superJumpReach: 4 },
   // Angles in degrees, distances in metres.

@@ -61,6 +61,9 @@ export function flowAura(runner) {
 
 // The halo sits behind the runner's opaque meshes. Depth testing also keeps
 // the light and particles hidden behind nearby walls.
+// How long before a banked jump runs out its glow starts to pulse, in seconds.
+const PULSE_TIME = 2
+
 export function chargeEffect(runner) {
   const root = new T.Group()
   root.position.y = 1
@@ -147,7 +150,8 @@ export function chargeEffect(runner) {
   let clock = 0,
     remaining = 0,
     burst = 0,
-    pop = 0
+    pop = 0,
+    beat = 0
   root.visible = false
   function tint(kind) {
     halo.material.color.set(types[kind].color)
@@ -169,17 +173,24 @@ export function chargeEffect(runner) {
       burst = fraction
       remaining = 0.42
     },
-    draw(dt, ability) {
+    // A banked jump keeps its glow. It pulses faster and faster near the end.
+    draw(dt, ability, banked = 0, tilt = 0) {
       clock += dt
+      // Seen from above or below, the glow has to sit beyond the runner.
+      const beyond = 1.3 * Math.abs(Math.sin(tilt))
+      root.position.set(0, 1 + beyond * Math.sin(tilt), -beyond * Math.cos(tilt))
       remaining = Math.max(0, remaining - dt)
       const firing = remaining > 0 && ability.charge === null
-      root.visible = firing || ability.charge !== null
+      root.visible = firing || ability.charge !== null || banked > 0
       if (!root.visible) return
       if (!firing) tint(ability.armed)
       const t = 1 - remaining / 0.42,
         fade = firing ? (1 - t) ** 1.6 : 1
       pop = Math.max(0, pop - dt * 3.4)
-      const f = firing ? burst : [0.12, 0.52, 1][ability.chargeStage]
+      const ending = banked > 0 && banked < PULSE_TIME
+      beat = ending ? beat + dt * (3 - (1.6 * banked) / PULSE_TIME) : 0
+      const glow = ending ? 0.5 + 0.45 * Math.cos(beat * Math.PI * 2 + 1.2) : 0.6
+      const f = firing ? burst : banked ? glow : [0.12, 0.52, 1][ability.chargeStage]
       uniforms.heat.value = f
       uniforms.time.value = clock
       uniforms.fade.value = fade

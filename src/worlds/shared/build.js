@@ -83,7 +83,7 @@ export function createWorldBuilder({
     $('map').classList.remove('large')
     $('map').setAttribute('aria-expanded', 'false')
     landscape.populate(level)
-    if (!level) spares.place()
+    if (!level) spares.refresh()
     navigation.refreshAtlas(level)
     worldScene.finishScene()
     $('score').disabled = !!session.mode

@@ -45,7 +45,7 @@ try{
  await click('outfits');await click('lookTab')
  await page.locator('#looks button').nth(1).click()
  assert.equal(await page.locator('#looks [data-locked]').count(),4)
- assert(await page.isDisabled('#equip'))
+ assert(await page.textContent('#lookNote'),'says what is missing')
  await shot('grey')
  await close('closeLooks')
  await run('earn',184)

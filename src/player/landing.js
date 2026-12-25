@@ -30,6 +30,12 @@ export function createLanding({
     pos.y = floor.y
     if (powerState.boostJump) collectRings()
     powerState.hover = null
+    powerState.hoverSpent = powerState.leap = false
+    if (powerState.airCharge) {
+      // A charge started in the air can't be carried onto the ground.
+      powerState.airCharge = false
+      powerState.powerHold = abilities.charge = null
+    }
     powerState.boostJump = powerState.autoChute = false
     if (
       !player.ground &&

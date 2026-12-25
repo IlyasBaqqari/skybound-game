@@ -21,6 +21,7 @@ export function createCharging({
   chargeFX,
   endSurf,
   plotDash,
+  dashTilt,
 }) {
   const { body, runner, limbs } = avatar
   const { localPlatforms, inside, HEAD_HEIGHT } = collision
@@ -50,7 +51,7 @@ export function createCharging({
       player.kickLock =
         0
     player.pivot = null
-    powerState.autoChute = powerState.boostJump = false
+    powerState.autoChute = powerState.boostJump = powerState.leap = false
     body.rotation.x = body.rotation.z = 0
   }
 
@@ -62,7 +63,7 @@ export function createCharging({
       abilities.armed === 'dash'
         ? (h.from ? 0.85 : 0) +
           (h.from ? 3.35 : JUMP_HEIGHT) *
-            T.MathUtils.smoothstep(abilities.charge, 0, abilities.duration)
+            T.MathUtils.smoothstep(abilities.charge, 0, mechanics.superDash.chargeTime)
         : 0
     let nextY = h.base + lift
     // A charged rise must respect the same overhead arches as a normal jump.
@@ -76,6 +77,7 @@ export function createCharging({
     pos.set(h.x, nextY, h.z)
     player.apex = Math.max(player.apex, pos.y)
     runner.rotation.y = player.yaw
+    body.rotation.x = T.MathUtils.damp(body.rotation.x, dashTilt(), 14, dt)
     player.camY = T.MathUtils.damp(player.camY, pos.y, 9, dt)
     for (const { arm, leg, k } of limbs) {
       arm.rotation.set(-0.25, 0, k * (0.68 + 0.38 * abilities.fraction))
@@ -114,7 +116,7 @@ export function createCharging({
 
   function pressJump() {
     if (
-      powerState.hover &&
+      (powerState.hover || powerState.airCharge) &&
       !abilities.auto &&
       !session.paused &&
       !transition.wipe &&
@@ -152,6 +154,7 @@ export function createCharging({
       player.flight ||
       powerState.dash ||
       powerState.hover ||
+      powerState.airCharge ||
       portal.busy
     )
       return
@@ -165,25 +168,91 @@ export function createCharging({
       return
     }
     if (player.swimming) return
+    if (powerState.banked && abilities.armed === 'jump') {
+      launchBanked()
+      return
+    }
     // Super Jump needs firm footing. Super Dash can also start in the air.
     if (abilities.armed === 'jump' && !firmFooting()) {
+      // At badge level III a second jump can charge while the first one flies.
+      if (abilities.level('jump') > 2 && powerState.boostJump && !player.ground) {
+        powerState.powerHold = source
+        powerState.airCharge = true
+        abilities.charge = 0
+        return
+      }
       feedback('Super Jump needs solid ground', 0.8, true)
       return
     }
+    if (powerState.hoverSpent && !player.ground) {
+      feedback('Land before charging again', 0.8, true)
+      return
+    }
     powerState.powerHold = source
+    const { ground } = player
+    abilities.lent = abilities.items.some(
+      ({ kind, pad }) => pad && pad === ground && kind === abilities.armed,
+    )
     abilities.charge = 0
     holdPower()
     hoverStep(0)
   }
 
+  function launch(height) {
+    player.vy = Math.sqrt(mechanics.superJump.launchFactor * height) + 0.1
+    powerState.boostJump = true
+  }
+
+  // Badge level III: moving off after a full charge banks it for a few seconds.
+  // The player has to stand still at full charge first, so holding a direction
+  // while charging never banks by accident.
+  function bankJump(moving) {
+    const h = powerState.hover
+    if (abilities.auto || abilities.armed !== 'jump' || abilities.level('jump') < 3) return false
+    if (abilities.chargeStage < 2) return false
+    if (!moving) h.still = true
+    if (!moving || !h.still) return false
+    powerState.hover = powerState.powerHold = null
+    abilities.charge = null
+    abilities.lent = false
+    player.ground = h.from
+    powerState.banked = mechanics.superJump.bankTime
+    feedback('Jump banked', 0.8, true)
+    return true
+  }
+  function tickBank(dt) {
+    if (!powerState.banked) return
+    powerState.banked = Math.max(0, powerState.banked - dt)
+    if (powerState.banked) return
+    abilities.spend()
+    feedback('Banked jump lost', 0.9, true)
+  }
+  function launchBanked() {
+    powerState.banked = 0
+    abilities.spend()
+    abilities.burst('jump')
+    chargeFX.fire('jump', 1)
+    player.ground = null
+    player.buffer = player.grace = player.edgeTime = player.wallTime = 0
+    player.apex = pos.y
+    powerState.leap = false
+    launch(mechanics.superJump.stageTwoHeight)
+    collectRings()
+  }
+
   function releasePower(source = powerState.powerHold) {
-    if (!powerState.hover || source !== powerState.powerHold || abilities.charge === null) return
+    if (
+      !(powerState.hover || powerState.airCharge) ||
+      source !== powerState.powerHold ||
+      abilities.charge === null
+    )
+      return
     if (portal.cinematic) {
       powerState.deferredRelease = true
       return
     }
     if (session.paused || transition.wipe) return
-    if (!abilities.auto && !abilities.chargeStage) {
+    if (player.climb || (!abilities.auto && !abilities.chargeStage)) {
       cancelHold()
       feedback('Hold longer', 0.5)
       return
@@ -191,11 +260,14 @@ export function createCharging({
     powerState.powerHold = null
     const kind = abilities.armed,
       amount = abilities.distance,
-      fraction = abilities.fraction
+      full = abilities.chargeStage === 2,
+      strength = full ? 1 : 0.5
     const h = powerState.hover
     powerState.hover = null
+    powerState.airCharge = false
     abilities.charge = null
-    chargeFX.fire(kind, fraction)
+    abilities.lent = false
+    chargeFX.fire(kind, strength)
     abilities.burst(kind)
     const assisted = abilities.auto
     if (session.mode === 13 && powerState.surfTime) endSurf()
@@ -212,11 +284,13 @@ export function createCharging({
     player.apex = pos.y
     if (kind === 'jump') {
       // A short charge keeps some of the approach. A full one takes a fresh line.
-      const carry = fraction < 1 ? 0.35 : 0
-      player.vx = h.vx * carry
-      player.vz = h.vz * carry
-      player.vy = Math.sqrt(mechanics.superJump.launchFactor * amount) + 0.1
-      powerState.boostJump = true
+      // One charged in the air never stopped, so it keeps its speed.
+      if (h) {
+        const carry = full ? 0 : 0.35
+        player.vx = h.vx * carry
+        player.vz = h.vz * carry
+      }
+      launch(amount)
     } else {
       powerState.dash = plotDash(amount, player.yaw)
       runner.rotation.y = player.yaw
@@ -224,5 +298,14 @@ export function createCharging({
     }
     collectRings()
   }
-  return { holdPower, hoverStep, pressFlow, pressJump, pressPower, releasePower }
+  return {
+    holdPower,
+    hoverStep,
+    bankJump,
+    tickBank,
+    pressFlow,
+    pressJump,
+    pressPower,
+    releasePower,
+  }
 }

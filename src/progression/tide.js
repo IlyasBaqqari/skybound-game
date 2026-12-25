@@ -299,7 +299,7 @@ export function createTide(scene, pause, capacity, onComplete, dull) {
     const controls = [
       'Blue pickups now store a Super Jump. Hold ' +
         key +
-        ' on solid ground for 15 m, or longer for 30 m.',
+        ' on solid ground until stage I, then let go.',
       'Purple pickups now store a Super Dash. Hold ' +
         key +
         ' to aim, on the ground or in the air.',

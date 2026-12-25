@@ -29,7 +29,7 @@ try{
  for(const [index,name] of [[0,'Street Rebel'],[1,'Cherry Stripe']]){
  await page.locator('#levelLoot button').nth(index).click()
  assert.equal(await page.textContent('#lookName'),name)
- await page.click('#equip')
+ await page.click('#wardrobe :is(#looks,#patterns) button[aria-pressed=true]:visible')
  await page.click('#closeLooks')
  await page.waitForTimeout(120)
  assert(await page.isVisible('#levelLoot'))

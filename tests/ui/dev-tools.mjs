@@ -89,6 +89,7 @@ const parts={
    const {player,pos,powerState,session,race,rings,bolts,platforms,abilities,keys,controls,surface,water,charging,surf,flightGearControls,mechanics,recovery,step}=game
    const {switches,warp}=skyboundDev,dt=1/120,out={}
    const original=JSON.stringify(mechanics)
+   for(const kind of ['jump','dash','surf'])abilities.badges.set(kind,2)
    // A wide deck high above the park, so nothing but the switch affects a measurement.
    const spot={x:0,y:300,z:250}
    platforms.push({x:0,y:300,z:0,w:600,d:600})
@@ -383,7 +384,7 @@ const parts={
   // Copying lists your settings and the real numbers, even while comparing.
   await page.keyboard.press('c');await page.keyboard.press('`')
   await page.getByRole('button',{name:'Copy Changes'}).click()
-  assert.equal(await page.evaluate(()=>copied),['Skybound settings','- Always Full Flow: on','- No Fall / Impact Crash: on','- Gravity: 54 m/s² (normally 36 m/s²)','','src/core/mechanics.js','gravity.normal: 36 → 54','gravity.flowCharge: 30 → 45','gravity.superRun: 24 → 36','gravity.wingsuitOpening: 22 → 33','falling.canCrash: true → false'].join('\n'))
+  assert.equal(await page.evaluate(()=>copied),['Skybound settings','- Always Full Flow: on','- No Fall / Impact Crash: on','- Gravity: 54 m/s² (normally 36 m/s²)','','src/core/mechanics.js','gravity.normal: 36 → 54','gravity.flowCharge: 25.2 → 37.8','gravity.superRun: 24 → 36','gravity.wingsuitOpening: 22 → 33','falling.canCrash: true → false'].join('\n'))
   await page.getByRole('button',{name:'Use My Settings'}).click();assert.deepEqual(await feel(),mine)
   await page.getByRole('button',{name:'Compare With Normal'}).click()
   await page.getByRole('button',{name:'Reset All'}).click();assert(!(await page.isVisible('#devCompare')))
@@ -488,6 +489,19 @@ const parts={
  },
 
  // What an agent has: the console and nothing injected by the tests.
+ // Gear and badge levels work from the search results.
+ async finding(){
+  const page=await tools({size:[1280,820]});await showTools(page)
+  const find=page.locator('.dtSearch'),owns=()=>page.evaluate(()=>game.equipment.owns('wingsuit')),had=await owns()
+  await find.fill('wingsuit gear');await page.locator('.dtToggleCard',{hasText:'Wingsuit'}).click()
+  assert.equal(await owns(),!had,'wingsuit switch in search')
+  await find.fill('dash badge');await page.click('[aria-label="Super Dash level 3"]')
+  assert.equal(await page.evaluate(()=>game.abilities.badges.level('dash')),3)
+  assert.equal(await page.getAttribute('[aria-label="Super Dash level 3"]','aria-pressed'),'true')
+  assert.equal(await page.locator('.dtBadgeRow').count(),1,'only the matching badge')
+  await page.context().close()
+ },
+
  async console(){
   const page=await tools()
   assert.equal(await page.evaluate(()=>skyboundDev.backup.testing),false)
@@ -510,6 +524,10 @@ const parts={
   assert(JSON.stringify(result.level).length<700,'state stays short')
   // Gear can be locked and unlocked, and its crate comes back with the lock.
   assert.deepEqual(await page.evaluate(()=>{const {gear}=skyboundDev;skyboundDev.warp.toWorld?.(0);return [[...gear('wingsuit',false)],[...gear('glider',false)],[...gear('wingsuit')],game.equipment.selected]}),[['glider'],[],['wingsuit'],'wingsuit'])
+  // Badge levels, and the extra pickups that follow the unlock switch.
+  assert.deepEqual(await page.evaluate(()=>{const {badge,switches}=skyboundDev,count=()=>game.abilities.items.filter(i=>i.kind==='jump').length;badge('jump',3);let error='';try{badge('jump',4)}catch(e){error=e.message}
+   const locked=count();switches.set('flowAlwaysEnabled',true);const open=count();switches.set('flowAlwaysEnabled',false);return [game.abilities.badges.level('jump'),error,open-locked>=12,count()===locked]}),[3,'Badge levels are 1, 2 and 3',true,true])
+  await page.evaluate(()=>skyboundDev.badge('jump',1))
   // A setting on its own is enough to protect the save.
   await refreshing(page,()=>page.evaluate(()=>skyboundDev.restore()))
   assert.deepEqual(await page.evaluate(()=>{const was=skyboundDev.backup.testing;skyboundDev.switches.set('noCrash',true);return [was,skyboundDev.backup.testing]}),[false,true])
@@ -572,8 +590,8 @@ const parts={
     if(shots)await page.screenshot({path:shots+label+'-'+name+'.png'})
    }
    assert.equal(await page.evaluate(()=>matchMedia('(pointer: coarse)').matches),touch,label+' touch')
-   assert.equal(await page.getByRole('tab').count(),10)
-   for(let i=0;i<10;i++){
+   assert.equal(await page.getByRole('tab').count(),11)
+   for(let i=0;i<11;i++){
     await page.getByRole('tab').nth(i).click();await check(String(i))
     const seen=await page.evaluate(()=>{const n=document.querySelector('.dtSide').getBoundingClientRect(),b=document.querySelector('[role=tab][aria-selected=true]').getBoundingClientRect();return b.left>=n.left-1&&b.right<=n.right+1})
     assert(seen,label+' tab '+i+' is cut off')

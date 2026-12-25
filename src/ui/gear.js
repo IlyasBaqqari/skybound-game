@@ -1,6 +1,6 @@
 import '../../styles/gear.css'
 import { items } from '../player/equipment.js'
-import { powerIcon, sliceSlotCost, types } from '../player/abilities.js'
+import { powerIcon, types } from '../player/abilities.js'
 
 export const marks = {
   wingsuit:
@@ -15,6 +15,18 @@ const lines = {
 }
 const puzzle =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M4 8h4.2c-.9-2.6.2-4.6 2.3-4.6s3.200 2 2.300 4.600H17v4.200c2.600-.9 4.600.2 4.600 2.300s-2 3.200-4.600 2.300V21h-4.400c.8-2.500-.2-4.200-2.100-4.200S7.600 18.500 8.400 21H4z"/></svg>'
+// The level mark beside a badge: one upright for each level, on a small shield.
+export function levelIcon(level) {
+  const bars = Array.from({ length: level }, (_, i) => {
+    const x = 12 + (i - (level - 1) / 2) * 4
+    return 'M' + x + ' 7.5v7'
+  })
+  return (
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="shield" d="M3 3h18v11q0 5-9 8-9-3-9-8Z"/><path d="' +
+    bars.join('') +
+    '"/></svg>'
+  )
+}
 const $ = (id) => document.getElementById(id)
 const make = (tag, className, text = '') => {
   const el = document.createElement(tag)
@@ -24,7 +36,7 @@ const make = (tag, className, text = '') => {
 }
 
 // The Gear page of the wardrobe: one equipment slot, and the powers earned so
-// far. The wardrobe owns the 3D preview and the button that confirms a choice.
+// far. The wardrobe owns the 3D preview.
 export function createKit({ equipment, abilities, tide, actor, session, suit }) {
   const { player, powerState } = actor
   let chosen = null
@@ -49,20 +61,9 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
   function helpButton(id, name, help) {
     const el = make('button', 'kitHelpMark', '?')
     el.setAttribute('aria-label', 'How ' + name + ' works')
-    el.onclick = () => help(id, note(id))
+    el.onclick = () => help(id)
     return el
   }
-  // Tell players who own a power how to carry more of them.
-  function note(id) {
-    if (!types[id]) return ''
-    const { solved, capacity } = abilities
-    return solved < 3
-      ? 'Solve every puzzle for another power slot.'
-      : capacity < 3
-        ? 'Collect ' + sliceSlotCost + ' slices for another power slot.'
-        : ''
-  }
-
   function drawItems(paint, choose, help) {
     $('kitItems').replaceChildren(
       ...shown().map((id) => {
@@ -98,11 +99,6 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
         return el
       }),
     )
-    $('kitSlotNote').textContent = slots
-      ? stack.length
-        ? 'Fires left to right'
-        : 'Slots empty'
-      : ''
   }
 
   // A power appears once its puzzle is started. Until it is solved, only the
@@ -120,8 +116,15 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
         const mark = make('span', 'medal')
         mark.innerHTML = earned ? powerIcon(kind) : puzzle
         el.append(mark)
-        if (earned) el.append(make('b', '', power), helpButton(kind, power, help))
-        else {
+        if (earned) {
+          const level = abilities.badges.level(kind)
+          const rank = make('span', 'badgeLevel')
+          rank.innerHTML = levelIcon(level)
+          rank.setAttribute('role', 'img')
+          rank.setAttribute('aria-label', 'Level ' + level)
+          mark.append(rank)
+          el.append(make('b', '', power), helpButton(kind, power, help))
+        } else {
           el.setAttribute('role', 'img')
           el.setAttribute('aria-label', 'Puzzle, ' + count + ' of ' + total + ' pieces found')
         }
@@ -131,6 +134,7 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
   }
 
   return {
+    badges: abilities.badges,
     // Equipment a wrap can be previewed on: whatever has been found.
     get models() {
       return Object.keys(items).filter(equipment.owns)
@@ -143,14 +147,13 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
       return items[chosen]?.name || ''
     },
     get line() {
+      if (chosen && !session.mode && chosen !== equipment.current)
+        return 'Stand still on solid ground to swap'
       return lines[chosen] || ''
     },
     // Start from whatever is in use each time the page opens.
     open() {
       chosen = equipment.current || shown()[0] || null
-    },
-    choose(id) {
-      chosen = id
     },
     draw(paint, choose, help) {
       const gear = shown().length > 0,
@@ -162,18 +165,12 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
       drawBadges(help)
       drawItems(paint, choose, help)
     },
-    // The confirm button: its label, whether it works, and whether it is worn.
-    get action() {
-      if (!chosen) return null
-      if (equipment.current === chosen)
-        return { label: session.mode ? 'Lent for this course' : 'Equipped', worn: true }
-      if (!steady()) return { label: 'Stand still to swap' }
-      return { label: 'Equip ' + items[chosen].name.toLowerCase(), ready: true }
-    },
-    equip() {
-      if (!this.action?.ready) return
+    // Clicking an item uses it, unless the player is on the move.
+    equip(id) {
+      chosen = id
+      if (session.mode || equipment.current === id || !steady()) return
       player.prepared = suit.visible = false
-      equipment.select(chosen)
+      equipment.select(id)
     },
   }
 }

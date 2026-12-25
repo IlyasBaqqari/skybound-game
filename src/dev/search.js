@@ -3,6 +3,8 @@ import { worlds } from '../worlds/shared/portal.js'
 import { CONTROLS } from './controls.js'
 import { button, el, settingCard } from './elements.js'
 import { PRESETS } from './presets.js'
+import { gearCard, gearIds, gearWords } from './tabs/gear.js'
+import { badgeKinds, badgeRow, badgeWords } from './tabs/powers.js'
 import { presetCard } from './tabs/presets.js'
 
 const LIMIT = 8
@@ -16,11 +18,12 @@ const PAGES = [
   ],
   ['cosmetics', 'Cosmetics', 'outfits looks wingsuit glider pattern wardrobe'],
   ['raw', 'Raw Save', 'json copy paste export import wipe reset records'],
+  ['gear', 'Gear', 'equipment unlock lock paraglider glider wingsuit crate'],
   ['warp', 'Warp & Teleport', 'coordinates position checkpoint portal collectible world'],
   [
     'powerups',
     'Powers & Flow',
-    'fill flow beacons add power stack gear unlock paraglider wingsuit',
+    'super jump dash run fill flow beacons add power stack badge level tier double hold bank',
   ],
   [
     'camera',
@@ -34,7 +37,7 @@ const PAGES = [
   ],
 ]
 
-// One box for settings, presets, places, levels and tabs.
+// One box for settings, gear, badges, presets, places, levels and tabs.
 export function renderSearch(ui, query) {
   const words = query.toLowerCase().split(/\s+/)
   const matches = (...text) => {
@@ -49,6 +52,8 @@ export function renderSearch(ui, query) {
     ])
 
   const settings = CONTROLS.filter((c) => matches(c.label, c.hint, c.section))
+  const gear = gearIds.filter((id) => matches(gearWords(id)))
+  const badges = badgeKinds.filter((kind) => matches(badgeWords(kind)))
   const presets = PRESETS.filter((p) => matches(p.name, p.summary, ...p.tags))
   const places = warp.landmarks
     .flatMap((areas, world) => areas.map(({ name }, index) => ({ name, world, index })))
@@ -58,6 +63,8 @@ export function renderSearch(ui, query) {
 
   const groups = [
     ['Settings', 'dtTweakGrid', settings, (c) => settingCard(ui, c)],
+    ['Gear', 'dtTweakGrid', gear, (id) => gearCard(ui, id)],
+    ['Badge levels', 'dtStack', badges, (kind) => badgeRow(ui, kind)],
     [
       'Places',
       'dtTweakGrid',

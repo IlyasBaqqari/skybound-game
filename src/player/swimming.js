@@ -30,6 +30,8 @@ export function createSwimming({
   function splash(drop) {
     spray.impact(pos, waterAt(pos.x, pos.z), drop)
     powerState.hover = powerState.powerHold = null
+    powerState.hoverSpent = abilities.lent = false
+    powerState.airCharge = powerState.leap = false
     powerState.dash = null
     powerState.boostJump = powerState.autoChute = false
     abilities.charge = null

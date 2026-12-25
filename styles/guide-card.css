@@ -9,9 +9,24 @@
 .guideArt i{position:absolute;left:50%;top:50%;width:640px;height:640px;margin:-320px;opacity:.34;background:repeating-conic-gradient(var(--tint) 0 7deg,transparent 7deg 24deg);mask:radial-gradient(circle,#000 8%,transparent 54%);transition:opacity .5s}
 .revealing:not(.opened) .guideArt i{opacity:0}
 .revealing .guideArt{height:min(52dvh,380px)}
-.power .guideArt{height:clamp(110px,24dvh,172px)}
-.guideArt span{position:absolute;left:50%;top:50%;display:grid;place-items:center;width:104px;height:104px;margin:-52px;border-radius:50%;color:var(--tint);background:radial-gradient(circle,color-mix(in srgb,var(--tint) 24%,#122039) 0 60%,transparent 62%),var(--tint);box-shadow:0 0 34px color-mix(in srgb,var(--tint) 60%,transparent)}
-.guideArt svg{width:58px;height:58px}
+.power .guideArt{height:clamp(92px,18dvh,150px)}
+/* Three badge levels are a lot to list, so a power's guide is set smaller. */
+#guideCard.power h2{font-size:38px}
+#guideCard.power p{font-size:15px}
+#guideCard.power ul{gap:4px;margin-top:11px}
+#guideCard.power li{padding:5px 10px;gap:11px;border-radius:10px;font-size:14px;line-height:1.22}
+#guideCard.power kbd{padding:2px 8px;font-size:13px;border-radius:7px}
+#guideCard.power .guideLevel{gap:6px;margin-top:4px;padding:0 2px;font-size:14px}
+#guideCard.power .guideLevel:first-child{margin-top:0}
+.power .guideLevel svg{width:19px;height:19px}
+#guideCard.power button{height:42px;margin:12px 0 16px}
+@media(max-height:700px){
+ .power .guideArt{height:84px}
+ #guideCard.power h2{font-size:32px}
+ #guideCard.power button{height:38px;margin:9px 0 12px}
+}
+.guideArt span{position:absolute;left:50%;top:50%;display:grid;place-items:center;width:84px;height:84px;margin:-42px;border-radius:50%;color:var(--tint);background:radial-gradient(circle,color-mix(in srgb,var(--tint) 24%,#122039) 0 60%,transparent 62%),var(--tint);box-shadow:0 0 34px color-mix(in srgb,var(--tint) 60%,transparent)}
+.guideArt svg{width:47px;height:47px}
 .guideTitle{padding:0 24px}
 .guideTitle small{color:var(--tint);text-transform:uppercase;letter-spacing:2px;font-size:13px;font-weight:800}
 #guideCard h2{margin:2px 0 4px;font:italic 800 44px/1 'Barlow Condensed';text-transform:uppercase;letter-spacing:.6px}
@@ -23,9 +38,11 @@
 .revealing .guideHow{grid-template-rows:0fr;visibility:hidden}
 #guideCard ul{display:grid;gap:7px;margin:18px 0 0;padding:0;list-style:none;text-align:left}
 #guideCard li{display:grid;grid-template-columns:minmax(58px,auto) 1fr;align-items:center;gap:13px;padding:9px 13px;border-radius:13px;background:#0a1a30a6;font-size:15px;line-height:1.28}
+#guideCard .guideLevel{display:flex;gap:7px;margin-top:5px;padding:0 3px;background:none;color:var(--tint);font-weight:800;font-size:16px}
+#guideCard .guideLevel:first-child{margin-top:0}
+.guideLevel svg{width:22px;height:22px;fill:none;stroke:white;stroke-width:2.2;stroke-linecap:round}
+.guideLevel .shield{fill:#0c1d36;stroke:var(--tint)}
 #guideCard kbd{margin:0;padding:4px 9px;text-align:center;font-size:14px;color:#0c1c33;background:var(--tint);border:0;border-radius:8px;white-space:nowrap}
-#guideCard .guideNote{margin-top:12px;font-size:14px;color:#a9c1da}
-#guideCard .guideNote:empty{display:none}
 #guideCard button{width:100%;height:46px;margin:16px 0 22px;color:#0c1c33;background:var(--tint);font-weight:800;font-size:17px;box-shadow:none}
 @media(prefers-reduced-motion:no-preference){
  .guideArt i{animation:guideRays 40s linear infinite}
@@ -36,11 +53,18 @@
 @media(max-height:520px) and (min-width:620px){
  #guideCard:not(.revealing){width:min(700px,94vw)}
  #guideCard:not(.revealing)[open]{display:grid;grid-template-columns:1fr 1.25fr;align-items:center}
+ #guideCard.power:not(.revealing){width:min(800px,94vw)}
+ #guideCard.power:not(.revealing)[open]{grid-template-columns:1fr 2.1fr}
  #guideCard:not(.revealing) .guideArt{height:46dvh}
  #guideCard:not(.revealing) .guideTitle{grid-row:2;align-self:start;padding-bottom:16px}
  #guideCard:not(.revealing) .guideHow{grid-column:2;grid-row:1/3}
- #guideCard h2{font-size:31px}
+ #guideCard h2,#guideCard.power h2{font-size:31px}
  #guideCard ul{margin-top:14px;gap:5px}
  #guideCard li{padding:6px 11px;font-size:14px}
  #guideCard button{height:40px;margin:11px 0 14px}
+ #guideCard.power ul{margin-top:9px;gap:3px}
+ #guideCard.power li{padding:4px 10px}
+ #guideCard.power .guideLevel{padding:0 2px}
+ #guideCard.power button{height:36px;margin:7px 0 10px}
 }
+@media(max-height:520px) and (min-width:620px) and (max-width:720px){#guideCard.power li{font-size:13px}}

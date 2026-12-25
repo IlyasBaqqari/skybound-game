@@ -64,6 +64,7 @@ export function createInstruments({
       powerState.surfSpan,
       runIncline(),
       powerState.flowTime,
+      powerState.banked,
     )
     drawPowerButton(abilities.armed, player.flight, abilities.auto)
     const gate = session.mode ? gateAt() : null
@@ -76,7 +77,7 @@ export function createInstruments({
       flight: player.flight,
       boostJump: powerState.boostJump,
       compact,
-      usingPower: !!(powerState.hover || powerState.dash),
+      usingPower: !!(powerState.hover || powerState.dash || powerState.airCharge),
     }
     drawPractice(context, {
       nextGate: race.nextGate,

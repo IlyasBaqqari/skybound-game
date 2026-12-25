@@ -57,6 +57,9 @@ export function fabric(area) {
   return map
 }
 
+// How far the arms lift to hold the wingsuit open.
+export const wingArms = 1.62
+
 export function flightGear(body, runner, paint) {
   const suit = new T.Group(),
     canopy = new T.Group()
@@ -290,5 +293,12 @@ export function flightGear(body, runner, paint) {
       cord.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), end.sub(start).normalize())
     }
   }
-  return { suit, canopy, dome, ready, spread, apply }
+  // Every menu picture goes through here, so it always matches the suit in play:
+  // pulled out along the arms when the runner wears it, or hanging as a cape.
+  function display(id, worn) {
+    suit.visible = ready.visible = id === 'wingsuit'
+    canopy.visible = id === 'glider'
+    if (id === 'wingsuit') spread(worn ? 1 : 0, worn ? 0 : 0.2)
+  }
+  return { suit, canopy, dome, ready, spread, display, apply }
 }

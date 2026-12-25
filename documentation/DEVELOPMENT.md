@@ -98,7 +98,7 @@ With Vite running, use `node tests/gameplay/physics.mjs`. It prints measurements
 
 Run `npm run dev:tools` and press **`` ` ``** to open the tools, and again to go back. You can also pause and choose **Dev Tools**. Search finds any setting, preset, place or level. The block at the end of [main.js](../src/main.js) loads them in that mode only. `npm run dev` and builds contain none of it.
 
-- **Instant:** warps, sliders, cheats and the HUD. Sliders last until you reset them or close the browser tab.
+- **Instant:** warps, sliders, cheats, gear, badge levels and the HUD. Sliders last until you reset them or close the browser tab.
 - **Needs Apply:** collectibles, jigsaws, levels, lessons and cosmetics. Apply writes the save, refreshes the page and puts you back where you were. Presets and raw saves do this in one click.
 - **Your save is safe:** it is copied, with your latest progress, before the first warp, slider or save change. After that you're on a test save, even across refreshes, for as long as any setting is changed. **Restore My Save** brings the real one back exactly. **Keep This Save** makes the test save the real one.
 

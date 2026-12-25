@@ -1,3 +1,4 @@
+import { wingArms } from '../cosmetics/flight-gear.js'
 import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
 import { mechanics } from '../core/mechanics.js'
 import { OPEN_SUIT, OPEN_CHUTE } from './flight-limits.js'
@@ -64,6 +65,7 @@ export function createFlight({
       !player.swimming &&
       !player.climb &&
       !powerState.hover &&
+      !powerState.airCharge &&
       !powerState.dash &&
       !player.crash &&
       !session.paused &&
@@ -83,7 +85,7 @@ export function createFlight({
   // Q operates the one selected item. What it does depends on the item.
   function useEquipment() {
     if (session.paused || portal.busy || transition.wipe || player.crash) return
-    if (powerState.hover || powerState.dash) return
+    if (powerState.hover || powerState.dash || powerState.airCharge) return
     const item = equipment.current
     if (item === 'glider') toggleGlider()
     else if (item === 'wingsuit') useWingsuit()
@@ -264,7 +266,7 @@ export function createFlight({
     body.position.y = fromSuit ? 1.05 * open * (1 - brake) : 0
     body.rotation.z = -roll * 0.35
     for (const { leg, arm, k } of limbs) {
-      arm.rotation.set(0, 0, k * (1.62 + brake * 0.92))
+      arm.rotation.set(0, 0, k * (wingArms + brake * 0.92))
       leg.rotation.set(0.2, 0, k * 0.18)
     }
     // The gathered canopy stays visibly narrow until the landing check switches.

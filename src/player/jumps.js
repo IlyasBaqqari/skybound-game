@@ -3,7 +3,7 @@ import { WALK, RUN } from './speeds.js'
 import { mechanics } from '../core/mechanics.js'
 import { showFlow } from '../ui/hud.js'
 
-export function createJumps({ actor, progress, practiceRuns, feedback }) {
+export function createJumps({ actor, progress, practiceRuns, feedback, terrain }) {
   const { pos, player, powerState, abilities } = actor
   const { session, route, airSchool } = progress
   const { runs, trials } = practiceRuns
@@ -81,5 +81,35 @@ export function createJumps({ actor, progress, practiceRuns, feedback }) {
     player.grace = player.buffer = player.edgeTime = 0
   }
 
-  return { groundJump }
+  // Jumping off a steep hill during a Super Run throws the player clear of it and
+  // spends some of the run. Badge level III makes it a long arc.
+  function slopeJump() {
+    const { surface, fieldFloor } = terrain
+    if (!powerState.surfTime || player.ground !== fieldFloor) return false
+    const { height } = surface
+    const sx = (height(pos.x + 1, pos.z) - height(pos.x - 1, pos.z)) / 2,
+      sz = (height(pos.x, pos.z + 1) - height(pos.x, pos.z - 1)) / 2
+    const steep = Math.hypot(sx, sz)
+    const { superRun } = mechanics
+    if (steep < superRun.steepGrade) return false
+    const far = abilities.level('surf') > 2
+    const x = -sx / steep,
+      z = -sz / steep
+    // Keep the speed that runs along the hill or down it, never into it.
+    const into = Math.min(0, player.vx * x + player.vz * z)
+    const away = far ? superRun.leapAway : superRun.hopAway
+    player.vx = (player.vx - into * x) * 0.6 + x * away
+    player.vz = (player.vz - into * z) * 0.6 + z * away
+    player.vy = far ? superRun.leapLift : superRun.hopLift
+    powerState.surfYaw = Math.atan2(-player.vx, -player.vz)
+    powerState.surfTime = Math.max(0.001, powerState.surfTime - superRun.slopeJumpCost)
+    powerState.grade = 0
+    powerState.leap = true
+    player.ground = null
+    player.grace = player.buffer = player.edgeTime = 0
+    feedback(far ? 'Slope leap' : 'Slope jump', 0.7, true)
+    return true
+  }
+
+  return { groundJump, slopeJump }
 }

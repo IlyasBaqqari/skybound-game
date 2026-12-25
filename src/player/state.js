@@ -41,6 +41,14 @@ export function createPlayer(avatar, abilities) {
     runStart: null,
     grade: 0,
     hover: null,
+    // A charge was dropped in the air, so the next one waits for a landing.
+    hoverSpent: false,
+    // Seconds left to use a banked Super Jump, and whether one is charging in the
+    // air. Both need badge level III.
+    banked: 0,
+    airCharge: false,
+    // Jumping off a steep hill during a Super Run, until landing.
+    leap: false,
     dash: null,
     powerHold: null,
     boostJump: false,

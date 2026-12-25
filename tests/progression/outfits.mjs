@@ -23,7 +23,7 @@ try{
  const draw=()=>page.evaluate(()=>window.draw())
  const earn=n=>page.evaluate(n=>window.earn(n),n)
  const option=i=>page.locator('#looks button').nth(i)
- const open=async()=>{await page.click('#outfits');await page.waitForSelector('#wardrobe[open]')}
+ const open=async()=>{await page.click('#outfits');await page.waitForSelector('#wardrobe[open]');await page.click('#lookTab')}
  const close=async()=>{await page.click('#closeLooks');await page.waitForFunction(()=>!window.stats()[5],null,{polling:25})}
  await page.goto(baseURL)
  await draw()
@@ -33,12 +33,12 @@ try{
  for(const [i,milestone,color] of [[1,30,0x00baa7],[2,80,0xec2481],[3,150,0x253269],[4,300,0xfff6db]]){
  await earn(milestone-1)
  await open();await option(i).click()
- assert(await page.isDisabled('#equip'))
+ assert(await page.textContent('#lookNote'),'says what is missing')
  await close();await earn(milestone)
  assert(await page.isVisible('#unlocked'))
  await page.click('#unlocked')
  assert.equal(await option(i).getAttribute('aria-pressed'),'true')
- await page.click('#equip')
+ await page.click('#wardrobe :is(#looks,#patterns) button[aria-pressed=true]:visible')
  assert.deepEqual(await stats(),[0,milestone,300,milestone,color,true])
  if(i>=3)await shot(i)
  await close()
@@ -59,6 +59,8 @@ try{
  assert.deepEqual(await page.evaluate(()=>window.checkWorld()),[300,300])
  await draw();await shot('game')
  await page.keyboard.press('o')
+ assert.equal(await page.getAttribute('#kitTab','aria-pressed'),'true','O opens Gear')
+ await page.click('#lookTab')
  for(const [width,height] of [[390,844],[812,375],[360,640]]){
  await page.setViewportSize({width,height})
  await page.waitForTimeout(200);await shot(width)
@@ -69,7 +71,7 @@ try{
  console.log(width,'overflow',fits)
  assert(fits.every(n=>n<=1))
  }
- await option(0).click();await page.click('#equip')
+ await option(0).click()
  assert.equal((await stats())[4],0xff570d)
  await page.keyboard.press('Escape')
  assert(!await page.isVisible('#wardrobe'))

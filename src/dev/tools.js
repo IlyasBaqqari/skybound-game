@@ -10,6 +10,7 @@ import { button, copyText, el } from './elements.js'
 import { createDevHud } from './hud.js'
 import { PRESETS } from './presets.js'
 import { createSaveEditor } from './save.js'
+import { types } from '../player/abilities.js'
 import { items } from '../player/equipment.js'
 import { renderSearch } from './search.js'
 import { createShapes } from './shapes.js'
@@ -18,6 +19,7 @@ import { renderCamera } from './tabs/camera.js'
 import { renderCampaign } from './tabs/campaign.js'
 import { renderCollectibles } from './tabs/collectibles.js'
 import { renderCosmetics } from './tabs/cosmetics.js'
+import { renderGear } from './tabs/gear.js'
 import { renderHud } from './tabs/hud.js'
 import { renderPhysics } from './tabs/physics.js'
 import { renderPowers } from './tabs/powers.js'
@@ -46,8 +48,9 @@ const GROUPS = [
   {
     label: 'Tinkering',
     tabs: [
-      { id: 'powerups', label: 'Powers & Flow', draw: renderPowers },
       { id: 'physics', label: 'Physics & Movement', draw: renderPhysics },
+      { id: 'gear', label: 'Gear', draw: renderGear },
+      { id: 'powerups', label: 'Powers & Flow', draw: renderPowers },
       { id: 'camera', label: 'Camera', draw: renderCamera },
       { id: 'hud', label: 'HUD & Shapes', draw: renderHud },
     ],
@@ -77,7 +80,7 @@ const TIP_OF = {
 // main.js calls this once, only under `npm run dev:tools`.
 export function mountDevTools(game) {
   const { $, session, region, pos, journey, tide, menu, resume, hud } = game
-  connectSwitches(game.abilities)
+  connectSwitches(game.abilities, game.spares)
   backup.onEndedElsewhere(() => location.reload())
   // Changed settings outlast a refresh, so the save has to stay protected too.
   try {
@@ -95,6 +98,11 @@ export function mountDevTools(game) {
     else equipment.lose(id)
     finds.place()
     return equipment.owned
+  }
+  game.setBadge = (kind, level) => {
+    if (!types[kind]) throw Error('Unknown power: ' + kind)
+    if (![1, 2, 3].includes(level)) throw Error('Badge levels are 1, 2 and 3')
+    game.abilities.badges.set(kind, level)
   }
   const warp = createWarp(game)
   const devHud = createDevHud(game)
@@ -727,6 +735,8 @@ export function mountDevTools(game) {
     reveal: tide.reveal,
     // gear('wingsuit') unlocks it, gear('wingsuit', false) locks it again.
     gear: (id, unlocked = true) => game.setGear(id, unlocked),
+    // badge('jump', 2) sets a power's badge level. Kinds are jump, dash and surf.
+    badge: (kind, level) => game.setBadge(kind, level),
   }
 
   drawPill()

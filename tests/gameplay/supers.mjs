@@ -63,10 +63,10 @@ function run(){
  assert(powerState.flowTime===4&&!abilities.points&&!abilities.armed,'Flow Charge')
  abilities.gain(5);tick(60);assert(!abilities.points,'no charging while powered')
  tap('Space');tick();const up=player.vy;tick(12)
- assert(Math.abs(up-player.vy-3)<.01,'lighter gravity')
+ assert(Math.abs(up-player.vy-2.52)<.01,'lighter gravity')
  pos.y+=60;player.vy=0;player.apex=pos.y;powerState.flowTime=.05;tick(10)
  const slow=player.vy;tick(12)
- assert(!powerState.flowTime&&Math.abs(slow-player.vy-3)<.01,'stays light until landing')
+ assert(!powerState.flowTime&&Math.abs(slow-player.vy-2.52)<.01,'stays light until landing')
  pad();abilities.points=5;recovery.wreck();assert(!abilities.points,'crash empties Flow')
  player.crash=null
  // The Playground stores one of each power, oldest first, and turns repeats away.
@@ -76,6 +76,8 @@ function run(){
  item.cooldown=0
  abilities.tick(0,new T.Vector3(item.x,item.y-1.55,item.z),null,true)
  assert(item.spare&&!item.cooldown&&abilities.stack.join()==='dash,jump,surf','full pickup goes grey')
+ // Both charge stages, until the badge checks at the end.
+ abilities.badges.set('jump',2);abilities.badges.set('dash',2)
  const hold=()=>key('ShiftLeft')
  const release=()=>key('ShiftLeft',true)
  // Several taps in a frame, near-threshold presses, and buffered landings
@@ -107,7 +109,7 @@ function run(){
  pad();hold()
  assert(powerState.hover&&abilities.charge===0,'instant Shift activation')
  tick(20);release();assert(!powerState.dash&&abilities.stack.length===3,'short hold cancels')
- hold();tick(50);release();assert(powerState.dash&&abilities.armed==='jump','oldest power first')
+ tick(60);hold();tick(50);release();assert(powerState.dash&&abilities.armed==='jump','oldest power first')
  tap('Space');tick()
  assert(!powerState.powerHold,'tap during dash does not queue a power')
  while(powerState.dash)tick()
@@ -240,6 +242,53 @@ function run(){
  release();while(powerState.dash)tick()
  assert(pos.equals(blocked),'solid wall arrival')
  platforms.pop()
+ // A short hold drops from the raised height, and can't be repeated in the air.
+ build(0);resume()
+ const grounded=()=>{pad();abilities.stack=['dash'];abilities.badges.reset()}
+ mechanics.storage.needsPuzzle=false
+ grounded();hold();tick(30);const lifted=pos.y;release()
+ assert(!player.ground&&Math.abs(pos.y-lifted)<.001&&lifted>14.5&&abilities.armed==='dash','short hold leaves the player raised')
+ tick(6);assert(pos.y<lifted&&player.vy<0,'then drops')
+ hold();assert(!powerState.hover,'one hover before landing');release()
+ tick(120);assert(player.ground,'landed');hold();assert(powerState.hover,'ready again');release()
+ // Badge level I has one stage. Level II adds the second.
+ grounded();hold();tick(150)
+ assert(abilities.chargeStage===1&&Math.abs(abilities.reach-15)<.01,'level I dash');tap('Space')
+ grounded();abilities.badges.set('dash',2);hold();tick(150)
+ assert(abilities.chargeStage===2&&Math.abs(abilities.reach-27)<.01,'level II dash');tap('Space')
+ // Level III carries two of the same power, and only of that one.
+ grounded();assert(abilities.refuses('dash')&&!abilities.badges.set('dash',3)&&!abilities.refuses('dash'),'level III holds two')
+ abilities.badges.reset()
+ // A marked launch pad lends the second stage, as its landing needs it.
+ grounded();abilities.items.push({kind:'dash',pad:player.ground,root:new T.Group(),x:0,y:0,z:0,cooldown:9});hold()
+ assert(abilities.twoStage,'marked pad');tap('Space');assert(!abilities.twoStage,'only while charging');abilities.items.pop()
+  // Level III jump: standing still at full charge, then moving, banks it.
+ const master=stack=>{pad();player.pitch=.13;for(const kind of ['jump','dash','surf'])abilities.badges.set(kind,3);abilities.stack=stack}
+ master(['jump','jump']);hold();tick(155);keys.add('KeyW');tick(2)
+ assert(powerState.banked>4.9&&!powerState.hover&&player.ground,'banked by moving');release();keys.clear();tick(60);keys.add('KeyW');tick(20)
+ assert(powerState.banked<4.4&&abilities.stack.length===2,'moving again does not refresh it')
+ keys.clear();const from=pos.y;hold();release();assert(!powerState.banked&&player.vy>0&&abilities.stack.length===1,'banked launch')
+ let peak=0;while(player.vy>0){tick();peak=pos.y-from}
+ assert(Math.abs(peak-30)<.5,'banked height')
+ master(['jump','dash']);hold();tick(155);keys.add('KeyW');tick(2);keys.clear();release();tick(610)
+ assert(!powerState.banked&&abilities.stack.join()==='dash','an unused bank is lost')
+ master(['jump']);keys.add('KeyW');hold();tick(170);assert(powerState.hover&&!powerState.banked,'holding a direction never banks');keys.clear();tap('Space')
+ // The second jump charges in flight, with gravity still pulling.
+ master(['jump','jump']);const start=pos.y;hold();tick(151);release();hold();tick(151)
+ assert(powerState.airCharge&&!powerState.hover&&abilities.chargeStage===2&&player.vy<3,'aerial charge');release()
+ peak=0;while(player.vy>0){tick();peak=pos.y-start}
+ assert(peak>58&&peak<61,'aerial follow-up height')
+ master(['jump']);tap('Space');tick(8);hold();assert(!powerState.airCharge&&abilities.charge===null,'only during a Super Jump');release()
+ // Level III dash aims up and down, to 45 degrees.
+ for(const [pitch,rise] of [[.13,0],[-1.1,19.09],[1.1,-19.09]]){
+ master(['dash']);player.ground=null;pos.y+=60;player.apex=pos.y;player.pitch=pitch;hold();tick(112);const at=pos.y;release()
+ while(powerState.dash)tick();assert(Math.abs(pos.y-at-rise)<.05,'dash rise '+rise)
+ }
+ for(const kind of ['jump','dash','surf'])abilities.badges.set(kind,2)
+ pad();player.ground=null;pos.y+=60;abilities.stack=['dash'];player.pitch=-1.1;hold();tick(112);const flat=pos.y;release();while(powerState.dash)tick()
+ assert(Math.abs(pos.y-flat)<.05,'level II dashes flat');player.pitch=.13
+ abilities.badges.reset()
+ mechanics.storage.needsPuzzle=true
  // Full level traversal lives in course-test.mjs (including walls and water).
   return results
 }

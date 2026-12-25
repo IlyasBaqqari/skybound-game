@@ -1,5 +1,6 @@
 import '../../styles/guide-card.css'
 import { powerIcon, types } from '../player/abilities.js'
+import { levelIcon } from './gear.js'
 
 // One card explains each piece of equipment and each power. It opens by itself
 // when equipment is found, and again from the question marks on the Gear page.
@@ -26,37 +27,59 @@ const guides = {
   },
   jump: {
     line: 'Launch straight up.',
-    steps: [
-      ['Shift', 'Power', 'Hold on solid ground, then let go at stage I or II'],
-      ['Space', 'Jump', 'Cancel and keep the power'],
+    levels: [
+      [
+        ['Shift', 'Power', 'Hold on solid ground until stage I, then let go'],
+        ['Space', 'Jump', 'Cancel and keep the power'],
+      ],
+      [['Shift', 'Power', 'Keep holding to stage II to go twice as high']],
+      [
+        ['×2', '×2', 'Carry two Super Jumps at once'],
+        ['W A S D', 'Stick', 'Move at full charge to bank it, then launch within 5 seconds'],
+        ['Shift', 'Power', 'Charge your second jump in mid-air during the first'],
+      ],
     ],
   },
   dash: {
     line: 'Cross a gap in a blink.',
-    steps: [
-      ['Shift', 'Power', 'Hold to aim, on the ground or in the air'],
-      ['Shift', 'Power', 'Let go once the ghost turns purple. Brighter goes further'],
-      ['Space', 'Jump', 'Cancel and keep the power'],
+    levels: [
+      [
+        ['Shift', 'Power', 'Hold to aim, on the ground or in the air'],
+        ['Shift', 'Power', 'Let go once the ghost turns purple'],
+        ['Space', 'Jump', 'Cancel and keep the power'],
+      ],
+      [['Shift', 'Power', 'Hold until the ghost glows brighter to go further']],
+      [
+        ['×2', '×2', 'Carry two Super Dashes at once'],
+        ['Drag', 'Swipe', 'Look up or down to dash that way, up to 45°'],
+      ],
     ],
   },
   surf: {
     line: 'Run flat out over land and water.',
-    steps: [
-      ['Shift', 'Power', 'Tap to start running'],
-      ['Space', 'Jump', 'Jump anything in the way. Hitting a wall ends the run'],
+    levels: [
+      [
+        ['Shift', 'Power', 'Tap to start running'],
+        ['Space', 'Jump', 'Jump anything in the way. Hitting a wall ends the run'],
+      ],
+      [['W', 'Stick', 'Climb steep hills without burning through the run']],
+      [
+        ['×2', '×2', 'Carry two Super Runs at once'],
+        ['Space', 'Jump', 'Leap far out from a steep hillside'],
+      ],
     ],
   },
 }
 const revealTime = 3.1
 
-export function createGuideCard(getShowcase) {
+export function createGuideCard(getShowcase, badges) {
   const dialog = document.createElement('dialog')
   dialog.id = 'guideCard'
   dialog.setAttribute('aria-labelledby', 'guideName')
   dialog.innerHTML =
     '<div class="guideArt"><i></i><canvas width="760" height="560"></canvas><span></span></div>' +
     '<div class="guideTitle"><small></small><h2 id="guideName"></h2><p></p></div>' +
-    '<div class="guideHow"><div><ul></ul><p class="guideNote"></p><button>Got it</button></div></div>'
+    '<div class="guideHow"><div><ul></ul><button>Got it</button></div></div>'
   document.body.append(dialog)
   const find = (selector) => dialog.querySelector(selector)
   const canvas = find('canvas')
@@ -103,8 +126,8 @@ export function createGuideCard(getShowcase) {
 
   return {
     // `found` plays the crate opening before the instructions.
-    open(id, { look, found = false, note = '', done = null }) {
-      const { name = types[id]?.name, tint = types[id]?.color, line, steps } = guides[id]
+    open(id, { look, found = false, done = null }) {
+      const { name = types[id]?.name, tint = types[id]?.color, line, levels } = guides[id]
       const coarse = matchMedia('(pointer:coarse)').matches
       const power = !!types[id]
       const still = matchMedia('(prefers-reduced-motion:reduce)').matches
@@ -116,16 +139,25 @@ export function createGuideCard(getShowcase) {
       find('h2').textContent = name
       find('.guideTitle p').textContent = line
       find('.guideArt span').innerHTML = power ? powerIcon(id) : ''
+      const describe = ([key, touch, text]) => {
+        const row = document.createElement('li')
+        const label = document.createElement('kbd')
+        label.textContent = coarse ? touch : key
+        row.append(label, text)
+        return row
+      }
+      // A power lists what each badge level it has reached can do.
+      const reached = power ? levels.slice(0, badges.level(id)) : []
       find('ul').replaceChildren(
-        ...steps.map(([key, touch, text]) => {
-          const row = document.createElement('li')
-          const label = document.createElement('kbd')
-          label.textContent = coarse ? touch : key
-          row.append(label, text)
-          return row
-        }),
+        ...(power
+          ? reached.flatMap((steps, i) => {
+              const head = document.createElement('li')
+              head.className = 'guideLevel'
+              head.innerHTML = levelIcon(i + 1) + 'Level ' + 'I'.repeat(i + 1)
+              return [head, ...steps.map(describe)]
+            })
+          : guides[id].steps.map(describe)),
       )
-      find('.guideNote').textContent = note
       revealing = found && !still
       dialog.classList.toggle('revealing', revealing)
       dialog.showModal()

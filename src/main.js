@@ -185,7 +185,7 @@ const tide = createTide(
     resetInput()
   },
   () => abilities.capacity,
-  (kind) => spares.place(kind),
+  () => spares.refresh(),
   (item, distance) =>
     abilities.fade(item, distance < 14 && abilities.owns('surf') && abilities.refuses('surf')),
 )
@@ -272,6 +272,7 @@ const {
   transition,
   camera,
   equipment,
+  badges: abilities.badges,
   kit: createKit({ equipment, abilities, tide, actor, session, suit }),
 })
 const finds = createFinds({
@@ -388,11 +389,13 @@ const gates = createGates({
   takeRing,
 })
 const { withinDeck, nearDeck } = gates
-const { dashPath, plotDash, dashStep } = createDash({
+const { dashPath, plotDash, dashStep, dashTilt } = createDash({
   pos,
   player,
+  abilities,
   collision,
   surface,
+  water,
   powerState,
   avatar,
   collectRings,
@@ -435,6 +438,7 @@ const charging = createCharging({
   chargeFX,
   endSurf,
   plotDash,
+  dashTilt,
 })
 const { holdPower, hoverStep } = charging
 const landing = createLanding({
@@ -740,6 +744,7 @@ const { speedEffects } = createSpeedEffects({
   powerState,
   portal,
   effects,
+  dashTilt,
 })
 const radarDisplay = createRadar({
   actor,
@@ -780,6 +785,7 @@ const view = createView({
   tour,
   speedEffects,
   chase,
+  dashTilt,
   $,
 })
 const { animate, render } = createRender({
@@ -921,6 +927,7 @@ if (import.meta.env.DEV && import.meta.env.MODE === 'devtools') {
       abilities,
       equipment,
       finds,
+      spares,
       tide,
       avatar,
       gear,

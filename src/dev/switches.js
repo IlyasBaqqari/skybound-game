@@ -115,7 +115,11 @@ function fill(m, s) {
   scale('camera', s.lookSpeed, ['turnSpeed', 'tiltSpeed'])
   m.camera.haze = s.haze
 }
-const apply = () => fill(mechanics, inUse())
+let afterApply = () => {}
+const apply = () => {
+  fill(mechanics, inUse())
+  afterApply()
+}
 
 // What your settings change in mechanics.js, as [name, normal, yours].
 export function realChanges() {
@@ -168,7 +172,13 @@ export const switches = {
 }
 
 // Keeping the gauge full is a cheat, not a game rule, so it stays out here.
-export function connectSwitches(abilities) {
+export function connectSwitches(abilities, spares) {
+  // Unlocking or locking the powers changes which pickups belong in the world.
+  let locked = mechanics.storage.needsPuzzle
+  afterApply = () => {
+    if (locked !== mechanics.storage.needsPuzzle) spares.refresh()
+    locked = mechanics.storage.needsPuzzle
+  }
   const tick = abilities.tick
   abilities.tick = function (...args) {
     if (inUse().alwaysFullFlow) this.points = mechanics.flow.gaugeSize

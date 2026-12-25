@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mechanics } from '../core/mechanics.js'
+import { createBadges } from './badges.js'
 
 export const sliceSlotCost = 450
 export const types = {
@@ -46,6 +47,7 @@ export class Abilities {
     this.has = () => false
     this.sliceCount = () => 0
     this.items = []
+    this.badges = createBadges()
     this.reset()
   }
   reset(level = 0) {
@@ -54,6 +56,7 @@ export class Abilities {
     this.trialSlots = level === 26 ? 3 : [24, 25, 13].includes(level) ? 2 : 0
     this.stage = 0
     this.auto = null
+    this.lent = false
     this.flash = 0
     this.points = 0
     this.flowing = false
@@ -92,10 +95,21 @@ export class Abilities {
   get armed() {
     return this.auto?.kind ?? this.stack[0] ?? null
   }
+  // What a power can do here: 0 when locked, or its badge level. Courses lend
+  // level II, whatever has been earned.
+  level(kind) {
+    if (this.inLevel) return 2
+    return this.owns(kind) ? this.badges.level(kind) : 0
+  }
+  // Two charge stages from level II. Marked launch pads also lend the second one,
+  // because their landings are that far away.
+  get twoStage() {
+    return !!this.auto || this.lent || this.level(this.armed) > 1
+  }
   get duration() {
-    if (this.armed === 'jump') return mechanics.superJump.chargeTime
-    if (this.armed === 'dash') return mechanics.superDash.chargeTime
-    return 1
+    const { superJump, superDash } = mechanics
+    const power = this.armed === 'jump' ? superJump : this.armed === 'dash' ? superDash : null
+    return power ? (this.twoStage ? power.chargeTime : power.stageOneTime) : 1
   }
   // Points banked while Flow Charge runs would start the next one early.
   gain(n) {
@@ -112,10 +126,13 @@ export class Abilities {
   get slots() {
     return this.inLevel ? this.trialSlots || 1 : this.capacity
   }
-  // Full storage turns pickups away. The Playground holds one of each power.
+  // Full storage turns pickups away. The Playground holds one of each power, or
+  // two of any at badge level III.
   // Pickups that would be turned away go grey as the player gets close.
   refuses(kind) {
-    return (!this.inLevel && this.stack.includes(kind)) || this.stack.length >= this.slots
+    const held = this.stack.filter((other) => other === kind).length
+    const limit = this.inLevel ? Infinity : this.level(kind) > 2 ? 2 : 1
+    return held >= limit || this.stack.length >= this.slots
   }
   store(kind) {
     if (this.refuses(kind)) return false
@@ -131,13 +148,15 @@ export class Abilities {
   }
   // How far through the charge stage one arrives. Stage two takes all of it.
   get stageOneAt() {
+    if (!this.twoStage) return 1
     const { superJump, superDash } = mechanics
     const { stageOneTime, chargeTime } = this.armed === 'dash' ? superDash : superJump
     return stageOneTime / chargeTime
   }
   get chargeStage() {
     if (this.charge === null) return 0
-    return this.fraction >= 1 - 1e-6 ? 2 : this.fraction >= this.stageOneAt - 1e-6 ? 1 : 0
+    if (this.twoStage && this.fraction >= 1 - 1e-6) return 2
+    return this.fraction >= this.stageOneAt - 1e-6 ? 1 : 0
   }
   // Where the aiming ghost stands. It leaves the runner and passes each stage's
   // distance as that stage arrives.
@@ -145,9 +164,14 @@ export class Abilities {
     if (this.auto) return this.auto.amount * this.fraction
     const { stageOneDistance, stageTwoDistance } = mechanics.superDash
     const { fraction, stageOneAt } = this
-    return fraction < stageOneAt
+    return !this.twoStage || fraction < stageOneAt
       ? stageOneDistance * (fraction / stageOneAt)
       : T.MathUtils.mapLinear(fraction, stageOneAt, 1, stageOneDistance, stageTwoDistance)
+  }
+  // The furthest a dash can go from here, which is as far as it needs plotting.
+  get longestDash() {
+    const { stageOneDistance, stageTwoDistance } = mechanics.superDash
+    return this.auto?.amount ?? (this.twoStage ? stageTwoDistance : stageOneDistance)
   }
   get distance() {
     if (!this.armed) return 0
@@ -254,7 +278,7 @@ export class Abilities {
       }
     }
   }
-  draw(yaw, chain = 0, remaining = 0, span = 20, grade = 0, flowTime = 0) {
+  draw(yaw, chain = 0, remaining = 0, span = 20, grade = 0, flowTime = 0, banked = 0) {
     const time = performance.now() * 0.003
     for (const p of this.items) {
       const inactive = p.cooldown > 0 || p.spare || (p.after && !this.stack.includes(p.after))
@@ -270,24 +294,27 @@ export class Abilities {
       p.ink.color.set(inactive ? '#aeb7c2' : 'white')
     }
     const full = this.full && !flowTime,
-      running = remaining > 0 && this.charge === null,
+      running = remaining > 0 && this.charge === null && !banked,
       kind = running ? 'surf' : this.armed
     meter.classList.toggle('full', full)
     meter.classList.toggle('flowing', flowTime > 0)
     $('flowKey').hidden = !full
     const slots = this.inLevel ? this.trialSlots : this.capacity
     $('ready').hidden = !kind && !slots
-    $('ready').classList.toggle('charging', this.charge !== null)
-    const active = this.charge !== null ? kind : this.flash ? this.last : running ? 'surf' : null
+    $('ready').classList.toggle('charging', this.charge !== null || banked > 0)
+    const active =
+      this.charge !== null || banked ? kind : this.flash ? this.last : running ? 'surf' : null
     $('aura').hidden = !active
-    $('ready').classList.toggle('stored', !!kind && !running && this.charge === null)
+    $('ready').classList.toggle('stored', !!kind && !running && !banked && this.charge === null)
     if (active) {
       $('aura').style.color = types[active].color
       $('aura').style.opacity = running
         ? 0.4
         : this.charge !== null
           ? [0.3, 0.6, 0.95][this.chargeStage]
-          : this.flash * 1.72
+          : banked
+            ? 0.6
+            : this.flash * 1.72
     }
     const size = mechanics.flow.gaugeSize
     $('amount').textContent = flowTime
@@ -325,10 +352,22 @@ export class Abilities {
       }
       const pending = this.charge === null
       $('ready').style.setProperty('--stage-one', this.stageOneAt * 100 + '%')
-      $('ready').dataset.stage = pending ? '' : this.chargeStage
-      $('chargeStage').textContent = pending ? '' : ['Hold', 'I', 'II'][this.chargeStage]
+      $('ready').dataset.stage = banked ? 2 : pending ? '' : this.chargeStage
+      $('chargeStage').textContent = banked
+        ? Math.ceil(banked) + ' s'
+        : pending
+          ? ''
+          : ['Hold', 'I', 'II'][this.chargeStage]
       $('charge').style.transform =
-        'scaleX(' + (running ? remaining / span : pending ? 0 : this.charge / this.duration) + ')'
+        'scaleX(' +
+        (running
+          ? remaining / span
+          : banked
+            ? banked / mechanics.superJump.bankTime
+            : pending
+              ? 0
+              : this.charge / this.duration) +
+        ')'
     }
   }
 }

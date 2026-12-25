@@ -13,17 +13,22 @@ export function createControls({ powerState, player, pos, abilities, $, session 
 
   function cancelHold() {
     powerState.powerHold = null
+    powerState.airCharge = false
     if (powerState.hover) {
-      // Cancelling a charge must not keep the extra height of a dash.
-      player.ground = powerState.hover.from
-      pos.y = powerState.hover.base
-      player.vx = powerState.hover.vx
-      player.vz = powerState.hover.vz
-      player.vy = powerState.hover.rise
+      // Drop from wherever the charge had lifted the player. Hovering again has
+      // to wait for a landing, or short holds would climb for free.
+      const { from, base, vx, vz, rise } = powerState.hover
+      const lifted = pos.y > base + 0.05
+      player.ground = lifted ? null : from
+      powerState.hoverSpent = !player.ground
+      player.vx = vx
+      player.vz = vz
+      player.vy = rise
       powerState.hover = null
     }
     abilities.charge = null
     abilities.auto = null
+    abilities.lent = false
   }
 
   function resetInput() {

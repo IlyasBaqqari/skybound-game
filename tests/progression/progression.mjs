@@ -45,13 +45,12 @@ try{
  assert.equal(await page.locator('#looks button').count(),6)
  for(const i of [0,1,2,3,4,5]){
  await page.locator('#looks button').nth(i).click()
- await page.click('#equip')
  await shot('master'+i)
  }
  await page.click('#gearTab')
  const patterns=page.locator('#patterns button')
  assert.equal(await patterns.count(),29)
- await patterns.nth(28).click();await page.click('#equip')
+ await patterns.nth(28).click()
  await shot('flightgear')
  await page.reload()
  assert(await run('equipped'))
@@ -107,7 +106,7 @@ function harness(){
  ok(abilities.capacity===1,'jump slots')
  abilities.gain(12);abilities.gain(12);hud()
  ok(!abilities.stack.length&&abilities.points===9&&$('aura').hidden,'Flow grants no powers')
- abilities.store('jump')
+ abilities.store('jump');abilities.badges.set('jump',2)
  key('ShiftLeft');tick(149);ok(abilities.fraction<.9999,'jump timing')
  tick();ok(abilities.fraction>.999,'full jump')
  tap('Space');key('ShiftLeft',true)

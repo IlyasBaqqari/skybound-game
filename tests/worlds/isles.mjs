@@ -106,11 +106,11 @@ try{
  const open=async()=>{await page.click('#outfits');await page.click('#lookTab')},close=async()=>{await page.click('#closeLooks');await page.waitForTimeout(65)}
  const choose=i=>page.locator('#looks button').nth(i).click()
  for(const [i,n] of [0,50,100,150,200,250,300,400,500].entries()){
- if(n){await run('earn',n-1);await open();await choose(i);assert(await page.isDisabled('#equip'));await close()}
+ if(n){await run('earn',n-1);await open();await choose(i);assert(await page.textContent('#lookNote'),'says what is missing');await close()}
  await run('earn',n);await open();await choose(i)
- assert(!(await page.isDisabled('#equip')))
+ assert(!await page.textContent('#lookNote'))
  console.log(n,await page.textContent('#lookName'))
- await page.click('#equip')
+ await page.click('#wardrobe :is(#looks,#patterns) button[aria-pressed=true]:visible')
  if(i===8)await shot('suit')
  await close()
  }
@@ -119,7 +119,7 @@ try{
  assert.equal(new Set(designs).size,24)
  assert.equal(await page.locator('#patterns .lock svg').count(),1)
  await page.locator('#patterns button').nth(5).click()
- await page.click('#equip');await shot('gear');await close()
+await shot('gear');await close()
  await run('travel');await page.click('[data-world="0"]');await run('tick',105)
  assert.deepEqual(await run('stats'),[0,200,300,300,200,200,500])
  await page.reload()

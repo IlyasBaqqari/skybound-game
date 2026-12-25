@@ -1,8 +1,32 @@
 import { mechanics } from '../../core/mechanics.js'
 import { types } from '../../player/abilities.js'
 import { inSection } from '../controls.js'
-import { items } from '../../player/equipment.js'
-import { el, sectionBar, settingsCard, toggleCard } from '../elements.js'
+import { el, sectionBar, settingsCard } from '../elements.js'
+
+export const badgeKinds = ['jump', 'dash', 'surf']
+export const badgeWords = (kind) => types[kind].name + ' power badge level tier 1 2 3 i ii iii'
+
+// Choose one power's badge level. Search shows this row as well.
+export function badgeRow({ game, setStatus, render }, kind) {
+  const { name } = types[kind]
+  return el('div', { class: 'dtBtnRow dtBadgeRow' }, [
+    el('b', { text: name }),
+    ...[1, 2, 3].map((level) =>
+      el('button', {
+        class: 'dtBtn sm',
+        type: 'button',
+        text: 'I'.repeat(level),
+        'aria-label': name + ' level ' + level,
+        'aria-pressed': String(game.abilities.badges.level(kind) === level),
+        onclick: () => {
+          game.setBadge(kind, level)
+          setStatus(name + ' badge set to level ' + 'I'.repeat(level))
+          render()
+        },
+      }),
+    ),
+  ])
+}
 
 export function renderPowers(ui) {
   const { render, setStatus, game } = ui
@@ -76,40 +100,24 @@ export function renderPowers(ui) {
       }),
   ])
 
-  const { equipment, finds } = game
-  const gearCard = el('div', { class: 'dtCard', 'data-section': 'Gear' }, [
+  // Players only reach level I for now, so this is the way to try the others.
+  const badgeCard = el('div', { class: 'dtCard', 'data-section': 'Badges' }, [
     el('div', { class: 'dtCardHead' }, [
-      el('h3', { text: 'Gear' }),
+      el('h3', { text: 'Badge levels' }),
       el('span', {
         class: 'dtCardSub',
-        text: 'Equipped: ' + (items[equipment.selected]?.name || 'nothing'),
+        text: 'II adds a stage or hill climbs · III carries two, with new moves',
       }),
     ]),
-    el(
-      'div',
-      { class: 'dtToggleGrid', style: { marginBottom: 0 } },
-      Object.entries(items).map(([id, { name }]) =>
-        toggleCard({
-          title: name,
-          hint: 'Unlocked and saved straight away',
-          checked: equipment.owns(id),
-          onChange: (on) => {
-            game.setGear(id, on)
-            setStatus(name + (on ? ' unlocked and equipped' : ' locked'))
-            render()
-          },
-        }),
-      ),
-    ),
-    finds.waiting &&
-      el('p', { class: 'dtNote', text: finds.waiting.name + ' crate is waiting in this world.' }),
+    ...badgeKinds.map((kind) => badgeRow(ui, kind)),
+    el('p', { class: 'dtNote', text: 'Saved straight away. Courses always lend level II.' }),
   ])
 
   ui.body.replaceChildren(
-    sectionBar(['Right now', 'Gear', 'Powers', 'Flow']),
+    sectionBar(['Right now', 'Badges', 'Powers', 'Flow']),
     el('div', { class: 'dtStack' }, [
       liveCard,
-      gearCard,
+      badgeCard,
       settingsCard(ui, 'Powers', inSection('Powers')),
       settingsCard(ui, 'Flow', inSection('Flow')),
     ]),

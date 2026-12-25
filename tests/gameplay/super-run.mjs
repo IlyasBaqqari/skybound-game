@@ -47,6 +47,27 @@ function harness(){
  pos.copy(charger.root.position);pos.y-=1.5;player.ground=seaFloor;powerState.surfTime=5;tick()
  ok(abilities.armed==='surf'&&powerState.surfTime<5,'also store while running')
  pressPower();ok(!abilities.armed&&powerState.surfTime===20,'manual recharge')
+ // Badge level I burns out partway up a hill, where level II climbs on. Some of
+ // these lines meet a tree or a bridge, so compare the clear ones.
+ const climb=level=>{const clear=[]
+ for(let a=0;a<6.28;a+=.16){
+ abilities.badges.set('surf',level);place(-276+119*Math.sin(a),-278+119*Math.cos(a),a);startSurf(20)
+ const from=pos.y;let top=0,n=0
+ while(powerState.surfTime&&!player.crash&&n++<950){tick();top=Math.max(top,pos.y-from)}
+ if(!player.crash)clear.push([top,n])}
+ return clear.sort((a,b)=>b[0]-a[0])}
+ const [first,second]=[climb(1),climb(2)]
+ ok(first.length>=10&&first[0][0]<60&&second[0][0]>98,'hill drain '+first[0]+' '+second[0])
+ // Jumping off a steep hill costs part of the run, and level III leaps farther. Add
+ // up several spots, because the hills vary.
+ const hops=[2,3].map(level=>{let far=0
+ for(const a of [.4,2,2.4,3.2,5.2]){
+ abilities.badges.set('surf',level);place(-276+80*Math.sin(a),-278+80*Math.cos(a),a);startSurf(20)
+ const x=pos.x,z=pos.z;pressJump();tick();if(!powerState.leap)continue
+ ok(powerState.surfTime<17.1,'slope jump cost')
+ for(let i=0;i<900&&!player.ground&&!player.crash&&!player.swimming;i++)tick()
+ ok(!player.crash,'slope landing '+level);far+=Math.hypot(pos.x-x,pos.z-z)}return far})
+ ok(hops[0]>10&&hops[1]>hops[0]*1.5,'long leap '+hops);abilities.badges.set('surf',2)
  // Track individual spokes of the actual Brasa mesh with no steering.
  const samples=[]
  for(let angle=0;angle<6.28;angle+=.16){

@@ -42,21 +42,22 @@ export function createShowcase(gl, paint) {
   }
 
   const gear = flightGear(new T.Group(), new T.Group(), paint)
-  // On its own the wingsuit needs a vest and its shoulder pads to read as a suit.
+  // On its own the wingsuit hangs from its harness like the cape seen in play.
   const outfit = new T.Group(),
     vest = new T.Mesh(new RoundedBoxGeometry(0.66, 0.78, 0.36, 2, 0.12), paint.base)
   vest.position.y = 1.08
-  gear.ready.visible = true
   outfit.add(gear.suit, gear.ready, vest)
-  gear.suit.visible = gear.canopy.visible = true
+  gear.apply(null)
+  gear.display('wingsuit', false)
+  gear.canopy.visible = true
   gear.canopy.scale.setScalar(1)
   const models = {
-    // Both are worn facing away from the camera, so turn them to show the print.
     glider: stand(gear.canopy, 0.18),
     wingsuit: stand(outfit),
     roll: stand(makeRoll(), 0.1),
   }
-  const angles = { glider: Math.PI - 0.42, wingsuit: Math.PI - 0.3, roll: -0.42 }
+  // Turned to show the print.
+  const angles = { glider: Math.PI - 0.42, wingsuit: 0.42, roll: -0.42 }
 
   function makeRoll() {
     const root = new T.Group()

@@ -30,6 +30,7 @@ export function createSession({
   transition,
   camera,
   equipment,
+  badges,
   kit,
 }) {
   const { runner, wear, guide } = avatar
@@ -70,6 +71,7 @@ export function createSession({
       }
       tide.reset()
       equipment.reset()
+      badges.reset()
       region.selectedWorld = 0
       journey.reset()
       updateAccess()

@@ -92,7 +92,7 @@ export function createMenu({
     $('overlay').classList.toggle('summary', race.won && !finished && !choose && !tracking)
     $('overlay').classList.toggle('finished', finished)
     $('overlay').classList.toggle('tracking', tracking)
-    $('progressView').hidden = !tracking
+    $('progressView').hidden = $('resetProgress').hidden = !tracking
     $('modes').hidden = !journey.ready || choose || tracking
     $('free').setAttribute('aria-pressed', String(!session.mode))
     $('levels').setAttribute('aria-pressed', String(!!session.mode))
@@ -121,9 +121,11 @@ export function createMenu({
           ? 'Level complete'
           : 'Paused'
     const touch = matchMedia('(pointer:coarse),(max-width:650px)').matches
-    const powers = touch
-      ? 'Hold Power to charge and release at stage I or II. Tap Jump to cancel.'
-      : 'Hold Shift to charge and release at stage I or II. Space cancels.'
+    const twoStage = ['jump', 'dash'].some((kind) => abilities.level(kind) > 1)
+    const powers =
+      (touch ? 'Hold Power' : 'Hold Shift') +
+      (twoStage ? ' to charge and release at stage I or II. ' : ' until stage I, then let go. ') +
+      (touch ? 'Tap Jump to cancel.' : 'Space cancels.')
     const gearKey = touch ? 'Tap Wingsuit' : 'Press Q'
     const suitHelp =
       gearKey +
@@ -169,7 +171,7 @@ export function createMenu({
                         ? powers + ' The oldest power fires first.'
                         : 'Complete any puzzle to store its power.') +
                       '\n' +
-                      (touch ? 'Tap the puzzle icon.' : 'J opens the puzzle and G opens Gear.') +
+                      (touch ? 'Tap the puzzle icon.' : 'J opens the puzzle and O opens Gear.') +
                       ' Green bolts brighten beacons for 10s.')
     const next = journey.ready ? nextLevel(session.mode) : journey.next,
       trial = race.won && openedTrial(session.mode)
@@ -251,9 +253,8 @@ export function createMenu({
     if (!journey.ready || transition.wipe || session.paused || player.crash || portal.busy) return
     session.paused = true
     resetInput()
-    // The button opens Gear unless a new outfit is waiting. O goes to outfits.
-    const fresh = $('outfits').classList.contains('newLook')
-    const looks = fresh || event?.currentTarget === $('unlocked') || event?.code === 'KeyO'
+    // Always the Gear page, unless the player clicked the notice for a new reward.
+    const looks = event?.currentTarget === $('unlocked')
     closet.open(looks, region.selectedWorld, looks ? 'looks' : 'kit')
   }
 

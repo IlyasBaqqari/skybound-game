@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { mechanics } from '../core/mechanics.js'
 
 export function createAim({
   geometry,
@@ -44,7 +43,7 @@ export function createAim({
     $('ready').classList.remove('aligned')
     if (!guide.visible) return
     const { dash } = powerState
-    const longest = abilities.auto?.amount ?? mechanics.superDash.stageTwoDistance
+    const longest = abilities.longestDash
     const path = dash || plotDash(longest, player.yaw)
     const stage = dash || abilities.auto ? 2 : abilities.chargeStage
     // Turn a distance into a place along the plotted path, which walls cut short.
@@ -52,7 +51,7 @@ export function createAim({
     const progress = dash ? path.count : along(abilities.reach)
     const reached = dash ? path.count : stage ? along(abilities.distance) : 0
     const end = dashPath[Math.round(reached)]
-    guide.rotation.y = path.heading
+    guide.rotation.set(path.climb, path.heading, 0, 'YXZ')
     guide.userData.showStage(stage)
     const i = Math.floor(progress)
     guide.position.lerpVectors(dashPath[i], dashPath[Math.min(i + 1, path.count)], progress - i)

@@ -19,18 +19,22 @@
 #wardrobe .kitHelpMark::after{content:"";position:absolute;inset:-8px}
 #wardrobe .kitHelpMark:hover{background:white;color:#10203a}
 .kitRow{display:flex;align-items:center;gap:9px;min-height:28px;font-size:16px;font-weight:700}
-#kitSlotNote{margin-left:auto;font-size:13px;color:#a8bed6}
-#kitSlots{display:flex;gap:5px}
+/* The next power to fire is a little larger than the rest. */
+#kitSlots{display:flex;align-items:center;gap:5px;min-height:34px;margin-left:auto}
 #kitSlots span{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;outline:1px dashed #7794b9;outline-offset:-1px}
 #kitSlots .filled{outline:none;background:color-mix(in srgb,var(--tint) 25%,#122039);color:var(--tint);box-shadow:inset 0 0 0 1px var(--tint)}
-#kitSlots .filled:first-child{background:var(--tint);color:#0a1930}
-#kitSlots svg{width:20px;height:20px}
+#kitSlots .filled:first-child{width:34px;height:34px;border-radius:10px;background:var(--tint);color:#0a1930}
+#kitSlots svg{width:74%;height:74%}
 .kitBadge{display:grid;place-items:center;border-radius:15px;background:#1c304d}
 .kitBadge.earned{padding-bottom:20px;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--tint) 24%,#1c304d),#172a47 75%)}
 /* The rim fills as puzzle pieces are found. */
-.medal{display:grid;place-items:center;width:clamp(44px,46%,66px);aspect-ratio:1;border-radius:50%;font-size:20px;background:radial-gradient(circle,#14284a 0 60%,transparent 62%),conic-gradient(var(--tint) calc(var(--part)*1turn),#3a506f 0)}
+.medal{position:relative;display:grid;place-items:center;width:clamp(44px,46%,66px);aspect-ratio:1;border-radius:50%;font-size:20px;background:radial-gradient(circle,#14284a 0 60%,transparent 62%),conic-gradient(var(--tint) calc(var(--part)*1turn),#3a506f 0)}
 .earned .medal{color:var(--tint);background:radial-gradient(circle,color-mix(in srgb,var(--tint) 24%,#122039) 0 60%,transparent 62%),var(--tint);box-shadow:0 0 13px color-mix(in srgb,var(--tint) 45%,transparent)}
-#wardrobe .medal svg{width:50%;height:50%}
+#wardrobe .medal>svg{width:50%;height:50%}
+/* The level sits beside the badge. */
+.badgeLevel{position:absolute;left:calc(100% - 7px);bottom:-3px;width:25px;height:25px}
+#wardrobe .badgeLevel svg{display:block;width:100%;height:100%;color:white;stroke-width:2.2}
+.badgeLevel .shield{fill:#0c1d36;stroke:var(--tint)}
 .kitBadge:not(.earned) .medal{color:color-mix(in srgb,var(--tint) 80%,white)}
 #lookNote{margin:3px 0 0;font-size:14px;color:#dbe8f5}
 #lookNote:empty,#lookNote:not(:empty)+span{display:none}

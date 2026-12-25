@@ -16,6 +16,8 @@ export class FollowCamera {
     this.zoomPose = 0
     this.shoulder = 0
     this.bankPitch = 0
+    this.tilt = 0
+    this.tiltPose = 0
     this.aim = new Vector3()
     this.sample = new Vector3()
   }
@@ -36,7 +38,7 @@ export class FollowCamera {
     camera.updateProjectionMatrix()
   }
 
-  follow(dt, { pos, camY, yaw, pitch, impact, flight, pull, incline, blast = 0 }) {
+  follow(dt, { pos, camY, yaw, pitch, impact, flight, pull, incline, blast = 0, tilt = 0 }) {
     const { camera, zoomPose, shoulder, aim } = this
     const settings = mechanics.camera
     const { flightDistance, portraitDistance } = settings
@@ -46,9 +48,15 @@ export class FollowCamera {
     this.bankPitch = damp(this.bankPitch, incline, 12, dt)
     // Rise as well as retreat after a wall hit, to look down on the blast.
     const level = lerp(pitch - this.bankPitch * 0.82, 0.074, zoomPose) + 0.014 * shoulder
-    const angle = lerp(level, Math.max(level, 0.42), blast)
+    // A dash aimed up or down swings the camera round to look along it.
+    this.tiltPose = damp(this.tiltPose, tilt ? 1 : 0, 9, dt)
+    if (tilt) this.tilt = damp(this.tilt, tilt, 14, dt)
+    else if (this.tiltPose < 0.01) this.tilt = 0
+    const seen = lerp(level, 0.074 - this.tilt, this.tiltPose)
+    const angle = lerp(seen, Math.max(seen, 0.42), blast)
+    const lowest = lerp(-0.19, -1.12, this.tiltPose)
     const orbit =
-      this.bankPitch > 0.1 ? Math.max(-1.12, angle) : Math.max(-0.19, Math.min(1.42, angle))
+      this.bankPitch > 0.1 ? Math.max(-1.12, angle) : Math.max(lowest, Math.min(1.42, angle))
     const radius = distance * Math.cos(orbit)
     camera.position.set(
       pos.x + radius * Math.sin(yaw),
