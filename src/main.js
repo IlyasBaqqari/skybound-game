@@ -27,7 +27,6 @@ import { Abilities } from './player/abilities.js'
 import { FollowCamera, baseFov } from './core/camera.js'
 
 import { createSession } from './progression/session.js'
-import '@fontsource/barlow/latin-600.css'
 import '@fontsource/barlow/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import '../styles/style.css'
@@ -77,6 +76,9 @@ import { createSpeedEffects } from './effects/speed.js'
 import { createInstruments } from './ui/instruments.js'
 import { createRender } from './core/render.js'
 import { createWorldBuilder } from './worlds/shared/build.js'
+import { createLoading } from './ui/loading.js'
+
+const loading = await createLoading()
 
 // Live state is shared by reference. Position stays on the runner.
 const session = { mode: 0, paused: false }
@@ -873,12 +875,18 @@ const { build } = createWorldBuilder({
 let previous = performance.now(),
   acc = 0
 function frame(now) {
+  if (loading.holding(now)) {
+    previous = now
+    requestAnimationFrame(frame)
+    return
+  }
   waterMaterial.uniforms.time.value = now * 0.001
   const dt = Math.min(0.1, (now - previous) / 1000)
   previous = now
   // Paint one fully covered frame before constructing the new scene.
   if (transition.pendingLevel !== null) {
     if (!advanceTransition(dt)) {
+      loading.wipe(dt)
       requestAnimationFrame(frame)
       return
     }
@@ -896,10 +904,12 @@ function frame(now) {
   }
 
   render(now, dt)
+  loading.wipe(dt)
   requestAnimationFrame(frame)
 }
 
 startGame()
+loading.built()
 requestAnimationFrame(frame)
 
 // Developer tools, only under `npm run dev:tools`. Builds drop this block.

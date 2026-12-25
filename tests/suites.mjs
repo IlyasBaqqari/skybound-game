@@ -17,6 +17,7 @@ export const suites = {
     'npm run format:check',
     'npm run build',
     'node tests/bundle/first-run-bundle.mjs',
+    'node tests/ui/loading.mjs dist/index.html',
   ],
   game: [
     'node tests/progression/onboarding-test.mjs',
@@ -58,6 +59,7 @@ export const suites = {
     'node tests/gameplay/camera.mjs',
     'node tests/ui/refinements.mjs',
     'node tests/ui/mobile-hud.mjs',
+    'node tests/ui/loading.mjs',
     'node tests/gameplay/wings.mjs',
   ],
   views: ['node tests/worlds/world-views.mjs'],
