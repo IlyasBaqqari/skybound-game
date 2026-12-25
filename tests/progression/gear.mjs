@@ -118,12 +118,16 @@ try{
  await finder.goto(baseURL)
  // Browsers only let a page keep a dialog open once the player has done something.
  await finder.keyboard.press('KeyW');await finder.evaluate(()=>window.openCrate())
+ // Hold the reveal still, so a slow machine can't finish it before Escape.
+ await finder.evaluate(()=>{window.frames=window.requestAnimationFrame;window.requestAnimationFrame=()=>0})
  assert.equal(await finder.locator('#guideCard.revealing[open]').count(),1,'reveal starts')
  await finder.keyboard.press('Escape')
  assert.equal(await finder.locator('#guideCard.revealing').count(),0,'Escape skips the reveal')
  assert.deepEqual(await finder.evaluate(()=>[document.querySelector('#guideCard').open,window.isPaused()]),[true,true],'paused behind the card')
+ await finder.evaluate(()=>{window.requestAnimationFrame=window.frames})
  await finder.click('#guideCard button')
- assert(!await finder.evaluate(()=>window.isPaused()),'closing the card resumes')
+ // Closing the card resumes.
+ await finder.waitForFunction(()=>!window.isPaused(),null,{timeout:10000})
  await finder.close()
  assert.deepEqual(errors,[])
  console.log('Flight gear pairing, locks, saves, level carryover, Trails, mobile OK')

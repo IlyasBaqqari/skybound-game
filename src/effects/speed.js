@@ -24,6 +24,7 @@ export function createSpeedEffects({
       speed,
       intensity,
       hover: powerState.hover,
+      airCharge: powerState.airCharge,
       armed: abilities.armed,
       fraction: abilities.fraction,
       running: powerState.surfTime > 0,

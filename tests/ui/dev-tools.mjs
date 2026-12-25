@@ -112,6 +112,14 @@ const parts={
    both('jumpHeightScale',.5,()=>rise(()=>power('jump')))
    both('dashDistanceScale',.5,()=>{power('dash');const z=pos.z;for(let i=0;i<240&&powerState.dash;i++)step(dt);return Math.abs(pos.z-z)})
    for(const [key,kind] of [['jumpChargeScale','jump'],['dashChargeScale','dash']])both(key,.5,()=>{at();abilities.stack.push(kind);charging.pressPower();let n=0;while(abilities.fraction<1&&n<400){step(dt);n++}charging.releasePower();return n*dt})
+   // Gravity under the powers.
+   const flowJump=()=>{at();powerState.flowTime=4;abilities.stack.length=0;abilities.stack.push('jump');charging.pressPower();abilities.charge=abilities.duration;charging.releasePower()}
+   const calm=()=>{powerState.flowTime=powerState.surfTime=0;powerState.floating=false}
+   const lightDrop=(h,key)=>{at(h);powerState[key]=20;let n=0;while(!player.ground&&!player.crash&&n<2400){step(dt);n++}const crash=!!player.crash;calm();return {time:n*dt,crash}}
+   both('flowLiftsJump',false,()=>{const top=rise(flowJump);calm();return top})
+   both('flowGravityScale',.5,()=>lightDrop(8,'flowTime').time)
+   both('surfGravityScale',.5,()=>lightDrop(8,'surfTime').time)
+   both('lightFall',16,()=>lightDrop(20,'flowTime').crash)
    both('infinitePowers',true,()=>{abilities.stack.length=0;power('dash');const dash=abilities.stack.length;abilities.stack.length=0;at();abilities.stack.push('surf');charging.pressPower();return dash+abilities.stack.length})
    both('infiniteSurf',true,()=>{run(20);for(let i=0;i<240;i++)step(dt);return 20-powerState.surfTime})
    both('surfDrainScale',.5,()=>{run(20);for(let i=0;i<240;i++)step(dt);return 20-powerState.surfTime})
@@ -152,6 +160,8 @@ const parts={
   assert.deepEqual(result.noCrash,[true,false])
   near('speedScale',15,22.5)
   near('jumpHeightScale',30,15)
+  near('flowLiftsJump',30*36/25.2,30);assert.deepEqual(result.lightFall,[false,true])
+  near('flowGravityScale',Math.sqrt(16/25.2),Math.sqrt(16/12.6));near('surfGravityScale',Math.sqrt(16/24),Math.sqrt(16/12))
   near('jumpPowerScale',10.3**2/72,10.3**2*2.25/72,.09)
   near('dashDistanceScale',27,13.5,.12)
   near('jumpChargeScale',1.25,.625);near('dashChargeScale',.9,.45)
@@ -176,7 +186,7 @@ const parts={
   assert.deepEqual(lava,[true,false],'lava')
   const total=await page.evaluate(()=>{const bad=[];for(const [k,v] of [['nope',1],['gravityScale','2'],['gravityScale',NaN]])try{skyboundDev.switches.set(k,v);bad.push(k)}catch{}return bad})
   assert.deepEqual(total,[],'invalid switches are refused')
-  assert.equal(result.names+1,36,'every switch is covered')
+  assert.equal(result.names+1,40,'every switch is covered')
   await page.context().close()
  },
 
@@ -338,12 +348,12 @@ const parts={
    assert.match(await find(text),want,text)
   await page.keyboard.press('Escape');assert.equal(await page.inputValue('.dtSearch'),'');assert((await state()).open,'Escape clears the search first')
   // Real values, exact numbers, and arrow keys that keep working.
-  await find('gravity');await page.getByLabel('Gravity amount').fill('1.5');await page.keyboard.press('Enter')
+  await find('gravity');await page.getByLabel('Gravity amount',{exact:true}).fill('1.5');await page.keyboard.press('Enter')
   assert.equal(await page.evaluate(()=>game.mechanics.gravity.normal),54)
   assert.match(await page.textContent('.dtBody'),/54 m\/s².*normally 36 m\/s²/s)
-  await page.getByLabel('Gravity amount').fill('99');await page.keyboard.press('Enter')
+  await page.getByLabel('Gravity amount',{exact:true}).fill('99');await page.keyboard.press('Enter')
   assert.equal(await page.evaluate(()=>skyboundDev.switches.get('gravityScale')),2,'kept in range')
-  await page.getByRole('slider',{name:'Gravity'}).focus()
+  await page.getByRole('slider',{name:'Gravity',exact:true}).focus()
   for(let i=0;i<4;i++)await page.keyboard.press('ArrowLeft')
   assert.equal(await page.evaluate(()=>skyboundDev.switches.get('gravityScale')),1.8);assert.equal(await focused(),'Gravity')
   await page.getByRole('button',{name:'Reset Gravity 64.8 m/s²'}).click()
@@ -468,7 +478,7 @@ const parts={
    const probe=(name,p,y,top,taken,again)=>{warp.place(p.x,y,p.z);shapes.set({pickup:true});const r=edge(p,top);out.reach[name]=[r+.03,r-.03].map(d=>{again();pos.set(p.x+d,y,p.z);player.vx=player.vz=player.vy=0;ticks(1);return taken()})}
    if(bolt)probe('bolt',bolt.o.position,bolt.y-1,bolt.y+1.7,()=>bolt.cooldown>1,()=>{bolt.cooldown=0})
    const power=abilities.items.find(i=>i.root.visible&&!i.pad&&!i.refill)
-   if(power)probe('power',power,power.y-1.55,power.y+1.15,()=>power.cooldown>1,()=>{power.cooldown=0})
+   if(power)probe('power',power,power.y-1.55,power.y+1.15,()=>abilities.stack.includes(power.kind)||power.cooldown>1,()=>{power.cooldown=0;power.taken=false;abilities.stack.length=0})
    const piece=tide.items.find(i=>i.root.visible)
    if(piece)probe('piece',piece.root.position,piece.root.position.y-1,piece.root.position.y+1.86,()=>!piece.root.visible,()=>{})
    // Every world and a level with gates and hoops.
@@ -496,6 +506,11 @@ const parts={
   const find=page.locator('.dtSearch'),owns=()=>page.evaluate(()=>game.equipment.owns('wingsuit')),had=await owns()
   await find.fill('wingsuit gear');await page.locator('.dtToggleCard',{hasText:'Wingsuit'}).click()
   assert.equal(await owns(),!had,'wingsuit switch in search')
+  for(const [query,label] of [['flow gravity','Flow Charge Gravity'],['super run gravity','Super Run Gravity'],['fall damage','Light Gravity Fall Limit'],['flow super jump','Flow Charge Lifts Super Jump']]){
+   await find.fill(query);assert(await page.locator('#devTools').getByText(label,{exact:true}).count(),query+' finds '+label)
+  }
+  const lift=page.locator('.dtToggleCard',{hasText:'Flow Charge Lifts Super Jump'});await lift.click()
+  assert.equal(await page.evaluate(()=>game.mechanics.flow.liftsSuperJump),false,'switch in search')
   await find.fill('dash badge');await page.click('[aria-label="Super Dash level 3"]')
   assert.equal(await page.evaluate(()=>game.abilities.badges.level('dash')),3)
   assert.equal(await page.getAttribute('[aria-label="Super Dash level 3"]','aria-pressed'),'true')

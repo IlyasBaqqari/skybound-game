@@ -6,14 +6,17 @@ export const HARD_FALL = mechanics.falling.hardLanding,
   OPEN_SUIT = mechanics.flight.suitOpenTime,
   OPEN_CHUTE = mechanics.flight.chuteOpenTime
 
-export function gravityFor({ surfTime, flowTime, floating }) {
+export function gravityFor({ surfTime, flowTime, floating, boostJump, flowJump }) {
   const { normal, flowCharge, superRun } = mechanics.gravity
+  // A Super Jump keeps the gravity it launched with. Only one charged and
+  // launched during a Flow Charge is light.
+  if (boostJump) return flowJump && mechanics.flow.liftsSuperJump ? flowCharge : normal
   if (surfTime > 0) return superRun
   return flowTime || floating ? flowCharge : normal
 }
-// Light gravity lifts a Super Jump higher but lands it just as softly, so the
-// drop it can take grows to match. Ordinary falls keep the same limit.
+// Light gravity lands more softly, so it allows a longer drop.
 export function hardFall(powerState) {
-  if (!powerState.boostJump) return HARD_FALL
-  return HARD_FALL * Math.max(1, mechanics.gravity.normal / gravityFor(powerState))
+  return gravityFor(powerState) < mechanics.gravity.normal
+    ? mechanics.falling.lightLanding
+    : HARD_FALL
 }

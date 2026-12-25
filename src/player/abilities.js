@@ -59,8 +59,17 @@ const tokenInk = Object.fromEntries(
 )
 // Playground pickups are only a few pixels tall beyond this many metres.
 const viewRange = 180
-const dullShell = new T.MeshBasicMaterial({ color: '#646e79' })
-const dullInk = new T.MeshBasicMaterial({ color: '#aeb7c2' })
+// One the player has no room for starts to grey at the far distance and is fully
+// grey by the near one.
+const greyNear = 45,
+  greyFar = 75
+const dullShell = new T.Color('#646e79'),
+  dullInk = new T.Color('#aeb7c2'),
+  white = new T.Color('white'),
+  black = new T.Color('black')
+const tints = Object.fromEntries(
+  Object.entries(types).map(([kind, { color }]) => [kind, new T.Color(color)]),
+)
 export class Abilities {
   constructor(world) {
     this.world = world
@@ -68,6 +77,9 @@ export class Abilities {
     this.sliceCount = () => 0
     this.items = []
     this.badges = createBadges()
+    // When the pickups were last drawn, and the seconds since the time before.
+    this.drawn = 0
+    this.frame = 0
     this.reset()
   }
   reset(level = 0) {
@@ -84,6 +96,7 @@ export class Abilities {
     this.charge = null
     for (const item of this.items) {
       item.root.removeFromParent()
+      for (const copy of item.copies?.values() ?? []) copy.dispose()
       if (item.shared) continue
       item.shell.dispose()
       item.ink.dispose()
@@ -145,7 +158,6 @@ export class Abilities {
   }
   // Full storage turns pickups away. The Playground holds one of each power, or
   // two of any at badge level III.
-  // Pickups that would be turned away go grey as the player gets close.
   refuses(kind) {
     const held = this.stack.filter((other) => other === kind).length
     const limit = this.inLevel ? Infinity : this.level(kind) > 2 ? 2 : 1
@@ -213,15 +225,50 @@ export class Abilities {
     this.world.add(root)
     this.items.push({ kind: 'surf', x, y: y + 1.95, z, root, shared: true, refill, cooldown: 0 })
   }
-  // Super Run tokens share their materials, so swap them rather than recolour.
-  fade(item, grey) {
-    if (!!item.grey === grey) return
-    item.grey = grey
+  // How grey a pickup looks, from 0 to 1. One the player has no room for fades
+  // in with distance, and every change eases over a few frames.
+  shade(item, distance) {
+    const refused =
+      !this.inLevel && this.owns(item.kind ?? 'surf') && this.refuses(item.kind ?? 'surf')
+    const missing = item.after && !this.stack.includes(item.after)
+    const goal =
+      item.cooldown > 0 || missing
+        ? 1
+        : refused
+          ? 1 - T.MathUtils.smoothstep(distance, greyNear, greyFar)
+          : 0
+    const grey = T.MathUtils.damp(item.grey ?? goal, goal, 7, this.frame)
+    item.grey = Math.abs(goal - grey) < 0.004 ? goal : grey
+    return item.grey
+  }
+  // Super Run tokens share lit materials. One that is greying borrows copies.
+  fade(item, distance) {
+    const grey = this.shade(item, distance)
+    if (!grey && !item.copies) return
+    if (!item.copies) {
+      item.copies = new Map()
+      item.root.traverse((part) => {
+        if (!part.isMesh) return
+        const lit = (part.userData.lit ??= part.material)
+        if (!item.copies.has(lit)) item.copies.set(lit, lit.clone())
+      })
+    }
     item.root.traverse((part) => {
-      if (!part.isMesh) return
-      part.userData.lit ??= part.material
-      part.material = !grey ? part.userData.lit : part.userData.lit.metalness ? dullShell : dullInk
+      const { lit } = part.userData
+      if (lit) part.material = grey ? item.copies.get(lit) : lit
     })
+    for (const [lit, copy] of item.copies) {
+      if (!lit.emissive) {
+        copy.color.lerpColors(lit.color, dullInk, grey)
+        continue
+      }
+      // Grey pickups ignore the light, so the colour moves into the glow.
+      copy.color.lerpColors(lit.color, black, grey)
+      copy.emissive.lerpColors(lit.emissive, dullShell, grey)
+      copy.emissiveIntensity = T.MathUtils.lerp(lit.emissiveIntensity, 1, grey)
+      copy.metalness = lit.metalness * (1 - grey)
+      copy.roughness = T.MathUtils.lerp(lit.roughness, 1, grey)
+    }
   }
   // Course pads lend their power. Leftovers are cleared unless the pad adds to
   // a marked sequence.
@@ -238,11 +285,6 @@ export class Abilities {
     }
     for (const item of this.items) {
       item.cooldown = Math.max(0, item.cooldown - dt)
-      item.spare =
-        !this.inLevel &&
-        this.owns(item.kind) &&
-        this.refuses(item.kind) &&
-        Math.hypot(pos.x - item.x, pos.y - item.y, pos.z - item.z) < 14
       // Entering a pad grants one power. Waiting on it cannot fill the stack.
       if (item.receive && ground) {
         item.receive = false
@@ -263,8 +305,12 @@ export class Abilities {
         Math.abs(pos.y + 1.55 - item.y) > (item.refill ? 3.2 : 1.7) ||
         Math.hypot(pos.x - item.x, pos.z - item.z) >
           (item.refill ? 3.8 : item.kind === 'surf' ? 2.15 : 1.55)
-      )
+      ) {
+        item.taken = false
         continue
+      }
+      // A collected pickup is ready again once the player has moved off it.
+      if (item.taken) continue
       // Some course pickups only count once an earlier one is stored.
       if (item.after && !this.stack.includes(item.after)) continue
       if (this.trial?.(item)) {
@@ -272,26 +318,31 @@ export class Abilities {
       } else {
         this.lend(item)
         if (!this.store(item.kind)) continue
-        item.cooldown = item.pad ? 2 : this.inLevel ? Infinity : 30
+        item.taken = !item.pad
+        item.cooldown = item.pad ? 2 : this.inLevel ? Infinity : 0
       }
     }
   }
   draw(yaw, chain = 0, remaining = 0, span = 20, grade = 0, flowTime = 0, banked = 0, pos = null) {
-    const time = performance.now() * 0.003
+    const now = performance.now(),
+      time = now * 0.003
+    this.frame = Math.min(0.1, (now - this.drawn) / 1000)
+    this.drawn = now
     for (const p of this.items) {
-      const inactive = p.cooldown > 0 || p.spare || (p.after && !this.stack.includes(p.after))
-      const far = pos && !this.inLevel && Math.hypot(pos.x - p.x, pos.z - p.z) > viewRange
+      const distance = pos ? Math.hypot(pos.x - p.x, pos.y - p.y, pos.z - p.z) : 0
+      const far = !this.inLevel && distance > viewRange
       p.root.visible = !far && (!(p.pad || this.inLevel) || !(p.cooldown > 0 || p.claimed))
       if (far) continue
-      p.root.position.set(p.x, p.y + (inactive ? 0 : 0.18 * Math.sin(time + p.x)), p.z)
+      if (p.shared) this.fade(p, distance)
+      else this.shade(p, distance)
+      p.root.position.set(p.x, p.y + 0.18 * (1 - p.grey) * Math.sin(time + p.x), p.z)
       p.root.rotation.y = yaw
       if (p.shared) {
         p.root.rotation.y += 0.55 * Math.sin(time * 0.8)
-        this.fade(p, inactive)
         continue
       }
-      p.shell.color.set(inactive ? '#646e79' : types[p.kind].color)
-      p.ink.color.set(inactive ? '#aeb7c2' : 'white')
+      p.shell.color.lerpColors(tints[p.kind], dullShell, p.grey)
+      p.ink.color.lerpColors(white, dullInk, p.grey)
     }
     const full = this.full && !flowTime,
       running = remaining > 0 && this.charge === null && !banked,

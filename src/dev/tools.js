@@ -297,7 +297,7 @@ export function mountDevTools(game) {
   async function copyChanges() {
     const settings = active().map(([key, value]) => {
       const c = control(key)
-      if (!c.value) return '- ' + c.label + ': on'
+      if (!c.value) return '- ' + c.label + ': ' + (value ? 'on' : 'off')
       return '- ' + c.label + ': ' + c.value(value) + ' (normally ' + c.value(DEFAULTS[key]) + ')'
     })
     const numbers = realChanges().map(([name, from, to]) => name + ': ' + from + ' → ' + to)

@@ -2,8 +2,18 @@ import { original } from './switches.js'
 
 // Every slider and switch, described once. The tabs, search and the list of
 // active changes all read this. `value` says what a setting means in the game.
-const { movement, gravity, jump, pickups, flight, superRun, superJump, superDash, camera } =
-  original
+const {
+  movement,
+  gravity,
+  falling,
+  jump,
+  pickups,
+  flight,
+  superRun,
+  superJump,
+  superDash,
+  camera,
+} = original
 const tidy = (n, places = 1) => String(Number(n.toFixed(places)))
 const times = (base, unit, places) => (v) => tidy(base * v, places) + ' ' + unit
 const range = (low, high, unit) => (v) => tidy(low * v) + '–' + tidy(high * v) + ' ' + unit
@@ -69,6 +79,12 @@ export const CONTROLS = [
     ...scale(0.5, 2.5),
     accent: BLUE,
     value: range(superJump.stageOneHeight, superJump.stageTwoHeight, 'm'),
+  },
+  {
+    key: 'flowLiftsJump',
+    section: 'Powers',
+    label: 'Flow Charge Lifts Super Jump',
+    hint: 'Light gravity for a Super Jump charged and launched during a Flow Charge. Off uses normal gravity.',
   },
   {
     key: 'jumpChargeScale',
@@ -220,6 +236,39 @@ export const CONTROLS = [
     ...scale(0.25, 2, 0.05),
     accent: MINT,
     value: times(gravity.normal, 'm/s²'),
+  },
+  {
+    key: 'flowGravityScale',
+    section: 'Movement',
+    label: 'Flow Charge Gravity',
+    hint: 'Lower floats longer and lifts Super Jump higher. On top of Gravity',
+    ...scale(0.25, 2, 0.05),
+    accent: MINT,
+    value: times(gravity.flowCharge, 'm/s²'),
+  },
+  {
+    key: 'surfGravityScale',
+    section: 'Movement',
+    label: 'Super Run Gravity',
+    hint: 'Jumps, ramps and half-pipes in a run. On top of Gravity',
+    ...scale(0.25, 2, 0.05),
+    accent: YELLOW,
+    value: times(gravity.superRun, 'm/s²'),
+  },
+  {
+    key: 'lightFall',
+    section: 'Movement',
+    label: 'Light Gravity Fall Limit',
+    hint:
+      'Fall damage starts here in a Flow Charge or Super Run. Normally ' +
+      falling.hardLanding +
+      ' m',
+    min: falling.hardLanding,
+    max: 60,
+    step: 1,
+    unit: 'm',
+    accent: MINT,
+    value: (v) => v + ' m',
   },
   {
     key: 'jumpPowerScale',

@@ -186,8 +186,7 @@ const tide = createTide(
   },
   () => abilities.capacity,
   () => spares.refresh(),
-  (item, distance) =>
-    abilities.fade(item, distance < 14 && abilities.owns('surf') && abilities.refuses('surf')),
+  (item, distance) => abilities.fade(item, distance),
 )
 const spares = createSpares({ region: terrain.region, session, abilities, tide })
 const chargeFX = chargeEffect(runner)

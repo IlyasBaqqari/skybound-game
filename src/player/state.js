@@ -32,6 +32,9 @@ export function createPlayer(avatar, abilities) {
     kickLock: 0,
     climb: null,
     pivot: null,
+    // How wildly the limbs flail, from 0 to 1, and how long they have.
+    flail: 0,
+    flailTime: 0,
   }
   const powerState = {
     surfTime: 0,
@@ -51,7 +54,9 @@ export function createPlayer(avatar, abilities) {
     leap: false,
     dash: null,
     powerHold: null,
+    // In a Super Jump, and whether it was charged during a Flow Charge.
     boostJump: false,
+    flowJump: false,
     autoChute: false,
     // Flow Charge time left, and whether its gravity lasts until landing.
     flowTime: 0,

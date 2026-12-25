@@ -42,6 +42,7 @@ export function createSurf({
       player.grace = player.wallTime = player.buffer = 0
       player.apex = pos.y
       powerState.boostJump = true
+      powerState.flowJump = false
       player.vy = Math.sqrt(
         mechanics.superJump.launchFactor * (item.pad ? mechanics.superJump.stageTwoHeight : 13),
       )

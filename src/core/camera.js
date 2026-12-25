@@ -22,7 +22,7 @@ export class FollowCamera {
     this.sample = new Vector3()
   }
 
-  updateLens(dt, { speed, intensity, hover, armed, fraction, running, zoom }) {
+  updateLens(dt, { speed, intensity, hover, airCharge, armed, fraction, running, zoom }) {
     const { camera } = this
     const portrait = camera.aspect < 1
     const { movingFov, speedFov, superRunFov } = mechanics.camera
@@ -34,7 +34,9 @@ export class FollowCamera {
     // A vertical charge stays centred even when chained from a dash.
     const offset = hover && armed === 'dash' ? 1.94 - 0.42 * fraction : 0
     this.shoulder = hover && !offset ? 0 : damp(this.shoulder, offset, rate, dt)
-    camera.fov = damp(camera.fov, hover ? tight : wide, rate, dt)
+    // A charge in mid-air narrows the view partway and leaves the player free to look.
+    const goal = hover ? tight : airCharge ? lerp(wide, tight, 0.6) : wide
+    camera.fov = damp(camera.fov, goal, rate, dt)
     camera.updateProjectionMatrix()
   }
 

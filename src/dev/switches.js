@@ -11,6 +11,7 @@ export const DEFAULTS = Object.freeze({
   surfDrainScale: 1,
   jumpChargeScale: 1,
   jumpHeightScale: 1,
+  flowLiftsJump: mechanics.flow.liftsSuperJump,
   dashChargeScale: 1,
   dashDistanceScale: 1,
   // Flow gauge
@@ -28,6 +29,9 @@ export const DEFAULTS = Object.freeze({
   speedScale: 1,
   oldGravity: false,
   gravityScale: 1,
+  flowGravityScale: 1,
+  surfGravityScale: 1,
+  lightFall: mechanics.falling.lightLanding,
   jumpPowerScale: 1,
   wallRunDurationScale: 1,
   pickupRadiusScale: 1,
@@ -91,6 +95,7 @@ function fill(m, s) {
   }
 
   m.storage.needsPuzzle = !s.flowAlwaysEnabled
+  m.flow.liftsSuperJump = s.flowLiftsJump
   m.flow.gaugeSize = s.flowMax
   m.flow.boltPoints = s.flowBoltGain * s.flowGainScale
   scale('flow', s.flowGainScale, ['chainStart', 'chainNext'])
@@ -98,12 +103,15 @@ function fill(m, s) {
 
   m.time.scale = s.timeScale
   m.falling.canCrash = !s.noCrash
+  m.falling.lightLanding = s.lightFall
   m.lava.burns = !s.noLavaBurn
   scale('movement', s.speedScale, ['walk', 'jog', 'run'])
   scale('movement', s.wallRunDurationScale, ['wallRunTime'])
   if (s.oldGravity)
     for (const [group, numbers] of Object.entries(OLD_GRAVITY)) Object.assign(m[group], numbers)
   for (const name of Object.keys(m.gravity)) m.gravity[name] *= s.gravityScale
+  scale('gravity', s.flowGravityScale, ['flowCharge'])
+  scale('gravity', s.surfGravityScale, ['superRun'])
   scale('jump', s.jumpPowerScale, ['walking', 'running', 'edgeBonus'])
   scale('pickups', s.pickupRadiusScale, ['reach', 'landedReach', 'superJumpReach'])
 

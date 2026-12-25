@@ -35,8 +35,17 @@ export function createLocomotion({
   const { tumble, wreck } = recovery
   const { mountainPath, highlandDetail } = mountain
   const { mantle, finishLanding } = landing
-  const { edgeReady, nearbyWall, HEAD_HEIGHT, STEP_HEIGHT, move, localPlatforms, inside, canStep } =
-    collision
+  const {
+    edgeReady,
+    nearbyWall,
+    HEAD_HEIGHT,
+    STEP_HEIGHT,
+    move,
+    localPlatforms,
+    inside,
+    canStep,
+    below,
+  } = collision
   const { height } = surface
   const { wet, waterAt, deepWater } = water
   const { gateLanding } = gates
@@ -115,7 +124,9 @@ export function createLocomotion({
     if (powerState.flowTime) {
       powerState.flowTime = Math.max(0, powerState.flowTime - dt)
       // Running out in the air keeps the light gravity until landing.
-      if (!player.ground && !player.swimming && !player.flight) powerState.floating = true
+      // A charge held on the ground doesn't count as the air.
+      if (!player.ground && !powerState.hover?.from && !player.swimming && !player.flight)
+        powerState.floating = true
     }
     abilities.flowing = powerState.flowTime > 0 || powerState.floating
   }
@@ -187,6 +198,40 @@ export function createLocomotion({
     }
     return floor
   }
+  // How alarming a fall is, from 0 to 1. It stirs a few metres before the drop is
+  // too far to land safely, then takes over. Any water catches a Super Run, and
+  // deep water catches everyone.
+  function alarm() {
+    if (player.ground || player.vy >= 0 || !mechanics.falling.canCrash) return 0
+    if (powerState.airCharge || player.wallTime > 0 || park.flying) return 0
+    const past = player.apex - pos.y - hardFall(powerState)
+    if (past < -5) return 0
+    const caught = powerState.surfTime > 0 ? wet(pos.x, pos.z) : deepWater(pos.x, pos.z)
+    if (caught && below() <= waterAt(pos.x, pos.z)) return 0
+    return past < 0 ? 0.4 * (1 + past / 5) : 1
+  }
+  // Loose circles with the arms and a kick of the legs, on top of the falling pose.
+  function flail(dt) {
+    player.flail = player.ground ? 0 : T.MathUtils.damp(player.flail, alarm(), 14, dt)
+    if (player.flail < 0.01) {
+      player.flail = player.flailTime = 0
+      return
+    }
+    player.flailTime += dt
+    const { flail: amount, flailTime: t } = player
+    const { lerp } = T.MathUtils
+    body.rotation.x = lerp(body.rotation.x, 0.12 + 0.07 * Math.sin(t * 5.3), amount)
+    body.rotation.z += 0.08 * Math.sin(t * 6.1) * amount
+    for (const { leg, arm, k } of limbs) {
+      arm.rotation.x = lerp(arm.rotation.x, 0.75 * Math.sin(t * 10.5 + k * 1.2), amount)
+      arm.rotation.z = lerp(
+        arm.rotation.z,
+        k * (1.75 + 0.45 * Math.cos(t * 10.5 + k * 1.2)),
+        amount,
+      )
+      leg.rotation.x = lerp(leg.rotation.x, 0.5 * k * Math.sin(t * 8.4), amount)
+    }
+  }
   function poseRunner(dt) {
     const velocity = Math.hypot(player.vx, player.vz)
     if (velocity > 0.2) {
@@ -208,6 +253,7 @@ export function createLocomotion({
       arm.rotation.x = -swing * k
       arm.rotation.z = k * (player.ground ? 0.1 : 0.86)
     }
+    flail(dt)
   }
 
   function advanceTimers(dt, input) {
@@ -236,7 +282,10 @@ export function createLocomotion({
     tickFlow(dt)
     pickups(dt)
     abilities.tick(dt, pos, player.ground, !player.swimming && !player.flight && !powerState.hover)
-    if (stepSpecial(dt, x, z, dx, dz)) return
+    if (stepSpecial(dt, x, z, dx, dz)) {
+      player.flail = 0
+      return
+    }
     updateSafeGround()
     effects.approach = Math.max(0, effects.approach - dt * 9)
     if (player.climb) {
