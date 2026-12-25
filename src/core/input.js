@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mechanics } from './mechanics.js'
 
 export function bindInput({
   $,
@@ -89,8 +90,9 @@ export function bindInput({
   }
   canvas.onpointermove = (e) => {
     if (e.pointerId !== controls.drag) return
-    player.yaw -= e.movementX * 0.006
-    player.pitch = T.MathUtils.clamp(player.pitch + e.movementY * 0.004, -1.18, 1.15)
+    player.yaw -= e.movementX * mechanics.camera.turnSpeed
+    const tilt = e.movementY * mechanics.camera.tiltSpeed
+    player.pitch = T.MathUtils.clamp(player.pitch + tilt, -1.18, 1.15)
   }
   canvas.onlostpointercapture = () => (controls.drag = null)
   const stick = $('stick')

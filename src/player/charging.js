@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mechanics } from '../core/mechanics.js'
 
 export function createCharging({
   park,
@@ -9,7 +10,6 @@ export function createCharging({
   abilities,
   collision,
   collectRings,
-  tide,
   session,
   transition,
   portal,
@@ -84,7 +84,7 @@ export function createCharging({
   }
 
   function choose(kind) {
-    if (!tide.has(kind)) return
+    if (!abilities.owns(kind)) return
     if (
       !session.paused &&
       !transition.wipe &&
@@ -134,9 +134,10 @@ export function createCharging({
     )
       return
     if (abilities.armed === 'surf') {
-      const capacity = session.mode === 16 ? 10.5 : 20
+      const { duration, tidalLiftDuration } = mechanics.superRun
+      const capacity = session.mode === 16 ? tidalLiftDuration : duration
       if (powerState.surfTime >= capacity) return
-      abilities.stack.pop()
+      if (mechanics.storage.powersAreSpent) abilities.stack.pop()
       race.started = true
       startSurf(capacity)
       return
@@ -166,8 +167,9 @@ export function createCharging({
     abilities.burst(kind)
     const assisted = abilities.auto
     if (session.mode === 13 && powerState.surfTime) endSurf()
-    if (!assisted) abilities.stack.pop()
-    else {
+    if (!assisted) {
+      if (mechanics.storage.powersAreSpent) abilities.stack.pop()
+    } else {
       player.yaw = assisted.angle
       for (const other of abilities.items)
         if (other.pad && other.pad === assisted.target) other.receive = true
@@ -181,7 +183,7 @@ export function createCharging({
       const carry = 1 - T.MathUtils.smoothstep(fraction, 0, 0.65)
       player.vx = h.vx * carry
       player.vz = h.vz * carry
-      player.vy = Math.sqrt(48 * amount) + 0.1
+      player.vy = Math.sqrt(mechanics.superJump.launchFactor * amount) + 0.1
       powerState.boostJump = true
     } else {
       powerState.dash = plotDash(amount, player.yaw)

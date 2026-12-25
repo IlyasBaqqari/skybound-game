@@ -1,5 +1,7 @@
+import { mechanics } from '../core/mechanics.js'
+
 // Flight and hard landings use clearance above the surface directly below.
-export const HARD_FALL = 16,
-  MIN_FLIGHT = 10,
-  OPEN_SUIT = 0.7,
-  OPEN_CHUTE = 0.4
+// Fixed when the game loads, so changing these mid-game does nothing.
+export const HARD_FALL = mechanics.falling.hardLanding,
+  OPEN_SUIT = mechanics.flight.suitOpenTime,
+  OPEN_CHUTE = mechanics.flight.chuteOpenTime

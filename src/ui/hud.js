@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { types, powerIcon } from '../player/abilities.js'
-import { HARD_FALL, MIN_FLIGHT, OPEN_SUIT, OPEN_CHUTE } from '../player/flight-limits.js'
+import { mechanics } from '../core/mechanics.js'
+import { HARD_FALL, OPEN_SUIT, OPEN_CHUTE } from '../player/flight-limits.js'
 
 const $ = (id) => document.getElementById(id)
 
@@ -314,7 +315,7 @@ function flightHint(
   if (mode === 28 && !flight) return 'Jump · E for wingsuit'
   if (mode === 28 && flight === 'glide')
     return gate?.pool ? 'Dive into the water' : 'Steer through the hoops'
-  if (boostJump && (canQueue || autoChute || clearance > MIN_FLIGHT))
+  if (boostJump && (canQueue || autoChute || clearance > mechanics.flight.minHeight))
     return autoChute ? 'Q · Cancel apex glider' : 'Q · Quick glider'
   if (mode === 27 && !flight) return 'Jump · Q to glide'
   const launch =
@@ -325,7 +326,7 @@ function flightHint(
   if (launch && !ground.launch) return 'Jump · E to fly'
   if (flight === 'opening') return 'Wingsuit · ' + (OPEN_SUIT - deploy).toFixed(1) + ' s'
   if (flight === 'glide')
-    return clearance <= MIN_FLIGHT
+    return clearance <= mechanics.flight.minHeight
       ? 'E · Fold suit'
       : pull
         ? 'Q · Open glider now'
@@ -334,7 +335,7 @@ function flightHint(
     return 'Glider · ' + (Math.ceil((OPEN_CHUTE - deploy) * 10) / 10).toFixed(1) + ' s'
   if (flight === 'land')
     return safeDrop ? 'Glider open · Q to release' : 'Glider open · Risky release'
-  return !ground && clearance > MIN_FLIGHT ? 'E · Wingsuit    Q · Glider' : ''
+  return !ground && clearance > mechanics.flight.minHeight ? 'E · Wingsuit    Q · Glider' : ''
 }
 
 export function drawFlight(context, state) {
@@ -342,7 +343,7 @@ export function drawFlight(context, state) {
   const { autoChute, vy, swimming, canFly, y, clearance, surfaceLevel, afloat, terrain } = state
   const elevated = terrain !== null
   const safeDrop = clearance < HARD_FALL || afloat
-  const goalHeight = flight ? HARD_FALL : MIN_FLIGHT
+  const goalHeight = flight ? HARD_FALL : mechanics.flight.minHeight
   const gauge = $('gauge')
   const base = elevated ? terrain : y - clearance
   const value = swimming ? Math.max(0, surfaceLevel - y) : Math.max(0, y - base)
@@ -353,7 +354,7 @@ export function drawFlight(context, state) {
         ? safeDrop
           ? '#65ffd0'
           : '#ff8757'
-        : value > MIN_FLIGHT
+        : value > mechanics.flight.minHeight
           ? '#6affd9'
           : '#ffcb65'
   gauge.style.setProperty('--tint', color)
@@ -371,15 +372,17 @@ export function drawFlight(context, state) {
   $('datum').textContent = swimming || afloat ? 'SURFACE' : elevated ? 'TERRAIN' : 'GROUND'
   const suitOn = flight === 'opening' || flight === 'glide',
     chuteOn = flight === 'chute' || flight === 'land'
-  const canQueue = boostJump && vy > 0 && clearance + (vy * vy) / 48 > MIN_FLIGHT
+  const canQueue = boostJump && vy > 0 && clearance + (vy * vy) / 48 > mechanics.flight.minHeight
   const label = flightHint(context, state, canQueue, safeDrop)
   $('air').hidden = !label
   $('air').textContent = !label
     ? ''
     : label + (ground ? '' : '   ' + Math.max(0, Math.round(clearance)) + ' m')
-  $('fly').hidden = mode === 27 || !canFly || (!suitOn && clearance <= MIN_FLIGHT)
+  $('fly').hidden = mode === 27 || !canFly || (!suitOn && clearance <= mechanics.flight.minHeight)
   $('glider').hidden =
-    mode === 28 || !canFly || (!autoChute && !canQueue && !chuteOn && clearance <= MIN_FLIGHT)
+    mode === 28 ||
+    !canFly ||
+    (!autoChute && !canQueue && !chuteOn && clearance <= mechanics.flight.minHeight)
   flightButton($('fly'), suitOn, suitOn ? 'Fold wingsuit' : 'Wingsuit')
   flightButton(
     $('glider'),

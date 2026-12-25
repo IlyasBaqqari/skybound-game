@@ -5,6 +5,7 @@ You need Node.js 24+, or 22.13+ on the 22.x line, and a WebGL 2 browser.
 - **Play:** run `npm ci`, then `npm run build`, and open `dist/index.html`. The single file works offline.
 - **Develop:** run `npm ci`, then `npm run dev -- --port 3000 --strictPort`.
 - **Edit worlds:** run `npm run studio` after installing dependencies. Open [Skybound Studio](http://localhost:41873) in a desktop browser. This local prototype is separate from the shipped game.
+- **Test and tweak:** run `npm ci`, then `npm run dev:tools`. See [developer tools](#developer-tools).
 
 ### Skybound Studio
 
@@ -33,6 +34,23 @@ To build a test route, open Meadow Run, choose **Level → Create six decks**, t
 The editor saves overrides, not rewritten world generators. Original piece IDs depend on generation order, so keep an export and recheck placement if a generator changes. Limits per draft: 1,500 objects, 4,000 height stamps, 800 Dig and Grow stamps, 500 paths, 150 areas and 100 pools. Exported projects do not change the production build.
 
 After browser setup, run `npm run test:studio` for editing, saving and playing, and `node tests/studio-authoring.mjs` for scenes, areas, arrows, pools and paths. `node tests/studio-geometry.mjs` checks brushes, liquids and extrusion. `node tests/studio-performance.mjs` times 50 picks and height stamps on both grid layouts, without GPU work.
+
+### Developer tools
+
+Jump to any world or level, tune the physics and try things out without risking your save.
+
+1. Run `npm ci` the first time, then `npm run dev:tools`.
+2. Open the address it prints.
+3. Press the **`` ` ``** key while you play, or pause and choose **Dev Tools**.
+
+- **Presets and warps:** start from a ready-made save, or go straight to a landmark, level or checkpoint.
+- **Physics and powers:** change speed, gravity, jumps, flight and Flow. Press **C** to compare with the normal game.
+- **Shapes:** press **B** to see collision boxes. Turn on edge jump zones, pickup ranges and level gates in **HUD & Shapes**.
+- **Camera:** press **V** to change view or **F** to fly the camera around.
+- **Your save:** it's backed up before your first change. Choose **Restore My Save** to get it back.
+- **Started fresh?** Each address has its own save. To use the one from `npm run dev` above, stop that server and run `npm run dev:tools -- --port 3000 --strictPort`.
+
+`npm run dev` and builds don't include these tools. The [developer guide](documentation/DEVELOPMENT.md#developer-tools) lists every shortcut.
 
 ### Development
 

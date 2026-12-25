@@ -1,7 +1,9 @@
 import { MathUtils, Vector3 } from 'three'
+import { mechanics } from './mechanics.js'
 
 const { damp, lerp, smoothstep } = MathUtils
-export const baseFov = (aspect) => (aspect < 1 ? 72 : 56)
+export const baseFov = (aspect) =>
+  aspect < 1 ? mechanics.camera.portraitFov : mechanics.camera.fov
 
 // The game loop advances the lens and follow pose separately. Portal cinematics
 // can hold the lens while the bank still settles towards the ground slope.
@@ -21,8 +23,9 @@ export class FollowCamera {
   updateLens(dt, { speed, intensity, hover, armed, fraction, running, zoom }) {
     const { camera } = this
     const portrait = camera.aspect < 1
-    const boost = 3 * smoothstep(speed, 0, 9) + 15 * intensity
-    const wide = baseFov(camera.aspect) + boost + (running ? 21 : 0) - zoom
+    const { movingFov, speedFov, superRunFov } = mechanics.camera
+    const boost = movingFov * smoothstep(speed, 0, 9) + speedFov * intensity
+    const wide = baseFov(camera.aspect) + boost + (running ? superRunFov : 0) - zoom
     const tight = (portrait ? 46 : 34) - (portrait ? 16 : 13) * fraction
     const rate = hover ? 21 : 10
     this.zoomPose = damp(this.zoomPose, hover ? 1 : 0, rate, dt)
@@ -35,8 +38,11 @@ export class FollowCamera {
 
   follow(dt, { pos, camY, yaw, pitch, impact, flight, pull, incline }) {
     const { camera, zoomPose, shoulder, aim } = this
+    const settings = mechanics.camera
+    const { flightDistance, portraitDistance } = settings
     const distance =
-      (flight ? 11 : camera.aspect < 1 ? 7.8 : 6.4) * (1 + 1.12 * pull + 0.105 * zoomPose)
+      (flight ? flightDistance : camera.aspect < 1 ? portraitDistance : settings.distance) *
+      (1 + 1.12 * pull + 0.105 * zoomPose)
     this.bankPitch = damp(this.bankPitch, incline, 12, dt)
     const angle = lerp(pitch - this.bankPitch * 0.82, 0.074, zoomPose) + 0.014 * shoulder
     const orbit =
@@ -44,16 +50,16 @@ export class FollowCamera {
     const radius = distance * Math.cos(orbit)
     camera.position.set(
       pos.x + radius * Math.sin(yaw),
-      camY + 1.73 - impact * 0.14 + distance * Math.sin(orbit),
+      camY + settings.height - impact * 0.14 + distance * Math.sin(orbit),
       pos.z + radius * Math.cos(yaw),
     )
     // Turn farther in portrait so the runner's raised arms leave the ghost visible.
     const aimTurn = shoulder * lerp(0.073, 0.041, smoothstep(camera.aspect, 0.48, 1.4))
-    camera.position.x += shoulder * Math.cos(yaw)
-    camera.position.z -= shoulder * Math.sin(yaw)
+    camera.position.x += (shoulder + settings.side) * Math.cos(yaw)
+    camera.position.z -= (shoulder + settings.side) * Math.sin(yaw)
     camera.position.y -= zoomPose * 0.715
     aim.set(pos.x, pos.y + 1.4, pos.z)
-    this.avoidObstructions()
+    if (settings.avoidsWalls) this.avoidObstructions()
     camera.rotation.set(-angle, yaw + aimTurn, 0, 'YXZ')
     return aim
   }

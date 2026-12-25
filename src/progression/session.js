@@ -179,6 +179,7 @@ export function createSession({
     journey,
     tour,
     beginGuide,
+    startTour,
     enterPlayground,
     advanceTransition,
     advanceTour,

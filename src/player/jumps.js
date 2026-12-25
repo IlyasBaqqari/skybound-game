@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { WALK, RUN } from './speeds.js'
+import { mechanics } from '../core/mechanics.js'
 import { showFlow } from '../ui/hud.js'
 
 export function createJumps({ actor, progress, practiceRuns, feedback }) {
@@ -53,11 +54,14 @@ export function createJumps({ actor, progress, practiceRuns, feedback }) {
     if (next) fitJump(next, dir, alignment, speed, dx, dz)
   }
   function groundJump(speed, alignment, dx, dz) {
-    const fast = player.contact < (speed > 11 ? 0.32 : 0.18) && speed > 6.6 && alignment > 0.65
+    const { walking, running, edgeBonus, chainContact, fastChainContact } = mechanics.jump
+    const window = speed > 11 ? fastChainContact : chainContact
+    const fast = player.contact < window && speed > 6.6 && alignment > 0.65
     const edge = player.edgeTime > 0 && alignment > 0.3
     boostJump(fast, edge)
     player.vy =
-      T.MathUtils.lerp(10.3, 8.65, T.MathUtils.smoothstep(speed, WALK, RUN)) + (edge ? 2.3 : 0)
+      T.MathUtils.lerp(walking, running, T.MathUtils.smoothstep(speed, WALK, RUN)) +
+      (edge ? edgeBonus : 0)
     aimFastJump(alignment, speed, dx, dz)
     if (edge) feedback('Edge jump')
     player.ground = null

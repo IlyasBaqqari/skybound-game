@@ -1,4 +1,5 @@
 import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
+import { mechanics } from './mechanics.js'
 import { toast } from '../ui/hud.js'
 
 export function createSimulation({
@@ -88,7 +89,7 @@ export function createSimulation({
     const heat =
       region.lavaAt?.(pos.x, pos.z) ??
       (region.isles && !session.studioBlank && atLava(pos.x, pos.z) ? lavaY : -Infinity)
-    if (pos.y <= heat && !transition.wipe && !player.crash) {
+    if (mechanics.lava.burns && pos.y <= heat && !transition.wipe && !player.crash) {
       pos.y = heat
       player.camY = pos.y
       wreck(true)

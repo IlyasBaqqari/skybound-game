@@ -1,4 +1,5 @@
 import { threshold, worlds } from '../worlds/shared/portal.js'
+import { mechanics } from '../core/mechanics.js'
 import { toast } from '../ui/hud.js'
 
 export function createPickups({
@@ -30,7 +31,7 @@ export function createPickups({
     effects.flowFlash = Math.max(0, effects.flowFlash - dt)
     if (powerState.surfTime > 0) {
       const downhill = Math.max(0, -runIncline())
-      powerState.surfTime -= dt * (1 - 0.2 * downhill)
+      powerState.surfTime -= dt * (1 - 0.2 * downhill) * mechanics.superRun.drain
       if (powerState.surfTime <= 1e-8) {
         if (session.mode === 16 && race.nextGate > 24 && !park.flying && !powerState.superKicked)
           requestRespawn()
@@ -52,7 +53,7 @@ export function createPickups({
         Math.abs(pos.y + 1 - b.y) < 1.7 &&
         Math.hypot(pos.x - b.o.position.x, pos.z - b.o.position.z) < 1.6
       ) {
-        abilities.gain(6)
+        abilities.gain(mechanics.flow.boltPoints)
         tide.reveal()
         effects.flowFlash = 0.78
         b.cooldown = 24
@@ -89,7 +90,9 @@ export function createPickups({
   function collectRings() {
     if (race.won) return
     const landed = player.ground && player.contact < 0.36
-    const radius = powerState.boostJump && !powerState.dash ? 4 : landed ? 2.85 : 2.25
+    const { reach, landedReach, superJumpReach } = mechanics.pickups
+    const radius =
+      powerState.boostJump && !powerState.dash ? superJumpReach : landed ? landedReach : reach
     const vertical = powerState.dash ? 4 : 2.12
     for (const r of rings) {
       if (!r.visible || Math.abs(pos.y + 1 - r.position.y) > vertical) continue
