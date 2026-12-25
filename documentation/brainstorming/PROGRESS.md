@@ -2,7 +2,7 @@
 
 What exists from the [vision](VISION.md) so far. The code is the authority on details. Keep this to one page: edit lines in place instead of adding a history.
 
-**Last updated:** 2026-12-25. Everything here is a proof of concept on the `claude/gear-badges-and-flow` branch. It isn't on `main` yet.
+**Last updated:** 2026-12-25. Everything here is a proof of concept on `main`.
 
 ## Built
 
