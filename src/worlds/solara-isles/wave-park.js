@@ -286,7 +286,7 @@ export function waterPark() {
     function leapFinish() {
       // The ramp spends the run and throws the rider onto the suspended span.
       const finish = {
-        x: 150,
+        x: 153.5,
         y: lake + 17,
         z: shore,
         w: 22,

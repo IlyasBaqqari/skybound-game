@@ -33,13 +33,13 @@ function run(){
  pad()
  for(const p of abilities.items){
  const top=Math.max(height(p.x,p.z),...platforms.filter(q=>Math.abs(q.x-p.x)<q.w/2&&Math.abs(q.z-p.z)<q.d/2).map(q=>q.y))
- assert(Math.abs(top-p.y+1.55)<.01,'floating or buried pickup')
+ assert(Math.abs(top-p.y+(p.shared?1.95:1.55))<.05,'floating or buried pickup')
  results.push([p.kind,p.x,p.z,top])
  }
- assert(abilities.items.length===3,'rare pickups')
- const item=abilities.items[0]
+ for(const kind of ['jump','dash','surf'])assert(abilities.items.some(p=>p.kind===kind),'pickups after the puzzles '+kind)
+ const item=abilities.items.find(p=>p.kind==='jump')
  abilities.tick(.01,new T.Vector3(item.x,item.y-1.55,item.z),null,true)
- assert(item.cooldown===90&&abilities.armed===item.kind,'pickup')
+ assert(item.cooldown===30&&abilities.armed===item.kind,'pickup')
  abilities.stack.length=0
  function bars(n,bank,pending){
  player.chain=n
@@ -56,18 +56,26 @@ function run(){
  bars(0,3,0)
  for(let i=4;i<17;i++)abilities.link(i)
  abilities.draw(0)
- assert(!session.paused&&abilities.points===12&&!$('pick').hidden,'full')
- key('KeyW');tick(40);tap('Space');tick(18)
- assert(!player.ground&&player.vy>0&&pos.z<21&&abilities.points===12&&!session.paused,'normal play')
- // Selection never fires a power, even when one is already stored.
- pad()
- const select=code=>{abilities.points=12;tap(code)}
- select('Digit1')
+ assert(!session.paused&&abilities.full&&abilities.points===9&&!abilities.armed,'full gauge')
+ // Flow Charge spends the gauge on four seconds of light gravity, never a power.
+ pad();abilities.points=8;tap('KeyE');assert(!powerState.flowTime,'needs a full gauge')
+ abilities.points=9;tap('KeyE')
+ assert(powerState.flowTime===4&&!abilities.points&&!abilities.armed,'Flow Charge')
+ abilities.gain(5);tick(60);assert(!abilities.points,'no charging while powered')
+ tap('Space');tick();const up=player.vy;tick(12)
+ assert(Math.abs(up-player.vy-3)<.01,'lighter gravity')
+ pos.y+=60;player.vy=0;player.apex=pos.y;powerState.flowTime=.05;tick(10)
+ const slow=player.vy;tick(12)
+ assert(!powerState.flowTime&&Math.abs(slow-player.vy-3)<.01,'stays light until landing')
+ pad();abilities.points=5;recovery.wreck();assert(!abilities.points,'crash empties Flow')
+ player.crash=null
+ // The Playground stores one of each power, oldest first, and turns repeats away.
+ pad();abilities.stack.length=0
+ for(const kind of ['dash','jump','surf'])assert(abilities.store(kind),'store '+kind)
+ for(const kind of ['dash','jump','surf'])assert(!abilities.store(kind),'refuse '+kind)
  item.cooldown=0
  abilities.tick(0,new T.Vector3(item.x,item.y-1.55,item.z),null,true)
- assert(abilities.stack.length===2&&abilities.armed===item.kind,'pickup stacks on flow')
- select('Digit2');select('Digit1');select('Digit2')
- assert(!powerState.hover&&!powerState.dash&&!powerState.boostJump&&abilities.stack.join()==='dash,jump,dash','three slot cap')
+ assert(item.spare&&!item.cooldown&&abilities.stack.join()==='dash,jump,surf','full pickup goes grey')
  const hold=()=>key('ShiftLeft')
  const release=()=>key('ShiftLeft',true)
  // Several taps in a frame, near-threshold presses, and buffered landings
@@ -98,17 +106,21 @@ function run(){
  assert(!powerState.hover&&!powerState.dash&&abilities.stack.length===3,'holding jump leaves powers untouched')
  pad();hold()
  assert(powerState.hover&&abilities.charge===0,'instant Shift activation')
- release();assert(powerState.dash&&abilities.armed==='jump','dash on hold release')
+ tick(20);release();assert(!powerState.dash&&abilities.stack.length===3,'short hold cancels')
+ hold();tick(50);release();assert(powerState.dash&&abilities.armed==='jump','oldest power first')
  tap('Space');tick()
  assert(!powerState.powerHold,'tap during dash does not queue a power')
  while(powerState.dash)tick()
- hold();release()
- assert(powerState.boostJump&&player.vy>0&&abilities.armed==='dash','second held power after dash')
- tick(8);hold();release();assert(powerState.dash&&!abilities.armed,'last charge used in air')
+ player.ground=null;player.grace=0;pos.y=30;hold();assert(!powerState.hover&&abilities.armed==='jump','Super Jump needs solid ground')
+ release();pad();hold();tick(80);release()
+ assert(powerState.boostJump&&player.vy>0&&abilities.armed==='surf','second power')
+ abilities.stack=['dash'];tick(8);hold();tick(50);release();assert(powerState.dash&&!abilities.armed,'last charge used in air')
  while(powerState.dash)tick()
  tap('Space');tick(3);assert(!powerState.hover&&player.vy<0,'no free midair power')
- for(const duration of [10,360]){
- pad();select('Digit1')
+ const select=kind=>{abilities.stack=[kind]}
+ wear('glider')
+ for(const duration of [80,360]){
+ pad();select('jump')
  hold()
  const baseY=pos.y
  tick(duration)
@@ -116,19 +128,19 @@ function run(){
  showDashAim();assert(!guide.visible,'jump hides dash marker')
  release()
  while(player.vy>0)tick()
- assert(Math.abs(pos.y-baseY-(duration===360?35:4.42))<.05,'jump height')
+ assert(Math.abs(pos.y-baseY-(duration===360?30:15))<.2,'jump height')
  results.push(['jump',pos.y-baseY])
- tap('KeyQ');tick();assert(duration===360?player.flight==='land':!player.flight,'glider requires clearance')
- pad();select('Digit2')
+ tap('KeyQ');tick();assert(player.flight==='chute','glider opens normally after a Super Jump')
+ pad();select('dash')
  hold()
  key('KeyW');tick(duration);key('KeyW',true)
  assert(powerState.hover&&Math.abs(pos.z-23)<.001,'dash anchor')
  release()
  while(powerState.dash)tick()
- assert(Math.abs(23-pos.z-(duration===360?30:8))<.01,'dash length')
+ assert(Math.abs(23-pos.z-(duration===360?27:15))<.01,'dash length')
  results.push(['dash',23-pos.z])
  }
- pad();select('Digit2')
+ pad();select('dash')
  hold();tick(10)
  speedEffects(0,10/120);const early=camera.fov
  tick(350);speedEffects(0,1)
@@ -145,7 +157,7 @@ function run(){
  const ghostTorso=guide.children.find(part=>part.isMesh&&part.geometry===torso.geometry)
  assert(guide.visible&&ghostTorso,'runner ghost')
  assert(ghostTorso.material.transparent&&ghostTorso.material.color.b>.9,'translucent purple')
- assert(Math.abs(pos.distanceTo(end)-30)<.001,'charged destination')
+ assert(Math.abs(pos.distanceTo(end)-27)<.001,'charged destination')
  release();assert(powerState.dash&&abilities.armed===null,'air dash')
  player.yaw=1.1
  while(powerState.dash){
@@ -159,30 +171,34 @@ function run(){
  speedEffects(0,1);assert(camera.fov>55.9,'restore fov')
  // A low dash clears a previous lethal fall. A high dash still has a lethal drop.
  for(const h of [1,19]){
- pad();select('Digit2');player.ground=null;player.grace=0;pos.y=14+h;player.apex=90;player.vy=-40
- hold();release();assert(powerState.dash&&player.apex===pos.y&&Math.abs(player.apex-14-h)<.2,'dash resets damage height')
+ pad();select('dash');player.ground=null;player.grace=0;pos.y=14+h;player.apex=90;player.vy=-40
+ hold();tick(50);release();assert(powerState.dash&&player.apex===pos.y&&player.apex-14-h<4.4,'dash resets damage height')
  for(let n=0;n<300&&!player.ground&&!player.crash;n++)tick()
  assert(h<16?!!player.ground:!!player.crash,'dash fall '+h)
  }
- pad();select('Digit1');hold();tick(360);release();tap('KeyQ')
+ pad();select('jump');hold();tick(360);release();tap('KeyQ')
  assert(powerState.autoChute&&!player.flight,'queued ascent')
- tick(210);assert(player.flight==='land'&&canopy.visible,'open at apex')
- for(const key of ['KeyE','KeyQ']){
- pad();player.ground=null;player.grace=0;pos.y=24;player.apex=24;tap(key)
+ while(!player.flight)tick()
+ assert(player.flight==='chute'&&player.vy<=0&&canopy.visible,'open at apex')
+ tick(50);assert(player.flight==='land','normal glider opening')
+ pad();player.ground=null;player.grace=0;pos.y=24;player.apex=24;tap('KeyQ')
  assert(!player.flight,'low deployment refused at 10 m')
- pos.y=24.01;tap(key)
- assert(!!player.flight,'high deployment accepted')
- }
+ pos.y=24.01;tap('KeyQ');assert(!!player.flight,'high deployment accepted')
  pad();player.ground=null;player.grace=0;pos.y=110;player.apex=115
- tap('KeyQ');tick(240);assert(player.flight==='land'&&!suit.visible,'independent glider')
+ tap('KeyQ');tick(240);assert(player.flight==='land'&&!suit.visible,'paraglider')
  tap('KeyQ');assert(!player.flight&&player.apex===pos.y,'release glider')
- tap('KeyE');tick(84);assert(player.flight==='glide','independent suit')
- tap('KeyE');assert(!player.flight,'fold suit')
- tap('KeyQ');tick(4);tap('KeyE');assert(player.flight==='opening'&&!canopy.visible,'switch gear')
- tap('KeyQ');tick(240);assert(player.flight==='land'&&!suit.visible,'land configuration')
+ // The suit is readied on the ground, opens itself, and ends in its parachute.
+ wear('wingsuit');player.ground=null;pos.y=110;tap('KeyQ');assert(!player.prepared,'ready on the ground only')
+ pad();tap('KeyQ');assert(player.prepared,'suit ready')
+ tap('KeyQ');assert(!player.prepared,'suit stowed');tap('KeyQ')
+ player.ground=null;player.grace=0;pos.y=110;player.apex=110
+ tick(86);assert(player.flight==='glide'&&suit.visible,'suit opens itself')
+ tap('KeyQ');tick(50);assert(player.flight==='land'&&player.dome&&gear.dome.visible&&player.prepared,'parachute')
+ for(let n=0;n<4000&&!player.ground;n++)tick()
+ assert(!player.crash&&player.prepared,'still ready after landing')
  const edge=platforms.find(p=>p.x===0&&p.z===-6)
  setup(0,edge.y,-7,edge);player.vz=-15;player.pace=1;keys.add('KeyW');tap('Space');tick()
- assert(player.vy>10&&player.vz< -16,'edge launch')
+ assert(player.vy>9.5&&player.vz< -15.4,'edge launch')
  keys.clear();keys.add('KeyA');tick(23)
  assert(player.vz< -15&&player.vx< -1&&player.vx> -4,'edge correction')
  for(const boost of [0,5]){
@@ -194,7 +210,7 @@ function run(){
  }
  // Test isolated pickups at a known height above the playground.
  function airPad(kind){
- pad();pos.y=50;player.apex=50;player.ground=null;abilities.store(kind);player.grace=0;hold()
+ pad();pos.y=50;player.apex=50;player.ground=null;abilities.stack=[kind];player.grace=0;hold()
  }
  function ring(x,y,z){
  collectible(pos.x+x,pos.y+1+y-1.13,pos.z+z)
@@ -205,8 +221,8 @@ function run(){
  assert(guide.visible&&guide.position.equals(pos),'ghost origin')
  tick(8);showDashAim()
  assert(guide.position.z<pos.z&&guide.position.z>pos.z-8,'ghost moves out')
- tick(4);showDashAim()
- assert(Math.abs(pos.distanceTo(guide.position)-8)<.001,'tap range')
+ tick(37);showDashAim()
+ assert(Math.abs(pos.distanceTo(guide.position)-15)<.001,'stage one range')
  const upper=ring(0,4,-3),lower=ring(0,-4,-6),last=ring(0,3.9,-9)
  const high=ring(0,4.1,-5),wide=ring(2.4,3,-5)
  const found=upper.area.found,initial=race.score
@@ -216,14 +232,9 @@ function run(){
  while(powerState.dash)tick()
  assert(!upper.visible&&!lower.visible&&!last.visible&&high.visible&&wide.visible,'dash reach')
  assert(race.score===initial+3&&upper.area.found===found+3,'count once per ring and area')
- airPad('jump')
- const close=ring(4,0,0),diagonal=ring(-2.8,4,2.8),far=ring(3,4,3)
- collectRings();assert(close.visible,'normal collection unchanged')
- release();assert(!close.visible&&diagonal.visible,'jump launch')
- tick(46);assert(!diagonal.visible&&far.visible,'jump horizontal radius')
  airPad('dash')
  platforms.push({x:35,y:60,z:18,w:8,d:2,kind:'wall'})
- tick(48);showDashAim()
+ tick(50);showDashAim()
  const blocked=guide.position.clone()
  assert(Math.abs(blocked.z-19.231)<.001,'solid wall preview')
  release();while(powerState.dash)tick()

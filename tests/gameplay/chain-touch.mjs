@@ -38,7 +38,7 @@ function harness(){
  player.ground=null;player.apex=p.y;finishLanding(p)
  }
  hud()
- ok(t.sequence.join()===abilities.stack.slice().reverse().join(),'stack order')
+ ok(t.sequence.join()===abilities.stack.join(),'stack order')
  ok(abilities.trialSlots===Array.from($('stack').children).filter(el=>!el.hidden).length,'visible slots')
  }
  return {
@@ -60,14 +60,14 @@ function harness(){
  if(id===13){
  race.checkpoint=route.find(p=>p.relayLaunch)
  spawn();tick(2)
- ok(abilities.armed==='dash','dash after water retry')
+ ok(abilities.armed==='surf','gold comes first after water retry')
  }
  }
  const p=player.ground
  player.yaw=p.heading;pos.x-=4*Math.sin(player.yaw);pos.z-=4*Math.cos(player.yaw);hud()
  },
  hold(power){
- tick(power==='jump'?155:95)
+ tick(power==='jump'?155:112)
  ok(powerState.hover&&abilities.fraction===1,'charging')
  },
  fly(index){

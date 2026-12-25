@@ -42,7 +42,7 @@ try{
  }
  const small=[[320,568],[568,320],[740,360],[390,844],[1200,820]]
  await inspect('park',small)
- await click('outfits')
+ await click('outfits');await click('lookTab')
  await page.locator('#looks button').nth(1).click()
  assert.equal(await page.locator('#looks [data-locked]').count(),4)
  assert(await page.isDisabled('#equip'))
@@ -98,8 +98,9 @@ function harness(){
  return abilities.capacity
  },
  picker(){
- abilities.points=12;abilities.store('dash');abilities.store('surf');abilities.store('jump');hud()
- if($('pick').hidden)throw Error('no choices')
+ for(const kind of ['dash','surf','jump'])abilities.store(kind)
+ hud()
+ if(abilities.stack.join()!=='dash,surf,jump')throw Error('three stored powers')
  },
  slice(){
  const r=rings[0]

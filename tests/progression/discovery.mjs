@@ -22,7 +22,7 @@ try{
  await shot('columns'+i)
  await page.click('#puzzleButton')
  assert(await page.locator('#puzzleTip').isVisible())
- assert.match(await page.textContent('#puzzleTip'),/Flow Charges/)
+ assert.match(await page.textContent('#puzzleTip'),/Green bolts/)
  await shot('hint'+i)
  await page.click('#closePuzzle')
  await page.waitForTimeout(100)
@@ -57,14 +57,9 @@ function harness(){
  p.bits=(1<<p.total)-1;abilities.stack=[];abilities.points=0
  ok(abilities.capacity===[1,1,2][idx],'slots '+sequence)
  abilities.gain(12);hud()
- ok(!$('points').hidden,'flow '+sequence)
- if(idx===0)ok(abilities.armed===p.kind&&$('pick').hidden,'auto '+sequence)
- else{
- ok(!$('pick').hidden,'choices')
- for(const a of tide.stats)ok($(a.kind+'Choice').hidden===!tide.has(a.kind),'choice '+a.kind)
- choose(p.kind)
- ok(abilities.armed===p.kind,'selected')
- }
+ ok(!$('points').hidden&&!abilities.armed,'flow '+sequence)
+ for(const a of tide.stats)ok(abilities.owns(a.kind)===tide.has(a.kind),'owned '+a.kind)
+ ok(abilities.store(p.kind)&&abilities.armed===p.kind,'stored '+sequence)
  }
  }
  tide.reset();abilities.stack=[];abilities.points=0

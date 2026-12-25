@@ -30,7 +30,7 @@ const manualFrames=()=>{
  window.frames_=(n=1,ms=1000/60)=>{while(n--){const now=queue;queue=[];clock+=ms;for(const f of now)f(performance.now()+clock)}}
 }
 const probe=`
-window.game={camera,scene,canvas:renderer.domElement,runner:avatar.runner,player,pos,powerState,session,region,race,rings,bolts,platforms,abilities,keys,controls,surface,collision,water,tide,closet,journey,tour,recovery,charging,surf,flightGearControls,mechanics,build,step,resume}
+window.game={camera,scene,canvas:renderer.domElement,runner:avatar.runner,player,pos,powerState,session,region,race,rings,bolts,platforms,abilities,keys,controls,surface,collision,water,tide,closet,journey,tour,recovery,charging,surf,flightGearControls,mechanics,equipment,build,step,resume}
 if(window.skipDrawing)renderer.render=()=>{}
 window.ticks=n=>{while(n--)step(1/120)}
 `
@@ -51,7 +51,7 @@ async function open(url,{save=existingPlayer,arg,size=[900,640],touch=false,draw
 }
 const ready=page=>page.waitForSelector('body[data-dev-tools=ready]')
 // Parts that click the menus ask for a real size.
-async function tools(options={}){options={size:[320,240],draw:false,...options};const page=await open(toolsURL,options);await ready(page);return page}
+async function tools(options={}){options={size:[320,240],draw:false,...options,arg:{gear:true,...options.arg}};const page=await open(toolsURL,options);await ready(page);return page}
 const saveOf=page=>page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([k])=>!k.startsWith('skybound-dev-')).sort()))
 // Actions that refresh the page.
 async function refreshing(page,action){
@@ -99,8 +99,10 @@ const parts={
    const power=(kind,hold=9)=>{at();abilities.stack.length=0;abilities.stack.push(kind);charging.pressPower();abilities.charge=Math.min(hold,abilities.duration);charging.releasePower()}
    const run=s=>{at();surf.startSurf(s)}
 
+   const glide=h=>{game.equipment.find('wingsuit');game.equipment.select('wingsuit');at(h);player.grace=0;player.prepared=true;for(let i=0;i<9&&!player.flight;i++)step(dt)}
    both('gravityScale',1.5,()=>drop(8).time)
-   both('noCrash',true,()=>{const fall=drop(30).crash;at(40);flightGearControls.toggleSuit();for(let i=0;i<1800&&player.flight;i++)step(dt);return fall||!!player.crash})
+   both('oldGravity',true,()=>drop(8).time)
+   both('noCrash',true,()=>{const fall=drop(30).crash;glide(40);for(let i=0;i<1800&&player.flight;i++)step(dt);return fall||!!player.crash})
    // Super Run counts down one second per second. Long frames always hit the game's own limit.
    both('timeScale',.5,()=>{run(20);session.paused=false;frames_(1,1000);const from=powerState.surfTime;frames_(10,1000);return from-powerState.surfTime})
    both('jumpPowerScale',1.5,()=>rise(()=>{at();charging.pressJump()}))
@@ -114,19 +116,19 @@ const parts={
    both('surfDrainScale',.5,()=>{run(20);for(let i=0;i<240;i++)step(dt);return 20-powerState.surfTime})
    both('surfDuration',40,()=>{at();abilities.stack.length=0;abilities.stack.push('surf');charging.pressPower();return powerState.surfTime})
    both('surfSpeedScale',.5,()=>{run(20);keys.add('KeyW');for(let i=0;i<60;i++)step(dt);const v=Math.hypot(player.vx,player.vz);keys.clear();return v})
-   both('flightSpeedScale',.5,()=>{at(90);flightGearControls.toggleSuit();for(let i=0;i<300;i++)step(dt);return Math.hypot(player.vx,player.vz)})
-   both('flightSinkScale',.5,()=>{at(90);flightGearControls.toggleSuit();for(let i=0;i<300;i++)step(dt);return -player.vy})
-   both('anyAltitudeFlight',true,()=>{at(6);flightGearControls.toggleSuit();return !!player.flight})
+   both('flightSpeedScale',.5,()=>{glide(90);for(let i=0;i<300;i++)step(dt);return Math.hypot(player.vx,player.vz)})
+   both('flightSinkScale',.5,()=>{glide(90);for(let i=0;i<300;i++)step(dt);return -player.vy})
+   both('anyAltitudeFlight',true,()=>{at(6);player.grace=0;game.equipment.find('glider');game.equipment.select('glider');flightGearControls.useEquipment();return !!player.flight})
    both('pickupRadiusScale',2,()=>{at();const ring={visible:true,area:rings[0].area,position:pos.clone()};ring.position.x+=3.6;ring.position.y++;rings.push(ring);step(dt);rings.pop();return !ring.visible})
    both('wallRunDurationScale',.5,()=>{at(14);const wall={x:pos.x+1,z:pos.z,w:1,d:400,y:pos.y+40,striped:true};platforms.push(wall);player.yaw=-.2;player.vx=2;player.vz=-14;keys.add('KeyW');controls.touchSprint=true;let longest=0;for(let i=0;i<300&&!player.ground;i++){step(dt);longest=Math.max(longest,player.runTime)}keys.clear();platforms.splice(platforms.indexOf(wall),1);return longest})
    const flow=()=>{at();abilities.points=0;abilities.stack.length=0}
    both('flowGainScale',2,()=>{flow();abilities.link(3);abilities.link(4);return abilities.points})
    both('flowBoltGain',9,()=>{flow();const bolt={o:{position:pos.clone(),visible:true},y:pos.y+1,cooldown:0};bolts.push(bolt);step(dt);bolts.splice(bolts.indexOf(bolt),1);return abilities.points})
-   both('flowMax',6,()=>{flow();abilities.gain(6);abilities.choose('dash');return abilities.stack.length})
+   both('flowMax',6,()=>{flow();abilities.gain(6);return +abilities.full})
    both('alwaysFullFlow',true,()=>{flow();step(dt);return abilities.points})
    both('extraSlots',1,()=>abilities.capacity)
    const has=abilities.has;abilities.has=()=>false
-   both('flowAlwaysEnabled',true,()=>{flow();abilities.gain(12);charging.choose('surf');return abilities.stack.length})
+   both('flowAlwaysEnabled',true,()=>{flow();abilities.store('surf');return abilities.stack.length})
    abilities.has=has
    // Camera. A paused frame draws the camera without moving the game.
    const {camera,scene,canvas}=game
@@ -145,13 +147,13 @@ const parts={
   })
   if(process.env.DETAIL)console.log(result)
   const near=(key,a,b,slack=.06)=>{const [x,y]=result[key];assert(Math.abs(x-a)<=a*slack+.02&&Math.abs(y-b)<=b*slack+.02,key+' '+x+' '+y+' expected '+a+' '+b)}
-  near('gravityScale',Math.sqrt(16/24),Math.sqrt(16/36))
+  near('gravityScale',Math.sqrt(16/36),Math.sqrt(16/54));near('oldGravity',Math.sqrt(16/36),Math.sqrt(16/24))
   assert.deepEqual(result.noCrash,[true,false])
   near('speedScale',15,22.5)
-  near('jumpHeightScale',35,17.5)
-  near('jumpPowerScale',10.3**2/48,10.3**2*2.25/48,.09)
-  near('dashDistanceScale',30,15,.12)
-  near('jumpChargeScale',1.25,.625);near('dashChargeScale',.75,.375)
+  near('jumpHeightScale',30,15)
+  near('jumpPowerScale',10.3**2/72,10.3**2*2.25/72,.09)
+  near('dashDistanceScale',27,13.5,.12)
+  near('jumpChargeScale',1.25,.625);near('dashChargeScale',.9,.45)
   assert.deepEqual(result.infinitePowers,[0,2])
   near('surfDrainScale',2,1);assert(result.infiniteSurf[0]>1.8&&result.infiniteSurf[1]===0)
   assert.deepEqual(result.surfDuration,[20,40]);near('surfSpeedScale',22.5,11.25)
@@ -160,8 +162,8 @@ const parts={
   assert(result.timeScale[0]>.3);near('timeScale',result.timeScale[0],result.timeScale[0]/2)
   for(const key of ['anyAltitudeFlight','pickupRadiusScale'])assert.deepEqual(result[key],[false,true],key)
   assert.deepEqual(result.chainWindowScale,[0,1])
-  assert.deepEqual(result.flowGainScale,[4,8]);assert.deepEqual(result.flowBoltGain,[6,9]);assert.deepEqual(result.flowMax,[0,1])
-  assert.deepEqual(result.alwaysFullFlow,[0,12]);assert.deepEqual(result.extraSlots,[2,3]);assert.deepEqual(result.flowAlwaysEnabled,[0,1])
+  assert.deepEqual(result.flowGainScale,[4,8]);assert.deepEqual(result.flowBoltGain,[4,9]);assert.deepEqual(result.flowMax,[0,1])
+  assert.deepEqual(result.alwaysFullFlow,[0,9]);assert.deepEqual(result.extraSlots,[2,3]);assert.deepEqual(result.flowAlwaysEnabled,[0,1])
   near('cameraFov',56,76);near('cameraSpeedZoom',74,56);near('cameraDistance',result.cameraDistance[0],result.cameraDistance[0]*2)
   near('cameraHeight',result.cameraHeight[0],result.cameraHeight[0]+2.27);near('cameraSide',0,2);near('lookSpeed',.6,1.2)
   assert(result.cameraThroughWalls[0]<5.1&&result.cameraThroughWalls[1]>6,'camera walls '+result.cameraThroughWalls)
@@ -172,7 +174,7 @@ const parts={
   assert.deepEqual(lava,[true,false],'lava')
   const total=await page.evaluate(()=>{const bad=[];for(const [k,v] of [['nope',1],['gravityScale','2'],['gravityScale',NaN]])try{skyboundDev.switches.set(k,v);bad.push(k)}catch{}return bad})
   assert.deepEqual(total,[],'invalid switches are refused')
-  assert.equal(result.names+1,35,'every switch is covered')
+  assert.equal(result.names+1,36,'every switch is covered')
   await page.context().close()
  },
 
@@ -330,19 +332,19 @@ const parts={
   // Search finds each kind of thing. It has the focus on opening.
   const find=async text=>{await page.locator('.dtSearch').fill(text);return page.textContent('.dtBody')}
   assert.match(await focused(),/^Search/)
-  for(const [text,want] of [['gravity',/24 m\/s²/],['saffron amber',/Amber Gate/],['wall garden',/Play/],['seafoam',/Before Seafoam Outfit/],['json',/Raw Save/],['zzzz',/Nothing matches/]])
+  for(const [text,want] of [['gravity',/36 m\/s²/],['saffron amber',/Amber Gate/],['wall garden',/Play/],['seafoam',/Before Seafoam Outfit/],['json',/Raw Save/],['zzzz',/Nothing matches/]])
    assert.match(await find(text),want,text)
   await page.keyboard.press('Escape');assert.equal(await page.inputValue('.dtSearch'),'');assert((await state()).open,'Escape clears the search first')
   // Real values, exact numbers, and arrow keys that keep working.
   await find('gravity');await page.getByLabel('Gravity amount').fill('1.5');await page.keyboard.press('Enter')
-  assert.equal(await page.evaluate(()=>game.mechanics.gravity.normal),36)
-  assert.match(await page.textContent('.dtBody'),/36 m\/s².*normally 24 m\/s²/s)
+  assert.equal(await page.evaluate(()=>game.mechanics.gravity.normal),54)
+  assert.match(await page.textContent('.dtBody'),/54 m\/s².*normally 36 m\/s²/s)
   await page.getByLabel('Gravity amount').fill('99');await page.keyboard.press('Enter')
   assert.equal(await page.evaluate(()=>skyboundDev.switches.get('gravityScale')),2,'kept in range')
   await page.getByRole('slider',{name:'Gravity'}).focus()
   for(let i=0;i<4;i++)await page.keyboard.press('ArrowLeft')
   assert.equal(await page.evaluate(()=>skyboundDev.switches.get('gravityScale')),1.8);assert.equal(await focused(),'Gravity')
-  await page.getByRole('button',{name:'Reset Gravity 43.2 m/s²'}).click()
+  await page.getByRole('button',{name:'Reset Gravity 64.8 m/s²'}).click()
   assert(!(await page.isVisible('.dtTweaks')),'nothing left to reset')
   // Replacing the real save takes two clicks.
   await page.getByRole('button',{name:'Keep This Save'}).click()
@@ -364,7 +366,7 @@ const parts={
   await page.evaluate(()=>{window.copied='';Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{copied=t}}});frames_(2)})
   const flow=()=>page.evaluate(()=>{frames_(1);return {blocks:document.querySelectorAll('#cells i').length,on:document.querySelectorAll('#cells .on').length,wide:document.querySelector('#points').offsetWidth,amount:document.querySelector('#amount').textContent}})
   // The Flow bar has one block a point, and shrinking it drops the extra points.
-  const normal=await flow();assert.equal(normal.blocks,12)
+  const normal=await flow();assert.equal(normal.blocks,9)
   await page.evaluate(()=>{skyboundDev.switches.set('flowMax',20);game.abilities.points=20});const big=await flow()
   assert.deepEqual([big.blocks,big.on],[20,20]);assert(big.wide>normal.wide)
   await page.evaluate(()=>{skyboundDev.switches.set('flowMax',5);ticks(1)});const small=await flow()
@@ -372,16 +374,16 @@ const parts={
   // C flips between the normal game and your settings, and changes nothing you set.
   await page.evaluate(()=>{const s=skyboundDev.switches;s.reset();s.set('gravityScale',1.5);s.set('noCrash',true);s.set('alwaysFullFlow',true)})
   const feel=()=>page.evaluate(()=>({g:game.mechanics.gravity.normal,crash:game.mechanics.falling.canCrash,kept:skyboundDev.switches.get('gravityScale'),pill:document.querySelector('#devCompare').textContent}))
-  const mine={g:36,crash:false,kept:1.5,pill:'Your settingsC'}
+  const mine={g:54,crash:false,kept:1.5,pill:'Your settingsC'}
   await page.keyboard.press('`');await page.keyboard.press('`')
   assert.deepEqual(await feel(),mine)
-  await page.keyboard.press('c');assert.deepEqual(await feel(),{g:24,crash:true,kept:1.5,pill:'Normal gameC'})
+  await page.keyboard.press('c');assert.deepEqual(await feel(),{g:36,crash:true,kept:1.5,pill:'Normal gameC'})
   await page.evaluate(()=>{game.abilities.points=0;ticks(1)});assert.equal(await page.evaluate(()=>game.abilities.points),0,'cheats pause too')
   await page.click('#devCompare');assert.deepEqual(await feel(),mine)
   // Copying lists your settings and the real numbers, even while comparing.
   await page.keyboard.press('c');await page.keyboard.press('`')
   await page.getByRole('button',{name:'Copy Changes'}).click()
-  assert.equal(await page.evaluate(()=>copied),['Skybound settings','- Always Full Flow: on','- No Fall / Impact Crash: on','- Gravity: 36 m/s² (normally 24 m/s²)','','src/core/mechanics.js','gravity.normal: 24 → 36','gravity.wingsuitOpening: 22 → 33','falling.canCrash: true → false'].join('\n'))
+  assert.equal(await page.evaluate(()=>copied),['Skybound settings','- Always Full Flow: on','- No Fall / Impact Crash: on','- Gravity: 54 m/s² (normally 36 m/s²)','','src/core/mechanics.js','gravity.normal: 36 → 54','gravity.flowCharge: 30 → 45','gravity.superRun: 24 → 36','gravity.wingsuitOpening: 22 → 33','falling.canCrash: true → false'].join('\n'))
   await page.getByRole('button',{name:'Use My Settings'}).click();assert.deepEqual(await feel(),mine)
   await page.getByRole('button',{name:'Compare With Normal'}).click()
   await page.getByRole('button',{name:'Reset All'}).click();assert(!(await page.isVisible('#devCompare')))
@@ -416,8 +418,8 @@ const parts={
   // G lands the runner on safe ground under the camera.
   await page.keyboard.press('f');await page.evaluate(()=>{const {free}=skyboundDev.view;free.spot.x+=12;free.spot.z+=12;window.spot=free.spot.clone()})
   await page.keyboard.press('g')
-  const landed=await page.evaluate(()=>{ticks(180);const {pos,player,session}=game;return {far:Math.hypot(pos.x-spot.x,pos.z-spot.z),crash:!!player.crash,paused:session.paused}})
-  assert(landed.far<12&&!landed.crash&&!landed.paused,'landed '+JSON.stringify(landed))
+  const landed=await page.evaluate(()=>{ticks(180);const {pos,player,session}=game;return {far:Math.hypot(pos.x-spot.x,pos.z-spot.z),crash:!!player.crash,paused:session.paused,open:[...document.querySelectorAll('dialog[open]')].map(d=>d.id)}})
+  assert(landed.far<12&&!landed.crash&&!landed.paused&&!landed.open.length,'landed '+JSON.stringify(landed))
   // A clear screen, with menus still there, and a real picture.
   await page.keyboard.press('h');assert(!(await page.isVisible('#pause')));await page.keyboard.press('`');assert(await page.isVisible('#devTools'));await page.keyboard.press('`')
   await look()
@@ -501,11 +503,13 @@ const parts={
   if(process.env.DETAIL)console.log(result)
   assert(result.warped,'a warp backs up the save');assert(result.pine)
   assert.match(result.errors[0],/Unknown landmark: Nowhere.*Pine Ridge/);assert.match(result.errors[1],/Unknown world/);assert.match(result.errors[2],/Unknown setting/)
-  assert.deepEqual(result.gravity,[48,2]);assert(result.names>=30)
+  assert.deepEqual(result.gravity,[72,2]);assert(result.names>=30)
   assert.deepEqual([result.start.testSave,result.start.level,result.start.race],[false,null,null])
   assert.deepEqual([result.moving.speed,result.moving.onGround,result.moving.changed],[5,false,{gravityScale:2}])
   assert.deepEqual([result.level.world,result.level.level.id],[null,14]);assert(result.level.level.name);assert.equal(result.level.race.won,false)
   assert(JSON.stringify(result.level).length<700,'state stays short')
+  // Gear can be locked and unlocked, and its crate comes back with the lock.
+  assert.deepEqual(await page.evaluate(()=>{const {gear}=skyboundDev;skyboundDev.warp.toWorld?.(0);return [[...gear('wingsuit',false)],[...gear('glider',false)],[...gear('wingsuit')],game.equipment.selected]}),[['glider'],[],['wingsuit'],'wingsuit'])
   // A setting on its own is enough to protect the save.
   await refreshing(page,()=>page.evaluate(()=>skyboundDev.restore()))
   assert.deepEqual(await page.evaluate(()=>{const was=skyboundDev.backup.testing;skyboundDev.switches.set('noCrash',true);return [was,skyboundDev.backup.testing]}),[false,true])

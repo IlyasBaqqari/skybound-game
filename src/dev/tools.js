@@ -594,12 +594,12 @@ export function mountDevTools(game) {
   }
   // The ` key opens the tools from play or the pause menu, and goes back again.
   const isShortcut = (e) => (e.code === 'Backquote' || e.key === '`') && !e.repeat
-  // The game uses none of these letters.
+  // The game uses none of these letters, except G. It opens the Gear menu unless
+  // the free camera is on.
   const KEYS = {
     KeyC: () => active().length && compare(),
     KeyB: () => toast(shapes.toggle() ? 'Shapes on' : 'Shapes off'),
     KeyF: () => flyCamera(!view.free.on),
-    KeyG: () => view.free.on && landHere(),
     KeyV: () => toast('View · ' + view.nextView()),
     KeyH: () => view.setClean(!view.clean),
     KeyP: savePicture,
@@ -616,6 +616,9 @@ export function mountDevTools(game) {
         if (playing) $('pause').click()
         // The game refuses to pause during tours and travel.
         if (!overlay.hidden) open(playing)
+      } else if (plain && e.code === 'KeyG' && view.free.on) {
+        e.stopPropagation()
+        landHere()
       } else if (plain && Object.hasOwn(KEYS, e.code)) KEYS[e.code]()
       else if (view.press(e)) e.stopPropagation()
     },

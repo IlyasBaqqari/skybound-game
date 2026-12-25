@@ -81,10 +81,11 @@ try{
  await click('[data-level="3"]')
  await run('frames',12)
  await run('finish')
- assert.match(await page.textContent('#levelLoot'),/Street Rebel.*4 Stripe sets/s)
+ assert.match(await page.textContent('#levelLoot'),/Street Rebel.*4 Stripe wraps/s)
  await shot('rewards')
  await click('#free')
  await run('frames',12)
+ assert(await page.isVisible('#outfits'),'gear button')
  const watched=[]
  for(const i of [1,2,0,2,1]){
  const fresh=i>0&&!watched.includes(i)
@@ -92,9 +93,9 @@ try{
  if(fresh){
  await run('earn')
  assert(!await page.isVisible('#unlocked'))
- await click('#outfits')
+ await click('#outfits');await click('#lookTab')
  await page.selectOption('#collection',String(i))
- assert.equal(await page.textContent('#lookName'),outfit)
+ assert.equal(await page.textContent('#lookName'),'Locked outfit')
  assert(await page.isDisabled('#equip'))
  assert.match(await page.textContent('#equip'),/Visit/)
  await click('#closeLooks')
@@ -155,7 +156,7 @@ function harness(){
  if(race.score===200)break
  }
  if(!portal.cinematic)throw Error('No portal reveal')
- for(let j=0;j<560;j++)step(1/120)
+ for(let j=0;j<950;j++)step(1/120)
  },
  travel(i){
  const counts=closet.counts

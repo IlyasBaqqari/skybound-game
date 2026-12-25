@@ -81,11 +81,7 @@ function harness(){
  const gold=$('charge').style.background
  powerState.grade=3;hud()
  ok(gold!==$('charge').style.background&&$('ready').classList.contains('running')&&!$('ready').textContent.trim(),'slope colour and no countdown')
- place(from.x,from.z,angle);startSurf(20)
- for(let i=0;i<900&&powerState.grade<2;i++)tick()
- pressJump();tick()
- ok(powerState.superKicked&&player.vy>23&&player.vx*Math.sin(angle)+player.vz*Math.cos(angle)>0,'volcano kick')
- console.log('Stored pickups, steep descent and uphill wall kick passed')
+ console.log('Stored pickups, steep climbs and descent passed')
  },
  tidal(){
  build(16)
@@ -96,44 +92,15 @@ function harness(){
  platforms.push(wallTest)
  for(const jump of [false,true]){
  place(30,-274,-Math.PI/2,lakeLevel,seaFloor);startSurf(20)
- for(let i=0;i<130;i++){
+ for(let i=0;i<130&&!player.crash;i++){
  if(i===40&&jump)pressJump()
  tick();ok(pos.y<lakeLevel+3&&pos.x<47,'flat wall traversal')
  }
- pressJump();tick()
- ok(powerState.superKicked&&player.vx< -17&&player.vy>23,'flat wall kick')
+ // Any solid wall ends the run in flames, and jumping at it is no way out.
+ ok(player.crash?.burst&&!powerState.surfTime,'fatal wall')
+ tick(400);ok(!player.crash&&!transition.wipe,'respawn after wall')
  }
  platforms.pop()
- // A missed kick must return down the arc even if forward stays held.
- place(137,-272,-Math.PI/2,lakeLevel,seaFloor)
- race.nextGate=40;startSurf(20);keys.add('KeyW')
- let high=0,returned=false
- for(let i=0;i<700;i++){
- tick();high=Math.max(high,pos.y)
- ok(!transition.wipe&&!player.crash,'unassisted launch')
- if(high>lakeLevel+29&&player.ground===seaFloor){returned=true;break}
- }
- ok(returned&&player.vx<0,'vertical return to lake')
- // Sample the lower and upper edges of the painted zone.
- for(const tilt of [.7,.95,1.2,1.54]){
- place(137,-272,-Math.PI/2,lakeLevel,seaFloor)
- race.nextGate=40;startSurf(20)
- for(let i=0;i<290&&park.tilt<tilt;i++)tick()
- ok(park.tilt>=tilt,'enter ramp')
- pressJump();tick()
- for(let i=0;i<35&&park.riding;i++)tick()
- const origin=pos.clone()
- ok(powerState.superKicked&&player.vx< -17&&Math.sin(player.yaw)>.99,'reverse direction')
- let peak=pos.y
- for(let i=0;i<350&&!race.won;i++){
- if(i%12===0&&player.vy>0)pressJump()
- ok(!transition.wipe,"outside on launch")
- tick();peak=Math.max(peak,pos.y)
- }
- console.log('Kick',tilt,peak-origin.y,'m',pos.x)
- ok(race.won&&peak-origin.y>12&&peak-origin.y<16,'kick into finish')
- build(16);race.checkpoint=route[31]
- }
  },
  scene(name,x,z,a){
  race.checkpoint=route[name==='base'||name==='climb'?23:31]
@@ -142,7 +109,7 @@ function harness(){
  if(floor!==race.checkpoint){
  startSurf(20)
  if(name==='climb'){powerState.grade=2.2;chase.bankPitch=Math.atan(powerState.grade)}
- if(name==='return'){pos.y=player.camY=lakeLevel+22;player.ground=null;powerState.superKicked=true}
+ if(name==='return'){pos.y=player.camY=lakeLevel+22;player.ground=null}
  }
  race.nextGate=name==='climb'?28:name==='lake'?36:name==='base'?28:40
  toast('');frame(previous)

@@ -41,7 +41,7 @@ try{
  await page.setViewportSize({width:390,height:844})
  await run('fill')
  await shot('buttons')
- await page.tap('#surfChoice');await run('update')
+ await run('power','surf')
  await page.tap('#activate');assert.equal((await run('state')).surf,20)
  for(const [w,h] of [[360,640],[844,390]]){
  await page.setViewportSize({width:w,height:h})
@@ -50,8 +50,8 @@ try{
  await page.tap('#jump');await run('tick',4)
  const state=await run('state')
  assert.equal(state.ground,false);assert.equal(state.armed,'dash')
- await page.tap('#activate');assert((await run('state')).dash)
- await run('power','jump');await page.tap('#activate');assert((await run('state')).jump)
+ await run('hold');assert((await run('state')).dash)
+ await run('power','jump');await run('hold');assert((await run('state')).jump)
  await page.tap('#map');assert(await page.locator('#map.large').count());await page.tap('#map')
  }
  assert.deepEqual(errors,[])
@@ -68,10 +68,15 @@ function harness(){
  const key=code=>{for(const t of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(t,{code}))}
  return {
  tick,
- update(){hud()},
+ // Hold the on-screen button until the first stage is ready.
+ hold(){
+ const at={pointerId:1,bubbles:true},btn=$('activate')
+ btn.setPointerCapture=()=>{}
+ btn.dispatchEvent(new PointerEvent('pointerdown',at));tick(80);btn.dispatchEvent(new PointerEvent('pointerup',at))
+ },
  state(){return {surf:powerState.surfTime,armed:abilities.armed,dash:!!powerState.dash,jump:powerState.boostJump,ground:!!player.ground}},
- fill(){abilities.points=12;hud()},
- power(kind){spawn();abilities.stack.length=0;abilities.store(kind);abilities.points=12;hud()},
+ fill(){abilities.points=9;hud()},
+ power(kind){spawn();abilities.stack.length=0;abilities.store(kind);abilities.points=9;hud()},
  render(x,y,z,a,b){
  if(x!=null){place(x,y,z);player.yaw=runner.rotation.y=a;player.pitch=b}
  resize();frame(previous)
@@ -114,8 +119,7 @@ function harness(){
  }
  }
  assert(shoal,'shoal fixture')
- abilities.points=12;key('Digit3')
- assert(!abilities.armed&&abilities.points===12,'locked puzzle')
+ assert(!abilities.armed&&!abilities.owns('surf'),'locked puzzle')
  const p=tide.items[12].root.position
  place(p.x,p.y-1.5,p.z);tick(1)
  assert(powerState.surfTime===8&&!abilities.armed,'instant eight-second pickup')
@@ -135,8 +139,8 @@ function harness(){
  assert(tide.items.filter(o=>o.piece&&o.root.visible).length===12-end,'saved pieces')
  },
  surf(){
- place(458,5,421);tick(1);this.fill()
- key('Digit3');assert(abilities.armed==='surf'&&!abilities.points,'banked')
+ place(458,5,421);tick(1);abilities.stack=['surf']
+ assert(abilities.armed==='surf','stored')
  key('ShiftRight');assert(powerState.surfTime===20&&!abilities.armed&&!player.swimming,'start while swimming')
  tick(40);assert(player.ground===seaFloor&&Math.abs(player.vz+22.5)<.01,'surface')
  key('Space');tick(12);assert(pos.y>5.5&&!player.ground,'water jump')

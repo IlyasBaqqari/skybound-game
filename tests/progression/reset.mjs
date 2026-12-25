@@ -12,6 +12,7 @@ try{
  await page.addInitScript(()=>window.requestAnimationFrame=f=>window.frame=f)
  await injectMain(page,`
  window.seedProgress=()=>{
+ wear('glider')
  for(const r of rings)if(['Basecamp','Pine Ridge'].includes(r.area.name))takeRing(r)
  localStorage.setItem('skybound-solara-jigsaw-v1','511')
  localStorage.setItem('other-save','keep')
@@ -46,7 +47,7 @@ try{
  }
  await page.goto(baseURL)
  await page.evaluate(()=>window.seedProgress())
- await page.click('#outfits')
+ await page.click('#outfits');await page.click('#lookTab')
  await page.locator('#looks button').nth(1).click()
  await page.click('#equip')
  await page.click('#gearTab')
@@ -79,14 +80,12 @@ try{
  // Keep the UI and second reset checks independent of playing the courses.
  await page.evaluate(()=>localStorage.removeItem('skybound-onboarding-v1'))
  await page.reload()
- await page.click('#outfits')
+ await page.click('#outfits');await page.click('#lookTab')
  assert.equal(await page.textContent('#worldCount'),'0')
  assert.equal(await page.locator('#looks .lock svg').count(),5)
  await page.locator('#looks button').nth(1).click()
  assert(await page.isDisabled('#equip'))
- await page.click('#gearTab')
- await page.locator('#patterns button').nth(3).click()
- assert(await page.isDisabled('#equip'))
+ assert(!await page.isVisible('#gearTab'),'no wraps without gear')
  assert.equal(await page.locator('.newLook').count(),0)
  await page.click('#lookTab')
  for(const [width,height] of [[390,844],[812,375],[360,640]]){

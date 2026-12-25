@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 const browser=await launchBrowser()
 try{
  const page=await browser.newPage({viewport:{width:1200,height:830}})
- await page.addInitScript(existingPlayer)
+ await page.addInitScript(existingPlayer,{gear:true})
  const errors=[]
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  page.on('console',m=>{if(m.type()==='log')console.log(m.text());if(m.type()==='error'){errors.push(m.text());console.log(m.text().slice(0,340))}})

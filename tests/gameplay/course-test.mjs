@@ -111,7 +111,7 @@ function harness(){
  controls.stickZ=0;tick(30)
  assert(player.ground===rest,'halfway ledge '+t.order+' '+[rest.x,rest.y,rest.z])
  player.yaw=prev.heading
- }else if(index<t.sequence.length-1)tick(kind==='jump'?(early?68:late?239:118):(early?6:late?52:24))
+ }else if(index<t.sequence.length-1)tick(kind==='jump'?(early?68:late?150:118):(early?6:late?52:24))
  }
  assert(!abilities.armed,'charge consumption')
  jumped=true

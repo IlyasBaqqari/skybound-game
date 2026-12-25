@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 const browser=await launchBrowser()
 try{
  const page=await browser.newPage({viewport:{width:1150,height:750}})
- await page.addInitScript(existingPlayer)
+ await page.addInitScript(existingPlayer,{gear:true})
  const errors=[]
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,140))})
@@ -16,9 +16,10 @@ try{
  while(portal.cinematic)step(1/120)
  }
  window.change=level=>build(level)
+ window.places=()=>[...new Set(rings.map(r=>r.area.name))]
  window.applied=()=>{
- const wing=suit.children[0].material
- return [wing.map?.uuid||null,canopy.children.at(-1).material===wing,paint.shell.color.getHex()]
+ const wing=suit.children[0].material,dome=gear.dome.children[0].material
+ return [wing.map?.uuid||null,canopy.children.at(-1).material===wing&&(!wing.map||dome===wing),paint.shell.color.getHex()]
  }
  window.air=state=>{
  pos.set(0,223,-57);player.camY=pos.y;player.ground=null
@@ -45,9 +46,11 @@ try{
  assert.match(await page.textContent('#reward'),/Pine Ridge/)
  await page.click('#unlocked')
  assert.equal(await patterns.nth(3).getAttribute('aria-pressed'),'true')
- await shot('wing')
- await page.click('#canopyView')
- await shot('canopy')
+ // The wrap comes on its roll first, then the icons try it on the gear.
+ const models=page.locator('#gearViews button')
+ assert.equal(await models.count(),3)
+ assert.equal(await models.first().getAttribute('data-model'),'roll')
+ for(const id of ['wingsuit','glider']){await page.click('#gearViews [data-model='+id+']');await shot(id)}
  await page.click('#equip')
  const [texture,both]=await applied()
  assert(texture&&both)
@@ -103,7 +106,7 @@ try{
  await patterns.last().click()
  assert(!await page.isDisabled('#equip'))
  await close()
- await page.evaluate(()=>{for(const name of [...document.querySelectorAll('#patterns button>span:first-of-type')].map(el=>el.firstChild.textContent))window.complete(name)})
+ await page.evaluate(()=>{for(const name of window.places())window.complete(name)})
  assert.deepEqual(await page.evaluate(()=>window.progress()),[300,11,11])
  await open()
  const designs=await page.evaluate(()=>[...document.querySelectorAll('#patterns canvas')].map(canvas=>canvas.toDataURL()))
