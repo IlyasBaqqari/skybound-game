@@ -1,5 +1,5 @@
 // Checks the running dev server, or a built file if given one.
-import {baseURL,launchBrowser} from '../helpers/browser.mjs'
+import {baseURL,injectMain,launchBrowser} from '../helpers/browser.mjs'
 import assert from 'node:assert/strict'
 const file=process.argv[2]
 const url=file?baseURL+'/loading-check/':baseURL
@@ -7,6 +7,7 @@ const browser=await launchBrowser({loading:true})
 async function open(init,options={},arg){
  const page=await browser.newPage({viewport:{width:900,height:560},...options})
  if(file)await page.route(url,r=>r.fulfill({path:file,contentType:'text/html'}))
+ else await injectMain(page,'window.game={transition}')
  await page.addInitScript(init,arg)
  await page.goto(url)
  return page
@@ -32,8 +33,7 @@ const watch=()=>{
     painted:performance.getEntriesByType('paint').length>0,
     covers:box.width===innerWidth&&box.height===innerHeight&&getComputedStyle(screen).position==='fixed',
     tips:[...tips],
-    fits:allFit,
-    loaded:document.readyState==='complete'
+    fits:allFit
    }
   }
   return get.apply(this,args)
@@ -43,7 +43,7 @@ try{
  for(const options of [{},{viewport:{width:320,height:568},hasTouch:true,isMobile:true},{viewport:{width:740,height:360},hasTouch:true,isMobile:true}]){
   const page=await open(watch,options)
   const {tips,...start}=await page.evaluate(()=>window.start)
-  assert.deepEqual(start,{painted:true,covers:true,fits:true,loaded:false})
+  assert.deepEqual(start,{painted:true,covers:true,fits:true})
   assert(tips.length>20&&!tips.includes('Loading'),'tips are chosen')
   const keys=tips.filter(t=>/\b[B-HJ-Z]\b/.test(t)),taps=tips.filter(t=>/\b(Tap|Swipe)\b/.test(t))
   assert.equal(keys.length>0,!options.hasTouch,'only keyboard players get keys: '+keys)
@@ -72,9 +72,21 @@ try{
    for(let i=0;i<d.length;i+=4)if(d[i]+d[i+1]+d[i+2]<30)n++
    return n/(d.length/4)
   },(await page.screenshot()).toString('base64'))
-  assert.deepEqual(await step(1),['started','visible'],phase+' first frame')
+  await page.evaluate(()=>new Promise(done=>{
+   const image=new Image
+   image.onerror=done
+   document.body.append(image)
+   image.src='data:,'
+  }))
+  assert.deepEqual(await step(1),['started','visible'],phase+' first frame, and a broken image is no failure')
   assert(await black()<.1,phase+' starts on the loading screen')
-  assert.deepEqual(await step(5),['started','visible'],phase+' closing')
+  assert.deepEqual(await step(6),['started','visible'],phase+' closing')
+  if(phase==='welcome'){
+   const box=await page.locator('#lesson button').first().boundingBox()
+   await page.mouse.click(box.x+box.width/2,box.y+box.height/2)
+   for(const key of ['Enter','Space','Escape'])await page.keyboard.press(key)
+   assert(await page.evaluate(()=>document.getElementById('lesson').open),'the welcome card can\'t be dismissed unseen')
+  }
   const closing=await black()
   assert(closing>.2&&closing<.9,phase+' dots close over the screen, black '+closing)
   assert.deepEqual(await step(4),['started covered','hidden'],phase+' covered')
@@ -82,8 +94,15 @@ try{
   await step(5)
   const opening=await black()
   assert(opening>.1&&opening<.95,phase+' dots open on the game, black '+opening)
+  // Travel that starts now must not freeze the wipe.
+  if(!file&&phase==='welcome')await page.evaluate(()=>game.transition.pendingLevel=0)
   assert.equal(await step(6),null,phase+' cleared')
-  assert.equal(await page.isVisible('#lesson'),phase==='welcome')
+  if(phase==='tour')assert(!await page.isVisible('#lesson'))
+  else if(file){
+   assert(await page.isVisible('#lesson'))
+   await page.keyboard.press('Enter')
+   assert(!await page.isVisible('#lesson'),'the welcome card works after the wipe')
+  }
   await page.close()
  }
  const broken=await open(()=>HTMLCanvasElement.prototype.getContext=()=>null)

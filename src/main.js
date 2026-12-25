@@ -829,6 +829,7 @@ function frame(now) {
   // Paint one fully covered frame before constructing the new scene.
   if (transition.pendingLevel !== null) {
     if (!advanceTransition(dt)) {
+      loading.wipe(dt)
       requestAnimationFrame(frame)
       return
     }

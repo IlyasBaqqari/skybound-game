@@ -23,8 +23,6 @@ html {
   gap: 24px;
   padding: 19vh 20px max(6vh, 24px);
   overflow: hidden;
-  /* The game underneath is ready as soon as the wipe starts. */
-  pointer-events: none;
   color: white;
   font:
     600 18px/1.4 Barlow,
@@ -37,6 +35,7 @@ html {
 /* The wipe is solid black by now, so take the scene away behind it. */
 #loading.covered {
   background: none;
+  pointer-events: none;
 }
 #loading.covered > :not(canvas) {
   visibility: hidden;

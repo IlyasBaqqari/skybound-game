@@ -5,12 +5,16 @@ import { createWipe } from '../core/boundaries.js'
 export async function createLoading() {
   let screen = document.getElementById('loading')
 
-  // The tests expect a built game at the page's load event, which would otherwise
-  // fire during the wait below. An open document holds it back until built().
-  const hold = document.createElement('iframe')
-  hold.hidden = true
-  screen.append(hold)
-  hold.contentDocument.open()
+  // The welcome card can be open and focused under the screen, so don't let anyone
+  // dismiss it unseen. Movement keys still count, so they can be held early.
+  const block = (event) => {
+    if (!screen?.isConnected || (event.type === 'keydown' && event.code !== 'Escape')) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
+  // Blocking mousedown keeps the card's button focused.
+  const blocked = ['mousedown', 'click', 'keydown']
+  for (const type of blocked) addEventListener(type, block, true)
 
   // Building the world blocks the page, so let the screen paint first.
   // A background tab doesn't paint, so never wait long.
@@ -23,20 +27,22 @@ export async function createLoading() {
   let time = 0
   return {
     built() {
-      hold.remove()
       if (!screen?.isConnected) return
       // On a first visit the welcome card is already open, and only a popover can cover it.
       screen.popover = 'manual'
       screen.showPopover?.()
     },
     // Called after every frame. The travel wipe closes over the screen, then opens on the game.
-    // It only covers the view. The game underneath is already running.
+    // The game underneath is already running, and takes clicks once the scene is gone.
     wipe(dt) {
       if (!screen?.isConnected) return
-      if (!drawWipe) {
-        // The first frame is slow, so start counting from the next one.
-        drawWipe = createWipe(screen)
+      if (!screen.classList.contains('started')) {
         screen.classList.add('started')
+        return
+      }
+      if (!drawWipe) {
+        // This dt holds the slow first frame, so start counting from the next one.
+        drawWipe = createWipe(screen)
         return
       }
       time += dt
@@ -46,7 +52,10 @@ export async function createLoading() {
         return
       }
       drawWipe(time)
-      if (time >= 0.4) screen.classList.add('covered')
+      if (time >= 0.4 && !screen.classList.contains('covered')) {
+        screen.classList.add('covered')
+        for (const type of blocked) removeEventListener(type, block, true)
+      }
     },
   }
 }

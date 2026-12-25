@@ -6,6 +6,23 @@ const port=Number(process.env.SKYBOUND_PORT??3000)
 if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid SKYBOUND_PORT')
 export const baseURL='http://localhost:'+port
 
+// The game waits for its loading screen to paint, but tests expect a built game at the page's
+// load event. An open document holds that event back until the game is built or has failed.
+const holdLoad=()=>addEventListener('DOMContentLoaded',()=>{
+ const screen=document.getElementById('loading')
+ const ready=()=>screen.matches('[popover],.failed')
+ if(!screen||ready())return
+ const frame=document.createElement('iframe')
+ frame.hidden=true
+ document.body.append(frame)
+ frame.contentDocument.open()
+ new MutationObserver((_,observer)=>{
+  if(!ready())return
+  observer.disconnect()
+  frame.remove()
+ }).observe(screen,{attributes:true})
+})
+
 // Tests start with the loading screen gone, so it never covers a screenshot.
 // Pass loading to keep it.
 export async function launchBrowser({webgl=true,loading=false}={}){
@@ -16,14 +33,13 @@ export async function launchBrowser({webgl=true,loading=false}={}){
  if(webgl)args.push('--enable-unsafe-swiftshader')
  if(process.env.SKYBOUND_IN_PROCESS_GPU==='1')args.push('--in-process-gpu')
  const browser=await chromium.launch({executablePath,args})
- if(!loading){
-  // Playwright's browser.newPage() calls newContext() too.
-  const newContext=browser.newContext.bind(browser)
-  browser.newContext=async options=>{
-   const context=await newContext(options)
-   await context.addInitScript(()=>addEventListener('load',()=>document.getElementById('loading')?.remove()))
-   return context
-  }
+ // Playwright's browser.newPage() calls newContext() too.
+ const newContext=browser.newContext.bind(browser)
+ browser.newContext=async options=>{
+  const context=await newContext(options)
+  await context.addInitScript(holdLoad)
+  if(!loading)await context.addInitScript(()=>addEventListener('load',()=>document.getElementById('loading')?.remove()))
+  return context
  }
  return browser
 }
