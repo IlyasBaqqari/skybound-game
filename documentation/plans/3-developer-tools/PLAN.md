@@ -10,10 +10,10 @@ updated: 2026-12-25
 
 ## Resume here
 
-- **State:** all five stages are done on `claude/developer-tools`, and the full check passed at `7c5bc8b`. A usability pass on the menu is on `claude/dev-tools-ux` and passes `npm run test:dev-tools`.
+- **State:** all five stages are done on `claude/developer-tools`, and the full check passed at `7c5bc8b`. `claude/dev-tools-ux` adds an easier menu, compare, copy changes, hidden shapes and camera tools. It passes `npm run test:dev-tools`.
 - **Next:** the owner compares the two menus, then decides whether to merge the new one.
 - **Blockers:** none.
-- **Unverified:** the full check on the usability pass. It changes only the tools, their styles, tests and docs.
+- **Unverified:** the full check on `claude/dev-tools-ux`. It changes the Flow gauge and moves camera numbers into `mechanics.js`.
 - **Last checked commit:** `7c5bc8b`
 
 ## Goal and limits

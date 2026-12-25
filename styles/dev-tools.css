@@ -1006,6 +1006,100 @@
   line-height: 1.4;
 }
 
+/* H clears the screen for recording. The free camera keeps only its controls */
+body:is(.devClean, .devFree)
+  > :not(#game, #overlay, dialog, #devToolsTrigger, #devLoading, #devFreeBar, #devHud, #toast) {
+  visibility: hidden !important;
+}
+body.devClean > :is(#devFreeBar, #devHud, #toast) {
+  visibility: hidden !important;
+}
+body.devFree :is(#stick, #pause) {
+  visibility: visible;
+}
+#devFreeBar {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 14px;
+  background: #102039e6;
+  color: #fff;
+  font:
+    700 13px Barlow,
+    sans-serif;
+  white-space: nowrap;
+}
+body.devFree #devFreeBar {
+  display: flex;
+}
+@media (max-width: 820px), (max-height: 520px) {
+  /* Keep a way back without a keyboard, clear of the stick */
+  body.devClean #pause {
+    visibility: visible;
+    opacity: 0.4;
+  }
+  #devFreeBar {
+    top: 64px;
+    bottom: auto;
+  }
+}
+.dtKey {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #0b192d;
+  border: 1px solid #ffffff2a;
+  color: #fff;
+  font:
+    700 12px Barlow,
+    sans-serif;
+}
+
+/* Which settings are in play. Tap it, or press C */
+#devCompare {
+  position: fixed;
+  z-index: 6;
+  left: var(--pad, 24px);
+  top: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 7px 0 12px;
+  border-radius: 999px;
+  background: #3d2116e6;
+  border: 1px solid #ff7628;
+  color: #ffd9c0;
+  font:
+    700 13px Barlow,
+    sans-serif;
+}
+#devCompare.normal {
+  background: #102039e6;
+  border-color: #8fb1d4;
+  color: #fff;
+}
+#devCompare kbd {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #ffffff26;
+  font:
+    700 11px Barlow,
+    sans-serif;
+}
+.dtTweaks.comparing .dtTweak {
+  opacity: 0.5;
+}
+.dtOffscreen {
+  position: fixed;
+  left: -999px;
+}
+
 /* Search, save safety and the list of changed settings */
 .dtSearch {
   flex: 1 1 200px;

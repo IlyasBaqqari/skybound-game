@@ -1,15 +1,19 @@
 import '../../styles/dev-tools.css'
 import { names, order } from '../levels/campaign.js'
 import { newLesson } from '../levels/lessons.js'
+import { toast } from '../ui/hud.js'
 import { worlds } from '../worlds/shared/portal.js'
 import { backup } from './backup.js'
+import { createCameraTools } from './camera.js'
 import { CONTROLS, control, describe, keysIn } from './controls.js'
-import { button, el } from './elements.js'
+import { button, copyText, el } from './elements.js'
 import { createDevHud } from './hud.js'
 import { PRESETS } from './presets.js'
 import { createSaveEditor } from './save.js'
 import { renderSearch } from './search.js'
-import { active, connectSwitches, switches } from './switches.js'
+import { createShapes } from './shapes.js'
+import { active, connectSwitches, DEFAULTS, realChanges, switches } from './switches.js'
+import { renderCamera } from './tabs/camera.js'
 import { renderCampaign } from './tabs/campaign.js'
 import { renderCollectibles } from './tabs/collectibles.js'
 import { renderCosmetics } from './tabs/cosmetics.js'
@@ -43,7 +47,8 @@ const GROUPS = [
     tabs: [
       { id: 'powerups', label: 'Powers & Flow', draw: renderPowers },
       { id: 'physics', label: 'Physics & Movement', draw: renderPhysics },
-      { id: 'hud', label: 'Dev HUD', draw: renderHud },
+      { id: 'camera', label: 'Camera', draw: renderCamera },
+      { id: 'hud', label: 'HUD & Shapes', draw: renderHud },
     ],
   },
 ]
@@ -76,6 +81,8 @@ export function mountDevTools(game) {
   const save = createSaveEditor(game)
   const warp = createWarp(game)
   const devHud = createDevHud(game)
+  const view = createCameraTools(game)
+  const shapes = createShapes({ ...game, freeCamera: view.free })
   save.captureHighland()
 
   let tab = 'presets'
@@ -101,7 +108,14 @@ export function mountDevTools(game) {
   const dialog = el('dialog', { id: 'devTools', 'aria-labelledby': 'dtHeading' })
   const loading = el('div', { id: 'devLoading', role: 'status', text: 'Loading save…' })
   loading.hidden = true
-  document.body.append(trigger, dialog, loading)
+  // In play this says which game you're feeling, and flips it on touch screens.
+  const comparePill = el('button', { id: 'devCompare', type: 'button', onclick: () => compare() })
+  const freeBar = el('div', { id: 'devFreeBar' }, [
+    el('b', { text: 'Free camera' }),
+    button('Move Runner Here · G', 'sm mint', () => landHere()),
+    button('Stop · F', 'sm primary', () => flyCamera(false)),
+  ])
+  document.body.append(trigger, comparePill, freeBar, dialog, loading)
 
   const stats = el('div', { class: 'dtStats' })
   const saveBar = el('div', { class: 'dtSaveBar' })
@@ -186,15 +200,18 @@ export function mountDevTools(game) {
     }
   }
   function closeAndPlay() {
-    keepPlaying = true
+    keepPlaying = dialog.open
     dialog.close()
     resume()
+    // The free camera keeps the game frozen.
+    if (view.free.on) session.paused = true
   }
 
   // Warps and other moves that drop you back into the game.
   function play(action, done, failed) {
     attempt(() => {
       backup.protect()
+      view.setFree(false)
       if (action() === false) throw Error(failed)
       closeAndPlay()
       setStatus(done)
@@ -210,6 +227,58 @@ export function mountDevTools(game) {
       setStatus(message)
       render()
     })
+  }
+  const tell = (text) => (dialog.open ? setStatus(text) : toast(text))
+  function flyCamera(on) {
+    if (on && (dialog.open || !overlay.hidden)) closeAndPlay()
+    if (!view.setFree(on)) toast('Wait for this to finish first')
+  }
+  // Safe ground at the camera's spot, on top of whatever is there.
+  function landHere() {
+    const { x, z } = view.free.spot
+    play(() => warp.toCoords(x, NaN, z), 'Moved the runner')
+  }
+  async function savePicture() {
+    const blob = await view.picture()
+    if (!blob) return tell('Your browser could not save the picture')
+    const place = session.mode ? names[session.mode - 1] : worlds[region.worldIndex].name
+    const link = el('a', {
+      href: URL.createObjectURL(blob),
+      download: 'skybound-' + place.toLowerCase().replace(/\W+/g, '-') + '-' + Date.now() + '.png',
+    })
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+    tell('Picture saved to your downloads')
+  }
+  function drawPill() {
+    comparePill.hidden = !active().length
+    comparePill.classList.toggle('normal', switches.comparing)
+    comparePill.replaceChildren(
+      switches.comparing ? 'Normal game' : 'Your settings',
+      el('kbd', { text: 'C' }),
+    )
+  }
+  function compare() {
+    switches.compare()
+    hud()
+    devHud.refresh()
+    drawPill()
+    if (!dialog.open) return
+    setStatus(switches.comparing ? 'Playing with normal settings' : 'Playing with your settings')
+    render()
+  }
+  // Names and numbers someone can paste into a note or mechanics.js.
+  async function copyChanges() {
+    const settings = active().map(([key, value]) => {
+      const c = control(key)
+      if (!c.value) return '- ' + c.label + ': on'
+      return '- ' + c.label + ': ' + c.value(value) + ' (normally ' + c.value(DEFAULTS[key]) + ')'
+    })
+    const numbers = realChanges().map(([name, from, to]) => name + ': ' + from + ' → ' + to)
+    const text = ['Skybound settings', ...settings]
+    if (numbers.length) text.push('', 'src/core/mechanics.js', ...numbers)
+    const copied = await copyText(text.join('\n'), dialog)
+    setStatus(copied ? 'Copied your changes' : 'Your browser blocked copying')
   }
   function resetSwitches(keys, message) {
     switches.reset(keys)
@@ -322,7 +391,12 @@ export function mountDevTools(game) {
   function drawTweaks() {
     const changed = active()
     tweaks.hidden = !changed.length
+    tweaks.classList.toggle('comparing', switches.comparing)
     tweaks.replaceChildren(
+      button(switches.comparing ? 'Use My Settings' : 'Compare With Normal', 'sm', compare, {
+        title: 'Press C in play',
+      }),
+      button('Copy Changes', 'sm mint', copyChanges),
       button('Reset All', 'sm danger', () =>
         resetSwitches(
           CONTROLS.map((c) => c.key),
@@ -349,7 +423,9 @@ export function mountDevTools(game) {
     const badges = {
       powerups: switches.changed(keysIn('Powers', 'Flow')),
       physics: switches.changed(keysIn('Movement', 'Flight', 'World')),
-      hud: devHud.config.enabled ? 'ON' : 0,
+      camera:
+        switches.changed(keysIn('Camera')) + Number(view.view !== 'normal') + Number(view.clean),
+      hud: devHud.config.enabled || shapes.on ? 'ON' : 0,
     }
     nav.replaceChildren(
       ...GROUPS.map((group) =>
@@ -434,6 +510,7 @@ export function mountDevTools(game) {
       nav.scrollLeft =
         current.offsetLeft - nav.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2
     devHud.refresh()
+    drawPill()
   }
 
   const ui = {
@@ -442,6 +519,11 @@ export function mountDevTools(game) {
     save,
     warp,
     devHud,
+    shapes,
+    view,
+    flyCamera,
+    landHere,
+    savePicture,
     render,
     setStatus,
     play,
@@ -487,15 +569,33 @@ export function mountDevTools(game) {
   }
   // The ` key opens the tools from play or the pause menu, and goes back again.
   const isShortcut = (e) => (e.code === 'Backquote' || e.key === '`') && !e.repeat
-  window.addEventListener('keydown', (e) => {
-    if (!isShortcut(e) || document.querySelector('dialog[open]')) return
-    // Otherwise the key is typed into the search box.
-    e.preventDefault()
-    const playing = overlay.hidden
-    if (playing) $('pause').click()
-    // The game refuses to pause during tours and travel.
-    if (!overlay.hidden) open(playing)
-  })
+  // The game uses none of these letters.
+  const KEYS = {
+    KeyC: () => active().length && compare(),
+    KeyB: () => toast(shapes.toggle() ? 'Shapes on' : 'Shapes off'),
+    KeyF: () => flyCamera(!view.free.on),
+    KeyG: () => view.free.on && landHere(),
+    KeyV: () => toast('View · ' + view.nextView()),
+    KeyH: () => view.setClean(!view.clean),
+    KeyP: savePicture,
+  }
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (document.querySelector('dialog[open]')) return
+      const plain = !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey
+      if (isShortcut(e)) {
+        // Otherwise the key is typed into the search box.
+        e.preventDefault()
+        const playing = overlay.hidden
+        if (playing) $('pause').click()
+        // The game refuses to pause during tours and travel.
+        if (!overlay.hidden) open(playing)
+      } else if (plain && Object.hasOwn(KEYS, e.code)) KEYS[e.code]()
+      else if (view.press(e)) e.stopPropagation()
+    },
+    true,
+  )
   dialog.addEventListener('keydown', (e) => {
     e.stopPropagation()
     const typing = e.target.matches('textarea, input[type=search], input[type=number]')
@@ -536,10 +636,14 @@ export function mountDevTools(game) {
     save,
     warp,
     switches,
+    shapes,
+    view,
+    realChanges,
     backup,
     reveal: tide.reveal,
   }
 
+  drawPill()
   arrive()
   positionTrigger()
   document.body.dataset.devTools = 'ready'

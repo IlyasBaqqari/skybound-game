@@ -8,7 +8,7 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 
 | Area | Where to look |
 | --- | --- |
-| Speeds, jumps, gravity, power and Flow numbers | [Mechanics](../src/core/mechanics.js) |
+| Speeds, jumps, gravity, power, Flow and camera numbers | [Mechanics](../src/core/mechanics.js) |
 | Input, pause, onboarding and travel | [Bindings](../src/core/input.js), [control state](../src/core/controls.js), [menu](../src/ui/menu.js) and [session](../src/progression/session.js) |
 | Running, jumping, landing and retries | [Locomotion](../src/player/locomotion.js), [steering](../src/player/steering.js), [jumps](../src/player/jumps.js), [walls](../src/player/walls.js), [collision](../src/player/collision.js), [landing](../src/player/landing.js) and [recovery](../src/player/recovery.js) |
 | Flight, swimming and Super Run | [Flight](../src/player/flight.js), [swimming](../src/player/swimming.js) and [surf](../src/player/surf.js) |
@@ -102,6 +102,20 @@ Run `npm run dev:tools` and press **`` ` ``** to open the tools, and again to go
 - **Needs Apply:** collectibles, jigsaws, levels, lessons and cosmetics. Apply writes the save, refreshes the page and puts you back where you were. Presets and raw saves do this in one click.
 - **Your save is safe:** it is copied before the first warp, slider or save change. After that you're on a test save, even across refreshes. **Restore My Save** brings the real one back exactly. **Keep This Save** makes the test save the real one.
 
+These keys work while you play:
+
+| Key | What it does |
+| --- | --- |
+| `` ` `` | Open or close the tools |
+| `C` | Compare your settings with the normal game |
+| `B` | Show or hide collision boxes, or whichever shapes you last had on |
+| `V` | Next view, such as first person |
+| `F` | Free camera. `G` moves the runner there |
+| `H` | Hide the HUD |
+| `P` | Save a picture |
+
+**Copy Changes** lists your settings and the `mechanics.js` numbers behind them.
+
 Saves belong to one address, so a different port has a separate save.
 
 | To add | Edit |
@@ -110,6 +124,7 @@ Saves belong to one address, so a different port has a separate save.
 | A preset | [presets.js](../src/dev/presets.js) |
 | A kind of warp | [warp.js](../src/dev/warp.js) |
 | A save edit | [save.js](../src/dev/save.js) |
+| A shape or a view | [shapes.js](../src/dev/shapes.js) or [camera.js](../src/dev/camera.js) |
 
 `window.skyboundDev` offers the same actions in the console, such as `skyboundDev.loadPreset('before-bonus-slot')`. Check changes with `npm run test:dev-tools`, which takes about a minute and starts its own servers.
 

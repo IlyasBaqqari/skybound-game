@@ -30,15 +30,18 @@ const manualFrames=()=>{
  window.frames_=(n=1,ms=1000/60)=>{while(n--){const now=queue;queue=[];clock+=ms;for(const f of now)f(performance.now()+clock)}}
 }
 const probe=`
-window.game={player,pos,powerState,session,region,race,rings,platforms,abilities,keys,controls,surface,water,tide,closet,journey,tour,recovery,charging,surf,flightGearControls,mechanics,build,step,resume}
+window.game={camera,scene,canvas:renderer.domElement,runner:avatar.runner,player,pos,powerState,session,region,race,rings,platforms,abilities,keys,controls,surface,water,tide,closet,journey,tour,recovery,charging,surf,flightGearControls,mechanics,build,step,resume}
+if(window.skipDrawing)renderer.render=()=>{}
 window.ticks=n=>{while(n--)step(1/120)}
 `
-async function open(url,{save=existingPlayer,arg,size=[900,640]}={}){
- const context=await browser.newContext({viewport:{width:size[0],height:size[1]}})
+async function open(url,{save=existingPlayer,arg,size=[900,640],touch=false,draw=true}={}){
+ const context=await browser.newContext({viewport:{width:size[0],height:size[1]},hasTouch:touch,isMobile:touch})
  const page=await context.newPage()
  page.on('pageerror',e=>errors.push(e.message))
  page.on('console',m=>m.type()==='error'&&errors.push(m.text()))
  await page.addInitScript(manualFrames)
+ // Software drawing is most of the cost. Only parts that look at the game need it.
+ if(!draw)await page.addInitScript('window.skipDrawing=true')
  // Seed the save once. Later reloads must read what the tools wrote.
  await page.addInitScript(`if(!sessionStorage.seeded){sessionStorage.seeded=1;(${save})(${JSON.stringify(arg)})}`)
  await injectMain(page,probe)
@@ -47,8 +50,8 @@ async function open(url,{save=existingPlayer,arg,size=[900,640]}={}){
  return page
 }
 const ready=page=>page.waitForSelector('body[data-dev-tools=ready]')
-// Small pages keep software drawing cheap. Parts that click the menus ask for a real size.
-async function tools(options={}){options={size:[320,240],...options};const page=await open(toolsURL,options);await ready(page);return page}
+// Parts that click the menus ask for a real size.
+async function tools(options={}){options={size:[320,240],draw:false,...options};const page=await open(toolsURL,options);await ready(page);return page}
 const saveOf=page=>page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([k])=>!k.startsWith('skybound-dev-')).sort()))
 // Actions that refresh the page.
 async function refreshing(page,action){
@@ -125,6 +128,17 @@ const parts={
    const has=abilities.has;abilities.has=()=>false
    both('flowAlwaysEnabled',true,()=>{flow();abilities.gain(12);charging.choose('surf');return abilities.stack.length})
    abilities.has=has
+   // Camera. A paused frame draws the camera without moving the game.
+   const {camera,scene,canvas}=game
+   const look=(run=0)=>{at();player.pitch=.15;player.camY=pos.y;if(run){keys.add('KeyW');controls.touchSprint=true}for(let i=0;i<240;i++)step(dt);session.paused=false;frames_(12,1000);const fov=camera.fov;keys.clear();session.paused=true;frames_(1);session.paused=false;return {fov,x:camera.position.x-pos.x,y:camera.position.y-pos.y,z:camera.position.z-pos.z}}
+   both('cameraFov',20,()=>look().fov)
+   both('cameraSpeedZoom',0,()=>look(1).fov)
+   both('cameraDistance',2,()=>look().z)
+   both('cameraHeight',4,()=>look().y)
+   both('cameraSide',2,()=>look().x)
+   both('cameraThroughWalls',true,()=>{const wall={x:spot.x,z:spot.z+6,w:20,d:2,y:spot.y+20};platforms.push(wall);const z=look().z;platforms.splice(platforms.indexOf(wall),1);return z})
+   both('lookSpeed',2,()=>{at();controls.drag=1;const from=player.yaw;canvas.onpointermove({pointerId:1,movementX:-100,movementY:0});controls.drag=null;return player.yaw-from})
+   both('haze',0,()=>{look();return scene.fog.density})
    out.restored=JSON.stringify(mechanics)===original
    out.names=Object.keys(out).filter(k=>k!=='restored').length
    return out
@@ -148,13 +162,17 @@ const parts={
   assert.deepEqual(result.chainWindowScale,[0,1])
   assert.deepEqual(result.flowGainScale,[4,8]);assert.deepEqual(result.flowBoltGain,[6,9]);assert.deepEqual(result.flowMax,[0,1])
   assert.deepEqual(result.alwaysFullFlow,[0,12]);assert.deepEqual(result.extraSlots,[2,3]);assert.deepEqual(result.flowAlwaysEnabled,[0,1])
+  near('cameraFov',56,76);near('cameraSpeedZoom',74,56);near('cameraDistance',result.cameraDistance[0],result.cameraDistance[0]*2)
+  near('cameraHeight',result.cameraHeight[0],result.cameraHeight[0]+2.27);near('cameraSide',0,2);near('lookSpeed',.6,1.2)
+  assert(result.cameraThroughWalls[0]<5.1&&result.cameraThroughWalls[1]>6,'camera walls '+result.cameraThroughWalls)
+  assert(result.haze[0]>0&&result.haze[1]===0)
   assert(result.restored,'reset returns every value')
   // Lava needs the volcano.
   const lava=await page.evaluate(()=>{const {warp,switches}=skyboundDev;warp.toWorld(2);const dip=on=>{switches.set('noLavaBurn',on);game.player.crash=null;warp.place(-276,6,-278);for(let i=0;i<600&&!game.player.crash;i++)game.step(1/120);return !!game.player.crash?.burning};const r=[dip(false),dip(true)];switches.reset();return r})
   assert.deepEqual(lava,[true,false],'lava')
   const total=await page.evaluate(()=>{const bad=[];for(const [k,v] of [['nope',1],['gravityScale','2'],['gravityScale',NaN]])try{skyboundDev.switches.set(k,v);bad.push(k)}catch{}return bad})
   assert.deepEqual(total,[],'invalid switches are refused')
-  assert.equal(result.names+1,27,'every switch is covered')
+  assert.equal(result.names+1,35,'every switch is covered')
   await page.context().close()
  },
 
@@ -318,9 +336,124 @@ const parts={
   await page.context().close()
  },
 
+ async tuning(){
+  const page=await tools({arg:{puzzles:'all'},size:[1280,820]})
+  await page.evaluate(()=>{window.copied='';Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{copied=t}}});frames_(2)})
+  const flow=()=>page.evaluate(()=>{frames_(1);return {blocks:document.querySelectorAll('#cells i').length,on:document.querySelectorAll('#cells .on').length,wide:document.querySelector('#points').offsetWidth,amount:document.querySelector('#amount').textContent}})
+  // The Flow bar has one block a point, and shrinking it drops the extra points.
+  const normal=await flow();assert.equal(normal.blocks,12)
+  await page.evaluate(()=>{skyboundDev.switches.set('flowMax',20);game.abilities.points=20});const big=await flow()
+  assert.deepEqual([big.blocks,big.on],[20,20]);assert(big.wide>normal.wide)
+  await page.evaluate(()=>{skyboundDev.switches.set('flowMax',5);ticks(1)});const small=await flow()
+  assert.deepEqual([small.blocks,small.on,small.amount],[5,5,'5/5']);assert(small.wide<normal.wide)
+  // C flips between the normal game and your settings, and changes nothing you set.
+  await page.evaluate(()=>{const s=skyboundDev.switches;s.reset();s.set('gravityScale',1.5);s.set('noCrash',true);s.set('alwaysFullFlow',true)})
+  const feel=()=>page.evaluate(()=>({g:game.mechanics.gravity.normal,crash:game.mechanics.falling.canCrash,kept:skyboundDev.switches.get('gravityScale'),pill:document.querySelector('#devCompare').textContent}))
+  const mine={g:36,crash:false,kept:1.5,pill:'Your settingsC'}
+  await page.keyboard.press('`');await page.keyboard.press('`')
+  assert.deepEqual(await feel(),mine)
+  await page.keyboard.press('c');assert.deepEqual(await feel(),{g:24,crash:true,kept:1.5,pill:'Normal gameC'})
+  await page.evaluate(()=>{game.abilities.points=0;ticks(1)});assert.equal(await page.evaluate(()=>game.abilities.points),0,'cheats pause too')
+  await page.click('#devCompare');assert.deepEqual(await feel(),mine)
+  // Copying lists your settings and the real numbers, even while comparing.
+  await page.keyboard.press('c');await page.keyboard.press('`')
+  await page.getByRole('button',{name:'Copy Changes'}).click()
+  assert.equal(await page.evaluate(()=>copied),['Skybound settings','- Always Full Flow: on','- No Fall / Impact Crash: on','- Gravity: 36 m/s² (normally 24 m/s²)','','src/core/mechanics.js','gravity.normal: 24 → 36','gravity.wingsuitOpening: 22 → 33','falling.canCrash: true → false'].join('\n'))
+  await page.getByRole('button',{name:'Use My Settings'}).click();assert.deepEqual(await feel(),mine)
+  await page.getByRole('button',{name:'Compare With Normal'}).click()
+  await page.getByRole('button',{name:'Reset All'}).click();assert(!(await page.isVisible('#devCompare')))
+  await page.context().close()
+ },
+
+ async camera(){
+  const page=await tools({size:[1280,820],draw:true})
+  await page.evaluate(()=>{skyboundDev.warp.toLandmark(0,3);ticks(60);frames_(2)})
+  const look=()=>page.evaluate(()=>{frames_(2);const {camera:c,pos,player,session,runner}=game;return {x:c.position.x-pos.x,y:c.position.y-pos.y,z:c.position.z-pos.z,cam:c.position.toArray(),at:pos.toArray(),yaw:player.yaw,paused:session.paused,runner:runner.visible}})
+  // Six views, each where it says it is.
+  await page.evaluate(()=>{game.player.yaw=0})
+  const views=[];for(let i=0;i<6;i++){views.push(await look());await page.keyboard.press('v')}
+  const [normal,first,front,left,right,above]=views
+  assert(normal.z>3&&normal.runner,'behind');assert(Math.hypot(first.x,first.z)<.1&&!first.runner,'first person hides the runner')
+  assert(front.z<-3,'front');assert(left.x<-3&&right.x>3,'sides');assert(above.y>10,'above')
+  assert(Math.abs((await look()).z-normal.z)<.5,'back to normal')
+  // The free camera flies while the game stands still.
+  const before=await look()
+  await page.keyboard.press('f');await page.keyboard.down('w')
+  for(let i=0;i<12;i++){await page.evaluate(()=>frames_(1));await page.waitForTimeout(30)}
+  await page.keyboard.up('w');const flown=await look()
+  assert(flown.paused);assert.deepEqual(flown.at,before.at,'the runner stays put')
+  assert(Math.hypot(...flown.cam.map((v,i)=>v-before.cam[i]))>1.5,'the camera moved')
+  await page.mouse.move(640,400);await page.mouse.down();await page.mouse.move(840,430,{steps:4});await page.mouse.up()
+  const turned=await page.evaluate(()=>({free:skyboundDev.view.free.yaw,yaw:game.player.yaw}))
+  assert(Math.abs(turned.free)>.5&&turned.yaw===before.yaw,'dragging turns only the camera')
+  // It survives the menu, and Escape leaves without opening the pause menu.
+  await page.keyboard.press('`');assert(await page.isVisible('#devTools'));await page.keyboard.press('`')
+  assert((await look()).paused,'still frozen after the menu')
+  await page.keyboard.press('Escape');const back=await look();assert(!back.paused);assert(!(await page.isVisible('#overlay')))
+  // G lands the runner on safe ground under the camera.
+  await page.keyboard.press('f');await page.evaluate(()=>{const {free}=skyboundDev.view;free.spot.x+=12;free.spot.z+=12;window.spot=free.spot.clone()})
+  await page.keyboard.press('g')
+  const landed=await page.evaluate(()=>{ticks(180);const {pos,player,session}=game;return {far:Math.hypot(pos.x-spot.x,pos.z-spot.z),crash:!!player.crash,paused:session.paused}})
+  assert(landed.far<12&&!landed.crash&&!landed.paused,'landed '+JSON.stringify(landed))
+  // A clear screen, with menus still there, and a real picture.
+  await page.keyboard.press('h');assert(!(await page.isVisible('#pause')));await page.keyboard.press('`');assert(await page.isVisible('#devTools'));await page.keyboard.press('`')
+  await look()
+  const [file]=await Promise.all([page.waitForEvent('download'),page.keyboard.press('p')])
+  assert.match(file.suggestedFilename(),/^skybound-highland-park-\d+\.png$/)
+  const png=readFileSync(await file.path());assert(png.length>100000,'picture is blank: '+png.length)
+  if(shots)await file.saveAs(shots+'picture.png')
+  await page.keyboard.press('h');assert(await page.isVisible('#pause'))
+  await page.context().close()
+ },
+
+ async shapes(){
+  const page=await tools({size:[1280,820],draw:true})
+  const shown=()=>page.evaluate(()=>({in:!!skyboundDev.shapes.group.parent,lines:skyboundDev.shapes.size.lines}))
+  assert.equal((await shown()).in,false,'off to start with')
+  await page.evaluate(()=>frames_(2));await page.keyboard.press('b');assert((await shown()).in);assert((await shown()).lines>100)
+  await page.keyboard.press('b');assert.equal((await shown()).in,false)
+  // Walk the runner into real boxes. They must stop exactly at the drawn face.
+  const result=await page.evaluate(async()=>{
+   const {shapes,warp}=skyboundDev,{pos,player,platforms,keys,mechanics,rings}=game,out={gaps:[],pickup:[]}
+   shapes.set({solid:true,pickup:true,gate:true})
+   const box={x:0,z:244,y:305,w:4,d:4,kind:'house'},floor={x:0,y:300,z:250,w:80,d:80}
+   platforms.push(floor,box)
+   for(const [x,z,yaw,axis] of [[0,250,0,'z'],[-6,244,-Math.PI/2,'x']]){
+    warp.place(x,300,z,yaw);keys.add('KeyW');for(let i=0;i<240;i++)step1();keys.clear()
+    const face=axis==='z'?box.z+box.d/2:box.x-box.w/2
+    out.gaps.push(Math.abs(pos[axis]-face)-.23)
+   }
+   function step1(){ticks(1)}
+   // A drawn corner of the box is where the box really is.
+   shapes.set({pickup:false,gate:false})
+   const spots=()=>{const a=shapes.group.children[2].geometry.attributes.position,l=[];for(let i=0;i<a.count;i++)l.push([a.getX(i),a.getY(i),a.getZ(i)]);return l}
+   out.corner=spots().some(([x,y,z])=>Math.hypot(x-2,y-305,z-246)<.001)
+   platforms.splice(platforms.indexOf(floor),2)
+   // The drawn pickup ring is the distance that collects.
+   shapes.set({solid:false,pickup:true})
+   const r=rings.find(r=>r.visible).position;warp.place(r.x+30,r.y+20,r.z)
+   shapes.set({pickup:true})
+   out.pickup=spots().filter(([x,,z])=>Math.abs(Math.hypot(x-r.x,z-r.z)-mechanics.pickups.reach)<.001).length
+   // Every world and a level with gates and hoops.
+   out.worlds=[]
+   for(let w=0;w<3;w++){warp.toWorld(w);shapes.set({solid:true,pickup:true,gate:true});frames_(2);out.worlds.push(shapes.size.lines)}
+   for(const id of [1,14,28]){warp.toLevel(id);shapes.set({solid:false,pickup:false,gate:true});frames_(2);out.worlds.push(shapes.size.lines)}
+   out.bad=spots().some(p=>p.some(n=>!Number.isFinite(n)))
+   shapes.set({solid:true,pickup:true})
+   const t=performance.now();for(let i=0;i<20;i++)shapes.set({});out.ms=(performance.now()-t)/20
+   return out
+  })
+  if(process.env.DETAIL)console.log(result)
+  for(const gap of result.gaps)assert(Math.abs(gap)<.02,'stopped '+gap+' m from the drawn face')
+  assert(result.corner);assert(result.pickup>=40);assert(!result.bad)
+  result.worlds.forEach((n,i)=>assert(n>30,'place '+i+' drew '+n+' lines'))
+  assert(result.ms<20,'redraw takes '+result.ms+' ms')
+  await page.context().close()
+ },
+
  async layouts(){
   for(const [width,height,label,touch] of [[1280,820,'desktop',false],[390,844,'portrait',true],[812,375,'landscape',true]]){
-   const page=await tools({size:[width,height],touch})
+   const page=await tools({size:[width,height],touch,draw:!!shots})
    // The fullest state: a test save, changed settings and changes to apply.
    await page.evaluate(()=>{frames_(2);skyboundDev.backup.protect();for(const [k,v] of [['gravityScale',1.5],['speedScale',1.2],['noCrash',true],['jumpHeightScale',2],['flowMax',8]])skyboundDev.switches.set(k,v);skyboundDev.save.setCount(0,199);skyboundDev.open()})
    const check=async name=>{
@@ -334,8 +467,9 @@ const parts={
     if(touch)assert.deepEqual(small,[],label+' '+name+' has small buttons')
     if(shots)await page.screenshot({path:shots+label+'-'+name+'.png'})
    }
-   assert.equal(await page.getByRole('tab').count(),9)
-   for(let i=0;i<9;i++){
+   assert.equal(await page.evaluate(()=>matchMedia('(pointer: coarse)').matches),touch,label+' touch')
+   assert.equal(await page.getByRole('tab').count(),10)
+   for(let i=0;i<10;i++){
     await page.getByRole('tab').nth(i).click();await check(String(i))
     const seen=await page.evaluate(()=>{const n=document.querySelector('.dtSide').getBoundingClientRect(),b=document.querySelector('[role=tab][aria-selected=true]').getBoundingClientRect();return b.left>=n.left-1&&b.right<=n.right+1})
     assert(seen,label+' tab '+i+' is cut off')
@@ -346,7 +480,7 @@ const parts={
  },
 
  async menu(){
-  const page=await tools({size:[1280,820]})
+  const page=await tools({size:[1280,820],draw:true})
   assert(!(await page.isVisible('#devToolsTrigger')),'hidden while playing')
   await page.evaluate(()=>frames_(2));await page.click('#pause');await page.evaluate(()=>frames_(2))
   const gap=await page.evaluate(()=>{const b=document.getElementById('devToolsTrigger').getBoundingClientRect(),c=document.querySelector('#overlay section').getBoundingClientRect();return {top:b.top,above:c.top-b.bottom,centre:Math.abs(b.left+b.width/2-c.left-c.width/2)}})
@@ -355,7 +489,7 @@ const parts={
   await page.keyboard.press('Escape')
   assert(await page.isVisible('#overlay'),'still paused after closing')
   await page.evaluate(()=>frames_(2));await page.click('#devToolsTrigger')
-  await tab(page,/Dev HUD/)
+  await tab(page,/HUD & Shapes/)
   await page.locator('.dtToggleCard',{hasText:'Show Dev HUD Overlay'}).click()
   await page.locator('.dtToggleCard',{hasText:'Flow & Power Stack'}).click()
   await page.getByRole('button',{name:'Bottom-Left'}).click()

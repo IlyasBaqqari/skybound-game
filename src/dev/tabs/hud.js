@@ -1,7 +1,8 @@
 import { el, toggleCard } from '../elements.js'
+import { SHAPES } from '../shapes.js'
 
 export function renderHud(ui) {
-  const { body, render, setStatus, devHud } = ui
+  const { body, render, setStatus, devHud, shapes } = ui
   const cfg = devHud.config
   const positions = [
     ['top-left', 'Top-Left'],
@@ -91,6 +92,7 @@ export function renderHud(ui) {
       'World / Course Progress',
       'Current collectible total, jigsaw count, or course timer & checkpoints.',
     ],
+    ['camera', 'Camera', 'Field of view, distance from you and position.'],
     [
       'overrides',
       'Active Tuning Badges',
@@ -121,5 +123,32 @@ export function renderHud(ui) {
     ),
   ])
 
-  body.replaceChildren(el('div', { class: 'dtStack' }, [masterCard, metricsCard]))
+  const shapesCard = el('div', { class: 'dtCard' }, [
+    el('div', { class: 'dtCardHead' }, [
+      el('h3', { text: 'Hidden shapes' }),
+      el('span', { class: 'dtCardSub', text: 'Press B in play to show or hide' }),
+    ]),
+    el(
+      'div',
+      { class: 'dtToggleGrid', style: { marginBottom: 0 } },
+      SHAPES.map(([key, title, hint]) =>
+        toggleCard({
+          title,
+          hint,
+          checked: shapes.config[key],
+          onChange: (on) => {
+            shapes.set({ [key]: on })
+            setStatus(title + (on ? ' showing' : ' hidden'))
+            render()
+          },
+        }),
+      ),
+    ),
+    el('p', {
+      class: 'dtNote',
+      text: 'The white box is you. The ground, water and lava are surfaces, not boxes, so they aren’t outlined.',
+    }),
+  ])
+
+  body.replaceChildren(el('div', { class: 'dtStack' }, [shapesCard, masterCard, metricsCard]))
 }

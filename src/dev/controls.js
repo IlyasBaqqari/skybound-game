@@ -2,7 +2,8 @@ import { original } from './switches.js'
 
 // Every slider and switch, described once. The tabs, search and the list of
 // active changes all read this. `value` says what a setting means in the game.
-const { movement, gravity, jump, pickups, flight, superRun, superJump, superDash } = original
+const { movement, gravity, jump, pickups, flight, superRun, superJump, superDash, camera } =
+  original
 const tidy = (n, places = 1) => String(Number(n.toFixed(places)))
 const times = (base, unit, places) => (v) => tidy(base * v, places) + ' ' + unit
 const range = (low, high, unit) => (v) => tidy(low * v) + '–' + tidy(high * v) + ' ' + unit
@@ -255,6 +256,87 @@ export const CONTROLS = [
     ...scale(0.2, 2),
     accent: SKY,
     value: (v) => tidy(flight.gliderSink * v) + ' / ' + tidy(flight.wingsuitSink * v) + ' m/s',
+  },
+  {
+    key: 'cameraFov',
+    section: 'Camera',
+    label: 'Field of View',
+    hint: 'FOV standing still, on wide / upright screens',
+    min: -30,
+    max: 40,
+    step: 1,
+    unit: '°',
+    accent: PURPLE,
+    value: (v) => camera.fov + v + '° / ' + (camera.portraitFov + v) + '°',
+  },
+  {
+    key: 'cameraSpeedZoom',
+    section: 'Camera',
+    label: 'Speed Zoom',
+    hint: 'FOV added at a sprint / in Super Run, 0 stays still',
+    ...scale(0, 2),
+    accent: PURPLE,
+    value: (v) => {
+      const sprint = camera.movingFov + camera.speedFov
+      return '+' + tidy(sprint * v) + '° / +' + tidy((sprint + camera.superRunFov) * v) + '°'
+    },
+  },
+  {
+    key: 'cameraDistance',
+    section: 'Camera',
+    label: 'Camera Distance',
+    hint: 'Behind you on foot / in flight',
+    ...scale(0.3, 4),
+    accent: PURPLE,
+    value: (v) => tidy(camera.distance * v) + ' / ' + tidy(camera.flightDistance * v) + ' m',
+  },
+  {
+    key: 'cameraHeight',
+    section: 'Camera',
+    label: 'Camera Height',
+    hint: 'Above your feet when looking level',
+    min: 0.5,
+    max: 6,
+    step: 0.01,
+    unit: 'm',
+    accent: PURPLE,
+    value: (v) => tidy(v, 2) + ' m',
+  },
+  {
+    key: 'cameraSide',
+    section: 'Camera',
+    label: 'Over the Shoulder',
+    hint: 'Moves the camera left or right',
+    min: -3,
+    max: 3,
+    step: 0.1,
+    unit: 'm',
+    accent: PURPLE,
+    value: (v) => (v ? tidy(Math.abs(v)) + ' m ' + (v < 0 ? 'left' : 'right') : 'Centred'),
+  },
+  {
+    key: 'lookSpeed',
+    section: 'Camera',
+    label: 'Look Speed',
+    hint: 'How far the view turns as you drag',
+    ...scale(0.2, 3),
+    accent: PURPLE,
+    value: (v) => tidy(v * 100, 0) + '%',
+  },
+  {
+    key: 'haze',
+    section: 'Camera',
+    label: 'Distance Haze',
+    hint: '0 clears it, to see right across a world',
+    ...scale(0, 3),
+    accent: PURPLE,
+    value: (v) => tidy(v * 100, 0) + '%',
+  },
+  {
+    key: 'cameraThroughWalls',
+    section: 'Camera',
+    label: 'Camera Through Walls',
+    hint: 'Stops walls and ground from pushing the camera closer.',
   },
 ]
 export const inSection = (section) => CONTROLS.filter((c) => c.section === section)

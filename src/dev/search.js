@@ -18,7 +18,16 @@ const PAGES = [
   ['raw', 'Raw Save', 'json copy paste export import wipe reset records'],
   ['warp', 'Warp & Teleport', 'coordinates position checkpoint portal collectible world'],
   ['powerups', 'Powers & Flow', 'fill flow beacons add power stack'],
-  ['hud', 'Dev HUD', 'fps speed velocity coordinates overlay telemetry'],
+  [
+    'camera',
+    'Camera',
+    'fov field of view first person free fly noclip screenshot picture hide hud angle zoom',
+  ],
+  [
+    'hud',
+    'HUD & Shapes',
+    'dev hud fps speed velocity coordinates overlay telemetry collision boxes hitboxes pickup ranges gates',
+  ],
 ]
 
 // One box for settings, presets, places, levels and tabs.

@@ -34,6 +34,15 @@ export const DEFAULTS = Object.freeze({
   anyAltitudeFlight: false,
   flightSpeedScale: 1,
   flightSinkScale: 1,
+  // Camera
+  cameraFov: 0,
+  cameraSpeedZoom: 1,
+  cameraDistance: 1,
+  cameraHeight: mechanics.camera.height,
+  cameraSide: 0,
+  cameraThroughWalls: false,
+  lookSpeed: 1,
+  haze: 1,
 })
 const KEY = 'skybound-dev-switches'
 // A charge shorter than this leaves no time to aim between minimum and full power.
@@ -41,13 +50,15 @@ const SHORTEST_CHARGE = 0.12
 export const original = structuredClone(mechanics)
 const values = { ...DEFAULTS }
 
-function apply() {
-  for (const group of Object.keys(original)) Object.assign(mechanics[group], original[group])
-  const m = mechanics
+// While comparing, the game runs on its own values and yours wait here.
+let comparing = false
+const inUse = () => (comparing ? DEFAULTS : values)
+
+function fill(m, s) {
+  for (const group of Object.keys(original)) Object.assign(m[group], original[group])
   const scale = (group, amount, names) => {
     for (const name of names) m[group][name] = original[group][name] * amount
   }
-  const s = values
 
   m.storage.powersAreSpent = !s.infinitePowers
   m.storage.extraSlots = s.extraSlots
@@ -80,6 +91,29 @@ function apply() {
   if (s.anyAltitudeFlight) m.flight.minHeight = 0.01
   scale('flight', s.flightSpeedScale, ['wingsuitSpeed', 'gliderSpeed', 'speedLean'])
   scale('flight', s.flightSinkScale, ['wingsuitSink', 'gliderSink', 'sinkLean'])
+
+  m.camera.fov += s.cameraFov
+  m.camera.portraitFov += s.cameraFov
+  scale('camera', s.cameraSpeedZoom, ['movingFov', 'speedFov', 'superRunFov'])
+  scale('camera', s.cameraDistance, ['distance', 'portraitDistance', 'flightDistance'])
+  m.camera.height = s.cameraHeight
+  m.camera.side = s.cameraSide
+  m.camera.avoidsWalls = !s.cameraThroughWalls
+  scale('camera', s.lookSpeed, ['turnSpeed', 'tiltSpeed'])
+  m.camera.haze = s.haze
+}
+const apply = () => fill(mechanics, inUse())
+
+// What your settings change in mechanics.js, as [name, normal, yours].
+export function realChanges() {
+  const yours = structuredClone(original)
+  fill(yours, values)
+  const tidy = (v) => (typeof v === 'number' ? Number(v.toFixed(4)) : v)
+  return Object.entries(original).flatMap(([group, numbers]) =>
+    Object.keys(numbers)
+      .filter((name) => yours[group][name] !== numbers[name])
+      .map((name) => [group + '.' + name, tidy(numbers[name]), tidy(yours[group][name])]),
+  )
 }
 
 // Kept for this browser tab only, so a refresh doesn't lose a tuning session.
@@ -100,13 +134,22 @@ export const switches = {
   set(key, value) {
     if (!valid(key, value)) throw Error('Unknown switch or value: ' + key + ' = ' + value)
     values[key] = value
+    comparing = false
     apply()
     remember()
   },
   reset(keys = Object.keys(DEFAULTS)) {
     for (const key of keys) values[key] = DEFAULTS[key]
+    comparing = false
     apply()
     remember()
+  },
+  get comparing() {
+    return comparing
+  },
+  compare(on = !comparing) {
+    comparing = on && active().length > 0
+    apply()
   },
   changed: (keys) => keys.filter((key) => values[key] !== DEFAULTS[key]).length,
 }
@@ -115,7 +158,9 @@ export const switches = {
 export function connectSwitches(abilities) {
   const tick = abilities.tick
   abilities.tick = function (...args) {
-    if (values.alwaysFullFlow && this.flowEnabled) this.points = mechanics.flow.gaugeSize
+    if (inUse().alwaysFullFlow && this.flowEnabled) this.points = mechanics.flow.gaugeSize
+    // A smaller gauge can't hold what a bigger one did.
+    this.points = Math.min(this.points, mechanics.flow.gaugeSize)
     return tick.apply(this, args)
   }
   try {

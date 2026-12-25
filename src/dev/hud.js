@@ -1,7 +1,7 @@
 import { names } from '../levels/campaign.js'
 import { mechanics } from '../core/mechanics.js'
 import { worlds } from '../worlds/shared/portal.js'
-import { active as activeSwitches } from './switches.js'
+import { active as activeSwitches, switches } from './switches.js'
 
 const HUD_KEY = 'skybound-dev-hud-v1'
 
@@ -15,6 +15,7 @@ export const DEFAULT_HUD_CONFIG = Object.freeze({
   state: true,
   flow: false,
   progress: false,
+  camera: false,
   overrides: true,
 })
 
@@ -46,6 +47,14 @@ const OVERRIDE_LABELS = {
   anyAltitudeFlight: () => 'Any-Alt Flight',
   flightSpeedScale: (v) => 'FlySpd ' + v + 'x',
   flightSinkScale: (v) => 'FlySink ' + v + 'x',
+  cameraFov: (v) => 'FOV ' + (v > 0 ? '+' : '') + v,
+  cameraSpeedZoom: (v) => 'SpdZoom ' + v + 'x',
+  cameraDistance: (v) => 'CamDist ' + v + 'x',
+  cameraHeight: (v) => 'CamH ' + v + 'm',
+  cameraSide: (v) => 'CamSide ' + v + 'm',
+  cameraThroughWalls: () => 'Cam Walls Off',
+  lookSpeed: (v) => 'Look ' + v + 'x',
+  haze: (v) => 'Haze ' + v + 'x',
 }
 
 export function formatOverrideTag(key, val) {
@@ -201,6 +210,13 @@ export function createDevHud(ctx) {
       }
     }
 
+    if (config.camera) {
+      const { x, y, z } = ctx.camera.position
+      const away = Math.hypot(x - pos.x, y - pos.y, z - pos.z).toFixed(1)
+      const at = [x, y, z].map((n) => n.toFixed(1)).join(', ')
+      rows.push(['CAM', ctx.camera.fov.toFixed(0) + '° · ' + away + ' m away · ' + at])
+    }
+
     let html = rows
       .map(([k, v]) => '<div class="dhRow"><b>' + k + '</b><span>' + v + '</span></div>')
       .join('')
@@ -210,7 +226,9 @@ export function createDevHud(ctx) {
       if (active.length) {
         html +=
           '<div class="dhTags">' +
-          active.map(([k, v]) => '<em>' + formatOverrideTag(k, v) + '</em>').join('') +
+          (switches.comparing
+            ? '<em>Normal game</em>'
+            : active.map(([k, v]) => '<em>' + formatOverrideTag(k, v) + '</em>').join('')) +
           '</div>'
       }
     }

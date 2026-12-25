@@ -23,6 +23,22 @@ export function el(tag, attrs = {}, children = []) {
 export const button = (text, style, onclick, attrs = {}) =>
   el('button', { class: 'dtBtn ' + style, type: 'button', text, onclick, ...attrs })
 
+// Falls back to the older copy command where the clipboard is blocked.
+export async function copyText(text, host) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    const box = el('textarea', { class: 'dtOffscreen', 'aria-hidden': 'true' })
+    box.value = text
+    host.append(box)
+    box.select()
+    const copied = document.execCommand('copy')
+    box.remove()
+    return copied
+  }
+}
+
 export function toggleCard({ title, hint, checked, onChange }) {
   const box = el('input', { type: 'checkbox', checked, onchange: () => onChange(box.checked) })
   return el('label', { class: 'dtToggleCard' + (checked ? ' on' : '') }, [

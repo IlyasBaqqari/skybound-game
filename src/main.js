@@ -854,6 +854,14 @@ if (import.meta.env.DEV && import.meta.env.MODE === 'devtools') {
   import('./dev/tools.js').then(({ mountDevTools }) =>
     mountDevTools({
       $,
+      scene,
+      camera,
+      renderer,
+      chase,
+      controls,
+      tour,
+      portal,
+      transition,
       session,
       region,
       player,
@@ -862,6 +870,7 @@ if (import.meta.env.DEV && import.meta.env.MODE === 'devtools') {
       race,
       route,
       rings,
+      bolts,
       platforms,
       collections,
       abilities,
