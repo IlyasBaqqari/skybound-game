@@ -4,7 +4,7 @@ You need Node.js 24+, or 22.13+ on the 22.x line, and a WebGL 2 browser.
 
 - **Play:** run `npm ci`, then `npm run build`, and open `dist/index.html`. The single file works offline.
 - **Develop:** run `npm ci`, then `npm run dev -- --port 3000 --strictPort`.
-- **Edit worlds:** run `npm run studio` after installing dependencies. Open [Skybound Studio](http://localhost:5186) in a desktop browser. This local prototype is separate from the shipped game.
+- **Edit worlds:** run `npm run studio` after installing dependencies. Open [Skybound Studio](http://localhost:41873) in a desktop browser. This local prototype is separate from the shipped game.
 
 ### Skybound Studio
 

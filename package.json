@@ -15,7 +15,7 @@
     "test:isles": "node tests/suite.mjs isles",
     "test:bundle": "npm run build && node tests/suite.mjs bundle",
     "dev": "vite",
-    "studio": "vite --mode studio --port 5186 --strictPort",
+    "studio": "vite --mode studio --port 41873 --strictPort --bypass-lock",
     "test:studio": "node tests/studio.mjs",
     "build": "vite build",
     "lint": "eslint src vite.config.js eslint.config.js --max-warnings 0",
