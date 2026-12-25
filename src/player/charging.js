@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mechanics } from '../core/mechanics.js'
+import { chime } from '../effects/sound.js'
 
 export function createCharging({
   park,
@@ -83,16 +84,33 @@ export function createCharging({
     collectRings()
   }
 
-  function choose(kind) {
-    if (!abilities.owns(kind)) return
+  abilities.onStage = (stage) => {
+    chargeFX.step(stage)
+    if (abilities.armed === 'jump') chime(...(stage === 1 ? [330] : [494, 740]))
+    else chime(...(stage === 1 ? [392] : [587, 880]))
+  }
+  abilities.onRefuse = (reason) => feedback(reason, 0.9, true)
+
+  // Four seconds of light gravity, on the ground or in the air.
+  function pressFlow() {
     if (
-      !session.paused &&
-      !transition.wipe &&
-      !player.crash &&
-      !portal.busy &&
-      !powerState.powerHold
+      !abilities.full ||
+      powerState.flowTime > 0 ||
+      session.paused ||
+      transition.wipe ||
+      player.crash ||
+      player.swimming ||
+      player.flight ||
+      race.won ||
+      portal.busy
     )
-      abilities.choose(kind)
+      return
+    abilities.points = 0
+    powerState.flowTime = mechanics.flow.chargeTime
+    powerState.floating = !player.ground
+    race.started = true
+    chime(523, 659, 784)
+    feedback('Flow Charge', 0.9, true)
   }
 
   function pressJump() {
@@ -119,6 +137,11 @@ export function createCharging({
       player.buffer = 0.19
   }
 
+  function firmFooting() {
+    const floor = player.ground
+    return !!floor && !['ramp', 'tree', 'pad', 'surf'].includes(floor.kind)
+  }
+
   function pressPower(source = 'keyboard') {
     if (
       park.riding ||
@@ -137,12 +160,17 @@ export function createCharging({
       const { duration, tidalLiftDuration } = mechanics.superRun
       const capacity = session.mode === 16 ? tidalLiftDuration : duration
       if (powerState.surfTime >= capacity) return
-      if (mechanics.storage.powersAreSpent) abilities.stack.pop()
+      abilities.spend()
       race.started = true
       startSurf(capacity)
       return
     }
     if (player.swimming) return
+    // Super Jump needs firm footing. Super Dash can also start in the air.
+    if (abilities.armed === 'jump' && !firmFooting()) {
+      feedback('Super Jump needs solid ground', 0.8, true)
+      return
+    }
     powerState.powerHold = source
     abilities.charge = 0
     holdPower()
@@ -156,6 +184,11 @@ export function createCharging({
       return
     }
     if (session.paused || transition.wipe) return
+    if (!abilities.auto && !abilities.chargeStage) {
+      cancelHold()
+      feedback('Hold longer', 0.5)
+      return
+    }
     powerState.powerHold = null
     const kind = abilities.armed,
       amount = abilities.distance,
@@ -168,7 +201,7 @@ export function createCharging({
     const assisted = abilities.auto
     if (session.mode === 13 && powerState.surfTime) endSurf()
     if (!assisted) {
-      if (mechanics.storage.powersAreSpent) abilities.stack.pop()
+      abilities.spend()
     } else {
       player.yaw = assisted.angle
       for (const other of abilities.items)
@@ -179,8 +212,8 @@ export function createCharging({
     // Each fired move owns a new fall, even during a long drop.
     player.apex = pos.y
     if (kind === 'jump') {
-      // Quick releases carry approach momentum. After a long hover take a fresh line.
-      const carry = 1 - T.MathUtils.smoothstep(fraction, 0, 0.65)
+      // A short charge keeps some of the approach. A full one takes a fresh line.
+      const carry = fraction < 1 ? 0.35 : 0
       player.vx = h.vx * carry
       player.vz = h.vz * carry
       player.vy = Math.sqrt(mechanics.superJump.launchFactor * amount) + 0.1
@@ -192,5 +225,5 @@ export function createCharging({
     }
     collectRings()
   }
-  return { holdPower, hoverStep, choose, pressJump, pressPower, releasePower }
+  return { holdPower, hoverStep, pressFlow, pressJump, pressPower, releasePower }
 }

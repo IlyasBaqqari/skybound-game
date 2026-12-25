@@ -18,6 +18,7 @@ export function createWorldBuilder({
   portal,
   recovery,
   resume,
+  finds,
 }) {
   const { region, surface } = terrain
   const { race, session, route, update } = progress
@@ -94,6 +95,7 @@ export function createWorldBuilder({
     portal.place(!session.mode, region.worldIndex, closet.counts)
     race.started = race.won = false
     update()
+    finds.place()
     spawn()
     resume()
   }

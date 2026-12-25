@@ -64,6 +64,10 @@ export function flightGear(body, runner, paint) {
   body.add(suit)
   runner.add(canopy)
   suit.visible = canopy.visible = false
+  // The wingsuit's emergency parachute. Its round dome never reads as a glider.
+  const dome = new T.Group()
+  dome.visible = false
+  runner.add(dome)
   const cloth = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.74 })
   const cable = new T.MeshStandardMaterial({ color: 0x172942 })
   const wings = [],
@@ -133,6 +137,23 @@ export function flightGear(body, runner, paint) {
     const panel = add(canopy, geo, original, x, 5.55 - x * x * 0.115, 0)
     panel.rotation.z = -x * 0.205
     panels.push({ panel, original })
+  }
+  const gores = 12
+  for (let i = 0; i < gores; i++) {
+    const turn = (2 * Math.PI) / gores
+    const gore = new T.SphereGeometry(2.7, 3, 7, i * turn, turn, 0, Math.PI * 0.46)
+    const panel = add(dome, gore, i % 2 ? paint.plate : paint.shell, 0, 3.9, 0)
+    panel.scale.y = 0.72
+    const angle = i * turn,
+      start = new T.Vector3(0, 1.45, 0),
+      end = new T.Vector3(-2.66 * Math.cos(angle), 4.14, 2.66 * Math.sin(angle))
+    const cord = add(
+      dome,
+      new T.BoxGeometry(0.024, start.distanceTo(end), 0.024),
+      cable,
+      ...start.clone().lerp(end, 0.5),
+    )
+    cord.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), end.sub(start).normalize())
   }
   // Cut, camber and sweep belong to the equipped set across all worlds.
   function apply(area, look = 0) {
@@ -213,5 +234,5 @@ export function flightGear(body, runner, paint) {
       cord.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), end.sub(start).normalize())
     }
   }
-  return { suit, canopy, apply }
+  return { suit, canopy, dome, apply }
 }

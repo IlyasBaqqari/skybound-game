@@ -1,6 +1,7 @@
 import { createLandscapePass } from './worlds/shared/landscape-pass.js'
 import { createNavigation } from './worlds/shared/navigation.js'
 import { createLayout } from './worlds/shared/layout.js'
+import { createFountains } from './worlds/shared/fountain.js'
 import { createWorldScene } from './worlds/shared/world-scene.js'
 import { createView } from './core/view.js'
 import { createRadar } from './ui/radar.js'
@@ -17,6 +18,10 @@ import { islandEffects, islandFlights } from './worlds/solara-isles/isles.js'
 import { riftFlights } from './worlds/saffron-rift/rift.js'
 import { flightGear } from './cosmetics/flight-gear.js'
 import { chargeEffect } from './effects/charge.js'
+import { createEquipment } from './player/equipment.js'
+import { createFinds } from './progression/finds.js'
+import { createGearScreen } from './ui/gear.js'
+import { introduction } from './levels/lessons.js'
 import { Abilities } from './player/abilities.js'
 import { FollowCamera, baseFov } from './core/camera.js'
 
@@ -165,7 +170,8 @@ const lowClouds = group(scene)
 const transition = { wipe: 0, returning: false, pendingLevel: null, pendingGuide: false }
 
 const gear = flightGear(body, runner, paint)
-const { suit, canopy } = gear
+const { suit, canopy, dome } = gear
+const equipment = createEquipment(session)
 const bolts = []
 
 // Flow is banked separately from the current chain and from pickup cooldowns.
@@ -261,6 +267,20 @@ const {
   controls,
   transition,
   camera,
+  equipment,
+})
+const finds = createFinds({
+  scene,
+  equipment,
+  region,
+  session,
+  mountainPath: mountain.mountainPath,
+  height,
+  onFind: (id) => {
+    session.paused = true
+    resetInput()
+    introduction(id, resume)
+  },
 })
 
 // Simulation and recovery share the same platform and floor objects.
@@ -269,6 +289,7 @@ const recovery = createRecovery({
   player,
   suit,
   canopy,
+  dome,
   avatar,
   region,
   mountain,
@@ -336,6 +357,7 @@ const pickupSystem = createPickups({
   portal,
   controls,
   closet,
+  finds,
 })
 const { takeRing, collectRings } = pickupSystem
 const gates = createGates({
@@ -361,6 +383,7 @@ const gates = createGates({
 const { withinDeck, nearDeck } = gates
 const { dashPath, plotDash, dashStep } = createDash({
   pos,
+  player,
   collision,
   surface,
   powerState,
@@ -441,6 +464,7 @@ const { splash, swim } = createSwimming({
   surface,
   fieldFloor,
   landing,
+  park,
 })
 const flightGearControls = createFlight({
   pos,
@@ -451,6 +475,8 @@ const flightGearControls = createFlight({
   player,
   canopy,
   suit,
+  dome,
+  equipment,
   session,
   portal,
   transition,
@@ -655,6 +681,21 @@ const { field } = createLandscape({
   paving,
 })
 
+const { openGear } = createGearScreen({
+  $,
+  equipment,
+  abilities,
+  tide,
+  actor,
+  session,
+  transition,
+  portal,
+  resetInput,
+  resume,
+  canopy,
+  suit,
+})
+
 bindInput({
   $,
   charging,
@@ -672,6 +713,7 @@ bindInput({
   forwardPress,
   keys,
   openChart,
+  openGear,
   recovery,
   controls,
   renderer,
@@ -728,6 +770,7 @@ const { hud } = createInstruments({
   effects,
   bolts,
   radarDisplay,
+  equipment,
 })
 const view = createView({
   actor,
@@ -772,6 +815,8 @@ const worldScene = createWorldScene({
   platforms,
   bolts,
   avatar,
+  session,
+  showFountains: createFountains({ scene, waterMaterial }),
 })
 const layout = createLayout({
   geometry,
@@ -816,6 +861,7 @@ const { build } = createWorldBuilder({
   portal,
   recovery,
   resume,
+  finds,
 })
 
 let previous = performance.now(),
@@ -840,6 +886,7 @@ function frame(now) {
       acc -= 1 / 120
     }
     animate(now)
+    finds.draw(now * 0.001)
   }
 
   render(now, dt)
@@ -874,6 +921,8 @@ if (import.meta.env.DEV && import.meta.env.MODE === 'devtools') {
       platforms,
       collections,
       abilities,
+      equipment,
+      finds,
       tide,
       avatar,
       gear,

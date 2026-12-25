@@ -25,13 +25,6 @@ export function powerIcon(kind) {
     '"/></svg>'
   )
 }
-for (const [kind, info] of Object.entries(types)) {
-  const button = $(kind + 'Choice')
-  button.insertAdjacentHTML('afterbegin', powerIcon(kind))
-  button.setAttribute('aria-label', info.name)
-  button.style.setProperty('--tint', info.color)
-  button.title = info.name
-}
 function drawSlot(slot, power, next) {
   const key = power || 'empty'
   if (slot.dataset.power === key) return
@@ -57,6 +50,7 @@ export class Abilities {
     this.inLevel = !!level
     // Storage in the advanced trials is sized to the longest transfer.
     this.trialSlots = level === 26 ? 3 : [24, 25, 13].includes(level) ? 2 : 0
+    this.stage = 0
     this.auto = null
     this.flash = 0
     this.points = 0
@@ -82,25 +76,18 @@ export class Abilities {
   }
   // Playground powers normally wait for their puzzle.
   owns(kind) {
-    return !mechanics.flow.needsPuzzle || this.has(kind)
-  }
-  get flowEnabled() {
-    return !this.inLevel && (this.solved > 0 || !mechanics.flow.needsPuzzle)
-  }
-  get single() {
-    if (this.solved !== 1 || !mechanics.flow.needsPuzzle) return null
-    return this.has('jump') ? 'jump' : this.has('dash') ? 'dash' : 'surf'
+    return !mechanics.storage.needsPuzzle || this.has(kind)
   }
   get capacity() {
     // Storage milestones add together even if the slice reward comes first.
     const solved = this.solved
     const earned =
       Number(solved >= 1) + Number(solved >= 3) + Number(this.sliceCount() >= sliceSlotCost)
-    const free = !earned && !mechanics.flow.needsPuzzle ? 1 : 0
+    const free = !earned && !mechanics.storage.needsPuzzle ? 1 : 0
     return Math.min(mechanics.storage.maxSlots, earned + free + mechanics.storage.extraSlots)
   }
   get armed() {
-    return this.auto?.kind ?? this.stack.at(-1) ?? null
+    return this.auto?.kind ?? this.stack[0] ?? null
   }
   get duration() {
     if (this.armed === 'jump') return mechanics.superJump.chargeTime
@@ -108,49 +95,47 @@ export class Abilities {
     return 1
   }
   gain(n) {
-    if (!this.flowEnabled) return
     this.points = Math.min(mechanics.flow.gaugeSize, this.points + n)
-    this.bankSingle()
   }
   get full() {
     return this.points >= mechanics.flow.gaugeSize
-  }
-  bankSingle() {
-    if (!this.full || this.inLevel || this.charge !== null || this.stack.length >= this.capacity)
-      return
-    const only = this.single
-    if (only) {
-      this.store(only)
-      this.points = 0
-    }
   }
   burst(kind) {
     this.last = kind
     this.flash = 0.47
   }
-  store(kind) {
-    const slots = this.inLevel ? this.trialSlots || 4 : Math.max(1, this.capacity)
-    if (this.stack.length >= slots) this.stack.shift()
-    this.stack.push(kind)
+  get slots() {
+    return this.inLevel ? this.trialSlots || 1 : this.capacity
   }
-  choose(kind) {
-    if (!this.flowEnabled || !this.full || this.charge !== null || !this.owns(kind) || this.single)
-      return
-    this.points = 0
-    this.store(kind)
+  // Full storage turns pickups away. The Playground holds one of each power.
+  refusal(kind) {
+    if (!this.inLevel && this.stack.includes(kind)) return types[kind].name + ' already stored'
+    return this.stack.length >= this.slots ? 'Power slots full' : ''
+  }
+  store(kind) {
+    if (this.refusal(kind)) return false
+    this.stack.push(kind)
+    return true
+  }
+  // The oldest power always goes first.
+  spend() {
+    if (mechanics.storage.powersAreSpent) this.stack.shift()
   }
   get fraction() {
-    // Give quick releases the exact minimum distance.
-    return Math.max(0, ((this.charge || 0) - 0.1) / (this.duration - 0.1))
+    return Math.min(1, (this.charge || 0) / this.duration)
+  }
+  // Stage one arrives halfway through the charge, stage two at the end.
+  get chargeStage() {
+    if (this.charge === null) return 0
+    return this.fraction >= 1 - 1e-6 ? 2 : this.fraction >= 0.5 - 1e-6 ? 1 : 0
   }
   get distance() {
     if (!this.armed) return 0
     if (this.auto) return this.auto.amount
     const { superJump, superDash, superRun } = mechanics
-    if (this.armed === 'jump')
-      return T.MathUtils.lerp(superJump.minHeight, superJump.maxHeight, this.fraction)
-    if (this.armed === 'dash')
-      return T.MathUtils.lerp(superDash.minDistance, superDash.maxDistance, this.fraction)
+    const full = this.chargeStage === 2
+    if (this.armed === 'jump') return full ? superJump.stageTwoHeight : superJump.stageOneHeight
+    if (this.armed === 'dash') return full ? superDash.stageTwoDistance : superDash.stageOneDistance
     return superRun.duration
   }
   place(kind, x, y, z, levelPad = null) {
@@ -186,10 +171,19 @@ export class Abilities {
     this.world.add(root)
     this.items.push({ kind: 'surf', x, y: y + 1.95, z, root, shared: true, refill, cooldown: 0 })
   }
+  // Course pads lend their power. Leftovers are cleared unless the pad adds to
+  // a marked sequence.
+  lend(item) {
+    if (this.inLevel && !item.after && !(item.pad?.relay && !item.pad.firstPower))
+      this.stack.length = 0
+  }
   tick(dt, pos, ground, allowed) {
-    this.bankSingle()
     this.flash = Math.max(0, this.flash - dt)
     if (this.charge !== null) this.charge = Math.min(this.duration, this.charge + dt)
+    if (this.chargeStage !== this.stage) {
+      this.stage = this.chargeStage
+      if (this.stage) this.onStage?.(this.stage)
+    }
     for (const item of this.items) {
       item.cooldown = Math.max(0, item.cooldown - dt)
       // Entering a pad grants one power. Waiting on it cannot fill the stack.
@@ -212,21 +206,32 @@ export class Abilities {
         Math.abs(pos.y + 1.55 - item.y) > (item.refill ? 3.2 : 1.7) ||
         Math.hypot(pos.x - item.x, pos.z - item.z) >
           (item.refill ? 3.8 : item.kind === 'surf' ? 2.15 : 1.55)
-      )
+      ) {
+        item.refused = false
         continue
+      }
+      // Some course pickups only count once an earlier one is stored.
+      if (item.after && !this.stack.includes(item.after)) continue
       if (this.trial?.(item)) {
         item.cooldown = item.refill ? Infinity : item.pad ? 2 : 26
       } else {
+        this.lend(item)
+        const reason = this.refusal(item.kind)
+        if (reason) {
+          if (!item.refused || item.pad) this.onRefuse?.(reason)
+          item.refused = true
+          continue
+        }
         this.store(item.kind)
-        item.cooldown = item.pad ? 2 : this.inLevel ? Infinity : 90
+        item.cooldown = item.pad ? 2 : this.inLevel ? Infinity : 30
       }
     }
   }
-  draw(yaw, chain = 0, remaining = 0, span = 20, grade = 0) {
+  draw(yaw, chain = 0, remaining = 0, span = 20, grade = 0, flowTime = 0) {
     const time = performance.now() * 0.003
     for (const p of this.items) {
-      const inactive = p.cooldown > 0
-      p.root.visible = !(p.pad || this.inLevel) || !(inactive || p.claimed)
+      const inactive = p.cooldown > 0 || (p.after && !this.stack.includes(p.after))
+      p.root.visible = !(p.pad || this.inLevel) || !(p.cooldown > 0 || p.claimed)
       p.root.position.set(p.x, p.y + (inactive ? 0 : 0.18 * Math.sin(time + p.x)), p.z)
       p.root.rotation.y = yaw
       if (p.shared) {
@@ -236,15 +241,12 @@ export class Abilities {
       p.shell.color.set(inactive ? '#646e79' : types[p.kind].color)
       p.ink.color.set(inactive ? '#aeb7c2' : 'white')
     }
-    const full = this.flowEnabled && this.full,
+    const full = this.full && !flowTime,
       running = remaining > 0 && this.charge === null,
       kind = running ? 'surf' : this.armed
-    $('points').hidden = !this.flowEnabled
     meter.classList.toggle('full', full)
-    $('pick').hidden = !full || this.single || this.charge !== null
-    $('jumpChoice').hidden = !this.owns('jump')
-    $('surfChoice').hidden = !this.owns('surf')
-    $('dashChoice').hidden = !this.owns('dash')
+    meter.classList.toggle('flowing', flowTime > 0)
+    $('flowKey').hidden = !full
     const slots = this.inLevel ? this.trialSlots : this.capacity
     $('ready').hidden = !kind && !slots
     $('ready').classList.toggle('charging', this.charge !== null)
@@ -256,16 +258,20 @@ export class Abilities {
       $('aura').style.opacity = running
         ? 0.4
         : this.charge !== null
-          ? 0.48 + this.fraction * 0.32
+          ? [0.3, 0.6, 0.95][this.chargeStage]
           : this.flash * 1.72
     }
     const size = mechanics.flow.gaugeSize
-    $('amount').textContent = Math.round(this.points * 10) / 10 + '/' + size
-    const pending = this.flowEnabled && chain < 3 ? chain : 0
+    $('amount').textContent = flowTime
+      ? flowTime.toFixed(1) + ' s'
+      : Math.round(this.points * 10) / 10 + '/' + size
+    const pending = !flowTime && chain < 3 ? chain : 0
     // One block for each point the gauge holds.
     while (cells.length < size) $('cells').append(document.createElement('i'))
     while (cells.length > size) cells[size].remove()
-    const filled = Math.round(this.points),
+    const filled = flowTime
+        ? Math.ceil((size * flowTime) / mechanics.flow.chargeTime)
+        : Math.round(this.points),
       reaching = Math.round(this.points + pending)
     for (let i = 0; i < size; i++) {
       cells[i].classList.toggle('on', i < filled)
@@ -274,7 +280,7 @@ export class Abilities {
     if (kind || slots) {
       const info = types[kind] || { color: '#b5c8db' }
       meter.style.setProperty('--ability', info.color)
-      $('ready').style.setProperty('--next', types[this.stack.at(-1)]?.color || info.color)
+      $('ready').style.setProperty('--next', types[this.stack[0]]?.color || info.color)
       const burn = T.MathUtils.clamp(grade, 0, 1)
       $('charge').style.background = running
         ? 'hsl(' + (49 - 33 * burn) + ' 100% ' + (56 - 12 * burn) + '%)'
@@ -282,14 +288,16 @@ export class Abilities {
       $('charge').style.boxShadow = running ? '0 0 ' + (3 + 7 * burn) + 'px currentColor' : ''
       $('ready').classList.toggle('running', running)
 
-      // Show the next move at the leading edge, with older charges behind it.
+      // Collection order from the left. The oldest is next and stands out.
       const icons = $('stack').children
       for (let i = 0; i < icons.length; i++) {
-        const stored = this.stack.at(-1 - i)
+        const stored = this.stack[i]
         icons[i].hidden = !stored && i >= slots
         drawSlot(icons[i], stored, i === 0)
       }
       const pending = this.charge === null
+      $('ready').dataset.stage = pending ? '' : this.chargeStage
+      $('stage').textContent = pending ? '' : ['Hold', 'I', 'II'][this.chargeStage]
       $('charge').style.transform =
         'scaleX(' + (running ? remaining / span : pending ? 0 : this.charge / this.duration) + ')'
     }

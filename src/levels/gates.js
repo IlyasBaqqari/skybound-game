@@ -104,7 +104,9 @@ export function createGates({
       toast('')
       $('status').textContent = 'Finished'
       celebrate()
-      const firstClear = !best(session.mode)
+      // Saved before the record changes, so the results can compare against it.
+      race.previousBest = best(session.mode)
+      const firstClear = !race.previousBest
       finish(session.mode, race.elapsed)
       if (!journey.ready && session.mode === journey.last) journey.record(race.score)
       closet.levelReward(courseInfo(session.mode), firstClear)

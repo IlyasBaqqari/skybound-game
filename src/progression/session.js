@@ -29,6 +29,7 @@ export function createSession({
   controls,
   transition,
   camera,
+  equipment,
 }) {
   const { runner, wear, guide } = avatar
   const { areas, trails, coinAreas, sliceAreas } = collections
@@ -67,6 +68,7 @@ export function createSession({
         $('saveWarning').hidden = false
       }
       tide.reset()
+      equipment.reset()
       region.selectedWorld = 0
       journey.reset()
       updateAccess()
@@ -78,7 +80,7 @@ export function createSession({
   const tour = worldTour()
 
   function updateAccess() {
-    for (const id of ['modes', 'progress', 'outfits']) $(id).hidden = !journey.ready
+    for (const id of ['modes', 'progress', 'outfits', 'gearButton']) $(id).hidden = !journey.ready
   }
 
   function beginGuide() {

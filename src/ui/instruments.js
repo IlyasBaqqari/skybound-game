@@ -16,6 +16,7 @@ export function createInstruments({
   effects,
   bolts,
   radarDisplay,
+  equipment,
 }) {
   const { player, powerState, pos, abilities } = actor
   const { region, park, water, fieldFloor, surface } = terrain
@@ -36,6 +37,10 @@ export function createInstruments({
       deploy: player.deploy,
       autoChute: powerState.autoChute,
       vy: player.vy,
+      item: equipment.current,
+      prepared: player.prepared,
+      dome: player.dome,
+      flowReady: abilities.full && !powerState.flowTime,
       swimming: player.swimming,
       crash: player.crash,
       pull,
@@ -52,7 +57,14 @@ export function createInstruments({
 
   function hud() {
     document.body.classList.toggle('aiming', !!powerState.hover)
-    abilities.draw(player.yaw, player.chain, powerState.surfTime, powerState.surfSpan, runIncline())
+    abilities.draw(
+      player.yaw,
+      player.chain,
+      powerState.surfTime,
+      powerState.surfSpan,
+      runIncline(),
+      powerState.flowTime,
+    )
     drawPowerButton(abilities.armed, player.flight, abilities.auto)
     const gate = session.mode ? gateAt() : null
     const compact = matchMedia('(pointer:coarse),(max-width:650px)').matches
@@ -69,7 +81,8 @@ export function createInstruments({
     drawPractice(context, {
       nextGate: race.nextGate,
       surfTime: powerState.surfTime,
-      superKicked: powerState.superKicked,
+      item: equipment.current,
+      prepared: player.prepared,
       park,
       armed: abilities.armed,
       stack: abilities.stack,

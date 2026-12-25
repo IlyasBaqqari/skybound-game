@@ -25,7 +25,7 @@ export function createRelays({ race, decks, route, geometry, blocks, abilities, 
       const launch = step === 3,
         landing = step === 4,
         hub = step === 8
-      const lift = move === 'jump' ? [3.5, 12, 22, 32, 33][leg] : [0.2, 0.6, 1.25, 1.85][leg]
+      const lift = move === 'jump' ? [3.5, 12, 19, 25, 27][leg] : [0.2, 0.6, 1.25, 1.85][leg]
       const gap = move === 'dash' ? [20, 21.5, 23, 24][leg] : 2
       const size = landing ? 13 : launch ? 10 : hub ? 11 : 8
       const distance = landing ? (prev.w + size) / 2 + gap : 13
@@ -111,7 +111,7 @@ export function createRelays({ race, decks, route, geometry, blocks, abilities, 
       const forwardX = Math.sin(angle),
         forwardZ = -Math.cos(angle)
       const rise = boost
-        ? (hard ? [24, 30, 34, 36] : [6, 15, 26, 36])[leg]
+        ? (hard ? [20, 24, 27, 28] : [6, 12.5, 22, 28])[leg]
         : (hard ? [1.1, 1.4, 1.75, 2, 2.75] : [0.3, 0.7, 1.4, 2])[leg]
       const gap = boost ? 2 : (hard ? [21, 22, 23, 24, 24] : [20, 21.5, 23, 24])[leg]
       const size = flightEnd
@@ -157,7 +157,7 @@ export function createRelays({ race, decks, route, geometry, blocks, abilities, 
       if (landing) {
         p.required = kind
         p.airMove = true
-        prev.launch = boost ? 'Air boost · ' + rise + ' m' : 'Dash · ' + gap + ' m gap'
+        prev.launch = boost ? 'Super Jump · ' + rise + ' m' : 'Dash · ' + gap + ' m gap'
         for (const k of [-1, 1]) box(arrow, color, k * 4.7, 0, 0, 0.38, 0.055, 10)
         box(arrow, color, 0, 0, -4.45, 9.7, 0.055, 0.55)
         gate(p, color, Math.abs(main) % 2 === 1)

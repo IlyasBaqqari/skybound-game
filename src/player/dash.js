@@ -1,6 +1,7 @@
 import * as T from 'three'
+import { mechanics } from '../core/mechanics.js'
 
-export function createDash({ pos, collision, surface, powerState, avatar, collectRings }) {
+export function createDash({ pos, player, collision, surface, powerState, avatar, collectRings }) {
   const { shiftAxis } = collision
   const { height } = surface
   const { body, limbs } = avatar
@@ -27,10 +28,10 @@ export function createDash({ pos, collision, surface, powerState, avatar, collec
       count++
       if (Math.hypot(point.x - from.x, point.z - from.z) < 0.01) break
     }
-    return { heading, count, index: 0 }
+    return { heading, count, index: 0, blocked: count < ticks }
   }
 
-  function dashStep() {
+  function dashStep(dx, dz) {
     if (powerState.dash.index < powerState.dash.count) pos.copy(dashPath[++powerState.dash.index])
     body.rotation.x = -0.65
     for (const { arm, k } of limbs) {
@@ -39,7 +40,16 @@ export function createDash({ pos, collision, surface, powerState, avatar, collec
     }
     collectRings()
     if (powerState.dash.index === powerState.dash.count) {
+      const { heading, blocked } = powerState.dash
       powerState.dash = null
+      // Holding forward carries speed out of the dash. Anything else stops dead.
+      const x = -Math.sin(heading),
+        z = -Math.cos(heading)
+      if (!blocked && dx * x + dz * z > 0.35) {
+        player.vx = x * mechanics.superDash.exitSpeed
+        player.vz = z * mechanics.superDash.exitSpeed
+        powerState.dashCarry = true
+      } else player.vx = player.vz = 0
     }
   }
   return { dashPath, plotDash, dashStep }

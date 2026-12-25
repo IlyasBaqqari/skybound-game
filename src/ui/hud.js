@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { types, powerIcon } from '../player/abilities.js'
 import { mechanics } from '../core/mechanics.js'
+import { marks } from './gear.js'
 import { HARD_FALL, OPEN_SUIT, OPEN_CHUTE } from '../player/flight-limits.js'
 
 const $ = (id) => document.getElementById(id)
@@ -64,7 +65,6 @@ export function drawPractice(
   {
     nextGate,
     surfTime,
-    superKicked,
     park,
     armed,
     stack,
@@ -73,9 +73,11 @@ export function drawPractice(
     worldIndex,
     descentLabel,
     climbSite,
+    item,
+    prepared,
   },
 ) {
-  const { mode, gate, won, ground, flight, boostJump, compact, usingPower } = context
+  const { mode, gate, won, ground, flight, compact, usingPower } = context
   if (won) {
     $('practice').hidden = true
     return
@@ -86,28 +88,22 @@ export function drawPractice(
     el.classList.add('launch')
     el.hidden = false
     el.textContent = launch
-      ? armed === 'surf'
-        ? 'Run to the ramp · Save Dash'
-        : 'Collect purple, then gold'
+      ? armed !== 'surf'
+        ? 'Collect gold, then purple'
+        : stack[1]
+          ? 'Run to the ramp · Save Dash'
+          : 'Now collect purple'
       : park.flying || usingPower
         ? 'Full Dash through the violet hoop'
         : 'Ride the ramp, then Dash'
     return
   }
-  if (mode === 26 && nextGate === 16 && surfTime) {
-    el.hidden = false
-    el.classList.add('launch')
-    el.textContent = superKicked
-      ? 'Land on the bridge'
-      : (compact ? 'Tap Jump' : 'Press Space') + ' on the yellow wall'
-    return
-  }
   if (mode === 16 && nextGate > 24) {
     el.classList.add('launch')
     const key = compact ? 'Tap ≋' : 'Press Shift'
-    const kick = compact ? 'Tap Jump' : 'Press Space'
     el.hidden = false
-    if (!surfTime)
+    if (park.flying) el.textContent = 'Land on the finish bridge'
+    else if (!surfTime)
       el.textContent =
         armed === 'surf'
           ? key + ' to run'
@@ -118,10 +114,8 @@ export function drawPractice(
       el.textContent = compact
         ? 'Yellow pickups refill your run'
         : 'Climb the blue trail · Yellow pickups refill your run'
-    else if (superKicked) el.textContent = 'Land on the finish bridge'
-    else if (park.flying || park.tilt < 0) el.textContent = 'Ride back down and try again'
     else if (nextGate <= 36) el.textContent = 'Weave through the lake flags'
-    else el.textContent = kick + ' on the yellow wall'
+    else el.textContent = 'Ride the ramp and leap to the bridge'
     return
   }
   if (launch) {
@@ -135,10 +129,15 @@ export function drawPractice(
         : 'Collect the yellow Super Run ahead'
     return
   }
-  if (mode && gate?.liftOff && boostJump && !flight) {
+  const gearKey = compact ? 'Tap Wingsuit' : 'Press Q'
+  if (mode && item === 'wingsuit' && ground?.takeoff && !flight) {
     el.hidden = false
     el.classList.add('launch')
-    el.textContent = compact ? 'At the apex · Tap Wingsuit' : 'At the apex · Press E'
+    el.textContent = prepared
+      ? ground.launch
+        ? 'Hold ' + (compact ? 'Power' : 'Shift') + ' to full charge · Suit opens at the top'
+        : 'Suit ready · Jump off the edge'
+      : gearKey + ' to ready the suit'
     return
   }
   if (mode && ground?.relay) {
@@ -146,7 +145,7 @@ export function drawPractice(
     el.classList.add('launch')
     const seq = ground.relay.sequence
     const lastPad = ground.order + 1 === ground.relay.order
-    const complete = seq.every((move, i) => move === stack.at(-1 - i))
+    const complete = seq.every((move, i) => move === stack[i])
     el.textContent = lastPad
       ? complete
         ? ground.launch + ' · Full charge'
@@ -175,8 +174,8 @@ export function drawPractice(
     el.textContent = pool
       ? 'Dive into the chequered bay'
       : compact
-        ? 'Final dive · Tap Wingsuit'
-        : 'Final dive · E for wingsuit'
+        ? 'Final dive · Tap Wingsuit, then jump'
+        : 'Final dive · Q, then jump'
     return
   }
   if ((mode === 27 || mode === 28) && !flight) {
@@ -185,34 +184,29 @@ export function drawPractice(
     el.textContent =
       mode === 27
         ? compact
-          ? 'Jump, then tap Glider'
-          : 'Jump, then Q for glider'
-        : compact
-          ? 'Jump, then tap Wingsuit'
-          : 'Jump, then E for wingsuit'
+          ? 'Jump, then tap Paraglider'
+          : 'Jump, then Q for paraglider'
+        : prepared
+          ? 'Suit ready · Jump off the edge'
+          : gearKey + ' to ready the suit'
     return
   }
-  if (ground?.takeoff && !flight && mode) {
-    el.classList.add('launch')
+  if (mode === 14 && ground) {
     el.hidden = false
-    el.textContent = compact ? 'Wingsuit, then Glider' : 'E for suit · Q for glider'
-    return
-  }
-  if ((mode === 14 || mode === 15) && !flight && ground) {
-    el.hidden = false
-    el.textContent =
-      mode === 14
-        ? 'Sprint beside the mint wall · Jump along it, then jump off'
-        : compact
-          ? 'Jump off the stripe · Wingsuit, then Glider'
-          : 'Jump off the stripe · E for suit, Q for glider'
+    el.textContent = 'Sprint beside the mint wall · Jump along it, then jump off'
     return
   }
   if (worldIndex && (descentLabel || ground?.sailRun)) {
     el.hidden = false
     el.textContent =
       descentLabel ||
-      ground.sailRun + ' · Run off the end, then ' + (compact ? 'tap Wingsuit' : 'press E')
+      ground.sailRun +
+        ' · ' +
+        (item !== 'wingsuit'
+          ? 'A launch for the wingsuit'
+          : prepared
+            ? 'Run off the end'
+            : gearKey + ', then run off the end')
     return
   }
   if (climbSite) {
@@ -280,7 +274,8 @@ export function drawTarget({ gate, pos, yaw, camera, crash, flight }) {
       ' m · ↓ ' +
       Math.round(drop) +
       ' m'
-    pull = !goal.pool && !goal.hoop && flight === 'glide' && (dist < drop * 2.15 + 14 || drop < 18)
+    // The parachute drops almost straight down, so wait until the pad is close.
+    pull = !goal.pool && !goal.hoop && flight === 'glide' && dist < 19
   }
   const hint = goal.pool
     ? 'Splashdown'
@@ -296,51 +291,41 @@ export function drawTarget({ gate, pos, yaw, camera, crash, flight }) {
 }
 
 function flightButton(button, on, label) {
+  button.setAttribute('aria-pressed', String(on))
   if (button.title === label) return
   button.title = label
   button.setAttribute('aria-label', label)
-  button.setAttribute('aria-pressed', String(on))
 }
 
-function flightHint(
-  context,
-  { swimming, crash, autoChute, deploy, clearance, pull, y },
-  canQueue,
-  safeDrop,
-) {
+function flightHint(context, state, canQueue, safeDrop) {
   const { mode, gate, won, ground, flight, boostJump, compact, usingPower } = context
-  if (compact || usingPower || swimming || crash || won || (mode === 5 && gate?.dive && !flight))
-    return ''
-  if (gate?.liftOff && boostJump) return 'E · Wingsuit at the apex'
-  if (mode === 28 && !flight) return 'Jump · E for wingsuit'
-  if (mode === 28 && flight === 'glide')
-    return gate?.pool ? 'Dive into the water' : 'Steer through the hoops'
-  if (boostJump && (canQueue || autoChute || clearance > mechanics.flight.minHeight))
-    return autoChute ? 'Q · Cancel apex glider' : 'Q · Quick glider'
-  if (mode === 27 && !flight) return 'Jump · Q to glide'
-  const launch =
-    ground &&
-    (ground.takeoff ||
-      (!mode && y >= 161 && !ground.sailRun && ground.gallery === undefined) ||
-      ((mode === 4 || mode === 5) && ground.order % 8 === 3))
-  if (launch && !ground.launch) return 'Jump · E to fly'
-  if (flight === 'opening') return 'Wingsuit · ' + (OPEN_SUIT - deploy).toFixed(1) + ' s'
-  if (flight === 'glide')
-    return clearance <= mechanics.flight.minHeight
-      ? 'E · Fold suit'
-      : pull
-        ? 'Q · Open glider now'
-        : 'E · Fold suit    Q · Glider'
-  if (flight === 'chute')
-    return 'Glider · ' + (Math.ceil((OPEN_CHUTE - deploy) * 10) / 10).toFixed(1) + ' s'
-  if (flight === 'land')
-    return safeDrop ? 'Glider open · Q to release' : 'Glider open · Risky release'
-  return !ground && clearance > mechanics.flight.minHeight ? 'E · Wingsuit    Q · Glider' : ''
+  const { swimming, crash, autoChute, deploy, clearance, pull, item, prepared, dome } = state
+  if (!item || compact || usingPower || swimming || crash || won) return ''
+  const high = clearance > mechanics.flight.minHeight
+  const left = (limit) => Math.max(0, limit - deploy).toFixed(1) + ' s'
+  if (item === 'glider') {
+    if (flight === 'chute') return 'Paraglider · ' + left(OPEN_CHUTE)
+    if (flight)
+      return safeDrop ? 'Q · Close paraglider' : 'Paraglider open · Too high to close safely'
+    if (boostJump && (canQueue || autoChute || high))
+      return autoChute ? 'Q · Cancel paraglider' : 'Q · Paraglider at the top'
+    return !ground && high ? 'Q · Paraglider' : ''
+  }
+  if (dome) return flight === 'chute' ? 'Parachute · ' + left(OPEN_CHUTE) : 'Parachute open'
+  if (flight === 'opening') return 'Wingsuit · ' + left(OPEN_SUIT)
+  if (flight === 'glide') {
+    if (gate?.pool) return 'Dive into the water'
+    if (mode === 28) return 'Steer through the hoops'
+    return pull ? 'Q · Parachute now' : 'Q · Parachute'
+  }
+  if (ground) return prepared ? 'Wingsuit ready · Leave the edge' : ''
+  return prepared && high ? 'Wingsuit opens as you fall' : ''
 }
 
 export function drawFlight(context, state) {
-  const { mode, ground, flight, boostJump } = context
+  const { ground, flight, boostJump } = context
   const { autoChute, vy, swimming, canFly, y, clearance, surfaceLevel, afloat, terrain } = state
+  const { item, prepared, dome, flowReady } = state
   const elevated = terrain !== null
   const safeDrop = clearance < HARD_FALL || afloat
   const goalHeight = flight ? HARD_FALL : mechanics.flight.minHeight
@@ -378,22 +363,36 @@ export function drawFlight(context, state) {
   $('air').textContent = !label
     ? ''
     : label + (ground ? '' : '   ' + Math.max(0, Math.round(clearance)) + ' m')
-  $('fly').hidden = mode === 27 || !canFly || (!suitOn && clearance <= mechanics.flight.minHeight)
-  $('glider').hidden =
-    mode === 28 ||
-    !canFly ||
-    (!autoChute && !canQueue && !chuteOn && clearance <= mechanics.flight.minHeight)
-  flightButton($('fly'), suitOn, suitOn ? 'Fold wingsuit' : 'Wingsuit')
-  flightButton(
-    $('glider'),
-    chuteOn || autoChute,
-    chuteOn ? 'Release glider' : autoChute ? 'Cancel glider' : 'Glider',
-  )
+  const button = $('useGear')
+  button.hidden =
+    !item ||
+    swimming ||
+    (item === 'glider'
+      ? !canFly || (!autoChute && !canQueue && !chuteOn && clearance <= mechanics.flight.minHeight)
+      : dome || (!ground && !suitOn))
+  const on = item === 'glider' ? chuteOn || autoChute : prepared || !!flight
+  const name = item === 'glider' ? 'Paraglider' : suitOn ? 'Parachute' : 'Wingsuit'
+  if (item && button.dataset.item !== item) {
+    button.dataset.item = item
+    button.querySelector('svg').innerHTML = marks[item]
+    $('gearChip').querySelector('svg').innerHTML = marks[item]
+  }
+  flightButton(button, on, on && !suitOn ? 'Stow ' + name.toLowerCase() : name)
+  $('gearChip').hidden = !item
+  $('gearChip').classList.toggle('on', on)
+  $('gearChip').querySelector('span').textContent = dome
+    ? 'Parachute open'
+    : prepared
+      ? 'Wingsuit ready'
+      : name
+  $('flowCharge').hidden = !flowReady || !!flight || swimming
 }
 
 export function drawFeedback({ crash, flowFlash, action, actionTime, surfTime, runMessage }) {
   $('boost').classList.toggle('injured', !!crash)
   $('boost').classList.toggle('burning', !!crash?.burning)
+  // A wall hit flashes yellow before the usual red.
+  $('boost').classList.toggle('blast', !!crash?.burst && crash.time < 0.16)
   $('boost').style.opacity = crash
     ? 1
     : flowFlash > 0

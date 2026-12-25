@@ -1,4 +1,4 @@
-import { worlds, accessible } from '../worlds/shared/portal.js'
+import { worlds, accessible, worldName } from '../worlds/shared/portal.js'
 import { types } from '../player/abilities.js'
 
 // Course IDs are permanent save keys. Display order can change independently.
@@ -313,7 +313,7 @@ export function levelList(enter, format) {
             ? 'All five trials'
             : (ok ? 'Trial · ' : 'Clear ') + m.skill
           : m.outfit
-            ? 'Skill check · ' + m.outfit
+            ? 'Skill check · ' + (mastered(m.set) ? m.outfit : 'Master outfit')
             : m.skill
       btn.disabled = !ok
       btn.dataset.level = id
@@ -331,8 +331,11 @@ export function levelList(enter, format) {
         '</small>'
       btn.title =
         m.set === 0
-          ? m.skill + ' · Four flight sets and Street Rebel at ' + gearCourse(m)
-          : m.skill + ' · ' + m.name + ' flight set' + (m.outfit ? ' + ' + m.outfit : '')
+          ? m.skill + ' · Four flight sets and a master outfit at ' + gearCourse(m)
+          : m.skill +
+            ' · ' +
+            (earnedGear(m) ? m.name + ' flight set' : 'Flight set') +
+            (m.outfit ? ' + ' + (mastered(m.set) ? m.outfit : 'master outfit') : '')
       btn.onclick = () => {
         if (canEnter(id)) enter(id)
       }
@@ -362,21 +365,24 @@ export function progress(counts, puzzles, storage) {
     (storage === 1 ? '' : 's') +
     '</span></h3><div class="worldStats">' +
     worlds
-      .map(({ name, total, token }, i) => {
+      .map(({ total, token }, i) => {
+        const found = accessible(i, counts)
+        if (!found)
+          return (
+            '<article class="undiscovered"><h4>' +
+            worldName(i, counts) +
+            '</h4><em>Portal locked</em></article>'
+          )
         const p = puzzles[i],
           power = types[p.kind]
         return (
           '<article><h4>' +
-          name +
+          worldName(i, counts) +
           '</h4>' +
           meter(token[0].toUpperCase() + token.slice(1) + 's', counts[i], total, '#ff9852') +
           meter(power.name, p.count, p.total, power.color) +
           '<em>' +
-          (!accessible(i, counts)
-            ? 'Portal locked'
-            : p.count === p.total
-              ? 'Power unlocked'
-              : 'Find the puzzle pieces') +
+          (p.count === p.total ? 'Power unlocked' : 'Find the puzzle pieces') +
           '</em></article>'
         )
       })
@@ -394,7 +400,7 @@ export function progress(counts, puzzles, storage) {
           '<em>' +
           (mastered(i) || retained(s.reward)
             ? '✓ ' + s.reward + ' unlocked'
-            : 'Master outfit · ' + s.reward) +
+            : 'Master outfit locked') +
           '</em></article>',
       )
       .join('') +

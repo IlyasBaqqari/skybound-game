@@ -22,10 +22,18 @@ const check = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20
 function milestones(index, first, end) {
   const steps = outfits
     .slice(first, end)
-    .map(({ name, cost, accent }, i) => ({ name, cost, accent, look: first + i, type: 'Outfit' }))
+    .map(({ name, cost, accent }, i) => ({
+      name,
+      cost,
+      accent,
+      look: first + i,
+      type: 'Outfit',
+      kind: 'New outfit',
+    }))
   const destination = worlds[index + 1]
   steps.push({
     cost: worlds[index].goal,
+    kind: 'World portal',
     name: destination ? destination.name + ' portal' : 'Outer ring charged',
     type: 'Portal',
     art: portalArt,
@@ -34,6 +42,7 @@ function milestones(index, first, end) {
   if (index === 2)
     steps.push({
       cost: sliceSlotCost,
+      kind: 'Extra power slot',
       name: 'Extra power slot',
       type: 'Storage',
       art: slotArt,
@@ -76,7 +85,8 @@ export function showRewards(index, count, first, end, portrait) {
     '<div class="rewardCopy"><b>' +
     (next ? 'Next reward · ' + feature.cost : 'Collection complete') +
     '</b><h3>' +
-    feature.name +
+    // Unearned rewards show their category, never what they are.
+    (next ? feature.kind : feature.name) +
     '</h3><span>' +
     (next
       ? remaining + ' more ' + world.token + (remaining === 1 ? '' : 's')
@@ -84,6 +94,7 @@ export function showRewards(index, count, first, end, portrait) {
     '</span></div><div class="showpiece">' +
     (feature.art || '<canvas width="432" height="432"></canvas>') +
     '</div>'
+  hero.classList.toggle('concealed', !!next && !feature.art)
   if (!feature.art) portrait(hero.querySelector('canvas'), feature.look)
   track.style.setProperty('--filled', (100 * count) / world.total + '%')
   track.dataset.current = count
@@ -94,8 +105,9 @@ export function showRewards(index, count, first, end, portrait) {
       soon = step === next
     const item = document.createElement('li')
     item.className = earned ? 'earned' : soon ? 'upcoming' : 'later'
+    item.classList.toggle('concealed', soon && !step.art)
     item.style.setProperty('--at', (100 * step.cost) / world.total + '%')
-    const label = earned || soon ? step.name : step.type
+    const label = earned ? step.name : soon ? step.kind : step.type
     item.title = step.cost + ' · ' + label
     item.innerHTML =
       '<div class="medallion">' +

@@ -17,6 +17,7 @@ export function createSwimming({
   surface,
   fieldFloor,
   landing,
+  park,
 }) {
   const { waterAt, deepWater } = water
   const { clearFlight } = recovery
@@ -33,6 +34,8 @@ export function createSwimming({
     abilities.charge = null
     abilities.auto = null
     clearFlight()
+    park.reset()
+    powerState.floating = powerState.dashCarry = false
     player.swimming = true
     player.cutAway = false
     player.ground = player.climb = player.pivot = null

@@ -17,7 +17,7 @@ export function createJumps({ actor, progress, practiceRuns, feedback }) {
     player.chain = fast ? player.chain + 1 : 0
     if (player.chain) {
       showFlow(player.chain)
-      if (!session.mode) abilities.link(player.chain)
+      abilities.link(player.chain)
     }
   }
   function nextCourseDeck() {
@@ -36,9 +36,10 @@ export function createJumps({ actor, progress, practiceRuns, feedback }) {
       const range = Math.hypot(next.x - pos.x, next.z - pos.z)
       const along = ((next.x - pos.x) * dx + (next.z - pos.z) * dz) / range
       if (along > 0.72 && (!session.mode || (!next.aerial && !next.wave && range < 15.6))) {
+        const light = powerState.flowTime > 0
         const seconds = T.MathUtils.clamp(range / Math.hypot(player.vx, player.vz), 0.57, 0.93)
         player.vy = T.MathUtils.clamp(
-          12 * seconds + (next.y - pos.y) / seconds,
+          (light ? mechanics.gravity.flowCharge / 2 : 12) * seconds + (next.y - pos.y) / seconds,
           5.6,
           dir < 0 ? 14.9 : 11.2,
         )
@@ -62,6 +63,10 @@ export function createJumps({ actor, progress, practiceRuns, feedback }) {
     player.vy =
       T.MathUtils.lerp(walking, running, T.MathUtils.smoothstep(speed, WALK, RUN)) +
       (edge ? edgeBonus : 0)
+    // A chain lifts the next jump. Launch speed grows with the root of height.
+    const { firstLift, secondLift, fullLift } = mechanics.flow
+    const lift = [1, firstLift, secondLift, fullLift][Math.min(3, player.chain)]
+    player.vy *= Math.sqrt(lift)
     aimFastJump(alignment, speed, dx, dz)
     if (edge) feedback('Edge jump')
     player.ground = null

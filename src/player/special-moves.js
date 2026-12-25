@@ -16,10 +16,10 @@ export function createSpecialMoves({
   const { session, race } = progress
   const { requestRespawn } = recovery
   const { hoverStep, releasePower } = charging
-  const { openQuickChute, fly } = flightGearControls
+  const { openQuickChute, openPreparedSuit, fly } = flightGearControls
   const { rideRamp } = surf
 
-  function stepPower(dt) {
+  function stepPower(dt, dx, dz) {
     if (powerState.hover) {
       if (abilities.auto) player.yaw = abilities.auto.angle
       hoverStep(dt)
@@ -27,14 +27,15 @@ export function createSpecialMoves({
       return true
     }
     if (powerState.dash) {
-      dashStep()
+      dashStep(dx, dz)
       return true
     }
     return false
   }
 
   function stepSpecial(dt, x, z, dx, dz) {
-    if (stepPower(dt)) return true
+    if (stepPower(dt, dx, dz)) return true
+    openPreparedSuit()
     if (powerState.autoChute && player.vy <= 0) openQuickChute()
     if (player.swimming) {
       if (session.mode && !race.won) {

@@ -24,6 +24,7 @@ export function createPickups({
   portal,
   controls,
   closet,
+  finds,
 }) {
   const { requestRespawn } = recovery
 
@@ -33,8 +34,7 @@ export function createPickups({
       const downhill = Math.max(0, -runIncline())
       powerState.surfTime -= dt * (1 - 0.2 * downhill) * mechanics.superRun.drain
       if (powerState.surfTime <= 1e-8) {
-        if (session.mode === 16 && race.nextGate > 24 && !park.flying && !powerState.superKicked)
-          requestRespawn()
+        if (session.mode === 16 && race.nextGate > 24 && !park.flying) requestRespawn()
         endSurf()
       }
     }
@@ -46,6 +46,7 @@ export function createPickups({
       !session.mode && !player.flight && !powerState.dash && !powerState.hover,
       collectRun,
     )
+    finds.step(pos, player.ground)
     for (const b of bolts) {
       b.cooldown -= dt
       if (

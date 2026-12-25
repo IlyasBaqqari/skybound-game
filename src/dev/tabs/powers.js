@@ -26,10 +26,8 @@ export function renderPowers(ui) {
         class: 'dtBtn sm mint',
         type: 'button',
         text: 'Fill Flow (' + size + '/' + size + ')',
-        disabled: !abilities.flowEnabled,
         onclick: () => {
           abilities.points = size
-          abilities.bankSingle()
           setStatus('Flow meter filled')
           render()
         },
@@ -41,8 +39,9 @@ export function renderPowers(ui) {
           text: '+ ' + types[kind].name,
           disabled: locked,
           onclick: () => {
+            const reason = abilities.refusal(kind)
             abilities.store(kind)
-            setStatus('Added ' + types[kind].name + ' to power stack')
+            setStatus(reason || 'Added ' + types[kind].name + ' to power stack')
             render()
           },
         }),
@@ -72,7 +71,7 @@ export function renderPowers(ui) {
     locked &&
       el('p', {
         class: 'dtNote',
-        text: 'Powers are locked in this save. Turn on Unlock Flow & All 3 Choices, or solve a jigsaw.',
+        text: 'Powers are locked in this save. Turn on Unlock All 3 Powers, or solve a jigsaw.',
       }),
   ])
 

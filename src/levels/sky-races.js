@@ -15,7 +15,7 @@ export function createSkyRaces({ session, markers, decks, rings, race, route, ge
     const heading = Math.atan2(-x, -z),
       long = len > 165
     const width = Math.min(28, len * (session.mode === 4 ? 0.102 : 0.15))
-    const high = a.y + (b.liftOff ? 35 : 0)
+    const high = a.y + (b.liftOff ? 29 : 0)
     b.airLine = []
     b.airIndex = 0
     b.runway = a

@@ -247,3 +247,6 @@
 #unlocked .slotPrize{--prize:#69ffda}
 #unlocked .slotPrize svg{width:54px;height:54px}
 #unlocked:has(.slotPrize){white-space:normal;height:auto}
+#wardrobe :is(#looks,#patterns) button b{display:block;height:auto;margin:0;background:none;font:inherit}
+#patterns [data-locked]{color:#99a6b8}
+#patterns [data-locked] canvas{filter:brightness(0) invert(50%)}

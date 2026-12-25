@@ -1,11 +1,13 @@
 import { OPEN_SUIT, OPEN_CHUTE } from './flight-limits.js'
 import { hideFlow } from '../ui/hud.js'
+import { chime } from '../effects/sound.js'
 import * as T from 'three'
 
 export function createRecovery({
   player,
   suit,
   canopy,
+  dome,
   avatar,
   region,
   mountain,
@@ -34,7 +36,9 @@ export function createRecovery({
   function clearFlight() {
     player.flight = ''
     player.deploy = 0
-    suit.visible = canopy.visible = false
+    player.dome = player.prepared = false
+    suit.visible = canopy.visible = dome.visible = false
+    body.visible = true
     body.position.set(0, 0, 0)
     body.rotation.set(0, 0, 0)
     body.scale.setScalar(1)
@@ -53,9 +57,14 @@ export function createRecovery({
   }
   // Verlet particles for pelvis, head, hands and feet, constrained to the torso.
 
-  function wreck(burning = false) {
+  // Falls tumble, lava sinks, and a Super Run into a wall goes up in flames.
+  function wreck(cause = 'fall') {
     if (race.won) return
+    const burning = cause === 'lava',
+      burst = cause === 'wall'
     player.chain = 0
+    calmFlow()
+    park.reset()
     powerState.hover = powerState.powerHold = null
     powerState.dash = null
     powerState.boostJump = powerState.autoChute = false
@@ -76,14 +85,24 @@ export function createRecovery({
       const v = new T.Vector3((i % 2 ? 1 : -1) * 1.5, 1.5 + i * 0.3, -(speed * 0.14 + y * 2))
       return { p, old: p.clone().addScaledVector(v, -1 / 120) }
     })
-    player.crash = { nodes, time: 0, burning }
+    player.crash = { nodes, time: 0, burning, burst }
+    if (burst) {
+      body.visible = false
+      chargeFX.fire('surf', 1)
+      chime(196, 131, 98)
+    }
     player.vx = player.vy = player.vz = 0
     effects.flowFlash = powerState.surfTime = 0
-    feedback(burning ? 'Lava' : 'Hard landing', 1.45)
+    feedback(burning ? 'Lava' : burst ? 'Wall hit' : 'Hard landing', 1.45)
   }
 
   function tumble(dt) {
     const { nodes } = player.crash
+    if (player.crash.burst) {
+      player.crash.time += dt
+      if (player.crash.time > 0.62) transition.wipe = dt
+      return
+    }
     for (const { p, old } of nodes) {
       const delta = p.clone().sub(old).multiplyScalar(0.99)
       old.copy(p)
@@ -143,6 +162,11 @@ export function createRecovery({
     if (player.crash.time > (player.crash.burning ? 2.02 : 0.95)) transition.wipe = dt
   }
 
+  function calmFlow() {
+    powerState.flowTime = 0
+    powerState.floating = powerState.dashCarry = false
+  }
+
   function requestRespawn() {
     if (!transition.wipe && !player.crash && !race.won) transition.wipe = 1 / 120
   }
@@ -150,7 +174,7 @@ export function createRecovery({
   function spawn(afterCrash = false) {
     effects.victoryLeft = 0
     spray.clear()
-    powerState.superKicked = false
+    calmFlow()
     chase.bankPitch = 0
     park.reset()
     powerState.grade = 0

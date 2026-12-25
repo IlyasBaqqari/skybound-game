@@ -12,7 +12,25 @@ import {
   completed,
 } from '../levels/campaign.js'
 import { formatTime, hideFlow } from './hud.js'
-import { types } from '../player/abilities.js'
+
+// The finish time, the record and the difference between them.
+function showTimes(el, time, record, previous) {
+  const gap = previous ? time - previous : 0
+  const beaten = previous && gap < 0
+  const verdict =
+    previous === undefined
+      ? ''
+      : !previous
+        ? 'First clear'
+        : (beaten ? '−' : '+') + Math.abs(gap).toFixed(2) + ' s'
+  const note = !previous ? '' : beaten ? 'New best' : gap ? 'Off your best' : 'Matched your best'
+  el.className = beaten || previous === 0 ? 'improved' : ''
+  const cell = (label, value) => '<div><small>' + label + '</small><b>' + value + '</b></div>'
+  el.innerHTML =
+    cell('Time', formatTime(time)) +
+    cell(beaten ? 'Previous best' : 'Best', formatTime(beaten ? previous : record)) +
+    (verdict ? '<strong>' + verdict + (note ? '<i>' + note + '</i>' : '') + '</strong>' : '')
+}
 
 export function createMenu({
   tour,
@@ -104,89 +122,76 @@ export function createMenu({
           : 'Paused'
     const touch = matchMedia('(pointer:coarse),(max-width:650px)').matches
     const powers = touch
-      ? 'Tap Power next to Jump, or hold and release. Tap Jump to cancel.'
-      : 'Tap Shift to fire, or hold and release. Space cancels a charge.'
-    const flightHelp = touch
-      ? 'Above 10 m, tap Wingsuit or Glider.'
-      : 'Above 10 m, E opens the wingsuit and Q opens the glider.'
+      ? 'Hold Power to charge and release at stage I or II. Tap Jump to cancel.'
+      : 'Hold Shift to charge and release at stage I or II. Space cancels.'
+    const gearKey = touch ? 'Tap Wingsuit' : 'Press Q'
+    const suitHelp =
+      gearKey +
+      ' on the ground to ready the suit, then jump off the edge. ' +
+      gearKey +
+      ' again in flight for the parachute.'
+    const running = touch
+      ? 'Toggle Sprint to run. '
+      : controls.autoRun
+        ? 'Press W to toggle sprint. '
+        : 'Double-tap W to sprint. '
+    const runLevel = [16, 20, 21].includes(session.mode)
+    const levelAdvice = {
+      1: 'Follow the white arrows. Jump on landing to chain Flow.',
+      2: 'Sprint to the amber takeoff stripes and jump at the edge.',
+      3: 'Link the ridges and bridges. Sprint along the mint wall near the summit.',
+      14: 'Aim parallel to the mint wall. Sprint, jump near the stripe and lean into the wall. Jump again to kick off.',
+      27: 'Jump from the ledge and open the paraglider. Steer through the hoops to the terrace.',
+      28: suitHelp + ' Splash down inside the floating target.',
+      15: suitHelp + ' Open it just before the large target.',
+      11: suitHelp + ' Fly through each hoop.',
+    }
     const advice =
-      session.mode === 1
-        ? 'Follow the white arrows. Jump on landing to chain Flow.'
-        : session.mode === 2
-          ? 'Sprint to the amber takeoff stripes and jump at the edge.'
-          : session.mode === 3
-            ? 'Link the ridges and bridges. Sprint along the mint wall near the summit.'
-            : session.mode === 13 && race.nextGate > 64
-              ? 'Collect Dash first, then Run. Ride the ramp and charge Dash in the air to reach the pier.'
-              : session.mode === 26 && race.nextGate === 16
-                ? 'Pass below the bridge and jump on the yellow wall to kick back onto it.'
-                : session.mode === 16 && race.nextGate > 32
-                  ? 'Weave through the lake flags and pass under the finish bridge. ' +
-                    (touch ? 'Tap Jump' : 'Press Space') +
-                    ' on the yellow wall to kick back onto the bridge.'
-                  : session.mode === 16 && race.nextGate > 24
-                    ? 'Activate Super Run and follow the blue trail. Collect yellow pickups along the slope to keep running to the lake.'
-                    : session.mode === 16 ||
-                        session.mode === 20 ||
-                        session.mode === 21 ||
-                        (hasLagoon(session.mode) && race.nextGate <= 8)
-                      ? 'Collect the floating yellow Super Run on each launch deck. ' +
-                        (touch ? 'Tap ≋' : 'Press Shift') +
-                        ' to run through the flags and up the ramp.'
-                      : session.mode === 14
-                        ? 'Aim parallel to the mint wall. Sprint, jump near the stripe and lean into the wall. Jump again to kick off.'
-                        : session.mode === 27
-                          ? 'Jump from the ledge and open the glider. Steer through the hoops to the terrace.'
-                          : session.mode === 28
-                            ? 'Open the wingsuit and fly through the hoops. Splash down inside the floating target.'
-                            : session.mode === 15
-                              ? 'Run off the stripe. ' +
-                                flightHelp +
-                                ' Open the glider before the large target.'
-                              : session.mode === 11
-                                ? 'Jump from the orange edge. Fly through each hoop and open the glider to land. ' +
-                                  flightHelp
-                                : session.mode >= 6
-                                  ? 'Striped pads supply powers for this level. ' +
-                                    powers +
-                                    '\nDash charges in 0.75s and Jump in 1.25s.'
-                                  : session.mode
-                                    ? 'Reach the amber gates and mint checkpoints in order. ' +
-                                      flightHelp
-                                    : (touch
-                                        ? 'Toggle Sprint to run. '
-                                        : controls.autoRun
-                                          ? 'Press W to toggle sprint. '
-                                          : 'Double-tap W to sprint. ') +
-                                      flightHelp +
-                                      '\n' +
-                                      (abilities.flowEnabled
-                                        ? powers +
-                                          ' ' +
-                                          (abilities.single
-                                            ? 'Full Flow stores ' +
-                                              types[abilities.single].name +
-                                              '.'
-                                            : 'Choose a power at full Flow.')
-                                        : 'Complete any puzzle to unlock Flow and a power slot.') +
-                                      '\n' +
-                                      (touch ? 'Tap the puzzle icon.' : 'J opens the puzzle.') +
-                                      ' Flow Charges brighten beacons for 10s.'
+      session.mode === 13 && race.nextGate > 64
+        ? 'Collect Run first, then Dash. Ride the ramp and charge Dash in the air to reach the pier.'
+        : session.mode === 16 && race.nextGate > 32
+          ? 'Weave through the lake flags, then ride the ramp and leap onto the finish bridge.'
+          : session.mode === 16 && race.nextGate > 24
+            ? 'Activate Super Run and follow the blue trail. Collect yellow pickups along the slope to keep running to the lake.'
+            : runLevel || (hasLagoon(session.mode) && race.nextGate <= 8)
+              ? 'Collect the floating yellow Super Run on each launch deck. ' +
+                (touch ? 'Tap ≋' : 'Press Shift') +
+                ' to run through the flags and up the ramp. Any solid wall ends the run.'
+              : levelAdvice[session.mode] ||
+                (session.mode >= 6
+                  ? 'Striped pads supply powers for this level. The oldest fires first. ' + powers
+                  : session.mode
+                    ? 'Reach the amber gates and mint checkpoints in order. ' + suitHelp
+                    : running +
+                      (touch ? 'Tap the lightning button' : 'Press E') +
+                      ' at full Flow for four seconds of light gravity.\n' +
+                      (abilities.solved
+                        ? powers + ' The oldest power fires first.'
+                        : 'Complete any puzzle to store its power.') +
+                      '\n' +
+                      (touch ? 'Tap the puzzle icon.' : 'J opens the puzzle and G opens Gear.') +
+                      ' Green bolts brighten beacons for 10s.')
     const next = journey.ready ? nextLevel(session.mode) : journey.next,
       trial = race.won && openedTrial(session.mode)
     $('autorun').title = 'Hold back to stop, including at a portal'
     $('overlay').querySelector('p').textContent = choose
       ? completed() + ' / ' + names.length + ' cleared · Each skill check opens one Master Trial.'
       : race.won
-        ? formatTime(race.elapsed) +
-          '  •  ' +
-          race.score +
+        ? race.score +
           ' / ' +
           rings.length +
-          ' rings\nBest time ' +
-          formatTime(best(session.mode) || race.elapsed) +
+          ' rings' +
           (trial ? '\nMaster Trial open · ' + trial.title : '')
         : advice
+    const results = race.won && !choose && !tracking
+    $('finishTimes').hidden = !results
+    if (results)
+      showTimes(
+        $('finishTimes'),
+        race.elapsed,
+        best(session.mode) || race.elapsed,
+        race.previousBest,
+      )
     if (choose) levelList(changeMode, formatTime)
     const advance = next && canEnter(next)
     $('resume').textContent =
@@ -215,6 +220,7 @@ export function createMenu({
       requestRespawn()
     }
     $('restart').hidden = choose || tracking || finalLesson
+    $('restart').textContent = session.mode ? 'Restart run' : 'Return to Portal'
     $('restart').onclick = () => changeMode(session.mode)
   }
 

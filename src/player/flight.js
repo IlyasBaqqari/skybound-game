@@ -12,6 +12,8 @@ export function createFlight({
   player,
   canopy,
   suit,
+  dome,
+  equipment,
   session,
   portal,
   transition,
@@ -33,6 +35,9 @@ export function createFlight({
   const { runner, body, limbs } = avatar
   const { waterAt, deepWater } = water
   const { finishLanding } = landing
+
+  // The suit hangs like a short cape while it waits.
+  const FOLDED = 0.42
 
   function enoughHeight() {
     if (pos.y - below() > mechanics.flight.minHeight) return true
@@ -75,31 +80,68 @@ export function createFlight({
     player.grace = player.wallTime = player.buffer = 0
   }
 
-  function toggleSuit() {
-    if (session.mode === 27) return
-    if (!canFly()) return
-    if (player.flight === 'glide' || player.flight === 'opening') {
-      releaseGear()
-      feedback('Suit closed')
+  // Q operates the one selected item. What it does depends on the item.
+  function useEquipment() {
+    if (session.paused || portal.busy || transition.wipe || player.crash) return
+    if (powerState.hover || powerState.dash) return
+    const item = equipment.current
+    if (item === 'glider') toggleGlider()
+    else if (item === 'wingsuit') useWingsuit()
+    else if (session.mode) feedback('No equipment on this course', 0.8)
+    else feedback('No equipment selected', 0.8)
+  }
+
+  function useWingsuit() {
+    if (player.dome) {
+      feedback('Ride the parachute down', 0.8)
       return
     }
-    if (!enoughHeight()) return
-    if (player.flight) releaseGear()
+    if (player.flight) {
+      openDome()
+      return
+    }
+    if (player.ground) {
+      player.prepared = !player.prepared
+      suit.visible = player.prepared
+      suit.scale.setScalar(FOLDED)
+      feedback(player.prepared ? 'Wingsuit ready · Leave the edge' : 'Wingsuit stowed', 1)
+      return
+    }
+    if (!player.swimming && !player.climb)
+      feedback(player.prepared ? 'Opens over 10 m' : 'Ready the wingsuit on the ground', 1)
+  }
+
+  // A ready suit opens by itself once the player is falling from a real height.
+  function openPreparedSuit() {
+    if (!player.prepared || player.flight || player.vy > 0 || !canFly()) return
+    if (pos.y - below() <= mechanics.flight.minHeight) return
     if (powerState.surfTime) endSurf()
-    powerState.boostJump = powerState.autoChute = player.cutAway = false
+    powerState.boostJump = powerState.autoChute = player.cutAway = player.prepared = false
     player.flight = 'opening'
     player.deploy = 0
     suit.visible = true
-    canopy.visible = false
+    canopy.visible = dome.visible = false
     if (Math.hypot(player.vx, player.vz) > 2) player.yaw = Math.atan2(-player.vx, -player.vz)
   }
 
+  // There is no way back into the suit once the parachute is out.
+  function openDome() {
+    player.dome = true
+    player.flight = 'chute'
+    player.deploy = 0
+    dome.scale.setScalar(0.01)
+    dome.visible = true
+    feedback('Parachute', 0.6)
+  }
+
   function toggleGlider() {
-    if (session.mode === 28) return
-    if (!canFly()) return
+    if (!canFly()) {
+      if (player.ground) feedback('Jump first, then open the paraglider', 1)
+      return
+    }
     if (player.flight === 'land' || player.flight === 'chute') {
       releaseGear()
-      feedback('Glider closed')
+      feedback('Paraglider closed')
       return
     }
     if (powerState.boostJump && player.vy > 0) {
@@ -119,7 +161,6 @@ export function createFlight({
       return
     }
     if (powerState.surfTime) endSurf()
-    // Q can open the canopy from free fall as well as from the suit.
     player.cutAway = false
     player.flight = 'chute'
     player.deploy = 0
@@ -138,11 +179,16 @@ export function createFlight({
     const brake = player.flight === 'land' ? 1 : 0
     const falling = player.flight === 'chute' && !suit.visible
     const roll = T.MathUtils.clamp(x, -1, 1)
-    player.yaw -= roll * dt * (1.65 - brake * 0.45)
+    player.yaw -= roll * dt * (player.dome ? 0.9 : 1.65 - brake * 0.45)
     const fromSuit = suit.visible
     const { wingsuitSpeed, gliderSpeed, speedLean, wingsuitSink, gliderSink, sinkLean } =
       mechanics.flight
-    const glide = gliderSpeed - speedLean * z
+    const { domeSpeed, domeSink } = mechanics.flight
+    const drift = player.dome && player.flight === 'land'
+    // Under the dome, neutral input falls straight and steering barely drifts.
+    const glide = player.dome
+      ? -domeSpeed * T.MathUtils.clamp(z, -1, 1)
+      : gliderSpeed - speedLean * z
     const speed = fromSuit ? (wingsuitSpeed - speedLean * z) * (1 - brake) + glide * brake : glide
     if (!falling) {
       player.vx = T.MathUtils.damp(player.vx, -Math.sin(player.yaw) * speed, 5, dt)
@@ -150,10 +196,10 @@ export function createFlight({
     }
     // Reduce sink on low approaches so a late opening or a wide turn
     // doesn't compound into a missed final landing. Never gain altitude.
-    let sink = (-wingsuitSink + sinkLean * z) * (1 - brake) - gliderSink * brake
+    let sink = drift ? -domeSink : (-wingsuitSink + sinkLean * z) * (1 - brake) - gliderSink * brake
 
     const airTarget = session.mode && gateAt()
-    if (airTarget && (airSchool() || airTarget.dive) && player.flight !== 'opening') {
+    if (!drift && airTarget && (airSchool() || airTarget.dive) && player.flight !== 'opening') {
       const distance = Math.hypot(airTarget.x - pos.x, airTarget.z - pos.z)
       const deficit = airTarget.y + distance * 0.29 - pos.y
       const relief = T.MathUtils.smoothstep(deficit, 2, 13)
@@ -181,7 +227,10 @@ export function createFlight({
     }
     suit.scale.setScalar(Math.max(0.001, open * (1 - brake)))
     // The gathered canopy stays visibly narrow until the landing check switches.
-    if (player.flight === 'land') canopy.scale.setScalar(1)
+    if (player.dome) {
+      const t = Math.min(1, player.flight === 'land' ? 1 : player.deploy / OPEN_CHUTE)
+      dome.scale.set(0.12 + 0.88 * t * t, 0.3 + 0.7 * Math.sqrt(t), 0.12 + 0.88 * t * t)
+    } else if (player.flight === 'land') canopy.scale.setScalar(1)
     else if (player.flight === 'chute') {
       const t = player.deploy / OPEN_CHUTE,
         spread = 0.07 + 0.52 * t * t
@@ -206,5 +255,5 @@ export function createFlight({
       finishLanding(surface)
     }
   }
-  return { openQuickChute, canFly, toggleSuit, toggleGlider, fly }
+  return { openQuickChute, openPreparedSuit, canFly, useEquipment, fly }
 }

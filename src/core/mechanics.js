@@ -3,11 +3,11 @@
 // Read values when they are used, so the developer tools can change them mid-game.
 // Two limits: flight-limits.js and speeds.js copy a few values when the game
 // loads, and fast jumps between level decks (fitJump in jumps.js) set their own
-// launch speed for normal gravity.
+// launch speed for normal gravity, or for Flow Charge's while it lasts.
 // Units are metres, seconds and metres per second.
 export const mechanics = {
   time: { scale: 1 },
-  gravity: { normal: 24, wingsuitOpening: 22 },
+  gravity: { normal: 24, flowCharge: 18, wingsuitOpening: 22 },
   movement: { walk: 9, jog: 11, run: 15, paceTime: 1.65, wallRunTime: 1.3 },
   jump: {
     // Launch speeds. A faster run gives a flatter jump.
@@ -32,19 +32,35 @@ export const mechanics = {
     wingsuitSink: 7,
     gliderSink: 3,
     sinkLean: 2,
+    // The wingsuit's emergency parachute drops almost straight down.
+    domeSpeed: 2.2,
+    domeSink: 4.2,
   },
   flow: {
-    gaugeSize: 12,
+    gaugeSize: 9,
     chainStart: 3,
     chainNext: 1,
-    boltPoints: 6,
-    needsPuzzle: true,
+    boltPoints: 4,
+    // Seconds of light gravity from a full gauge.
+    chargeTime: 4,
+    // Extra jump height at chains of one, two, and three or more.
+    firstLift: 1.056,
+    secondLift: 1.128,
+    fullLift: 1.2,
   },
-  storage: { extraSlots: 0, maxSlots: 4, powersAreSpent: true },
-  // The launch factor turns height into launch speed. It is separate from
+  storage: { extraSlots: 0, maxSlots: 3, powersAreSpent: true, needsPuzzle: true },
+  // Charges have two stages, reached at half and at all of the charge time.
+  // Letting go before the first cancels. The launch factor turns height into launch speed. It is separate from
   // gravity on purpose, so heavier gravity gives a lower Super Jump.
-  superJump: { chargeTime: 1.25, minHeight: (2 * 10.3 ** 2) / 48, maxHeight: 35, launchFactor: 48 },
-  superDash: { chargeTime: 0.75, minDistance: 8, maxDistance: 30 },
+  superJump: { chargeTime: 1.25, stageOneHeight: 15, stageTwoHeight: 30, launchFactor: 48 },
+  superDash: {
+    chargeTime: 0.75,
+    stageOneDistance: 14,
+    stageTwoDistance: 27,
+    // Holding forward keeps this speed on exit, fading to a sprint.
+    exitSpeed: 30,
+    exitFade: 6,
+  },
   superRun: {
     speed: 22.5,
     duration: 20,

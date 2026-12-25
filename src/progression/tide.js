@@ -292,21 +292,21 @@ export function createTide(scene, pause, capacity) {
     return { canvas, piece }
   }
   function showHint(id, finished, celebrate) {
-    const { bits, power } = theme
+    const { bits } = theme
     const touch = matchMedia('(pointer:coarse),(max-width:650px)').matches
     const count = stats.filter(complete).length
     const key = touch ? 'Power' : 'Shift'
     const controls = [
-      'Hold ' + key + ' to leap up to 35 m.',
-      'Hold ' + key + ' to aim and release to dash up to 30 m.',
-      'Yellow pickups now store a full run. Tap ' + key + ' to run for 20 seconds.',
+      'Blue pickups now store a Super Jump. Hold ' +
+        key +
+        ' on solid ground for 15 m, or longer for 30 m.',
+      'Purple pickups now store a Super Dash. Hold ' +
+        key +
+        ' to aim, on the ground or in the air.',
+      'Yellow pickups now store a full run. Tap ' + key + ' to run for 20 seconds. Avoid walls.',
     ]
-    const bank =
-      count === 1
-        ? 'Chain jumps to fill Flow and store ' + power + ' automatically.'
-        : (touch ? 'Select ' + power : 'Press ' + (id + 1)) + ' at full Flow to store it.'
     $('puzzleHint').textContent = finished
-      ? bank + ' ' + controls[id]
+      ? controls[id] + ' The oldest stored power always goes first.'
       : theme.sites.find((p, i) => !(bits & (1 << i))).hint
     $('puzzleTip').hidden = finished
     $('puzzlePrize').hidden = !finished
@@ -314,7 +314,7 @@ export function createTide(scene, pause, capacity) {
       const slots = capacity()
       const bonus = celebrate
         ? count === 1
-          ? 'Flow unlocked  ·  '
+          ? 'Power storage unlocked  ·  '
           : count === 3
             ? 'Extra slot  ·  '
             : ''
@@ -479,7 +479,7 @@ export function createTide(scene, pause, capacity) {
   })
   const face = new T.MeshBasicMaterial({ color: 0xfff2a7 })
   const plate = new T.ShapeGeometry(outline)
-  const items = Array.from({ length: 33 }, (_, i) => {
+  const items = Array.from({ length: 37 }, (_, i) => {
     const root = new T.Group(),
       piece = i < 12
     group.add(root)
@@ -594,7 +594,7 @@ export function createTide(scene, pause, capacity) {
           refresh(o.i)
         } else {
           if (running && !o.charger && !complete()) continue
-          start(8)
+          if (!start(8)) continue
           o.rest = o.charger ? 9 : 38
         }
         o.root.visible = false

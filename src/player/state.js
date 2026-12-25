@@ -23,6 +23,8 @@ export function createPlayer(avatar, abilities) {
     crash: null,
     swimming: false,
     cutAway: false,
+    prepared: false,
+    dome: false,
     pace: 0,
     edgeTime: 0,
     wall: null,
@@ -36,12 +38,15 @@ export function createPlayer(avatar, abilities) {
     surfYaw: 0,
     surfSpan: 20,
     grade: 0,
-    superKicked: false,
     hover: null,
     dash: null,
     powerHold: null,
     boostJump: false,
     autoChute: false,
+    // Flow Charge time left, and whether its gravity lasts until landing.
+    flowTime: 0,
+    floating: false,
+    dashCarry: false,
     deferredRelease: false,
   }
   return { avatar, abilities, player, powerState, pos: avatar.runner.position }

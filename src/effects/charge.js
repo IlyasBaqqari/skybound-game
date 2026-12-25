@@ -102,7 +102,8 @@ export function chargeEffect(runner) {
   root.add(wave)
   let clock = 0,
     remaining = 0,
-    burst = 0
+    burst = 0,
+    pop = 0
   root.visible = false
   function tint(kind) {
     halo.material.color.set(types[kind].color)
@@ -114,6 +115,10 @@ export function chargeEffect(runner) {
     reset() {
       remaining = 0
       root.visible = false
+    },
+    // Mark the moment a charge reaches its next stage.
+    step(stage) {
+      pop = stage === 2 ? 1 : 0.7
     },
     fire(kind, fraction) {
       tint(kind)
@@ -129,20 +134,22 @@ export function chargeEffect(runner) {
       if (!firing) tint(ability.armed)
       const t = 1 - remaining / 0.42,
         fade = firing ? (1 - t) ** 1.6 : 1
-      const f = firing ? burst : ability.fraction
+      pop = Math.max(0, pop - dt * 3.4)
+      const f = firing ? burst : [0.12, 0.52, 1][ability.chargeStage]
       uniforms.heat.value = f
       uniforms.time.value = clock
       uniforms.fade.value = fade
       const radius = firing ? 0.7 + (1.6 + f) * t : 0.58 + 0.16 * f
       const size = firing ? 3.6 + 3 * t + f : 2.2 + 1.84 * f + 0.09 * Math.sin(clock * 8)
-      halo.scale.set(size, size, 1)
+      if (!firing) halo.scale.set(size + 2.4 * pop, size + 2.4 * pop, 1)
+      else halo.scale.set(size, size, 1)
       halo.material.opacity = fade * (firing ? 0.94 : 0.24 + 0.61 * f)
       core.scale.set(size * 0.72, size * 0.81, 1)
       core.material.opacity = fade * (firing ? 0.88 : 0.18 + 0.45 * f)
       ink.opacity = fade * (firing ? 1 : 0.55 + 0.45 * f)
-      wave.visible = firing
-      wave.scale.setScalar(radius)
-      wave.position.y = -0.65 + t * 0.55
+      wave.visible = firing || pop > 0
+      wave.scale.setScalar(firing ? radius : 0.6 + 2.6 * (1 - pop))
+      wave.position.y = firing ? -0.65 + t * 0.55 : 0
       particles.forEach((p, i) => {
         p.visible = firing || i < 6 + 20 * f
         const a = i * 2.4 + clock * (1.8 + f)

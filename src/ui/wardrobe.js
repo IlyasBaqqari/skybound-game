@@ -13,7 +13,7 @@ import * as T from 'three'
 import { makeRunner, outfits } from '../cosmetics/outfits.js'
 import { flightGear, fabric } from '../cosmetics/flight-gear.js'
 import '../../styles/wardrobe.css'
-import { worlds, accessible, threshold } from '../worlds/shared/portal.js'
+import { worlds, accessible, threshold, worldName } from '../worlds/shared/portal.js'
 
 const $ = (id) => document.getElementById(id)
 const key = 'skybound-highland-outfits-v1'
@@ -258,13 +258,11 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       $('saveWarning').hidden = false
     }
   }
-  const rows = outfits.map(({ name, cost, accent }, i) => {
+  const rows = outfits.map(({ cost, accent }, i) => {
     const row = document.createElement('button')
     row.style.setProperty('--tint', accent)
     row.innerHTML =
-      '<canvas width="144" height="144"></canvas><span>' +
-      name +
-      '<em>' +
+      '<canvas width="144" height="144"></canvas><span><b></b><em>' +
       (i >= 19
         ? sets[setOf(i)].title + ' master'
         : cost
@@ -280,9 +278,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
   const allGearRows = allPatterns.map((area) => {
     const row = document.createElement('button')
     row.innerHTML =
-      '<canvas width="144" height="54"></canvas><span>' +
-      (area?.name || 'Match outfit') +
-      '<em></em></span><span class="lock"></span>'
+      '<canvas width="144" height="54"></canvas><span><b></b><em></em></span><span class="lock"></span>'
     if (area)
       row.querySelector('canvas').getContext('2d').drawImage(fabric(area).image, 0, 0, 144, 54)
     row.onclick = () => selectGear(area)
@@ -297,6 +293,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     collection.options[1].disabled = collection.options[1].hidden = saved[0].size < threshold
     dialog.classList.toggle('campaign', which === 3)
     collection.options[2].disabled = collection.options[2].hidden = !accessible(2, counts())
+    for (const i of [1, 2]) collection.options[i].textContent = worldName(i, counts())
     collection.value = String(which)
     dialog.classList.toggle('coins', which === 1)
     dialog.classList.toggle('slices', which === 2)
@@ -322,7 +319,8 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     selectedGear = area
     const look = outfits[equipped]
     dialog.style.setProperty('--look', area?.color || look.accent)
-    $('lookName').textContent = area?.name || look.name
+    $('lookName').textContent = !unlocked(area) ? 'Locked flight set' : area?.name || look.name
+    dialog.classList.toggle('lockedLook', !unlocked(area))
     $('wingView').setAttribute('aria-pressed', view === 'wingsuit')
     $('canopyView').setAttribute('aria-pressed', view === 'glider')
     gearRows.forEach((row, i) => {
@@ -331,10 +329,19 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       row.style.setProperty('--tint', a?.color || look.accent)
       row.setAttribute('aria-pressed', a === area)
       row.toggleAttribute('data-worn', worn)
+      const known = unlocked(a)
+      row.toggleAttribute('data-locked', !known)
+      row.querySelector('b').textContent = known ? a?.name || 'Match outfit' : 'Flight set'
       row.querySelector('em').textContent = a?.id
         ? gearCourse(a)
         : a
-          ? a.found + ' / ' + a.total + ' ' + worlds[which].token + 's'
+          ? (known ? '' : a.name + ' · ') +
+            a.found +
+            ' / ' +
+            a.total +
+            ' ' +
+            worlds[which].token +
+            's'
           : look.name
       row.querySelector('.lock').innerHTML = worn ? check + 'Equipped' : unlocked(a) ? '' : lock
       if (!a) {
@@ -376,7 +383,6 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
   function tab(gear) {
     gearMode = gear
     dialog.classList.toggle('gearMode', gear)
-    if (gear) dialog.classList.remove('lockedLook')
     $('lookTab').setAttribute('aria-pressed', !gear)
     $('gearTab').setAttribute('aria-pressed', gear)
     $('looks').hidden = gear
@@ -421,11 +427,12 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     const locked = !available(i)
     dialog.classList.toggle('lockedLook', locked)
     dialog.style.setProperty('--look', locked ? '#8996a3' : accent)
-    $('lookName').textContent = name
+    $('lookName').textContent = locked ? 'Locked outfit' : name
     rows.forEach((row, n) => {
       row.setAttribute('aria-pressed', i === n)
       row.toggleAttribute('data-worn', n === equipped)
       row.toggleAttribute('data-locked', !available(n))
+      row.querySelector('b').textContent = available(n) ? outfits[n].name : 'Outfit'
       row.querySelector('.lock').innerHTML =
         n === equipped ? check + 'Equipped' : !available(n) ? lock : ''
     })

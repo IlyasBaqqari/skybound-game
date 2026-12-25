@@ -96,7 +96,7 @@ export function createSimulation({
     ) {
       pos.y = lavaY
       player.camY = pos.y
-      wreck(true)
+      wreck('lava')
     }
     if (!transition.wipe && !player.crash && !race.won) {
       if (region.worldIndex)

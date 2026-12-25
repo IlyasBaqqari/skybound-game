@@ -51,10 +51,6 @@ export function createLanding({
     player.vy = 0
     const landed = player.ground !== floor
     player.ground = floor
-    if (powerState.superKicked) {
-      powerState.superKicked = false
-      player.kickLock = 0
-    }
     if (landed) {
       if (floor.launch) {
         // Grant the course move before the next input event.

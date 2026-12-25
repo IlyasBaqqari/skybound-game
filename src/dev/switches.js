@@ -66,14 +66,14 @@ function fill(m, s) {
   m.superRun.tidalLiftDuration *= s.surfDuration / original.superRun.duration
   scale('superRun', s.surfSpeedScale, ['speed'])
   scale('superRun', s.infiniteSurf ? 0 : s.surfDrainScale, ['drain', 'climbDrain', 'rampDrain'])
-  scale('superJump', s.jumpHeightScale, ['minHeight', 'maxHeight'])
-  scale('superDash', s.dashDistanceScale, ['minDistance', 'maxDistance'])
+  scale('superJump', s.jumpHeightScale, ['stageOneHeight', 'stageTwoHeight'])
+  scale('superDash', s.dashDistanceScale, ['stageOneDistance', 'stageTwoDistance'])
   scale('superJump', s.jumpChargeScale, ['chargeTime'])
   scale('superDash', s.dashChargeScale, ['chargeTime'])
   for (const power of [m.superJump, m.superDash])
     power.chargeTime = Math.max(SHORTEST_CHARGE, power.chargeTime)
 
-  m.flow.needsPuzzle = !s.flowAlwaysEnabled
+  m.storage.needsPuzzle = !s.flowAlwaysEnabled
   m.flow.gaugeSize = s.flowMax
   m.flow.boltPoints = s.flowBoltGain * s.flowGainScale
   scale('flow', s.flowGainScale, ['chainStart', 'chainNext'])
@@ -84,13 +84,13 @@ function fill(m, s) {
   m.lava.burns = !s.noLavaBurn
   scale('movement', s.speedScale, ['walk', 'jog', 'run'])
   scale('movement', s.wallRunDurationScale, ['wallRunTime'])
-  scale('gravity', s.gravityScale, ['normal', 'wingsuitOpening'])
+  scale('gravity', s.gravityScale, ['normal', 'flowCharge', 'wingsuitOpening'])
   scale('jump', s.jumpPowerScale, ['walking', 'running', 'edgeBonus'])
   scale('pickups', s.pickupRadiusScale, ['reach', 'landedReach', 'superJumpReach'])
 
   if (s.anyAltitudeFlight) m.flight.minHeight = 0.01
-  scale('flight', s.flightSpeedScale, ['wingsuitSpeed', 'gliderSpeed', 'speedLean'])
-  scale('flight', s.flightSinkScale, ['wingsuitSink', 'gliderSink', 'sinkLean'])
+  scale('flight', s.flightSpeedScale, ['wingsuitSpeed', 'gliderSpeed', 'speedLean', 'domeSpeed'])
+  scale('flight', s.flightSinkScale, ['wingsuitSink', 'gliderSink', 'sinkLean', 'domeSink'])
 
   m.camera.fov += s.cameraFov
   m.camera.portraitFov += s.cameraFov
@@ -158,7 +158,7 @@ export const switches = {
 export function connectSwitches(abilities) {
   const tick = abilities.tick
   abilities.tick = function (...args) {
-    if (inUse().alwaysFullFlow && this.flowEnabled) this.points = mechanics.flow.gaugeSize
+    if (inUse().alwaysFullFlow) this.points = mechanics.flow.gaugeSize
     // A smaller gauge can't hold what a bigger one did.
     this.points = Math.min(this.points, mechanics.flow.gaugeSize)
     return tick.apply(this, args)

@@ -105,8 +105,11 @@ export function createCollision({
     return blocked
   }
 
+  // Lets a Super Run end at the first solid wall it touches.
+  const hooks = {}
   function move(axis, delta) {
     if (!shiftAxis(pos, axis, delta, true)) return
+    if (hooks.impact?.()) return
     effects.approach = Math.max(effects.approach, Math.hypot(player.vx, player.vz))
     if (axis === 'x') player.vx = 0
     else player.vz = 0
@@ -162,6 +165,7 @@ export function createCollision({
     )
   }
   return {
+    hooks,
     indexIsles,
     localPlatforms,
     below,

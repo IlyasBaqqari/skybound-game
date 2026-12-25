@@ -46,7 +46,7 @@ export function createLayout({
   function buildRoutes(level) {
     region.area = trails
     lowClouds.visible = !level && !region.worldIndex
-    // The kickback route runs under the first bridge. Its deck, built by trial(), is the only collider here.
+    // The water route runs under the first bridge. Its deck, built by trial(), is the only collider here.
     if (level === 26) race.start = { x: 0, y: 22, z: 0, w: 12, d: 12, kind: 'start' }
     else if (!region.worldIndex && ![16, 20, 21].includes(level))
       race.start = platform(0, 0, 0, 6, 6, 'start', false, level ? 0 : 14)
@@ -106,7 +106,10 @@ export function createLayout({
       collectible,
       practice,
       gate,
-      dashPickup: (x, y, z, pad) => abilities.place('dash', x, y, z, pad),
+      dashPickup: (x, y, z) => {
+        abilities.place('dash', x, y, z)
+        abilities.items.at(-1).after = 'surf'
+      },
       runPickup: (x, y, z, refill) => abilities.placeRun(x, y, z, tide.runToken(), refill),
       token: (x, z, y = 5) => {
         region.area = sliceAreas[22]

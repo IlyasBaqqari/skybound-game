@@ -18,6 +18,7 @@ export function bindInput({
   forwardPress,
   keys,
   openChart,
+  openGear,
   recovery,
   controls,
   renderer,
@@ -25,15 +26,12 @@ export function bindInput({
   powerState,
   cancelHold,
 }) {
-  const { choose, pressJump, pressPower, releasePower } = charging
-  const { toggleSuit, toggleGlider } = flightGearControls
+  const { pressFlow, pressJump, pressPower, releasePower } = charging
+  const { useEquipment } = flightGearControls
   const { requestRespawn } = recovery
 
-  $('jumpChoice').onclick = () => choose('jump')
-  $('dashChoice').onclick = () => choose('dash')
-  $('surfChoice').onclick = () => choose('surf')
-  $('fly').onpointerdown = toggleSuit
-  $('glider').onpointerdown = toggleGlider
+  $('flowCharge').onpointerdown = pressFlow
+  $('useGear').onpointerdown = useEquipment
   window.onblur = () => {
     if (!session.paused && race.started && !transition.wipe && !portal.busy) menu()
     resetInput()
@@ -46,6 +44,10 @@ export function bindInput({
       return
     }
     if ($('resetPrompt').open) return
+    if ($('gearScreen').open) {
+      if (e.code === 'KeyG' && !e.repeat) $('gearScreen').close()
+      return
+    }
     if (closet.active) {
       if (e.code === 'KeyO' && !e.repeat) $('wardrobe').close()
       return
@@ -66,15 +68,13 @@ export function bindInput({
     if (e.repeat) return
     forwardPress(e.code, e.timeStamp)
     keys.add(e.code)
-    if (e.code === 'KeyE') toggleSuit()
-    if (e.code === 'KeyQ') toggleGlider()
+    if (e.code === 'KeyE') pressFlow()
+    if (e.code === 'KeyQ') useEquipment()
+    if (e.code === 'KeyG') openGear()
     if (e.code === 'KeyM') $('map').click()
     if (e.code === 'Space') pressJump()
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') pressPower(e.code)
-    if (e.code === 'Digit3' || e.code === 'Numpad3') choose('surf')
     if (e.code === 'KeyJ') openChart()
-    if (e.code === 'Digit1' || e.code === 'Numpad1') choose('jump')
-    if (e.code === 'Digit2' || e.code === 'Numpad2') choose('dash')
     if (e.code === 'KeyR') requestRespawn()
   }
   window.onkeyup = (e) => {
