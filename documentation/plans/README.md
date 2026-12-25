@@ -4,7 +4,7 @@ Small tasks, questions and isolated fixes need no plan. Use one for work that is
 
 ## One file per plan
 
-Copy [the template](TEMPLATE.md) to `<id>-<short-name>/PLAN.md`. Use the next free ID, checking other branches too. ID 3 is on `antigravity/developer-tools`, and ID 4 became the vision.
+Copy [the template](TEMPLATE.md) to `<id>-<short-name>/PLAN.md`. Use the next free ID, checking other branches too. ID 4 became the vision.
 
 - **Resume here** sits at the top. Keep it to status, next step, blockers, anything unverified and the last checked commit. Update it at milestones, blockers and pauses, not every turn.
 - **Replace outdated text** instead of adding corrections around it. Git keeps the history. Record a changed decision and its reason in one line.
