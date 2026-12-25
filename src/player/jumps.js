@@ -10,7 +10,7 @@ export function createJumps({ actor, progress, practiceRuns, feedback }) {
   function boostJump(fast, edge) {
     const v = Math.hypot(player.vx, player.vz)
     if (!powerState.surfTime && v > 0 && (fast || edge)) {
-      const gain = Math.min(19, v + (fast ? 1.55 : 0) + (edge ? 1.9 : 0)) / v
+      const gain = Math.min(19, v + (fast ? 1.55 : 0) + (edge ? mechanics.jump.edgeSpeed : 0)) / v
       player.vx *= gain
       player.vz *= gain
     }

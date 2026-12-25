@@ -74,7 +74,7 @@ try{
  assert(await page.isVisible('#outfits'))
  await click('#pause')
  await click('#progress')
- assert.match(await page.textContent('#progressView'),/0 \/ 28 flight sets/)
+ assert.match(await page.textContent('#progressView'),/0 \/ 28 wraps/)
  await click('#resume')
  await click('#levels')
  assert(await page.isEnabled('[data-level="3"]'))

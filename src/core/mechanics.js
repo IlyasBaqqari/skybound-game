@@ -14,7 +14,9 @@ export const mechanics = {
     // Launch speeds. A faster run gives a flatter jump.
     walking: 10.3,
     running: 8.65,
-    edgeBonus: 2.3,
+    // An edge jump adds this much launch speed upwards, and this much forwards.
+    edgeBonus: 1.4,
+    edgeSpeed: 1.2,
     wallKick: 13.2,
     // Launch speeds that don't come from a run: spring pads and leaving water.
     pad: 18.4,

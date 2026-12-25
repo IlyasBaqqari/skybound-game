@@ -543,7 +543,7 @@ const parts={
   if(process.env.DETAIL)console.log(result)
   assert(result.line,'band drawn at the trigger line')
   assert.deepEqual([result.outside[0],result.inside[0],result.away[0],result.slow[0]],[false,true,false,false])
-  assert(result.inside[1]-result.outside[1]>2,'edge jumps are higher')
+  assert(result.inside[1]-result.outside[1]>1.2,'edge jumps are higher')
   assert.deepEqual(result.angled,[false,true]);assert.deepEqual(result.start,[0,false])
   assert.equal(result.floor,'field');assert(result.tried>=20);assert.equal(result.wrong,0)
   assert(result.ms<20,'redraw takes '+result.ms+' ms')

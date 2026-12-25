@@ -52,7 +52,7 @@ export const original = structuredClone(mechanics)
 // How the game fell before gravity rose by half. Launch speeds go back with it.
 const OLD_GRAVITY = {
   gravity: { normal: 24, flowCharge: 18 },
-  jump: { wallKick: 11.4, pad: 15, swimExit: 8 },
+  jump: { wallKick: 11.4, pad: 15, swimExit: 8, edgeBonus: 2.3, edgeSpeed: 1.9 },
   superJump: { launchFactor: 48 },
 }
 const values = { ...DEFAULTS }
@@ -64,7 +64,7 @@ const inUse = () => (comparing ? DEFAULTS : values)
 function fill(m, s) {
   for (const group of Object.keys(original)) Object.assign(m[group], original[group])
   const scale = (group, amount, names) => {
-    for (const name of names) m[group][name] = original[group][name] * amount
+    for (const name of names) m[group][name] *= amount
   }
 
   m.storage.powersAreSpent = !s.infinitePowers
