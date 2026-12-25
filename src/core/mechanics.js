@@ -52,4 +52,23 @@ export const mechanics = {
     rampDrain: 1.65,
   },
   pickups: { reach: 2.25, landedReach: 2.85, superJumpReach: 4 },
+  // Angles in degrees, distances in metres.
+  camera: {
+    fov: 56,
+    portraitFov: 72,
+    // Added while moving, at full speed and during Super Run.
+    movingFov: 3,
+    speedFov: 15,
+    superRunFov: 21,
+    distance: 6.4,
+    portraitDistance: 7.8,
+    flightDistance: 11,
+    height: 1.73,
+    side: 0,
+    avoidsWalls: true,
+    // Radians for each pixel dragged.
+    turnSpeed: 0.006,
+    tiltSpeed: 0.004,
+    haze: 1,
+  },
 }

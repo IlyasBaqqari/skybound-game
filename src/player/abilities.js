@@ -44,7 +44,7 @@ function drawSlot(slot, power, next) {
   )
   slot.innerHTML = power ? powerIcon(power) : ''
 }
-const cells = Array.from({ length: 12 }, () => $('cells').appendChild(document.createElement('i')))
+const cells = $('cells').children
 export class Abilities {
   constructor(world) {
     this.world = world
@@ -262,13 +262,15 @@ export class Abilities {
     const size = mechanics.flow.gaugeSize
     $('amount').textContent = Math.round(this.points * 10) / 10 + '/' + size
     const pending = this.flowEnabled && chain < 3 ? chain : 0
-    // The gauge always shows twelve cells, whatever its size.
-    const filled = Math.round((cells.length * this.points) / size),
-      reaching = Math.round((cells.length * (this.points + pending)) / size)
-    cells.forEach((c, i) => {
-      c.classList.toggle('on', i < filled)
-      c.classList.toggle('pending', i >= filled && i < reaching)
-    })
+    // One block for each point the gauge holds.
+    while (cells.length < size) $('cells').append(document.createElement('i'))
+    while (cells.length > size) cells[size].remove()
+    const filled = Math.round(this.points),
+      reaching = Math.round(this.points + pending)
+    for (let i = 0; i < size; i++) {
+      cells[i].classList.toggle('on', i < filled)
+      cells[i].classList.toggle('pending', i >= filled && i < reaching)
+    }
     if (kind || slots) {
       const info = types[kind] || { color: '#b5c8db' }
       meter.style.setProperty('--ability', info.color)

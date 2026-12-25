@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mechanics } from './mechanics.js'
 
 export function createView({
   actor,
@@ -76,6 +77,7 @@ export function createView({
       : region.isles
         ? T.MathUtils.lerp(0.0068, 0.00152, T.MathUtils.smoothstep(altitude, 60, 176))
         : (region.rift ? 0.00285 : 0.0034) - 0.0021 * T.MathUtils.smoothstep(altitude, 60, 150)
+    scene.fog.density *= mechanics.camera.haze
     waterMaterial.uniforms.mist.value = scene.fog.density
     sky.position.copy(camera.position)
     const focus = tour.active ? camera.position : portal.cutaway ? portal.root.position : pos
