@@ -278,6 +278,8 @@ function run(){
  assert(powerState.airCharge&&!powerState.hover&&abilities.chargeStage===2&&player.vy<3,'aerial charge');release()
  peak=0;while(player.vy>0){tick();peak=pos.y-start}
  assert(peak>58&&peak<61,'aerial follow-up height')
+ // It replaces a paraglider that was queued for the top.
+ master(['jump','jump']);hold();tick(151);release();powerState.autoChute=true;hold();assert(powerState.airCharge&&!powerState.autoChute,'one plan at a time');release()
  master(['jump']);tap('Space');tick(8);hold();assert(!powerState.airCharge&&abilities.charge===null,'only during a Super Jump');release()
  // Level III dash aims up and down, to 45 degrees.
  for(const [pitch,rise] of [[.13,0],[-1.1,19.09],[1.1,-19.09]]){
@@ -287,7 +289,17 @@ function run(){
  for(const kind of ['jump','dash','surf'])abilities.badges.set(kind,2)
  pad();player.ground=null;pos.y+=60;abilities.stack=['dash'];player.pitch=-1.1;hold();tick(112);const flat=pos.y;release();while(powerState.dash)tick()
  assert(Math.abs(pos.y-flat)<.05,'level II dashes flat');player.pitch=.13
+ // Light gravity lifts a stage I jump higher, and it still lands safely. An
+ // ordinary fall from that height doesn't.
  abilities.badges.reset()
+ for(const light of ['flowTime','surfTime']){
+ pad();abilities.stack=['jump'];hold();tick(76);release();powerState[light]=light==='flowTime'?4:20;const base=pos.y;let top=0
+ for(let i=0;i<500&&!player.ground&&!player.crash;i++){tick();top=Math.max(top,pos.y-base)}
+ assert(top>18&&player.ground&&!player.crash,'safe landing after a '+light+' jump of '+top)
+ powerState.flowTime=powerState.surfTime=0;powerState.floating=false
+ }
+ pad();player.ground=null;pos.y+=20;player.apex=pos.y;powerState.flowTime=4;for(let i=0;i<500&&!player.ground&&!player.crash;i++)tick()
+ assert(player.crash,'an ordinary 20 m fall is still too far');recovery.spawn();powerState.flowTime=0;powerState.floating=false
  mechanics.storage.needsPuzzle=true
  // Full level traversal lives in course-test.mjs (including walls and water).
   return results

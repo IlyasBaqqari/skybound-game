@@ -214,6 +214,7 @@ const collision = createCollision({
   water,
   surface,
   player,
+  powerState,
   effects,
   seaFloor,
   fieldFloor,
@@ -804,6 +805,7 @@ const { animate, render } = createRender({
   dashTrail,
   effects,
   transition,
+  drawSuit: flightGearControls.drawSuit,
 })
 const worldScene = createWorldScene({
   display,

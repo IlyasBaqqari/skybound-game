@@ -111,6 +111,20 @@ try{
  const designs=await page.evaluate(()=>[...document.querySelectorAll('#patterns canvas')].map(canvas=>canvas.toDataURL()))
  assert.equal(new Set(designs).size,16)
  assert.equal(await page.locator('#patterns button:not([data-worn]) .lock svg').count(),0)
+ // Escape during a crate's reveal shows the instructions. The game stays paused behind them.
+ const finder=await browser.newPage({viewport:{width:900,height:600}})
+ await finder.addInitScript(existingPlayer)
+ await injectMain(finder,`window.openCrate=()=>{pos.copy(mountain.mountainPath.at(-1));finds.step(pos,true)};window.isPaused=()=>session.paused`)
+ await finder.goto(baseURL)
+ // Browsers only let a page keep a dialog open once the player has done something.
+ await finder.keyboard.press('KeyW');await finder.evaluate(()=>window.openCrate())
+ assert.equal(await finder.locator('#guideCard.revealing[open]').count(),1,'reveal starts')
+ await finder.keyboard.press('Escape')
+ assert.equal(await finder.locator('#guideCard.revealing').count(),0,'Escape skips the reveal')
+ assert.deepEqual(await finder.evaluate(()=>[document.querySelector('#guideCard').open,window.isPaused()]),[true,true],'paused behind the card')
+ await finder.click('#guideCard button')
+ assert(!await finder.evaluate(()=>window.isPaused()),'closing the card resumes')
+ await finder.close()
  assert.deepEqual(errors,[])
  console.log('Flight gear pairing, locks, saves, level carryover, Trails, mobile OK')
 }finally{await browser.close()}

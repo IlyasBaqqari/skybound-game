@@ -92,6 +92,8 @@ export function flightGear(body, runner, paint) {
       across: cloak.attributes.position.getX(j) + 0.5,
       down: 0.5 - cloak.attributes.position.getY(j),
     }))
+    for (const [j, { across, down }] of grid.entries())
+      cloak.attributes.uv.setXY(j, 0.5 + side * across * 0.5, 1 - down)
     const wing = add(suit, cloak, paint.shell, 0, 0, 0)
     wing.frustumCulled = false
     wings.push({ wing, grid, side, width: 1.08, tail: 0.3, drop: -0.93 })
@@ -183,7 +185,7 @@ export function flightGear(body, runner, paint) {
     const sin = Math.sin(-trail),
       cos = Math.cos(trail)
     for (const [i, { wing, grid, side, width, tail, drop }] of wings.entries()) {
-      const { position, uv } = wing.geometry.attributes
+      const { position } = wing.geometry.attributes
       function place(point, across, down) {
         // Clear the backpack in the middle, and stay close to the arms outside.
         const pack = 0.16 * Math.min(1, down * 3) * (1 - across * across)
@@ -214,9 +216,8 @@ export function flightGear(body, runner, paint) {
       for (const [j, { across, down }] of grid.entries()) {
         place(top, across, down)
         position.setXYZ(j, top.x, top.y, top.z)
-        uv.setXY(j, 0.5 + side * across * 0.5, 1 - down)
       }
-      position.needsUpdate = uv.needsUpdate = true
+      position.needsUpdate = true
       wing.geometry.computeVertexNormals()
       place(top, 1, 0)
       place(hem, 1, 1)

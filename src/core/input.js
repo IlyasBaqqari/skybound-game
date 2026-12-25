@@ -42,7 +42,7 @@ export function bindInput({
       if (e.code === 'KeyJ' && !e.repeat) $('puzzle').close()
       return
     }
-    if ($('resetPrompt').open) return
+    if ($('resetPrompt').open || $('guideCard').open) return
     if (closet.active) {
       if (e.code === 'KeyO' && !e.repeat) $('wardrobe').close()
       if (e.code === 'KeyG' && !e.repeat) closet.toggleKit()

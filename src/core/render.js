@@ -18,6 +18,7 @@ export function createRender({
   dashTrail,
   effects,
   transition,
+  drawSuit,
 }) {
   const { player, powerState, pos, avatar } = actor
   const { session, race } = progress
@@ -39,6 +40,7 @@ export function createRender({
 
   function render(now, dt) {
     updateShadow()
+    drawSuit()
     const normalFov = followPlayer(dt)
     drawEruption(region.isles, now * 0.001)
     motionTrail(

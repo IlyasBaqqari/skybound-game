@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { mechanics } from '../core/mechanics.js'
 import { createBadges } from './badges.js'
 
@@ -39,6 +40,25 @@ function drawSlot(slot, power, next) {
   slot.innerHTML = power ? powerIcon(power) : ''
 }
 const cells = $('cells').children
+// Every Jump and Dash pickup shares these shapes: a disc, and its ring and
+// chevrons as one mesh.
+const tokenShell = new T.CylinderGeometry(0.78, 0.78, 0.19, 6).rotateX(Math.PI / 2)
+const tokenInk = Object.fromEntries(
+  ['jump', 'dash'].map((kind) => {
+    const up = kind === 'jump'
+    const parts = [new T.TorusGeometry(0.93, 0.046, 6, 32)]
+    for (const offset of [-0.19, 0.19])
+      for (const side of [-1, 1])
+        parts.push(
+          new T.BoxGeometry(0.54, 0.13, 0.08)
+            .rotateZ(-side * (up ? 0.68 : 0.89))
+            .translate(up ? side * 0.2 : offset, up ? offset : side * 0.2, 0.13),
+        )
+    return [kind, mergeGeometries(parts)]
+  }),
+)
+// Playground pickups are only a few pixels tall beyond this many metres.
+const viewRange = 180
 const dullShell = new T.MeshBasicMaterial({ color: '#646e79' })
 const dullInk = new T.MeshBasicMaterial({ color: '#aeb7c2' })
 export class Abilities {
@@ -65,9 +85,6 @@ export class Abilities {
     for (const item of this.items) {
       item.root.removeFromParent()
       if (item.shared) continue
-      item.root.traverse((o) => {
-        if (o.isMesh) o.geometry.dispose()
-      })
       item.shell.dispose()
       item.ink.dispose()
     }
@@ -186,26 +203,7 @@ export class Abilities {
     const root = new T.Group()
     const shell = new T.MeshBasicMaterial({ color: types[kind].color })
     const ink = new T.MeshBasicMaterial({ color: 0xffffff })
-    const shape = (geo, material, px = 0, py = 0, pz = 0) => {
-      const part = new T.Mesh(geo, material)
-      part.position.set(px, py, pz)
-      root.add(part)
-      return part
-    }
-    shape(new T.CylinderGeometry(0.78, 0.78, 0.19, 6), shell).rotation.x = Math.PI / 2
-    shape(new T.TorusGeometry(0.93, 0.046, 6, 32), ink)
-    for (const offset of [-0.19, 0.19])
-      for (const side of [-1, 1]) {
-        const up = kind === 'jump'
-        const stripe = shape(
-          new T.BoxGeometry(0.54, 0.13, 0.08),
-          ink,
-          up ? side * 0.2 : offset,
-          up ? offset : side * 0.2,
-          0.13,
-        )
-        stripe.rotation.z = up ? -side * 0.68 : -side * 0.89
-      }
+    root.add(new T.Mesh(tokenShell, shell), new T.Mesh(tokenInk[kind], ink))
     this.world.add(root)
     this.items.push({ kind, x, y: y + 1.55, z, root, shell, ink, pad: levelPad, cooldown: 0 })
   }
@@ -278,11 +276,13 @@ export class Abilities {
       }
     }
   }
-  draw(yaw, chain = 0, remaining = 0, span = 20, grade = 0, flowTime = 0, banked = 0) {
+  draw(yaw, chain = 0, remaining = 0, span = 20, grade = 0, flowTime = 0, banked = 0, pos = null) {
     const time = performance.now() * 0.003
     for (const p of this.items) {
       const inactive = p.cooldown > 0 || p.spare || (p.after && !this.stack.includes(p.after))
-      p.root.visible = !(p.pad || this.inLevel) || !(p.cooldown > 0 || p.claimed)
+      const far = pos && !this.inLevel && Math.hypot(pos.x - p.x, pos.z - p.z) > viewRange
+      p.root.visible = !far && (!(p.pad || this.inLevel) || !(p.cooldown > 0 || p.claimed))
+      if (far) continue
       p.root.position.set(p.x, p.y + (inactive ? 0 : 0.18 * Math.sin(time + p.x)), p.z)
       p.root.rotation.y = yaw
       if (p.shared) {

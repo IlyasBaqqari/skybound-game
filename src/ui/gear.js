@@ -1,5 +1,6 @@
 import '../../styles/gear.css'
 import { items } from '../player/equipment.js'
+import { firmFloor } from '../player/collision.js'
 import { powerIcon, types } from '../player/abilities.js'
 
 export const marks = {
@@ -43,10 +44,8 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
 
   // Swaps need the player standing still on stable ground.
   function steady() {
-    const floor = player.ground
     return (
-      !!floor &&
-      !['ramp', 'tree', 'pad', 'surf'].includes(floor.kind) &&
+      firmFloor(player.ground) &&
       !player.flight &&
       !player.climb &&
       !powerState.surfTime &&

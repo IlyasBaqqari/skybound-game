@@ -72,7 +72,13 @@ function fill(m, s) {
   m.superRun.duration = s.surfDuration
   m.superRun.tidalLiftDuration *= s.surfDuration / original.superRun.duration
   scale('superRun', s.surfSpeedScale, ['speed'])
-  scale('superRun', s.infiniteSurf ? 0 : s.surfDrainScale, ['drain', 'climbDrain', 'rampDrain'])
+  scale('superRun', s.infiniteSurf ? 0 : s.surfDrainScale, [
+    'drain',
+    'climbDrain',
+    'hillDrain',
+    'rampDrain',
+    'slopeJumpCost',
+  ])
   scale('superJump', s.jumpHeightScale, ['stageOneHeight', 'stageTwoHeight'])
   scale('superDash', s.dashDistanceScale, ['stageOneDistance', 'stageTwoDistance'])
   for (const [name, amount] of [

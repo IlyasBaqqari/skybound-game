@@ -116,7 +116,8 @@ export function createFlight({
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   let taut = 0,
     trail = 0,
-    flutter = 0
+    flutter = 0,
+    moved = false
   function shapeSuit(dt) {
     ready.visible = player.prepared
     if (!player.flight) suit.visible = player.prepared
@@ -127,6 +128,13 @@ export function createFlight({
     trail = T.MathUtils.damp(trail, wind, 7, dt)
     taut = flying ? Math.min(1, taut + dt / OPEN_SUIT) : Math.max(0, taut - dt * 3)
     flutter += dt
+    moved = true
+  }
+  // The cloth is only for show, so it is shaped once for each picture.
+  function drawSuit() {
+    if (!moved || !suit.visible) return
+    moved = false
+    const speed = Math.hypot(player.vx, player.vz)
     const ripple = calm.matches ? 0 : Math.min(1, Math.hypot(speed, player.vy) / 24)
     spread(taut * taut * (3 - 2 * taut), trail, ripple, flutter)
   }
@@ -301,5 +309,5 @@ export function createFlight({
       finishLanding(surface)
     }
   }
-  return { openGlider, openPreparedSuit, shapeSuit, canFly, useEquipment, fly }
+  return { openGlider, openPreparedSuit, shapeSuit, drawSuit, canFly, useEquipment, fly }
 }

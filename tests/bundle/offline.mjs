@@ -112,7 +112,7 @@ try{
  await click('[data-level="3"]')
  await frames(13)
  await finish(3)
- assert.match(await page.textContent('#levelLoot'),/Street Rebel.*4 Stripe sets/s)
+ assert.match(await page.textContent('#levelLoot'),/Street Rebel.*4 Stripe wraps/s)
  console.log('Offline onboarding, Highland tour, returning save and Footwork rewards passed')
  await click('#free')
  await frames(13)

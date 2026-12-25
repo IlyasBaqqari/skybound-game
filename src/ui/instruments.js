@@ -65,6 +65,7 @@ export function createInstruments({
       runIncline(),
       powerState.flowTime,
       powerState.banked,
+      pos,
     )
     drawPowerButton(abilities.armed, player.flight, abilities.auto)
     const gate = session.mode ? gateAt() : null

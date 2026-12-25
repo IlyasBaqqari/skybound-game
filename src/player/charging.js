@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mechanics } from '../core/mechanics.js'
+import { firmFloor } from './collision.js'
 import { chime } from '../effects/sound.js'
 
 export function createCharging({
@@ -138,11 +139,6 @@ export function createCharging({
       player.buffer = 0.19
   }
 
-  function firmFooting() {
-    const floor = player.ground
-    return !!floor && !['ramp', 'tree', 'pad', 'surf'].includes(floor.kind)
-  }
-
   function pressPower(source = 'keyboard') {
     if (
       park.riding ||
@@ -173,11 +169,13 @@ export function createCharging({
       return
     }
     // Super Jump needs firm footing. Super Dash can also start in the air.
-    if (abilities.armed === 'jump' && !firmFooting()) {
+    if (abilities.armed === 'jump' && !firmFloor(player.ground)) {
       // At badge level III a second jump can charge while the first one flies.
       if (abilities.level('jump') > 2 && powerState.boostJump && !player.ground) {
         powerState.powerHold = source
         powerState.airCharge = true
+        // The charge replaces a paraglider queued for the top of the jump.
+        powerState.autoChute = false
         abilities.charge = 0
         return
       }

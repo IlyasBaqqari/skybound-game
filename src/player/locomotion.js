@@ -4,7 +4,7 @@ import { createWalls } from './walls.js'
 import { mechanics } from '../core/mechanics.js'
 import { curves, contactCurve, slideCurve } from '../core/curves.js'
 import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
-import { HARD_FALL } from './flight-limits.js'
+import { gravityFor, hardFall } from './flight-limits.js'
 import { toast } from '../ui/hud.js'
 import * as T from 'three'
 
@@ -120,9 +120,7 @@ export function createLocomotion({
     abilities.flowing = powerState.flowTime > 0 || powerState.floating
   }
   function currentGravity() {
-    const { normal, flowCharge, superRun } = mechanics.gravity
-    if (powerState.surfTime > 0 || park.flying) return superRun
-    return powerState.flowTime || powerState.floating ? flowCharge : normal
+    return park.flying ? mechanics.gravity.superRun : gravityFor(powerState)
   }
   function fadeDashSpeed(dt) {
     if (!powerState.dashCarry) return
@@ -366,7 +364,8 @@ export function createLocomotion({
     if (floor) {
       if (park.flying) park.reset()
       const { canCrash } = mechanics.falling
-      if (canCrash && !player.ground && floor !== seaFloor && player.apex - floor.y >= HARD_FALL) {
+      const drop = player.apex - floor.y
+      if (canCrash && !player.ground && floor !== seaFloor && drop >= hardFall(powerState)) {
         pos.y = floor.y
         wreck()
         return
