@@ -9,6 +9,8 @@ formerly: Plan 4
 ---
 
 > The owner's long-term vision, formerly Plan 4. It is a collection of ideas, not permission to build. When the owner picks a piece, give it its own small [plan](../plans/README.md) and read only the sections it needs.
+>
+> **Built so far:** see [progress](PROGRESS.md).
 
 # Skybound — Movement, progression and world design
 
@@ -34,7 +36,7 @@ This is a design record for future work. The [game README](../../README.md) desc
 
 The rules below capture the agreed direction. **Tuning candidates** are starting values for playtests. **Future concepts** preserve ideas without committing to a release, exact layout or production schedule. Keep unresolved choices in [Risks and open questions](#risks-and-open-questions). Add dated changes and reviews here.
 
-After the one-time [save reset](#save-reset), preserve saved level IDs, collectible identities, earned rewards and save keys, or provide a tested migration. Keep Playground progression separate from the inventory and checkpoint rules supplied by each level. Preserve offline play, touch parity, readable routes and quiet moments of discovery.
+When a change makes older saves wrong, [reset them](#save-reset) instead of migrating them. Keep Playground progression separate from the inventory and checkpoint rules supplied by each level. Preserve offline play, touch parity, readable routes and quiet moments of discovery.
 
 ### Save reset
 
@@ -42,11 +44,11 @@ Plan 4 changes how the game is progressed, so everyone starts it from the beginn
 
 - **Cleared:** collectibles, puzzle pieces, powers and capacity, outfits and gear, level times and unlocks, practice and flight records, lessons and onboarding.
 - **Once only:** store a save version after clearing. Later loads keep Plan 4 progress. If storage is unavailable, the game still starts normally.
-- **Before anything reads the save:** `src/levels/campaign.js` reads and converts older progress as soon as it is imported. Run the reset before that import so old rewards cannot carry over.
+- **Before anything reads the save:** `src/core/save.js` runs first, so old rewards cannot carry over.
 - **Skybound keys only:** leave unrelated storage on the same origin untouched.
-- **From then on:** level IDs, collectible IDs and save keys stay stable for Plan 4 saves. This decision covers one reset, not one per update.
+- **From then on:** a later update that breaks saves raises the version and resets them again. Decided 2026-12-25, while the owner is the only player.
 
-Suggested, not yet decided: keep the auto-run setting, since it is a control preference, and show a short notice that progress was reset.
+The auto-run setting stays, since it is a control preference. Suggested, not yet decided: show a short notice that progress was reset.
 
 ## Controls and physics
 
@@ -399,4 +401,4 @@ Dates record when the design was entered into this plan. Append later changes he
 
 ## Progress and handoff
 
-Design captured for review, including the inhabitants and finale. No gameplay phase has started. Start with the single-equipment rules when implementation is requested. Keep the current build and future design clearly separated in player-facing documentation.
+Design captured for review, including the inhabitants and finale. See [progress](PROGRESS.md) for what has been built and where it differs. Keep the current build and future design clearly separated in player-facing documentation.

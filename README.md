@@ -41,9 +41,9 @@ Each world gets a short tour on the first visit. When control returns in Saffron
 
 - Move with WASD or the arrow keys. Drag to look, or turn with Z and X. Press M for the map.
 - With Auto-run off, double-tap W or Up within 270 ms and keep holding the second press to sprint. Release to slow down. At the open-world boundary your runner automatically turns inland.
-- Space jumps. Tap either Shift key to fire the stored power instantly, or hold Shift to charge and release to fire. E toggles the wingsuit and Q toggles the glider.
-- On touch screens, use the stick to move and swipe to look. Tap Sprint to toggle it. In portrait orientation, speed and altitude sit at the top left. The powers appear vertically along the right edge, with storage and the charge bar above Jump. Landscape screens show the choices in a horizontal row. The jump arrow always jumps. Tap or hold the coloured power button beside it to use the top power in your stack. Wingsuit and Glider appear when available.
-- R respawns you at your last checkpoint. Escape pauses the game. Choose Playground or Levels in Pause. Tap the shirt beside the collectible count to change outfits.
+- Space jumps. Hold either Shift key to charge a stored power and release it to fire. Tap Shift to start a Super Run. Q uses your equipped gear and E starts a Flow Charge. O or G opens the Gear menu.
+- On touch screens, use the stick to move and swipe to look. Tap Sprint to toggle it. The jump arrow always jumps. Hold the coloured power button beside it to charge the next stored power. Gear and Flow Charge buttons appear when you can use them. In portrait, speed and altitude sit at the top left.
+- R respawns you at your last checkpoint. Escape pauses the game. Choose Playground or Levels in Pause. Tap the gear button beside the collectible count to open the Gear menu.
 - Switch on **Auto-run** in Pause to move forward automatically. Press W once to sprint and again to return to normal speed. Hold S, Down or pull the stick back to stop, including when using a portal. The setting is saved locally. Flight keeps manual controls.
 
 ## Flow powers
@@ -52,7 +52,7 @@ Each world has a hidden jigsaw. Press J or tap the puzzle counter to see your pi
 
 Solve puzzles in any order. Each picture grants its own power. The first completed puzzle also unlocks **Flow and one power slot**. The second adds its power only. The third adds another slot. Collecting 450 slices in Solara Isles independently adds one slot, for a maximum of three.
 
-Select the collectible counter in the open world to see your progress toward the next reward. The wardrobe shows locked outfits as grey silhouettes.
+Select the collectible counter in the open world to see your progress toward the next reward. The menu shows locked outfits as grey silhouettes.
 
 | World | Pieces | Power |
 | --- | --- | --- |
@@ -60,26 +60,37 @@ Select the collectible counter in the open world to see your progress toward the
 | Saffron Rift | 8 purple | Super Dash |
 | Solara Isles | 12 yellow | Super Run |
 
-The puzzle panel gives a clue for a missing piece. Look for the glowing columns above landmarks. Look for Flow Charges shaped like green lightning bolts along the way. The final piece pauses play and snaps into the finished illustration. Press Continue to return to the same spot.
+The puzzle panel gives a clue for a missing piece. Look for the glowing columns above landmarks. Green lightning bolts along the way highlight the remaining pieces for ten seconds. The final piece pauses play and snaps into the finished illustration. Press Continue to return to the same spot.
 
-Before you finish the matching puzzle, Highland's blue pickups launch you 13 m immediately, the Rift's purple pads aim and fire a dash across their gap, and yellow pickups start an eight-second run. Each jigsaw has its own save. Flow Charges highlight remaining pieces for ten seconds, even up close.
+Before you finish the matching puzzle, Highland's blue pickups launch you 13 m immediately, the Rift's purple pads aim and fire a dash across their gap, and yellow pickups start an eight-second run. Each jigsaw has its own save. Finishing one also adds extra pickups for that power around every world.
 
-Once you unlock Flow, the first two jumps of a chain light up yellow bars. Reach ×3 to bank all three points, then earn one per link. While you have one power, a full 12-point meter automatically banks that power as soon as you have room. Once you have a choice, the meter stays full until you press **1** for Jump, **2** for Dash or **3** for Run, or tap an unlocked power. The newest charge fires first. Adding a power to a full stack replaces the oldest one.
+**Flow Charge:** chains and green bolts fill the nine-point gauge. Reach ×3 to bank the chain's first points. With a full gauge, press E for four seconds of lighter gravity. If it runs out in the air, it lasts until you land. This works on every jump, and a Super Jump rises about 40% higher.
 
-Tap Shift or the coloured power button beside Jump to use a stored move. Hold to charge a jump for **1.25 seconds** or a dash for **0.75 seconds**. Release early for a shorter move, or hold at full charge to aim. Press Space or tap Jump during the charge to cancel and keep your power. Outside a charge, Space always jumps.
+**Falls:** a drop of 16 m or more is fatal. The lighter gravity of a Flow Charge or Super Run raises that to 25 m. Your arms start to stir just before that point, and flail once you've fallen too far to land safely.
 
-- **Blue Super Jump** adds 4.42 m on a quick release or up to 35 m at full charge. The view stays centred. Press Q on ascent to open the glider at the apex, or on descent for an immediate opening. Either way, you need more than 10 m of clearance when the glider opens. Collect rings within 4 m horizontally as you rise. Normal hard landing rules still apply.
-- **Purple Super Dash** covers 8–30 m. Holding the charge stops a fall or lets your jump finish rising, then lifts you up to another 2.17 m. Aim by dragging or using Z and X. The dotted line leads to your purple ghost at the predicted endpoint. Rings along the way count up to 4 m above or below you. Fall distance starts over where you fire, so a low dash can save a long fall.
-- **Yellow Super Run** has 20 seconds of charge on flat ground outside Tidal Lift. Its bar turns orange as the slope burns through charge faster. Descents save up to 20% of the usual drain. Stay grounded to hold a steep downhill line or climb a slope. A sheer wall blocks a head-on run. Enter a half-pipe from the water to follow the curve. Ride off a vertical lip for a boosted launch, then keep holding forward or release the controls to catch the ramp on the way down.
-- **Super wall kick** works during Super Run. Press Space or tap Jump while climbing a steep face, on the upper part of a ramp or at a high wall. The kick turns you away from the surface and launches you about 14 m upward. Land before kicking again.
+**Storage:** the Playground holds one of each power. The oldest fires first and its slot is slightly larger. Full storage turns pickups away, and they fade to grey as you approach. The colour returns as soon as you have room again. Step off a pickup before collecting it a second time.
+
+### Power badges
+
+Finishing a puzzle earns that power's badge at level I. The small shield beside a badge shows its level, and its question mark explains each level reached. Levels II and III can't be earned yet. Only the [developer tools](documentation/DEVELOPMENT.md#developer-tools) set them. Courses always lend level II, and marked launch pads lend the full charge.
+
+| Power | Level I | Level II adds | Level III adds |
+| --- | --- | --- | --- |
+| Super Jump | 15 m | 30 m | Two stored, a banked jump and a mid-air follow-up |
+| Super Dash | 15 m | 27 m | Two stored and aiming up to 45° up or down |
+| Super Run | Ground and water. Hills burn through it | Hill climbs | Two stored and a long leap off steep hills |
+
+- **Super Jump** needs solid ground. Hold for 0.625 seconds for level I, or 1.25 seconds for the full height. At level III, stand still at full charge and then move to bank the jump for five seconds. The glow around you pulses before it runs out. Press Shift to launch, even in the air. You can also charge a second jump while the first one flies.
+- **Super Dash** charges in 0.375 or 0.9 seconds and also works in the air. The ghost shows where you'll arrive. Let go early and you drop from where you are, and can't charge again until you land. Hold forward to carry speed out of the dash.
+- **Super Run** lasts 20 seconds on flat ground. Hitting anything solid ends it in flames. A half-pipe launch uses up the rest of the run. Jumping off a steep hill costs three seconds.
+
+Press Space or tap Jump during a charge to cancel it and keep the power.
 
 Rings, coins and orange slices collect within 2.25 m horizontally. For the first 0.36 seconds after landing, the radius grows to 2.85 m. A separate vertical check keeps collectibles on distant floors out of reach.
 
 ## Movement
 
 Steer in the air to curve your trajectory. Pressing back brakes gradually. Line up tight turns on the ground before takeoff. Running and swimming both start at 9 m/s. Sprinting takes you from 11 m/s to 15 m/s in about 1.7 seconds. Sprint has no cooldown or stamina limit. Faster jumps travel farther with a lower arc.
-
-Once Flow is unlocked, each Flow Charge also adds six points, up to the twelve-point cap. A single green pulse confirms collection. Your running speed stays the same.
 
 Jump again within 180 ms of landing to chain jumps. Above 11 m/s the window extends to 320 ms. A small popup changes colour with each link. Jump near the edge of a platform or a downhill lip for extra height and distance. Grounded movement steps over rises up to 0.8 m. Keep pushing toward a ledge at head height to vault automatically. A reachable ledge takes priority over a wall kick, even if you press Space. Sprint and jump alongside a tall wall to run for up to 1.3 seconds. Follow the mint markings and keep pressing forward to follow an inside bend. Press jump near the wall to launch away once per flight.
 
@@ -93,13 +104,13 @@ Stand still in the glow for **2.5 seconds** to travel. Movement cancels the coun
 
 Start at Amber Gate on the southwest plateau. The Silk Road practice route begins directly ahead. Follow the trails north to the rooftop bazaar and Palm Reach, or head east along the southern rim to the locks, salt gardens and Copper Mine. A missed jump can become a swim. Look for low docks leading back up from the water. Mint gates mark 16 timed ground routes with separate times in each direction.
 
-At the southwest foot of the **Sunspire**, follow the white coins and arrows around the mesa. The five pairs of green crystals mark checkpoints. Blue pads grant Super Jump for the next cliff, purple pads grant Super Dash for the longer crossings. Locked moves activate automatically on these pads. With the power unlocked, hold Shift at takeoff and release when charged. These pads recharge in two seconds. To try **Sunwake**, sprint off the east side of the observatory, press E once clear of the ledge and steer through five aerial hoops toward Sailport. Open the parachute with Q to land or aim for open water.
+At the southwest foot of the **Sunspire**, follow the white coins and arrows around the mesa. The five pairs of green crystals mark checkpoints. Blue pads grant Super Jump for the next cliff, purple pads grant Super Dash for the longer crossings. Locked moves activate automatically on these pads. With the power unlocked, hold Shift at takeoff and release when charged. These pads recharge in two seconds. To try **Sunwake**, ready the wingsuit with Q, sprint off the east side of the observatory and steer through five aerial hoops toward Sailport. Press Q for the parachute to land, or aim for open water.
 
-At **Starwatch** on the northern rim, start at the south arch. Follow the blue coins clockwise around the tower. Use the four Super Jump pads to reach the observatory at 194 m. Hold each jump to full charge, then steer onto the next terrace. For **Starlight**, follow the red arrows west off the runway, press E and bank through seven hoops towards Palm Reach. Your time starts at the first hoop and ends at the mint hoop. Use Q to land or splash down in the lagoon.
+At **Starwatch** on the northern rim, start at the south arch. Follow the blue coins clockwise around the tower. Use the four Super Jump pads to reach the observatory at 194 m. Hold each jump to full charge, then steer onto the next terrace. For **Starlight**, ready the wingsuit, follow the red arrows west off the runway and bank through seven hoops towards Palm Reach. Your time starts at the first hoop and ends at the mint hoop. Use Q to land or splash down in the lagoon.
 
 ### Rift wardrobe
 
-Open Outfits with O and switch collections using the world selector. All worlds and levels share your equipped outfit and flight gear. Each world keeps its own collection count.
+Open Outfits from the Gear menu and switch collections using the world selector. All worlds and levels share your equipped outfit and wrap. Each world keeps its own collection count.
 
 | Unlock | Saffron Rift outfit |
 | --- | --- |
@@ -109,7 +120,7 @@ Open Outfits with O and switch collections using the world selector. All worlds 
 | 150 coins | Scarab |
 | 300 coins | Eclipse |
 
-Finish a coin colour to unlock the matching wingsuit and glider. The 14 destinations each have an illustrated set. The yellow Caravan trails coins unlock a fifteenth. Collecting everything across all three worlds gives you 53 flight sets in addition to Match outfit.
+Finish a coin colour to unlock the matching wrap. The 14 destinations each have an illustrated one. The yellow Caravan trails coins unlock a fifteenth. Collecting everything across all three worlds gives you 53 wraps in addition to Match outfit.
 
 ## Solara Isles
 
@@ -154,9 +165,9 @@ The local map covers about 128 m on foot and 249 m in flight. Press M or click t
 
 Take the northwest path from Basecamp to Pine Ridge. Follow the ochre trail and orange posts for about 695 m through five marked stations to the summit at 162 m. Jump onto the split timber crossings, use the isolated rocks to cross gullies and land on the launch pads. R returns you to a checkpoint if you get stuck.
 
-1. Jump out over the drop. Press E once you have more than 10 m of clearance. The wingsuit takes 0.7 seconds to deploy. Press E again to fold it. A low deployment can still end in a crash.
-2. Steer with A/D or drag. W dives faster, S brakes. Press Q to open your glider from free fall or the wingsuit with more than 10 m of clearance over land, water or a platform. Allow 0.4 seconds for it to open. Braking starts only when the canopy fills. The canopy stays narrow until the moment it can support a safe landing. The altitude beside the flight prompt is clearance over the surface directly below you.
-3. Press Q once more to release a fully opened chute. The gauge above the speed display shows clearance and changes colour below the 16 m fall limit. If the terrain drops away after you release, you can still fall too far. A safe release onto the marked landing zone counts as a parachute landing.
+1. With the wingsuit equipped, press Q on the ground to ready it, then jump out over the drop. It opens by itself once you have more than 10 m of clearance and takes 0.7 seconds.
+2. Steer with A/D or drag. W dives faster, S brakes. Press Q in the wingsuit to open its parachute. With the paraglider equipped, press Q in free fall instead. Both need more than 10 m of clearance and take 0.4 seconds to open. Braking starts only when the canopy fills. The canopy stays narrow until the moment it can support a safe landing. The altitude beside the flight prompt is clearance over the surface directly below you.
+3. Press Q once more to release a fully opened paraglider. The wingsuit's parachute stays open until you land. The gauge above the speed display shows clearance and changes colour below the 16 m fall limit. If the terrain drops away after you release, you can still fall too far. A safe release onto the marked landing zone counts as a parachute landing.
 4. Land under the open canopy to pack your gear. An unprotected fall of at least 16 m or contact before the chute opens triggers a ragdoll. You return to safe ground, a nearby High Peak station or your last level checkpoint.
 
 ## Playground runs
@@ -167,7 +178,7 @@ All 15 Highland Park local runs start at either mint gate. Follow the highlighte
 
 There are 28 courses. Each new technique starts with an illustrated card. Read it before the clock starts, then use **Pause → Review technique** to revisit it. On each course, follow the arrows between gates. You can cut corners or skip intermediate landings for a faster time.
 
-Finish the first five sets in order. Each skill check awards an outfit and opens one independent Master Trial. Finish those five trials to unlock Grandmaster. Frostline Pass awards all four Footwork flight sets together. Each later course unlocks one flight set. The gear shares a shape and pattern within each group, with a different colour for each run. Choose your reward on the finish screen or visit Level rewards in the wardrobe. **Pause → Progress** tracks both modes.
+Finish the first five sets in order. Each skill check awards an outfit and opens one independent Master Trial. Finish those five trials to unlock Grandmaster. Frostline Pass awards all four Footwork wraps together. Each later course unlocks one. The wraps share a pattern within each group, with a different colour for each run. Choose your reward on the finish screen or visit Level rewards in the Gear menu. **Pause → Progress** tracks both modes.
 
 | Set | Courses in order | Outfit |
 | --- | --- | --- |
@@ -186,11 +197,11 @@ Glacier Rise teaches Super Jump and Relay Ridge uses Super Dash. Land on the str
 
 Start with **Breeze Basin**. Use the glider alone to turn through the broad gates and land on the marked pad. **Blue Plunge** teaches wingsuit turns and ends with a dive into the water. **First Flight** combines the two for a landing on solid ground. Later courses tighten the hoops. Look one turn ahead and bank as you pass each ring.
 
-Skyway Bend and Cloudfall Canyon include multiple flights. Jump toward the target and press E for the suit, then Q for the glider. The guide shows range and drop to the landing zone. Glide with W released for the suggested chute timing. At the last cliff in Cloudfall Canyon, follow the orange chevrons into a seven-hoop descent. Start turning as soon as you pass each hoop. Three mint hoops save your progress in flight. Dive straight into the marked bay at the bottom.
+Skyway Bend and Cloudfall Canyon include multiple flights. Press Q to ready the wingsuit before each drop and it opens by itself. Press Q for its parachute. The guide shows range and drop to the landing zone. Glide with W released for the suggested chute timing. At the last cliff in Cloudfall Canyon, follow the orange chevrons into a seven-hoop descent. Start turning as soon as you pass each hoop. Three mint hoops save your progress in flight. Dive straight into the marked bay at the bottom.
 
 ## Master Trial chains
 
-In both modes the filled leftmost icon shows the next power. The charge bar turns mint when the dash ghost reaches a marked landing. The charge bar sits above storage. In the open world, puzzles and slice collecting unlock up to three slots. The most recent pickup goes first. Keep the power from each coloured approach pad until you reach the last stripe. Aim through the matching hoops and use a full charge for each Jump or Dash. You can hold the next charge as you rise. A checkpoint retry resets the pickups for another attempt.
+In both modes the larger, filled icon on the left shows the next power. The oldest pickup goes first. The charge bar sits above storage and turns mint when the dash ghost reaches a marked landing. Keep the power from each coloured approach pad until you reach the last stripe. Aim through the matching hoops and use a full charge for each Jump or Dash. A checkpoint retry resets the pickups for another attempt.
 
 | Course | Slots | Challenges near the finish |
 | --- | --- | --- |
@@ -205,22 +216,22 @@ On **Night Express**, aim across diagonal gaps and check the ghost’s feet agai
 ## Air trials
 
 - **Violet Drift** has four raised dash landings. Hold Shift at the front stripe. Aim with the camera. Release Shift when the purple ghost is over the landing.
-- **Second Wind** is designed for midair Super Jumps. Hold Shift as you jump from the blue strip. Charge fully for the last 36 m climb.
-- **Cloud Circuit** starts at 245 m. Run off the orange edge, press E, steer with A and D, and fly through seven hoops. Mint hoops save your position and restart you in the air. Press Q and land under canopy on the final target. Opening the chute earlier allows a slower approach. A low approach reduces your descent speed slightly.
-- **Razor Ridge** and **Storm Crest** combine airborne boosts, hovering, sprint jumps, mint wall runs and two parachute landings each. Follow the curved line of hoops between launches and landings.
+- **Second Wind** is a chain of Super Jumps. Charge each one on solid ground, and fully for the last climb.
+- **Cloud Circuit** starts at 245 m. Press Q on the orange edge to ready the wingsuit, run off, steer with A and D, and fly through seven hoops. Mint hoops save your position and restart you in the air. Press Q and land under canopy on the final target. Opening the chute earlier allows a slower approach. A low approach reduces your descent speed slightly.
+- **Razor Ridge** and **Storm Crest** combine Super Jumps, dashes, sprint jumps, mint wall runs and two parachute landings each. Follow the curved line of hoops between launches and landings.
 
-## Outfits
+## Gear, outfits and wraps
 
-Select Outfits or press O to pause and open the wardrobe. Click any outfit to preview it, then drag the model to rotate it. The left and right arrows work when the preview has focus. Choose Equip outfit to wear your selection in the playground and all levels. Press Escape or O to return.
+Press O or select the gear button to open the menu. It opens on Gear, with Outfits and Wraps beside it. Click anything unlocked to equip it straight away. Locked items show what they still need. Drag the model to rotate it, or use the left and right arrows when it has focus. Press Escape or O to return.
 
-Of the 300 Highland Park rings, 30 unlock Seafoam and 80 unlock Wildberry. Nightglide unlocks at 150. Collect all 300 for Solar Crown. Rings are never spent. Your browser saves your collection and outfit locally for this copy of Skybound.
+**Gear** lists the equipment you've found, your power badges and your stored powers. Find the paraglider and the wingsuit in crates. Stand still on solid ground to swap them. Q opens the paraglider in the air. Q on the ground readies the wingsuit, which opens by itself after you leave a high edge. Press Q again to open its parachute.
 
-## Flight gear
+**Outfits:** Of the 300 Highland Park rings, 30 unlock Seafoam and 80 unlock Wildberry. Nightglide unlocks at 150. Collect all 300 for Solar Crown. Rings are never spent. Your browser saves your collection and outfit locally for this copy of Skybound.
 
-Complete every ring of one colour to unlock a matching wingsuit and glider. Highland Park has 15 sets, one for each named location and one for the yellow Trails rings. Rings collected before this update count too.
-
-Open Outfits with O and select Flight gear to see each collection’s progress. Pick a design, switch between Wingsuit and Glider to inspect both, then select Equip set. The pattern stays on both pieces across outfit changes and levels. Select Match outfit and equip it to restore the colours that came with your current outfit. Flight gear is cosmetic.
+**Wraps** decorate your gear. Complete every ring of one colour to unlock one. Highland Park has 15, one for each named location and one for the yellow Trails rings. A wrap stays on across outfits and levels. Match outfit restores the colours of your current outfit.
 
 ## Reset progress
 
-Open Outfits (O) and select Reset progress below either wardrobe tab. Cancel or press Escape to keep your save. Confirming permanently removes this browser’s Skybound ring, coin, slice and puzzle collections, portal access, outfits and flight gear unlocks, level records and local course records in both directions. The screen wipes and you return to the welcome card at Meadow Run in the starter outfit. Training and first-visit tours start over.
+Pause, open Progress and select Reset progress. Cancel or press Escape to keep your save. Confirming permanently removes this browser’s Skybound ring, coin, slice and puzzle collections, portal access, gear, badge levels, outfits and wraps, level records and local course records in both directions. The screen wipes and you return to the welcome card at Meadow Run in the starter outfit. Training and first-visit tours start over.
+
+An update that changes how saves work starts everyone on a new game. Only your auto-run setting carries over.

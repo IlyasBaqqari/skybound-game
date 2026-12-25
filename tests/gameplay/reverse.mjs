@@ -53,7 +53,7 @@ function run(){
  const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz)
  const scale=Math.min(8.5/(WALK), d/3)/Math.max(.01,d)
  controls.stickX=dx*scale;controls.stickZ=dz*scale
- if(!jumped&&d<8.4){player.buffer=.18;jumped=true}
+ if(!jumped&&player.ground&&(edgeReady(Math.hypot(player.vx,player.vz))||d<6)){player.buffer=.18;jumped=true}
  tick()
  if(player.ground===target&&d<1.1){controls.stickX=controls.stickZ=0;tick(35);break}
  }

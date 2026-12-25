@@ -18,19 +18,19 @@
     ],
     "fov": 56,
     "count": 300,
-    "collectibles": "0974e591107999b5d4285a2ef2ce8598425856159777d35422ae40952b648be1",
-    "png": "2b94e066fc73ab7314f17b2b5eb55be300cdb21d5f94c5084013096df2ca36a1"
+    "collectibles": "a0eb66da17e937892a4fd177be13676b7711a114b24a44f041699ddb9c2cca03",
+    "png": "637d02b565abc86ceb53cd85a8606bc852b6309ec2dbaf25554bf90ddb51c61a"
   },
   "saffron-rift": {
     "spawn": [
-      -258,
-      52.29,
-      256
+      -263.6546014488429,
+      52,
+      261.6591061533376
     ],
     "camera": [
-      -262.4096577361245,
-      55.447880717643166,
-      260.41317066364087
+      -268.0642591849674,
+      55.15788071764317,
+      266.07227681697844
     ],
     "rotation": [
       -0.225,
@@ -40,19 +40,19 @@
     ],
     "fov": 56,
     "count": 300,
-    "collectibles": "7bd00d2632f9393c8fdf575a524b9b04cc0866a10b7570499ae66d40f04eb392",
-    "png": "be7773ad1866b8b2cade2bfe0674fc7d6afb38f3e0bf01d4b32cca1dfd9dfc31"
+    "collectibles": "ace6723427e5a86c2c9bfeba348cd2328665c72bc735cb098a304a4eaa650665",
+    "png": "7b4078d91817fce8a938ddef2241c5aead188214f6b5117f651eca7a9f9e3467"
   },
   "solara-isles": {
     "spawn": [
-      392,
-      15.29,
-      399
+      397.68282617934085,
+      15,
+      404.6307625252179
     ],
     "camera": [
-      396.4316683768949,
-      18.44788071764317,
-      403.39106730230964
+      402.11449455623574,
+      18.15788071764317,
+      409.02182982752754
     ],
     "rotation": [
       -0.225,
@@ -62,7 +62,7 @@
     ],
     "fov": 56,
     "count": 500,
-    "collectibles": "c80811d7a2b03aae0c7349f59921245ded5ccabc7fddc2178924ae0e87fa9faa",
-    "png": "80da97689d95a92af633e9b4f12a68909521d7fa67c874e621cf2ad7d947e77b"
+    "collectibles": "9e7b0a719a48fa887aa134b63e9a90d7a6c460f94ff67375ded8bf687deaafb2",
+    "png": "5ff2e215000d1a6a265dae14ea17bf47f0b3a1fa29ae46ec3de2561aff6a351a"
   }
 }

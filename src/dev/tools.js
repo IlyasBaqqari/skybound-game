@@ -10,6 +10,8 @@ import { button, copyText, el } from './elements.js'
 import { createDevHud } from './hud.js'
 import { PRESETS } from './presets.js'
 import { createSaveEditor } from './save.js'
+import { types } from '../player/abilities.js'
+import { items } from '../player/equipment.js'
 import { renderSearch } from './search.js'
 import { createShapes } from './shapes.js'
 import { active, connectSwitches, DEFAULTS, realChanges, switches } from './switches.js'
@@ -17,6 +19,7 @@ import { renderCamera } from './tabs/camera.js'
 import { renderCampaign } from './tabs/campaign.js'
 import { renderCollectibles } from './tabs/collectibles.js'
 import { renderCosmetics } from './tabs/cosmetics.js'
+import { renderGear } from './tabs/gear.js'
 import { renderHud } from './tabs/hud.js'
 import { renderPhysics } from './tabs/physics.js'
 import { renderPowers } from './tabs/powers.js'
@@ -45,8 +48,9 @@ const GROUPS = [
   {
     label: 'Tinkering',
     tabs: [
-      { id: 'powerups', label: 'Powers & Flow', draw: renderPowers },
       { id: 'physics', label: 'Physics & Movement', draw: renderPhysics },
+      { id: 'gear', label: 'Gear', draw: renderGear },
+      { id: 'powerups', label: 'Powers & Flow', draw: renderPowers },
       { id: 'camera', label: 'Camera', draw: renderCamera },
       { id: 'hud', label: 'HUD & Shapes', draw: renderHud },
     ],
@@ -76,7 +80,7 @@ const TIP_OF = {
 // main.js calls this once, only under `npm run dev:tools`.
 export function mountDevTools(game) {
   const { $, session, region, pos, journey, tide, menu, resume, hud } = game
-  connectSwitches(game.abilities)
+  connectSwitches(game.abilities, game.spares)
   backup.onEndedElsewhere(() => location.reload())
   // Changed settings outlast a refresh, so the save has to stay protected too.
   try {
@@ -85,6 +89,21 @@ export function mountDevTools(game) {
     switches.reset()
   }
   const save = createSaveEditor(game)
+  // Unlock or lock one piece of equipment. The crate comes back when it is locked.
+  game.setGear = (id, unlocked) => {
+    const { equipment, recovery, finds } = game
+    if (!items[id]) throw Error('Unknown gear: ' + id)
+    recovery.clearFlight()
+    if (unlocked) equipment.find(id)
+    else equipment.lose(id)
+    finds.place()
+    return equipment.owned
+  }
+  game.setBadge = (kind, level) => {
+    if (!types[kind]) throw Error('Unknown power: ' + kind)
+    if (![1, 2, 3].includes(level)) throw Error('Badge levels are 1, 2 and 3')
+    game.abilities.badges.set(kind, level)
+  }
   const warp = createWarp(game)
   const devHud = createDevHud(game)
   const view = createCameraTools(game)
@@ -278,7 +297,7 @@ export function mountDevTools(game) {
   async function copyChanges() {
     const settings = active().map(([key, value]) => {
       const c = control(key)
-      if (!c.value) return '- ' + c.label + ': on'
+      if (!c.value) return '- ' + c.label + ': ' + (value ? 'on' : 'off')
       return '- ' + c.label + ': ' + c.value(value) + ' (normally ' + c.value(DEFAULTS[key]) + ')'
     })
     const numbers = realChanges().map(([name, from, to]) => name + ': ' + from + ' → ' + to)
@@ -583,12 +602,12 @@ export function mountDevTools(game) {
   }
   // The ` key opens the tools from play or the pause menu, and goes back again.
   const isShortcut = (e) => (e.code === 'Backquote' || e.key === '`') && !e.repeat
-  // The game uses none of these letters.
+  // The game uses none of these letters, except G. It opens the Gear menu unless
+  // the free camera is on.
   const KEYS = {
     KeyC: () => active().length && compare(),
     KeyB: () => toast(shapes.toggle() ? 'Shapes on' : 'Shapes off'),
     KeyF: () => flyCamera(!view.free.on),
-    KeyG: () => view.free.on && landHere(),
     KeyV: () => toast('View · ' + view.nextView()),
     KeyH: () => view.setClean(!view.clean),
     KeyP: savePicture,
@@ -605,6 +624,9 @@ export function mountDevTools(game) {
         if (playing) $('pause').click()
         // The game refuses to pause during tours and travel.
         if (!overlay.hidden) open(playing)
+      } else if (plain && e.code === 'KeyG' && view.free.on) {
+        e.stopPropagation()
+        landHere()
       } else if (plain && Object.hasOwn(KEYS, e.code)) KEYS[e.code]()
       else if (view.press(e)) e.stopPropagation()
     },
@@ -711,6 +733,10 @@ export function mountDevTools(game) {
     realChanges,
     backup,
     reveal: tide.reveal,
+    // gear('wingsuit') unlocks it, gear('wingsuit', false) locks it again.
+    gear: (id, unlocked = true) => game.setGear(id, unlocked),
+    // badge('jump', 2) sets a power's badge level. Kinds are jump, dash and surf.
+    badge: (kind, level) => game.setBadge(kind, level),
   }
 
   drawPill()

@@ -32,8 +32,8 @@ function harness(){
  abilities.sliceCount=()=>450
  return {check(state){
  const air=state==='air',running=state==='running'
- abilities.points=state==='empty'?0:12
- abilities.stack=state==='empty'?[]:['surf','dash',state==='jump'?'jump':'dash']
+ abilities.points=state==='empty'?0:9
+ abilities.stack=state==='empty'?[]:[state==='jump'?'jump':'dash','surf','dash']
  abilities.charge=['jump','dash'].includes(state)?abilities.duration*.76:null
  powerState.surfTime=running?12:0
  $('map').classList.toggle('large',state==='map')
@@ -45,26 +45,21 @@ function harness(){
  return map.top<0||map.left<0||map.bottom>innerHeight||r('place').bottom>map.bottom||r('radar').height!==r('radar').width?['map size']:[]
  }
  if(!r('radar').width||r('radar').width!==r('radar').height)issues.push('radar')
- if(r('pick').width){
- const a=r('jumpChoice'),b=r('dashChoice')
- if(a.width!==a.height||a.width<40||(innerWidth<=innerHeight?a.bottom>=b.top:a.right>=b.left))issues.push('power choices')
- }
  if(abilities.charge!==null||running){
  if(r('charge').width<36||r('charge').height<4||r('charge').bottom>r('stack').top)issues.push('charge')
  }
  if(air){
- $('glider').hidden=$('fly').hidden=false
- const a=r('glider'),b=r('fly')
- if(a.width!==a.height||b.width!==b.height||!$('fly').querySelector('svg'))issues.push('flight buttons')
+ $('useGear').hidden=false
+ const a=r('useGear')
+ if(a.width!==a.height||a.width<40)issues.push('gear button')
  if(innerHeight<=610&&innerWidth>540&&r('meter').width>r('gauge').width)issues.push('wide speed')
  }
  if(innerWidth<=innerHeight){
- if(r('pick').width&&r('pick').right<innerWidth-18)issues.push('power choices at right')
  if(r('gauge').left>48||r('gauge').top>116||r('meter').width>80)issues.push('upper left readout')
  if(r('ready').bottom>=r('jump').top||r('ready').top<=r('meter').bottom||r('ready').right<innerWidth-20)issues.push('right column')
  }
  flow.hidden=false;flow.style.transform='translate(-50%,-3px)';flow.textContent='×12  FLOW'
- const ids=['ready','pick','points','flow','map','puzzleButton','jump','activate','stick','sprint','fly','glider','gauge','meter','pause','outfits','score']
+ const ids=['ready','points','flow','flowCharge','map','puzzleButton','jump','activate','stick','sprint','useGear','gauge','meter','pause','outfits','score']
  const rects=ids.map(r)
  for(const [i,a] of rects.entries()){
  if(!a.width)continue

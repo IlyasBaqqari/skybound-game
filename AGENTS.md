@@ -8,7 +8,7 @@
 
 Finished plans are history. Don't use them for normal work. The [vision](documentation/brainstorming/VISION.md) holds ideas, not permission to build.
 
-Edit `src/`, `styles/` and `assets/icons/`. `dist/` is a local build that Git ignores. Preserve save keys, level IDs and collectible IDs, or migrate them. Keep test-only access in `tests/helpers/`. Update the README when setup or player-facing behaviour changes.
+Edit `src/`, `styles/` and `assets/icons/`. `dist/` is a local build that Git ignores. Don't write save migrations. If a change makes older saves wrong, such as moving a Highland ring or reusing a level ID, raise `SAVE_VERSION` in `src/core/save.js` and the next load starts a new game. Keep test-only access in `tests/helpers/`. Update the README when setup or player-facing behaviour changes.
 
 To see a change in the game, use `skyboundDev` under `npm run dev:tools`. It reaches any world, level or save [from the console](documentation/DEVELOPMENT.md#developer-tools).
 

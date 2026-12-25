@@ -1,6 +1,8 @@
+import './core/save.js'
 import { createLandscapePass } from './worlds/shared/landscape-pass.js'
 import { createNavigation } from './worlds/shared/navigation.js'
 import { createLayout } from './worlds/shared/layout.js'
+import { createFountains } from './worlds/shared/fountain.js'
 import { createWorldScene } from './worlds/shared/world-scene.js'
 import { createView } from './core/view.js'
 import { createRadar } from './ui/radar.js'
@@ -16,7 +18,11 @@ import { createTide } from './progression/tide.js'
 import { islandEffects, islandFlights } from './worlds/solara-isles/isles.js'
 import { riftFlights } from './worlds/saffron-rift/rift.js'
 import { flightGear } from './cosmetics/flight-gear.js'
-import { chargeEffect } from './effects/charge.js'
+import { chargeEffect, flowAura } from './effects/charge.js'
+import { createEquipment } from './player/equipment.js'
+import { createFinds } from './progression/finds.js'
+import { createSpares } from './progression/spares.js'
+import { createKit } from './ui/gear.js'
 import { Abilities } from './player/abilities.js'
 import { FollowCamera, baseFov } from './core/camera.js'
 
@@ -165,7 +171,8 @@ const lowClouds = group(scene)
 const transition = { wipe: 0, returning: false, pendingLevel: null, pendingGuide: false }
 
 const gear = flightGear(body, runner, paint)
-const { suit, canopy } = gear
+const { suit, canopy, dome } = gear
+const equipment = createEquipment(session)
 const bolts = []
 
 // Flow is banked separately from the current chain and from pickup cooldowns.
@@ -179,7 +186,10 @@ const tide = createTide(
     resetInput()
   },
   () => abilities.capacity,
+  () => spares.refresh(),
+  (item, distance) => abilities.fade(item, distance),
 )
+const spares = createSpares({ region: terrain.region, session, abilities, tide })
 const chargeFX = chargeEffect(runner)
 
 const decks = createPlatforms({
@@ -204,6 +214,7 @@ const collision = createCollision({
   water,
   surface,
   player,
+  powerState,
   effects,
   seaFloor,
   fieldFloor,
@@ -225,7 +236,7 @@ const practiceRuns = createPractice({
   withinDeck: (value) => withinDeck(value),
 })
 const { runs, practiceRecords, practice, checkPracticeGates, practiceLanding } = practiceRuns
-const navigation = createNavigation({ terrain, platforms, collections, runs, race })
+const navigation = createNavigation({ terrain, platforms, collections, runs, race, fieldFloor })
 const input = createControls({ powerState, player, pos, abilities, $, session })
 const { cancelHold, resetInput, resume, keys, controls, showAutoRun, forwardPress } = input
 const {
@@ -261,6 +272,22 @@ const {
   controls,
   transition,
   camera,
+  equipment,
+  badges: abilities.badges,
+  kit: createKit({ equipment, abilities, tide, actor, session, suit }),
+})
+const finds = createFinds({
+  scene,
+  equipment,
+  region,
+  session,
+  mountainPath: mountain.mountainPath,
+  platforms,
+  onFind: (id) => {
+    session.paused = true
+    resetInput()
+    closet.unveil(id, resume)
+  },
 })
 
 // Simulation and recovery share the same platform and floor objects.
@@ -269,6 +296,9 @@ const recovery = createRecovery({
   player,
   suit,
   canopy,
+  dome,
+  ready: gear.ready,
+  spread: gear.spread,
   avatar,
   region,
   mountain,
@@ -336,6 +366,7 @@ const pickupSystem = createPickups({
   portal,
   controls,
   closet,
+  finds,
 })
 const { takeRing, collectRings } = pickupSystem
 const gates = createGates({
@@ -359,10 +390,13 @@ const gates = createGates({
   takeRing,
 })
 const { withinDeck, nearDeck } = gates
-const { dashPath, plotDash, dashStep } = createDash({
+const { dashPath, plotDash, dashStep, dashTilt } = createDash({
   pos,
+  player,
+  abilities,
   collision,
   surface,
+  water,
   powerState,
   avatar,
   collectRings,
@@ -405,6 +439,7 @@ const charging = createCharging({
   chargeFX,
   endSurf,
   plotDash,
+  dashTilt,
 })
 const { holdPower, hoverStep } = charging
 const landing = createLanding({
@@ -441,9 +476,11 @@ const { splash, swim } = createSwimming({
   surface,
   fieldFloor,
   landing,
+  park,
 })
 const flightGearControls = createFlight({
   pos,
+  platforms,
   collision,
   feedback,
   powerState,
@@ -451,6 +488,11 @@ const flightGearControls = createFlight({
   player,
   canopy,
   suit,
+  dome,
+  ready: gear.ready,
+  spread: gear.spread,
+  equipment,
+  abilities,
   session,
   portal,
   transition,
@@ -481,6 +523,7 @@ const { turn, boundaries } = createEdges({
   powerState,
   region,
   feedback,
+  abilities,
 })
 const { stepSpecial } = createSpecialMoves({
   actor,
@@ -696,11 +739,13 @@ const aim = createAim({
 const { dashTrail, showDashAim } = aim
 const { speedEffects } = createSpeedEffects({
   chargeFX,
+  drawAura: flowAura(runner),
   abilities,
   chase,
   powerState,
   portal,
   effects,
+  dashTilt,
 })
 const radarDisplay = createRadar({
   actor,
@@ -728,6 +773,7 @@ const { hud } = createInstruments({
   effects,
   bolts,
   radarDisplay,
+  equipment,
 })
 const view = createView({
   actor,
@@ -740,6 +786,7 @@ const view = createView({
   tour,
   speedEffects,
   chase,
+  dashTilt,
   $,
 })
 const { animate, render } = createRender({
@@ -758,6 +805,7 @@ const { animate, render } = createRender({
   dashTrail,
   effects,
   transition,
+  drawSuit: flightGearControls.drawSuit,
 })
 const worldScene = createWorldScene({
   display,
@@ -772,6 +820,8 @@ const worldScene = createWorldScene({
   platforms,
   bolts,
   avatar,
+  session,
+  showFountains: createFountains({ scene, waterMaterial }),
 })
 const layout = createLayout({
   geometry,
@@ -816,6 +866,8 @@ const { build } = createWorldBuilder({
   portal,
   recovery,
   resume,
+  finds,
+  spares,
 })
 
 let previous = performance.now(),
@@ -840,6 +892,7 @@ function frame(now) {
       acc -= 1 / 120
     }
     animate(now)
+    finds.draw(now * 0.001)
   }
 
   render(now, dt)
@@ -874,6 +927,9 @@ if (import.meta.env.DEV && import.meta.env.MODE === 'devtools') {
       platforms,
       collections,
       abilities,
+      equipment,
+      finds,
+      spares,
       tide,
       avatar,
       gear,

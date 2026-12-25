@@ -106,8 +106,7 @@ export function waterPark() {
     function ramp(x, z, dx, dz, degrees, w = 15, y = 5) {
       const max = (degrees * PI) / 180,
         r = 16
-      const bank = y === lake || (level === 26 && degrees === 90)
-      ramps.push({ x, z, dx, dz, r, max, w, y, open: isles, bank })
+      ramps.push({ x, z, dx, dz, r, max, w, y, open: isles })
       const g = group(blocks, x, y, z)
       g.rotation.y = Math.atan2(-dz, dx)
       const n = Math.ceil(degrees / 3)
@@ -119,7 +118,7 @@ export function waterPark() {
           len = 2 * r * sin((b - a) / 2)
         const panel = group(g, u, v, 0)
         panel.rotation.z = (a + b) / 2
-        paintPanel(panel, bank && a >= PI * 0.3, j, len, w)
+        paintPanel(panel, j, len, w)
         const width = r * (sin(b) - sin(a))
         platforms.push({
           x: x + dx * u,
@@ -141,17 +140,8 @@ export function waterPark() {
         }
     }
 
-    function paintPanel(panel, kickZone, j, len, w) {
-      box(
-        panel,
-        kickZone ? yellow : j % 6 < 3 ? 0x167e92 : 0x147088,
-        0,
-        -0.18,
-        0,
-        len + 0.009,
-        0.36,
-        w,
-      )
+    function paintPanel(panel, j, len, w) {
+      box(panel, j % 6 < 3 ? 0x167e92 : 0x147088, 0, -0.18, 0, len + 0.009, 0.36, w)
       for (const side of [-1, 1]) {
         box(panel, j % 4 > 1 ? ink : yellow, 0, 0.045, side * (w / 2 - 0.26), len, 0.11, 0.55)
         if (j % 6 === 2)
@@ -226,10 +216,16 @@ export function waterPark() {
         practice(name, 'Super Run · Chain the yellow pickups between floating flags', points)
         tours.push(points)
       })
-      ramp(-103, 457, -1, 0, 90)
-      ramp(341, 454, 1, 0, 68)
-      ramp(-453, -150, 0, -1, 90)
-      ramp(-463, 198, 0, 1, 74)
+      // Ramps spend the run, so each has a fresh pickup at its foot.
+      for (const [x, z, dx, dz, degrees] of [
+        [-103, 457, -1, 0, 90],
+        [341, 454, 1, 0, 68],
+        [-453, -150, 0, -1, 90],
+        [-463, 198, 0, 1, 74],
+      ]) {
+        ramp(x, z, dx, dz, degrees)
+        buoys.push({ x: x - 7 * dx + 4.5 * dz, z: z - 7 * dz + 4.5 * dx, y: 5, wave: true })
+      }
     }
     function hurdle(p, aim, bend, dx, dz) {
       const [u, v] = aim(68, bend)
@@ -272,7 +268,7 @@ export function waterPark() {
       const bends = [0, -6, -9, -1, 8, 5, 0]
       for (let j = 1; j < 8; j++) {
         const p = {
-          x: j === 7 ? 144 : 2 + 18 * j,
+          x: 2 + 16 * j,
           y: lake,
           z: shore + bends[j - 1],
           w: 11,
@@ -285,18 +281,18 @@ export function waterPark() {
         buoyGate(p, true, j === 4)
         collectible(p.x, p.y, p.z)
       }
-      ramp(147, shore, 1, 0, 90, 22, lake)
+      ramp(121, shore, 1, 0, 68, 22, lake)
     }
-    function kickFinish() {
-      // Pass beneath the finish, then kick back onto the suspended span.
+    function leapFinish() {
+      // The ramp spends the run and throws the rider onto the suspended span.
       const finish = {
-        x: 128,
-        y: lake + 16,
+        x: 153.5,
+        y: lake + 17,
         z: shore,
         w: 22,
         d: 24,
         kind: 'finish',
-        bottom: lake + 14,
+        bottom: lake + 15,
         order: 40,
       }
       route.push(finish)
@@ -327,11 +323,11 @@ export function waterPark() {
             0.045,
             1.125,
           )
-      // Ring line follows a kick from two-thirds of the way up the gold band.
+      // Rings follow the leap off the lip.
       for (const [x, h] of [
-        [153, 21.5],
-        [145, 25.5],
-        [137, 24.5],
+        [138, 15.5],
+        [143, 19],
+        [148, 18.5],
       ])
         collectible(x, lake + h, shore)
     }
@@ -344,8 +340,8 @@ export function waterPark() {
       const legs = mixed
         ? level === 26
           ? [
-              [-112, 143, 0, -1, 57, 17],
-              [-112, 0, 1, 0, 90, 22],
+              [-143, 143, 0, -1, 57, 17],
+              [-143, 0, 1, 0, 68, 22],
             ]
           : [[0, 143, 0, -1, 68, 22]]
         : level === 20
@@ -381,14 +377,13 @@ export function waterPark() {
       const aim = (s, t = 0) => [x + dx * s - dz * t, z + dz * s + dx * t]
       last.heading = heading
       last.waterStart = true
-      const reverse = level === 26 && i === 1
       function launch() {
         if (relay) {
-          // Collect violet first. The gold token sits beyond it on the same line.
-          kit.dashPickup(x + dx * 0.7, last.y, z + dz * 0.7, last)
-          runPickup(x + dx * 4.9, last.y, z + dz * 4.9)
+          // Super Run fires first, so gold comes first. Violet waits for it.
+          runPickup(x + dx * 0.7, last.y, z + dz * 0.7)
+          kit.dashPickup(x + dx * 5.4, last.y, z + dz * 5.4)
         } else runPickup(x + dx * 3.6, last.y, z + dz * 3.6)
-        const [rx, rz] = aim(reverse ? 132 : relay ? 95 : len - 28)
+        const [rx, rz] = aim(relay ? 95 : len - 28)
         ramp(rx, rz, dx, dz, angle, i === 2 ? 12 : 17)
         if (relay) {
           mesh(blocks, new T.TorusGeometry(6, 0.24, 6, 36), 0xc270ff, x - 124, 26, z).rotation.y =
@@ -401,7 +396,6 @@ export function waterPark() {
         }
       }
       function gateDistance(j) {
-        if (reverse && j === 7) return 127
         if (relay && j > 4) return 68 + (j - 4) * 8
         return 16 + j * 13
       }
@@ -459,7 +453,7 @@ export function waterPark() {
     else if (level === 16) {
       tidalAscent(last)
       lakeCrossing()
-      kickFinish()
+      leapFinish()
     }
     return start
   }
@@ -508,12 +502,6 @@ export function waterPark() {
         p.z + p.dz * p.r * sin(p.a) + p.dx * p.side,
       )
       const forward = p.sign * speed * cos(p.a)
-      // Accept an anticipatory tap just below the gold band on the teaching ramp.
-      if (jump && p.sign > 0 && p.bank && p.a > 0.6 && p.a < PI * 0.29) {
-        p.pendingKick = true
-        jump = false
-      }
-      if (p.pendingKick && p.a >= PI * 0.29) jump = true
       const launch = jump || p.a === p.max || p.a === 0
       const v = {
         x: forward * p.dx,
@@ -523,10 +511,6 @@ export function waterPark() {
         launch,
       }
       if (launch) {
-        if (jump && p.sign > 0 && p.a >= PI * 0.29) {
-          ride = air = null
-          return { ...v, kick: true, nx: -p.dx, nz: -p.dz }
-        }
         if (jump) v.y = Math.max(11, v.y) + 3
         else if (p.sign > 0 && (p.open || p.max >= 1.56)) {
           v.x *= 1.1

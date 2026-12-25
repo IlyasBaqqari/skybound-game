@@ -1,4 +1,5 @@
 import { isleSites } from '../worlds/solara-isles/isles.js'
+import { mechanics } from '../core/mechanics.js'
 import { toast } from '../ui/hud.js'
 import * as T from 'three'
 
@@ -29,6 +30,12 @@ export function createLanding({
     pos.y = floor.y
     if (powerState.boostJump) collectRings()
     powerState.hover = null
+    powerState.hoverSpent = powerState.leap = false
+    if (powerState.airCharge) {
+      // A charge started in the air can't be carried onto the ground.
+      powerState.airCharge = false
+      powerState.powerHold = abilities.charge = null
+    }
     powerState.boostJump = powerState.autoChute = false
     if (
       !player.ground &&
@@ -51,10 +58,6 @@ export function createLanding({
     player.vy = 0
     const landed = player.ground !== floor
     player.ground = floor
-    if (powerState.superKicked) {
-      powerState.superKicked = false
-      player.kickLock = 0
-    }
     if (landed) {
       if (floor.launch) {
         // Grant the course move before the next input event.
@@ -85,7 +88,7 @@ export function createLanding({
   function land(p) {
     if (race.won) return
     if (airSchool() && p !== race.start && p.kind !== 'finish' && !p.takeoff) {
-      requestRespawn()
+      requestRespawn(true)
       return
     }
     if (p.waveLanding) {
@@ -105,7 +108,7 @@ export function createLanding({
       }
       practiceLanding(p)
       if (p.kind === 'pad') {
-        player.vy = 15
+        player.vy = mechanics.jump.pad
         player.contact = 1
         player.ground = null
         player.grace = player.buffer = 0

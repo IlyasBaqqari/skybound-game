@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 const browser=await launchBrowser()
 try{
  const page=await browser.newPage({viewport:{width:1010,height:656}})
- await page.addInitScript(existingPlayer)
+ await page.addInitScript(existingPlayer,{gear:true})
  const errors=[]
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  page.on('console',m=>{if(m.type()==='error'){errors.push(m.text().slice(0,240));console.log(errors.at(-1))}})
@@ -21,19 +21,17 @@ try{
  },
  earn(n){for(const r of rings){if(race.score>=n)break;takeRing(r)}},
  fast(){
- this.earn(200);this.tick(570)
+ this.earn(200);this.tick(950)
  region.selectedWorld=1;build(0);this.earn(199)
  },
  clearance(){
  const roof=region.islandRoutes[2][9]
  for(const [x,y,z] of [[roof.x,roof.y,roof.z],[464,waterline,445],[-276,lavaY,-278]]){
- for(const activate of [toggleSuit,toggleGlider]){
  for(const h of [10,10.01]){
  clearFlight();player.ground=null;player.grace=0;pos.set(x,y+h,z)
  if(Math.abs(below()-y)>.001)throw Error('Incorrect surface height '+below()+' '+y)
- activate()
+ openGlider()
  if(!!player.flight!==(h>10))throw Error('Incorrect flight threshold')
- }
  }
  }
  clearFlight();this.pad()
@@ -83,10 +81,10 @@ try{
  assert(await page.isVisible('#worlds'))
  assert(await page.isDisabled('#islandCard'))
  await page.click('#stay');await run('tick',100)
- await run('earn',200);await run('tick',345)
+ await run('earn',200);await run('tick',500)
  assert(await page.isVisible('#portalTitle'))
  assert((await page.textContent('#portalTitle')).includes('Solara Isles'))
- await run('tick',225);await run('travel')
+ await run('tick',450);await run('travel')
  assert(!(await page.isDisabled('#islandCard')))
  await shot('portal')
  await page.click('#islandCard');await run('tick',100)
@@ -105,14 +103,14 @@ try{
  await run('clearance')
  await run('lava')
  console.log('lava respawn passed')
- const open=()=>page.click('#outfits'),close=async()=>{await page.click('#closeLooks');await page.waitForTimeout(65)}
+ const open=async()=>{await page.click('#outfits');await page.click('#lookTab')},close=async()=>{await page.click('#closeLooks');await page.waitForTimeout(65)}
  const choose=i=>page.locator('#looks button').nth(i).click()
  for(const [i,n] of [0,50,100,150,200,250,300,400,500].entries()){
- if(n){await run('earn',n-1);await open();await choose(i);assert(await page.isDisabled('#equip'));await close()}
+ if(n){await run('earn',n-1);await open();await choose(i);assert(await page.textContent('#lookNote'),'says what is missing');await close()}
  await run('earn',n);await open();await choose(i)
- assert(!(await page.isDisabled('#equip')))
+ assert(!await page.textContent('#lookNote'))
  console.log(n,await page.textContent('#lookName'))
- await page.click('#equip')
+ await page.click('#wardrobe :is(#looks,#patterns) button[aria-pressed=true]:visible')
  if(i===8)await shot('suit')
  await close()
  }
@@ -121,7 +119,7 @@ try{
  assert.equal(new Set(designs).size,24)
  assert.equal(await page.locator('#patterns .lock svg').count(),1)
  await page.locator('#patterns button').nth(5).click()
- await page.click('#equip');await shot('gear');await close()
+await shot('gear');await close()
  await run('travel');await page.click('[data-world="0"]');await run('tick',105)
  assert.deepEqual(await run('stats'),[0,200,300,300,200,200,500])
  await page.reload()

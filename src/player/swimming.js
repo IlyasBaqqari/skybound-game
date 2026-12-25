@@ -1,4 +1,5 @@
 import { WALK } from './speeds.js'
+import { mechanics } from '../core/mechanics.js'
 import { hideFlow } from '../ui/hud.js'
 import { waterline } from '../worlds/highland-park/valley.js'
 import * as T from 'three'
@@ -17,6 +18,7 @@ export function createSwimming({
   surface,
   fieldFloor,
   landing,
+  park,
 }) {
   const { waterAt, deepWater } = water
   const { clearFlight } = recovery
@@ -28,11 +30,15 @@ export function createSwimming({
   function splash(drop) {
     spray.impact(pos, waterAt(pos.x, pos.z), drop)
     powerState.hover = powerState.powerHold = null
+    powerState.hoverSpent = abilities.lent = false
+    powerState.airCharge = powerState.leap = false
     powerState.dash = null
     powerState.boostJump = powerState.autoChute = false
     abilities.charge = null
     abilities.auto = null
-    clearFlight()
+    clearFlight(true)
+    park.reset()
+    powerState.floating = powerState.coasting = powerState.dashCarry = false
     player.swimming = true
     player.cutAway = false
     player.ground = player.climb = player.pivot = null
@@ -48,7 +54,7 @@ export function createSwimming({
     if (player.buffer > 0 && pos.y >= waterline - 1) {
       player.swimming = false
       player.buffer = 0
-      player.vy = 8
+      player.vy = mechanics.jump.swimExit
       player.apex = pos.y
       body.position.y = body.rotation.x = 0
       return
