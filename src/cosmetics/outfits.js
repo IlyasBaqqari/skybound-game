@@ -411,5 +411,18 @@ export function makeRunner() {
   const pose = { kind: '', knees: null, elbows: null, spin: 0, twist: 0, coil: 0 }
   const articulate = createMotion({ body, rig, chest, head, eyes: face, limbs, wind, stride, pose })
   wear(0)
-  return { body, rig, chest: back, limbs, head, wear, paint, articulate, material, pose, light }
+  return {
+    body,
+    rig,
+    trunk: chest,
+    chest: back,
+    limbs,
+    head,
+    wear,
+    paint,
+    articulate,
+    material,
+    pose,
+    light,
+  }
 }

@@ -805,7 +805,6 @@ const view = createView({
   terrain,
   progress,
   display,
-  collision,
   lighting,
   portal,
   tour,

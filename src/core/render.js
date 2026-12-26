@@ -1,5 +1,6 @@
 import { formatTime } from '../ui/hud.js'
 import { drawCelebration } from '../effects/finish.js'
+import { cast } from './art.js'
 import { drawWipe } from './boundaries.js'
 
 export function createRender({
@@ -27,7 +28,7 @@ export function createRender({
   const { session, race } = progress
   const { camera, renderer, scene } = display
   const { guide } = avatar
-  const { updateShadow, followPlayer, updateLight } = view
+  const { followPlayer, updateLight } = view
 
   function animate(now) {
     if (session.mode) $('time').textContent = formatTime(race.elapsed)
@@ -43,7 +44,6 @@ export function createRender({
 
   function render(now, dt) {
     resolution.watch(now)
-    updateShadow()
     const normalFov = followPlayer(dt)
     drawSuit()
     drawEruption(region.isles, now * 0.001)
@@ -67,6 +67,8 @@ export function createRender({
     drawCelebration(effects.victoryLeft)
     drawWipe(tour.active ? tour.wipe : portal.wipe || transition.wipe)
     renderer.render(scene, camera)
+    // The wardrobe shares these materials, but not this shadow.
+    cast[3] = 0
     // Obstructions and cinematics only override the lens for this render.
     camera.fov = normalFov
   }

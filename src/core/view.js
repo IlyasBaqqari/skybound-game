@@ -7,7 +7,6 @@ export function createView({
   terrain,
   progress,
   display,
-  collision,
   lighting,
   portal,
   tour,
@@ -17,26 +16,12 @@ export function createView({
   $,
 }) {
   const { player, powerState, pos, avatar, abilities } = actor
-  const { region, park, fieldFloor, seaFloor, water, surface } = terrain
+  const { region, park, water } = terrain
   const { session } = progress
   const { camera, renderer, scene } = display
   const { shadow, runner, shadowCenter } = avatar
-  const { height } = surface
-  const { localPlatforms, inside } = collision
   const { waterMaterial } = water
   const { sky, sun } = lighting
-
-  function updateShadow() {
-    fieldFloor.y = height(pos.x, pos.z)
-    let floor = fieldFloor
-    for (const p of localPlatforms()) if (inside(p) && p.y <= pos.y && p.y > floor.y) floor = p
-    if (player.ground === seaFloor) floor = seaFloor
-    shadow.visible = !!floor
-    if (floor) {
-      shadow.position.set(pos.x + 0.1, floor.y + 0.065, pos.z + 0.08)
-      shadow.scale.set(0.55, 0.39, 1)
-    }
-  }
 
   function updateSpeed(dt) {
     const speed = powerState.dash ? 43 : park.riding ? 24 : Math.hypot(player.vx, player.vz)
@@ -95,6 +80,7 @@ export function createView({
                       : 'air',
     })
     runner.visible = camera.position.distanceTo(aim) > 1.18
+    shadow.visible = true
     portal.draw(session.paused ? 0 : dt, runner, shadow, camera)
     if (tour.active) tour.frame(camera, aim, runner, shadow)
     else if (portal.cutaway) portal.frameCamera(camera)
@@ -119,6 +105,7 @@ export function createView({
     scene.fog.density *= mechanics.camera.haze
     waterMaterial.uniforms.mist.value = scene.fog.density
     sky.position.copy(camera.position)
+    avatar.drawShadow(shadow.visible, pos, sun.userData.from)
     mood[0] = performance.now() * 0.001
     lighting.drift(mood[0])
     const focus = tour.active ? camera.position : portal.cutaway ? portal.root.position : pos
@@ -138,5 +125,5 @@ export function createView({
       renderer.shadowMap.needsUpdate = true
     }
   }
-  return { updateShadow, followPlayer, updateLight }
+  return { followPlayer, updateLight }
 }

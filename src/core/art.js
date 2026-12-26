@@ -44,6 +44,10 @@ export function matterOf(c, round = false) {
 // array is shared by reference, so one write reaches every material.
 export const mood = new Float32Array([0, 1, 0, 0])
 
+// The runner's shadow: feet and strength, two axes across the light, the way to the
+// light, then eleven strokes seen from it. Filled in by shadow.js.
+export const cast = new Float32Array(15 * 4)
+
 const size = 512
 
 // A small deterministic source, separate from the one that lays out the world.
@@ -215,6 +219,35 @@ uniform vec4 artMood;
 float artRim=1.;
 float artShade=1.;
 float artSun=1.;
+#ifndef ART_RUNNER
+uniform vec4 artCast[15];
+const float artGirth[11]=float[11](.27,.19,.19,.125,.12,.135,.12,.125,.12,.135,.12);
+void artShadow(vec3 world,vec3 face){
+ vec3 q=world-artCast[0].xyz;
+ // Directly below: a soft pool that marks where they'll land.
+ float drop=-q.y;
+ if(drop>-.3&&dot(q.xz,q.xz)<1.&&face.y>.2){
+  float reach=.46+.4*smoothstep(0.,6.,drop);
+  float pool=(1.-smoothstep(.12,reach,length(q.xz)))*smoothstep(-.3,-.12,drop)*smoothstep(.2,.6,face.y);
+  pool*=mix(.72,.42,smoothstep(0.,2.5,drop))*(1.-smoothstep(28.,46.,drop));
+  artShade*=1.-.7*pool;
+  artSun*=1.-.8*pool;
+ }
+ // Along the light: their own shape, crisp at the feet and softer with distance.
+ float away=-dot(q,artCast[3].xyz);
+ vec2 p=vec2(dot(q,artCast[1].xyz),dot(q,artCast[2].xyz));
+ if(away>-.7&&away<30.&&dot(p-vec2(0.,.7),p-vec2(0.,.7))<4.){
+  float gap=9.;
+  for(int i=0;i<11;i++){
+   vec4 s=artCast[4+i];
+   vec2 a=p-s.xy,b=s.zw-s.xy;
+   gap=min(gap,length(a-b*clamp(dot(a,b)/max(dot(b,b),1e-5),0.,1.))-artGirth[i]);
+  }
+  float soft=.025+.03*clamp(away,0.,9.);
+  artSun*=1.-.94*(1.-smoothstep(-soft,soft,gap))*smoothstep(-.7,-.4,away)*(1.-smoothstep(10.,30.,away));
+ }
+}
+#endif
 #endif
 #ifdef ART_MATTER
 varying vec4 vFacing;
@@ -232,6 +265,9 @@ float artFar=length(vViewPosition);
 #ifdef USE_FOG
 // Broad cloud shadows cross the land with the wind.
 artSun=1.-.2*smoothstep(.5,.78,texture2D(artDetail,artWorld.xz*.0021-artMood.x*vec2(.004,.0016)).r);
+#endif
+#ifndef ART_RUNNER
+if(artCast[0].w>0.)artShadow(artWorld,artNormal);
 #endif
 #endif
 #ifdef ART_MATTER
@@ -492,6 +528,7 @@ export function paintWorld() {
   Object.assign(ShaderLib.physical.uniforms, {
     artDetail: { value: detail },
     artMood: { value: mood },
+    artCast: { value: cast },
   })
   ShaderChunk.color_pars_vertex += vertexSetup
   ShaderChunk.begin_vertex += vertexMove
