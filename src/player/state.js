@@ -35,6 +35,8 @@ export function createPlayer(avatar, abilities) {
     // runner has leaned into it.
     wallSide: 0,
     wallLean: 0,
+    // A jump out of a Super Run: which leg leads, how far through it is and how much shows.
+    soar: null,
     kickLock: 0,
     climb: null,
     pivot: null,

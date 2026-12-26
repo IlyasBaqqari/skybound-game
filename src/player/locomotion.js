@@ -276,6 +276,34 @@ export function createLocomotion({
     // Leaving the wall starts a fresh pose.
     if (player.leap) player.leap.kind = 'free'
   }
+  // In the air the run's own stride slows to a single huge step, so it leaves and meets the
+  // ground on the right foot. Brief hops over bumps hardly show.
+  function poseSuperRun(dt) {
+    const { leap } = player,
+      lean = Math.atan(powerState.grade) * 0.81
+    if (leap) {
+      leap.time += dt
+      leap.from ??= player.phase
+      const { smoothstep } = T.MathUtils,
+        peak = Math.ceil((leap.from - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2,
+        span = Math.max(0.35, leap.span)
+      leap.t = Math.min(1, leap.time / span)
+      player.phase =
+        T.MathUtils.lerp(leap.from, peak, smoothstep(leap.time, 0, 0.1)) +
+        Math.PI * smoothstep(leap.t, 0.25, 1) +
+        Math.max(0, leap.time - span) * 5
+      player.soar = { lead: leap.lead, t: leap.t, amount: player.soar?.amount ?? 0 }
+    }
+    const { soar } = player
+    if (!soar) {
+      poses.superRun(player.phase, lean)
+      return
+    }
+    const wanted = leap && leap.time > 0.04 ? 1 : 0
+    soar.amount = T.MathUtils.damp(soar.amount, wanted, wanted ? 18 : 13, dt)
+    if (!leap && soar.amount < 0.01) player.soar = null
+    poses.superLeap(player.phase, soar.lead, soar.t, soar.amount, lean)
+  }
   function poseRunner(dt) {
     const velocity = Math.hypot(player.vx, player.vz)
     // Dropping down a face, they turn their back to it as in a slide.
@@ -298,7 +326,7 @@ export function createLocomotion({
       : 0
     if (grounded) player.leap = null
     else if (!player.leap || player.takeoff) takeOff()
-    if (surfing && velocity > 4) poses.superRun(player.phase, Math.atan(powerState.grade) * 0.81)
+    if (surfing && velocity > 4) poseSuperRun(dt)
     else if (grounded) poses.stride(player.phase, velocity)
     else {
       const { leap } = player

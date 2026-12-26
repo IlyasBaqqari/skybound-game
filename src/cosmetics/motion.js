@@ -51,8 +51,14 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     yaw0 = null,
     settled = 1,
     mode0 = '',
+    pitchWas = 0,
+    rollWas = 0,
+    pitchLeft = 0,
+    rollLeft = 0,
+    shown = false,
     idle = 0,
     coil = 0,
+    fold = 0,
     blink = 2,
     glance = 0,
     glanceTo = 0,
@@ -62,7 +68,10 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     palm = new T.Vector3(),
     turned = new T.Quaternion(),
     undo = new T.Quaternion(),
-    middle = new T.Vector3()
+    middle = new T.Vector3(),
+    waist = new T.Vector3(),
+    waistWas = new T.Vector3(),
+    drift = new T.Vector3()
   for (const limb of limbs) {
     Object.assign(limb, { legNow: new T.Quaternion(), armNow: new T.Quaternion() })
     Object.assign(limb, { last: 0, bend: 0.1, elbow: 0.2, toe: 0 })
@@ -100,6 +109,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     }
     for (const s of [squash, sway, pitch, turnLean, look]) s.set()
     settled = 0
+    shown = false
   }
 
   // `speed` is along the ground and `rise` is vertical, in metres a second. `mode` names
@@ -110,12 +120,19 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     const { speed = 0, rise = 0, yaw = 0, wide = false, mode = 'ground', charge = 0 } = state
     const still = state.still ?? false
     clock += dt
-    if (mode !== mode0) {
+    const changed = mode !== mode0
+    if (changed) {
       settled = mode0 ? 0 : 1
       if (mode0 === 'air' && mode === 'ground') squash.kick(-clamp(-rise0 * 0.115, 0.4, 2.1))
       if (mode0 === 'ground' && mode === 'air' && rise > 2) squash.kick(1.5)
       if (mode0 === 'charge') squash.kick(2.3)
+      if (mode0 === 'climb' && mode === 'ground') squash.kick(-0.9)
       mode0 = mode
+    }
+    // A Super Run leaves and meets the ground without changing pose.
+    else if (mode === 'surf') {
+      if (!rise0 && rise > 4) squash.kick(1.8)
+      if (!rise && rise0 < -4) squash.kick(-clamp(-rise0 * 0.1, 0.5, 1.9))
     }
     settled = min(1, settled + dt * 3.6)
 
@@ -128,7 +145,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     const rate = still
         ? 1e3
         : mode === 'climb'
-          ? 30
+          ? lerp(18, 32, settled)
           : lerp(
               mode === 'air' ? 8 : 11,
               wide ? 16 : mode === 'surf' ? 90 : mode === 'air' ? 15 : 46,
@@ -205,7 +222,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     const bounce = grounded || mode === 'surf' ? (abs(split) - 0.4) * 0.085 * min(1, pace) : 0
     const breath = sin(clock * 2.1) * 0.0085 * idle
     const s = squash.step(fall + bounce + stretch - charge * 0.045, dt)
-    rise0 = mode === 'air' ? rise : 0
+    rise0 = mode === 'air' || mode === 'surf' ? rise : 0
     const tall = clamp(1 + s + breath, 0.76, 1.27),
       thin = 1 / Math.sqrt(tall)
     rig.scale.set(thin, tall, thin)
@@ -225,9 +242,36 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
       rig.position.z -= middle.z
     }
 
+    // A new move starts from however the body was held in the last one, and lets go of the
+    // difference over the next few frames.
+    if (changed && shown) {
+      pitchLeft = clamp(pitchWas - body.rotation.x - rig.rotation.x, -1.3, 1.3)
+      rollLeft = clamp(rollWas - body.rotation.z - rig.rotation.z, -1, 1)
+    }
+    rig.rotation.x += pitchLeft
+    rig.rotation.z += rollLeft
+    waist
+      .set(0, 0.9 * tall, 0)
+      .applyEuler(rig.rotation)
+      .add(rig.position)
+      .applyEuler(body.rotation)
+      .add(body.position)
+    if (changed && shown) drift.copy(waistWas).sub(waist).clampLength(0, 0.7)
+    waistWas.copy(waist).add(drift)
+    pitchWas = body.rotation.x + rig.rotation.x
+    rollWas = body.rotation.z + rig.rotation.z
+    middle.copy(drift).applyQuaternion(undo.copy(body.quaternion).invert())
+    rig.position.add(middle)
+    const letGo = Math.exp(-dt * (mode === 'climb' ? 20 : 13))
+    pitchLeft *= letGo
+    rollLeft *= letGo
+    drift.multiplyScalar(letGo)
+    shown = true
+
     // The chest turns against the hips and settles a beat behind them.
+    fold = damp(fold, held?.fold ?? 0, 20, dt)
     chest.rotation.set(
-      -0.05 * moving * pace + breath * 1.4,
+      fold - 0.05 * moving * pace + breath * 1.4,
       -split * 0.13 * min(1, pace) + shift * 0.03 - coil,
       -hips * 0.3 + shift * 0.018 - lean * 0.25,
     )

@@ -88,9 +88,9 @@ export function createView({
                 ? 'slide'
                 : powerState.hover
                   ? 'charge'
-                  : player.climb
+                  : player.climb && !player.climb.running
                     ? 'climb'
-                    : player.ground
+                    : player.ground || player.climb
                       ? 'ground'
                       : 'air',
     })

@@ -10,7 +10,17 @@ export function createPoses({ body, limbs, pose }) {
   // Angles forward are positive. `z` lifts a limb away from the body.
   function hold(
     kind,
-    { legs, arms, knees = null, elbows = null, twist = 0, coil = 0, stretch = 0, gaze = 0 },
+    {
+      legs,
+      arms,
+      knees = null,
+      elbows = null,
+      twist = 0,
+      coil = 0,
+      fold = 0,
+      stretch = 0,
+      gaze = 0,
+    },
   ) {
     limbs.forEach(({ leg, arm, k }, i) => {
       const [lx, lz = 0.05, ly = 0] = legs[i],
@@ -18,7 +28,7 @@ export function createPoses({ body, limbs, pose }) {
       leg.rotation.set(lx, k * ly, k * lz)
       arm.rotation.set(ax, k * ay, k * az)
     })
-    Object.assign(pose, { kind, knees, elbows, twist, coil, stretch, gaze, grips: null })
+    Object.assign(pose, { kind, knees, elbows, twist, coil, fold, stretch, gaze, grips: null })
   }
   const blend = (a, b, t) =>
     Object.fromEntries(
@@ -363,6 +373,45 @@ export function createPoses({ body, limbs, pose }) {
     })
   }
 
+  // Jumping out of a Super Run is one enormous stride. The front knee drives up, the legs
+  // hang split and change over at the top, and the other foot reaches down to carry on.
+  // `phase` is the run's own, slowed right down, so the landing step follows straight on.
+  // `amount` eases it in and out of the run and `t` goes from 0 at take-off to 1 landing.
+  function superLeap(phase, lead, t, amount, lean = 0) {
+    superRun(phase, lean)
+    const swing = sin(phase),
+      between = cos(phase) ** 2,
+      open = sin(PI * min(1, t)),
+      early = 1 - smoothstep(t, 0.05, 0.5),
+      late = smoothstep(t, 0.55, 1)
+    const leap = {
+      legs: [-1, 1].map((k) => [0.34 + (1.42 - 0.3 * late) * swing * k, 0.05 + 0.06 * open]),
+      knees: [-1, 1].map(
+        (k) => 0.26 + 0.95 * between + max(0, swing * k) * lerp(1.15, 0.3, smoothstep(t, 0, 0.8)),
+      ),
+      // The far arm punches up with the knee, then both ride the wind out wide.
+      arms: [-1, 1].map((k) => [
+        lerp(-0.95, k === -lead ? 0.95 : -1.3, early) - 0.15 * late,
+        0.36 + 0.85 * open * (1 - 0.4 * early) + 0.04 * sin(phase * 3 + k),
+        -0.15 * (1 - early),
+      ]),
+      elbows: [-1, 1].map((k) => lerp(0.22, k === -lead ? 0.95 : 0.3, early)),
+    }
+    limbs.forEach(({ leg, arm, k }, i) => {
+      const mix = (now, [x, z, y = 0]) =>
+        now.set(lerp(now.x, x, amount), lerp(now.y, k * y, amount), lerp(now.z, k * z, amount))
+      mix(leg.rotation, leap.legs[i])
+      mix(arm.rotation, leap.arms[i])
+      pose.knees[i] = lerp(pose.knees[i], leap.knees[i], amount)
+      pose.elbows[i] = lerp(pose.elbows[i], leap.elbows[i], amount)
+    })
+    body.position.y *= 1 - amount
+    // The chest lifts off the ground, then tips forward again to chase the landing.
+    body.rotation.x += amount * (0.3 * smoothstep(t, 0, 0.22) - 0.36 * smoothstep(t, 0.4, 0.95))
+    pose.stretch = amount * (0.1 * early + 0.03 * late)
+    pose.gaze = amount * 0.12 * early
+  }
+
   // Sprinting along a wall. The feet are on it and the body leans out over the drop, with
   // one hand skimming the bricks and the other out for balance. `side` is 1 when the wall
   // is on the right, and `amount` eases the lean in and out.
@@ -386,69 +435,80 @@ export function createPoses({ body, limbs, pose }) {
     })
   }
 
-  // Over a ledge. A low one is vaulted off one hand with the legs swept past. A high one is
-  // caught with both, pulled up, then stepped onto. `grip` finds where each hand goes.
+  // Up onto a ledge. A low one is a big step with a hand down for balance. A high one is
+  // caught with both hands, pulled up to the chest, then stepped onto. Either way the front
+  // foot plants on top and the run carries on from it. `grip` finds where each hand goes.
   function climb(t, high, lead, grip) {
     const order = (pair) => mirror(lead, pair)
-    const pull = {
+    const hang = {
       legs: order([
-        [0.95, 0.08],
-        [-0.12, 0.05],
+        [0.7, 0.08],
+        [-0.3, 0.05],
       ]),
-      knees: order([1.45, 0.5]),
+      knees: order([0.95, 0.75]),
       arms: [
-        [2.2, 0.1],
-        [2.2, 0.1],
+        [2.5, 0.1],
+        [2.5, 0.1],
       ],
-      elbows: [0.5, 0.5],
+      elbows: [0.35, 0.35],
+      fold: 0.1,
+      lean: 0.08,
+      stretch: 0.09,
+      gaze: 0.35,
     }
     const press = {
       legs: order([
-        [1.85, 0.12],
-        [-0.05, 0.05],
+        [1.95, 0.14],
+        [0.05, 0.05],
       ]),
-      knees: order([2.05, 0.35]),
+      knees: order([2, 0.3]),
       arms: [
-        [0.5, 0.2],
-        [0.5, 0.2],
+        [0.6, 0.22],
+        [0.6, 0.22],
       ],
-      elbows: [0.4, 0.4],
-    }
-    const vault = {
-      legs: order([
-        [1.45, 0.3],
-        [1.05, -0.1],
-      ]),
-      knees: order([1.1, 1.75]),
-      arms: order([
-        [-0.3, 0.95],
-        [0.3, 0.3],
-      ]),
-      elbows: [0.4, 0.4],
+      elbows: [0.5, 0.5],
+      fold: -0.5,
+      lean: -0.24,
+      stretch: -0.05,
+      gaze: 0.12,
     }
     const step = {
       legs: order([
-        [0.75, 0.05],
-        [-0.55, 0.05],
+        [1.5, 0.06],
+        [-0.62, 0.05],
       ]),
-      knees: order([0.7, 0.6]),
+      knees: order([1.5, 0.45]),
       arms: order([
-        [-0.55, 0.2],
-        [0.5, 0.2],
+        [-0.75, 0.24],
+        [0.75, 0.2],
       ]),
-      elbows: [1, 1],
+      elbows: order([0.9, 0.7]),
+      fold: -0.16,
+      lean: -0.24,
+      stretch: 0.03,
+      gaze: 0,
     }
-    const heave = smoothstep(t, 0.22, 0.6),
-      away = smoothstep(t, 0.72, 1)
-    const mantle = blend(pull, press, heave)
-    const now = blend(blend(vault, mantle, high), step, away)
-    now.stretch = 0.06 * high * (1 - heave) - 0.05 * sin(PI * away)
-    now.gaze = 0.35 * high * (1 - heave)
+    // The hips come through over the planted foot.
+    const rise = {
+      ...step,
+      legs: order([
+        [1.05, 0.05],
+        [-0.4, 0.05],
+      ]),
+      knees: order([0.95, 0.95]),
+      lean: -0.3,
+    }
+    const pulled = blend(hang, press, smoothstep(t, 0.16, 0.5))
+    const now = blend(
+      blend(step, pulled, high),
+      rise,
+      smoothstep(t, lerp(0.3, 0.5, high), lerp(0.62, 0.76, high)),
+    )
     hold('climb', now)
     body.position.set(0, 0, 0)
-    body.rotation.x = lerp(-0.22, lerp(0.06, -0.62, heave), high) * (1 - away) - 0.12 * away
-    body.rotation.z = -lead * 0.38 * (1 - high) * sin(PI * min(1, t * 1.15))
-    const grasp = smoothstep(t, 0, 0.16) * (1 - smoothstep(t, 0.66, 0.88))
+    body.rotation.x = now.lean
+    body.rotation.z = -lead * 0.1 * (1 - high) * sin(PI * min(1, t * 1.4))
+    const grasp = smoothstep(t, 0, 0.14) * (1 - smoothstep(t, 0.54, 0.76))
     pose.grips = limbs.map(({ k }) => ({ ...grip(k), hold: k === -lead ? grasp : grasp * high }))
   }
 
@@ -510,7 +570,19 @@ export function createPoses({ body, limbs, pose }) {
     })
   }
 
-  return { cadence, stride, jump, charge, superRun, wallRun, climb, flail, dash, wingsuit }
+  return {
+    cadence,
+    stride,
+    jump,
+    charge,
+    superRun,
+    superLeap,
+    wallRun,
+    climb,
+    flail,
+    dash,
+    wingsuit,
+  }
 }
 
 // How far the arms lift to hold the wingsuit open.

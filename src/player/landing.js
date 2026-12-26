@@ -22,7 +22,7 @@ export function createLanding({
   practiceLanding,
   gates,
 }) {
-  const { poses, runner } = avatar
+  const { body, poses, runner } = avatar
   const { requestRespawn, nearSummit } = recovery
   const { reachGate } = gates
 
@@ -80,27 +80,45 @@ export function createLanding({
         smoothstep(c.t, 0.02, 0.76),
         high,
       ),
-      over = lerp(smoothstep(c.t, 0.05, 1.3) / 0.92, Math.max(0, (c.t - 0.3) / 0.7) ** 1.6, high)
+      // Forward pace joins the run's on both sides, so nothing lurches as they stand up.
+      wait = 0.25 * high,
+      along = Math.max(0, (c.t - wait) / (1 - wait)),
+      pace = (Math.hypot(player.vx, player.vz) * c.duration * (1 - wait)) / c.travel,
+      over =
+        along * along * (3 - 2 * along) +
+        pace * (along ** 3 - along * along) +
+        pace * (1 - high) * (along ** 3 - 2 * along * along + along)
     pos.y = lerp(c.y, c.p.y, up) + 0.14 * (1 - high) * Math.sin(Math.PI * c.t)
     pos[c.axis] = c.from - c.n * c.travel * Math.min(1, over)
     player.camY = T.MathUtils.damp(player.camY, pos.y, 14, dt)
-    // Square up to the ledge while climbing it.
+    // Turn part of the way to the ledge. They keep heading wherever they were going.
     const across = c.axis === 'x' ? 'z' : 'x',
       side = c.axis === 'x' ? player.vz : player.vx,
       ahead = Math.max(0.1, Math.hypot(player.vx, player.vz)),
-      way = { [c.axis]: -c.n, [across]: (side / ahead) * lerp(0.8, 0.3, high) }
+      way = { [c.axis]: -c.n, [across]: (side / ahead) * lerp(1, 0.7, high) }
     const angle = Math.atan2(-way.x, -way.z) - runner.rotation.y
-    runner.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 26)
+    runner.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 16)
     // Hands plant on the platform just inside its lip, either side of the runner.
     const lip = c.p[c.axis] + (c.n * (c.axis === 'x' ? c.p.w : c.p.d)) / 2,
       yaw = runner.rotation.y,
       right = { x: Math.cos(yaw), z: -Math.sin(yaw) }
     c.hold ??= pos[across]
-    poses.climb(c.t, high, c.lead, (k) => ({
-      [c.axis]: lip - c.n * 0.09,
-      [across]: c.hold + k * right[across] * 0.36,
-      y: c.p.y + 0.05,
-    }))
+    const planted = lerp(0.62, 0.76, high)
+    c.running = c.t > planted
+    if (c.running) {
+      // The front foot is down, so the run picks up from that very step.
+      const speed = Math.hypot(player.vx, player.vz)
+      if (c.step === undefined) player.phase = (c.lead * Math.PI) / 2
+      c.step = player.phase += poses.cadence(speed) * dt
+      body.position.set(0, 0, 0)
+      body.rotation.set(-speed * 0.007, 0, 0)
+      poses.stride(player.phase, speed)
+    } else
+      poses.climb(c.t, high, c.lead, (k) => ({
+        [c.axis]: lip - c.n * 0.09,
+        [across]: c.hold + k * right[across] * 0.36,
+        y: c.p.y + 0.05,
+      }))
     if (c.t === 1) {
       player.climb = null
       finishLanding(c.p)
