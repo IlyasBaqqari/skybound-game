@@ -132,7 +132,7 @@ export function createCollision({
   const hooks = {}
   function move(axis, delta) {
     if (!shiftAxis(pos, axis, delta, true)) return
-    if (hooks.impact?.()) return
+    if (hooks.impact?.(axis, delta)) return
     effects.approach = Math.max(effects.approach, Math.hypot(player.vx, player.vz))
     if (axis === 'x') player.vx = 0
     else player.vz = 0

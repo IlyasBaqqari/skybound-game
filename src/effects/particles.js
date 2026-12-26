@@ -41,6 +41,8 @@ void main(){
   at+=vec3(q.x*k+q.y*s,0.,q.y*k-q.x*s);
  }
  vec4 p=modelViewMatrix*vec4(at,1.);
+ // Light on the ground is brought a little nearer, so a slope doesn't cut it in half.
+ if(kind==7)p.xyz*=1.-min(.3,.14*size/length(p.xyz));
  if(kind==2||kind==3||kind==6){
   vec2 d=(modelViewMatrix*vec4(way,0.)).xy;
   float l=length(d);

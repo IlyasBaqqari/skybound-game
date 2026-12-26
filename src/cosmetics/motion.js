@@ -59,7 +59,7 @@ function follow(now, speed, target, pull, loose, dt) {
 const feel = {
   ground: { arm: [36, 0.72], leg: [75, 0.95], elbow: [30, 0.62], knee: [80, 0.95] },
   air: { arm: [15, 0.62], leg: [21, 0.76], elbow: [15, 0.52], knee: [21, 0.72] },
-  surf: { arm: [30, 0.75], leg: [100, 1], elbow: [28, 0.6], knee: [100, 1] },
+  surf: { arm: [42, 0.6], leg: [100, 0.6], elbow: [40, 0.55], knee: [100, 0.6] },
   charge: { arm: [34, 0.8], leg: [48, 0.9], elbow: [32, 0.75], knee: [48, 0.9] },
   climb: { arm: [32, 0.85], leg: [30, 0.85], elbow: [30, 0.8], knee: [32, 0.85] },
   dash: { arm: [30, 0.75], leg: [28, 0.8], elbow: [28, 0.65], knee: [28, 0.8] },
@@ -97,6 +97,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     coil = 0,
     fold = 0,
     tread = 0,
+    gazing = 0,
     blink = 2,
     glance = 0,
     glanceTo = 0,
@@ -221,7 +222,9 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
       if (mode0 === 'swim' && mode === 'air') squash.kick(2)
       if (mode0 === 'swim' && mode === 'ground') dip.kick(2.5)
       if (mode === 'swim' && rise < -4) squash.kick(clamp(rise * 0.13, -1.8, -0.5))
-      if (mode0 === 'charge') squash.kick(2.3)
+      if (mode0 === 'charge') squash.kick(mode === 'dash' ? 3.4 : 2.3)
+      // Pulling up out of a dash packs them together.
+      if (mode0 === 'dash') squash.kick(-3)
       if (mode0 === 'climb' && mode === 'ground') {
         squash.kick(-0.7)
         dip.kick(3)
@@ -230,7 +233,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     }
     // A Super Run leaves and meets the ground without changing pose.
     else if (mode === 'surf') {
-      if (!rise0 && rise > 4) squash.kick(1.8)
+      if (!rise0 && rise > 4) squash.kick(2.4)
       if (!rise && rise0 < -4) squash.kick(-clamp(-rise0 * 0.1, 0.5, 1.9))
     }
     settled = min(1, settled + dt * 3.6)
@@ -317,7 +320,8 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
         // The forearm drags behind the upper arm and swings on when it stops.
         const trail = clamp(limb.armSpeed.x * 0.022, -0.3, 0.3)
         swing(limb, 'elbow', 'folding', (held?.elbows?.[i] ?? elbow) - trail, feelElbow, dt)
-        limb.elbow = clamp(limb.elbow, 0.03, 2.2)
+        // Only the wind of a Super Run bends an arm back on itself.
+        limb.elbow = clamp(limb.elbow, mode === 'surf' ? -0.42 : 0.03, 2.2)
       }
       // The shoulder rolls with the swing instead of turning on a fixed pin.
       const reachOut = still ? 0 : sin(2 * Math.atan2(armNow.x, armNow.w))
@@ -345,7 +349,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     rise0 = mode === 'air' || mode === 'surf' ? rise : 0
     // Each footfall comes too soon for the spring, so it's added after.
     tread = damp(tread, held?.give ?? 0, 60, dt)
-    const tall = clamp(1 + s + breath + tread, 0.76, 1.27),
+    const tall = clamp(1 + s + breath + tread, 0.74, mode === 'dash' ? 1.5 : 1.27),
       thin = 1 / Math.sqrt(tall)
     rig.scale.set(thin, tall, thin)
 
@@ -418,7 +422,9 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     const watch = mode === 'air' && !wide ? clamp(rise * 0.022, -0.3, 0.14) : 0
     head.rotation.x = damp(head.rotation.x, nod + watch + (held?.gaze ?? 0), 13, dt)
     // Eyes stay on the target however far the shoulders are wound.
-    head.rotation.y = turning + split * 0.1 * min(1, pace) + coil * 0.92 - 0.8 * (held?.twist ?? 0)
+    gazing = damp(gazing, held?.look ?? 0, 10, dt)
+    head.rotation.y =
+      turning + split * 0.1 * min(1, pace) + coil * 0.92 - 0.8 * (held?.twist ?? 0) + gazing
     head.rotation.z =
       -body.rotation.z * 0.55 - lean * 0.55 - hips * 0.3 - shift * 0.03 + glance * 0.07
 
@@ -448,7 +454,9 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
       gust = Math.hypot(y, z)
     // A light breeze keeps it stirring when nothing else does.
     const breeze = 0.16 + 0.1 * sin(clock * 0.7)
-    lift = damp(lift, clamp(Math.atan2(z, -y) + breeze * idle, -0.1, 1.9), 6, dt)
+    // The wingsuit holds everything under it flat.
+    const free = wide && tilt > 0.7 ? 0 : 1.9
+    lift = damp(lift, clamp(Math.atan2(z, -y) + breeze * idle, -0.1, free), 6, dt)
     flutter = damp(flutter, clamp(0.16 + 0.2 * (gust - 1) + speed * 0.014, 0.14, 0.58), 6, dt)
     clock += dt * min(6, speed * 0.25 + abs(rise) * 0.15) * (1 - idle)
     wind.set(clock * 2.2, lift, flutter, clamp(-lean * 0.8, -0.3, 0.3))

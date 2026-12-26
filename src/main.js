@@ -20,6 +20,8 @@ import { createTide } from './progression/tide.js'
 import { islandEffects, islandFlights } from './worlds/solara-isles/isles.js'
 import { riftFlights } from './worlds/saffron-rift/rift.js'
 import { flightGear } from './cosmetics/flight-gear.js'
+import { createBlast } from './effects/blast.js'
+import { createBoom } from './effects/boom.js'
 import { chargeEffect, flowAura } from './effects/charge.js'
 import { createEquipment } from './player/equipment.js'
 import { createFinds } from './progression/finds.js'
@@ -138,6 +140,7 @@ const region = {
 }
 
 const drawEruption = islandEffects(scene)
+const drawBlast = createBlast(scene, (x, z) => terrain.surface.height(x, z))
 
 const terrain = createTerrain({ scene, session, region })
 const { mountain, surface, water, park, fieldFloor, seaFloor } = terrain
@@ -202,7 +205,7 @@ const tide = createTide(
   avatar.speedAura,
 )
 const spares = createSpares({ region: terrain.region, session, abilities, tide })
-const chargeFX = chargeEffect(runner, avatar.light)
+const chargeFX = chargeEffect(runner, avatar.body, avatar.light, createBoom(scene))
 
 const decks = createPlatforms({
   region,
@@ -326,6 +329,7 @@ const recovery = createRecovery({
   park,
   abilities,
   chargeFX,
+  below: collision.below,
   session,
   controls,
   trials,
@@ -827,6 +831,7 @@ const { animate, render } = createRender({
   portal,
   tour,
   tide,
+  drawBlast,
   drawEruption,
   $,
   hud,

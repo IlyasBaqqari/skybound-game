@@ -61,10 +61,10 @@ export function createSpeedAura(scene, body) {
   // Two envelopes, one tight and bright and one loose and soft. Only their far sides are
   // drawn, so they surround the runner without covering them.
   const envelope = outline(true)
-  for (const [swell, reach, strength, order] of [
+  const envelopes = [
     [0.045, 0.34, 0.95, 0.6],
     [0.13, 0.95, 0.6, 0.5],
-  ])
+  ].map(([swell, reach, strength, order]) =>
     make(
       envelope,
       new T.ShaderMaterial({
@@ -112,7 +112,8 @@ void main(){
       }),
       skeleton,
       order,
-    )
+    ),
+  )
 
   const figure = outline(false),
     // The back of each ghost blurs along the way they came, joining it to the next.
@@ -162,7 +163,11 @@ void main(){
   })
   let clock = 0,
     index = 0
-  return (dt, { level: amount = 0, time: now = 0, wash: way, running = false } = {}) => {
+  // `gone` is once the runner has blown up: only the ghosts behind them are left.
+  return (
+    dt,
+    { level: amount = 0, time: now = 0, wash: way, running = false, gone = false } = {},
+  ) => {
     root.visible = amount > 0.02
     if (!root.visible) {
       clock = 0
@@ -172,6 +177,7 @@ void main(){
       }
       return
     }
+    for (const part of envelopes) part.visible = !gone
     level.value = amount
     time.value = now % 1000
     wash.value.copy(way)

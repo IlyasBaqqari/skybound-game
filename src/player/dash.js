@@ -83,7 +83,8 @@ export function createDash({
       pos.copy(dashPath[++powerState.dash.index])
       if (powerState.dash.climb) player.camY += pos.y - from
     }
-    poses.dash(powerState.dash.climb, powerState.dash.index / 120)
+    const { climb: slope, index, count } = powerState.dash
+    poses.dash(slope, index / 120, (count - index) / 120)
     collectRings()
     if (powerState.dash.index === powerState.dash.count) {
       const { heading, climb, blocked } = powerState.dash

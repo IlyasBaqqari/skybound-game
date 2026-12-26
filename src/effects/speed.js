@@ -16,7 +16,7 @@ export function createSpeedEffects({
   const air = wind.getContext('2d')
 
   function speedEffects(speed, dt) {
-    chargeFX.draw(dt, abilities, powerState.banked)
+    chargeFX.draw(dt, abilities, powerState.banked, powerState.dash)
     drawAura(dt, powerState)
     const intensity = T.MathUtils.smoothstep(speed, 8.6, 17)
     chase.updateLens(dt, {

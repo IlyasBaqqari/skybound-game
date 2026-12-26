@@ -13,6 +13,7 @@ export function createRender({
   portal,
   tour,
   tide,
+  drawBlast,
   drawEruption,
   $,
   hud,
@@ -47,18 +48,16 @@ export function createRender({
     const normalFov = followPlayer(dt)
     drawSuit()
     drawEruption(region.isles, now * 0.001)
+    if (player.crash && !session.paused) tide.drift(dt, pos)
     tide.draw(
       now * 0.001,
       pos,
       player.yaw,
       powerState.surfTime,
-      // Lava keeps burning. A wall hit throws the same embers, faster.
-      player.crash?.burning
-        ? player.crash.time
-        : player.crash?.burst
-          ? player.crash.time * 1.35
-          : null,
+      player.crash?.burning ? player.crash.time : null,
+      !!player.crash?.burst,
     )
+    drawBlast(session.paused ? 0 : dt, pos, player.crash)
     updateLight()
     sortPlants(camera, renderer.shadowMap.needsUpdate)
     grass.follow(tour.active ? camera.position : pos)

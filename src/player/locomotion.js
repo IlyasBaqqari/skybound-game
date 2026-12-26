@@ -121,10 +121,12 @@ export function createLocomotion({
     }
     return stride
   }
-  // Any solid wall ends a Super Run in flames, however slight the touch.
-  function hitWall() {
+  // Any solid wall ends a Super Run in an explosion, however slight the touch.
+  function hitWall(axis, delta = 0) {
     if (!powerState.surfTime || player.crash || player.flight || race.won) return false
-    wreck('wall')
+    const out = new T.Vector3()
+    if (axis) out[axis] = -Math.sign(delta)
+    wreck('wall', axis ? out : undefined)
     return true
   }
   collision.hooks.impact = hitWall
@@ -283,28 +285,33 @@ export function createLocomotion({
   function poseSuperRun(dt) {
     const { leap } = player,
       lean = Math.atan(powerState.grade) * 0.81
+    player.gale = ((player.gale ?? 0) + dt * 15) % (Math.PI * 4)
     if (leap) {
       leap.time += dt
       leap.from ??= player.phase
       const { smoothstep } = T.MathUtils,
         peak = Math.ceil((leap.from - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2,
-        span = Math.max(0.35, leap.span)
+        span = Math.max(0.3, leap.span),
+        // A long flight fits in more strides, always an odd number so the right foot lands.
+        strides = 1 + 2 * Math.round(Math.max(0, span - 0.75) / 0.8)
       leap.t = Math.min(1, leap.time / span)
       player.phase =
-        T.MathUtils.lerp(leap.from, peak, smoothstep(leap.time, 0, 0.1)) +
-        Math.PI * smoothstep(leap.t, 0.25, 1) +
-        Math.max(0, leap.time - span) * 5
-      player.soar = { lead: leap.lead, t: leap.t, amount: player.soar?.amount ?? 0 }
+        T.MathUtils.lerp(leap.from, peak, smoothstep(leap.time, 0, 0.07)) +
+        Math.PI * strides * smoothstep(leap.t, strides > 1 ? 0.15 : 0.34, 0.86) +
+        // The legs are already running again when they touch down.
+        Math.max(0, leap.time - span * 0.9) * 14
+      player.soar = { t: leap.t, amount: player.soar?.amount ?? 0 }
     }
     const { soar } = player
     if (!soar) {
-      poses.superRun(player.phase, lean)
+      poses.superRun(player.phase, lean, player.gale)
       return
     }
-    const wanted = leap && leap.time > 0.04 ? 1 : 0
-    soar.amount = T.MathUtils.damp(soar.amount, wanted, wanted ? 18 : 13, dt)
+    // Small steps down are run straight over.
+    const wanted = leap && (leap.span > 0.1 || leap.time > 0.06) ? 1 : 0
+    soar.amount = T.MathUtils.damp(soar.amount, wanted, wanted ? 34 : 22, dt)
     if (!leap && soar.amount < 0.01) player.soar = null
-    poses.superLeap(player.phase, soar.lead, soar.t, soar.amount, lean)
+    poses.superLeap(player.phase, soar.t, soar.amount, lean, player.gale)
   }
   function poseRunner(dt) {
     const velocity = Math.hypot(player.vx, player.vz)
@@ -317,7 +324,7 @@ export function createLocomotion({
       runner.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * dt * 18
     }
     const surfing = powerState.surfTime > 0
-    player.phase += (surfing ? 25 : poses.cadence(velocity)) * dt
+    player.phase += (surfing ? 34 : poses.cadence(velocity)) * dt
     const grounded = !!player.ground
     if (grounded) player.lead = Math.cos(player.phase) > 0 ? 1 : -1
     body.position.set(0, 0, 0)

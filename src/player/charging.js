@@ -56,7 +56,8 @@ export function createCharging({
     body.rotation.x = body.rotation.z = 0
   }
 
-  let chargeTime = 0
+  let chargeTime = 0,
+    jolt = 0
   function hoverStep(dt) {
     const h = powerState.hover
     h.rise = Math.max(0, h.rise - mechanics.gravity.normal * dt)
@@ -80,16 +81,19 @@ export function createCharging({
     player.apex = Math.max(player.apex, pos.y)
     runner.rotation.y = player.yaw
     body.rotation.set(dashTilt(), 0, 0)
+    body.userData.aim = body.rotation.x
     body.position.set(0, 0, 0)
     player.leap = null
     player.camY = T.MathUtils.damp(player.camY, pos.y, 9, dt)
     chargeTime += dt
-    poses.charge(abilities.armed, abilities.fraction, chargeTime)
+    jolt = Math.max(0, jolt - dt * 4.5)
+    poses.charge(abilities.armed, abilities.fraction, chargeTime, jolt * jolt)
     collectRings()
   }
 
   abilities.onStage = (stage) => {
     chargeFX.step(stage)
+    jolt = 1
     if (abilities.armed === 'jump') chime(...(stage === 1 ? [330] : [494, 740]))
     else chime(...(stage === 1 ? [392] : [587, 880]))
   }

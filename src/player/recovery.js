@@ -26,6 +26,7 @@ export function createRecovery({
   park,
   abilities,
   chargeFX,
+  below,
   session,
   controls,
   trials,
@@ -66,8 +67,8 @@ export function createRecovery({
 
   // Verlet particles for pelvis, head, hands and feet, constrained to the torso.
 
-  // Falls tumble, lava sinks, and a Super Run into a wall goes up in flames.
-  function wreck(cause = 'fall') {
+  // Falls tumble, lava sinks, and a Super Run into a wall goes off like a bomb.
+  function wreck(cause = 'fall', facing = null) {
     if (race.won) return
     const burning = cause === 'lava',
       burst = cause === 'wall'
@@ -84,6 +85,9 @@ export function createRecovery({
     const speed = Math.hypot(player.vx, player.vz)
     clearFlight()
     resetInput()
+    // An explosion goes off away from the wall, over whatever they were standing on.
+    const out = facing ?? new T.Vector3(-player.vx, 0, -player.vz).normalize(),
+      floor = below()
     player.ground = null
     const nodes = [
       [0, HIP, 0],
@@ -97,10 +101,9 @@ export function createRecovery({
       const v = new T.Vector3((i % 2 ? 1 : -1) * 1.5, 1.5 + i * 0.3, -(speed * 0.14 + y * 2))
       return { p, old: p.clone().addScaledVector(v, -1 / 120) }
     })
-    player.crash = { nodes, time: 0, burning, burst }
+    player.crash = { nodes, time: 0, burning, burst, out, floor }
     if (burst) {
       body.visible = false
-      chargeFX.fire('surf', 1)
       chime(196, 131, 98)
     }
     player.vx = player.vy = player.vz = 0
@@ -108,8 +111,8 @@ export function createRecovery({
     feedback(burning ? 'Lava' : burst ? 'Wall hit' : 'Hard landing', 1.45)
   }
 
-  // Long enough to see the wall, the blast and where it happened.
-  const BLAST = 1.35
+  // Long enough to see the wall, the blast and the fires it leaves behind.
+  const BLAST = 2.2
 
   function tumble(dt) {
     const { nodes } = player.crash

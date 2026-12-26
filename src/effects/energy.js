@@ -102,7 +102,8 @@ void main(){
  float wide=size.y*1.3;
  mid.xy+=up*position.y*(size.x*.5*flat_+wide)+vec2(up.y,-up.x)*position.x*wide;
  // Slide along the line of sight, so walls still hide it but the runner sits inside.
- mid*=1.+part*(part>0.?.34:.62)/max(1.2,-mid.z);
+ // Fire blowing towards the camera is slid right back behind them.
+ mid*=1.+part*(part>0.?.34+.55*size.x*smoothstep(.35,.9,abs(way.z)):.62)/max(1.2,-mid.z);
  ray=transpose(mat3(viewMatrix))*mid;
  gl_Position=projectionMatrix*vec4(mid,1.);
 }`,
@@ -142,7 +143,7 @@ void main(){
   // Narrow at the root, full at the waist, torn into tongues at the tip.
   float body=mix(.62,.9,smoothstep(0.,.2,h))*sqrt(max(0.,1.-h*h*.96));
   float fire=body*(.62+.3*heat)-r+(n-.5)*(.85+1.7*h);
-  float cover=smoothstep(0.,.11,fire)*smoothstep(0.,.05,h);
+  float cover=smoothstep(0.,.11,fire)*smoothstep(0.,.05,h)*smoothstep(1.,.8,h);
   // In front of the runner only the roots of the fire are thick.
   if(side<0.)cover*=mix(1.,.16,smoothstep(.08,.34,h));
   if(cover<.01)continue;

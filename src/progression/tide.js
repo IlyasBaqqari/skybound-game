@@ -543,8 +543,13 @@ export function createTide(scene, pause, capacity, onComplete, dull, light, spee
         o.root.visible = false
       }
     },
-    draw(time, pos, yaw, surf, burn) {
-      fx.draw(playTime, pos, surf, burn)
+    // Play stops for a crash, but whatever was left in the air goes on and fades.
+    drift(dt, pos) {
+      playTime += dt
+      fx.step(dt, pos, false, false)
+    },
+    draw(time, pos, yaw, surf, burn, gone = false) {
+      fx.draw(playTime, pos, surf, burn, gone)
       if (!group.visible) return
       for (const o of items) {
         if (!o.root.visible) continue
@@ -591,7 +596,8 @@ function effects(scene, glow, light, speedAura) {
     side = 1,
     seeds = 0
   const prev = new T.Vector3(),
-    dir = new T.Vector3(0, 0, -1)
+    dir = new T.Vector3(0, 0, -1),
+    faced = dir.clone()
   const streamLook = {
     tints: [0xffb81f, 0xffd84a],
     width: 0.07,
@@ -638,21 +644,24 @@ function effects(scene, glow, light, speedAura) {
         }
       }
     },
-    draw(time, pos, surf, burn) {
+    draw(time, pos, surf, burn, gone) {
+      // A sharp turn would drag each trail across to the other side.
+      if (faced.dot(dir) < 0.3) streams.reset()
+      faced.copy(dir)
       const dt = Math.min(0.1, Math.max(0, time - clock))
       clock = time
       const running = surf > 0
       // The last second of a run flickers as a warning.
       const weak = running && surf < 1.2 ? 0.62 + 0.3 * sin(time * 26) : 1
       heat = T.MathUtils.damp(heat, running ? weak : 0, running ? 10 : 5, dt)
-      halo.visible = heat > 0.02
+      halo.visible = heat > 0.02 && !gone
       if (halo.visible) light(0xffc42e, 0.85 * heat, time)
       halo.position.copy(pos)
       halo.position.y += 1
       halo.material.opacity = heat * (0.5 + 0.06 * sin(time * 10))
       // The aura streams up off the runner when they're slow and back when they're fast.
       wash.set(-dir.x, 0.42 + 0.06 * sin(time * 5), -dir.z).normalize()
-      speedAura(dt, { level: heat, time, wash, running })
+      speedAura(dt, { level: heat, time, wash, running, gone })
       // Light peels off the heels and shoulders and hangs in the air behind.
       heads.forEach((head, i) => {
         const side_ = i % 2 ? 1 : -1,
@@ -666,7 +675,7 @@ function effects(scene, glow, light, speedAura) {
       })
       streams.draw(dt, running ? heads : null, streamLook)
       pool.begin()
-      if (heat > 0.02) {
+      if (heat > 0.02 && !gone) {
         pool.put(kinds.pool, pos.x, pos.y + 0.08, pos.z, 2.7, 0xffb81f, 0.55 * heat, 0, 0, 1)
         // Motes of light are left hanging in the slipstream.
         for (let i = 0; i < 18; i++) {

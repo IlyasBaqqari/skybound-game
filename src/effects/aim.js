@@ -73,9 +73,11 @@ export function createAim({
     const reached = dash ? path.count : stage ? along(abilities.distance) : 0
     const end = dashPath[Math.round(reached)]
     guide.rotation.set(path.climb, path.heading, 0, 'YXZ')
-    guide.userData.showStage(stage)
     const i = Math.floor(progress)
     guide.position.lerpVectors(dashPath[i], dashPath[Math.min(i + 1, path.count)], progress - i)
+    const away = guide.position.distanceTo(dashPath[path.index ?? 0])
+    guide.userData.showStage(stage, away)
+    guide.visible = away > 1.4
     // Sample the actual path so the light follows slopes and goes out as we pass it.
     const time = performance.now() / 1000
     const from = path.index ?? 0
@@ -88,7 +90,9 @@ export function createAim({
       stage ? 0x9b3dff : 0x77829a,
       (t) => 0.1 + 0.03 * Math.sin(t * 26 - time * 16),
       (t) =>
-        (stage ? 0.85 : 0.4) * Math.min(1, t * 7) * (0.55 + 0.45 * Math.sin(t * 20 - time * 18)),
+        (stage ? 0.85 : 0.4) *
+        Math.min(1, away / 5, t * 7) *
+        (0.55 + 0.45 * Math.sin(t * 20 - time * 18)),
     )
     beam.send()
     trail.begin()
