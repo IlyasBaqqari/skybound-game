@@ -21,6 +21,7 @@ export function createRender({
   drawSuit,
   sortPlants,
   grass,
+  resolution,
 }) {
   const { player, powerState, pos, avatar } = actor
   const { session, race } = progress
@@ -41,6 +42,7 @@ export function createRender({
   }
 
   function render(now, dt) {
+    resolution.watch(now)
     updateShadow()
     drawSuit()
     const normalFov = followPlayer(dt)

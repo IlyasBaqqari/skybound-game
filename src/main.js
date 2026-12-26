@@ -32,6 +32,7 @@ import '@fontsource/bricolage-grotesque/latin-800.css'
 import '../styles/style.css'
 import '../styles/tide.css'
 import { createRenderer } from './core/renderer.js'
+import { createResolution } from './core/resolution.js'
 import { createLighting } from './core/lighting.js'
 import { createGeometry } from './core/geometry.js'
 import { paintWorld } from './core/art.js'
@@ -90,12 +91,13 @@ const { effects, feedback } = signals
 const $ = (id) => document.getElementById(id)
 const display = createRenderer()
 const { scene, camera, renderer } = display
+const resolution = createResolution(renderer)
 
 function resize() {
   camera.aspect = innerWidth / innerHeight
   camera.fov = baseFov(camera.aspect)
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6))
+  resolution.apply()
   renderer.setSize(innerWidth, innerHeight)
 }
 window.onresize = resize
@@ -828,6 +830,7 @@ const { animate, render } = createRender({
   drawSuit: flightGearControls.drawSuit,
   sortPlants,
   grass,
+  resolution,
 })
 const worldScene = createWorldScene({
   display,

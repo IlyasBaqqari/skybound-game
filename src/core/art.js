@@ -165,7 +165,7 @@ function createDetail() {
   texture.magFilter = T.LinearFilter
   texture.minFilter = T.LinearMipmapLinearFilter
   texture.generateMipmaps = true
-  texture.anisotropy = 4
+  texture.anisotropy = 2
   texture.needsUpdate = true
   // Three copies uniforms for every material. All of them should share this one.
   texture.clone = () => texture
@@ -360,6 +360,9 @@ float artFar=length(vViewPosition);
 #ifdef ART_GROUND
 {
  artRim=0.;
+ // Slopes and nearby turf each cost several reads, so both are skipped wherever
+ // they would not show. Explicit gradients keep mipmaps right inside a branch.
+ vec3 wx=dFdx(artWorld),wy=dFdy(artWorld);
  float macro=texture2D(artDetail,artWorld.xz*.011).r;
  float mid=texture2D(artDetail,artWorld.xz*.073).r;
  float near=1.-smoothstep(16.,70.,artFar);
@@ -371,21 +374,30 @@ float artFar=length(vViewPosition);
  #endif
  vec3 base=diffuseColor.rgb;
  // Meadow: broad drifts of warm and cool, then brushy tufts close by.
- float tuft=texture2D(artDetail,artWorld.xz*.62).g;
  vec3 flatTone=base*mix(vec3(.86,.93,1.),vec3(1.12,1.05,.84),macro);
  flatTone*=.86+.28*mid*middle+.14*(1.-middle);
- flatTone*=mix(1.,.93+.14*tuft,near*(1.-.75*paved));
+ float bump=0.;
+ if(near>0.){
+  float tuft=textureGrad(artDetail,artWorld.xz*.62,wx.xz*.62,wy.xz*.62).g;
+  flatTone*=mix(1.,.93+.14*tuft,near*(1.-.75*paved));
+  bump=tuft*.007*near*(1.-paved);
+ }
  // Cliffs: tilted beds, cracks and a paler crust on every ledge.
- vec2 wall=vec2(abs(artNormal.x)>abs(artNormal.z)?artWorld.z:artWorld.x,artWorld.y);
- float warp=(mid-.5)*2.2;
- float beds=texture2D(artDetail,vec2(wall.x*.012,(wall.y+warp)*.028)).b;
- float chips=texture2D(artDetail,wall*vec2(.021,.013)+warp*.013).a;
- float fine=texture2D(artDetail,wall*vec2(.047,.083)+warp*.02).b;
- vec3 rock=base*(.82+.26*beds)*(.92+.1*chips*middle+.1*fine*middle);
- rock=mix(rock,rock*vec3(1.16,1.04,.9),smoothstep(.55,.8,beds));
- diffuseColor.rgb=mix(flatTone,rock,steep*(1.-paved));
+ if(steep>0.){
+  bool side=abs(artNormal.x)>abs(artNormal.z);
+  vec2 wall=side?artWorld.zy:artWorld.xy,gx=side?wx.zy:wx.xy,gy=side?wy.zy:wy.xy;
+  float warp=(mid-.5)*2.2;
+  const vec2 bedScale=vec2(.012,.028),chipScale=vec2(.021,.013),fineScale=vec2(.047,.083);
+  float beds=textureGrad(artDetail,vec2(wall.x,wall.y+warp)*bedScale,gx*bedScale,gy*bedScale).b;
+  float chips=textureGrad(artDetail,wall*chipScale+warp*.013,gx*chipScale,gy*chipScale).a;
+  float fine=textureGrad(artDetail,wall*fineScale+warp*.02,gx*fineScale,gy*fineScale).b;
+  vec3 rock=base*(.82+.26*beds)*(.92+.1*chips*middle+.1*fine*middle);
+  rock=mix(rock,rock*vec3(1.16,1.04,.9),smoothstep(.55,.8,beds));
+  flatTone=mix(flatTone,rock,steep*(1.-paved));
+  bump+=(chips*.16+fine*.05+beds*.13)*steep*.8*(1.-smoothstep(30.,130.,artFar));
+ }
+ diffuseColor.rgb=flatTone;
  vec3 dx=dFdx(artView),dy=dFdy(artView);
- float bump=(chips*.16+fine*.05+beds*.13)*steep*.8*(1.-smoothstep(30.,130.,artFar))+tuft*.007*near*(1.-paved);
  vec3 r1=cross(dy,normal),r2=cross(normal,dx);
  float det=dot(dx,r1);
  vec3 grad=sign(det)*(dFdx(bump)*r1+dFdy(bump)*r2);

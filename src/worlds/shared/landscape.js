@@ -210,6 +210,8 @@ export function createLandscape({
       }),
     )
     terrain.receiveShadow = true
+    // Drawn after the scenery, so ground hidden behind it costs nothing.
+    terrain.renderOrder = 1
     scene.add(terrain)
   }
 
