@@ -205,7 +205,13 @@ export function createGeometry() {
         )
       }
     }
-    geom.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse, o.matrixWorld))
+    const placed = new T.Matrix4().multiplyMatrices(inverse, o.matrixWorld)
+    geom.applyMatrix4(placed)
+    // A mirrored piece comes out inside out, so wind its faces the other way.
+    if (placed.determinant() < 0) {
+      const index = geom.index.array
+      for (let i = 0; i < index.length; i += 3) [index[i], index[i + 1]] = [index[i + 1], index[i]]
+    }
     const colors = new Float32Array(count * 3)
     const tints = geometry.attributes.shade
     for (let i = 0; i < count; i++) {

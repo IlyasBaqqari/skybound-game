@@ -92,12 +92,19 @@ export function limb(points, radii, sides = 7, rings = points.length * 2) {
   return geometry
 }
 
-// A turned profile, given as [radius, height] pairs.
-export const turned = (profile, sides = 16) =>
-  new T.LatheGeometry(
-    profile.map((p) => new T.Vector2(...p)),
+// A turned profile, given as [radius, height] pairs. A lathe faces outwards only when its
+// outline climbs the outside, so one drawn from the top is turned round first.
+export function turned(profile, sides = 16) {
+  const climb = profile.reduce((sum, [r, y], i) => {
+    const [s, z] = profile[i + 1] ?? [r, y]
+    return sum + (r + s) * (z - y)
+  }, 0)
+  const outline = climb < 0 ? [...profile].reverse() : profile
+  return new T.LatheGeometry(
+    outline.map((p) => new T.Vector2(...p)),
     sides,
   )
+}
 
 // A weathered block with a level top. Its plan is a rounded rectangle and the
 // sides wander in and out, spreading slightly towards the foot.
@@ -294,7 +301,7 @@ export function hull(w, h, l, { bow = 0.34, stern = 0.72, sheer = 0.16 } = {}) {
   for (let j = 0; j < rows; j++)
     for (let i = 0; i < ribs; i++) {
       const a = j * n + i
-      index.push(a, a + 1, a + n, a + 1, a + n + 1, a + n)
+      index.push(a, a + n, a + 1, a + 1, a + n, a + n + 1)
     }
   const deck = position.length / 3
   for (let j = 0; j <= rows; j++)
@@ -304,11 +311,11 @@ export function hull(w, h, l, { bow = 0.34, stern = 0.72, sheer = 0.16 } = {}) {
     }
   for (let j = 0; j < rows; j++) {
     const a = deck + j * 2
-    index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3)
+    index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
   }
   const back = position.length / 3
   for (let i = 0; i <= ribs; i++) position.push(...position.slice(i * 3, i * 3 + 3))
-  for (let i = 1; i < ribs; i++) index.push(back, back + i + 1, back + i)
+  for (let i = 1; i < ribs; i++) index.push(back, back + i, back + i + 1)
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(position, 3))
   g.setIndex(index)
