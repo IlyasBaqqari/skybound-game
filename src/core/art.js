@@ -45,8 +45,8 @@ export function matterOf(c, round = false) {
 export const mood = new Float32Array([0, 1, 0, 0])
 
 // The runner's shadow: feet and strength, two axes across the light, the way to the
-// light, then eleven strokes seen from it. Filled in by shadow.js.
-export const cast = new Float32Array(15 * 4)
+// light, then thirteen strokes seen from it. Filled in by shadow.js.
+export const cast = new Float32Array(17 * 4)
 
 const size = 512
 
@@ -220,8 +220,8 @@ float artRim=1.;
 float artShade=1.;
 float artSun=1.;
 #ifndef ART_RUNNER
-uniform vec4 artCast[15];
-const float artGirth[11]=float[11](.27,.19,.19,.125,.12,.135,.12,.125,.12,.135,.12);
+uniform vec4 artCast[17];
+const float artGirth[13]=float[13](.27,.2,.18,.12,.115,.14,.115,.09,.12,.115,.14,.115,.09);
 void artShadow(vec3 world,vec3 face){
  vec3 q=world-artCast[0].xyz;
  // Directly below: a soft pool that marks where they'll land.
@@ -237,13 +237,18 @@ void artShadow(vec3 world,vec3 face){
  float away=-dot(q,artCast[3].xyz);
  vec2 p=vec2(dot(q,artCast[1].xyz),dot(q,artCast[2].xyz));
  if(away>-.7&&away<30.&&dot(p-vec2(0.,.7),p-vec2(0.,.7))<4.){
+  // The edge blurs with distance, so the feet stay crisp while the head is soft. The
+  // strokes melt into each other by about as much, so they read as one figure.
+  float soft=.022+.05*clamp(away+.25,0.,7.),melt=.09+soft*.9;
   float gap=9.;
-  for(int i=0;i<11;i++){
+  for(int i=0;i<13;i++){
    vec4 s=artCast[4+i];
    vec2 a=p-s.xy,b=s.zw-s.xy;
-   gap=min(gap,length(a-b*clamp(dot(a,b)/max(dot(b,b),1e-5),0.,1.))-artGirth[i]);
+   float d=length(a-b*clamp(dot(a,b)/max(dot(b,b),1e-5),0.,1.))-artGirth[i];
+   float near=max(melt-abs(gap-d),0.)/melt;
+   gap=min(gap,d)-near*near*melt*.25;
   }
-  float soft=.025+.03*clamp(away,0.,9.);
+  gap+=soft*.25;
   artSun*=1.-.94*(1.-smoothstep(-soft,soft,gap))*smoothstep(-.7,-.4,away)*(1.-smoothstep(10.,30.,away));
  }
 }

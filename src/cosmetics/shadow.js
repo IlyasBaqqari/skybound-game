@@ -1,20 +1,21 @@
 import * as T from 'three'
 import { cast } from '../core/art.js'
 
-// The runner as eleven rounded strokes: joint, start and end. Their widths are in the
+// The runner as thirteen rounded strokes: joint, start and end. Their widths are in the
 // shader. Every surface works out its own shadow from these, so it wraps over steps and
 // slopes and there's no extra picture to draw.
 const strokes = [
   ['head', [-0.1, 0.27, 0], [0.1, 0.27, 0]],
-  ['torso', [-0.13, 0.08, 0], [-0.12, 0.46, 0]],
-  ['torso', [0.13, 0.08, 0], [0.12, 0.46, 0]],
+  ['torso', [-0.17, 0.41, 0], [0.17, 0.41, 0]],
+  ['torso', [-0.12, 0.08, 0], [0.12, 0.08, 0]],
 ]
 for (const k of [0, 1])
   strokes.push(
     ['upper', [0, 0, 0], [0, -0.25, 0], k],
     ['fore', [0, 0, 0], [0, -0.36, 0], k],
     ['thigh', [0, 0, 0], [0, -0.3, 0], k],
-    ['shin', [0, 0, 0], [0, -0.28, -0.08], k],
+    ['shin', [0, 0, 0], [0, -0.22, 0], k],
+    ['foot', [0, -0.07, 0.05], [0, -0.07, -0.16], k],
   )
 
 export function castShadow({ body, limbs, joints }) {
