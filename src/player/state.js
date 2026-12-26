@@ -16,6 +16,8 @@ export function createPlayer(avatar, abilities) {
     chain: 0,
     impact: 0,
     contact: 1,
+    // Seconds in the air since the last jump.
+    airTime: 0,
     flight: '',
     deploy: 0,
     apex: 0,

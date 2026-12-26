@@ -341,7 +341,7 @@ export function createLocomotion({
     if (player.ground) {
       player.grace = player.sliding ? 0 : 0.14
       player.contact += dt
-    }
+    } else player.airTime += dt
     player.edgeTime = Math.max(0, player.edgeTime - dt)
     if (!player.sliding && edgeReady(speed)) player.edgeTime = 0.15
     const bend = !player.ground && curves.length ? contactCurve(pos, sprint) : null
