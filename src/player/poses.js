@@ -831,17 +831,65 @@ export function createPoses({ body, limbs, pose }) {
     })
   }
 
-  // Arms and legs hold the suit open. They dip into a turn and give a little in the air.
-  function wingsuit(open, roll, time) {
-    const air = 0.03 * sin(time * 7.3) + 0.02 * sin(time * 11.9)
+  // Arms and legs hold the suit open. They sweep back to dive, reach out to slow, and the
+  // inside arm and knee dip into a turn.
+  function wingsuit(open, roll, push, time) {
+    const arms = smoothstep(open, 0, 0.8),
+      legs = smoothstep(open, 0.25, 1),
+      // Gathered up small as it opens, then thrown wide.
+      tuck = sin(PI * open),
+      air = 0.022 * sin(time * 5.3) + 0.012 * sin(time * 11.9),
+      dive = max(0, -push),
+      slow = max(0, push)
     hold('fly', {
-      legs: [-1, 1].map((k) => [0.05 + 0.02 * sin(time * 9 + k), 0.12 + 0.3 * open]),
-      arms: [-1, 1].map((k) => [
-        -0.1 + 0.16 * roll * k + air * 0.6,
-        lerp(0.5, wingArms, open) + air * k - 0.14 * roll * k,
+      legs: [-1, 1].map((k) => [
+        0.05 + 0.4 * tuck + 0.1 * slow + 0.025 * sin(time * 3.1 + k * 1.3),
+        lerp(0.1, 0.5 - 0.16 * dive + 0.05 * slow, legs) - 0.05 * k * roll,
       ]),
-      knees: [0.08, 0.08],
-      elbows: [0.05, 0.05],
+      arms: [-1, 1].map((k) => [
+        -0.1 - 0.34 * tuck - 0.14 * dive + 0.2 * slow + 0.2 * roll * k + air * 0.6,
+        lerp(0.3, wingArms - 0.24 * dive + 0.06 * slow, arms) + air * k - 0.12 * roll * k,
+      ]),
+      knees: [-1, 1].map(
+        (k) =>
+          0.07 + 0.75 * tuck + 0.16 * slow + 0.26 * max(0, k * roll) + 0.03 * sin(time * 2.3 + k),
+      ),
+      elbows: [-1, 1].map((k) => 0.05 + 0.3 * tuck + 0.12 * slow + 0.06 * max(0, k * roll)),
+      // Heels hold the corners of the cloth out behind.
+      soles: [-0.4 - 0.2 * dive, -0.4 - 0.2 * dive],
+      gaze: 0.08 * slow - 0.1 * dive,
+    })
+  }
+
+  // Hanging in a harness with a handle in each hand. A pull brings one hand down past the
+  // chin, and both come down to the hips to slow for the ground.
+  function canopy(pulls, { roll, flare, push, time, still, hung }) {
+    const drift = still ? 0 : 1
+    const legs = [-1, 1].map((k, i) => {
+      const loose = drift * 0.05 * sin(time * 1.55 + i * 1.9),
+        ahead = k < 0 ? 0.62 : 0.3
+      return [
+        lerp(0.2 + 0.07 * k + 0.12 * push + loose, ahead, flare),
+        lerp(0.09 + 0.14 * max(0, k * roll), 0.08, flare),
+      ]
+    })
+    hold('fly', {
+      legs,
+      knees: [-1, 1].map((k, i) =>
+        lerp(0.42 - 0.13 * k + drift * 0.07 * sin(time * 1.55 + i * 1.9 - 0.8), 0.34, flare),
+      ),
+      soles: [lerp(-0.3, 0.12, flare), lerp(-0.42, 0, flare)],
+      arms: [-1, 1].map((k, i) => {
+        const pull = pulls[i],
+          other = pulls[1 - i] * (1 - pull)
+        return [
+          lerp(lerp(2.28 + 0.1 * other, 1.02, pull), 0.55, flare * pull) +
+            drift * 0.025 * sin(time * 1.9 + i * 2),
+          lerp(0.56, 0.34, pull),
+        ].map((v, j) => lerp(j ? wingArms : 0.1, v, smoothstep(hung, 0, 0.6)))
+      }),
+      elbows: pulls.map((pull) => lerp(lerp(0.62, 1.42, pull), 0.95, flare * pull)),
+      gaze: -0.08 - 0.2 * flare,
     })
   }
 
@@ -858,6 +906,7 @@ export function createPoses({ body, limbs, pose }) {
     flail,
     dash,
     wingsuit,
+    canopy,
   }
 }
 

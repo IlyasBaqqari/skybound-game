@@ -292,7 +292,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
       shin.rotation.x = -limb.bend
       // Toes push off behind and lift in front. They point in the air.
       const toe = wide
-        ? -0.75
+        ? (held?.soles?.[i] ?? -0.75)
         : mode === 'swim'
           ? (held?.soles?.[i] ?? -0.5)
           : mode === 'air'

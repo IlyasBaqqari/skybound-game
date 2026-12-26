@@ -506,6 +506,7 @@ const flightGearControls = createFlight({
   dome,
   ready: gear.ready,
   spread: gear.spread,
+  gear,
   equipment,
   abilities,
   session,

@@ -4,6 +4,7 @@ import { riftPatterns } from './patterns/rift.js'
 import { highlandPatterns } from './patterns/highland.js'
 import { onChest, sides, strap } from './robot.js'
 import { pivots, sculptor } from './sculpt.js'
+import { createCanopies, shoulder } from './canopies.js'
 import * as T from 'three'
 
 // Each place has its own half-panel illustration. Mirror it from the spine
@@ -61,9 +62,9 @@ export function fabric(area) {
 const { lerp, smoothstep } = T.MathUtils,
   RIBS = Math.PI * 4
 
-// Straps over the shoulders and round the thighs, a buckled chest band, and the
-// packed canopy on the back.
-function harness() {
+// Straps over the shoulders and a buckled chest band. A canopy hangs from rings on the
+// shoulders. The wingsuit also has its parachute packed on the back.
+function harness(packed) {
   const s = sculptor()
   s.on('torso')
   for (const k of sides) {
@@ -88,6 +89,8 @@ function harness() {
       power: 3,
       turn: [0, 0, -k * 0.36],
     })
+    const [x, y, z] = shoulder(k)
+    s.ring('steel', [x, y - 0.012, z], 0.036, 0.011, [0, 0, 0], { step: 1 })
     s.ring('steel', [k * 0.205, 1.37, -0.18], 0.032, 0.009, [0.5, 0, 0], { step: 1 })
     s.block('steel', onChest(k * 0.168, 1.1, 0.054), [0.095, 0.05, 0.024], { r: 0.009 })
   }
@@ -110,7 +113,11 @@ function harness() {
   s.block('steel', onChest(0, 1.185, 0.052), [0.115, 0.085, 0.032], { r: 0.014 })
   s.block('light', onChest(0, 1.185, 0.072), [0.05, 0.028, 0.014], { r: 0.006 })
   s.block('steel', onChest(0, 0.845, 0.05), [0.1, 0.07, 0.028], { r: 0.012 })
-  // The container on top of the pack, with a closing flap and a pull handle.
+  if (packed) container(s)
+  return s.finish().torso.translate(...pivots.torso)
+}
+function container(s) {
+  // Sits on top of the pack, with a closing flap and a pull handle.
   s.block('base', [0, 1.19, 0.455], [0.44, 0.34, 0.16], { r: 0.066, power: 3.6, grooves: [0.3] })
   s.block('trim', [0, 1.21, 0.54], [0.24, 0.17, 0.03], { r: 0.014, power: 4 })
   s.tube(
@@ -123,120 +130,8 @@ function harness() {
     0.012,
     { seg: 6 },
   )
-  return s.finish().torso.translate(...pivots.torso)
 }
 
-// Taut lines drawn as one thin mesh. Each is [from, to, radius].
-function rigging(geometry, lines) {
-  const points = [],
-    index = [],
-    a = new T.Vector3(),
-    b = new T.Vector3(),
-    along = new T.Vector3(),
-    u = new T.Vector3(),
-    v = new T.Vector3(),
-    normals = []
-  for (const [from, to, radius] of lines) {
-    a.set(...from)
-    b.set(...to)
-    along.subVectors(b, a).normalize()
-    u.set(along.z, 0, -along.x)
-    if (u.lengthSq() < 1e-6) u.set(1, 0, 0)
-    u.normalize()
-    v.crossVectors(along, u)
-    const start = points.length / 3
-    for (const end of [a, b])
-      for (let i = 0; i < 4; i++) {
-        const c = Math.cos((i * Math.PI) / 2),
-          d = Math.sin((i * Math.PI) / 2)
-        const n = [0, 1, 2].map((j) => u.getComponent(j) * c + v.getComponent(j) * d)
-        normals.push(...n)
-        points.push(...n.map((w, j) => end.getComponent(j) + w * radius))
-      }
-    for (let i = 0; i < 4; i++) {
-      const j = (i + 1) % 4
-      index.push(start + i, start + j, start + i + 4, start + j, start + j + 4, start + i + 4)
-    }
-  }
-  geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3))
-  geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
-  geometry.setIndex(index)
-  geometry.computeBoundingSphere()
-}
-
-const CELLS = 13,
-  ACROSS = 5,
-  SPAN = 3.12,
-  CHORD = 2.35
-// Places round a cell, from the tail over the top to the nose and back underneath.
-const profile = [
-  ...[1, 0.86, 0.7, 0.54, 0.39, 0.26, 0.15, 0.07, 0.02, 0].map((c) => [c, 1]),
-  ...[0.015, 0.07, 0.2, 0.4, 0.62, 0.82].map((c) => [c, -1]),
-]
-const thick = (c) =>
-  0.86 * (0.2969 * Math.sqrt(c) - 0.126 * c - 0.3516 * c * c + 0.2843 * c ** 3 - 0.1036 * c ** 4)
-
-// Where a point of the glider sits. `x` runs along the span and `c` nose to tail.
-function wingPoint(x, c, side, puff, { arch, sweep, scallop, taper }) {
-  const t = Math.abs(x) / SPAN,
-    lean = -Math.atan(2 * x * arch)
-  const chord = CHORD * (1 + taper * t - 0.24 * t ** 4)
-  const cell = Math.round((x / SPAN) * (CELLS / 2 - 0.5))
-  const tail = c > 0.8 ? (cell % 2 ? scallop : 0) * puff * (c - 0.8) * 5 : 0
-  const h = (side * thick(c) * (0.74 + 0.34 * puff) + 0.1 * Math.sin(Math.PI * c ** 0.8)) * CHORD
-  return [
-    x * 0.985 - Math.sin(lean) * h * 0.5,
-    5.55 - x * x * arch + Math.cos(lean) * h * 0.5 - 0.05 * c,
-    (c - 0.5) * chord + t * t * sweep + tail,
-  ]
-}
-
-// The glider is one skin of inflated cells, with open mouths along the nose.
-function shapeCanopy(geometry, cut) {
-  const columns = CELLS * ACROSS + 1,
-    ring = profile.length
-  const { position, uv } = geometry.attributes
-  for (let i = 0; i < columns; i++) {
-    const x = ((i / (columns - 1)) * 2 - 1) * SPAN,
-      puff = Math.sin(((i % ACROSS) / ACROSS) * Math.PI) ** 0.7
-    for (const [j, [c, side]] of profile.entries()) {
-      position.setXYZ(i * ring + j, ...wingPoint(x, c, side, puff, cut))
-      // The art covers both faces, so the chase camera sees it from below.
-      uv.setXY(i * ring + j, 0.5 + x / (SPAN * 2), 1 - c)
-    }
-  }
-  position.needsUpdate = uv.needsUpdate = true
-  geometry.computeVertexNormals()
-  geometry.computeBoundingSphere()
-}
-function canopySkin() {
-  const columns = CELLS * ACROSS + 1,
-    ring = profile.length,
-    geometry = new T.BufferGeometry(),
-    groups = [[], [], [], []]
-  for (let i = 0; i < columns - 1; i++) {
-    const cell = Math.abs(Math.floor(i / ACROSS) - 6)
-    const color = cell === 4 || cell === 1 ? 1 : cell > 4 ? 2 : 0
-    for (let j = 0; j < ring; j++) {
-      const a = i * ring + j,
-        b = i * ring + ((j + 1) % ring)
-      groups[j === 9 || j === 10 ? 3 : color].push(a, b, a + ring, b, b + ring, a + ring)
-    }
-  }
-  // Close both wing tips.
-  for (const [start, flip] of [
-    [0, false],
-    [(columns - 1) * ring, true],
-  ])
-    for (let j = 1; j < ring - 1; j++)
-      groups[2].push(
-        ...(flip ? [start, start + j, start + j + 1] : [start, start + j + 1, start + j]),
-      )
-  geometry.setAttribute('position', new T.Float32BufferAttribute(columns * ring * 3, 3))
-  geometry.setAttribute('uv', new T.Float32BufferAttribute(columns * ring * 2, 2))
-  paintGroups(geometry, groups)
-  return geometry
-}
 function paintGroups(geometry, groups) {
   let start = 0
   geometry.setIndex(groups.flat())
@@ -246,56 +141,16 @@ function paintGroups(geometry, groups) {
   })
 }
 
-const GORES = 12
-// Each gore billows between its two lines, and the skirt lifts in between.
-function domeSkin() {
-  const down = 10,
-    across = 6,
-    columns = GORES * across + 1
-  const geometry = new T.BufferGeometry(),
-    points = [],
-    uvs = [],
-    groups = [[], []]
-  for (let i = 0; i < columns; i++) {
-    const a = (i / (columns - 1)) * Math.PI * 2,
-      puff = Math.sin(((i % across) / across) * Math.PI)
-    for (let j = 0; j <= down; j++) {
-      const t = 0.045 + (j / down) * 0.955,
-        b = t * Math.PI * 0.5 - 0.05 * puff * t ** 6
-      const r = 2.72 * Math.sin(b) ** 0.92 * (1 + 0.055 * puff * t) * (1 - 0.07 * t ** 8)
-      points.push(
-        -Math.cos(a) * r,
-        3.86 + 1.96 * Math.cos(b) + 0.07 * puff * (1 - t),
-        Math.sin(a) * r,
-      )
-      uvs.push(i / (columns - 1), 1 - j / down)
-      if (i < columns - 1 && j < down) {
-        const p = i * (down + 1) + j,
-          q = p + down + 1
-        groups[Math.floor(i / across) % 2].push(p, p + 1, q, p + 1, q + 1, q)
-      }
-    }
-  }
-  geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3))
-  geometry.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
-  paintGroups(geometry, groups)
-  geometry.computeVertexNormals()
-  return geometry
-}
-
 export function flightGear(chest, runner, paint, limbs = []) {
-  const suit = new T.Group(),
-    canopy = new T.Group()
+  const suit = new T.Group()
   suit.position.y = 1.07
+  suit.visible = false
   chest.add(suit)
-  runner.add(canopy)
-  suit.visible = canopy.visible = false
-  // The wingsuit's emergency parachute. Its round dome never reads as a glider.
-  const dome = new T.Group()
-  dome.visible = false
-  runner.add(dome)
+  // The dome is the wingsuit's emergency parachute. It's round, so it never reads as a glider.
+  const canopies = createCanopies({ paint, chest, limbs, runner }),
+    { canopy, dome } = canopies
   const cloth = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.84 })
-  const cable = new T.MeshStandardMaterial({ color: 0x2a3442, roughness: 0.8, side: T.DoubleSide })
+  const cable = new T.MeshStandardMaterial({ color: 0x2a3442, roughness: 0.8 })
   for (const role of ['shell', 'plate', 'base', 'trim']) paint[role].side = T.DoubleSide
   const wings = [],
     borders = []
@@ -349,50 +204,42 @@ export function flightGear(chest, runner, paint, limbs = []) {
     borders.push(edge)
   }
 
-  const lines = add(canopy, new T.BufferGeometry(), cable)
-  const wing = canopySkin(),
-    skin = [paint.shell, paint.plate, paint.base, cable]
-  const sail = add(canopy, wing, skin)
-  const gores = [paint.shell, paint.plate]
-  const parachute = add(dome, domeSkin(), gores)
-  const cords = add(dome, new T.BufferGeometry(), cable)
-  rigging(cords.geometry, [
-    ...sides.map((k) => [[k * 0.15, 1.52, 0.01], [k * 0.24, 2.15, 0], 0.017]),
-    ...Array.from({ length: GORES }, (_, i) => {
-      const a = (i / GORES) * Math.PI * 2,
-        x = -2.53 * Math.cos(a),
-        k = Math.abs(x) < 0.01 ? (i % 2 ? 1 : -1) : Math.sign(x)
-      return [[k * 0.24, 2.15, 0], [x, 3.88, 2.53 * Math.sin(a)], 0.01]
-    }),
-  ])
+  // Each lower corner is clipped to the heel of a shoe.
+  const clip = new T.CapsuleGeometry(0.02, 0.07, 3, 8).rotateZ(Math.PI / 2)
+  const clips = limbs.map(() => {
+    const mesh = add(suit, clip, paint.trim)
+    mesh.visible = false
+    return mesh
+  })
 
   // The harness goes on when the suit is readied and stays on in flight.
   const ready = new T.Group()
   ready.visible = false
   chest.add(ready)
-  add(ready, harness(), paint.cloth)
+  add(ready, harness(true), paint.cloth)
+  const straps = add(chest, harness(false), paint.cloth)
+  straps.visible = false
 
   // Shape the cloth, always behind the runner. At 0 it hangs from the shoulders
   // as a pleated cape that trails behind a run. At 1 its top edge is pulled out
   // along the backs of the arms. A stiff edge runs down each side throughout.
   const top = new T.Vector3(),
     held = new T.Quaternion()
-  // Where each wrist and ankle is now, so the cloth stays fixed to them.
+  // Where each wrist and heel is now, so the cloth stays fixed to them.
   const ends = sides.map((k) => ({
     wrist: new T.Vector3(k * 0.86, 1.22, 0),
     ankle: new T.Vector3(k * 0.32, 0.25, 0),
   }))
   function findEnds() {
-    for (const [i, limb] of limbs.entries()) {
-      const { arm, upper, leg, thigh, k } = limb
-      ends[i].wrist
-        .set(k * 0.012, -0.44, 0.015)
-        .applyQuaternion(held.copy(arm.quaternion).multiply(upper.quaternion))
-        .add(top.fromArray(pivots['arm' + k]))
-      ends[i].ankle
-        .set(k * 0.09, -0.44, 0.02)
-        .applyQuaternion(held.copy(leg.quaternion).multiply(thigh.quaternion))
-        .add(top.fromArray(pivots['leg' + k]))
+    if (!limbs.length) return
+    suit.updateWorldMatrix(true, false)
+    const find = (joint, point, at) => {
+      joint.updateWorldMatrix(true, false)
+      suit.worldToLocal(joint.localToWorld(point.set(...at))).y += suit.position.y
+    }
+    for (const [i, { fore, foot, k }] of limbs.entries()) {
+      find(fore, ends[i].wrist, [k * 0.012, -0.19, 0.015])
+      find(foot, ends[i].ankle, [k * 0.045, -0.1, 0.215])
     }
   }
   let shaped = 1
@@ -402,6 +249,10 @@ export function flightGear(chest, runner, paint, limbs = []) {
     findEnds()
     const sin = Math.sin(-trail),
       cos = Math.cos(trail)
+    for (const [i, mesh] of clips.entries()) {
+      mesh.visible = amount > 0.6
+      mesh.position.copy(ends[i].ankle).y -= suit.position.y
+    }
     for (const [i, { wing, grid, side }] of wings.entries()) {
       const { position } = wing.geometry.attributes
       function place(point, across, down) {
@@ -431,12 +282,12 @@ export function flightGear(chest, runner, paint, limbs = []) {
         point.z = lerp(point.z, lerp(0.1, wrist.z + 0.13, reach), sewn)
         if (!amount) return point
         // In flight it's one taut sheet over the back: out along each arm to the hand,
-        // then down in a nearly straight line to a corner held wide by the foot.
-        const inward = 1 - 0.13 * Math.sin(Math.PI * down) * across ** 2
-        const x = lerp(wrist.x * 1.1, ankle.x + side * 0.2, down) * across * inward
+        // then down in a nearly straight line to a corner clipped to the back of the shoe.
+        const inward = 1 - 0.05 * Math.sin(Math.PI * down) * across ** 2
+        const x = lerp(wrist.x * 1.1, ankle.x, down) * across * inward
         const y = lerp(
           lerp(1.3, wrist.y + 0.05, across ** 1.3),
-          lerp(0.42, ankle.y - 0.04, across ** 1.2),
+          lerp(0.46, ankle.y, across ** 1.25),
           down,
         )
         // Air fills it from below in shallow cells between the ribs. Pulled this tight,
@@ -449,7 +300,7 @@ export function flightGear(chest, runner, paint, limbs = []) {
           (0.022 * across ** 3 * Math.sin(down * 15 - time * 34 + side) +
             0.008 * Math.sin(across * 8 + down * 9 - time * 27))
         const z =
-          lerp(lerp(0.27, wrist.z + 0.09, across ** 0.8), lerp(0.2, ankle.z + 0.08, across), down) +
+          lerp(lerp(0.27, wrist.z + 0.09, across ** 0.8), lerp(0.2, ankle.z, across), down) +
           0.07 * full +
           0.024 * cell +
           flap
@@ -521,44 +372,40 @@ export function flightGear(chest, runner, paint, limbs = []) {
       borders[i].material = area ? cable : paint.plate
     })
     spread(shaped)
-    parachute.material = area ? cloth : gores
-    sail.material = area ? cloth : skin
+    canopies.dress(map, area?.color)
     const key = shape + '/' + variant
     if (key === cutNow) return
     cutNow = key
-    const cut = {
+    canopies.shape({
       arch: bow + variant * 0.008,
       sweep,
-      scallop: scallop * 1.6,
+      scallop,
       taper: variant * 0.044 - Math.abs(sweep) * 0.3,
-    }
-    shapeCanopy(wing, cut)
-    // Every line meets its side's riser, just above the hands.
-    const rig = []
-    for (const k of sides) {
-      for (const z of [-0.05, 0.07])
-        rig.push([[k * 0.15, 1.51, z * 0.6], [k * 0.44, 2.12, z], 0.017])
-      for (const [c, z] of [
-        [0.12, -0.05],
-        [0.45, -0.02],
-        [0.8, 0.07],
-      ])
-        for (const rib of [1, 3, 5])
-          rig.push([
-            [k * 0.44, 2.12, z],
-            wingPoint((k * (rib + 0.5) * SPAN * 2) / CELLS, c, -1, 0, cut),
-            0.0095,
-          ])
-    }
-    rigging(lines.geometry, rig)
+    })
   }
   // Every menu picture goes through here, so it always matches the suit in play:
   // pulled out along the arms when the runner wears it, or hanging as a cape.
   function display(id, worn) {
     suit.visible = ready.visible = id === 'wingsuit'
-    canopy.visible = id === 'glider'
+    canopy.visible = straps.visible = id === 'glider'
+    canopies.stir(1.3, 0, 0, 0, 0.6)
+    canopies.tie()
     if (id === 'wingsuit') spread(worn ? 1 : 0, worn ? 0 : 0.2)
   }
   apply(null)
-  return { suit, canopy, dome, ready, spread, display, apply }
+  return {
+    suit,
+    canopy,
+    dome,
+    ready,
+    straps,
+    spread,
+    display,
+    apply,
+    tie(gripped) {
+      straps.visible = canopy.visible
+      canopies.tie(gripped)
+    },
+    stir: canopies.stir,
+  }
 }
