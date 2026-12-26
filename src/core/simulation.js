@@ -22,6 +22,7 @@ export function createSimulation({
   movePlayer,
   water,
   spray,
+  damp,
   fieldFloor,
   region,
   transition,
@@ -108,6 +109,7 @@ export function createSimulation({
       player.vx,
       player.vz,
     )
+    damp.step(dt)
     if (
       mechanics.lava.burns &&
       region.isles &&

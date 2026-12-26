@@ -321,7 +321,7 @@ export function showDesign(root, index) {
 export function makeRunner() {
   const body = new T.Group(),
     limbs = [],
-    { material, wind, stride, dye, face, light } = createCloth()
+    { material, wind, stride, dye, face, light, soak } = createCloth()
   // Flight gear borrows these, so its cloth matches the outfit.
   const paint = { cloth: material },
     dyes = ['shell', 'trim', 'base', 'plate', 'light', 'glass', 'pack', 'ear']
@@ -424,5 +424,7 @@ export function makeRunner() {
     material,
     pose,
     light,
+    soak,
+    suit,
   }
 }

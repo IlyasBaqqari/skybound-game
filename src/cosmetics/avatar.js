@@ -9,7 +9,8 @@ export function createAvatar({ geometry, scene }) {
   const { group } = geometry
 
   const runner = group(scene)
-  const { body, chest, limbs, wear, paint, articulate, pose, light, head, trunk } = makeRunner()
+  const { body, chest, limbs, wear, paint, articulate, pose, light, soak, suit, head, trunk } =
+    makeRunner()
   runner.add(body)
   const guide = dashGhost(body)
   scene.add(guide)
@@ -26,6 +27,8 @@ export function createAvatar({ geometry, scene }) {
     paint,
     articulate,
     light,
+    soak,
+    suit,
     poses: createPoses({ body, limbs, pose }),
     guide,
     speedAura,

@@ -10,6 +10,7 @@ import { createSpecialMoves } from './player/special-moves.js'
 import { createTerrain } from './worlds/shared/terrain.js'
 import { createPlayer } from './player/state.js'
 import { waterSpray } from './effects/spray.js'
+import { createDamp } from './effects/damp.js'
 import { createFeedback } from './effects/feedback.js'
 
 import './worlds/shared/portal.js'
@@ -586,6 +587,7 @@ const { step } = createSimulation({
   movePlayer,
   water,
   spray,
+  damp: createDamp({ scene, spray, avatar, pos, player, fieldFloor, surface, water }),
   fieldFloor,
   region,
   transition,

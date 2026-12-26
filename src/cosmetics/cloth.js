@@ -22,6 +22,16 @@ const cloths = {
   glass: [0.2, 0, 0, 0],
   lamp: [0.5, 0, 1.5, 0],
 }
+// How much water each one drinks. Thirsty cloth goes dark and heavy and dries slowly,
+// and the rest sheds it in beads that are gone much sooner.
+const thirst = {
+  canvas: 1,
+  wool: 1,
+  nylon: 0.85,
+  feather: 0.8,
+  leather: 0.6,
+  satin: 0.12,
+}
 const usual = {
   shell: 'nylon',
   helm: 'paint',
@@ -36,6 +46,12 @@ const usual = {
   sole: 'rubber',
   steel: 'steel',
 }
+
+// The box round the resting figure that its wetness is mapped over, in metres.
+export const SOAK = { from: ['-.8', '-.1', '-.6'], size: ['1.6', '2.2', '1.2'] }
+const dry = new T.Data3DTexture(new Uint8Array(2), 1, 1, 1)
+dry.format = T.RGFormat
+dry.needsUpdate = true
 
 export function dressCloth(shader, uniforms) {
   Object.assign(shader.uniforms, uniforms)
@@ -84,6 +100,19 @@ uniform vec4 suitEyes;
 uniform vec2 suitBrow;
 uniform vec3 suitOpen,suitGaze;
 uniform vec4 suitAura;
+uniform sampler3D suitSoak;
+uniform float suitDamp;
+uniform float suitThirst[${roles.length}];
+float suitWet,suitFilm;
+// Beads of water sitting on a hard surface. Each cell of space holds at most one, and
+// the small ones dry first.
+float beads(float wet){
+ vec3 p=vWeave*46.,cell=floor(p);
+ vec3 r=fract(sin(vec3(dot(cell,vec3(12.99,78.23,37.72)),dot(cell,vec3(39.35,11.14,83.16)),dot(cell,vec3(73.16,52.24,9.15))))*4375.5);
+ float wide=(.16+.2*r.x)*smoothstep(0.,.25,wet-r.y*.7);
+ float d=length((p-cell-.5-(r-.5)*.3)*vec3(1.,.8,1.));
+ return wide>.03?sqrt(max(0.,1.-d*d/(wide*wide)))*wide:0.;
+}
 float suitRib;
 // How far the cloth stands up at each point, in metres.
 float nap(float kind){
@@ -108,7 +137,26 @@ float nap(float kind){
  diffuseColor.rgb*=suitColor[suitRole]*mix(vec3(.6,.56,.8),vec3(1.),min(vSuit.y,1.))*vSuit.y;
  // Warmer and paler towards the top, as a painter would shade it.
  diffuseColor.rgb*=mix(vec3(.8,.8,.98),vec3(1.06,1.03,.99),smoothstep(.0,1.75,vWeave.y));
+ // Only what went under the water is wet. See damp.js for the map of it. Cloth dries from
+ // the top down and in patches, and stays damp longest in hems and folds.
+ suitWet=suitFilm=0.;
+ if(suitDamp>0.&&suitOf.z<=1.){
+  vec3 ragged=vec3(0.,.03*sin(vWeave.x*19.+vWeave.z*23.)+.015*sin(vWeave.x*47.-vWeave.z*31.),0.);
+  vec2 water=texture(suitSoak,(vWeave+ragged-vec3(${SOAK.from.join()}))/vec3(${SOAK.size.join()})).rg;
+  float drinks=suitThirst[suitRole];
+  float patchy=sin(vWeave.x*13.+2.*sin(vWeave.y*9.))*sin(vWeave.y*15.+vWeave.z*12.+1.7*sin(vWeave.x*7.));
+  float lasts=.34+.2*smoothstep(.2,1.6,vWeave.y)+.13*patchy-.3*(1.-min(vSuit.y,1.));
+  suitWet=drinks*smoothstep(lasts-.3,lasts+.16,water.r);
+  suitFilm=(1.-drinks)*water.g;
+ }
+ // Soaked cloth is darker and richer in colour, and its weave fills in.
+ float grey=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+ vec3 deep=max(mix(vec3(grey),diffuseColor.rgb,1.25),0.)*mix(.24,.3,smoothstep(.02,.4,grey));
+ diffuseColor.rgb=mix(diffuseColor.rgb,deep,suitWet)*(1.-.22*suitFilm);
+ raised*=1.-.55*suitWet;
  diffuseColor.rgb*=1.+(raised*(suitOf.w>2.5?150.:suitRib>.1?170.:95.)-(suitRib>.1?.16:0.))*seen;
+ float bead=suitFilm>.02&&seen>.01?beads(suitFilm):0.;
+ raised+=bead*.006;
 `,
       )
       .replace(
@@ -122,7 +170,10 @@ float nap(float kind){
   normal=normalize(abs(det)*normal-tilt*seen*.9);
  }`,
       )
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=suitOf.x;`)
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `float roughnessFactor=mix(mix(suitOf.x,min(suitOf.x,.36),suitWet),.14,suitFilm);`,
+      )
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor=suitOf.y;`)
       .replace(
         '#include <emissivemap_fragment>',
@@ -159,7 +210,7 @@ float nap(float kind){
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
  // Broad, soft highlights. A small hot dot is what makes a surface look like plastic.
- reflectedLight.directSpecular*=mix(.16,1.,suitOf.y);`,
+ reflectedLight.directSpecular*=mix(.16+.34*suitWet+.6*suitFilm,1.,suitOf.y);`,
       )
       .replace(
         '#include <opaque_fragment>',
@@ -176,6 +227,14 @@ float nap(float kind){
  metal+=vec3(.7,.65,.55)*smoothstep(.55,.92,dot(bounce,vec3(.42,.76,.5)));
  outgoingLight=mix(outgoingLight,outgoingLight*.38+metal*diffuseColor.rgb*(.45+.55*min(vSuit.y,1.)),suitOf.y);
  outgoingLight+=sheen*gloss*(.06+.5*edge)*(1.-suitOf.y);
+ // Wet cloth only glistens where it turns away. A film of water over hard parts is a
+ // clear coat, with a crisp skyline and a bright window of sun in it.
+ if(suitWet+suitFilm>0.){
+  float sun=dot(bounce,vec3(.42,.76,.5));
+  vec3 coat=mix(vec3(.05,.08,.09),vec3(.75,.9,1.),smoothstep(.02,.16,bounce.y))*(.55+.45*bounce.y);
+  outgoingLight+=vec3(.5,.62,.75)*suitWet*(.16*edge+.1*smoothstep(.55,.95,sun));
+  outgoingLight+=(coat*(.05+.7*edge)+vec3(1.,.96,.88)*(.75*smoothstep(.86,.93,sun)+.3*bead))*suitFilm;
+ }
  // Cloth catches light round its outline, tinted by its own dye.
  outgoingLight+=(diffuseColor.rgb*.34+vec3(.02,.028,.04))*edge*(1.-min(suitOf.z,1.));
  // A power lights its owner up from the edges in, in waves that climb the body.
@@ -192,7 +251,9 @@ export function createCloth() {
   const wind = new T.Vector4(0, 0.1, 0.2, 0),
     // How far each thigh swings: left forward, left back, right forward, right back.
     stride = new T.Vector4(),
-    aura = new T.Vector4()
+    aura = new T.Vector4(),
+    // Where the clothes are wet, and whether any of them are.
+    soak = { map: { value: dry }, any: { value: 0 } }
   const uniforms = {
     suitWind: { value: wind },
     suitStride: { value: stride },
@@ -202,6 +263,9 @@ export function createCloth() {
     suitOpen: { value: new T.Vector3(1, 1, 1) },
     suitGaze: { value: new T.Vector3() },
     suitAura: { value: aura },
+    suitSoak: soak.map,
+    suitDamp: soak.any,
+    suitThirst: { value: roles.map((role) => thirst[usual[role]] ?? 0) },
     suitFinish: { value: roles.map((role) => new T.Vector4(...cloths[usual[role]])) },
   }
   const material = new T.MeshStandardMaterial({ side: T.DoubleSide })
@@ -210,7 +274,9 @@ export function createCloth() {
   function dye(colors, worn = {}) {
     roles.forEach((role, i) => {
       uniforms.suitColor.value[i].copy(colors[role])
-      uniforms.suitFinish.value[i].set(...cloths[worn[role] ?? usual[role]])
+      const finish = worn[role] ?? usual[role]
+      uniforms.suitFinish.value[i].set(...cloths[finish])
+      uniforms.suitThirst.value[i] = thirst[finish] ?? 0
     })
   }
   // The eyes are moved like any joint, but only a picture on the visor changes.
@@ -229,5 +295,5 @@ export function createCloth() {
     aura.set(glow.r, glow.g, glow.b, level)
     uniforms.suitGaze.value.z = (time * 9) % (Math.PI * 200)
   }
-  return { material, uniforms, wind, stride, dye, face, light }
+  return { material, uniforms, wind, stride, dye, face, light, soak }
 }
