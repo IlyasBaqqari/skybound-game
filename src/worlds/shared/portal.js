@@ -158,6 +158,7 @@ export function makePortal(scene, travel) {
     cards = shown.map((i) => {
       const card = document.createElement('button')
       card.dataset.world = i
+      card.dataset.climate = worlds[i].climate
       card.innerHTML = '<span></span><small></small>'
       card.onclick = () => exit(i)
       return card

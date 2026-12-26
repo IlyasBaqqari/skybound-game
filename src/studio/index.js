@@ -18,6 +18,9 @@ import { sculpt } from '../worlds/format/sculpt.js'
 import { climates, markers, newId, rules } from '../worlds/format/format.js'
 import { forget } from '../worlds/format/progress.js'
 import { createFiles, fileId } from './files.js'
+import { createHub } from './hub.js'
+import { createOrder } from './order.js'
+import { createRouteTool } from './route-tool.js'
 import { pathEditor } from './routes-editor.js'
 import { covers } from '../worlds/shared/areas.js'
 import { brushMask } from './brush-mask.js'
@@ -155,6 +158,49 @@ export async function createStudio(game) {
     topView: () => overhead(170),
     newId: uid,
     selected: () => selected,
+  })
+  // Select something and bring it into view.
+  function show(id) {
+    select(id)
+    $('focus').click()
+  }
+  const routes = createRouteTool($, helpers, {
+    getDraft: () => draft,
+    change,
+    select,
+    show,
+    notify,
+    redraw,
+    newId: uid,
+    selected: () => selected,
+    isOpen: () => chrome.tool === 'routesTab',
+  })
+  const quota = () => rules[draft.world.rules]
+  const hub = createHub($, {
+    getDraft: () => draft,
+    change,
+    show,
+    quota,
+    arm: chooseGameplay,
+    open: chrome.open,
+    selected: () => selected,
+    isOutside: (o) => Math.max(Math.abs(o.x), Math.abs(o.z)) > region.limit,
+    renamed() {
+      $('sceneTitle').textContent = draft.world.name
+      files.preview(draft)
+    },
+    reload: () => load(level, true, { draft, music, dirty: true, history: true }),
+  })
+  createOrder($, files, {
+    getDraft: () => draft,
+    level: () => level,
+    load: (n) => load(n),
+    notify,
+    setGoal(goal) {
+      change()
+      draft.world.goal = goal
+      hub.render()
+    },
   })
   let variant = null
   function chooseVariant(o, kind) {
@@ -300,7 +346,11 @@ export async function createStudio(game) {
       renderer.shadowMap.needsUpdate = true
     } else {
       const activeTool = brush || liquid
+      const before = JSON.stringify(draft.world)
       ;({ draft, music, selected } = entry)
+      // Settings such as the sea or climate need the world built again.
+      if (JSON.stringify(draft.world) !== before)
+        return load(level, true, { draft, music, dirty: true, history: true })
       refresh(true)
       if (activeTool) landTool(activeTool)
     }
@@ -621,6 +671,7 @@ export async function createStudio(game) {
         ((source?.p && !source.mesh) ||
           (!o.native && catalog[o.kind]?.group === 'Earlier draft' && o.solid)),
     )
+    $('partOf').textContent = draft.world ? routes.describe(o.id) : ''
     show('revert', area ? areas.isNative(o.id) && areas.edited(o.id) : o.native)
     show('markField', source?.parts)
     show('solidField', !area && !o.native && !style && !fixed && !gameplay.includes(o.kind))
@@ -692,6 +743,7 @@ export async function createStudio(game) {
   function tool(next = 'select') {
     basins.cancel()
     paths.stop()
+    routes.stop()
     areas.cancel()
     mode = next
     liquid = ''
@@ -753,6 +805,8 @@ export async function createStudio(game) {
     areas.show(chrome.tool === 'areasTab' || isArea())
     areas.highlight(selected)
     if (areas.visible) areas.renderList()
+    hub.render()
+    routes.render()
     if (id !== planned) plan.reset()
     planned = id
     const o = current()
@@ -902,6 +956,8 @@ export async function createStudio(game) {
       const shipped = !data && n < 3 ? fromEdits(native, n) : null
       if (shipped) draft.edits = shipped.edits
       $('publish').hidden = !(n < 3)
+      chrome.setKind(!!file)
+      routes.reset()
       selected = measuring = null
       if (!kept?.history) past.length = future.length = 0
       test.clear()
@@ -909,7 +965,7 @@ export async function createStudio(game) {
         camera.position.copy(eye[0])
         orbit.target.copy(eye[1])
       } else {
-        chrome.open('library')
+        chrome.open(file ? 'worldTab' : 'library')
         home()
       }
       refresh(!!(draft.brushes.length || draft.volumes.length))
@@ -1367,6 +1423,7 @@ export async function createStudio(game) {
     $('hint').textContent = id + ' · Hold to repeat · [ ] radius · Alt-drag to orbit'
   }
   function openTool(key) {
+    routes.draw()
     if (key === 'terrainTab') landTool(lastBrush)
     else if (key === 'waterTab') landTool(lastLiquid)
     else if (key === 'pathsTab') paths.open()
@@ -1746,7 +1803,10 @@ export async function createStudio(game) {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return
     down = null
     cast(e.clientX, e.clientY)
-    if (liquid) {
+    if (routes.adding) {
+      const id = pick()
+      routes.add(id, id ? null : hit())
+    } else if (liquid) {
       basins.fill(liquid, basins.hit(ray, volume.hit(ray)))
     } else if (asset === 'Collectible' && !relocate && !session.mode && !session.studioBlank) {
       const r = native.entries.get(pick())
@@ -1843,8 +1903,7 @@ export async function createStudio(game) {
       }
       e.stopImmediatePropagation()
       if (loading) return
-      if ($('browser').open || $('unsaved').open || $('published').open || $('mapDialog').open)
-        return
+      if (ui.querySelector('dialog[open]')) return
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') {
         e.preventDefault()
         $('browse').click()
@@ -1952,14 +2011,7 @@ export async function createStudio(game) {
     renderer.shadowMap.needsUpdate = true
   }
   function frame(now, dt) {
-    if (
-      loading ||
-      $('browser').open ||
-      $('unsaved').open ||
-      $('published').open ||
-      $('mapDialog').open
-    )
-      return true
+    if (loading || ui.querySelector('dialog[open]')) return true
     adjustResolution(now)
     if (test.step(dt, draft.objects)) {
       wasPlaying = true

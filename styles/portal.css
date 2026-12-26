@@ -6,13 +6,13 @@
 #portalStatus{color:#ffc469}
 #worldCards{display:grid;grid-template-columns:1fr 1fr 1.13fr;gap:12px;align-items:center}
 #worldCards button{position:relative;isolation:isolate;overflow:hidden;height:209px;width:100%;background:#337ab7 url(../assets/icons/islands.svg) center/cover;align-content:end;justify-items:start;text-align:left;padding:14px;border:2px solid #ffffff24;gap:3px;touch-action:pan-y}
-#worldCards [data-world="0"]{background:linear-gradient(#3486f3,#c1f4ff 63%)} 
-#worldCards [data-world="1"]{background:radial-gradient(circle at 70% 30%,#fff7be 0 10%,#ffcd5a88 10.4%,transparent 25%),linear-gradient(#5352ad,#ff9566 57%,#ffcc77)}
+#worldCards [data-climate="highland"]{background:linear-gradient(#3486f3,#c1f4ff 63%)}
+#worldCards [data-climate="rift"]{background:radial-gradient(circle at 70% 30%,#fff7be 0 10%,#ffcd5a88 10.4%,transparent 25%),linear-gradient(#5352ad,#ff9566 57%,#ffcc77)}
 #worldCards #islandCard{height:237px;border-color:#ffbb53}
 #worldCards button::before,#worldCards button::after{content:'';position:absolute;inset:0;z-index:-1}
 #worldCards button::after{background:linear-gradient(transparent 30%,#0b163442 58%,#0b1730 100%)}
-#worldCards [data-world="0"]:before{background:linear-gradient(white 18%,#6886a6 30%,#3f9668 54%,#102439);clip-path:polygon(0 57%,15% 34%,26% 49%,48% 6%,72% 56%,85% 35%,100% 55%,100% 100%,0 100%)}
-#worldCards [data-world="1"]:before{background:linear-gradient(#d0673c,#a64037 38%,#161f38 95%);clip-path:polygon(0 46%,14% 38%,15% 55%,35% 51%,36% 36%,45% 31%,47% 20%,53% 20%,56% 31%,61% 36%,64% 62%,83% 45%,84% 33%,94% 33%,95% 47%,100% 47%,100% 100%,0 100%)}
+#worldCards [data-climate="highland"]:before{background:linear-gradient(white 18%,#6886a6 30%,#3f9668 54%,#102439);clip-path:polygon(0 57%,15% 34%,26% 49%,48% 6%,72% 56%,85% 35%,100% 55%,100% 100%,0 100%)}
+#worldCards [data-climate="rift"]:before{background:linear-gradient(#d0673c,#a64037 38%,#161f38 95%);clip-path:polygon(0 46%,14% 38%,15% 55%,35% 51%,36% 36%,45% 31%,47% 20%,53% 20%,56% 31%,61% 36%,64% 62%,83% 45%,84% 33%,94% 33%,95% 47%,100% 47%,100% 100%,0 100%)}
 #worldCards span{font:italic 800 clamp(20px,3.8vw,31px)/1 'Barlow Condensed';text-transform:uppercase}
 #worldCards small{font-size:14px;color:#ffdf92;margin:0}
 #worldCards button:disabled{cursor:default;filter:saturate(.54)}

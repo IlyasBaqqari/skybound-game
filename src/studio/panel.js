@@ -10,6 +10,13 @@ const segmented = (id, items) =>
 const slider = (id, name, min, max, value, step = 1) =>
   `<label class="slide"><span>${name}<output id="${id}Out"></output></span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`
 
+// The parts of a whole world, shown as one panel with four pages.
+const worldPages = [
+  ['worldTab', 'Overview'],
+  ['routesTab', 'Routes'],
+  ['puzzleTab', 'Puzzle'],
+  ['areasTab', 'Places'],
+]
 // One entry per tool. Each opens one panel with the same heading and spacing.
 const tools = [
   ['library', 'palette', 'Assets', 'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5M12 12v10'],
@@ -17,6 +24,9 @@ const tools = [
   ['waterTab', 'liquids', 'Water', 'M12 3q7 8 7 12a7 7 0 0 1-14 0q0-4 7-12M9 16a3 3 0 0 0 3 3'],
   ['pathsTab', 'pathTools', 'Paths', 'M5 21c0-7 14-5 14-11 0-5-9-3-9-7M5 21h.1M10 3h.1'],
   ['areasTab', 'areaTools', 'Areas', 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M12 8v8M8 12h8'],
+  // World files show these two inside World.
+  ['routesTab', 'routeTools', 'Routes', 'M4 20L10 8l5 7 5-11M4 20h.1M20 4h.1'],
+  ['puzzleTab', 'puzzleTools', 'Puzzle', 'M4 8h5a3 3 0 1 1 6 0h5v12H4z'],
   ['sceneTab', 'sceneList', 'Scene', 'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5'],
   [
     'worldTab',
@@ -52,7 +62,7 @@ export function panel(kit) {
  <div id="work">
  <div id="viewport"></div>
  <header id="bar"><strong><i></i>Skybound <em>Studio</em></strong>
- <div class="cluster"><button id="prevScene" title="Previous scene" aria-label="Previous scene">‹</button><button id="browse" title="Scene library (Cmd/Ctrl + K)"><span><small id="sceneType">World</small><b id="sceneTitle">Highland Park</b></span>⌄</button><button id="nextScene" title="Next scene" aria-label="Next scene">›</button></div>
+ <div class="cluster"><button id="prevScene" title="Previous scene" aria-label="Previous scene">‹</button><button id="browse" title="Scene library (Cmd/Ctrl + K)"><span><small id="sceneType">World</small><b id="sceneTitle">Highland Park</b></span>⌄</button><button id="nextScene" title="Next scene" aria-label="Next scene">›</button><button id="worldOrder" title="World order, unlocks and rewards">World order</button></div>
  <select hidden aria-label="World or level" id="level"><optgroup label="Standard worlds">${options(['Highland Park', 'Saffron Rift'])}</optgroup><optgroup label="Checkpoint worlds"><option>Solara Isles</option></optgroup><optgroup label="Timed levels">${options(names)}</optgroup></select>
  <div class="cluster"><button id="undo" title="Undo (Cmd/Ctrl + Z)" aria-label="Undo">↶</button><button id="redo" title="Redo (Shift + Cmd/Ctrl + Z)" aria-label="Redo">↷</button></div>
  <span class="spacer"></span><small id="dirty">Saved</small><button id="save">Save</button>
@@ -62,6 +72,7 @@ export function panel(kit) {
 
  <nav id="rail" aria-label="Tools">${tools.map(([key, , title, path]) => `<button id="${key}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg><span>${title}</span></button>`).join('')}</nav>
  <aside id="left">
+ <div id="worldPages" class="segmented" hidden>${worldPages.map(([key, name]) => `<button data-page="${key}">${name}</button>`).join('')}</div>
  <section id="palette"><h2>Assets</h2>
  <div class="segmented" id="assetTabs"><button class="on" id="kitTab">Library</button><button id="nativeTab">In scene</button><button id="savedTab">Saved</button></div>
  <input type="search" id="search" placeholder="Search assets" aria-label="Search assets">
@@ -104,11 +115,30 @@ export function panel(kit) {
  <label class="slide"><span>Width<output id="pathValue">4 m</output></span><input id="pathWidth" type="range" min=".2" max="40" step=".1" value="4"></label>
  <div class="row"><button id="pathFocus">Go to</button><button id="pathDelete" class="danger">Remove</button></div></section>
 
- <section id="areaTools"><h2>Areas</h2>
+ <section id="areaTools"><h2 id="areasTitle">Areas</h2>
  <p class="note">Named places on the map. Each one colours the collectibles inside it.</p>
  <h3>Draw from above</h3>
  <div class="tiles three" id="areaShapes"><button id="area-box"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/></svg>Box</button><button id="area-circle"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 12h9"/></svg>Radius</button><button id="area-polygon"><svg viewBox="0 0 24 24"><path d="M5 17q-4-9 5-11 3-4 8-1 5 5 1 10-4 6-14 2"/></svg>Freeform</button></div>
  <h3>In this world</h3><div id="areaList"></div><p class="note" id="areaRest"></p></section>
+
+ <section id="routeTools"><h2>Routes</h2>
+ <p class="note">Short named courses with a start, steps and an end. They appear on the map and keep best times.</p>
+ <button id="routeNew" class="wide">New route</button>
+ <div id="routeList" class="list"></div>
+ <div id="routeEditor" hidden>
+ <label>Name<input id="routeName" maxlength="45"></label>
+ <label>What to do<input id="routeSkill" maxlength="80" placeholder="Jump between the decks"></label>
+ <h3>Steps</h3><div id="stepList"></div>
+ <button id="stepsAdd" class="accent wide">Add steps</button>
+ <button id="routeDelete" class="danger wide">Delete route</button></div></section>
+
+ <section id="puzzleTools"><h2>Puzzle</h2>
+ <p id="puzzleState" class="summary"></p>
+ <label>Name<input id="puzzleName" maxlength="45" placeholder="Puzzle name"></label>
+ <label>Reward<select id="puzzleReward"><option value="">Nothing extra</option><option value="jump">Super Jump</option><option value="dash">Super Dash</option><option value="surf">Super Run</option></select></label>
+ <p class="note">The original worlds already give one of these powers each. A second puzzle for the same power is another way to earn it.</p>
+ <h3>Pieces</h3><div id="pieceList"></div>
+ <button id="puzzleAdd" class="accent wide">Add piece</button></section>
 
  <section id="sceneList"><h2>Scene</h2>
  <h3>Placed pieces</h3><div id="objects" class="list"></div>
@@ -117,14 +147,24 @@ export function panel(kit) {
  <h3>Saved views</h3><div id="marks" class="list"></div><button id="bookmark" class="wide">Save this view</button></section>
 
  <section id="world"><h2 id="worldHeading">World settings</h2>
- <div class="stat"><b id="kind"></b><span id="quota"></span></div>
+ <div id="hub" hidden><p id="hubSummary" class="summary"></p><div id="checks"></div>
+ <h3>Settings</h3>
+ <label>Name<input id="worldName" maxlength="48"></label>
+ <label>Goal to open the next world<input id="worldGoal" type="number" min="1" max="500"></label>
+ <label>Environment<select id="worldClimate"><option value="highland">Highland</option><option value="rift">Desert</option><option value="isles">Tropical</option></select></label>
+ <label>Rules<select id="worldRules"><option value="regular">Regular · 300</option><option value="checkpoint">Checkpoint · 500</option></select></label>
+ <label>Size<select id="worldSize"><option value="standard">Standard · 640 m</option><option value="large">Large · 960 m</option></select></label>
+ <label>Ground height (m)<input id="groundHeight" type="number" step="1"></label>
+ <label class="check">Surrounded by sea<input id="hasSea" type="checkbox"></label>
+ <label id="seaField">Sea level (m)<input id="seaLevel" type="number" step="0.5"></label></div>
+ <div id="worldStat" class="stat"><b id="kind"></b><span id="quota"></span></div>
  <div id="rules"><h3>Collectibles</h3>
  <label>Shape<select id="shape">${options(['Original', 'Ring', 'Coin', 'Slice'])}</select></label>
  <p id="nativeLabel" class="note"></p>
  <label>World tint<input id="tint" type="color"></label>
  <label>Scale<input id="size" type="number" min=".25" max="3" step=".1"></label>
  <button id="resetStyle" class="wide">Use area colours</button>
- <details class="fold"><summary>Reward tiers</summary><div id="tiers" class="note"></div></details></div>
+ <details class="fold" id="tierFold"><summary>Reward tiers</summary><div id="tiers" class="note"></div></details></div>
  <div id="practice"><h3>Practice route</h3>
  <label>Gap (m)<input id="gap" type="number" min="0" max="18" step=".5" value="4"></label>
  <label>Rise (m)<input id="rise" type="number" min="-4" max="4" step=".25" value=".5"></label>
@@ -190,7 +230,7 @@ export function panel(kit) {
  <label id="hintField">Hint<input id="pieceHint" maxlength="120" placeholder="Where to look"></label>
  <label id="solidField" class="check">Solid<input type="checkbox" id="solid"></label>
  <div class="actions"><button id="ground">Drop to ground</button><button id="clone">Duplicate</button><button id="saveVariant">Save to library</button><button id="measure">Measure to next</button><button id="customise">Replace with editable platform</button><button id="revert">Restore original</button><button id="delete" class="danger">Delete</button></div>
- <p class="note" id="report"></p></section></aside>
+ <p class="note" id="partOf"></p><p class="note" id="report"></p></section></aside>
 
  <div id="nav"><div id="map"><canvas id="minimap" width="392" height="392" title="Click to travel"></canvas><button id="expandMap" title="Open the full map" aria-label="Open the full map">⤢</button></div>
  <div id="cam" role="group" aria-label="Camera">
@@ -228,6 +268,9 @@ export function panel(kit) {
  <input type="search" id="sceneSearch" placeholder="Search worlds, levels and techniques" aria-label="Search scenes">
  <div class="chips" id="filters"><button class="on">All</button><button>Worlds</button><button>Levels</button><button>Drafts</button><button>Pinned</button></div>
  <div id="catalogue"></div></dialog>
+ <dialog id="orderDialog"><div class="dialogHead"><h2>World order</h2><span id="orderState" role="status"></span><button id="orderSave" class="accent">Save order</button><button id="orderClose" aria-label="Close">×</button></div>
+ <p class="note">Players start in the first world. Reaching a world’s goal opens the next one.</p>
+ <div id="orderList"></div><h3 id="draftHead">Not in the game yet</h3><div id="orderDrafts"></div></dialog>
  <dialog id="published"><h2>Edits sent to the game</h2><p id="publishedInfo"></p><ul id="publishedSkips"></ul><p class="note">Only moved, resized, turned and removed originals are sent. New pieces, terrain, water, paths, areas and collectibles stay in Studio.</p><div class="row"><button id="publishedClose" class="accent">Done</button></div></dialog>
  <dialog id="unsaved"><h2>Keep your changes?</h2><p id="pending" class="note"></p><div class="row"><button id="stay">Cancel</button><button id="discard" class="danger">Discard</button><button class="accent" id="saveSwitch">Save and switch</button></div></dialog>
  <dialog id="mapDialog"><div class="dialogHead"><h2 id="mapTitle"></h2><span id="mapCount"></span><button id="closeMap" aria-label="Close">×</button></div><canvas id="bigMap" width="920" height="920"></canvas><p class="note">Click anywhere to travel there.</p></dialog>
@@ -244,20 +287,37 @@ export function panel(kit) {
         '" type="number" step=".1"></label>',
     )
   for (const k of ['x', 'y', 'z']) $(k).parentElement.firstChild.data = k.toUpperCase()
-  let onTool = () => {}
+  let onTool = () => {},
+    fileWorld = false,
+    tool
+  // A world file keeps routes, puzzle and places together under World.
+  function setKind(isFile) {
+    fileWorld = isFile
+    $('work').classList.toggle('fileWorld', isFile)
+    $('routesTab').hidden = $('puzzleTab').hidden = true
+    $('hub').hidden = !isFile
+    $('worldStat').hidden = $('tierFold').hidden = isFile
+    $('areasTitle').textContent = isFile ? 'Places' : 'Areas'
+  }
   function open(key) {
     for (const [k, id] of tools) {
       $(id).hidden = key !== k
       $(k).classList.toggle('on', key === k)
     }
+    const world = fileWorld && worldPages.some(([k]) => k === key)
+    $('worldPages').hidden = !world
+    for (const b of $('worldPages').children) b.classList.toggle('on', b.dataset.page === key)
+    if (world) $('worldTab').classList.add('on')
     $('work').classList.remove('minimal')
     $('left').scrollTop = 0
+    tool = key
     onTool(key)
   }
   for (const [key, id] of tools) {
     $(id).hidden = true
     $(key).onclick = () => open(key)
   }
+  for (const b of $('worldPages').children) b.onclick = () => open(b.dataset.page)
   // One popover at a time. Close on an outside click or Escape.
   const popovers = [...ui.querySelectorAll('.menu')]
   function close(except) {
@@ -320,12 +380,13 @@ export function panel(kit) {
     host,
     thumbnail,
     open,
+    setKind,
     close,
     onTool(fn) {
       onTool = fn
     },
     get tool() {
-      return tools.find(([key]) => $(key).classList.contains('on'))?.[0]
+      return tool
     },
   }
 }

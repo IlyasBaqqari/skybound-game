@@ -1,0 +1,117 @@
+import { pieceCounts, rules, sizes } from '../worlds/format/format.js'
+
+const plural = (n, one, many = one + 's') => n + ' ' + (n === 1 ? one : many)
+
+// What a world still needs. Problems should be fixed before players see it.
+// Notes are only worth knowing.
+export function checkWorld(draft) {
+  const { world, objects, routes, pois, puzzle } = draft
+  const of = (kind) => objects.filter((o) => o.kind === kind)
+  const rings = of('Collectible').length,
+    pieces = of('Puzzle piece'),
+    most = rules[world.rules]
+  const row = (key, label, detail, problems = [], notes = []) => ({
+    key,
+    label,
+    detail,
+    problems,
+    notes,
+    state: problems.length ? 'missing' : notes.length ? 'note' : 'done',
+  })
+  const single = (key, label, why) => {
+    const found = of(label)[0]
+    return row(key, label, found ? 'Placed' : 'Missing', found ? [] : [why])
+  }
+  const rows = [
+    single('start', 'Start', 'Place a start, so players know where they arrive.'),
+    single('portal', 'Portal', 'Place a portal, so players can leave for the next world.'),
+  ]
+
+  const ringProblems = []
+  if (!rings) ringProblems.push('Add some collectibles.')
+  else if (rings < world.goal)
+    ringProblems.push(
+      'The goal is ' +
+        world.goal +
+        ', but there ' +
+        (rings === 1 ? 'is' : 'are') +
+        ' only ' +
+        plural(rings, 'collectible') +
+        '.',
+    )
+  if (rings > most) ringProblems.push('These rules allow ' + most + ' collectibles.')
+  rows.push(
+    row(
+      'collectibles',
+      'Collectibles',
+      rings + ' of ' + most + ', goal ' + world.goal,
+      ringProblems,
+    ),
+  )
+
+  const count = pieces.length,
+    wanted = pieceCounts.find((n) => n >= count) ?? pieceCounts.at(-1),
+    pieceProblems = [],
+    pieceNotes = []
+  if (count && !pieceCounts.includes(count))
+    pieceProblems.push(
+      count > wanted
+        ? 'A puzzle has at most ' + wanted + ' pieces.'
+        : 'Add ' + plural(wanted - count, 'piece') + '. A puzzle has 4, 8 or 12.',
+    )
+  if (!count && puzzle.reward) pieceProblems.push('The puzzle has a reward but no pieces.')
+  if (!count) pieceNotes.push('No puzzle yet.')
+  const silent = pieces.filter((o) => !o.hint).length
+  if (count && silent) pieceNotes.push(plural(silent, 'piece has', 'pieces have') + ' no hint.')
+  rows.push(
+    row(
+      'pieces',
+      'Puzzle pieces',
+      count ? count + ' of ' + wanted : 'None',
+      pieceProblems,
+      pieceNotes,
+    ),
+  )
+
+  const owner = new Map(),
+    routeProblems = []
+  for (const route of routes) {
+    if (route.steps.length < 2) routeProblems.push(route.name + ' needs at least two steps.')
+    for (const { id } of route.steps) {
+      const other = owner.get(id)
+      if (other === route) routeProblems.push(route.name + ' uses ' + id + ' twice.')
+      else if (other)
+        routeProblems.push(
+          route.name + ' and ' + other.name + ' both use ' + id + '. Use separate steps.',
+        )
+      owner.set(id, route)
+    }
+  }
+  rows.push(
+    row(
+      'routes',
+      'Routes',
+      routes.length ? plural(routes.length, 'route') : 'None',
+      routeProblems,
+      routes.length ? [] : ['No routes yet. They give players something to race.'],
+    ),
+    row(
+      'places',
+      'Places',
+      pois.length ? plural(pois.length, 'place') : 'None',
+      [],
+      pois.length ? [] : ['No named places yet, so the map has no labels.'],
+    ),
+  )
+
+  const limit = sizes[world.size],
+    outside = objects.filter((o) => Math.max(Math.abs(o.x), Math.abs(o.z)) > limit)
+  if (outside.length)
+    rows.push(
+      row('outside', 'Out of bounds', plural(outside.length, 'item'), [
+        plural(outside.length, 'item is', 'items are') + ' past the edge, where players can’t go.',
+      ]),
+    )
+  return rows
+}
+export const problemsIn = (draft) => checkWorld(draft).flatMap((r) => r.problems)
