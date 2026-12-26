@@ -69,6 +69,12 @@ export function createView({
           : Math.atan(powerState.grade)
         : slideIncline(),
     })
+    if (!session.paused && !player.crash)
+      avatar.articulate(dt, {
+        speed: powerState.dash ? 30 : Math.hypot(player.vx, player.vz),
+        rise: player.ground ? 0 : player.vy,
+        wide: !!player.flight,
+      })
     runner.visible = camera.position.distanceTo(aim) > 1.18
     portal.draw(session.paused ? 0 : dt, runner, shadow, camera)
     if (tour.active) tour.frame(camera, aim, runner, shadow)

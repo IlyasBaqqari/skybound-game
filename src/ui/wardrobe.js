@@ -25,7 +25,7 @@ function studio(rows) {
   const gl = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 20)
-  const { body, limbs, wear, paint } = makeRunner()
+  const { body, limbs, wear, paint, articulate } = makeRunner()
   const model = new T.Group()
   model.add(body)
   const gear = flightGear(body, model, paint)
@@ -69,6 +69,7 @@ function studio(rows) {
       leg.rotation.set(stride * k, 0, k * 0.12)
       arm.rotation.set(k < 0 ? left : right, 0, k * (k < 0 ? l : r))
     }
+    settle(3)
   }
   function neutral() {
     body.rotation.set(0, 0, 0)
@@ -77,6 +78,11 @@ function studio(rows) {
       leg.rotation.set(0.13 * k, 0, 0.073 * k)
       arm.rotation.set(-0.16 * k, 0, 0.18 * k)
     }
+    settle()
+  }
+  // Knees, elbows and loose cloth come to rest in the new pose.
+  function settle(speed = 1.2) {
+    for (let i = 0; i < 3; i++) articulate(1, { speed, wide: view !== 'outfit' })
   }
   neutral()
   model.rotation.y = -0.44
@@ -166,6 +172,7 @@ function studio(rows) {
         k * (view === 'wingsuit' ? wingArms : view === 'glider' ? 2.54 : 0.18),
       )
     }
+    settle()
     draw()
   }
   // Snapshot the actual rig. The image continues to work when the wardrobe

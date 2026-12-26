@@ -61,6 +61,9 @@ export function createRecovery({
         ? Math.hypot(x, z) < 116
         : Math.hypot(x - peakX, z - peakZ) < 144
   }
+  // How high the pelvis sits when the runner stands.
+  const HIP = 0.93
+
   // Verlet particles for pelvis, head, hands and feet, constrained to the torso.
 
   // Falls tumble, lava sinks, and a Super Run into a wall goes up in flames.
@@ -83,12 +86,12 @@ export function createRecovery({
     resetInput()
     player.ground = null
     const nodes = [
-      [0, 0.7, 0],
-      [0, 1.75, 0],
-      [-0.65, 1, 0],
-      [0.65, 1, 0],
-      [-0.23, 0.12, 0],
-      [0.23, 0.12, 0],
+      [0, HIP, 0],
+      [0, 1.8, 0],
+      [-0.6, 1.02, 0],
+      [0.6, 1.02, 0],
+      [-0.2, 0.1, 0],
+      [0.2, 0.1, 0],
     ].map(([x, y, z], i) => {
       const p = new T.Vector3(x, y, z)
       const v = new T.Vector3((i % 2 ? 1 : -1) * 1.5, 1.5 + i * 0.3, -(speed * 0.14 + y * 2))
@@ -123,15 +126,15 @@ export function createRecovery({
     }
     for (let i = 0; i < 6; i++) {
       for (const [a, b, length] of [
-        [0, 1, 1.05],
+        [0, 1, 1.8 - HIP],
         [1, 2, 0.94],
         [1, 3, 0.94],
-        [0, 2, 0.84],
-        [0, 3, 0.84],
-        [0, 4, 0.68],
-        [0, 5, 0.68],
-        [4, 5, 0.52],
-        [2, 3, 1.28],
+        [0, 2, 0.65],
+        [0, 3, 0.65],
+        [0, 4, 0.84],
+        [0, 5, 0.84],
+        [4, 5, 0.5],
+        [2, 3, 1.16],
       ]) {
         const u = nodes[a].p,
           v = nodes[b].p,
@@ -141,7 +144,7 @@ export function createRecovery({
         v.sub(d)
       }
       nodes.forEach(({ p, old }, j) => {
-        const min = j < 2 ? 0.32 : 0.12
+        const min = j < 2 ? 0.2 : 0.09
         if (p.y < min) {
           p.y = min
           old.x += (p.x - old.x) * 0.18
@@ -151,9 +154,9 @@ export function createRecovery({
     }
     const up = nodes[1].p.clone().sub(nodes[0].p).normalize()
     body.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), up)
-    body.position.copy(nodes[0].p).addScaledVector(up, -0.7)
+    body.position.copy(nodes[0].p).addScaledVector(up, -HIP)
     const inv = body.quaternion.clone().invert()
-    limbs.forEach(({ arm, leg }, i) => {
+    limbs.forEach(({ arm, leg, shin, fore }, i) => {
       for (const [joint, end] of [
         [arm, i + 2],
         [leg, i + 4],
@@ -166,6 +169,10 @@ export function createRecovery({
           .normalize()
         joint.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), dir)
       }
+      // Limp knees and elbows.
+      const loose = Math.sin(player.crash.time * 9 + i * 2)
+      shin.rotation.x = -0.65 - 0.35 * loose
+      fore.rotation.x = 0.6 + 0.4 * loose
     })
     player.camY = T.MathUtils.damp(player.camY, pos.y, 10, dt)
     player.crash.time += dt

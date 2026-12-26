@@ -6,9 +6,9 @@ export function createAvatar({ geometry, scene }) {
   const { group } = geometry
 
   const runner = group(scene)
-  const { body, limbs, wear, paint } = makeRunner()
+  const { body, limbs, wear, paint, articulate } = makeRunner()
   runner.add(body)
-  const guide = dashGhost(body, limbs)
+  const guide = dashGhost(body)
   const motionTrail = afterimages(scene, body)
   scene.add(guide)
   const shadow = new T.Mesh(
@@ -18,5 +18,16 @@ export function createAvatar({ geometry, scene }) {
   shadow.rotation.x = -Math.PI / 2
   scene.add(shadow)
   const shadowCenter = new T.Vector3()
-  return { runner, body, limbs, wear, paint, guide, motionTrail, shadow, shadowCenter }
+  return {
+    runner,
+    body,
+    limbs,
+    wear,
+    paint,
+    articulate,
+    guide,
+    motionTrail,
+    shadow,
+    shadowCenter,
+  }
 }

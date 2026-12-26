@@ -1,0 +1,434 @@
+import * as T from 'three'
+
+// A small sculpting kit for the runner. Pieces are drawn in the runner's resting
+// pose, with their feet at 0 and their back to +z, then cut into jointed parts.
+
+// Each piece is dyed with one of these. The order is shared with the cloth shader.
+export const roles = [
+  'shell',
+  'trim',
+  'base',
+  'plate',
+  'light',
+  'glass',
+  'pack',
+  'ear',
+  'skin',
+  'hair',
+  'sole',
+  'steel',
+]
+
+// Where every part turns.
+export const pivots = {
+  torso: [0, 0, 0],
+  head: [0, 1.56, 0.01],
+}
+for (const k of [-1, 1]) {
+  pivots['leg' + k] = [k * 0.098, 0.93, 0]
+  pivots['shin' + k] = [k * 0.098, 0.5, 0]
+  pivots['arm' + k] = [k * 0.212, 1.435, 0.005]
+  pivots['fore' + k] = [k * 0.212, 1.165, 0.005]
+}
+
+const { lerp, clamp } = T.MathUtils
+const curl = (v, power) => Math.sign(v) * Math.abs(v) ** (2 / power)
+
+// A smooth curve through rows of numbers.
+function along(rows, t) {
+  const at = t * (rows.length - 1),
+    i = Math.min(rows.length - 2, Math.floor(at)),
+    f = at - i
+  const [a, b, c, d] = [rows[Math.max(0, i - 1)], rows[i], rows[i + 1], rows[i + 2] ?? rows[i + 1]]
+  return b.map((_, j) => {
+    const m = (c[j] - a[j]) / 2,
+      n = (d[j] - b[j]) / 2
+    return (
+      (2 * f ** 3 - 3 * f * f + 1) * b[j] +
+      (f ** 3 - 2 * f * f + f) * m +
+      (3 * f * f - 2 * f ** 3) * c[j] +
+      (f ** 3 - f * f) * n
+    )
+  })
+}
+
+export function sculptor() {
+  const parts = {}
+  let current = 'torso'
+  const matrix = new T.Matrix4(),
+    spin = new T.Quaternion(),
+    euler = new T.Euler(),
+    point = new T.Vector3()
+
+  // `at` and `turn` place a piece that was drawn round the origin. `sway` says how
+  // freely each point hangs, in metres of loose cloth above it. `skirt` cloth is pushed
+  // aside by the thighs instead.
+  function add(role, points, faces, { at, turn, size, sway = 0, skirt, smooth = false } = {}) {
+    if (at || turn || size) {
+      euler.set(...(turn ?? [0, 0, 0]))
+      matrix.compose(
+        new T.Vector3(...(at ?? [0, 0, 0])),
+        spin.setFromEuler(euler),
+        new T.Vector3(...(size ?? [1, 1, 1])),
+      )
+      points = points.map((p) =>
+        point
+          .set(...p)
+          .applyMatrix4(matrix)
+          .toArray(),
+      )
+    }
+    // Turn the piece the right way out, whichever way it was drawn.
+    const mid = [0, 1, 2].map((j) => points.reduce((sum, p) => sum + p[j], 0) / points.length)
+    let volume = 0
+    for (let i = 0; i < faces.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((j) => points[faces[i + j]].map((v, n) => v - mid[n]))
+      volume +=
+        a[0] * (b[1] * c[2] - b[2] * c[1]) +
+        a[1] * (b[2] * c[0] - b[0] * c[2]) +
+        a[2] * (b[0] * c[1] - b[1] * c[0])
+    }
+    if (volume < 0)
+      for (let i = 0; i < faces.length; i += 3) [faces[i], faces[i + 1]] = [faces[i + 1], faces[i]]
+    const loose = points.map((p) =>
+      skirt
+        ? -Math.max(0, skirt(...p))
+        : typeof sway === 'function'
+          ? Math.max(0, sway(...p))
+          : sway,
+    )
+    ;(parts[current] ??= []).push({ role: roles.indexOf(role), points, faces, loose, smooth })
+  }
+
+  // Rings along one axis, each [place, middle u, middle v, half u, half v, power].
+  // Half v can be [front, back]. Higher powers square the ring off.
+  function loft(role, axis, rings, { seg = 18, sub = 3, fold = 0, open, ...rest } = {}) {
+    const rows = rings.map(([s, u, v, hu, hv, power = 2]) => {
+      const [front, back] = Array.isArray(hv) ? hv : [hv, hv]
+      return [s, u, v, hu, front, back, power]
+    })
+    const steps = (rows.length - 1) * sub,
+      points = [],
+      faces = []
+    for (let i = 0; i <= steps; i++) {
+      const [s, u, v, hu, front, back, power] = along(rows, i / steps)
+      for (let j = 0; j < seg; j++) {
+        const a = (j / seg) * Math.PI * 2,
+          c = curl(Math.cos(a), Math.max(1.2, power)),
+          d = curl(Math.sin(a), Math.max(1.2, power))
+        // Creases run round a sleeve on a slant and die away on the smooth side.
+        const crease = fold
+          ? fold *
+            Math.sin(s * 74 + 2.4 * Math.sin(a + s * 9) + rings[0][1] * 40) *
+            (0.5 + 0.5 * Math.sin(a * 2 + s * 21))
+          : 0
+        const x = u + c * (Math.max(0.0004, hu) + crease),
+          y = v + d * (Math.max(0.0004, d < 0 ? front : back) + crease)
+        points.push(axis === 'y' ? [x, s, y] : axis === 'z' ? [x, y, s] : [s, x, y])
+        if (i < steps) {
+          const p = i * seg + j,
+            q = i * seg + ((j + 1) % seg)
+          faces.push(p, q, p + seg, q, q + seg, p + seg)
+        }
+      }
+    }
+    if (!open)
+      for (const start of [0, steps * seg]) {
+        const ring = points.slice(start, start + seg),
+          n = points.length
+        points.push([0, 1, 2].map((j) => ring.reduce((sum, p) => sum + p[j], 0) / seg))
+        for (let j = 0; j < seg; j++) {
+          const a = start + j,
+            b = start + ((j + 1) % seg)
+          faces.push(...(start ? [a, b, n] : [b, a, n]))
+        }
+      }
+    add(role, points, faces, rest)
+  }
+
+  // A band swept through points. Sizes are [half width, half thickness] along it,
+  // and `side` is the direction the width faces.
+  function tube(role, pts, sizes, o = {}) {
+    const { closed = false, seg = 8, power = 2, side, step = 4, twist = 0, ...rest } = o
+    const curve = new T.CatmullRomCurve3(
+      pts.map((p) => new T.Vector3(...p)),
+      closed,
+      'catmullrom',
+      0.5,
+    )
+    const rows = (typeof sizes === 'number' ? [sizes, sizes] : sizes).map((s) =>
+      typeof s === 'number' ? [s, s] : s,
+    )
+    if (rows.length === 1) rows.push(rows[0])
+    const steps = (closed ? pts.length : pts.length - 1) * step,
+      points = [],
+      faces = []
+    const span = new T.Vector3(...pts.at(-1)).sub(new T.Vector3(...pts[0]))
+    const wide = side
+      ? new T.Vector3(...side)
+      : Math.abs(span.x) < span.length() * 0.7
+        ? new T.Vector3(1, 0, 0)
+        : new T.Vector3(0, 0, 1)
+    const tangent = new T.Vector3(),
+      across = new T.Vector3(),
+      out = new T.Vector3(),
+      p = new T.Vector3()
+    const count = closed ? steps : steps + 1
+    for (let i = 0; i < count; i++) {
+      const t = i / steps
+      curve.getPoint(t, p)
+      curve.getTangent(t, tangent)
+      across.copy(wide).addScaledVector(tangent, -wide.dot(tangent)).normalize()
+      if (twist) across.applyAxisAngle(tangent, twist * t)
+      out.crossVectors(tangent, across)
+      const [w, h] = along(rows, t)
+      for (let j = 0; j < seg; j++) {
+        const a = (j / seg) * Math.PI * 2
+        const c = curl(Math.cos(a), power) * Math.max(0.0005, w),
+          d = curl(Math.sin(a), power) * Math.max(0.0005, h)
+        points.push(
+          [0, 1, 2].map(
+            (n) => p.getComponent(n) + across.getComponent(n) * c + out.getComponent(n) * d,
+          ),
+        )
+        if (closed || i < steps) {
+          const q = i * seg,
+            r = ((i + 1) % count) * seg,
+            next = (j + 1) % seg
+          faces.push(q + j, q + next, r + j, q + next, r + next, r + j)
+        }
+      }
+    }
+    if (!closed)
+      for (const start of [0, steps * seg]) {
+        const n = points.length
+        curve.getPoint(start ? 1 : 0, p)
+        points.push(p.toArray())
+        for (let j = 0; j < seg; j++) {
+          const a = start + j,
+            b = start + ((j + 1) % seg)
+          faces.push(...(start ? [a, b, n] : [b, a, n]))
+        }
+      }
+    add(role, points, faces, rest)
+  }
+
+  // A belt or collar round an oval. `lift(angle)` raises it part of the way round.
+  function band(role, [x, y, z], [rx, front, back = front], [h, t], o = {}) {
+    const { count = 16, lift = () => 0, shape = 2.2, ...rest } = o
+    const pts = Array.from({ length: count }, (_, i) => {
+      const a = (i / count) * Math.PI * 2,
+        s = curl(Math.sin(a), shape)
+      return [x + rx * curl(Math.cos(a), shape), y + lift(a), z + s * (s < 0 ? front : back)]
+    })
+    tube(role, pts, [[h / 2, t / 2]], {
+      closed: true,
+      side: [0, 1, 0],
+      power: 3,
+      step: 2,
+      ...rest,
+    })
+  }
+
+  // A block with softened edges, drawn round `at`.
+  function slab(role, at, [w, h, d], turn, o = {}) {
+    const b = (o.bevel ?? 0.28) * Math.min(w, h, d),
+      { power = 6, ...rest } = o
+    loft(
+      role,
+      'z',
+      [
+        [-d / 2, 0, 0, w / 2 - b, h / 2 - b, power],
+        [b - d / 2, 0, 0, w / 2, h / 2, power],
+        [d / 2 - b, 0, 0, w / 2, h / 2, power],
+        [d / 2, 0, 0, w / 2 - b, h / 2 - b, power],
+      ],
+      { sub: 1, seg: 16, at, turn, ...rest },
+    )
+  }
+
+  // An egg, or the slice of one between two heights from 1 (top) to -1.
+  function ball(role, at, [rx, ry, rz], o = {}) {
+    const { from = 1, to = -1, seg = 18, rows = 10, ...rest } = o
+    const points = [],
+      faces = [],
+      a0 = Math.acos(from),
+      a1 = Math.acos(to)
+    for (let i = 0; i <= rows; i++) {
+      const a = lerp(a0, a1, i / rows)
+      for (let j = 0; j < seg; j++) {
+        const b = (j / seg) * Math.PI * 2
+        points.push([
+          rx * Math.sin(a) * Math.cos(b),
+          ry * Math.cos(a),
+          rz * Math.sin(a) * Math.sin(b),
+        ])
+        if (i < rows) {
+          const p = i * seg + j,
+            q = i * seg + ((j + 1) % seg)
+          faces.push(p, q, p + seg, q, q + seg, p + seg)
+        }
+      }
+    }
+    add(role, points, faces, { at, ...rest })
+  }
+
+  function ring(role, at, radius, thick, turn, o = {}) {
+    const pts = Array.from({ length: 16 }, (_, i) => {
+      const a = (i / 16) * Math.PI * 2
+      return [radius * Math.cos(a), radius * Math.sin(a), 0]
+    })
+    tube(role, pts, [Array.isArray(thick) ? thick : [thick, thick]], {
+      closed: true,
+      side: [0, 0, 1],
+      step: 2,
+      seg: 7,
+      at,
+      turn,
+      ...o,
+    })
+  }
+
+  // One quill, broad below the middle and thin at both ends.
+  function feather(role, root, tip, width, o = {}) {
+    const { bow = [0, 0, 0], ...rest } = o
+    const mid = root.map((v, i) => (v + tip[i]) / 2 + bow[i])
+    tube(
+      role,
+      [root, mid, tip],
+      [
+        [width * 0.34, width * 0.16],
+        [width * 0.92, width * 0.2],
+        [width, width * 0.16],
+        [width * 0.72, width * 0.12],
+        [width * 0.12, width * 0.05],
+      ],
+      { seg: 8, step: 5, power: 1.7, ...rest },
+    )
+  }
+
+  // Loose cloth given as rows of points round a loop, `seg` to a row.
+  function sheet(role, points, seg, o = {}) {
+    const faces = []
+    for (let p = 0; p < points.length - seg; p++) {
+      const q = p % seg === seg - 1 ? p + 1 - seg : p + 1
+      faces.push(p, q, p + seg, q, q + seg, p + seg)
+    }
+    add(role, points, faces, o)
+  }
+
+  // Any faces drawn by hand.
+  const patch = (role, points, faces, o) => add(role, points, [...faces], o)
+
+  // Darken the places other pieces crowd, from a coarse map of the whole figure.
+  function crevices() {
+    const cell = 0.036,
+      map = new Map()
+    const key = (x, y, z) => x + y * 512 + z * 262144
+    const fill = (p) => {
+      const [x, y, z] = p.map((v) => Math.floor(v / cell) + 128)
+      map.set(key(x, y, z), 1)
+    }
+    for (const pieces of Object.values(parts))
+      for (const { points, faces } of pieces) {
+        for (const p of points) fill(p)
+        for (let i = 0; i < faces.length; i += 3)
+          fill(
+            [0, 1, 2].map(
+              (n) => (points[faces[i]][n] + points[faces[i + 1]][n] + points[faces[i + 2]][n]) / 3,
+            ),
+          )
+      }
+    return (x, y, z) => {
+      const p = [x, y, z].map((v) => v / cell + 127.5),
+        o = p.map(Math.floor),
+        f = p.map((v, i) => v - o[i])
+      let sum = 0
+      for (let i = 0; i < 8; i++) {
+        const c = [i & 1, (i >> 1) & 1, i >> 2]
+        if (map.has(key(o[0] + c[0], o[1] + c[1], o[2] + c[2])))
+          sum += c.reduce((n, on, j) => n * (on ? f[j] : 1 - f[j]), 1)
+      }
+      return sum
+    }
+  }
+
+  function finish() {
+    const crowded = crevices(),
+      done = {}
+    for (const [name, pieces] of Object.entries(parts)) {
+      const total = pieces.reduce((n, p) => n + p.points.length, 0)
+      const position = new Float32Array(total * 3),
+        normal = new Float32Array(total * 3),
+        suit = new Float32Array(total * 3),
+        index = [],
+        [ox, oy, oz] = pivots[name]
+      let start = 0
+      for (const { role, points, faces, loose, smooth } of pieces) {
+        const n = points.map(() => [0, 0, 0])
+        for (let i = 0; i < faces.length; i += 3) {
+          const [a, b, c] = [points[faces[i]], points[faces[i + 1]], points[faces[i + 2]]]
+          const u = b.map((v, j) => v - a[j]),
+            v = c.map((w, j) => w - a[j])
+          const face = [
+            u[1] * v[2] - u[2] * v[1],
+            u[2] * v[0] - u[0] * v[2],
+            u[0] * v[1] - u[1] * v[0],
+          ]
+          for (let j = 0; j < 3; j++) {
+            index.push(start + faces[i + j])
+            for (let m = 0; m < 3; m++) n[faces[i + j]][m] += face[m]
+          }
+        }
+        points.forEach(([x, y, z], i) => {
+          const at = start + i,
+            l = Math.hypot(...n[i]) || 1,
+            [nx, ny, nz] = n[i].map((v) => v / l)
+          position.set([x - ox, y - oy, z - oz], at * 3)
+          normal.set([nx, ny, nz], at * 3)
+          let dark = 0
+          if (!smooth)
+            for (const [reach, a, b] of [
+              [0.075, 0, 0],
+              [0.12, 0, 0],
+              [0.095, 0.7, 0],
+              [0.095, -0.7, 0],
+              [0.095, 0, 0.7],
+              [0.095, 0, -0.7],
+            ])
+              dark += crowded(
+                x + (nx + ny * a) * reach,
+                y + (ny - nx * a + nz * b) * reach,
+                z + (nz - ny * b) * reach,
+              )
+          suit.set([role, 1 - 0.62 * clamp(dark / 5, 0, 1), loose[i]], at * 3)
+        })
+        start += points.length
+      }
+      const g = new T.BufferGeometry()
+      g.setAttribute('position', new T.BufferAttribute(position, 3))
+      g.setAttribute('normal', new T.BufferAttribute(normal, 3))
+      g.setAttribute('suit', new T.BufferAttribute(suit, 3))
+      g.setIndex(index)
+      g.computeBoundingSphere()
+      done[name] = g
+    }
+    return done
+  }
+
+  return {
+    loft,
+    tube,
+    band,
+    slab,
+    ball,
+    ring,
+    feather,
+    sheet,
+    patch,
+    finish,
+    on(name) {
+      current = name
+    },
+  }
+}

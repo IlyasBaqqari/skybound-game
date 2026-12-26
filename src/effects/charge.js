@@ -225,123 +225,143 @@ export function chargeEffect(runner) {
 }
 
 // Clone before flight gear and charge effects are attached. Keep geometry shared
-// with the runner, but give the projection its own pose and materials.
-export function dashGhost(body, limbs) {
+// with the runner, but give the projection its own pose and one glowing material.
+export function dashGhost(body) {
   const ghost = body.clone()
   ghost.visible = false
-  const palette = new Map()
-  ghost.traverse((part) => {
-    if (!part.isMesh) return
-    const { r, b } = part.material.color
-    const tone = b > 0.8 ? 0xe4bcff : r > 0.5 ? 0x9b39ff : 0x5414ad
-    if (!palette.has(tone)) {
-      const shade = new T.Color(tone).getHSL({}).l
-      const material = new T.MeshStandardMaterial({
-        color: tone,
-        emissive: tone,
-        emissiveIntensity: 0.45,
-        transparent: true,
-        opacity: 0.86,
-      })
-      // Screen-space stippling keeps the holes aligned through overlapping parts.
-      material.onBeforeCompile = (shader) => {
-        shader.fragmentShader = shader.fragmentShader.replace(
-          '#include <clipping_planes_fragment>',
-          `
- #include <clipping_planes_fragment>
- if(mod(floor(gl_FragCoord.x),2.)+mod(floor(gl_FragCoord.y),2.)==0.) discard;
- `,
-        )
-      }
-      material.userData = {
-        grey: new T.Color().setHSL(0.6, 0.06, 0.3 + shade * 0.5),
-        purple: new T.Color(tone),
-      }
-      palette.set(tone, material)
-    }
-    part.material = palette.get(tone)
+  const uniforms = {
+    tint: { value: new T.Color() },
+    glow: { value: 0.5 },
+    density: { value: 0.8 },
+  }
+  const material = new T.ShaderMaterial({
+    uniforms,
+    vertexShader: `attribute vec3 suit;
+varying vec3 n,v;
+varying float shade,high;
+void main(){
+ vec4 p=modelViewMatrix*vec4(position,1.);
+ n=normalMatrix*normal;
+ v=-p.xyz;
+ shade=suit.y*(suit.x<.5||suit.x>2.5?1.:.72);
+ high=(modelMatrix*vec4(position,1.)).y;
+ gl_Position=projectionMatrix*p;
+}`,
+    // Screen-space stippling keeps the holes aligned through overlapping parts.
+    fragmentShader: `uniform vec3 tint;
+uniform float glow,density;
+varying vec3 n,v;
+varying float shade,high;
+void main(){
+ float rim=pow(1.-abs(dot(normalize(n),normalize(v))),1.6);
+ float solid=density*(.42+.75*rim);
+ float grain=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));
+ if(grain>solid)discard;
+ float scan=.9+.1*sin(high*46.);
+ vec3 c=mix(tint*.42*shade,tint*1.5+.22,rim)*(.45+glow)*scan;
+ gl_FragColor=vec4(c,1.);
+ #include <colorspace_fragment>
+}`,
   })
-  for (const { leg, arm, k } of limbs) {
-    ghost.children[body.children.indexOf(leg)].rotation.x = 0.5 * k
-    ghost.children[body.children.indexOf(arm)].rotation.set(-0.5 * k, 0, k * 0.32)
+  ghost.traverse((part) => {
+    if (part.isMesh) part.material = material
+  })
+  // A lunge: one knee driven forward, the other leg trailing, arms swept back.
+  const count = { leg: 0, arm: 0 }
+  for (const joint of ghost.children) {
+    if (!(joint.name in count)) continue
+    const k = count[joint.name]++ ? 1 : -1
+    if (joint.name === 'leg') {
+      joint.rotation.x = k > 0 ? 0.95 : -0.62
+      joint.getObjectByName('shin').rotation.x = k > 0 ? -1.15 : -0.35
+    } else {
+      joint.rotation.set(k > 0 ? -0.85 : 0.75, 0, k * 0.22)
+      joint.getObjectByName('fore').rotation.x = 0.8
+    }
   }
   // Grey while a release would only cancel, purple at stage I, vivid at stage II.
+  const grey = new T.Color(0x8c94a8),
+    purple = new T.Color(0x9b45ff)
   ghost.userData.showStage = (stage) => {
-    for (const material of palette.values()) {
-      const { grey, purple } = material.userData
-      material.color.copy(grey).lerp(purple, [0, 0.72, 1][stage])
-      material.emissive.copy(material.color)
-      material.emissiveIntensity = [0.12, 0.4, 0.95][stage]
-      material.opacity = [0.6, 0.82, 0.95][stage]
-    }
+    uniforms.tint.value.copy(grey).lerp(purple, [0, 0.8, 1][stage])
+    uniforms.glow.value = [0.22, 0.45, 0.85][stage]
+    uniforms.density.value = [0.62, 0.84, 1][stage]
   }
+  ghost.userData.showStage(1)
   return ghost
 }
 
-// Keep four articulated poses in one draw call. The proxy boxes use the live
-// outfit's part transforms, including the changing arm and leg angles.
+const TRAIL = 5
+
+// Five fading copies of the runner's last poses, one draw for each jointed part.
 export function afterimages(scene, body) {
-  const geo = new T.BoxGeometry(1, 1, 1)
-  const opacity = new T.InstancedBufferAttribute(new Float32Array(512), 1)
-  geo.setAttribute('density', opacity)
   const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    vertexShader: `attribute float density;varying float d;
- void main(){d=density;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying float d;
- void main(){
- float h=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
- if(h>d)discard;
- gl_FragColor=vec4(1.,.74,.018,.75);
+    vertexShader: `attribute float density;
+varying float d,rim;
+void main(){
+ d=density;
+ vec4 p=viewMatrix*instanceMatrix*vec4(position,1.);
+ vec3 n=normalize(mat3(viewMatrix)*mat3(instanceMatrix)*normal);
+ rim=1.-abs(dot(n,normalize(-p.xyz)));
+ gl_Position=projectionMatrix*p;
+}`,
+    fragmentShader: `varying float d,rim;
+void main(){
+ float h=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));
+ if(h>d*(.55+rim))discard;
+ gl_FragColor=vec4(mix(vec3(1.,.42,.05),vec3(1.,.9,.42),rim),.72);
  #include <colorspace_fragment>
- }`,
+}`,
   })
-  const ghosts = new T.InstancedMesh(geo, material, 512)
-  ghosts.frustumCulled = false
-  ghosts.visible = false
-  scene.add(ghosts)
-  const poses = Array.from({ length: 5 }, () => ({ mat: [], n: 0, age: 1 }))
-  const size = new T.Vector3(),
-    center = new T.Vector3()
+  const root = new T.Group()
+  root.visible = false
+  scene.add(root)
+  const parts = []
+  body.traverse((part) => {
+    if (!part.userData.part) return
+    const copies = new T.InstancedMesh(new T.BufferGeometry(), material, TRAIL)
+    copies.frustumCulled = false
+    const density = new T.InstancedBufferAttribute(new Float32Array(TRAIL), 1)
+    root.add(copies)
+    parts.push({ part, copies, density, worn: null })
+  })
+  const ages = Array(TRAIL).fill(1)
   let clock = 0,
     index = 0
   return (dt, running) => {
     if (!running) {
-      ghosts.visible = false
+      root.visible = false
       clock = 0
       return
     }
-    if (!ghosts.visible) for (const p of poses) p.age = 1
-    ghosts.visible = true
+    if (!root.visible) ages.fill(1)
+    root.visible = true
     if ((clock -= dt) <= 0) {
       clock = 0.037
-      const pose = poses[index++ % poses.length]
-      pose.n = pose.age = 0
+      const pose = index++ % TRAIL
+      ages[pose] = 0
       body.updateWorldMatrix(true, true)
-      body.traverseVisible((part) => {
-        if (!part.isMesh || pose.n >= 100) return
-        const geom = part.geometry
-        if (!geom.boundingBox) geom.computeBoundingBox()
-        geom.boundingBox.getSize(size)
-        geom.boundingBox.getCenter(center)
-        if (Math.min(size.x, size.y, size.z) < 0.084) return
-        const m = (pose.mat[pose.n] ??= new T.Matrix4())
-        m.makeTranslation(center).scale(size).premultiply(part.matrixWorld)
-        pose.n++
-      })
-    }
-    let n = 0
-    for (const pose of poses) {
-      if (pose.age > 0.245) continue
-      if (pose.age > 0.007)
-        for (let i = 0; i < pose.n; i++) {
-          ghosts.setMatrixAt(n, pose.mat[i])
-          opacity.setX(n++, 0.37 * (1 - pose.age / 0.245))
+      for (const entry of parts) {
+        // Share the outfit's shapes, adding only how solid each copy is.
+        if (entry.worn !== entry.part.geometry) {
+          entry.worn = entry.part.geometry
+          const shape = new T.BufferGeometry()
+          shape.setIndex(entry.worn.index)
+          for (const name of ['position', 'normal'])
+            shape.setAttribute(name, entry.worn.getAttribute(name))
+          shape.setAttribute('density', entry.density)
+          entry.copies.geometry = shape
         }
-      pose.age += dt
+        entry.copies.setMatrixAt(pose, entry.part.matrixWorld)
+        entry.copies.instanceMatrix.needsUpdate = true
+      }
     }
-    ghosts.count = n
-    opacity.needsUpdate = ghosts.instanceMatrix.needsUpdate = true
+    for (let i = 0; i < TRAIL; i++) ages[i] = Math.min(1, ages[i] + dt / 0.2)
+    for (const { density } of parts) {
+      ages.forEach((age, i) => density.setX(i, 0.62 * (1 - age) ** 1.3 * Math.min(1, age * 8)))
+      density.needsUpdate = true
+    }
   }
 }
