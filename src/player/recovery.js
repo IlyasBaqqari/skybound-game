@@ -55,6 +55,8 @@ export function createRecovery({
   }
 
   function nearSummit(x, z) {
+    if (region.file)
+      return !!race.summitSave && Math.hypot(x - race.summitSave.x, z - race.summitSave.z) < 130
     return region.isles
       ? Math.hypot(x + 276, z + 278) < 136
       : region.rift
@@ -216,7 +218,11 @@ export function createRecovery({
     player.pivot = null
     controls.lastForward = null
     controls.sprintKey = ''
-    trials.attempt = trials.practiceGate = null
+    // A route checkpoint keeps the run going after a fall.
+    const kept = !session.mode && trials.attempt?.saved ? trials.attempt : null
+    if (kept) kept.next = kept.saved.next
+    trials.attempt = kept
+    trials.practiceGate = null
     player.swimming = player.cutAway = false
     clearFlight()
     // A run that ends in a wall goes back to where it began.
@@ -235,11 +241,13 @@ export function createRecovery({
     player.kicked = false
     const p = rerun
       ? rerun
-      : afterCrash && !session.mode && race.summitSave && nearSummit(pos.x, pos.z)
-        ? race.summitSave
-        : afterCrash && !session.mode && player.safe
-          ? player.safe
-          : race.checkpoint
+      : kept
+        ? kept.saved.point
+        : afterCrash && !session.mode && race.summitSave && nearSummit(pos.x, pos.z)
+          ? race.summitSave
+          : afterCrash && !session.mode && player.safe
+            ? player.safe
+            : race.checkpoint
     if (session.mode) {
       race.nextGate = (race.checkpoint.order || 0) + 4
       for (const p of route) if (p.airLine) p.airIndex = 0

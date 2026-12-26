@@ -21,5 +21,9 @@ export function createLandscapePass({
     const pieces = level ? [] : discoveries(region.worldIndex, platforms, height, lightning)
     tide.load(level ? -1 : region.worldIndex, platforms, pieces, park.buoys)
   }
-  return { field, populate }
+  function settle() {
+    vegetation()
+    indexIsles()
+  }
+  return { field, populate, settle }
 }

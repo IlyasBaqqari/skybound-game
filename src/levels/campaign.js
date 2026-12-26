@@ -1,4 +1,11 @@
-import { worlds, accessible, worldName } from '../worlds/shared/portal.js'
+import {
+  accessible,
+  legacyCount,
+  order as worldOrder,
+  worldName,
+  worlds,
+} from '../worlds/registry.js'
+import { worldProgress } from '../worlds/format/progress.js'
 import { types } from '../player/abilities.js'
 
 // Course IDs are permanent save keys. Display order can change independently.
@@ -185,10 +192,11 @@ export function onboarding() {
       save()
     },
     seen(i) {
-      return !!(data.seen & (1 << i))
+      return i < legacyCount ? !!(data.seen & (1 << i)) : !!data.files?.includes(worlds[i].id)
     },
     visited(i) {
-      data.seen |= 1 << i
+      if (i < legacyCount) data.seen |= 1 << i
+      else data.files = [...new Set([...(data.files ?? []), worlds[i].id])]
       if (data.phase === 'tour') data.phase = 'explore'
       save()
     },
@@ -284,6 +292,11 @@ export function levelList(enter, format) {
     list.append(panel)
   }
 }
+const filePuzzle = (world) => ({
+  kind: world.file.puzzle?.reward,
+  count: worldProgress(world).pieces.size,
+  total: world.file.puzzle?.pieces?.length ?? 0,
+})
 export function progress(counts, puzzles, storage) {
   const el = $('progressView')
   const meter = (name, n, total, color) =>
@@ -304,8 +317,9 @@ export function progress(counts, puzzles, storage) {
     ' power slot' +
     (storage === 1 ? '' : 's') +
     '</span></h3><div class="worldStats">' +
-    worlds
-      .map(({ total, token }, i) => {
+    worldOrder
+      .map((i) => {
+        const { total, token } = worlds[i]
         const found = accessible(i, counts)
         if (!found)
           return (
@@ -313,16 +327,22 @@ export function progress(counts, puzzles, storage) {
             worldName(i, counts) +
             '</h4><em>Portal locked</em></article>'
           )
-        const p = puzzles[i],
-          power = types[p.kind]
+        const p = puzzles[i] ?? filePuzzle(worlds[i]),
+          power = types[p.kind] ?? { name: 'Puzzle', color: '#5fe3c0' }
         return (
           '<article><h4>' +
           worldName(i, counts) +
           '</h4>' +
           meter(token[0].toUpperCase() + token.slice(1) + 's', counts[i], total, '#ff9852') +
-          meter(power.name, p.count, p.total, power.color) +
+          (p.total ? meter(power.name, p.count, p.total, power.color) : '') +
           '<em>' +
-          (p.count === p.total ? 'Power unlocked' : 'Find the puzzle pieces') +
+          (!p.total
+            ? ''
+            : p.count < p.total
+              ? 'Find the puzzle pieces'
+              : types[p.kind]
+                ? 'Power unlocked'
+                : 'Puzzle complete') +
           '</em></article>'
         )
       })

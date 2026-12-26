@@ -1,23 +1,15 @@
 import * as T from 'three'
 import '../../../styles/portal.css'
+import { accessible, nextWorld, order, worldName, worlds } from '../registry.js'
 
 const $ = (id) => document.getElementById(id)
-export const threshold = 200
 export const portals = [
   [-21, 14, -2],
   [-258, 52, 256],
   [392, 15, 399],
 ]
-export const worlds = [
-  { name: 'Highland Park', token: 'ring', total: 300, goal: threshold },
-  { name: 'Saffron Rift', token: 'coin', total: 300, goal: threshold },
-  { name: 'Solara Isles', token: 'slice', total: 500, goal: 350 },
-]
-export const accessible = (i, counts) =>
-  i === 0 || (accessible(i - 1, counts) && counts[i - 1] >= worlds[i - 1].goal)
-// Worlds stay unnamed until their portal opens.
-export const worldName = (i, counts) =>
-  accessible(i, counts) ? worlds[i].name : 'Undiscovered world'
+// Where the current world's portal stands. World files can leave it out.
+export const portalAt = (i) => portals[i] ?? worlds[i].file?.portal?.at
 // The unlock moment, in seconds. Wipes cover each cut between the two cameras.
 const reveal = { cut: 1.18, charge: 1.5, ignite: 2.75, title: 3.2, titleEnds: 7.1, back: 7.3 }
 const wipeLead = 0.47,
@@ -159,26 +151,42 @@ export function makePortal(scene, travel) {
     exit(current)
   }
   $('stay').onclick = () => exit(current)
-  const cards = worlds.map((_, i) => {
-    const card = document.createElement('button')
-    card.dataset.world = i
-    card.innerHTML = '<span></span><small></small>'
-    card.onclick = () => exit(i)
-    $('worldCards').append(card)
-    return card
-  })
+  // Listed worlds, and the one being visited if it is still a draft.
+  let cards = []
+  function deal() {
+    const shown = order.includes(current) ? order : [...order, current]
+    cards = shown.map((i) => {
+      const card = document.createElement('button')
+      card.dataset.world = i
+      card.innerHTML = '<span></span><small></small>'
+      card.onclick = () => exit(i)
+      return card
+    })
+    $('worldCards').replaceChildren(...cards)
+  }
+  deal()
   function select(counts) {
+    deal()
     const here = worlds[current]
     $('stay').textContent = 'Exit in ' + here.name
     $('portalStatus').textContent = here.name + '  ·  ' + counts[current] + ' ' + here.token + 's'
-    cards.forEach((card, i) => {
-      const open = accessible(i, counts),
-        place = worlds[i]
+    cards.forEach((card) => {
+      const i = +card.dataset.world,
+        open = i === current || accessible(i, counts),
+        place = worlds[i],
+        before = worlds[order[order.indexOf(i) - 1]]
       card.disabled = !open
       card.classList.toggle('undiscovered', !open)
-      card.querySelector('span').textContent = worldName(i, counts)
+      card.querySelector('span').textContent = open ? place.name : worldName(i, counts)
       card.setAttribute('aria-current', String(current === i))
-      card.id = i === 2 ? 'islandCard' : i === (current === 1 ? 0 : 1) ? 'travel' : 'homeCard'
+      card.id =
+        i > 2
+          ? 'world-' + place.id
+          : i === 2
+            ? 'islandCard'
+            : i === (current === 1 ? 0 : 1)
+              ? 'travel'
+              : 'homeCard'
       card.querySelector('small').textContent = open
         ? (current === i ? 'Here · ' : '') +
           counts[i] +
@@ -187,32 +195,29 @@ export function makePortal(scene, travel) {
           ' ' +
           place.token +
           's'
-        : accessible(i - 1, counts)
-          ? 'Requires ' +
-            worlds[i - 1].goal +
-            ' ' +
-            worlds[i - 1].token +
-            's in ' +
-            worlds[i - 1].name
+        : accessible(worlds.indexOf(before), counts)
+          ? 'Requires ' + before.goal + ' ' + before.token + 's in ' + before.name
           : 'Open the previous portal first'
     })
     menu.showModal()
   }
   function update(counts) {
-    ready = counts[0] >= threshold && (phase !== 'reveal' || time >= reveal.ignite)
+    const { goal, token } = worlds[current],
+      first = order[0],
+      // The portal works once it has somewhere to go.
+      open = order.some((i) => i !== current && accessible(i, counts))
+    ready = open && (phase !== 'reveal' || time >= reveal.ignite)
     if (ready) readout.hidden = true
     else {
-      $('gateRings').textContent = counts[0] + ' / ' + threshold + ' rings'
-      $('needed').textContent = threshold - counts[0] + ' more to open'
-      readout.style.setProperty('--filled', (100 * counts[0]) / threshold + '%')
+      $('gateRings').textContent = counts[current] + ' / ' + goal + ' ' + token + 's'
+      $('needed').textContent = goal - counts[current] + ' more to open'
+      readout.style.setProperty('--filled', (100 * counts[current]) / goal + '%')
     }
-    progress.geometry.setDrawRange(0, 6 * Math.min(threshold, counts[0]))
-    outer.visible = channel.visible = current > 0
-    outer.material.color.set(current === 2 ? 0xff4791 : aqua)
-    outer.geometry.setDrawRange(
-      0,
-      6 * Math.floor(200 * Math.min(1, counts[current] / worlds[current].goal)),
-    )
+    const lap = (i) => 6 * Math.floor(200 * Math.min(1, counts[i] / worlds[i].goal))
+    progress.geometry.setDrawRange(0, lap(first))
+    outer.visible = channel.visible = current !== first
+    outer.material.color.set(token === 'slice' ? 0xff4791 : aqua)
+    outer.geometry.setDrawRange(0, lap(current))
     hub.material.color.set(ready ? 0xffdc75 : 0x8496af)
     hub.material.emissive.set(ready ? 0xff7516 : 0x000000)
     beam.visible = ready
@@ -224,7 +229,7 @@ export function makePortal(scene, travel) {
     reveal() {
       const { goal, token } = worlds[current]
       title.querySelector('span').textContent = 'New world discovered'
-      title.querySelector('b').textContent = worlds[current + 1].name
+      title.querySelector('b').textContent = worlds[nextWorld(current)].name
       title.querySelector('em').textContent = goal + ' ' + token + 's · Portal now open'
       phase = 'reveal'
       time = 0
@@ -264,10 +269,11 @@ export function makePortal(scene, travel) {
     },
     place(enabled, index, counts) {
       reset()
-      block = index > 0
-      root.visible = enabled
+      const at = portalAt(index)
+      block = index !== order[0]
+      root.visible = enabled && !!at
       current = index
-      root.position.set(...portals[current])
+      if (at) root.position.set(...at)
       update(counts)
     },
     get busy() {
@@ -289,7 +295,7 @@ export function makePortal(scene, travel) {
         beam.scale.y = Math.max(0.001, rise)
         beam.position.y = 0.28 + 2.5 * rise
         // The goal ring sweeps shut first, then the beam and three shockwaves fire.
-        const lap = current ? outer : progress
+        const lap = current === order[0] ? progress : outer
         const wound = smooth(time, reveal.charge, reveal.ignite)
         lap.geometry.setDrawRange(0, 6 * Math.floor(200 * wound))
         marks.forEach((m, i) => m.scale.setScalar(time > reveal.ignite || i / 8 < wound ? 1.7 : 1))
@@ -387,7 +393,7 @@ export function makePortal(scene, travel) {
               3,
               11,
             )
-      if (current === 2)
+      if (worlds[current].climate === 'isles')
         beam.material.uniforms.fade.value *= Math.exp(
           -((scene.fog.density * root.position.distanceTo(camera.position)) ** 2),
         )

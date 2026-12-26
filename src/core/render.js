@@ -30,11 +30,12 @@ export function createRender({
     if (session.mode) $('time').textContent = formatTime(race.elapsed)
     rings.forEach(
       (r, i) =>
-        (r.rotation.y = region.isles
-          ? player.yaw + 0.61 * Math.sin(now * 0.0024 + i)
-          : region.rift
-            ? now * 0.002 + i
-            : Math.sin(now * 0.002 + i) * 0.76),
+        (r.rotation.y =
+          region.token === 'slice'
+            ? player.yaw + 0.61 * Math.sin(now * 0.0024 + i)
+            : region.token === 'coin'
+              ? now * 0.002 + i
+              : Math.sin(now * 0.002 + i) * 0.76),
     )
   }
 

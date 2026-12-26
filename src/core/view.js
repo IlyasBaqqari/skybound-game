@@ -77,10 +77,11 @@ export function createView({
           0.00245,
           T.MathUtils.smoothstep(pos.y, 40, 220),
         )
-      : region.isles
+      : region.climate === 'isles'
         ? T.MathUtils.lerp(0.0068, 0.00152, T.MathUtils.smoothstep(altitude, 60, 176))
-        : (region.rift ? 0.00285 : 0.0034) - 0.0021 * T.MathUtils.smoothstep(altitude, 60, 150)
-    scene.fog.density *= mechanics.camera.haze
+        : (region.climate === 'rift' ? 0.00285 : 0.0034) -
+          0.0021 * T.MathUtils.smoothstep(altitude, 60, 150)
+    scene.fog.density *= mechanics.camera.haze * (region.mist ?? 1)
     waterMaterial.uniforms.mist.value = scene.fog.density
     sky.position.copy(camera.position)
     const focus = tour.active ? camera.position : portal.cutaway ? portal.root.position : pos

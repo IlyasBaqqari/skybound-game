@@ -95,7 +95,7 @@ export function createSimulation({
       wreck('lava')
     }
     if (!session.studioBlank && !transition.wipe && !player.crash && !race.won) {
-      if (region.worldIndex)
+      if (region.worldIndex && !region.file)
         trials.descent.step(
           dt,
           pos,

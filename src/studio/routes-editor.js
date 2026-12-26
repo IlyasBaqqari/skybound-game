@@ -1,14 +1,7 @@
 import * as T from 'three'
+import { drawPaths } from '../worlds/format/paths.js'
 
-const paints = {
-  Gravel: ['#887461', '#d4be9c'],
-  Road: ['#d4bc91', '#535f6c'],
-  Dirt: ['#986b46', '#de9d55'],
-  Stone: ['#645f5a', '#aba8a4'],
-  Sand: ['#b4783e', '#f2cc80'],
-  Trail: ['#795b42', '#bea677'],
-}
-export function pathEditor(game, $, draft, change, focus, notify, arm) {
+export function pathEditor(game, $, draft, change, focus, notify, arm, newId) {
   const {
     paving,
     terrain: { surface, region },
@@ -87,29 +80,9 @@ export function pathEditor(game, $, draft, change, focus, notify, arm) {
       },
     })
     if (!game.session.studioBlank) game.roads(trace)
-    const scale = 3072 / (region.isles ? 1080 : 800)
+    const scale = 3072 / (region.wide ? 1080 : 800)
     ctx.setTransform(scale, 0, 0, scale, 1536, 1536)
-    ctx.lineJoin = ctx.lineCap = 'round'
-    for (const p of draft().paths) {
-      if (p.hidden || p.points.length < 2) continue
-      ctx.beginPath()
-      for (const pt of p.points) ctx.lineTo(pt.x, pt.z)
-      const [edge, base] = paints[p.style] ?? paints.Trail
-      for (const [width, color, dash] of [
-        [p.width, edge, []],
-        [p.width * 0.86, base, []],
-        ...(p.style === 'Road'
-          ? [[0.2, '#ffedb0', [3, 4]]]
-          : p.style === 'Gravel'
-            ? [[p.width * 0.42, '#bdab94', [0.18, 1.7]]]
-            : []),
-      ]) {
-        ctx.lineWidth = width
-        ctx.strokeStyle = color
-        ctx.setLineDash(dash)
-        ctx.stroke()
-      }
-    }
+    drawPaths(ctx, draft().paths)
     ctx.restore()
     paving.needsUpdate = true
     list()
@@ -169,7 +142,7 @@ export function pathEditor(game, $, draft, change, focus, notify, arm) {
       if (draft().paths.length >= 500) return notify('Path limit reached')
       drag = {
         item: {
-          id: crypto.randomUUID(),
+          id: newId('Path'),
           name: $('pathName').value.trim() || 'Path ' + (all().length + 1),
           style: $('pathStyle').value,
           width: +$('pathWidth').value,

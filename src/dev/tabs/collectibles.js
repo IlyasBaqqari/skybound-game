@@ -1,6 +1,6 @@
 import { outfits } from '../../cosmetics/outfits.js'
 import { sliceSlotCost } from '../../player/abilities.js'
-import { accessible, worlds } from '../../worlds/shared/portal.js'
+import { accessible, legacyCount, nextWorld, worlds } from '../../worlds/registry.js'
 import { el } from '../elements.js'
 
 const WORLD_ACCENTS = ['#ff9852', '#ffb560', '#27f6db']
@@ -13,13 +13,14 @@ const OUTFIT_RANGES = [
 function goals(world) {
   const names = new Map()
   const add = (count, name) => names.set(count, [...(names.get(count) || []), name])
-  for (const { name, cost } of outfits.slice(...OUTFIT_RANGES[world])) if (cost) add(cost, name)
-  add(worlds[world].goal, world < 2 ? 'Portal' : 'Outer ring')
+  for (const { name, cost } of outfits.slice(...(OUTFIT_RANGES[world] ?? [0, 0])))
+    if (cost) add(cost, name)
+  add(worlds[world].goal, world === 2 ? 'Outer ring' : 'Portal')
   if (world === 2) add(sliceSlotCost, 'Power slot')
   add(worlds[world].total, 'All')
   return [...names].sort(([a], [b]) => a - b)
 }
-const openAreas = [false, false, false]
+const openAreas = []
 
 export function renderCollectibles(ui, snap) {
   const { body, render, setStatus, save } = ui
@@ -28,11 +29,11 @@ export function renderCollectibles(ui, snap) {
   worlds.forEach((world, worldIndex) => {
     const count = snap.counts[worldIndex]
     const max = world.total
-    const accent = WORLD_ACCENTS[worldIndex]
+    const accent = WORLD_ACCENTS[worldIndex] ?? '#5fe3c0'
     const tokenPlural = world.token + 's'
-    const portalReady = accessible(worldIndex + 1, snap.counts)
+    const portalReady = accessible(nextWorld(worldIndex), snap.counts)
     const statusLabel =
-      worldIndex < 2
+      worldIndex !== 2
         ? count >= world.goal
           ? 'Portal unlocked'
           : world.goal - count + ' to portal'
@@ -49,7 +50,12 @@ export function renderCollectibles(ui, snap) {
         el('span', {
           class: 'dtCardSub',
           text:
-            count + ' / ' + max + ' · ' + statusLabel + (worldIndex < 2 && portalReady ? ' ✓' : ''),
+            count +
+            ' / ' +
+            max +
+            ' · ' +
+            statusLabel +
+            (worldIndex !== 2 && portalReady ? ' ✓' : ''),
         }),
       ]),
     )
@@ -113,14 +119,19 @@ export function renderCollectibles(ui, snap) {
     )
 
     const areaStats = save.areaStats(worldIndex)
-    const details = el('details', { class: 'dtAreasToggle', open: openAreas[worldIndex] })
+    const details = el('details', { class: 'dtAreasToggle', open: !!openAreas[worldIndex] })
     details.ontoggle = () => {
       openAreas[worldIndex] = details.open
     }
     const completedSets = areaStats.filter((a) => a.total > 0 && a.found === a.total).length
     details.append(
       el('summary', {
-        text: 'Flight gear areas (' + completedSets + ' / ' + areaStats.length + ' sets complete)',
+        text:
+          (worldIndex < legacyCount ? 'Flight gear areas (' : 'Places (') +
+          completedSets +
+          ' / ' +
+          areaStats.length +
+          ' sets complete)',
       }),
     )
 

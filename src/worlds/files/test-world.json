@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "id": "test-world",
+  "name": "Test world",
+  "climate": "highland",
+  "rules": "regular",
+  "size": "standard",
+  "goal": 3,
+  "ground": { "height": 14, "sea": null },
+  "start": { "id": "start", "at": [0, 14, 20] },
+  "portal": { "id": "portal", "at": [-20, 14, 0], "yaw": 90 },
+  "places": [
+    { "id": "place-decks", "name": "Decks", "color": "#ff8744", "shape": "circle", "at": [0, 8, -10], "size": [40, 40, 40] }
+  ],
+  "routes": [
+    { "id": "route-steps", "name": "First steps", "skill": "Jump between the decks", "steps": [{ "id": "step-in", "at": [0, 14, 6] }, { "object": "deck-1" }, { "object": "deck-2", "checkpoint": true }, { "object": "deck-3" }] }
+  ],
+  "puzzle": {
+    "name": "Test puzzle",
+    "reward": null,
+    "pieces": [
+      { "id": "piece-1", "at": [8, 14, 12], "hint": "Beside the start." },
+      { "id": "piece-2", "at": [12, 14, 12], "hint": "Near the first." },
+      { "id": "piece-3", "at": [16, 14, 12] },
+      { "id": "piece-4", "at": [20, 14, 12] }
+    ]
+  },
+  "collectibles": [
+    { "id": "ring-1", "at": [0, 14, 14] },
+    { "id": "ring-2", "at": [0, 15.4, 0] },
+    { "id": "ring-3", "at": [0, 16.4, -9] },
+    { "id": "ring-4", "at": [30, 14, 30] }
+  ],
+  "pickups": [
+    { "id": "jump-1", "kind": "Jump", "at": [-6, 14, 14] },
+    { "id": "run-1", "kind": "Run", "at": [-9, 14, 14] },
+    { "id": "bolt-1", "kind": "Flow bolt", "at": [-12, 14, 14] }
+  ],
+  "platforms": [
+    { "id": "deck-1", "style": "deck", "at": [0, 14, 0], "size": [5, 1.4, 5] },
+    { "id": "deck-2", "style": "deck", "at": [0, 14, -9], "size": [5, 2.4, 5] },
+    { "id": "deck-3", "style": "house", "at": [0, 14, -20], "size": [10, 4, 9.5], "guides": "Sides" }
+  ],
+  "props": [
+    { "id": "tree-1", "style": "highland-0", "at": [15, 14, -5], "size": [5, 9, 5] },
+    { "id": "tree-2", "style": "isles-3", "at": [22, 14, -5], "size": [6, 9, 6], "turn": [0, 40, 0] }
+  ],
+  "strokes": [
+    { "id": "raise-1", "mode": "Raise", "at": [50, 14, -40], "radius": 30, "strength": 9 },
+    { "id": "dig-1", "mode": "Excavate", "at": [-45, 9, 30], "radius": 16, "strength": 1, "hardness": 0.48 }
+  ],
+  "pools": [
+    { "id": "pool-1", "kind": "Water", "at": [-45, 13, 30], "bed": 9, "carve": "dig-1" }
+  ],
+  "paths": [
+    { "id": "path-1", "name": "Main path", "style": "Gravel", "width": 4, "points": [[-20, 0], [-8, 10], [0, 20], [30, 30]] }
+  ]
+}

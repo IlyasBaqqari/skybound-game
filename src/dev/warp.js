@@ -1,5 +1,6 @@
 import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
-import { portals } from '../worlds/shared/portal.js'
+import { portalAt } from '../worlds/shared/portal.js'
+import { legacyCount, worlds } from '../worlds/registry.js'
 
 // Moves the player to other places, worlds, levels and checkpoints. Landings are
 // checked against lava, water, slopes and walls before anyone is dropped on them.
@@ -239,7 +240,9 @@ export function createWarp(game) {
   }
   function toPortal() {
     if (session.mode) return false
-    const [x, y, z] = portals[region.worldIndex]
+    const at = portalAt(region.worldIndex)
+    if (!at) return false
+    const [x, y, z] = at
     return placeNear({ x, y: y + 1.13, z }, 7.2)
   }
   function toCollectible() {
@@ -252,22 +255,30 @@ export function createWarp(game) {
     return nearest(left.map((o) => o.root.position)).some((position) => placeNear(position, 4.2))
   }
 
-  const landmarks = [
+  const placesIn = ({ file }) =>
+    (file.places ?? []).map(({ name, at, size }) => ({
+      name,
+      x: at[0],
+      z: at[2],
+      radius: Math.max(size[0], size[2]) / 2,
+    }))
+  const landmarks = () => [
     collections.areas,
     collections.coinAreas.filter((a) => a.radius > 0),
     collections.sliceAreas.filter((a) => a.radius > 0),
+    ...worlds.slice(legacyCount).map(placesIn),
   ]
   // Takes the landmark's name or its place in the list.
   function toLandmark(world, which) {
-    const names = landmarks[world]?.map((a) => a.name)
-    if (!names) throw Error('Unknown world: ' + world + '. Use 0, 1 or 2')
+    const names = landmarks()[world]?.map((a) => a.name)
+    if (!names) throw Error('Unknown world: ' + world + '. Use 0 to ' + (worlds.length - 1))
     const index =
       typeof which === 'string'
         ? names.findIndex((name) => name.toLowerCase() === which.toLowerCase())
         : which
     if (!names[index]) throw Error('Unknown landmark: ' + which + '. Try ' + names.join(', '))
     if (session.mode || region.worldIndex !== world) toWorld(world)
-    return placeAt(findSafeLandmarkSpot(landmarks[world][index]))
+    return placeAt(findSafeLandmarkSpot(region.places?.[index] ?? landmarks()[world][index]))
   }
   // Leave Y empty to land on the nearest safe ground. A given Y is used as is.
   function toCoords(x, y, z) {
@@ -303,7 +314,9 @@ export function createWarp(game) {
   return {
     place,
     here,
-    landmarks,
+    get landmarks() {
+      return landmarks()
+    },
     checkpoints,
     toWorld,
     toLevel,

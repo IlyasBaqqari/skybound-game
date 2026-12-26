@@ -36,6 +36,7 @@ export function createRadar({
   }
 
   function localArea() {
+    if (region.file) return navigation.areaAt(pos)
     if (region.isles) return islandArea()
     if (region.rift) return riftArea()
     if (lakeRadius(pos.x, pos.z) < 1.12) return areas[13]

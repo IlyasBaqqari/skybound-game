@@ -13,7 +13,7 @@ export function createGrid({ region }) {
   const flooded = new Uint8Array(heights.length)
 
   function axisIndex(x, a, b) {
-    if (region.isles) return (x + 540) / 2.25
+    if (region.wide) return (x + 540) / 2.25
     return x < a ? (x + 400) / 2 : (a + 400) / 2 + (x < b ? x - a : b - a + (x - b) / 2)
   }
 

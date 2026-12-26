@@ -1,4 +1,4 @@
-import { collider } from './catalog.js'
+import { collider } from '../worlds/format/assets.js'
 import { drawMap } from '../ui/map.js'
 
 // The editor's map is the chart the playtest uses, painted from the edited

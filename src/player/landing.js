@@ -107,6 +107,11 @@ export function createLanding({
         return
       }
       practiceLanding(p)
+      if (p.gate) {
+        if (race.summitSave !== p) toast('Checkpoint')
+        race.summitSave = race.checkpoint = p
+        return
+      }
       if (p.kind === 'pad') {
         player.vy = mechanics.jump.pad
         player.contact = 1

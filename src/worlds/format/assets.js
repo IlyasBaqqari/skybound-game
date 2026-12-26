@@ -1,6 +1,7 @@
 import * as T from 'three'
-import { angles } from '../worlds/shared/pieces.js'
+import { angles } from '../shared/pieces.js'
 import { buildPlatform, platformStyles, propModel, propStyles } from './styles.js'
+import { markers } from './format.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Asset origins are on the ground. Dimensions double as the collision contract.
@@ -16,6 +17,7 @@ asset('Gameplay', 'Dash', '#c899ff', 1, 1, 1)
 asset('Gameplay', 'Run', '#ffd457', 1, 1, 1)
 asset('Gameplay', 'Flow bolt', '#9dff45', 1, 1, 1)
 asset('Terrain', 'Replica', '#ffffff', 1, 1, 1)
+for (const [name, { w, h, d }] of Object.entries(markers)) asset('World', name, '#ffffff', w, h, d)
 export const gameplay = ['Collectible', 'Jump', 'Dash', 'Run', 'Flow bolt']
 // Early drafts used simplified stand-ins. They still load and look the same,
 // but new pieces come from the game's builders in styles.js.
@@ -204,6 +206,12 @@ export function makeAsset(o, kit) {
       box(c, 0, 0.94, 0, 1, 0.12, 1)
       for (let i = 0; i < 10; i++)
         box(i % 2 ? dark : '#ffffff', i * 0.09 - 0.405, 0.94, 0.52, 0.09, 0.08, 0.05)
+      break
+    case 'Start':
+    case 'Portal':
+    case 'Route step':
+    case 'Puzzle piece':
+      root.add(kit.marker(k))
       break
     case 'Collectible':
     case 'Flow bolt':

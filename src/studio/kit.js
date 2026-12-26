@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { Abilities } from '../player/abilities.js'
-import { worlds } from '../worlds/shared/portal.js'
+import { worlds } from '../worlds/registry.js'
+import { markers, rules, tokens } from '../worlds/format/format.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { milestones } from '../progression/rewards.js'
 import { createBolts } from '../progression/bolts.js'
 import { sliceGeometry } from '../worlds/solara-isles/isles.js'
@@ -25,7 +27,7 @@ export function createKit(game) {
   }
   const built = new Map()
   let style = { shape: 'Original', tint: '#ffffff', size: 1 }
-  const native = () => ['Ring', 'Coin', 'Slice'][terrain.region.worldIndex]
+  const native = () => tokens[terrain.region.token]
   function shape() {
     return session.mode ? 'Ring' : style.shape === 'Original' ? native() : style.shape
   }
@@ -75,6 +77,55 @@ export function createKit(game) {
     })
     return obj
   }
+  // Simple stand-ins for the parts of a world the game draws for itself. They
+  // have a fixed size, so cancel the scale the handles use.
+  function marker(kind) {
+    const group = new T.Group(),
+      { w, h, d } = markers[kind]
+    const add = (geometry, color, y, glow = 0) => {
+      const m = new T.Mesh(
+        geometry.translate(0, y, 0),
+        new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: glow }),
+      )
+      m.castShadow = m.receiveShadow = true
+      group.add(m)
+      return m
+    }
+    const arrow = (y, size, color) =>
+      add(
+        new T.ConeGeometry(size, size * 1.8, 3).rotateX(-Math.PI / 2),
+        color,
+        0,
+        0.4,
+      ).position.set(0, y, -size * 1.6)
+    if (kind === 'Start') {
+      add(new T.CylinderGeometry(1.4, 1.5, 0.14, 32), 0xff732b, 0.07, 0.25)
+      add(new T.CapsuleGeometry(0.34, 1.1, 4, 12), 0xffb27c, 1.05, 0.2)
+      arrow(0.3, 0.5, 0xffffff)
+    } else if (kind === 'Portal') {
+      add(new T.CylinderGeometry(5.45, 5.75, 0.48, 48), 0x283552, 0.01)
+      add(new T.CylinderGeometry(3.91, 3.91, 0.11, 48), 0x8496af, 0.235)
+      add(new T.TorusGeometry(4.55, 0.32, 8, 64).rotateX(Math.PI / 2), 0x44ffed, 0.25, 0.7)
+      arrow(0.5, 1, 0x44ffed)
+    } else if (kind === 'Route step') {
+      add(new T.CylinderGeometry(2.5, 2.7, 0.12, 28), 0x1c4b55, 0.06, 0.1)
+      add(new T.TorusGeometry(2.3, 0.09, 6, 40).rotateX(Math.PI / 2), 0x28ffd2, 0.14, 0.8)
+    } else {
+      add(
+        mergeGeometries([
+          new T.BoxGeometry(1, 1, 0.22),
+          new T.CylinderGeometry(0.24, 0.24, 0.22, 16).rotateX(Math.PI / 2).translate(0, 0.62, 0),
+          new T.CylinderGeometry(0.24, 0.24, 0.22, 16).rotateX(Math.PI / 2).translate(-0.62, 0, 0),
+        ]),
+        0x5fe3c0,
+        1.4,
+        0.6,
+      )
+      add(new T.CylinderGeometry(0.05, 0.05, 0.8, 6), 0xffffff, 0.4, 0.3)
+    }
+    group.scale.set(1 / w, 1 / h, 1 / d)
+    return group
+  }
   function sync(next, entries, areaFor) {
     placeFor = areaFor
     if (next.tint !== style.tint || built.size > 100) {
@@ -95,13 +146,18 @@ export function createKit(game) {
   }
   function general($, draft) {
     const i = terrain.region.worldIndex,
-      level = !!session.mode
+      level = !!session.mode,
+      file = draft.world
     $('rules').hidden = level
     $('practice').hidden = !level
     $('worldTab').querySelector('span').textContent = level ? 'Level' : 'World'
     $('worldHeading').textContent = level ? 'Level settings' : 'World settings'
     $('areasTab').hidden = level
-    $('kind').textContent = level ? 'Timed level' : i === 2 ? 'Checkpoint world' : 'Standard world'
+    $('kind').textContent = level
+      ? 'Timed level'
+      : (file ? file.rules === 'checkpoint' : i === 2)
+        ? 'Checkpoint world'
+        : 'Standard world'
     $('spawn').textContent = level ? 'Play from level start' : 'Play from world start'
     const empty = Object.values(draft.edits).filter(
       (e) => e.kind === 'Collectible' && e.removed,
@@ -113,13 +169,16 @@ export function createKit(game) {
           : worlds[i].total) -
         empty +
         ' / ' +
-        worlds[i].total +
+        (file ? rules[file.rules] : worlds[i].total) +
         ' collectibles · ' +
         terrain.region.limit * 2 +
         ' m across'
     if (!level) {
       $('tiers').replaceChildren()
-      for (const step of milestones(i, [0, 5, 10][i], [5, 10, 19][i])) {
+      const tiers = file
+        ? [{ cost: file.goal, name: 'Opens the next world' }]
+        : milestones(i, [0, 5, 10][i], [5, 10, 19][i])
+      for (const step of tiers) {
         const row = document.createElement('div')
         row.textContent = step.cost + ' · ' + step.name
         $('tiers').append(row)
@@ -130,5 +189,5 @@ export function createKit(game) {
       $('nativeLabel').textContent = 'Original: ' + native()
     }
   }
-  return { model, sync, general }
+  return { model, marker, sync, general }
 }

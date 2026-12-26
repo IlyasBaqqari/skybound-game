@@ -1,11 +1,11 @@
 import * as T from 'three'
+import progression from '../worlds/progression.json'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // Each runner owns its materials. No tint changes reach the scenery.
 export const outfits = [
   {
     name: 'Trailblazer',
-    cost: 0,
     accent: '#ff833d',
     shell: 0xff570d,
     trim: 0xff7217,
@@ -15,7 +15,6 @@ export const outfits = [
   },
   {
     name: 'Seafoam',
-    cost: 30,
     accent: '#40eed4',
     shell: 0x00baa7,
     trim: 0x7afbe2,
@@ -25,7 +24,6 @@ export const outfits = [
   },
   {
     name: 'Wildberry',
-    cost: 80,
     accent: '#ff65bd',
     shell: 0xec2481,
     trim: 0xff75b6,
@@ -35,7 +33,6 @@ export const outfits = [
   },
   {
     name: 'Nightglide',
-    cost: 150,
     accent: '#79caff',
     shell: 0x253269,
     trim: 0x625bff,
@@ -45,7 +42,6 @@ export const outfits = [
   },
   {
     name: 'Solar Crown',
-    cost: 300,
     accent: '#ffcf55',
     shell: 0xfff6db,
     trim: 0xffac19,
@@ -55,7 +51,6 @@ export const outfits = [
   },
   {
     name: 'Dune Scout',
-    cost: 0,
     accent: '#ffb560',
     shell: 0xd9a46e,
     trim: 0x147a83,
@@ -65,7 +60,6 @@ export const outfits = [
   },
   {
     name: 'Hibiscus',
-    cost: 30,
     accent: '#ff7159',
     shell: 0xc62245,
     trim: 0xff843d,
@@ -75,7 +69,6 @@ export const outfits = [
   },
   {
     name: 'Blue Lotus',
-    cost: 80,
     accent: '#65c2ff',
     shell: 0x2a52aa,
     trim: 0x2fe9ef,
@@ -85,7 +78,6 @@ export const outfits = [
   },
   {
     name: 'Scarab',
-    cost: 150,
     accent: '#60ffca',
     shell: 0x07645e,
     trim: 0x17c698,
@@ -95,7 +87,6 @@ export const outfits = [
   },
   {
     name: 'Eclipse',
-    cost: 300,
     accent: '#da8eff',
     shell: 0x391757,
     trim: 0x9134ef,
@@ -105,7 +96,6 @@ export const outfits = [
   },
   {
     name: 'Island Skipper',
-    cost: 0,
     accent: '#27f6db',
     shell: 0x00a6a9,
     trim: 0xff7b32,
@@ -115,7 +105,6 @@ export const outfits = [
   },
   {
     name: 'Guava',
-    cost: 50,
     accent: '#ff7892',
     shell: 0xf44561,
     trim: 0x98eb52,
@@ -125,7 +114,6 @@ export const outfits = [
   },
   {
     name: 'Marlin',
-    cost: 100,
     accent: '#50baff',
     shell: 0x2c42bb,
     trim: 0x34e7ff,
@@ -135,7 +123,6 @@ export const outfits = [
   },
   {
     name: 'Reef Diver',
-    cost: 150,
     accent: '#ffb452',
     shell: 0xdc6c1f,
     trim: 0x96402c,
@@ -145,7 +132,6 @@ export const outfits = [
   },
   {
     name: 'Manta',
-    cost: 200,
     accent: '#8da3ff',
     shell: 0x384176,
     trim: 0x6873f7,
@@ -155,7 +141,6 @@ export const outfits = [
   },
   {
     name: 'Lionfish',
-    cost: 250,
     accent: '#ff7972',
     shell: 0xb72b3f,
     trim: 0xf75823,
@@ -165,7 +150,6 @@ export const outfits = [
   },
   {
     name: 'Firebird',
-    cost: 300,
     accent: '#ff7034',
     shell: 0x8b142f,
     trim: 0xff6321,
@@ -175,7 +159,6 @@ export const outfits = [
   },
   {
     name: 'Storm Macaw',
-    cost: 400,
     accent: '#45e3ff',
     shell: 0x24227b,
     trim: 0x197aff,
@@ -185,7 +168,6 @@ export const outfits = [
   },
   {
     name: 'Sol Invictus',
-    cost: 500,
     accent: '#ffda72',
     shell: 0xfff4dc,
     trim: 0xff672d,
@@ -195,7 +177,6 @@ export const outfits = [
   },
   {
     name: 'Street Rebel',
-    cost: 0,
     accent: '#ff4696',
     shell: 0x322343,
     trim: 0xff247a,
@@ -205,7 +186,6 @@ export const outfits = [
   },
   {
     name: 'Iron Knight',
-    cost: 0,
     accent: '#ffd064',
     shell: 0x859ac9,
     trim: 0xaf2049,
@@ -215,7 +195,6 @@ export const outfits = [
   },
   {
     name: 'Stardust',
-    cost: 0,
     accent: '#90f5ff',
     shell: 0xe8eaff,
     trim: 0x8476fd,
@@ -225,7 +204,6 @@ export const outfits = [
   },
   {
     name: 'Neon Fox',
-    cost: 0,
     accent: '#ff7a32',
     shell: 0xf43b1d,
     trim: 0xff871b,
@@ -235,7 +213,6 @@ export const outfits = [
   },
   {
     name: 'Deep Current',
-    cost: 0,
     accent: '#49fdda',
     shell: 0x156999,
     trim: 0xff9d35,
@@ -245,7 +222,6 @@ export const outfits = [
   },
   {
     name: 'Void Ronin',
-    cost: 0,
     accent: '#50fff4',
     shell: 0x262451,
     trim: 0xff1565,
@@ -254,6 +230,9 @@ export const outfits = [
     light: 0x10ebfa,
   },
 ]
+// How many collectibles each one costs. Those not listed there cost nothing.
+const rewards = Object.assign({}, ...progression.worlds.map((world) => world.rewards))
+for (const outfit of outfits) outfit.cost = rewards[outfit.name] ?? 0
 export function showDesign(root, index) {
   const forms = {
     classic: index < 3 || (index >= 5 && index < 8) || (index >= 10 && index < 13),

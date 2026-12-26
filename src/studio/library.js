@@ -1,5 +1,5 @@
-import { gameplay, variant } from './catalog.js'
-import { platformStyles, propStyles } from './styles.js'
+import { catalog, gameplay, variant } from '../worlds/format/assets.js'
+import { platformStyles, propStyles } from '../worlds/format/styles.js'
 
 const nature = ['Trees', 'Shrubs and flowers', 'Cacti', 'Boulders and crystals']
 const kindNames = {
@@ -68,7 +68,7 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
     b.onclick = async () => {
       const o = await item.load()
       if (!o) return notify('This piece is too large to copy')
-      if (gameplay.includes(o.kind)) chooseGameplay(o.kind)
+      if (gameplay.includes(o.kind) || catalog[o.kind]?.group === 'World') chooseGameplay(o.kind)
       else choose(o, o.kind)
       mark(b)
     }
@@ -81,7 +81,8 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
   }
   function allowed(only) {
     if (only === 'level') return level()
-    if (only === 'checkpoint') return level() || terrain.region.isles
+    if (only === 'checkpoint')
+      return level() || terrain.region.isles || terrain.region.file?.rules === 'checkpoint'
     return true
   }
   function kitItems() {
@@ -116,6 +117,20 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
         load: () => variant(kind),
       })
     }
+    if (terrain.region.file)
+      for (const [kind, note] of [
+        ['Puzzle piece', 'Up to 12'],
+        ['Start', 'One per world'],
+        ['Portal', 'One per world'],
+      ])
+        items.push({
+          category: 'Gameplay',
+          type: 'World essentials',
+          name: kind,
+          note,
+          asset: kind,
+          load: () => variant(kind),
+        })
     return items
   }
   function sceneItems() {
@@ -162,17 +177,21 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
   async function savedItems() {
     const keys = (await storage?.keys()) ?? [],
       prefix = 'kit:' + scope() + ':'
-    return keys
-      .filter((k) => k.startsWith(prefix))
-      .map((k) => ({
-        category: 'Saved',
-        type: level() ? 'Saved for levels' : 'Saved for worlds',
-        name: k.slice(prefix.length),
-        load: async () => {
-          const o = await storage(k)
-          return { ...o, kind: o.kind ?? 'Replica' }
-        },
-      }))
+    // World files are built from kit pieces only, not copied meshes.
+    const fits = async (k) => {
+      if (!k.startsWith(prefix)) return false
+      return !terrain.region.file || ['Platform', 'Prop'].includes((await storage(k))?.kind)
+    }
+    const usable = await Promise.all(keys.map(async (k) => (await fits(k)) && k))
+    return usable.filter(Boolean).map((k) => ({
+      category: 'Saved',
+      type: level() ? 'Saved for levels' : 'Saved for worlds',
+      name: k.slice(prefix.length),
+      load: async () => {
+        const o = await storage(k)
+        return { ...o, kind: o.kind ?? 'Replica' }
+      },
+    }))
   }
   function chips(names) {
     if (!names.includes(category)) category = names[0]

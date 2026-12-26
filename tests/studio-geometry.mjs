@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { liquidSolver } from '../src/studio/liquids.js'
-import { terrainHit, sculpt } from '../src/studio/project.js'
+import { liquidSolver } from '../src/worlds/format/liquids.js'
+import { terrainHit, sculpt } from '../src/worlds/format/sculpt.js'
 import { createGrid } from '../src/worlds/shared/grid.js'
 import { pullFace } from '../src/studio/extrude.js'
-import { collider } from '../src/studio/catalog.js'
+import { collider } from '../src/worlds/format/assets.js'
 import { angles } from '../src/worlds/shared/pieces.js'
-import { column, gaps, volumes } from '../src/studio/volume.js'
+import { column, gaps, volumes } from '../src/worlds/format/volume.js'
 
 assert.deepEqual(column(0, 0, 15, [{ x: 0, y: 6, z: 0, radius: 3, mode: 'Dig' }]), [
   [-Infinity, 3],

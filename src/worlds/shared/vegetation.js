@@ -47,6 +47,34 @@ export function highlandPlant(t, g, { mesh, box, rock }) {
   }
 }
 
+// Stipple only vegetation along the line of sight. Solid collision meshes keep
+// their depth.
+export function seeThrough(material, runner) {
+  const focus = { value: runner.position }
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.runnerFocus = focus
+    shader.vertexShader =
+      'varying vec3 plantWorld;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n plantWorld=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;',
+      )
+    shader.fragmentShader =
+      'uniform vec3 runnerFocus; varying vec3 plantWorld;\n' +
+      shader.fragmentShader.replace(
+        '#include <clipping_planes_fragment>',
+        [
+          '#include <clipping_planes_fragment>',
+          'vec3 eyeLine=runnerFocus+vec3(0.,1.,0.)-cameraPosition;',
+          'float t=clamp(dot(plantWorld-cameraPosition,eyeLine)/max(dot(eyeLine,eyeLine),.001),0.,1.);',
+          'float fade=smoothstep(.62,1.95,length(plantWorld-cameraPosition-eyeLine*t));',
+          'float hash=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));',
+          'if(hash>mix(.035,1.,fade))discard;',
+        ].join('\n'),
+      )
+  }
+}
+
 export function createVegetation({
   geometry,
   scene,
@@ -68,13 +96,19 @@ export function createVegetation({
 
   const grove = group(scene)
 
-  function vegetation() {
+  function clear() {
     for (const m of grove.children) {
       m.dispose()
       m.geometry.dispose()
       m.material.dispose()
     }
     grove.clear()
+  }
+
+  function vegetation() {
+    clear()
+    // World files place their own plants.
+    if (region.file) return
     const solids = platforms.slice()
     const near = (x, z, r) =>
       solids.some((p) => Math.abs(p.x - x) < p.w / 2 + r && Math.abs(p.z - z) < p.d / 2 + r)
@@ -300,32 +334,7 @@ export function createVegetation({
       batch(g)
       const o = g.children[0],
         m = new T.InstancedMesh(o.geometry, o.material, species[t].length)
-      // Stipple only vegetation along the line of sight. Solid collision meshes keep their depth.
-      if (t < 10) {
-        const focus = { value: runner.position }
-        m.material.onBeforeCompile = (shader) => {
-          shader.uniforms.runnerFocus = focus
-          shader.vertexShader =
-            'varying vec3 plantWorld;\n' +
-            shader.vertexShader.replace(
-              '#include <begin_vertex>',
-              '#include <begin_vertex>\n plantWorld=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;',
-            )
-          shader.fragmentShader =
-            'uniform vec3 runnerFocus; varying vec3 plantWorld;\n' +
-            shader.fragmentShader.replace(
-              '#include <clipping_planes_fragment>',
-              [
-                '#include <clipping_planes_fragment>',
-                'vec3 eyeLine=runnerFocus+vec3(0.,1.,0.)-cameraPosition;',
-                'float t=clamp(dot(plantWorld-cameraPosition,eyeLine)/max(dot(eyeLine,eyeLine),.001),0.,1.);',
-                'float fade=smoothstep(.62,1.95,length(plantWorld-cameraPosition-eyeLine*t));',
-                'float hash=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));',
-                'if(hash>mix(.035,1.,fade))discard;',
-              ].join('\n'),
-            )
-        }
-      }
+      if (t < 10) seeThrough(m.material, runner)
 
       species[t].forEach(([x, y, z, h], i) => {
         const mat = new T.Matrix4()

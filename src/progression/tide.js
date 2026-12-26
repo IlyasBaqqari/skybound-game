@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { granted, worldProgress } from '../worlds/format/progress.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 const $ = (id) => document.getElementById(id)
 const { sin, cos, PI, hypot } = Math
@@ -29,6 +30,8 @@ const puzzles = [
   },
 ]
 const gold = 0xffd51a
+const plain = 0x5fe3c0
+const kinds = puzzles.map((p) => p.kind)
 
 // The puzzle and the floating pickup use the same front view and wake segments.
 const token = { radius: 0.84, sides: 6, ring: 0.967, rim: 0.052, width: 0.37, height: 0.084 }
@@ -87,7 +90,8 @@ function drawRunToken(c) {
   wake('#fffffb', 0, 0)
   c.restore()
 }
-function picture(index) {
+// The scene comes from the world, and the badge in front from the power.
+function picture(index, kind) {
   const canvas = document.createElement('canvas')
   canvas.width = 800
   canvas.height = 600
@@ -146,8 +150,7 @@ function picture(index) {
     for (let i = 0; i < 3; i++) circle(87 + i * 15, 129 + (i % 2) * 15, 13, '#e17831')
     c.restore()
   }
-  if (index === 2) drawRunToken(c)
-  else {
+  if (index !== 2) {
     const desert = index === 1
     const g = c.createLinearGradient(0, 0, 0, 600)
     g.addColorStop(0, desert ? '#431a84' : '#1d72db')
@@ -175,17 +178,21 @@ function picture(index) {
         shape('M' + x + ' ' + y + 'l-48 151h31l-63 140h156l-58 -140h31Z', '#116068')
       }
     }
+  }
+  if (kind === 'surf') drawRunToken(c)
+  else if (kind) {
+    const dash = kind === 'dash'
     c.save()
     c.translate(400, 262)
     c.beginPath()
     for (let j = 0; j < 6; j++) c.lineTo(162 * cos((j * PI) / 3), 162 * sin((j * PI) / 3))
     c.closePath()
-    c.fillStyle = desert ? '#9237ef' : '#0577f9'
+    c.fillStyle = dash ? '#9237ef' : '#0577f9'
     c.fill()
     c.lineWidth = 13
     c.strokeStyle = '#14274f'
     c.stroke()
-    if (desert) c.rotate(PI / 2)
+    if (dash) c.rotate(PI / 2)
     for (const y of [-43, 40]) shape('M-86 ' + y + 'l86 -59 86 59v42l-86 -52 -86 52Z', '#fff')
     c.restore()
   }
@@ -201,7 +208,7 @@ function tile(i, total) {
   const col = i % 4,
     row = Math.floor(i / 4),
     p = new Path2D()
-  const h = total === 8 ? 300 : 200
+  const h = 2400 / total
   let x = col * 200,
     y = row * h
   p.moveTo(x, y)
@@ -273,7 +280,7 @@ export function createTide(scene, pause, capacity, onComplete, dull) {
       c = canvas.getContext('2d')
     c.fillStyle = '#1f425e'
     c.fillRect(0, 0, 800, 600)
-    const art = (theme.art ??= picture(id))
+    const art = (theme.art ??= picture(theme.scene ?? id, theme.kind))
     const piece = $('lastTile'),
       overlay = piece.getContext('2d')
     overlay.clearRect(0, 0, 800, 600)
@@ -307,19 +314,22 @@ export function createTide(scene, pause, capacity, onComplete, dull) {
       'Yellow pickups now store a full run. Tap ' + key + ' to run for 20 seconds. Avoid walls.',
     ]
     $('puzzleHint').textContent = finished
-      ? controls[id] + ' The oldest stored power always goes first.'
-      : theme.sites.find((p, i) => !(bits & (1 << i))).hint
+      ? theme.kind
+        ? controls[kinds.indexOf(theme.kind)] + ' The oldest stored power always goes first.'
+        : 'Every piece of this puzzle has been found.'
+      : theme.sites.find((p, i) => !(bits & (1 << i))).hint || 'Look for the tall beams of light.'
     $('puzzleTip').hidden = finished
-    $('puzzlePrize').hidden = !finished
-    if (finished) {
+    $('puzzlePrize').hidden = !finished || !theme.kind
+    if (finished && theme.kind) {
       const slots = capacity()
-      const bonus = celebrate
-        ? count === 1
-          ? 'Power storage unlocked  ·  '
-          : count === 3
-            ? 'Extra slot  ·  '
-            : ''
-        : ''
+      const bonus =
+        celebrate && !theme.progress
+          ? count === 1
+            ? 'Power storage unlocked  ·  '
+            : count === 3
+              ? 'Extra slot  ·  '
+              : ''
+          : ''
       $('puzzlePrize').textContent = bonus + slots + ' power slot' + (slots === 1 ? '' : 's')
     }
   }
@@ -364,7 +374,7 @@ export function createTide(scene, pause, capacity, onComplete, dull) {
     button.querySelector('span').textContent = n + '/' + total
     const { canvas, piece } = drawPuzzle(id, last, celebrate, finished)
     $('puzzleTitle').textContent = finished
-      ? power + ' unlocked'
+      ? power + (theme.kind ? ' unlocked' : ' complete')
       : power + ' · ' + n + ' / ' + total
     showHint(id, finished, celebrate)
     if (last < 0) return
@@ -505,15 +515,33 @@ export function createTide(scene, pause, capacity, onComplete, dull) {
     return { root, icon, halo, beam, i, piece, rest: 0 }
   })
   const fx = effects(scene, glow)
+  function begin(next, pieces) {
+    theme = next
+    theme.sites = pieces
+    refresh()
+    brass.color.set(theme.tint)
+    brass.emissive.set(theme.tint)
+    for (const o of items) if (o.piece) o.halo.material.color.set(theme.tint)
+    for (const [i, p] of pieces.entries()) {
+      const o = items[i]
+      o.root.position.set(p.x, p.y + 1.5, p.z)
+      o.root.visible = !(theme.bits & (1 << i))
+      o.rest = 0
+    }
+  }
   return {
     items,
     runToken,
     stats,
     has(kind) {
-      return complete(stats.find((p) => p.kind === kind))
+      return complete(stats.find((p) => p.kind === kind)) || granted(kind)
     },
     get unlocked() {
       return complete(stats[2])
+    },
+    // The puzzle in the open world, when it has one.
+    get current() {
+      return button.hidden ? null : theme
     },
     get scan() {
       return scan
@@ -537,7 +565,33 @@ export function createTide(scene, pause, capacity, onComplete, dull) {
     clearTrail: fx.reset,
     showPieces(show) {
       for (const o of items)
-        if (o.piece) o.root.visible = show && o.i < theme.sites.length && !(theme.bits & (1 << o.i))
+        if (o.piece)
+          o.root.visible = show && o.i < theme.sites?.length && !(theme.bits & (1 << o.i))
+    },
+    // A world file's puzzle. Pieces are saved by id, so their order can change.
+    loadWorld(world, { name, reward }, pieces) {
+      this.load(-1)
+      if (!pieces.length) return
+      const progress = worldProgress(world),
+        power = puzzles.find((p) => p.kind === reward)
+      begin(
+        {
+          kind: reward,
+          power: power?.power ?? (name || 'Puzzle'),
+          place: world.name,
+          total: pieces.length,
+          tint: power?.tint ?? plain,
+          scene: ['highland', 'rift', 'isles'].indexOf(world.climate),
+          progress,
+          bits: pieces.reduce((bits, p, i) => bits | (progress.pieces.has(p.id) ? 1 << i : 0), 0),
+          get count() {
+            return this.bits.toString(2).split('1').length - 1
+          },
+        },
+        pieces,
+      )
+      group.visible = true
+      button.hidden = false
     },
     load(index, platforms, pieces, buoys) {
       group.visible = index >= 0
@@ -546,18 +600,7 @@ export function createTide(scene, pause, capacity, onComplete, dull) {
       scan = 0
       for (const o of items) o.root.visible = false
       if (index < 0) return
-      theme = stats[index]
-      theme.sites = pieces
-      refresh()
-      brass.color.set(theme.tint)
-      brass.emissive.set(theme.tint)
-      for (const o of items) if (o.piece) o.halo.material.color.set(theme.tint)
-      for (const [i, p] of pieces.entries()) {
-        const o = items[i]
-        o.root.position.set(p.x, p.y + 1.5, p.z)
-        o.root.visible = !(theme.bits & (1 << i))
-        o.rest = 0
-      }
+      begin(stats[index], pieces)
       if (index !== 2) return
       const shoals = [1, 4, 8, 10, 12, 15, 17, 21, 25, 27, 31, 34].map((id) => {
         const lane = platforms.filter((p) => p.lane === id)
@@ -593,11 +636,15 @@ export function createTide(scene, pause, capacity, onComplete, dull) {
         if (Math.abs(pos.y + 1 - v.y) > 1.86 || hypot(pos.x - v.x, pos.z - v.z) > 1.47) continue
         if (o.piece) {
           theme.bits |= 1 << o.i
-          try {
-            localStorage.setItem(theme.key, String(theme.bits))
-          } catch {
-            $('saveWarning').hidden = false
-          }
+          if (theme.progress) {
+            theme.progress.pieces.add(theme.sites[o.i].id)
+            theme.progress.save()
+          } else
+            try {
+              localStorage.setItem(theme.key, String(theme.bits))
+            } catch {
+              $('saveWarning').hidden = false
+            }
           refresh(o.i)
         } else {
           if (running && !o.charger && !complete()) continue

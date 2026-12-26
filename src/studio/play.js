@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { sliceSlotCost } from '../player/abilities.js'
 import { items as equipmentList } from '../player/equipment.js'
-import { collider, dispose, role } from './catalog.js'
+import { collider, dispose, role } from '../worlds/format/assets.js'
 
 export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, music, onCollect) {
   const {
@@ -27,6 +27,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     elapsed = 0,
     ended = false,
     away = false,
+    real = false,
     owned = null
   const collected = new Set()
   const worldProgress = new Set()
@@ -80,13 +81,16 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     }
     if (!session.mode && !session.studioBlank && !away) game.spares.refresh()
   }
-  function start(objects, point, heading) {
+  // A world file is already built by the game itself, so nothing is added here.
+  function start(objects, point, heading, built = false) {
     if (active) return
-    away = false
+    real = built
+    away = built
     lend($('player').selectedIndex === 0)
     initial = { ...point, heading }
     checkpoint = initial
     originals = game.rings.slice()
+    if (built) return begin()
     if (session.mode)
       game.rings.splice(0, game.rings.length, ...originals.filter((r) => r.position.y > -9999))
     for (const o of objects)
@@ -113,6 +117,9 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
       }
     }
     collision.indexIsles()
+    begin()
+  }
+  function begin() {
     collected.clear()
     count = elapsed = 0
     ended = false
@@ -159,11 +166,11 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
       exit()
       return false
     }
-    if (!session.paused && !ended && !away) {
+    if (!session.paused && !ended && (!away || real)) {
       elapsed += dt
       if (route.length < 8000 && (!route.length || route.at(-1).distanceToSquared(pos) > 0.22))
         route.push(pos.clone())
-      for (const o of objects) {
+      for (const o of real ? [] : objects) {
         const kind = role(o),
           reach = o.kind === 'Platform' ? 4.5 : 0
         if (!kind) continue
@@ -227,6 +234,11 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
       if (!active) return
       for (const child of [...layer.children]) child.visible = false
       away = true
+      real = false
+    },
+    // Another place has been opened from the developer tools.
+    get left() {
+      return away && !real
     },
     get away() {
       return away

@@ -23,14 +23,17 @@ export function createWorldScene({
 
   function setClimate() {
     drawEruption(region.isles, 0)
-    scenery.visible = !region.worldIndex
-    clouds.position.y = region.rift ? 21 : 0
-    clouds.visible = !region.isles
-    tradeClouds.visible = region.isles
-    sky.material.uniforms.desert.value = region.rift
-    sky.material.uniforms.island.value = region.isles
-    scene.fog.color.set(region.isles ? 0x9debee : region.rift ? 0xffc494 : 0xbceafa)
-    sun.color.set(region.isles ? 0xffefd8 : region.rift ? 0xffdfbc : 0xfff3d9)
+    const isles = region.climate === 'isles',
+      rift = region.climate === 'rift'
+    // The distant peaks ring a standard map. They would stand inside a large one.
+    scenery.visible = region.climate === 'highland' && !region.wide
+    clouds.position.y = rift ? 21 : 0
+    clouds.visible = !isles
+    tradeClouds.visible = isles
+    sky.material.uniforms.desert.value = rift
+    sky.material.uniforms.island.value = isles
+    scene.fog.color.set(isles ? 0x9debee : rift ? 0xffc494 : 0xbceafa)
+    sun.color.set(isles ? 0xffefd8 : rift ? 0xffdfbc : 0xfff3d9)
   }
 
   function clearObjects() {

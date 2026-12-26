@@ -75,10 +75,12 @@ export function createNavigation({
 
   // The places of the current world, followed by its unplaced connecting trail.
   function placeList() {
+    if (region.file) return region.places
     return region.isles ? sliceAreas : region.rift ? coinAreas : [...areas, trails]
   }
 
   function atlasDetails() {
+    if (region.file) return { paths: region.paths, summit: [], labels: [] }
     if (region.isles)
       return {
         paths: islandPaths,
@@ -98,14 +100,17 @@ export function createNavigation({
   }
 
   function climateFor(level) {
-    if (!level) return region.isles ? 'isles' : region.rift ? 'rift' : 'highland'
+    if (!level) return region.climate
     return hasLagoon(level) ? 'isles' : level === 2 ? 'rift' : 'highland'
   }
 
   function terrainDetails() {
     return {
-      isles: region.isles,
+      isles: region.wide,
       rift: region.rift,
+      blank: !!region.file,
+      name: region.file?.name,
+      climate: region.climate,
       height,
       wet,
       waterAt,
@@ -128,10 +133,10 @@ export function createNavigation({
       return
     }
     const list = placeList()
-    navigation.zones = worldZones(list, rings, height)
+    if (!region.file) navigation.zones = worldZones(list, rings, height)
     const zones = new Map(navigation.zones.map((zone) => [zone.id, zone]))
     // Keep live references: pickups update the found count on each area.
-    list.forEach((area, i) => (area.zone = zones.get('area:' + i)))
+    if (!region.file) list.forEach((area, i) => (area.zone = zones.get('area:' + i)))
     navigation.atlas = buildAtlas(chart, {
       ...terrainDetails(),
       areas: list,

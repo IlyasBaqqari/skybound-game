@@ -1,5 +1,5 @@
 import { MathUtils, Vector3 } from 'three'
-import { worlds } from './portal.js'
+import { order, worlds } from '../registry.js'
 
 // Each shot moves between two camera positions while tracking a landmark.
 // Start close to the arrival point, then open out to the wider landscape.
@@ -105,11 +105,12 @@ export function worldTour() {
       const t = time - end + 0.47
       return t > 0 && t < 0.95 ? t : 0
     },
-    start(index) {
-      route = routes[index]
+    start(index, shots) {
+      route = shots ?? routes[index]
       time = 0
       end = route.length * shotLength
-      caption.innerHTML = '<span>World 0' + (index + 1) + '</span>' + worlds[index].name
+      caption.innerHTML = '<span>World 0' + (order.indexOf(index) + 1) + '</span><b></b>'
+      caption.lastChild.replaceWith(worlds[index].name)
       caption.hidden = false
       caption.style.opacity = '0'
       document.body.classList.add('touring')

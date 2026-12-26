@@ -8,7 +8,8 @@ import { createShowcase } from '../cosmetics/showcase.js'
 import { createGuideCard } from './guide-card.js'
 import { marks } from './gear.js'
 import '../../styles/wardrobe.css'
-import { worlds, accessible, threshold, worldName } from '../worlds/shared/portal.js'
+import { fileCounts, worldProgress } from '../worlds/format/progress.js'
+import { accessible, nextWorld, worldName, worlds } from '../worlds/registry.js'
 
 const $ = (id) => document.getElementById(id)
 const key = 'skybound-highland-outfits-v1'
@@ -209,7 +210,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
   const groups = [areas, coinAreas, sliceAreas],
     starts = [0, 5, 10, 19]
   const saved = groups.map(() => new Set())
-  const counts = () => saved.map((set) => set.size)
+  const counts = () => [...saved.map((set) => set.size), ...fileCounts()]
   const worldOf = (i) => (i >= 19 ? 3 : i >= 10 ? 2 : i >= 5 ? 1 : 0)
   const currencyOf = (area) => (area.slice ? 2 : area.coin ? 1 : 0)
   const allPatterns = [null, ...groups.flat(), ...medals]
@@ -311,7 +312,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     which = index === 3 || accessible(index, counts()) ? index : 0
     offset = starts[which]
     collection.hidden = false
-    collection.options[1].disabled = collection.options[1].hidden = saved[0].size < threshold
+    collection.options[1].disabled = collection.options[1].hidden = !accessible(1, counts())
     dialog.classList.toggle('campaign', which === 3)
     collection.options[2].disabled = collection.options[2].hidden = !accessible(2, counts())
     for (const i of [1, 2]) collection.options[i].textContent = worldName(i, counts())
@@ -671,7 +672,9 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     rewards(index) {
       hideNotice()
       preview ??= studio(rows)
-      showRewards(index, saved[index].size, starts[index], starts[index + 1], preview.portrait)
+      const first = groups[index] ? starts[index] : 0,
+        end = groups[index] ? starts[index + 1] : 0
+      showRewards(index, counts()[index], first, end, preview.portrait)
     },
     restore(rings, index) {
       // Stable world positions prevent a ring being earned twice after a rebuild.
@@ -696,12 +699,19 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       return collected.size
     },
     collect(r) {
+      // World files have no outfits or wraps of their own.
+      if (r.file) {
+        const progress = worldProgress(worlds[r.file])
+        progress.found.add(r.ringId)
+        progress.save()
+        return
+      }
       const index = currencyOf(r.area),
         currency = saved[index]
       if (!r.ringId || currency.has(r.ringId)) return
       currency.add(r.ringId)
       save()
-      const opening = index < 2 && currency.size === threshold
+      const opening = nextWorld(index) !== undefined && currency.size === worlds[index].goal
       const i = outfits.findIndex((o, n) => worldOf(n) === index && o.cost === currency.size)
       const set = unlocked(r.area) ? r.area : null
       const slot = index === 2 && currency.size === sliceSlotCost
@@ -721,6 +731,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       }
     },
     arrival(index) {
+      if (!groups[index]) return
       const i = starts[index]
       hideNotice()
       latest = i
@@ -743,7 +754,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       $('outfits').classList.remove('newLook')
       if (reward && preferGear && latestGear) index = currencyOf(latestGear)
       else if (reward && latest !== null) index = worldOf(latest)
-      showCollection(+index)
+      showCollection(groups[index] ? +index : 0)
       dialog.showModal()
       preview ??= studio(rows)
       tab(reward && preferGear && latestGear ? 'wraps' : page)

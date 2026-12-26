@@ -42,6 +42,12 @@ export function createLayout({
     }
   }
 
+  // World files bring their own routes.
+  function clear() {
+    lowClouds.visible = false
+    mountainPath.length = 0
+  }
+
   function buildRoutes(level) {
     region.area = trails
     lowClouds.visible = !level && !region.worldIndex
@@ -133,5 +139,5 @@ export function createLayout({
     }
     document.querySelector('.segments').innerHTML = '<b></b>'.repeat(gateCount() / 2)
   }
-  return { resetSeed: geometry.resetSeed, buildRoutes, buildWaterRoutes, markCourse }
+  return { resetSeed: geometry.resetSeed, clear, buildRoutes, buildWaterRoutes, markCourse }
 }

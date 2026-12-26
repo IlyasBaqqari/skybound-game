@@ -1,9 +1,11 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import progression from '../worlds/progression.json'
 import { mechanics } from '../core/mechanics.js'
 import { createBadges } from './badges.js'
 
-export const sliceSlotCost = 450
+export const sliceSlotCost = progression.worlds.find((world) => world.id === 'solara-isles')
+  .rewards['Extra power slot']
 export const types = {
   jump: {
     name: 'Super Jump',

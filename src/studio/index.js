@@ -10,10 +10,14 @@ import {
   collider,
   gameplay,
   variant as piece,
-} from './catalog.js'
-import { platformStyles, paints } from './styles.js'
+} from '../worlds/format/assets.js'
+import { platformStyles, paints } from '../worlds/format/styles.js'
 import { panel } from './panel.js'
-import { blank, database, readAudio, sculpt, validate } from './project.js'
+import { blank, database, readAudio, validate } from './project.js'
+import { sculpt } from '../worlds/format/sculpt.js'
+import { climates, markers, newId, rules } from '../worlds/format/format.js'
+import { forget } from '../worlds/format/progress.js'
+import { createFiles, fileId } from './files.js'
 import { pathEditor } from './routes-editor.js'
 import { covers } from '../worlds/shared/areas.js'
 import { brushMask } from './brush-mask.js'
@@ -25,7 +29,7 @@ import { createBasins } from './basins.js'
 import { scenes } from './scenes.js'
 import { extrusion } from './extrude.js'
 import { setupTemplate } from './templates.js'
-import { volumes } from './volume.js'
+import { volumes } from '../worlds/format/volume.js'
 import { playtest } from './play.js'
 import { fromEdits, publish, worldFiles } from './publish.js'
 import { trainingRoute, jumpGuide } from './routes.js'
@@ -36,7 +40,6 @@ import { soundtrack } from './music.js'
 const clamp = T.MathUtils.clamp,
   round = (n) => Math.round(n * 100) / 100
 const vec = (v) => ({ x: v.x, y: v.y, z: v.z })
-const uid = () => crypto.randomUUID()
 function download(name, url) {
   const a = document.createElement('a')
   a.download = name
@@ -115,9 +118,32 @@ export async function createStudio(game) {
     sourceProxy,
     sourcePage = 0,
     relocate = null
+  // Pickups and markers keep one size in a world file.
+  const fixedSize = (o) => !!markers[o?.kind] || (!!draft.world && gameplay.includes(o?.kind))
   const current = () => sourceObject ?? draft.objects.find((o) => o.id === selected)
   const mask = brushMask()
-  const paths = pathEditor(game, $, () => draft, change, focus, notify, landTool)
+  // World files get short readable ids. Older drafts keep the long ones.
+  function uid(kind) {
+    if (!draft.world) return crypto.randomUUID()
+    const used = new Set(
+      ['objects', 'routes', 'brushes', 'volumes', 'pools', 'paths', 'pois', 'bookmarks'].flatMap(
+        (key) => draft[key].map((o) => o.id),
+      ),
+    )
+    return newId(kind, used)
+  }
+  // A few lists only need ids in the file, so they are named as it is written.
+  function nameParts() {
+    for (const [key, kind] of [
+      ['brushes', (o) => o.mode],
+      ['volumes', (o) => o.mode],
+      ['pools', (o) => o.kind],
+      ['bookmarks', () => 'View'],
+    ])
+      for (const o of draft[key]) o.id ??= uid(kind(o))
+  }
+  const files = createFiles()
+  const paths = pathEditor(game, $, () => draft, change, focus, notify, landTool, uid)
   const areas = createAreas(game, helpers, {
     $,
     getDraft: () => draft,
@@ -127,6 +153,7 @@ export async function createStudio(game) {
     focus,
     redraw,
     topView: () => overhead(170),
+    newId: uid,
     selected: () => selected,
   })
   let variant = null
@@ -151,7 +178,7 @@ export async function createStudio(game) {
           : 'Click inside a hollow to fill it up to the chosen depth, or to its lowest rim.'
     }
   $('carve').click()
-  const sceneTitle = scenes($, storage, load, () => level)
+  const sceneTitle = scenes($, storage, load, () => level, files)
   const volume = volumes(game, () => draft)
   const minimap = createMinimap(game, {
     $,
@@ -161,9 +188,7 @@ export async function createStudio(game) {
     camera,
     orbit,
     title: () => $('sceneTitle').textContent,
-    climate: () =>
-      ['highland', 'rift', 'isles'][sceneTitle.info(level)?.env] ??
-      navigation.climateFor(session.mode),
+    climate: () => climates[sceneTitle.info(level)?.env] ?? navigation.climateFor(session.mode),
     invalidate,
     vector: () => new T.Vector3(),
     travel,
@@ -180,6 +205,7 @@ export async function createStudio(game) {
     notify,
     change,
     cancelChange,
+    newId: uid,
     getDraft: () => draft,
     focus,
     excavate: rebuildTerrain,
@@ -296,14 +322,15 @@ export async function createStudio(game) {
     fill.intensity = draft.light.fill
     scene.fog.density =
       (!session.mode
-        ? [0.0034, 0.00285, 0.0068][region.worldIndex]
+        ? { highland: 0.0034, rift: 0.00285, isles: 0.0068 }[region.climate]
         : session.mode < 4
           ? 0.0062
           : 0.0045) * draft.light.mist
     waterMaterial.uniforms.mist.value = scene.fog.density
   }
   scene.onBeforeRender = () => {
-    if (test.active) {
+    // A world file sets its own light when the game builds it.
+    if (test.active && !draft.world) {
       // The chase camera computes altitude-dependent fog before every draw.
       scene.fog.density *= draft.light.mist
       waterMaterial.uniforms.mist.value = scene.fog.density
@@ -314,8 +341,9 @@ export async function createStudio(game) {
     camera.position.copy(p).add(new T.Vector3(0.72, 0.78, 1).multiplyScalar(d))
     orbit.update()
   }
+  const beginning = () => draft.objects.find((o) => o.kind === 'Start') ?? race.start
   function home() {
-    focus(race.start, 22)
+    focus(beginning(), 22)
   }
   // Buttons glide, so it's clear where the camera went. Any other input stops it.
   let gliding = null
@@ -442,7 +470,7 @@ export async function createStudio(game) {
     orbit.mouseButtons.LEFT = brush || liquid ? null : T.MOUSE.ROTATE
   })
   $('home').onclick = () => {
-    const p = new T.Vector3().copy(race.start)
+    const p = new T.Vector3().copy(beginning())
     glide(p.clone().add(new T.Vector3(15.8, 17.2, 22)), p)
   }
   $('focus').onclick = () => {
@@ -466,12 +494,14 @@ export async function createStudio(game) {
     b.classList.toggle('on', on)
     $(parent).append(b)
   }
+  // Several pieces in a file can share a name, so show the id as well.
+  const titleOf = (o) => (draft.world ? o.name + ' · ' + o.id : o.name)
   function hierarchy() {
     $('objects').replaceChildren()
     for (const o of draft.objects)
       button(
         'objects',
-        o.name,
+        titleOf(o),
         () => {
           select(o.id)
           $('focus').click()
@@ -560,16 +590,25 @@ export async function createStudio(game) {
           ? 'Original piece'
           : catalog[o.kind]?.group === 'Earlier draft'
             ? o.kind + ' · Earlier draft'
-            : gameplay.includes(o.kind)
+            : gameplay.includes(o.kind) || markers[o.kind]
               ? o.kind
               : 'Placed piece'
     const show = (id, value) => ($(id).hidden = !value)
     show('areaDetails', area)
     show('platformConfig', style)
-    show('pitchField', !area)
-    show('rollField', !area)
+    show('pitchField', !area && !fixedSize(o))
+    show('rollField', !area && !fixedSize(o))
     show('ground', !area)
-    show('clone', !area && !o.native && (session.mode || o.kind !== 'Collectible'))
+    const fixed = fixedSize(o),
+      single = o.kind === 'Start' || o.kind === 'Portal'
+    show(
+      'clone',
+      !area && !o.native && !single && (session.mode || draft.world || o.kind !== 'Collectible'),
+    )
+    show('dimensions', !fixed)
+    show('sizeTitle', !fixed)
+    show('hintField', o.kind === 'Puzzle piece')
+    $('pieceHint').value = o.hint ?? ''
     show('measure', !area && o.solid)
     show(
       'saveVariant',
@@ -584,10 +623,12 @@ export async function createStudio(game) {
     )
     show('revert', area ? areas.isNative(o.id) && areas.edited(o.id) : o.native)
     show('markField', source?.parts)
-    show('solidField', !area && !o.native && !style && !gameplay.includes(o.kind))
+    show('solidField', !area && !o.native && !style && !fixed && !gameplay.includes(o.kind))
     show(
       'colourField',
-      style ? style.tint : !area && !o.native && o.kind !== 'Prop' && !gameplay.includes(o.kind),
+      style
+        ? style.tint
+        : !area && !o.native && !fixed && o.kind !== 'Prop' && !gameplay.includes(o.kind),
     )
     $('marksOn').checked = !o.hideMarks
     $('delete').disabled = !!o.removed
@@ -660,6 +701,7 @@ export async function createStudio(game) {
     orbit.mouseButtons.LEFT = T.MOUSE.ROTATE
     asset = brush = ''
     flat = null
+    if (fixedSize(current()) && ['scale', 'extrude'].includes(mode)) mode = 'translate'
     variants.clear()
     for (const b of $('brushes').children) b.classList.remove('on')
     for (const k of ['select', 'translate', 'rotate', 'scale', 'extrude'])
@@ -669,7 +711,7 @@ export async function createStudio(game) {
       gizmo.setMode(mode)
       gizmo.attach(models.get(selected))
       // Areas stay upright, so they only turn.
-      gizmo.showX = gizmo.showZ = !(isArea() && mode === 'rotate')
+      gizmo.showX = gizmo.showZ = !((isArea() || markers[current().kind]) && mode === 'rotate')
       fields()
     }
     $('hint').textContent =
@@ -796,7 +838,8 @@ export async function createStudio(game) {
   async function load(n, discard = false, kept = null) {
     if (loading) return
     const template = sceneTitle.info(n),
-      base = template?.source ?? n
+      base = template?.source ?? n,
+      file = fileId(n)
     const title = template?.name ?? $('level').options[base].textContent
     if (dirty && !discard) {
       $('level').selectedIndex = level
@@ -822,7 +865,16 @@ export async function createStudio(game) {
     try {
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       const data = kept ?? (storage ? await storage('scene:' + n) : null)
-      const next = kept ?? (data ? validate(data) : { draft: blank(), music: null })
+      const next =
+        kept ??
+        (file
+          ? { draft: await files.open(file), music: data?.music }
+          : data
+            ? validate(data)
+            : { draft: blank(), music: null })
+      if (file && data && !kept) Object.assign(next.draft, data.sound)
+      // The game reads settings such as the climate and sea from the file.
+      const index = file && files.preview(next.draft)
       const eye = kept?.history && [camera.position.clone(), orbit.target.clone()]
       level = n
       basins.clear()
@@ -830,8 +882,9 @@ export async function createStudio(game) {
       isolate(false)
       sceneTitle(n)
       region.studioBlank = session.studioBlank = false
-      region.selectedWorld = base < 3 ? base : 0
-      build(base < 3 ? 0 : base - 2)
+      region.editing = !!file
+      region.selectedWorld = file ? index : base < 3 ? base : 0
+      build(file || base < 3 ? 0 : base - 2)
       setupTemplate(game, template)
       mask.install(landscapeSource.mesh.material)
       native.capture()
@@ -848,7 +901,7 @@ export async function createStudio(game) {
       // Without a saved draft, start from the edits the game already has.
       const shipped = !data && n < 3 ? fromEdits(native, n) : null
       if (shipped) draft.edits = shipped.edits
-      $('publish').hidden = n > 2
+      $('publish').hidden = !(n < 3)
       selected = measuring = null
       if (!kept?.history) past.length = future.length = 0
       test.clear()
@@ -866,13 +919,15 @@ export async function createStudio(game) {
       $('report').textContent = ''
       document.title = 'Skybound Studio · ' + title
       notify(
-        storage
-          ? 'Local draft · ' +
+        file
+          ? 'Opened src/worlds/files/' + file + '.json'
+          : storage
+            ? 'Local draft · ' +
               (data ? 'Restored' : 'Ready') +
               (shipped?.skipped.length
                 ? ' · ' + shipped.skipped.length + ' game edits no longer match'
                 : '')
-          : 'Storage unavailable · use Export',
+            : 'Storage unavailable · use Export',
       )
     } catch (e) {
       notify(e.message)
@@ -885,7 +940,22 @@ export async function createStudio(game) {
     }
   }
   $('level').onchange = () => load($('level').selectedIndex)
+  async function saveFile() {
+    const stamp = past.at(-1)
+    try {
+      nameParts()
+      const path = await files.save(draft)
+      // Music is a local reference track, so it stays out of the file.
+      const { volume, loop, trim } = draft
+      await storage?.('scene:' + level, { music, sound: { volume, loop, trim } })
+      if (stamp === past.at(-1)) setDirty(false)
+      notify('Saved to ' + path)
+    } catch (e) {
+      notify('Not saved · ' + e.message)
+    }
+  }
   $('save').onclick = async () => {
+    if (draft.world) return saveFile()
     if (!storage) return notify('Storage unavailable · use Export')
     const id = level,
       stamp = past.at(-1)
@@ -905,7 +975,14 @@ export async function createStudio(game) {
       e.returnValue = true
     }
   })
-  $('export').onclick = () => {
+  $('export').onclick = async () => {
+    if (draft.world) {
+      nameParts()
+      const url = URL.createObjectURL(new Blob([files.text(draft)], { type: 'application/json' }))
+      download(draft.world.id + '.json', url)
+      setTimeout(() => URL.revokeObjectURL(url), 30000)
+      return
+    }
     const url = URL.createObjectURL(
       new Blob([JSON.stringify({ level, template: sceneTitle.info(level), draft, music })], {
         type: 'application/json',
@@ -948,6 +1025,7 @@ export async function createStudio(game) {
     try {
       if (file.size > 50 * 1024 * 1024) throw Error('Project exceeds 50 MB.')
       const data = JSON.parse(await file.text())
+      if (data.format) return await load(await files.add(data))
       if (data.level !== level && data.template) {
         validate(data)
         await sceneTitle.restore(data)
@@ -1097,7 +1175,7 @@ export async function createStudio(game) {
     if (!old || draft.objects.length >= 1500) return
     change()
     const base = piece('Platform', matchingStyle(p?.kind ?? old.kind))
-    const o = { ...base, id: uid(), parts: 12, yaw: p ? 0 : old.yaw, name: old.name }
+    const o = { ...base, id: uid(base.style), parts: 12, yaw: p ? 0 : old.yaw, name: old.name }
     if (p) {
       const top = p.y,
         bottom = Math.min(top - 0.5, Math.max(old.y, surface.height(p.x, p.z) || old.y))
@@ -1112,6 +1190,10 @@ export async function createStudio(game) {
     draft.objects.push(o)
     selected = o.id
     redraw()
+  }
+  $('pieceHint').onchange = () => {
+    change()
+    current().hint = $('pieceHint').value.trim()
   }
   for (const k of [
     'x',
@@ -1134,6 +1216,7 @@ export async function createStudio(game) {
       if (k === 'rename') o.name = $(k).value.trim() || o.kind
       else if (k === 'solid') o.solid = $(k).checked
       else if (k === 'color') o.color = $(k).value
+      else if (fixedSize(o) && 'whd'.includes(k)) return
       else o[k] = 'whd'.includes(k) ? number(k, 0.1, isArea() ? 1200 : 150) : number(k, -1500, 1500)
       if (k === 'color') redraw()
       else {
@@ -1157,7 +1240,12 @@ export async function createStudio(game) {
     else if (sourceObject) {
       sourceObject.removed = true
       commitSource()
-    } else draft.objects = draft.objects.filter((o) => o.id !== selected)
+    } else {
+      // A route can't step on something that's gone.
+      for (const route of draft.routes ?? [])
+        route.steps = route.steps.filter((step) => step.id !== selected)
+      draft.objects = draft.objects.filter((o) => o.id !== selected)
+    }
     selected = null
     redraw()
   }
@@ -1173,11 +1261,11 @@ export async function createStudio(game) {
       sourceObject ||
       !current() ||
       draft.objects.length >= 1500 ||
-      (!session.mode && current().kind === 'Collectible')
+      (!session.mode && current().kind === 'Collectible' && !room('Collectible'))
     )
-      return
+      return notify('This world has no room for another')
     change()
-    const o = { ...current(), id: uid() }
+    const o = { ...current(), id: uid(current().style ?? current().kind) }
     if (o.arrows) o.arrows = o.arrows.map((a) => ({ ...a }))
     o.x += o.w + 1
     draft.objects.push(o)
@@ -1342,6 +1430,14 @@ export async function createStudio(game) {
     orbit.update()
     notify('Practice route ready · Play here starts on deck 1')
   }
+  // How many more of a kind this scene can hold.
+  function room(kind) {
+    const have = draft.objects.filter((o) => o.kind === kind).length
+    if (kind === 'Collectible' && !session.mode)
+      return (draft.world ? rules[draft.world.rules] : region.isles ? 500 : 300) - have
+    if (kind === 'Puzzle piece') return 12 - have
+    return 1500
+  }
   function place(point, repeat) {
     if (asset === 'Collectible' && !session.mode && !session.studioBlank) {
       if (!relocate) return
@@ -1351,11 +1447,21 @@ export async function createStudio(game) {
       redraw()
       return
     }
-    const room =
-      asset === 'Collectible' && !session.mode
-        ? (region.isles ? 500 : 300) - draft.objects.filter((o) => o.kind === 'Collectible').length
-        : 1500
-    const count = Math.min(room, 1500 - draft.objects.length, Math.floor(number('scatter', 1, 30)))
+    // A world has one start and one portal, so placing it again moves it.
+    const single =
+      (asset === 'Start' || asset === 'Portal') && draft.objects.find((o) => o.kind === asset)
+    if (single) {
+      change()
+      Object.assign(single, vec(point))
+      selected = single.id
+      redraw()
+      return
+    }
+    const count = Math.min(
+      room(asset),
+      1500 - draft.objects.length,
+      Math.floor(number('scatter', 1, 30)),
+    )
     if (!count) return notify('Object limit reached')
     const kind = asset,
       def = variant ?? catalog[kind],
@@ -1381,8 +1487,8 @@ export async function createStudio(game) {
         y,
         z,
         kind,
-        name: title + ' ' + (same + 1),
-        id: uid(),
+        name: draft.world ? title : title + ' ' + (same + 1),
+        id: uid(def.style ?? kind),
         yaw: i && !def.solid ? Math.round(Math.random() * 24) * 15 : 0,
         parts: def.parts ?? 12,
       }
@@ -1655,6 +1761,26 @@ export async function createStudio(game) {
       select(pick())
     }
   })
+  // Play a world file exactly as the game would, then come back to the draft.
+  function playFile(point, heading) {
+    let index
+    try {
+      nameParts()
+      index = files.preview(draft)
+    } catch (e) {
+      return notify('Cannot play yet · ' + e.message)
+    }
+    if ($('player').selectedIndex === 0) forget(draft.world.id)
+    basins.clear()
+    volume.clear()
+    layer.visible = false
+    region.editing = false
+    region.studioBlank = session.studioBlank = false
+    region.selectedWorld = index
+    game.blocks.visible = game.grove.visible = true
+    build(0)
+    test.start([], point, heading, true)
+  }
   function play(start = false, at = null) {
     isolate(false)
     clearHover()
@@ -1669,12 +1795,17 @@ export async function createStudio(game) {
     }
     cast(innerWidth / 2, innerHeight / 2)
     const p =
-      at ?? (start ? race.start : o?.solid ? { x: o.x, y: o.y + o.h, z: o.z } : hit() || race.start)
+      at ??
+      (start ? beginning() : o?.solid ? { x: o.x, y: o.y + o.h, z: o.z } : hit() || race.start)
     keys.clear()
     $('faces').hidden = true
     chrome.close()
     ui.activeElement?.blur()
     paths.stop()
+    const facing = start
+      ? (p.heading ?? T.MathUtils.degToRad(p.yaw || 0))
+      : camera.rotation.clone().reorder('YXZ').y
+    if (draft.world) return playFile(p, facing)
     volume.play(true)
     basins.play(true)
     minimap.paint(0.75)
@@ -1693,7 +1824,7 @@ export async function createStudio(game) {
         : undefined
     for (const place of areas.places) place.found = 0
     for (const ring of game.rings) if (!ring.visible && ring.area) ring.area.found++
-    test.start(draft.objects, p, start ? p.heading || 0 : camera.rotation.clone().reorder('YXZ').y)
+    test.start(draft.objects, p, facing)
   }
   $('play').onclick = () => play()
   $('spawn').onclick = () => play(true)
@@ -1836,6 +1967,7 @@ export async function createStudio(game) {
     }
     isolate(chrome.tool === 'terrainTab' && $('isolate').checked)
     if (wasPlaying) {
+      layer.visible = true
       dev?.stop()
       invalidate()
       volume.play(false)
@@ -1935,7 +2067,7 @@ export async function createStudio(game) {
   const dev = await game.devTools({
     playing: () => test.active,
     leave() {
-      if (!test.active || test.away) return
+      if (!test.active || test.left) return
       test.leave()
       navigation.resolveArea = navigation.markers = undefined
       basins.clear()
@@ -1953,7 +2085,7 @@ export async function createStudio(game) {
   if (kept) {
     await storage.remove('recover')
     await sceneTitle.ready()
-    if (sceneTitle.info(kept.level) || kept.level !== 0 || kept.dirty)
+    if (fileId(kept.level) || sceneTitle.info(kept.level) || kept.level !== 0 || kept.dirty)
       await load(kept.level, true, kept)
     if (kept.at) {
       play(true, kept.at)

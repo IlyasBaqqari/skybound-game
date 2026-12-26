@@ -21,9 +21,15 @@ export function createPractice({
     name +
     (dir < 0 ? '-reverse' : '')
 
-  function practice(name, skill, points) {
-    for (const dir of [1, -1]) practiceRecords.add(practiceKey(name, dir))
-    const run = { name, skill, points }
+  // World files give each route a record key, so renaming one keeps its times.
+  function practice(name, skill, points, key) {
+    const run = {
+      name,
+      skill,
+      points,
+      key: (dir) => (key ? key + (dir < 0 ? '-reverse' : '') : practiceKey(name, dir)),
+    }
+    for (const dir of [1, -1]) practiceRecords.add(run.key(dir))
     runs.push(run)
     for (let i = 0; i < points.length; i++) {
       const p = points[i],
@@ -33,6 +39,9 @@ export function createPractice({
       if (!i || end) {
         const neighbor = points[end ? i - 1 : 1]
         gate(p, mint, Math.abs(neighbor.x - p.x) > Math.abs(neighbor.z - p.z))
+      } else if (p.save) {
+        const next = points[i + 1]
+        gate(p, 0xffb44a, Math.abs(next.x - p.x) > Math.abs(next.z - p.z))
       }
       for (const dir of [1, -1]) {
         const q = points[i + dir]
@@ -53,6 +62,13 @@ export function createPractice({
         practiceLanding(point)
         return
       }
+    }
+
+    // Steps on open ground have no deck to land on.
+    const next = trials.attempt?.run.points[trials.attempt.next]
+    if (next?.marker && nearDeck(next)) {
+      practiceLanding(next)
+      return
     }
 
     if (trials.practiceGate && withinDeck(trials.practiceGate)) return
@@ -79,7 +95,7 @@ export function createPractice({
       const { dir, time } = trials.attempt
       trials.attempt.next += dir
       if (trials.attempt.next < 0 || trials.attempt.next > last) {
-        const key = practiceKey(run.name, dir)
+        const key = run.key(dir)
         let best = time
         try {
           best = Math.min(Number(localStorage.getItem(key)) || Infinity, best)
@@ -95,6 +111,9 @@ export function createPractice({
             's',
         )
         trials.attempt = null
+      } else if (p.save) {
+        trials.attempt.saved = { point: p, next: trials.attempt.next }
+        toast('Checkpoint')
       }
       return
     }

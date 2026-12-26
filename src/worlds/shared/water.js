@@ -69,6 +69,7 @@ export function createWater({ scene, session, region, surface }) {
   }
 
   function seaLevel(x, z) {
+    if (region.file) return region.file.ground.sea ?? -1000
     if (session.mode > 0 && session.mode < 4) return -0.65
     return session.mode === 16 && inTarn(x, z) ? lakeLevel : waterline
   }
@@ -89,7 +90,7 @@ export function createWater({ scene, session, region, surface }) {
         stack.push(k)
       }
     }
-    if (region.rift || region.isles || session.mode) {
+    if (region.file || region.rift || region.isles || session.mode) {
       for (let k = 0; k < grid.stride * grid.zGrid.length; k++) flood(k)
     } else
       for (const [x, z] of [[-220, 12]])
@@ -104,7 +105,8 @@ export function createWater({ scene, session, region, surface }) {
   }
 
   function fillWater(geo) {
-    waterMaterial.uniforms.ocean.value = region.isles || !!session.mode
+    waterMaterial.uniforms.ocean.value =
+      region.isles || !!session.mode || (region.climate === 'isles' && !!region.file)
     for (const layer of [waterMesh, ...waterLayers]) layer.visible = true
     // Studio decides what stays connected after the ground has been edited.
     if (!surface.liquidAt) floodNatural()
@@ -142,7 +144,7 @@ export function createWater({ scene, session, region, surface }) {
           depth.push(d)
         }
     }
-    if (region.isles || session.mode) {
+    if (region.isles || session.mode || (region.file && region.file.ground.sea !== null)) {
       // Carry open sea past the playable bounds to the hazy horizon.
       function openSea(x, z, u, v) {
         for (const [a, b] of [
@@ -157,7 +159,7 @@ export function createWater({ scene, session, region, surface }) {
           depth.push(17)
         }
       }
-      const edge = region.isles ? wideGrid.at(-1) : 400
+      const edge = region.wide ? wideGrid.at(-1) : 400
       openSea(-1400, -1400, 1400, -edge)
       openSea(-1400, edge, 1400, 1400)
       openSea(-1400, -edge, -edge, edge)

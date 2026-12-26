@@ -19,6 +19,7 @@ export function createLandscape({
   canyonBed,
   water,
   paving,
+  fileWorlds,
 }) {
   const { grid, heights } = surface
   const { rand } = geometry
@@ -84,8 +85,17 @@ export function createLandscape({
         z = grid.zGrid[Math.floor(i / grid.stride)]
       coords.setX(i, x)
       coords.setZ(i, z)
-      const span = region.isles ? 1080 : 800
+      const span = region.wide ? 1080 : 800
       geo.attributes.uv.setXY(i, 0.5 + x / span, 0.5 - z / span)
+      if (region.file) {
+        const y = fileWorlds().height(x, z)
+        heights[i] = y
+        coords.setY(i, y)
+        fileWorlds()
+          .color(x, y, z)
+          .toArray(colors, i * 3)
+        continue
+      }
       if (region.isles) {
         const y = islandFloor(x, z)
         heights[i] = y
@@ -176,7 +186,7 @@ export function createLandscape({
     }
     fillWater(geo)
     geo.computeVertexNormals()
-    for (let i = 0; i < coords.count; i++) {
+    for (let i = 0; i < coords.count && !region.file; i++) {
       const ny = geo.attributes.normal.getY(i)
       if (region.isles) {
         if (ny < 0.78)

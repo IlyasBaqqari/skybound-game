@@ -29,7 +29,7 @@ export function createCollision({
 
   function indexIsles() {
     cells.clear()
-    if (!region.isles) return
+    if (!region.isles && !region.file) return
     for (const p of platforms) {
       const w = p.w * 0.5 + 1,
         d = p.d * 0.5 + 1
@@ -44,7 +44,9 @@ export function createCollision({
   }
 
   function localPlatforms(point = pos) {
-    return region.isles ? cells.get(cellIndex(point.x, point.z)) || emptyCell : platforms
+    return region.isles || region.file
+      ? cells.get(cellIndex(point.x, point.z)) || emptyCell
+      : platforms
   }
 
   function below() {

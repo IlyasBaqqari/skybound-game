@@ -1,7 +1,7 @@
 import css from './studio.css?inline'
 import { names } from '../levels/campaign.js'
-import { guideStyles, makeAsset, dispose } from './catalog.js'
-import { platformStyles } from './styles.js'
+import { guideStyles, makeAsset, dispose } from '../worlds/format/assets.js'
+import { platformStyles } from '../worlds/format/styles.js'
 import * as T from 'three'
 
 const options = (items) => items.map((t) => '<option>' + t + '</option>').join('')
@@ -183,10 +183,11 @@ export function panel(kit) {
  <label>Colour<input id="ink" type="color"></label></div>
  <label id="markField" class="check">Attached markings<input type="checkbox" id="marksOn"></label>
  <h3>Position (m)</h3><div class="triple" id="location"></div>
- <h3>Size (m)</h3><div class="triple" id="dimensions"></div>
+ <h3 id="sizeTitle">Size (m)</h3><div class="triple" id="dimensions"></div>
  <h3>Rotation (°)</h3><div class="triple"><label id="pitchField">Pitch<input id="pitch" type="number" step="5"></label><label>Yaw<input id="yaw" type="number" step="5"></label><label id="rollField">Roll<input id="roll" type="number" step="5"></label></div>
  <p class="note" id="boxWarning" hidden>Collision uses an upright box around the tilted piece.</p>
  <label id="colourField">Tint<input id="color" type="color"></label>
+ <label id="hintField">Hint<input id="pieceHint" maxlength="120" placeholder="Where to look"></label>
  <label id="solidField" class="check">Solid<input type="checkbox" id="solid"></label>
  <div class="actions"><button id="ground">Drop to ground</button><button id="clone">Duplicate</button><button id="saveVariant">Save to library</button><button id="measure">Measure to next</button><button id="customise">Replace with editable platform</button><button id="revert">Restore original</button><button id="delete" class="danger">Delete</button></div>
  <p class="note" id="report"></p></section></aside>
@@ -222,7 +223,7 @@ export function panel(kit) {
  <label>Create<select id="newMode"><option>World</option><option>Level</option></select></label>
  <label>Rules<select id="newType"><option>Regular</option><option>Checkpoint</option></select></label>
  <label>Environment<select id="newEnv"><option>Highland</option><option>Desert</option><option>Tropical</option></select></label>
- <label>Start with<select id="newLayout"><option>Blank</option><option>Starter</option></select></label>
+ <label id="newStart">Start with<select id="newLayout"><option>Blank</option><option>Starter</option></select></label>
  <span id="createStatus"></span><button id="cancelNew">Cancel</button><button id="createScene" class="accent">Create scene</button></div>
  <input type="search" id="sceneSearch" placeholder="Search worlds, levels and techniques" aria-label="Search scenes">
  <div class="chips" id="filters"><button class="on">All</button><button>Worlds</button><button>Levels</button><button>Drafts</button><button>Pinned</button></div>

@@ -1,0 +1,126 @@
+import * as T from 'three'
+import { lavaMaterial } from '../solara-isles/eruption.js'
+import { liquidSolver } from './liquids.js'
+
+// Pools, the sea and tunnels share one solver, so liquids join where they meet.
+// The game and Studio both use this, so a pool fills the same in each.
+export function createPools(game, volume, getDraft) {
+  const { terrain, display, landscapeSource, actor } = game
+  const { surface, water, region } = terrain
+  const group = new T.Group()
+  display.scene.add(group)
+  const hot = lavaMaterial()
+  hot.uniforms.t = water.waterMaterial.uniforms.time
+  hot.uniforms.mist = water.waterMaterial.uniforms.mist
+  const solver = liquidSolver(surface, volume),
+    sand = new T.Color(0xe6c780),
+    basalt = new T.Color(0x4a3436)
+  let seeds,
+    ground,
+    stained = false,
+    solved = null,
+    playing = false
+  const levelAt = (k) => {
+    const { xGrid, zGrid, stride: s } = surface.grid
+    return water.seaLevel(xGrid[k % s], zGrid[Math.floor(k / s)])
+  }
+  function clearDrawing() {
+    for (const node of group.children) node.geometry.dispose()
+    group.clear()
+  }
+  function clear() {
+    clearDrawing()
+    solved = seeds = null
+    surface.liquidAt = region.lavaAt = undefined
+  }
+  function draw(kind, { positions, depth }) {
+    if (!positions.length) return
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+    g.setAttribute('depth', new T.Float32BufferAttribute(depth, 1))
+    if (kind === 'Lava') {
+      g.rotateX(Math.PI / 2)
+      const lava = new T.Mesh(g, hot)
+      lava.rotation.x = -Math.PI / 2
+      group.add(lava)
+    } else
+      for (const original of [water.waterMesh, ...water.waterLayers]) {
+        const m = new T.Mesh(g, original.material)
+        m.position.y = original.position.y
+        m.renderOrder = original.renderOrder
+        group.add(m)
+      }
+  }
+  function bodyAt(x, z, feet) {
+    if (!solved) return
+    for (const body of solved.bodies) if (solver.contains(body, body.level, x, z, feet)) return body
+    const level = water.seaLevel(x, z)
+    if (solver.contains(solved.sea, level, x, z, feet)) return { ...solved.sea, level }
+  }
+  // The game's lakes have sandy beds. Give pools the same, and lava scorched rock.
+  function paintBeds(bodies) {
+    if (!bodies.length && !stained) return
+    const { color } = landscapeSource.mesh.geometry.attributes,
+      tone = new T.Color()
+    color.array.set(ground)
+    for (const { mask, level, kind } of bodies)
+      for (let k = 0; k < mask.length; k++) {
+        if (!mask[k]) continue
+        tone.fromArray(ground, k * 3)
+        tone.lerp(
+          kind === 'Lava' ? basalt : sand,
+          0.35 + 0.65 * T.MathUtils.smoothstep(level - surface.heights[k], 0, 1.4),
+        )
+        tone.toArray(color.array, k * 3)
+      }
+    color.needsUpdate = true
+    stained = bodies.length > 0
+  }
+  // Remember the scene's own water before any edits are applied.
+  function capture() {
+    seeds = surface.flooded.slice()
+    ground = landscapeSource.mesh.geometry.attributes.color.array.slice()
+    stained = false
+    surface.liquidAt = (x, z) => bodyAt(x, z, playing ? actor.pos.y : undefined)
+    region.lavaAt = (x, z) => {
+      const body = surface.liquidAt(x, z)
+      return body?.kind === 'Lava' ? body.level : undefined
+    }
+  }
+  function rebuild(redrawSea = false) {
+    if (!seeds) return
+    clearDrawing()
+    solved = solver.solve(getDraft().pools, seeds, levelAt)
+    const { sea, bodies } = solved,
+      { flooded } = surface
+    let changed = redrawSea
+    for (let k = 0; k < sea.mask.length; k++) {
+      const next = sea.mask[k] ? 1 : 0
+      if (flooded[k] !== next) {
+        flooded[k] = next
+        changed = true
+      }
+    }
+    if (changed) water.fillWater(landscapeSource.mesh.geometry)
+    if (surface.grid.cutMask?.size) draw('Water', solver.geometry(sea, levelAt, true))
+    paintBeds(bodies)
+    for (const body of bodies) {
+      const mesh = solver.geometry(body, () => body.level)
+      body.volume = mesh.volume
+      draw(body.kind, mesh)
+    }
+  }
+  return {
+    capture,
+    rebuild,
+    clear,
+    levelAt,
+    bodyAt,
+    play(active) {
+      playing = active
+    },
+    get solved() {
+      return solved
+    },
+  }
+}

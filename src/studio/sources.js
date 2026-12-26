@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { createPieces, angles } from '../worlds/shared/pieces.js'
-import { positionAsset } from './catalog.js'
-import { propStyles } from './styles.js'
+import { positionAsset } from '../worlds/format/assets.js'
+import { propStyles } from '../worlds/format/styles.js'
 
 const pieceNames = {
   deck: 'Timber deck',

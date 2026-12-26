@@ -76,6 +76,7 @@ import { createSpeedEffects } from './effects/speed.js'
 import { createInstruments } from './ui/instruments.js'
 import { createRender } from './core/render.js'
 import { createWorldEdits } from './worlds/shared/edits.js'
+import { createFileWorlds } from './worlds/format/world.js'
 import { createWorldBuilder } from './worlds/shared/build.js'
 import { createLoading } from './ui/loading.js'
 
@@ -128,6 +129,11 @@ const region = {
   selectedWorld: 0,
   worldIndex: 0,
   limit: 320,
+  // Settings of the world file being played, if it is one. See worlds/format.
+  file: null,
+  climate: 'highland',
+  token: 'ring',
+  wide: false,
   islandRoutes: [],
 }
 
@@ -708,6 +714,7 @@ const landscapeSource = createLandscape({
   canyonBed,
   water,
   paving,
+  fileWorlds: () => fileWorlds,
 })
 
 const { field } = landscapeSource
@@ -863,6 +870,25 @@ const landscape = createLandscapePass({
   lightning,
   tide,
 })
+const fileWorlds = createFileWorlds({
+  display,
+  lighting,
+  terrain,
+  landscapeSource,
+  geometry,
+  blocks,
+  world,
+  rings,
+  platforms,
+  collections,
+  abilities,
+  lightning,
+  tide,
+  practiceRuns,
+  paving,
+  actor,
+  navigation,
+})
 const { build } = createWorldBuilder({
   closet,
   practiceRuns,
@@ -895,6 +921,7 @@ const { build } = createWorldBuilder({
       }),
   finds,
   spares,
+  fileWorlds,
 })
 
 // Developer tools, only under `npm run dev:tools` and in Studio's playtests.

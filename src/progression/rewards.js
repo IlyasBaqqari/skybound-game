@@ -1,4 +1,4 @@
-import { worlds } from '../worlds/shared/portal.js'
+import { nextWorld, worlds } from '../worlds/registry.js'
 import { outfits } from '../cosmetics/outfits.js'
 import { sliceSlotCost } from '../player/abilities.js'
 import '../../styles/rewards.css'
@@ -28,7 +28,7 @@ export function milestones(index, first, end) {
     type: 'Outfit',
     kind: 'New outfit',
   }))
-  const destination = worlds[index + 1]
+  const destination = worlds[nextWorld(index)]
   steps.push({
     cost: worlds[index].goal,
     kind: 'World portal',

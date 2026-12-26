@@ -1,16 +1,16 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { createGeometry } from '../core/geometry.js'
-import { createPlatforms } from '../worlds/shared/platforms.js'
-import { highlandPlant } from '../worlds/shared/vegetation.js'
-import { createRoads } from '../worlds/highland-park/roads.js'
-import { createLandmarks } from '../worlds/highland-park/landmarks.js'
-import { createSettlements } from '../worlds/highland-park/settlements.js'
-import { createRiftSite } from '../worlds/saffron-rift/construction.js'
-import { riftPlant } from '../worlds/saffron-rift/models.js'
-import { createIslandKit } from '../worlds/solara-isles/construction.js'
-import { plantIsles } from '../worlds/solara-isles/models.js'
-import { hue } from '../worlds/solara-isles/palette.js'
+import { createGeometry } from '../../core/geometry.js'
+import { createPlatforms } from '../shared/platforms.js'
+import { highlandPlant } from '../shared/vegetation.js'
+import { createRoads } from '../highland-park/roads.js'
+import { createLandmarks } from '../highland-park/landmarks.js'
+import { createSettlements } from '../highland-park/settlements.js'
+import { createRiftSite } from '../saffron-rift/construction.js'
+import { riftPlant } from '../saffron-rift/models.js'
+import { createIslandKit } from '../solara-isles/construction.js'
+import { plantIsles } from '../solara-isles/models.js'
+import { hue } from '../solara-isles/palette.js'
 
 // Every style calls the builder that made it in the game. A stand-in site at
 // the origin with level ground replaces the world, so new pieces and originals
@@ -332,7 +332,7 @@ for (const [group, t, h, name] of [
   ['Shrubs and flowers', 8, 1.2, 'Pink flowers'],
   ['Cacti', 9, 2, 'Canyon cactus'],
 ])
-  prop(group, H, 'highland-' + t, name, plant(highlandPlant, t, h))
+  prop(group, H, 'highland-' + t, name, plant(highlandPlant, t, h), { plant: true })
 for (const [group, t, h, name] of [
   ['Trees', 0, 11, 'Date palm'],
   ['Trees', 1, 9, 'Short palm'],
@@ -343,7 +343,7 @@ for (const [group, t, h, name] of [
   ['Boulders and crystals', 8, 2, 'Red boulder'],
   ['Boulders and crystals', 9, 4, 'Crystal cluster'],
 ])
-  prop(group, R, 'rift-' + t, name, plant(riftPlant, t, h))
+  prop(group, R, 'rift-' + t, name, plant(riftPlant, t, h), { plant: true })
 for (const [group, t, h, name] of [
   ['Trees', 2, 10, 'Jungle tree'],
   ['Trees', 3, 10, 'Hibiscus tree'],
@@ -360,6 +360,7 @@ for (const [group, t, h, name] of [
     'isles-' + t,
     name,
     plant((t, g, kit) => plantIsles(t, g, kit, riftPlant), t, h),
+    { plant: true },
   )
 
 const landmark = (run) => (s) => run(s.highland())

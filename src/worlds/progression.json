@@ -1,0 +1,29 @@
+{
+  "worlds": [
+    {
+      "id": "highland-park",
+      "goal": 200,
+      "rewards": { "Seafoam": 30, "Wildberry": 80, "Nightglide": 150, "Solar Crown": 300 }
+    },
+    {
+      "id": "saffron-rift",
+      "goal": 200,
+      "rewards": { "Hibiscus": 30, "Blue Lotus": 80, "Scarab": 150, "Eclipse": 300 }
+    },
+    {
+      "id": "solara-isles",
+      "goal": 350,
+      "rewards": {
+        "Guava": 50,
+        "Marlin": 100,
+        "Reef Diver": 150,
+        "Manta": 200,
+        "Lionfish": 250,
+        "Firebird": 300,
+        "Storm Macaw": 400,
+        "Sol Invictus": 500,
+        "Extra power slot": 450
+      }
+    }
+  ]
+}

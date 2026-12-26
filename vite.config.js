@@ -1,48 +1,101 @@
-import { writeFile } from 'node:fs/promises'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { format, resolveConfig } from 'prettier'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import { studioLoading } from './src/studio/loading-screen.js'
 
 const editFiles = /\/src\/worlds\/edits\/(highland-park|saffron-rift|solara-isles)\.json$/
-// Lets Studio write its world edit files, and nothing else. It exists only on
-// the Studio server and accepts requests from the Studio page alone.
-const saveEdits = (root) => async (req, res) => {
+const worldFiles = /\/src\/worlds\/files\/([a-z0-9][a-z0-9-]*)\.json$/
+const orderFile = '/src/worlds/progression.json'
+const pretty = async (path, value) =>
+  format(JSON.stringify(value), { ...(await resolveConfig(path)), filepath: path })
+
+// What Studio can write, and nothing else. This exists only on the Studio
+// server and accepts requests from the Studio page alone.
+const writers = {
+  async edits(root, { file, edits }) {
+    const path = root + '/src/worlds/edits/' + file + '.json'
+    if (!editFiles.test(path) || !Array.isArray(edits)) throw Error('Unknown world')
+    await writeFile(path, await pretty(path, { edits }))
+  },
+  // The text Studio last saw comes back with each save. If the file has changed
+  // since, someone else edited it, so their work is kept.
+  async worlds(root, { id, text, was }) {
+    const path = root + '/src/worlds/files/' + id + '.json'
+    if (!worldFiles.test(path) || JSON.parse(text).id !== id) throw Error('Unknown world')
+    await replace(path, text, was)
+  },
+  async progression(root, { value, was }) {
+    if (!Array.isArray(value?.worlds)) throw Error('The world order is not valid')
+    const text = await pretty(root + orderFile, value)
+    await replace(root + orderFile, text, was)
+    return text
+  },
+}
+async function replace(path, text, was) {
+  const now = await readFile(path, 'utf8').catch(() => null)
+  if (now !== was) throw Object.assign(Error('This file has changed on disk'), { status: 409 })
+  await writeFile(path, text)
+}
+async function readWorlds(root) {
+  const folder = root + '/src/worlds/files/',
+    files = {}
+  for (const name of await readdir(folder))
+    if (name.endsWith('.json')) files[name.slice(0, -5)] = await readFile(folder + name, 'utf8')
+  return JSON.stringify({ files, progression: await readFile(root + orderFile, 'utf8') })
+}
+const studioFiles = (root) => async (req, res) => {
   function reply(status, text = '') {
     res.statusCode = status
     res.end(text)
   }
-  const { origin, host, 'content-type': type } = req.headers
-  if (req.method !== 'POST' || type !== 'application/json') return reply(405)
-  if (origin !== 'http://' + host) return reply(403)
+  const { origin, host, 'content-type': type } = req.headers,
+    name = req.url.replace(/^\/|[?].*/g, '')
   try {
+    if (req.method === 'GET' && name === 'worlds') return reply(200, await readWorlds(root))
+    if (req.method !== 'POST' || type !== 'application/json' || !Object.hasOwn(writers, name))
+      return reply(405)
+    if (origin !== 'http://' + host) return reply(403)
     let body = ''
     for await (const chunk of req) {
       body += chunk
-      if (body.length > 5_000_000) return reply(413, 'Too many edits')
+      if (body.length > 20_000_000) return reply(413, 'Too much to save')
     }
-    const { file, edits } = JSON.parse(body),
-      path = root + '/src/worlds/edits/' + file + '.json'
-    if (!editFiles.test(path) || !Array.isArray(edits)) return reply(400, 'Unknown world')
-    const text = JSON.stringify({ edits })
-    await writeFile(path, await format(text, { ...(await resolveConfig(path)), filepath: path }))
-    reply(204)
+    reply(200, (await writers[name](root, JSON.parse(body))) ?? '')
   } catch (e) {
-    reply(500, e.message)
+    reply(e.status ?? 500, e.message)
   }
+}
+// World files that progression.json doesn't list are drafts, such as the test
+// world. Leave them out of the game players get.
+const draftWorlds = {
+  name: 'draft-worlds',
+  apply: 'build',
+  enforce: 'pre',
+  async load(id) {
+    const [, world] = worldFiles.exec(id) ?? []
+    if (!world) return
+    const { worlds } = JSON.parse(await readFile(import.meta.dirname + orderFile, 'utf8'))
+    if (!worlds.some((w) => w.id === world)) return 'null'
+  },
 }
 // Isolate the playtest profile before even the campaign imports read storage.
 export default ({ mode }) => ({
   plugins: [
     viteSingleFile(),
+    draftWorlds,
     mode === 'studio' && {
       name: 'studio-profile',
       apply: 'serve',
       configureServer(server) {
-        server.middlewares.use('/__studio/edits', saveEdits(server.config.root))
+        server.middlewares.use('/__studio/', studioFiles(server.config.root))
       },
-      // Studio already has these edits. Reloading would lose the open draft.
-      handleHotUpdate({ file }) {
-        if (editFiles.test(file)) return []
+      // Studio already has what it wrote. Reloading would lose the open draft,
+      // but the next load should read the new file.
+      enforce: 'post',
+      hotUpdate({ file, modules }) {
+        if (!editFiles.test(file) && !worldFiles.test(file) && !file.endsWith(orderFile)) return
+        for (const module of modules) this.environment.moduleGraph.invalidateModule(module)
+        return []
       },
       transformIndexHtml(html) {
         return {

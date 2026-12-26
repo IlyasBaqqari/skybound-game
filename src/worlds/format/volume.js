@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { terrainHit } from './project.js'
+import { terrainHit } from './sculpt.js'
 
 // Constructive brushes are evaluated in order. A column can have several
 // disjoint solid intervals, unlike the fast landscape height field.

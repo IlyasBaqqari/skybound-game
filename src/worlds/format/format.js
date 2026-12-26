@@ -1,0 +1,564 @@
+import { platformStyles, propStyles } from './styles.js'
+
+// The world file. Studio and the game both read it through this module, and it
+// is the only place that knows the layout on disk. See README.md beside it.
+export const FORMAT = 1
+export const climates = ['highland', 'rift', 'isles']
+export const rules = { regular: 300, checkpoint: 500 }
+export const sizes = { standard: 320, large: 480 }
+export const pieceCounts = [4, 8, 12]
+export const powers = ['jump', 'dash', 'surf']
+export const tokens = { ring: 'Ring', coin: 'Coin', slice: 'Slice' }
+export const pickups = ['Jump', 'Dash', 'Run', 'Flow bolt']
+export const pathStyles = ['Road', 'Trail', 'Gravel', 'Sand', 'Stone', 'Dirt']
+const strokes = ['Raise', 'Lower', 'Flatten', 'Smooth', 'Restore', 'Plateau', 'Excavate']
+const guides = ['None', 'Sides', 'Border', 'Launch', 'Wall run']
+const nativeToken = { highland: 'ring', rift: 'coin', isles: 'slice' }
+
+// Fixed sizes for pieces that have no size of their own.
+export const markers = {
+  Start: { w: 3, h: 0.4, d: 3 },
+  Portal: { w: 10.9, h: 0.6, d: 10.9 },
+  'Puzzle piece': { w: 1.6, h: 1.8, d: 1.6 },
+  'Route step': { w: 5, h: 0.3, d: 5 },
+}
+const unit = { w: 1, h: 1, d: 1 }
+
+// Short readable IDs, such as deck-k3f9. Nothing depends on list order.
+export function newId(kind, used = new Set()) {
+  const name =
+    kind
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'item'
+  for (;;) {
+    const id = name + '-' + Math.random().toString(36).slice(2, 6).padEnd(4, '0')
+    if (!used.has(id)) return id
+  }
+}
+export const slug = (name) =>
+  name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+
+export function emptyWorld({ id, name, climate = 'highland', rules = 'regular', size, sea }) {
+  return {
+    format: FORMAT,
+    id,
+    name,
+    climate,
+    rules,
+    size: size ?? (rules === 'checkpoint' ? 'large' : 'standard'),
+    goal: rules === 'checkpoint' ? 350 : 200,
+    ground: { height: 14, sea: sea ?? (climate === 'isles' ? 5 : null) },
+    start: { id: 'start', at: [0, 14, 0] },
+  }
+}
+export const tokenOf = (file) => file.look?.shape ?? nativeToken[file.climate]
+
+const num = (n) => +(+n).toFixed(3) || 0
+const xyz = (o) => [num(o.x), num(o.y), num(o.z)]
+const hex = /^#[\da-f]{6}$/i
+
+// Turn a file into the draft that Studio edits and the game builds from.
+// Every mistake is reported with its place in the file, so it can be fixed by hand.
+export function read(file) {
+  const problems = [],
+    ids = new Map()
+  const bad = (where, text) => problems.push(where + ' ' + text)
+  const point = (value, where, length = 3) => {
+    if (Array.isArray(value) && value.length === length && value.every(Number.isFinite))
+      return value
+    bad(where, 'needs ' + length + ' numbers')
+    return Array(length).fill(0)
+  }
+  const one = (value, allowed, where, fallback) => {
+    if (value === undefined && fallback !== undefined) return fallback
+    if (allowed.includes(value)) return value
+    bad(where, 'must be one of ' + allowed.join(', ') + ', not ' + JSON.stringify(value))
+    return fallback ?? allowed[0]
+  }
+  const amount = (value, where, fallback, min = -Infinity, max = Infinity) => {
+    if (value === undefined && fallback !== undefined) return fallback
+    if (Number.isFinite(value) && value >= min && value <= max) return value
+    bad(where, 'must be a number' + (min > -Infinity ? ' from ' + min + ' to ' + max : ''))
+    return fallback ?? 0
+  }
+  const colour = (value, where, fallback) => {
+    if (value === undefined || value === null) return fallback
+    if (hex.test(value)) return value
+    bad(where, 'must be a colour such as #ffaa00')
+    return fallback
+  }
+  function each(name, fn, source = file[name]) {
+    if (source === undefined) return []
+    if (!Array.isArray(source)) {
+      bad(name, 'must be a list')
+      return []
+    }
+    return source.map((item, i) => {
+      const where = name + '[' + i + '] (' + (item?.id ?? 'no id') + ')'
+      if (!item || typeof item !== 'object') {
+        bad(where, 'must be an object')
+        return {}
+      }
+      claim(item.id, where)
+      return fn(item, where)
+    })
+  }
+  function claim(id, where) {
+    if (typeof id !== 'string' || !id) bad(where, 'needs an id')
+    else if (ids.has(id)) bad(where, 'uses the same id as ' + ids.get(id))
+    else ids.set(id, where)
+  }
+  const place = (item, where) => {
+    const [x, y, z] = point(item.at, where + ' "at"')
+    return { x, y, z }
+  }
+  // Shared by everything with a size and a direction.
+  const body = (item, where, most = 150) => {
+    const [w, h, d] = point(item.size, where + ' "size"')
+    if (Math.min(w, h, d) < 0.1 || Math.max(w, h, d) > most)
+      bad(where, 'size must be from 0.1 to ' + most)
+    const [pitch, yaw, roll] = item.turn ? point(item.turn, where + ' "turn"') : [0, 0, 0]
+    return { ...place(item, where), w, h, d, pitch, yaw, roll }
+  }
+
+  if (file.format !== FORMAT) bad('format', 'must be ' + FORMAT)
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(file.id ?? ''))
+    bad('id', 'must be lower case letters, numbers and dashes')
+  if (typeof file.name !== 'string' || !file.name.trim()) bad('name', 'is missing')
+  const climate = one(file.climate, climates, 'climate'),
+    rule = one(file.rules, Object.keys(rules), 'rules', 'regular'),
+    size = one(file.size, Object.keys(sizes), 'size', 'standard')
+  const ground = file.ground ?? {}
+  const world = {
+    id: file.id,
+    name: file.name,
+    climate,
+    rules: rule,
+    size,
+    goal: amount(file.goal, 'goal', rule === 'checkpoint' ? 350 : 200, 1, rules[rule]),
+    ground: {
+      height: amount(ground.height, 'ground.height', 14, -50, 200),
+      sea: ground.sea == null ? null : amount(ground.sea, 'ground.sea', 5, -50, 200),
+      surface: ground.surface ?? null,
+    },
+  }
+
+  const objects = []
+  const add = (kind, o) => objects.push({ kind, pitch: 0, yaw: 0, roll: 0, parts: 12, ...o })
+  const named = (item, fallback) => (typeof item.name === 'string' ? item.name : fallback)
+  for (const kind of ['Start', 'Portal']) {
+    const key = kind.toLowerCase(),
+      item = file[key]
+    if (!item) continue
+    claim(item.id, key)
+    add(kind, {
+      id: item.id,
+      name: kind,
+      ...place(item, key),
+      ...markers[kind],
+      yaw: amount(item.yaw, key + '.yaw', 0),
+      solid: false,
+      color: '#ffffff',
+    })
+  }
+  each('platforms', (item, where) => {
+    const style = platformStyles[item.style]
+    if (!style) bad(where, 'has an unknown style, ' + JSON.stringify(item.style))
+    add('Platform', {
+      id: item.id,
+      name: named(item, style?.name),
+      style: item.style,
+      ...body(item, where),
+      solid: true,
+      color: colour(item.color, where + ' "color"', style?.tint ? '#d5a578' : '#ffffff'),
+      paint: item.paint ?? style?.paint,
+      material: item.material,
+      guides: one(item.guides, guides, where + ' "guides"', 'None'),
+      ink: colour(item.ink, where + ' "ink"', '#fff3cd'),
+      arrows: (item.arrows ?? []).map((a, i) => {
+        const at = where + ' arrows[' + i + ']'
+        const [x, z] = point(a.at, at + ' "at"', 2)
+        return {
+          x,
+          z,
+          angle: amount(a.angle, at + ' "angle"', 0),
+          size: amount(a.size, at + ' "size"', 1, 0.25, 4),
+          count: amount(a.count, at + ' "count"', 1, 1, 3),
+          color: colour(a.color, at + ' "color"', '#ffba34'),
+        }
+      }),
+    })
+  })
+  each('props', (item, where) => {
+    const style = propStyles[item.style]
+    if (!style) bad(where, 'has an unknown style, ' + JSON.stringify(item.style))
+    add('Prop', {
+      id: item.id,
+      name: named(item, style?.name),
+      style: item.style,
+      ...body(item, where),
+      solid: item.solid ?? !!style?.solid,
+      repeat: item.repeat,
+      color: '#ffffff',
+    })
+  })
+  each('pickups', (item, where) =>
+    add(one(item.kind, pickups, where + ' "kind"'), {
+      id: item.id,
+      name: named(item, item.kind),
+      ...place(item, where),
+      ...unit,
+      solid: false,
+      color: '#ffffff',
+    }),
+  )
+  each('collectibles', (item, where) =>
+    add('Collectible', {
+      id: item.id,
+      name: named(item, 'Collectible'),
+      ...place(item, where),
+      ...unit,
+      solid: false,
+      color: '#ffffff',
+    }),
+  )
+  const puzzle = file.puzzle ?? {}
+  each(
+    'puzzle.pieces',
+    (item, where) =>
+      add('Puzzle piece', {
+        id: item.id,
+        name: named(item, 'Puzzle piece'),
+        hint: typeof item.hint === 'string' ? item.hint : '',
+        ...place(item, where),
+        ...markers['Puzzle piece'],
+        solid: false,
+        color: '#ffffff',
+      }),
+    puzzle.pieces,
+  )
+  const terrain = each('terrain', (item, where) =>
+    readTerrain(item, where, { bad, body, one, amount }),
+  )
+  objects.push(...terrain)
+
+  const known = new Map(objects.map((o) => [o.id, o]))
+  const routes = each('routes', (item, where) => {
+    if (!Array.isArray(item.steps)) bad(where, 'needs a list of steps')
+    return {
+      id: item.id,
+      name: named(item, 'Route'),
+      skill: typeof item.skill === 'string' ? item.skill : '',
+      steps: (Array.isArray(item.steps) ? item.steps : []).map((step, i) => {
+        const at = where + ' steps[' + i + ']',
+          checkpoint = !!step.checkpoint
+        if (step.object !== undefined) {
+          if (known.get(step.object)?.kind !== 'Platform')
+            bad(at, 'points at ' + step.object + ', which is not a platform in this file')
+          return { id: step.object, checkpoint }
+        }
+        claim(step.id, at)
+        add('Route step', {
+          id: step.id,
+          name: named(step, 'Step'),
+          ...place(step, at),
+          ...markers['Route step'],
+          solid: false,
+          color: '#28ffd2',
+        })
+        return { id: step.id, checkpoint }
+      }),
+    }
+  })
+  const draft = {
+    version: 1,
+    world,
+    objects,
+    routes,
+    puzzle: {
+      name: typeof puzzle.name === 'string' ? puzzle.name : '',
+      reward: puzzle.reward == null ? null : one(puzzle.reward, powers, 'puzzle.reward'),
+    },
+    edits: {},
+    brushes: each('strokes', (item, where) => ({
+      id: item.id,
+      mode: one(item.mode, strokes, where + ' "mode"'),
+      ...place(item, where),
+      radius: amount(item.radius, where + ' "radius"', undefined, 1, 60),
+      strength: amount(item.strength, where + ' "strength"', 1, -12, 12),
+      hardness: amount(item.hardness, where + ' "hardness"', 0, 0, 0.95),
+    })),
+    volumes: each('dug', (item, where) => ({
+      id: item.id,
+      mode: one(item.mode, ['Dig', 'Grow'], where + ' "mode"'),
+      ...place(item, where),
+      radius: amount(item.radius, where + ' "radius"', undefined, 1, 16),
+    })),
+    pools: each('pools', (item, where) => {
+      const pool = { id: item.id, kind: one(item.kind, ['Water', 'Lava'], where + ' "kind"') }
+      Object.assign(pool, place(item, where))
+      if (item.bed !== undefined) pool.bed = amount(item.bed, where + ' "bed"')
+      if (item.carve) pool.carve = item.carve
+      return pool
+    }),
+    paths: each('paths', (item, where) => ({
+      id: item.id,
+      name: named(item, 'Path'),
+      style: one(item.style, pathStyles, where + ' "style"'),
+      width: amount(item.width, where + ' "width"', 4, 0.2, 40),
+      points: (item.points ?? []).map((p, i) => {
+        const [x, z] = point(p, where + ' points[' + i + ']', 2)
+        return { x, z }
+      }),
+    })),
+    pois: each('places', (item, where) => {
+      const [w, h, d] = point(item.size, where + ' "size"')
+      const zone = {
+        id: item.id,
+        name: named(item, 'Area'),
+        color: colour(item.color, where + ' "color"', '#ff8744'),
+        shape: one(item.shape, ['box', 'circle', 'polygon'], where + ' "shape"', 'box'),
+        ...place(item, where),
+        w,
+        h,
+        d,
+        yaw: amount(item.yaw, where + ' "yaw"', 0),
+      }
+      if (zone.shape === 'polygon') zone.points = (item.points ?? []).map((p) => [...p])
+      return zone
+    }),
+    style: {
+      shape: file.look?.shape
+        ? tokens[one(file.look.shape, Object.keys(tokens), 'look.shape')]
+        : 'Original',
+      tint: colour(file.look?.tint, 'look.tint', '#ffffff'),
+      size: amount(file.look?.size, 'look.size', 1, 0.25, 3),
+    },
+    light: {
+      sun: amount(file.light?.sun, 'light.sun', 2.1, 0, 10),
+      fill: amount(file.light?.fill, 'light.fill', 1.85, 0, 10),
+      mist: amount(file.light?.mist, 'light.mist', 1, 0, 10),
+    },
+    bookmarks: each('views', (item, where) => {
+      const [ex, ey, ez] = point(item.eye, where + ' "eye"'),
+        [x, y, z] = point(item.target, where + ' "target"')
+      return { id: item.id, eye: { x: ex, y: ey, z: ez }, target: { x, y, z } }
+    }),
+    volume: 0.45,
+    loop: true,
+  }
+  if (problems.length) {
+    const error = Error(
+      'The world file ' +
+        (file.id ?? '') +
+        ' has ' +
+        problems.length +
+        (problems.length === 1 ? ' problem: ' : ' problems: ') +
+        problems.slice(0, 6).join('. ') +
+        '.',
+    )
+    error.problems = problems
+    throw error
+  }
+  return draft
+}
+
+function readTerrain(item, where, { body }) {
+  return {
+    kind: 'Terrain',
+    parts: 12,
+    color: '#ffffff',
+    solid: true,
+    ...item,
+    ...body(item, where, 400),
+  }
+}
+
+// The same draft, back in file order. Defaults are left out to keep it short.
+export function write(draft) {
+  const { world, style, light } = draft
+  const of = (...kinds) => draft.objects.filter((o) => kinds.includes(o.kind))
+  const turn = (o) =>
+    o.pitch || o.yaw || o.roll ? [num(o.pitch), num(o.yaw), num(o.roll)] : undefined
+  const size = (o) => [num(o.w), num(o.h), num(o.d)]
+  const marker = (kind) => {
+    const [o] = of(kind)
+    return o && { id: o.id, at: xyz(o), yaw: num(o.yaw) || undefined }
+  }
+  const steps = new Map(of('Route step').map((o) => [o.id, o]))
+  const pieces = of('Puzzle piece')
+  return {
+    format: FORMAT,
+    id: world.id,
+    name: world.name,
+    climate: world.climate,
+    rules: world.rules,
+    size: world.size,
+    goal: world.goal,
+    ground: {
+      height: num(world.ground.height),
+      sea: world.ground.sea === null ? null : num(world.ground.sea),
+      surface: world.ground.surface ?? undefined,
+    },
+    look: {
+      shape: Object.keys(tokens).find((k) => tokens[k] === style.shape),
+      tint: style.tint === '#ffffff' ? undefined : style.tint,
+      size: style.size === 1 ? undefined : num(style.size),
+    },
+    light: {
+      sun: light.sun === 2.1 ? undefined : light.sun,
+      fill: light.fill === 1.85 ? undefined : light.fill,
+      mist: light.mist === 1 ? undefined : light.mist,
+    },
+    start: marker('Start'),
+    portal: marker('Portal'),
+    places: draft.pois.map((o) => ({
+      id: o.id,
+      name: o.name,
+      color: o.color,
+      shape: o.shape,
+      at: xyz(o),
+      size: size(o),
+      yaw: num(o.yaw) || undefined,
+      points: o.points?.map((p) => p.map(num)),
+    })),
+    routes: draft.routes.map((r) => ({
+      id: r.id,
+      name: r.name,
+      skill: r.skill || undefined,
+      steps: r.steps.map(({ id, checkpoint }) => ({
+        ...(steps.has(id) ? { id, at: xyz(steps.get(id)) } : { object: id }),
+        checkpoint: checkpoint || undefined,
+      })),
+    })),
+    puzzle:
+      pieces.length || draft.puzzle.name || draft.puzzle.reward
+        ? {
+            name: draft.puzzle.name || undefined,
+            reward: draft.puzzle.reward,
+            pieces: pieces.map((o) => ({ id: o.id, at: xyz(o), hint: o.hint || undefined })),
+          }
+        : undefined,
+    collectibles: of('Collectible').map((o) => ({ id: o.id, at: xyz(o) })),
+    pickups: of(...pickups).map((o) => ({ id: o.id, kind: o.kind, at: xyz(o) })),
+    platforms: of('Platform').map((o) => {
+      const style = platformStyles[o.style]
+      return {
+        id: o.id,
+        style: o.style,
+        name: o.name === style.name ? undefined : o.name,
+        at: xyz(o),
+        size: size(o),
+        turn: turn(o),
+        material: o.material || undefined,
+        paint: o.paint === style.paint ? undefined : o.paint,
+        color: style.tint ? o.color : undefined,
+        guides: o.guides === 'None' ? undefined : o.guides,
+        ink: o.guides === 'None' ? undefined : o.ink,
+        arrows: o.arrows?.length
+          ? o.arrows.map((a) => ({
+              at: [num(a.x), num(a.z)],
+              angle: num(a.angle),
+              size: a.size === 1 ? undefined : a.size,
+              count: a.count === 1 ? undefined : a.count,
+              color: a.color === '#ffba34' ? undefined : a.color,
+            }))
+          : undefined,
+      }
+    }),
+    props: of('Prop').map((o) => ({
+      id: o.id,
+      style: o.style,
+      name: o.name === propStyles[o.style].name ? undefined : o.name,
+      at: xyz(o),
+      size: size(o),
+      turn: turn(o),
+      solid: o.solid === !!propStyles[o.style].solid ? undefined : o.solid,
+      repeat: o.repeat || undefined,
+    })),
+    terrain: of('Terrain').map((o) => writeTerrain(o, { xyz, size, turn, num })),
+    strokes: draft.brushes.map((b) => ({
+      id: b.id,
+      mode: b.mode,
+      at: xyz(b),
+      radius: num(b.radius),
+      strength: num(b.strength),
+      hardness: num(b.hardness) || undefined,
+    })),
+    dug: draft.volumes.map((o) => ({ id: o.id, mode: o.mode, at: xyz(o), radius: num(o.radius) })),
+    pools: draft.pools.map((p) => ({
+      id: p.id,
+      kind: p.kind,
+      at: xyz(p),
+      bed: p.bed === undefined ? undefined : num(p.bed),
+      carve: p.carve,
+    })),
+    paths: draft.paths
+      .filter((p) => !p.hidden)
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        style: p.style,
+        width: num(p.width),
+        points: p.points.map((v) => [num(v.x), num(v.z)]),
+      })),
+    views: draft.bookmarks.map((b) => ({ id: b.id, eye: xyz(b.eye), target: xyz(b.target) })),
+  }
+}
+
+function writeTerrain(o, { xyz, size, turn }) {
+  return { id: o.id, at: xyz(o), size: size(o), turn: turn(o) }
+}
+
+// One item on each line, so a change to one object is a change to one line.
+const inline = (value) => {
+  if (Array.isArray(value)) return '[' + value.map(inline).join(', ') + ']'
+  if (value && typeof value === 'object') {
+    const parts = Object.entries(value).filter(([, v]) => v !== undefined)
+    return parts.length
+      ? '{ ' + parts.map(([k, v]) => JSON.stringify(k) + ': ' + inline(v)).join(', ') + ' }'
+      : '{}'
+  }
+  return JSON.stringify(value)
+}
+const isList = (v) => Array.isArray(v) && v.some((item) => item && typeof item === 'object')
+function block(value, indent) {
+  const pad = ' '.repeat(indent)
+  if (isList(value))
+    return '[\n' + value.map((item) => pad + '  ' + inline(item)).join(',\n') + '\n' + pad + ']'
+  if (value && !Array.isArray(value) && Object.values(value).some(isList))
+    return (
+      '{\n' +
+      Object.entries(value)
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => pad + '  ' + JSON.stringify(k) + ': ' + block(v, indent + 2))
+        .join(',\n') +
+      '\n' +
+      pad +
+      '}'
+    )
+  return inline(value)
+}
+export function print(file) {
+  const empty = (v) =>
+    v === undefined ||
+    (Array.isArray(v) && !v.length) ||
+    (v &&
+      typeof v === 'object' &&
+      !Array.isArray(v) &&
+      Object.values(v).every((n) => n === undefined))
+  return (
+    '{\n' +
+    Object.entries(file)
+      .filter(([, v]) => !empty(v))
+      .map(([k, v]) => '  ' + JSON.stringify(k) + ': ' + block(v, 2))
+      .join(',\n') +
+    '\n}\n'
+  )
+}

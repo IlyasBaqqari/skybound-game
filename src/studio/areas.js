@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { contains, covers, outline } from '../worlds/shared/areas.js'
-import { dispose, positionAsset } from './catalog.js'
+import { dispose, positionAsset } from '../worlds/format/assets.js'
 
 const colours = ['#ff8744', '#ff4877', '#04bd94', '#49a7ff', '#ac89ff', '#ffc53d', '#28ed91']
 
@@ -92,8 +92,8 @@ export function createAreas(game, helpers, tools) {
     rest = {
       ...(unplaced ?? { name: 'Open ground' }),
       color: unplaced?.color ?? (style.tint === '#ffffff' ? '#ffbb00' : style.tint),
-      coin: region.rift,
-      slice: region.isles,
+      coin: region.token === 'coin',
+      slice: region.token === 'slice',
       index: base.indexOf(unplaced),
       total: 0,
       found: 0,
@@ -103,8 +103,8 @@ export function createAreas(game, helpers, tools) {
         source = native.find((z) => z.id === zone.id)
       return {
         ...base[index],
-        coin: region.rift,
-        slice: region.isles,
+        coin: region.token === 'coin',
+        slice: region.token === 'slice',
         id: zone.id,
         name: zone.name,
         color: zone.color,
@@ -344,7 +344,7 @@ export function createAreas(game, helpers, tools) {
     if (low === Infinity) low = high = start.y
     zone.y = Math.floor(low - 3)
     zone.h = Math.ceil(high + 25) - zone.y
-    zone.id = crypto.randomUUID()
+    zone.id = tools.newId('Place')
     zone.color = nextColour()
     zone.name = 'Area ' + (getDraft().pois.filter((p) => !isNative(p.id)).length + 1)
     change()

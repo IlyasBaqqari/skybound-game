@@ -64,7 +64,7 @@ export function editMatrix(origin, { to, scale = [1, 1, 1], turn = [0, 0, 0] }) 
 
 export function createWorldEdits({ region, collision, navigation, ...scene }) {
   const pieces = createPieces(scene)
-  const current = (level) => (level ? [] : worldEdits[region.worldIndex].edits)
+  const current = (level) => (level ? [] : (worldEdits[region.worldIndex]?.edits ?? []))
 
   // Listen to the builders only when there is something to change.
   function begin(level) {

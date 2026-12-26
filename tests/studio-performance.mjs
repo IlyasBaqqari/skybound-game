@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { createGrid } from '../src/worlds/shared/grid.js'
-import { sculpt } from '../src/studio/project.js'
+import { sculpt } from '../src/worlds/format/sculpt.js'
 import * as editor from '../src/studio/project.js'
 for (const isles of [false, true]) {
   const surface = createGrid({ region: { isles } })

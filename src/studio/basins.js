@@ -1,117 +1,22 @@
 import * as T from 'three'
-import { lavaMaterial } from '../worlds/solara-isles/eruption.js'
-import { liquidSolver } from './liquids.js'
+import { createPools } from '../worlds/format/pools.js'
 
-// Pools, the sea and tunnels share one solver, so liquids join where they meet.
+// Studio's pool panel and tools. The liquids themselves are in pools.js.
 export function createBasins(game, volume, tools) {
-  const { terrain, display, landscapeSource, actor } = game
+  const { terrain } = game
   const { $, notify, change, cancelChange, getDraft, focus, excavate } = tools
   const { surface, water, region } = terrain
-  const group = new T.Group()
-  display.scene.add(group)
-  const hot = lavaMaterial()
-  hot.uniforms.t = water.waterMaterial.uniforms.time
-  hot.uniforms.mist = water.waterMaterial.uniforms.mist
-  const solver = liquidSolver(surface, volume),
-    sand = new T.Color(0xe6c780),
-    basalt = new T.Color(0x4a3436)
-  let seeds,
-    ground,
-    stained = false,
-    solved = null,
-    chosen = null,
-    moving = null,
-    playing = false
-  const levelAt = (k) => {
-    const { xGrid, zGrid, stride: s } = surface.grid
-    return water.seaLevel(xGrid[k % s], zGrid[Math.floor(k / s)])
-  }
-  function clearDrawing() {
-    for (const node of group.children) node.geometry.dispose()
-    group.clear()
-  }
+  const liquids = createPools(game, volume, getDraft)
+  const { levelAt, bodyAt } = liquids
+  let chosen = null,
+    moving = null
   function clear() {
-    clearDrawing()
-    solved = chosen = moving = seeds = null
-    surface.liquidAt = region.lavaAt = undefined
+    liquids.clear()
+    chosen = moving = null
   }
-  function draw(kind, { positions, depth }) {
-    if (!positions.length) return
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-    g.setAttribute('depth', new T.Float32BufferAttribute(depth, 1))
-    if (kind === 'Lava') {
-      g.rotateX(Math.PI / 2)
-      const lava = new T.Mesh(g, hot)
-      lava.rotation.x = -Math.PI / 2
-      group.add(lava)
-    } else
-      for (const original of [water.waterMesh, ...water.waterLayers]) {
-        const m = new T.Mesh(g, original.material)
-        m.position.y = original.position.y
-        m.renderOrder = original.renderOrder
-        group.add(m)
-      }
-  }
-  function bodyAt(x, z, feet) {
-    if (!solved) return
-    for (const body of solved.bodies) if (solver.contains(body, body.level, x, z, feet)) return body
-    const level = water.seaLevel(x, z)
-    if (solver.contains(solved.sea, level, x, z, feet)) return { ...solved.sea, level }
-  }
-  // The game's lakes have sandy beds. Give pools the same, and lava scorched rock.
-  function paintBeds(bodies) {
-    if (!bodies.length && !stained) return
-    const { color } = landscapeSource.mesh.geometry.attributes,
-      tone = new T.Color()
-    color.array.set(ground)
-    for (const { mask, level, kind } of bodies)
-      for (let k = 0; k < mask.length; k++) {
-        if (!mask[k]) continue
-        tone.fromArray(ground, k * 3)
-        tone.lerp(
-          kind === 'Lava' ? basalt : sand,
-          0.35 + 0.65 * T.MathUtils.smoothstep(level - surface.heights[k], 0, 1.4),
-        )
-        tone.toArray(color.array, k * 3)
-      }
-    color.needsUpdate = true
-    stained = bodies.length > 0
-  }
-  // Remember the scene's own water before any edits are applied.
-  function capture() {
-    seeds = surface.flooded.slice()
-    ground = landscapeSource.mesh.geometry.attributes.color.array.slice()
-    stained = false
-    surface.liquidAt = (x, z) => bodyAt(x, z, playing ? actor.pos.y : undefined)
-    region.lavaAt = (x, z) => {
-      const body = surface.liquidAt(x, z)
-      return body?.kind === 'Lava' ? body.level : undefined
-    }
-  }
-  function rebuild(redrawSea = false) {
-    if (!seeds) return
-    clearDrawing()
-    solved = solver.solve(getDraft().pools, seeds, levelAt)
-    const { sea, bodies } = solved,
-      { flooded } = surface
-    let changed = redrawSea
-    for (let k = 0; k < sea.mask.length; k++) {
-      const next = sea.mask[k] ? 1 : 0
-      if (flooded[k] !== next) {
-        flooded[k] = next
-        changed = true
-      }
-    }
-    if (changed) water.fillWater(landscapeSource.mesh.geometry)
-    if (surface.grid.cutMask?.size) draw('Water', solver.geometry(sea, levelAt, true))
-    paintBeds(bodies)
-    for (const body of bodies) {
-      const mesh = solver.geometry(body, () => body.level)
-      body.volume = mesh.volume
-      draw(body.kind, mesh)
-    }
-    list()
+  function rebuild(redrawSea) {
+    liquids.rebuild(redrawSea)
+    if (liquids.solved) list()
   }
   const title = (body) => {
     if (body.natural) return region.isles || game.session.mode ? 'the sea' : 'the natural water'
@@ -171,7 +76,7 @@ export function createBasins(game, volume, tools) {
   function list() {
     $('pools').replaceChildren()
     for (const p of getDraft().pools) {
-      const { state, body } = solved.results.get(p)
+      const { state, body } = liquids.solved.results.get(p)
       // Joined pools are one body, so they share one entry.
       if (state === 'joined' && !body.natural) continue
       const row = element('div', '', $('pools'))
@@ -206,11 +111,11 @@ export function createBasins(game, volume, tools) {
   }
   // Aim at the visible surface rather than the bed beneath it.
   function hit(ray, ground) {
-    if (!solved) return ground
+    if (!liquids.solved) return ground
     const { origin, direction } = ray.ray
     let point = ground,
       best = ground ? origin.distanceTo(ground) : Infinity
-    for (const body of [...solved.bodies, { natural: true }]) {
+    for (const body of [...liquids.solved.bodies, { natural: true }]) {
       const level = body.level ?? water.seaLevel(ground?.x ?? 0, ground?.z ?? 0)
       const t = (level - origin.y) / direction.y
       if (!(t > 0) || t >= best) continue
@@ -227,7 +132,7 @@ export function createBasins(game, volume, tools) {
   function touching(point, radius, depth) {
     const { xGrid, zGrid, stride: s } = surface.grid
     let best
-    for (const body of [...solved.bodies, solved.sea])
+    for (const body of [...liquids.solved.bodies, liquids.solved.sea])
       for (const k of body.list) {
         if (Math.hypot(xGrid[k % s] - point.x, zGrid[Math.floor(k / s)] - point.z) > radius)
           continue
@@ -251,7 +156,7 @@ export function createBasins(game, volume, tools) {
     const meets = touching(point, radius, depth)
     const y = meets?.level ?? point.y - 0.35
     const stamp = {
-      id: crypto.randomUUID(),
+      id: tools.newId('Dig'),
       x: point.x,
       y: y - depth,
       z: point.z,
@@ -272,7 +177,7 @@ export function createBasins(game, volume, tools) {
     const p = { x: point.x, y, z: point.z, kind, carve: stamp.id, bed: stamp.y }
     draft.pools.push(p)
     excavate()
-    const { state } = solved.results.get(p)
+    const { state } = liquids.solved.results.get(p)
     if (state === 'dry') return abandon('The ground is too steep to hold a pool here')
     if (state === 'under') return abandon('There is already liquid in this column')
     chosen = p
@@ -280,7 +185,7 @@ export function createBasins(game, volume, tools) {
     report(p)
   }
   function report(p) {
-    const { state, body } = solved.results.get(p)
+    const { state, body } = liquids.solved.results.get(p)
     notify(
       state === 'joined'
         ? 'Joined ' + title(body)
@@ -331,7 +236,7 @@ export function createBasins(game, volume, tools) {
     change()
     pools.push(p)
     rebuild()
-    const { state, body } = solved.results.get(p)
+    const { state, body } = liquids.solved.results.get(p)
     if (state === 'dry')
       return abandon('Nothing holds liquid here. Lower the ground or dig a pool.')
     if (state === 'under') return abandon('There is already liquid in this column')
@@ -341,14 +246,12 @@ export function createBasins(game, volume, tools) {
     report(p)
   }
   return {
-    capture,
+    capture: liquids.capture,
     rebuild,
     clear,
     fill,
     hit,
-    play(active) {
-      playing = active
-    },
+    play: liquids.play,
     cancel() {
       moving = null
     },

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mechanics } from '../core/mechanics.js'
 import { RUN, WALK } from '../player/speeds.js'
-import { collider, variant } from './catalog.js'
+import { collider, variant } from '../worlds/format/assets.js'
 
 // Small modular route. Every piece is an ordinary editable object.
 export function trainingRoute(point, heading, gap, rise) {
