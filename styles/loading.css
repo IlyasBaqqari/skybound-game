@@ -1,6 +1,6 @@
 /* Linked from index.html, not main.js, so it applies before any game code runs.
    The tip's font is here for the same reason. */
-@import '@fontsource/instrument-sans/latin-600.css';
+@import '@fontsource/barlow/latin-600.css';
 
 html {
   background: #96d1ea;
@@ -25,7 +25,7 @@ html {
   overflow: hidden;
   color: white;
   font:
-    600 18px/1.4 'Instrument Sans',
+    600 18px/1.4 Barlow,
     sans-serif;
   background:
     radial-gradient(circle at 90% 9%, #fff6d8 0 3.2vmax, #fff6d800 3.4vmax),

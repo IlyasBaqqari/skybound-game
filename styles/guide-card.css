@@ -1,5 +1,5 @@
 /* Guide cards for equipment and powers, and the reveal when equipment is found. */
-#guideCard{width:min(440px,93vw);max-height:94dvh;padding:0;margin:auto;overflow:hidden auto;touch-action:pan-y;border-radius:26px;color:white;font:600 16px 'Instrument Sans',sans-serif;text-align:center;border:1px solid color-mix(in srgb,var(--tint) 55%,#1f3b43);background:radial-gradient(ellipse 90% 46% at 50% 21%,color-mix(in srgb,var(--tint) 38%,#1c3941),#12292f 100%);box-shadow:0 24px 90px #0c1c21b0,0 0 60px color-mix(in srgb,var(--tint) 22%,transparent)}
+#guideCard{width:min(440px,93vw);max-height:94dvh;padding:0;margin:auto;overflow:hidden auto;touch-action:pan-y;border-radius:26px;color:white;font:600 16px Barlow,sans-serif;text-align:center;border:1px solid color-mix(in srgb,var(--tint) 55%,#1f3b43);background:radial-gradient(ellipse 90% 46% at 50% 21%,color-mix(in srgb,var(--tint) 38%,#1c3941),#12292f 100%);box-shadow:0 24px 90px #0c1c21b0,0 0 60px color-mix(in srgb,var(--tint) 22%,transparent)}
 #guideCard:focus{outline:none}
 #guideCard::backdrop{background:#0e2025b8;backdrop-filter:blur(5px)}
 .guideArt{position:relative;height:clamp(150px,34dvh,270px);overflow:hidden;transition:height .5s cubic-bezier(.3,0,.2,1)}
@@ -29,7 +29,7 @@
 .guideArt svg{width:47px;height:47px}
 .guideTitle{padding:0 24px}
 .guideTitle small{color:var(--tint);text-transform:uppercase;letter-spacing:2px;font-size:13px;font-weight:800}
-#guideCard h2{margin:2px 0 4px;font:800 35.2px/1 'Bricolage Grotesque';letter-spacing:.6px}
+#guideCard h2{text-transform:uppercase;margin:2px 0 4px;font:italic 800 44px/1 'Barlow Condensed';letter-spacing:.6px}
 #guideCard p{margin:0;line-height:1.35;color:#ebe7dc}
 .revealing .guideTitle{padding-bottom:26px;opacity:0;transform:translateY(16px) scale(.9)}
 .revealing.opened .guideTitle{opacity:1;transform:none;transition:opacity .4s .65s,transform .5s .65s cubic-bezier(.2,1.4,.4,1)}

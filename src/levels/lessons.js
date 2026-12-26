@@ -233,7 +233,7 @@ function diagram(type) {
       '<circle cx="214" cy="38" r="24" fill="#162e35"/>' +
       stroke('M208 32v14M220 32v14', cream, 5)
     art +=
-      '<rect x="46" y="73" width="336" height="55" rx="16" fill="#162e35"/><rect x="52" y="79" width="161" height="43" rx="11" fill="#eb532a"/><g fill="white" text-anchor="middle" font-family="Instrument Sans,sans-serif" font-size="19"><text x="132" y="107">Playground</text><text x="298" y="107">Levels</text></g>'
+      '<rect x="46" y="73" width="336" height="55" rx="16" fill="#162e35"/><rect x="52" y="79" width="161" height="43" rx="11" fill="#eb532a"/><g fill="white" text-anchor="middle" font-family="Barlow,sans-serif" font-size="19"><text x="132" y="107">Playground</text><text x="298" y="107">Levels</text></g>'
     art += path('M328 107l35 22-16 2 6 14-7 4-7-15-10 11Z', cream)
   } else if (type === 'glider' || type === 'dive') {
     art += deck(0, 55, 64) + arc('M48 40Q182 81 343 130')

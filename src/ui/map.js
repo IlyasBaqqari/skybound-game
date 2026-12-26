@@ -133,7 +133,7 @@ function mapBadges(ctx, resolution, { areas, labels, rift, isles }) {
   ctx.textBaseline = 'middle'
   areas.forEach((a, i) => {
     const [x, y] = labels[i]
-    ctx.font = "700 14px 'Instrument Sans'"
+    ctx.font = '700 14px Barlow'
     const w = Math.max(77, ctx.measureText(a.name).width + 18)
     ctx.fillStyle = '#14292ff2'
     ctx.beginPath()
@@ -141,7 +141,7 @@ function mapBadges(ctx, resolution, { areas, labels, rift, isles }) {
     ctx.fill()
     ctx.fillStyle = 'white'
     ctx.fillText(a.name, x, y - 8)
-    ctx.font = "700 14px 'Instrument Sans'"
+    ctx.font = '700 14px Barlow'
     const count = a.found + ' / ' + a.total
     ctx.beginPath()
     ctx.arc(x - ctx.measureText(count).width / 2 - 4, y + 9, 4.5, 0, 2 * Math.PI)
@@ -266,7 +266,7 @@ function drawWorld(
     ctx.fillRect(gx - 32, gz + 19, 64, 21)
     ctx.textAlign = 'center'
     ctx.fillStyle = '#f6d48c'
-    ctx.font = "bold 16px 'Instrument Sans'"
+    ctx.font = 'bold 16px Barlow'
     ctx.fillText('Portal', gx, gz + 35)
   }
   const title = isles

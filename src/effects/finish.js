@@ -62,7 +62,7 @@ export function drawCelebration(left) {
   ctx.fill()
   ctx.textAlign = 'center'
   ctx.fillStyle = '#7fe1c4'
-  ctx.font = '800 21px "Bricolage Grotesque",sans-serif'
+  ctx.font = 'italic 800 24px "Barlow Condensed",sans-serif'
   ctx.fillText('FINISH', 0, 8)
   ctx.fillStyle = 'white'
   for (const sign of [-1, 1])

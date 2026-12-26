@@ -1,5 +1,5 @@
 *{box-sizing:border-box;touch-action:none;user-select:none}
-body{margin:0;background:#96d1ea;color:white;font:600 16px 'Instrument Sans',sans-serif;overflow:hidden;--pad:clamp(16px,3vw,44px);--dark:#14292fe0;--ink:#14292f;--cream:#fbf3e2;--soft:#c9d2c4;--line:#fff2dc24;--accent:#f0764a}
+body{margin:0;background:#96d1ea;color:white;font:600 16px Barlow,sans-serif;overflow:hidden;--pad:clamp(16px,3vw,44px);--dark:#14292fe0;--deep:#14292f;--cream:#fbf3e2;--soft:#c9d2c4;--line:#fff2dc24;--accent:#f0764a}
 canvas{display:block}
 header,.right,.panel,#brand,#route div{display:flex;align-items:center}
 header{position:absolute;top:var(--pad);left:var(--pad);right:var(--pad);justify-content:space-between}
@@ -7,7 +7,7 @@ header{position:absolute;top:var(--pad);left:var(--pad);right:var(--pad);justify
 .panel,button{background:var(--dark);box-shadow:0 4px 10px #1b3f4924,inset 0 0 0 1px #fff2dc1c;border-radius:14px;padding:0 18px;height:54px;gap:10px}
 svg:not(#brand svg,#lesson svg,.actionMark,.flightMark){width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #clock,#help{position:absolute;left:50%;transform:translateX(-50%)}
-#clock,#score{font:bold 26px 'Instrument Sans';font-variant-numeric:tabular-nums}
+#clock,#score{font:bold 26px Barlow;font-variant-numeric:tabular-nums}
 #time{width:106px;text-align:center}
 #clock svg,#route svg,strong{color:var(--accent)}
 .right{gap:12px}
@@ -18,23 +18,23 @@ button:hover{background:#355058}
 #pause{width:54px;padding:0}
 #route,#help{position:absolute;bottom:var(--pad)}
 #route{left:var(--pad);display:block;height:auto;padding:15px 19px;width:203px}
-#route div{gap:9px;font:800 17.6px 'Bricolage Grotesque';letter-spacing:1px}
+#route div{gap:9px;font:italic 800 22px 'Barlow Condensed';letter-spacing:1px}
 #route .segments{gap:5px;margin:12px 0 6px}
 .segments b{flex:1;background:#435b61;height:6px;border-radius:3px}
 b.active{background:var(--accent)}
 #status{font-size:14px;color:#e2f1f7}
 #help{height:48px;font-size:14px;white-space:nowrap;background:#172d33d9}
-kbd{font:700 13px 'Instrument Sans';border:1px solid #ffffff66;background:#ffffff19;border-radius:5px;padding:4px 7px;word-spacing:4px}
+kbd{font:700 13px Barlow;border:1px solid #ffffff66;background:#ffffff19;border-radius:5px;padding:4px 7px;word-spacing:4px}
 kbd~kbd{margin-left:10px}
 #overlay{position:fixed;inset:0;background:#14292f66;backdrop-filter:blur(6px);place-items:center}
 #overlay:not([hidden]){display:grid}
 section{background:#14292f;text-align:center;border-radius:24px;padding:36px;width:min(90%,370px)}
 strong{letter-spacing:3px}
-h1{font:800 35.2px 'Bricolage Grotesque';margin:8px 0;}
+h1{text-transform:uppercase;font:italic 800 44px 'Barlow Condensed';margin:8px 0;}
 p{color:#eae4d8;line-height:1.6;white-space:pre-line}
 section button{width:100%;margin-top:12px;background:#284047}
 #resume{background:#eb4e22}
-#toast{position:absolute;top:21%;left:50%;transform:translateX(-50%);font:800 25.6px 'Bricolage Grotesque';text-shadow:0 2px 6px #1b3f49;white-space:nowrap}
+#toast{position:absolute;top:21%;left:50%;transform:translateX(-50%);font:italic 800 32px 'Barlow Condensed';text-shadow:0 2px 6px #1b3f49;white-space:nowrap}
 #touch{display:none}
 @media(max-width:900px){#help{left:auto;right:16px;transform:none}}
 @media(pointer:coarse),(max-width:650px){
@@ -58,7 +58,7 @@ body.free #clock,body.free #route{display:none}
 @media(max-width:380px){#brand svg{height:22px}#score{padding:0 6px}#score i{display:none}}
 @media(max-height:500px){section{padding:14px 24px;max-height:100dvh;overflow:auto}section button{height:38px;margin-top:6px}h1{font-size:26px}p{margin:4px}#route{top:auto;bottom:10px;left:50%;transform:translateX(-50%) scale(.7);transform-origin:center bottom}}
 #meter{position:absolute;right:var(--pad);bottom:var(--pad);height:48px;gap:6px;font-size:15px;color:#dfd9cb}
-#speed,#combo{font:800 20px 'Bricolage Grotesque';color:white}
+#speed,#combo{font:italic 800 25px 'Barlow Condensed';color:white}
 #combo:not(:empty){color:#ef7e4f;margin-right:6px;font-size:18px}
 @media(max-width:1060px){#meter{bottom:110px}}
 @media(pointer:coarse),(max-width:650px){#meter{bottom:auto;top:calc(var(--pad) + 64px);height:36px;font-size:12px}#speed{font-size:18px}#combo:not(:empty){font-size:14px}}
@@ -89,7 +89,7 @@ body.free #clock,body.free #route{display:none}
 #zone,#datum{position:absolute;font-size:11px;letter-spacing:.35px;left:34px;font-weight:700}
 #zone{color:var(--tint);top:11px}
 #datum{bottom:11px;color:#dcd5c6}
-#alt{color:white;font:800 18.4px 'Bricolage Grotesque'}
+#alt{color:white;font:italic 800 23px 'Barlow Condensed'}
 @media(max-width:1089px){#help{display:none}}
 @media(max-width:1089px) and (pointer:fine){#meter{bottom:var(--pad)}}
 @media(max-height:570px){#gauge{height:105px}#meter{bottom:var(--pad)}}
@@ -116,7 +116,7 @@ body.free #clock,body.free #route{display:none}
 #aura{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 11vmin 1.3vmin currentColor;opacity:.84}
 #bank{position:absolute;bottom:calc(var(--pad) + 57px);left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:6px;pointer-events:none}
 #points,#ready,#flow{background:var(--dark);border-radius:12px;white-space:nowrap;box-shadow:0 3px 12px #0a171a30}
-#points{display:flex;align-items:center;gap:9px;font:800 12px 'Bricolage Grotesque';padding:8px 12px;color:#ecf8fb}
+#points{display:flex;align-items:center;gap:9px;font:italic 800 15px 'Barlow Condensed';padding:8px 12px;color:#ecf8fb}
 #cells{display:flex;gap:3px;transform:skew(-12deg)}
 #cells i{width:9px;height:10px;background:#536c70;border-radius:2px}
 #cells .on{background:#72d7be}
@@ -131,7 +131,7 @@ body.free #clock,body.free #route{display:none}
 #ready.aligned #stack i:first-child{outline:2px solid #85e2c0}
 #charge.priming{background:#fff;box-shadow:0 0 7px var(--ability)}
 #charge{position:absolute;inset:0 0 auto;height:5px;background:var(--ability);transform-origin:left}
-#flow{position:absolute;left:50%;bottom:calc(100% + 6px);padding:5px 15px;font:800 16px 'Bricolage Grotesque';letter-spacing:1px;white-space:pre}
+#flow{position:absolute;left:50%;bottom:calc(100% + 6px);padding:5px 15px;font:italic 800 20px 'Barlow Condensed';letter-spacing:1px;white-space:pre}
 @media(max-width:1089px){#bank{bottom:24px}}
 @media(max-width:650px),(pointer:coarse){#bank{bottom:12px}#flow{font-size:17px}#points{font-size:13px;padding:6px 9px}#cells i{width:7px;height:8px}#ready{font-size:12px}}
 @media(max-width:540px){#points{padding:5px 8px}#stick,#jump{bottom:32px}}

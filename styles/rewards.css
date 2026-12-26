@@ -5,7 +5,7 @@
 .rewardsHead,#rewardsCount{display:flex;align-items:center;gap:14px}
 .rewardsHead{margin-bottom:18px}
 #rewardsRegion,.rewardCopy b{color:#f08a5c;font-size:13px;letter-spacing:2px;text-transform:uppercase;font-weight:700}
-#milestones :is(h2,h3){margin:3px 0 0;font:800 clamp(22.4px,3.2vw,33.6px)/1 'Bricolage Grotesque'}
+#milestones :is(h2,h3){text-transform:uppercase;margin:3px 0 0;font:italic 800 clamp(28px,4vw,42px)/1 'Barlow Condensed'}
 #rewardsCount{margin-left:auto;font-size:26px;font-weight:700;gap:7px;font-variant-numeric:tabular-nums}
 #rewardsCount span{font-size:.73em;color:#cec6b4}
 #rewardsCount i{width:20px;height:25px;transform:rotate(22deg);border:5px solid #f1bd43;border-radius:50%;box-shadow:inset 2px -1px #eb7d12,2px 1px #eb7d12;margin-right:5px}
@@ -33,7 +33,7 @@ svg.rewardArt{stroke:none!important}
 #trackWindow,#trackWindow *{touch-action:pan-y pan-x}
 #rewardTrack{margin:0 5%;padding:0;list-style:none;height:195px;position:relative;--fill:90deg;--axis:120px;--lane:30px}
 #rewardTrack:before{content:"";position:absolute;top:calc(var(--axis) - 1px);left:0;width:100%;height:7px;background:linear-gradient(var(--fill),#50b992,var(--mint) var(--filled),#36525a var(--filled));border-radius:4px}
-#rewardTrack:after{content:attr(data-current);position:absolute;left:var(--filled);top:calc(var(--axis) - var(--lane) - 7px);transform:translateX(-50%);background:var(--mint);color:#0f242a;font:bold 14px/1 'Instrument Sans';text-align:center;font-variant-numeric:tabular-nums;padding:4px 8px 11px;min-width:16px;clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(50% + 6px) calc(100% - 7px),50% 100%,calc(50% - 6px) calc(100% - 7px),0 calc(100% - 7px));border-radius:7px 7px 0 0}
+#rewardTrack:after{content:attr(data-current);position:absolute;left:var(--filled);top:calc(var(--axis) - var(--lane) - 7px);transform:translateX(-50%);background:var(--mint);color:#0f242a;font:bold 14px/1 Barlow;text-align:center;font-variant-numeric:tabular-nums;padding:4px 8px 11px;min-width:16px;clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(50% + 6px) calc(100% - 7px),50% 100%,calc(50% - 6px) calc(100% - 7px),0 calc(100% - 7px));border-radius:7px 7px 0 0}
 #rewardTrack li{position:absolute;top:0;left:var(--at);transform:translateX(-50%);width:11%;display:flex;flex-direction:column;align-items:center;color:#9db5ad;font-size:14px}
 #rewardTrack .medallion{height:calc(var(--axis) - var(--lane) - 14px);margin-bottom:var(--lane);display:grid;place-items:center}
 #rewardTrack canvas,#milestones .medallion .rewardArt{width:48px;height:48px;opacity:.8}

@@ -13,9 +13,9 @@
 #wardrobe .kitPick:hover{filter:brightness(1.12)}
 #wardrobe .kitPick[aria-pressed=true]{border-color:var(--accent)}
 .kitPick canvas{position:absolute;inset:9% 0 auto;width:100%;height:80%;object-fit:contain}
-.kitCard b{position:absolute;left:4px;right:4px;bottom:7px;height:auto;margin:0;background:none;text-align:center;font:700 14px/1.1 'Instrument Sans',sans-serif}
-.kitPick i{position:absolute;top:6px;left:6px;padding:2px 6px;border-radius:7px;background:#11272ee8;color:#86ddbd;font:700 11px 'Instrument Sans',sans-serif}
-#wardrobe .kitHelpMark{position:absolute;top:6px;right:6px;width:22px;height:22px;padding:0;border-radius:50%;background:#10262cd9;color:#ebe5d9;font:800 13px/1 'Instrument Sans',sans-serif;box-shadow:none}
+.kitCard b{position:absolute;left:4px;right:4px;bottom:7px;height:auto;margin:0;background:none;text-align:center;font:700 14px/1.1 Barlow,sans-serif}
+.kitPick i{position:absolute;top:6px;left:6px;padding:2px 6px;border-radius:7px;background:#11272ee8;color:#86ddbd;font:700 11px Barlow,sans-serif}
+#wardrobe .kitHelpMark{position:absolute;top:6px;right:6px;width:22px;height:22px;padding:0;border-radius:50%;background:#10262cd9;color:#ebe5d9;font:800 13px/1 Barlow,sans-serif;box-shadow:none}
 #wardrobe .kitHelpMark::after{content:"";position:absolute;inset:-8px}
 #wardrobe .kitHelpMark:hover{background:white;color:#142a30}
 .kitRow{display:flex;align-items:center;gap:9px;min-height:28px;font-size:16px;font-weight:700}
@@ -56,7 +56,7 @@
 @keyframes flowReady{to{background:#72d7be;color:#0e2227}}
 .flowing #points{box-shadow:0 0 18px #62daae;color:#d4f4e2}
 .flowing #cells .on{background:#a4e8c2}
-#chargeStage{display:block;height:auto;margin:0;background:none;font:800 13.6px 'Bricolage Grotesque';min-width:20px;text-align:center;color:#cdc5b2}
+#chargeStage{display:block;height:auto;margin:0;background:none;font:italic 800 17px 'Barlow Condensed';min-width:20px;text-align:center;color:#cdc5b2}
 #chargeStage:empty{display:none}
 #ready[data-stage='1'] #chargeStage{color:var(--ability)}
 #ready[data-stage='2']{box-shadow:0 0 0 2px var(--ability),0 0 20px var(--ability)}
