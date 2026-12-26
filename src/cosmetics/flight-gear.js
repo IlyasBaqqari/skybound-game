@@ -58,7 +58,7 @@ export function fabric(area) {
   return map
 }
 
-const { lerp } = T.MathUtils,
+const { lerp, smoothstep } = T.MathUtils,
   RIBS = Math.PI * 4
 
 // Straps over the shoulders and round the thighs, a buckled chest band, and the
@@ -82,7 +82,12 @@ function harness() {
       [[0.034, 0.012]],
       { side: [1, 0, 0], power: 4, step: 5 },
     )
-    s.block('trim', [k * 0.222, 1.432, 0.01], [0.13, 0.05, 0.2], { r: 0.022, power: 3 })
+    // Padded shoulders, where the cloth is anchored.
+    s.block('plate', [k * 0.4, 1.415, 0.01], [0.25, 0.075, 0.31], {
+      r: 0.032,
+      power: 3,
+      turn: [0, 0, -k * 0.36],
+    })
     s.ring('steel', [k * 0.205, 1.37, -0.18], 0.032, 0.009, [0.5, 0, 0], { step: 1 })
     s.block('steel', onChest(k * 0.168, 1.1, 0.054), [0.095, 0.05, 0.024], { r: 0.009 })
   }
@@ -394,7 +399,7 @@ export function flightGear(chest, runner, paint, limbs = []) {
   // Wind sends ripples down the cloth, strongest at the hem and still at the arms.
   function spread(amount, trail = 0, wind = 0, time = 0) {
     shaped = amount
-    if (amount) findEnds()
+    findEnds()
     const sin = Math.sin(-trail),
       cos = Math.cos(trail)
     for (const [i, { wing, grid, side }] of wings.entries()) {
@@ -405,7 +410,7 @@ export function flightGear(chest, runner, paint, limbs = []) {
         const pleat = Math.sin(across * 13) * (0.25 + down)
         const hang = -down * (1.04 + 0.12 * across),
           back = 0.03 + 0.18 * down + pack + 0.05 * pleat - 0.13 * across * across
-        const cape = across * (0.27 + 0.27 * down)
+        const cape = across * (0.35 + 0.2 * down)
         const ruffle =
           wind *
           down *
@@ -417,10 +422,16 @@ export function flightGear(chest, runner, paint, limbs = []) {
           0.4 + hang * cos - back * sin,
           0.17 + hang * sin + back * cos + ruffle * (1 - amount),
         )
+        // The outer edge is sewn to the sleeves down to the elbow, so it moves with them.
+        const { wrist, ankle } = ends[i]
+        const sewn = across ** 3 * (1 - smoothstep(down, 0.3, 0.75)) * 0.85,
+          reach = Math.min(1, down * 1.4)
+        point.x = lerp(point.x, lerp(side * 0.38, wrist.x + side * 0.03, reach), sewn)
+        point.y = lerp(point.y, lerp(1.3, wrist.y, reach) - suit.position.y, sewn)
+        point.z = lerp(point.z, lerp(0.1, wrist.z + 0.13, reach), sewn)
         if (!amount) return point
         // In flight it's one taut sheet over the back: out along each arm to the hand,
         // then down in a nearly straight line to a corner held wide by the foot.
-        const { wrist, ankle } = ends[i]
         const inward = 1 - 0.13 * Math.sin(Math.PI * down) * across ** 2
         const x = lerp(wrist.x * 1.1, ankle.x + side * 0.2, down) * across * inward
         const y = lerp(
