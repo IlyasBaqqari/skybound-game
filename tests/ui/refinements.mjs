@@ -92,17 +92,16 @@ function harness(){
  }
  },
  water(){
- const droplets=scene.children.find(q=>q.isInstancedMesh&&q.instanceMatrix.count===164)
  let count=0
  for(const height of [2,90]){
  spawn();pos.set(-220,5,12);splash(height);tick(2)
- check(droplets.count>count,'impact size')
- count=droplets.count
+ check(spray.airborne>count,'impact size')
+ count=spray.airborne
  }
  tick(340);keys.add('KeyW');tick(40)
- check(player.swimming&&droplets.count>0,'swim wake')
+ check(player.swimming&&spray.airborne>0,'swim wake')
  spray.clear();spray.step(.01,pos,5,true,false,0,4)
- check(droplets.count>0&&droplets.count<10,'shallow splash')
+ check(spray.airborne>0&&spray.airborne<10,'shallow splash')
  },
  bounds(id){
  build(id)

@@ -199,6 +199,10 @@ export function waterSpray(scene) {
     pool.end()
   }
   return {
+    // Water droplets in the air, for tests.
+    get airborne() {
+      return drops.length
+    },
     impact,
     step,
     land,

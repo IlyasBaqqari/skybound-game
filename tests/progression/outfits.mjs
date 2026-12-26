@@ -27,7 +27,7 @@ try{
  const close=async()=>{await page.click('#closeLooks');await page.waitForFunction(()=>!window.stats()[5],null,{polling:25})}
  await page.goto(baseURL)
  await draw()
- assert.deepEqual(await stats(),[0,0,300,0,0xff570d,false])
+ assert.deepEqual(await stats(),[0,0,300,0,0xf0592b,false])
  assert.deepEqual(await page.evaluate(()=>window.checkWorld()),[300,0])
  await open();await shot('start');await close()
  for(const [i,milestone,color] of [[1,30,0x00baa7],[2,80,0xec2481],[3,150,0x253269],[4,300,0xfff6db]]){
@@ -72,7 +72,7 @@ try{
  assert(fits.every(n=>n<=1))
  }
  await option(0).click()
- assert.equal((await stats())[4],0xff570d)
+ assert.equal((await stats())[4],0xf0592b)
  await page.keyboard.press('Escape')
  assert(!await page.isVisible('#wardrobe'))
  assert.deepEqual(errors,[])

@@ -172,10 +172,11 @@ function run(){
  showDashAim()
  const end=guide.position.clone()
  assert(dashTrail.visible&&dashDots.every(d=>d.visible&&d.position.z<pos.z&&d.position.z>end.z),'dotted aim path')
- const torso=body.children.find(part=>part.isMesh)
- const ghostTorso=guide.children.find(part=>part.isMesh&&part.geometry===torso.geometry)
+ const torsoOf=root=>root.children.find(part=>part.name==='torso')?.children[0]
+ const ghostTorso=torsoOf(guide)
+ assert(ghostTorso?.geometry===torsoOf(body).geometry,'ghost wears the outfit')
  assert(guide.visible&&ghostTorso,'runner ghost')
- assert(ghostTorso.material.transparent&&ghostTorso.material.color.b>.9,'translucent purple')
+ assert(ghostTorso.material.uniforms.density&&ghostTorso.material.uniforms.tint.value.b>.9,'stippled purple')
  assert(Math.abs(pos.distanceTo(end)-27)<.001,'charged destination')
  release();assert(powerState.dash&&abilities.armed===null,'air dash')
  player.yaw=1.1

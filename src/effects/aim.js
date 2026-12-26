@@ -20,9 +20,11 @@ export function createAim({
 
   const dashTrail = group(scene)
   guide.renderOrder = dashTrail.renderOrder = 3
-  const dots = 14
-  const trail = particlePool(dashTrail, dots, 3)
-  const spot = new T.Vector3()
+  const dashDots = Array.from({ length: 14 }, () => ({
+    visible: false,
+    position: new T.Vector3(),
+  }))
+  const trail = particlePool(dashTrail, dashDots.length, 3)
   // The ghost starts on the runner and moves out as the charge builds, passing
   // each stage's distance as that stage arrives. Dots turn purple as far as a
   // release would carry. Once released it stays put, even if the camera turns.
@@ -47,14 +49,18 @@ export function createAim({
     guide.position.lerpVectors(dashPath[i], dashPath[Math.min(i + 1, path.count)], progress - i)
     // Sample the actual path so dots follow slopes and disappear as we pass them.
     trail.begin()
-    for (let n = 1; n <= dots; n++) {
-      const t = (progress * n) / (dots + 1)
-      if (t <= path.index) continue
+    dashDots.forEach((dot, n) => {
+      const t = (progress * (n + 1)) / (dashDots.length + 1)
+      dot.visible = t > path.index
+      if (!dot.visible) return
       const j = Math.floor(t)
-      spot.lerpVectors(dashPath[j], dashPath[Math.min(j + 1, path.count)], t - j)
-      const lit = t <= reached
-      trail.put(kinds.dot, spot.x, spot.y + 0.13, spot.z, 0.11, lit ? 0xb56bff : 0x9aa5b5, 0.85)
-    }
+      const { x, y, z } = dot.position.lerpVectors(
+        dashPath[j],
+        dashPath[Math.min(j + 1, path.count)],
+        t - j,
+      )
+      trail.put(kinds.dot, x, y + 0.13, z, 0.11, t <= reached ? 0xb56bff : 0x9aa5b5, 0.85)
+    })
     trail.end()
     if (dash || !stage) return
     const goal = session.mode && (powerState.hover?.from?.dashTo || route[race.nextGate - 1])
@@ -64,5 +70,5 @@ export function createAim({
       $('ready').classList.add('aligned')
     }
   }
-  return { dashTrail, showDashAim }
+  return { dashTrail, dashDots, showDashAim }
 }

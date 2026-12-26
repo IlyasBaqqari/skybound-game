@@ -22,7 +22,8 @@ try{
  names.forEach((_,i)=>localStorage.setItem(levelKey(i+1),'60'))
  }
  window.enterLevel=()=>build(11)
- window.state=()=>[session.mode,race.score,player.ground===race.start,pos.x,pos.y,pos.z,paint.shell.color.getHex(),!!suit.children[0].material.map,session.paused,transition.wipe,transition.pendingLevel]
+// A plain suit takes its hem from the outfit; a patterned one does not.
+ window.state=()=>[session.mode,race.score,player.ground===race.start,pos.x,pos.y,pos.z,paint.shell.color.getHex(),suit.children[1].material!==paint.plate,session.paused,transition.wipe,transition.pendingLevel]
  window.advance=n=>{
  for(let j=0;j<n;j++)frame(previous+100)
  const mask=document.querySelector('canvas[style*="z-index: 20"]')
@@ -41,7 +42,7 @@ try{
  assert.equal((await state()).at(-1),1)
  await advance(1)
  const result=await state()
- assert.deepEqual([...result.slice(0,3),...result.slice(6,9)],[1,0,true,0xff570d,false,false])
+ assert.deepEqual([...result.slice(0,3),...result.slice(6,9)],[1,0,true,0xf0592b,false,false])
  assert.equal(await advance(6),-1)
  assert.equal(await page.textContent('#lessonName'),'Welcome to Skybound')
  assert(!await page.isVisible('#outfits'))
