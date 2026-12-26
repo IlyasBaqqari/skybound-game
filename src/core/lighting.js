@@ -23,7 +23,7 @@ export function createLighting({ scene, renderer }) {
       side: T.BackSide,
       depthWrite: false,
       vertexShader:
-        'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
       fragmentShader: `uniform vec3 zenith,middle,horizon,cloud,shade,toLight,disc;uniform float dusk,time;uniform sampler2D noise;varying vec3 dir;
  void main(){
  vec3 d=normalize(dir);
@@ -58,7 +58,8 @@ export function createLighting({ scene, renderer }) {
  }`,
     }),
   )
-  sky.renderOrder = -10
+  // Drawn last at the far limit, so only the sky that shows is painted.
+  sky.renderOrder = 10
   const fill = new T.HemisphereLight(0xffffff, 0xffffff, 1.4)
   const sun = new T.DirectionalLight(0xffffff, 3)
   sun.userData.from = new T.Vector3(-46, 60, 36)

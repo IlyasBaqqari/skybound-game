@@ -95,6 +95,9 @@ export function createVegetation({
   // before the next sort.
   const slack = 6
   let stands = []
+  // Nearest first, so plants hidden behind others cost little.
+  const order = [],
+    squares = []
   const seen = { x: 1e9, y: 0, z: 0, dx: 0, dy: 0, dz: 0, fov: 0 }
   const forward = new T.Vector3()
   function sort(camera, force) {
@@ -115,13 +118,19 @@ export function createVegetation({
           at = used[level]++ * 16
         for (let n = 0; n < 16; n++) target[at + n] = data[o + n]
       }
+      order.length = 0
       for (let k = 0; k < count; k++) {
+        const o = k * 16
+        squares[k] = (data[o + 12] - x) ** 2 + (data[o + 13] - y) ** 2 + (data[o + 14] - z) ** 2
+        if (squares[k] < reach * reach) order.push(k)
+      }
+      order.sort((a, b) => squares[a] - squares[b])
+      for (const k of order) {
         const o = k * 16,
           dx = data[o + 12] - x,
           dy = data[o + 13] - y,
-          dz = data[o + 14] - z
-        const square = dx * dx + dy * dy + dz * dz
-        if (square > reach * reach) continue
+          dz = data[o + 14] - z,
+          square = squares[k]
         const along = dx * forward.x + dy * forward.y + dz * forward.z
         const side = Math.sqrt(Math.max(0, square - along * along))
         const visible = along > -9 && side < Math.max(0, along) * slope + 17

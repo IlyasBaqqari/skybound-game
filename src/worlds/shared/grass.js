@@ -78,8 +78,8 @@ export function createGrass({ scene, surface, water, region, session, platforms,
   // an edge to notice.
   function ring({ cell, reach, each, from, coarse }) {
     const side = reach * 2 + 1,
-      count = side * side * each
-    const material = sceneryMaterial({ side: T.DoubleSide, roughness: 1 })
+      split = light ? 2 : 4
+    const material = sceneryMaterial({ side: T.DoubleSide, roughness: 1 }, false)
     const range = { value: new T.Vector2(from, reach * cell) }
     material.onBeforeCompile = (shader) => {
       shader.uniforms.grassEye = eye
@@ -97,15 +97,28 @@ export function createGrass({ scene, surface, water, region, session, platforms,
  }`,
         )
     }
-    const field = new T.InstancedMesh(tuft(coarse), material, count)
-    field.instanceColor = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3)
-    field.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    field.instanceColor.setUsage(T.DynamicDrawUsage)
-    field.frustumCulled = false
-    field.receiveShadow = true
-    scene.add(field)
-    const slots = Array.from({ length: side * side }, () => ({ x: NaN, z: NaN }))
-    return { cell, reach, each, side, field, slots, wide: coarse ? 1.9 : 1, fresh: true }
+    // Each ring is split into patches, so grass behind the camera is skipped.
+    const model = tuft(coarse),
+      slots = Array.from({ length: side * side }, () => ({ x: NaN, z: NaN })),
+      patches = Array.from({ length: split * split }, () => ({ slots: [] }))
+    slots.forEach((slot, k) => {
+      const across = Math.floor(((k % side) * split) / side),
+        down = Math.floor((Math.floor(k / side) * split) / side)
+      slot.patch = patches[down * split + across]
+      slot.at = slot.patch.slots.push(slot) - 1
+    })
+    for (const patch of patches) {
+      const count = patch.slots.length * each
+      const field = new T.InstancedMesh(model, material, count)
+      field.instanceColor = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3)
+      field.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      field.instanceColor.setUsage(T.DynamicDrawUsage)
+      field.boundingSphere = new T.Sphere()
+      field.receiveShadow = true
+      scene.add(field)
+      patch.field = field
+    }
+    return { cell, reach, each, side, slots, patches, wide: coarse ? 1.9 : 1, fresh: true }
   }
   const rings = light
     ? [
@@ -150,10 +163,26 @@ export function createGrass({ scene, surface, water, region, session, platforms,
     }
   }
 
-  function sow({ cell, each, field, wide }, slot, cx, cz) {
+  const bounds = new T.Box3(),
+    corner = new T.Vector3()
+  function measure({ cell }, { slots, field }) {
+    bounds.makeEmpty()
+    for (const s of slots) {
+      if (s.low > s.high) continue
+      bounds.expandByPoint(corner.set(s.x * cell - 1, s.low - 1, s.z * cell - 1))
+      bounds.expandByPoint(corner.set((s.x + 1) * cell + 1, s.high + 3, (s.z + 1) * cell + 1))
+    }
+    bounds.getBoundingSphere(field.boundingSphere)
+    field.userData.bare = bounds.isEmpty()
+  }
+
+  function sow({ cell, each, wide }, slot, cx, cz) {
+    const { field } = slot.patch
+    slot.low = Infinity
+    slot.high = -Infinity
     const random = randomFrom((cx * 73856093) ^ (cz * 19349663) ^ (cell * 7919))
     for (let i = 0; i < each; i++) {
-      const k = slot * each + i
+      const k = slot.at * each + i
       const x = (cx + random()) * cell,
         z = (cz + random()) * cell,
         turn = random() * 6.28,
@@ -183,6 +212,8 @@ export function createGrass({ scene, surface, water, region, session, platforms,
                 size.set((0.62 + h * 0.3) * wide, h * (0.8 + 0.2 * wide), (0.62 + h * 0.3) * wide),
               )
               .setPosition(x, y, z)
+            slot.low = Math.min(slot.low, y)
+            slot.high = Math.max(slot.high, y)
             const vary = 0.94 + 0.2 * random()
             field.setColorAt(k, shade.multiplyScalar(vary))
           }
@@ -191,8 +222,8 @@ export function createGrass({ scene, surface, water, region, session, platforms,
       if (!h) place.makeScale(0, 0, 0)
       field.setMatrixAt(k, place)
     }
-    field.instanceMatrix.addUpdateRange(slot * each * 16, each * 16)
-    field.instanceColor.addUpdateRange(slot * each * 3, each * 3)
+    field.instanceMatrix.addUpdateRange(slot.at * each * 16, each * 16)
+    field.instanceColor.addUpdateRange(slot.at * each * 3, each * 3)
   }
 
   // New cells sit past the point where their tufts have shrunk away, so a few
@@ -201,32 +232,38 @@ export function createGrass({ scene, surface, water, region, session, platforms,
     eye.value.copy(at)
     const drop = at.y - height(at.x, at.z)
     for (const ring of rings) {
-      const { cell, reach, side, field, slots } = ring
-      field.visible = session.mode !== 3 && drop < reach * cell
-      if (!field.visible) continue
+      const { cell, reach, side, slots, patches } = ring
+      const shown = session.mode !== 3 && drop < reach * cell
+      for (const { field } of patches) field.visible = shown && !field.userData.bare
+      if (!shown) continue
       const mx = Math.floor(at.x / cell),
         mz = Math.floor(at.z / cell)
       let left = ring.fresh ? Infinity : 7
-      let changed = false
+      const changed = new Set()
       for (let j = -reach; j <= reach && left; j++)
         for (let i = -reach; i <= reach && left; i++) {
           const cx = mx + i,
             cz = mz + j
-          const slot = (((cz % side) + side) % side) * side + (((cx % side) + side) % side),
-            s = slots[slot]
+          const s = slots[(((cz % side) + side) % side) * side + (((cx % side) + side) % side)],
+            { patch } = s
           if (s.x === cx && s.z === cz) continue
-          if (!changed) {
-            field.instanceMatrix.clearUpdateRanges()
-            field.instanceColor.clearUpdateRanges()
+          if (!changed.has(patch)) {
+            patch.field.instanceMatrix.clearUpdateRanges()
+            patch.field.instanceColor.clearUpdateRanges()
+            changed.add(patch)
           }
-          changed = true
           left--
           s.x = cx
           s.z = cz
-          sow(ring, slot, cx, cz)
+          sow(ring, s, cx, cz)
         }
       ring.fresh = false
-      if (changed) field.instanceMatrix.needsUpdate = field.instanceColor.needsUpdate = true
+      for (const patch of changed) {
+        const { field } = patch
+        field.instanceMatrix.needsUpdate = field.instanceColor.needsUpdate = true
+        measure(ring, patch)
+        field.visible = !field.userData.bare
+      }
     }
   }
   return { plant, follow }

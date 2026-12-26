@@ -256,6 +256,7 @@ artSun=1.-.2*smoothstep(.5,.78,texture2D(artDetail,artWorld.xz*.0021-artMood.x*v
  }
  vec2 push=vec2(0.);
  float shade=1.;
+ #ifdef ART_LEAVES
  if(kind>4.5&&kind<5.5){
   // Leaves. The outline breaks up where the canopy turns away from the eye.
   vec3 q=vFacing.xyz*.42,w=pow(abs(normalize(vFacing.xyz+artNormal*.001)),vec3(1.));
@@ -269,7 +270,9 @@ artSun=1.-.2*smoothstep(.5,.78,texture2D(artDetail,artWorld.xz*.0021-artMood.x*v
   diffuseColor.rgb*=mix(vec3(.72,.86,.94),vec3(1.12,1.1,.82),smoothstep(.2,.75,tone));
   normal=normalize(normal+(leaf-.45)*.55*near*normalize(vViewPosition));
   artRim=.8;
- }else if(kind>5.5&&kind<6.5){
+ }else
+ #endif
+ if(kind>5.5&&kind<6.5){
   float n=texture2D(artDetail,artWorld.xz*.34).r;
   float leaf=texture2D(artDetail,artWorld.xz*.9).g;
   shade=.74+.3*n+.22*leaf;
@@ -508,9 +511,9 @@ export function paintWorld() {
 }
 
 // Scenery painted by matter. Colours sit in the vertices.
-export const sceneryMaterial = (options = {}) =>
+export const sceneryMaterial = (options = {}, leaves = true) =>
   new T.MeshStandardMaterial({
     vertexColors: true,
-    defines: { STANDARD: '', ART_MATTER: '' },
+    defines: { STANDARD: '', ART_MATTER: '', ...(leaves && { ART_LEAVES: '' }) },
     ...options,
   })

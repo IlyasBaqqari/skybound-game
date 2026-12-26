@@ -2,6 +2,7 @@ import { inTarn, lakeLevel } from '../solara-isles/wave-park.js'
 import { waterline } from '../highland-park/valley.js'
 import * as T from 'three'
 import { climates } from '../../core/climate.js'
+import { tileSurface } from '../../core/tiles.js'
 
 // Water at least this deep is swum in rather than waded through.
 export const SWIM_DEPTH = 0.93
@@ -72,7 +73,8 @@ export function createWater({ scene, session, region, surface }) {
  #include <colorspace_fragment>
  }`,
   })
-  const waterMesh = new T.Mesh(new T.BufferGeometry(), waterMaterial)
+  const waterMesh = new T.Group()
+  waterMesh.geometry = new T.BufferGeometry()
   // The surface stays translucent over a swimmer or a jetty. Tint objects
   // below it in two passes, fading the bed out completely by 5.6 m.
   // All three draws share the clipped shoreline and test against scene depth.
@@ -91,12 +93,12 @@ export function createWater({ scene, session, region, surface }) {
  #include <colorspace_fragment>
   }`,
     })
-    const layer = new T.Mesh(waterMesh.geometry, material)
+    const layer = new T.Group()
+    layer.userData = { material, order: -2 - i }
     layer.position.y = -level
-    layer.renderOrder = -2 - i
     return layer
   })
-  waterMesh.renderOrder = -1
+  waterMesh.userData = { material: waterMaterial, order: -1 }
   scene.add(waterMesh, ...waterLayers)
 
   function waterAt(x, z) {
@@ -142,8 +144,20 @@ export function createWater({ scene, session, region, surface }) {
     }
     const points = [],
       depth = [],
+      index = [],
+      shared = new Map(),
       indices = geo.index.array,
       coords = geo.attributes.position
+    // Neighbouring triangles share a point where they meet at one level.
+    function put(key, x, y, z, d) {
+      let k = shared.get(key)
+      if (k === undefined || points[k * 3 + 1] !== y) {
+        shared.set(key, (k = depth.length))
+        points.push(x, y, z)
+        depth.push(d)
+      }
+      return k
+    }
     for (let i = 0; i < indices.length; i += 3) {
       if (!flooded[indices[i]] && !flooded[indices[i + 1]] && !flooded[indices[i + 2]]) continue
       const poly = []
@@ -158,21 +172,21 @@ export function createWater({ scene, session, region, surface }) {
           b = indices[i + ((j + 1) % 3)]
         const x = coords.getX(a),
           z = coords.getZ(a)
-        if (flooded[a]) poly.push([x, z, level - heights[a]])
+        if (flooded[a]) poly.push(put(a, x, level, z, level - heights[a]))
         if (flooded[a] !== flooded[b]) {
           const t = (level - heights[a]) / (heights[b] - heights[a])
-          poly.push([
-            T.MathUtils.lerp(x, coords.getX(b), t),
-            T.MathUtils.lerp(z, coords.getZ(b), t),
-            0,
-          ])
+          poly.push(
+            put(
+              (Math.min(a, b) + 1) * coords.count + Math.max(a, b),
+              T.MathUtils.lerp(x, coords.getX(b), t),
+              level,
+              T.MathUtils.lerp(z, coords.getZ(b), t),
+              0,
+            ),
+          )
         }
       }
-      for (let j = 2; j < poly.length; j++)
-        for (const [x, z, d] of [poly[0], poly[j - 1], poly[j]]) {
-          points.push(x, level, z)
-          depth.push(d)
-        }
+      for (let j = 2; j < poly.length; j++) index.push(poly[0], poly[j - 1], poly[j])
     }
     if (region.isles || session.mode) {
       // Carry open sea past the playable bounds to the hazy horizon.
@@ -185,6 +199,7 @@ export function createWater({ scene, session, region, surface }) {
           [u, v],
           [u, z],
         ]) {
+          index.push(depth.length)
           points.push(a, waterAt(a, b), b)
           depth.push(17)
         }
@@ -195,11 +210,15 @@ export function createWater({ scene, session, region, surface }) {
       openSea(-1400, -edge, -edge, edge)
       openSea(edge, -edge, 1400, edge)
     }
-    waterMesh.geometry.dispose()
     waterMesh.geometry = new T.BufferGeometry()
-    for (const layer of waterLayers) layer.geometry = waterMesh.geometry
     waterMesh.geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3))
     waterMesh.geometry.setAttribute('depth', new T.Float32BufferAttribute(depth, 1))
+    waterMesh.geometry.setIndex(index)
+    for (const layer of [waterMesh, ...waterLayers]) {
+      const { material, order } = layer.userData
+      tileSurface(layer, waterMesh.geometry, material)
+      for (const tile of layer.children) tile.renderOrder = order
+    }
   }
 
   function wet(x, z) {

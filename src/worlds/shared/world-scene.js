@@ -18,7 +18,7 @@ export function createWorldScene({
   const { renderer } = display
   const { scenery, clouds, tradeClouds } = skyLayers
   const { shadowCenter } = avatar
-  const { batch } = geometry
+  const { batchAreas } = geometry
 
   function setClimate() {
     drawEruption(region.isles, 0)
@@ -43,9 +43,9 @@ export function createWorldScene({
   }
 
   function finishScene() {
-    batch(blocks)
+    batchAreas(blocks)
     showFountains(session.mode, region.worldIndex)
-    blocks.children[0].castShadow = blocks.children[0].receiveShadow = true
+    for (const area of blocks.children) area.castShadow = area.receiveShadow = true
     shadowCenter.set(999, 999, 999)
     renderer.shadowMap.needsUpdate = true
   }

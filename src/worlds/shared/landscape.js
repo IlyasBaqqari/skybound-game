@@ -5,6 +5,7 @@ import { basin, sandColor } from '../saffron-rift/rift.js'
 import { approachTerrain } from '../highland-park/speedways.js'
 import { bankDistance, lakeRadius, relief, valleyFloor } from '../highland-park/valley.js'
 import * as T from 'three'
+import { tileSurface } from '../../core/tiles.js'
 
 export function createLandscape({
   session,
@@ -26,7 +27,9 @@ export function createLandscape({
   const { peakX, peakZ, alpineHeight } = mountain
   const { fillWater, waterMaterial } = water
 
-  let terrain
+  const terrain = new T.Group()
+  scene.add(terrain)
+  let ground
   // Each flight links two ridgelines. Use the same mesh for feet and flight clearance.
 
   function ridgeFloor(x, z) {
@@ -69,11 +72,7 @@ export function createLandscape({
   }
 
   function landscape() {
-    if (terrain) {
-      scene.remove(terrain)
-      terrain.geometry.dispose()
-      terrain.material.dispose()
-    }
+    ground?.material.dispose()
     const geo = new T.PlaneGeometry(800, 800, grid.stride - 1, grid.zGrid.length - 1).rotateX(
       -Math.PI / 2,
     )
@@ -201,32 +200,32 @@ export function createLandscape({
       }
     }
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-    terrain = new T.Mesh(
-      geo,
-      new T.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 1,
-        defines: { STANDARD: '', ART_GROUND: '', ART_TRACK: '' },
-      }),
-    )
-    terrain.receiveShadow = true
-    // Drawn after the scenery, so ground hidden behind it costs nothing.
-    terrain.renderOrder = 1
-    scene.add(terrain)
+    const material = new T.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 1,
+      defines: { STANDARD: '', ART_GROUND: '', ART_TRACK: '' },
+    })
+    ground = { colors: geo.attributes.color, material }
+    tileSurface(terrain, geo, material)
+    for (const tile of terrain.children) {
+      tile.receiveShadow = true
+      // Drawn after the scenery, so ground hidden behind it costs nothing.
+      tile.renderOrder = 1
+    }
   }
 
   // Colour of the ground at a point, for anything that grows from it.
   function tint(x, z, out) {
     const i = Math.round(surface.axisIndex(x, -164, 76)) || 0,
       j = Math.round(surface.axisIndex(z, -320, -92)) || 0
-    return out.fromBufferAttribute(terrain.geometry.attributes.color, i + grid.stride * j)
+    return out.fromBufferAttribute(ground.colors, i + grid.stride * j)
   }
 
   function field() {
     landscape()
     const lavaRock = region.isles
-    terrain.material.customProgramCacheKey = () => (lavaRock ? 'solara' : 'highlands')
-    terrain.material.onBeforeCompile = (shader) => {
+    ground.material.customProgramCacheKey = () => (lavaRock ? 'solara' : 'highlands')
+    ground.material.onBeforeCompile = (shader) => {
       shader.uniforms.paths = { value: paving }
       shader.vertexShader =
         'varying vec2 trailUV;\n' +

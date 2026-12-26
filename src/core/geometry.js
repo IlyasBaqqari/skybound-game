@@ -220,21 +220,48 @@ export function createGeometry() {
     return geom
   }
 
-  // Merge without a mesh, for models that will be instanced.
-  function shape(g) {
+  function parts(g) {
     g.updateWorldMatrix(true, true)
     const inverse = g.matrixWorld.clone().invert(),
-      parts = []
+      list = []
     g.traverse((o) => {
-      if (o.isMesh) parts.push(finish(o, inverse))
+      if (o.isMesh) list.push(finish(o, inverse))
     })
-    return mergeGeometries(parts)
+    return list
+  }
+
+  // Merge without a mesh, for models that will be instanced.
+  const shape = (g) => mergeGeometries(parts(g))
+
+  // Leaves are cut out in the shader. Everything else is solid, which lets the
+  // graphics card skip whatever is hidden behind it.
+  const leafy = (geom) => geom.attributes.matter.array.includes(matter.leaf)
+  const paint = { leaves: null, solid: null }
+  function solid(geoms) {
+    const merged = mergeGeometries(geoms),
+      leaves = leafy(merged)
+    const material = (paint[leaves ? 'leaves' : 'solid'] ??= sceneryMaterial({}, leaves))
+    return new T.Mesh(merged, material)
   }
 
   function batch(g) {
-    const merged = shape(g)
+    const list = parts(g)
     g.clear()
-    g.add(new T.Mesh(merged, sceneryMaterial()))
+    g.add(solid(list))
+  }
+
+  // Merge a whole world by area, so the parts out of view are never drawn.
+  function batchAreas(g, cell = 130) {
+    const areas = new Map()
+    for (const geom of parts(g)) {
+      geom.computeBoundingSphere()
+      const { x, z } = geom.boundingSphere.center
+      const key = [Math.floor(x / cell), Math.floor(z / cell), leafy(geom)].join()
+      if (!areas.has(key)) areas.set(key, [])
+      areas.get(key).push(geom)
+    }
+    g.clear()
+    for (const list of areas.values()) g.add(solid(list))
   }
   return {
     resetSeed,
@@ -254,5 +281,6 @@ export function createGeometry() {
     pennant,
     shape,
     batch,
+    batchAreas,
   }
 }
