@@ -79,12 +79,7 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
     b.onclick = async () => {
       const o = await item.load()
       if (!o) return notify('This piece is too large to copy')
-      if (
-        o.kind === 'Out of bounds' ||
-        gameplay.includes(o.kind) ||
-        catalog[o.kind]?.group === 'World'
-      )
-        chooseGameplay(o.kind)
+      if (gameplay.includes(o.kind) || catalog[o.kind]?.group === 'World') chooseGameplay(o.kind)
       else choose(o, o.kind)
       mark(b)
     }
@@ -146,18 +141,14 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
         })
     }
     if (level())
-      for (const [kind, note] of [
-        ['Start', 'One per level'],
-        ['Out of bounds', 'Sends players back'],
-      ])
-        items.push({
-          category: 'Gameplay',
-          type: 'Level essentials',
-          name: kind,
-          note,
-          asset: kind,
-          load: () => ({ w: 20, h: 12, d: 20, color: '#ff4d4d', ...variant(kind) }),
-        })
+      items.push({
+        category: 'Gameplay',
+        type: 'Level essentials',
+        name: 'Start',
+        note: 'One per level',
+        asset: 'Start',
+        load: () => variant('Start'),
+      })
     if (terrain.region.file)
       for (const [kind, note] of [
         ['Puzzle piece', 'Up to 12'],

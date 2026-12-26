@@ -40,7 +40,7 @@ export function createSpecialMoves({
     shapeSuit(dt)
     if (powerState.autoChute && player.vy <= 0) openGlider()
     if (player.swimming) {
-      if (session.mode && !race.won) {
+      if (session.mode && !session.studioBlank && !race.won) {
         requestRespawn(true)
         return true
       }

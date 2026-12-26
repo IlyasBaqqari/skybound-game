@@ -33,7 +33,8 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     inside = false
   const collected = new Set()
   const worldProgress = new Set()
-  let originals = []
+  let originals = [],
+    begun = null
   function resetCollectibles() {
     if (session.mode) {
       for (const r of game.rings) r.visible = true
@@ -85,12 +86,22 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     if (!session.mode && !session.studioBlank && !away) game.spares.refresh()
   }
   // A world file is already built by the game itself, so nothing is added here.
+  // Open ground is a place to stand here, not a fall.
+  const standing = (p) => {
+    const { surface, fieldFloor } = game.terrain
+    return session.mode && Math.abs(surface.height(p.x, p.z) - p.y) < 0.6
+      ? { ...p, surface: fieldFloor }
+      : p
+  }
   function start(objects, point, heading, built = false) {
     if (active) return
     real = built
     away = built
     lend($('player').selectedIndex === 0)
-    initial = { ...point, heading }
+    initial = standing({ ...point, heading })
+    // Levels measure the course from its start, so move that for the test too.
+    begun = race.start
+    if (session.mode && !built) race.start = { ...race.start, ...initial }
     checkpoint = initial
     originals = game.rings.slice()
     if (built) return begin()
@@ -136,6 +147,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     lend(false)
     // Another world was opened from the developer tools, so none of this is left.
     if (!away) {
+      race.start = begun
       while (game.bolts.at(-1)?.studio) game.bolts.pop().o.removeFromParent()
       if (!session.mode) {
         for (const r of originals)
@@ -203,7 +215,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
         )
           continue
         if (kind === 'Checkpoint') {
-          checkpoint = { x: pos.x, y: pos.y, z: pos.z, heading: player.yaw }
+          checkpoint = standing({ x: pos.x, y: pos.y, z: pos.z, heading: player.yaw })
           race.checkpoint = { ...checkpoint }
         } else if (kind === 'Collectible' && session.studioBlank && !session.mode) {
           race.score++

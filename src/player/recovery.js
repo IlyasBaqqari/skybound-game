@@ -214,6 +214,7 @@ export function createRecovery({
       }
     }
     transition.wipe = 0
+    transition.spawned = true
     transition.returning = false
     player.pivot = null
     controls.lastForward = null
