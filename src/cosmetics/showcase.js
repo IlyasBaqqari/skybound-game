@@ -1,6 +1,8 @@
 import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { createCloth } from './cloth.js'
+import { belt, core } from './figure.js'
 import { fabric, flightGear } from './flight-gear.js'
+import { sculptor } from './sculpt.js'
 
 const { clamp, lerp, smoothstep } = T.MathUtils
 const grey = 0x7f8c9d
@@ -44,8 +46,7 @@ export function createShowcase(gl, paint) {
   const gear = flightGear(new T.Group(), new T.Group(), paint)
   // On its own the wingsuit hangs from its harness like the cape seen in play.
   const outfit = new T.Group(),
-    vest = new T.Mesh(new RoundedBoxGeometry(0.66, 0.78, 0.36, 2, 0.12), paint.base)
-  vest.position.y = 1.08
+    vest = new T.Mesh(makeVest(), paint.cloth)
   outfit.add(gear.suit, gear.ready, vest)
   gear.apply(null)
   gear.display('wingsuit', false)
@@ -59,11 +60,39 @@ export function createShowcase(gl, paint) {
   // Turned to show the print.
   const angles = { glider: Math.PI - 0.42, wingsuit: 0.42, roll: -0.42 }
 
+  // A plain undersuit, so the harness and cape have shoulders to hang from.
+  function makeVest() {
+    const s = sculptor()
+    core(s, 'base', { from: 0.98, to: 1.56, puff: 0.018, fold: 0.002, sub: 5 })
+    belt(s, 'trim', 1.54, 0.05, { puff: 0.016, t: 0.026 })
+    belt(s, 'trim', 0.99, 0.036, { puff: 0.022, t: 0.016 })
+    return s.finish().torso
+  }
+
+  // The layers of the roll, seen from its end.
+  function layers() {
+    const c = document.createElement('canvas')
+    c.width = c.height = 128
+    const x = c.getContext('2d')
+    x.fillStyle = '#e9e3d6'
+    x.fillRect(0, 0, 128, 128)
+    x.strokeStyle = '#a99f91'
+    x.lineWidth = 1.6
+    x.beginPath()
+    for (let a = 0; a < 62; a += 0.1) {
+      const r = 64 * (1 - a / 74)
+      x.lineTo(64 + r * Math.cos(a), 64 + r * Math.sin(a))
+    }
+    x.stroke()
+    const map = new T.CanvasTexture(c)
+    map.colorSpace = T.SRGBColorSpace
+    return map
+  }
   function makeRoll() {
     const root = new T.Group()
-    const print = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.6 })
+    const print = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.86 })
     const card = new T.MeshStandardMaterial({ color: 0xc9a57a, roughness: 0.9 })
-    const ends = new T.MeshStandardMaterial({ color: 0xeef3f8, roughness: 0.8 })
+    const ends = new T.MeshStandardMaterial({ map: layers(), roughness: 0.9 })
     const width = 2.3,
       radius = 0.36,
       length = 1.75
@@ -72,18 +101,35 @@ export function createShowcase(gl, paint) {
     const core = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, width + 0.26, 20), card)
     core.rotation.z = Math.PI / 2
     // The sheet leaves the front of the drum, hangs, and curls at the hem.
-    const sheet = new T.PlaneGeometry(width, length, 1, 28)
+    const sheet = new T.PlaneGeometry(width, length, 24, 32)
     const { position, uv } = sheet.attributes
     for (let i = 0; i < position.count; i++) {
       const down = 0.5 - position.getY(i) / length
       position.setY(i, -down * length)
-      position.setZ(i, radius + 0.02 + 0.5 * down ** 4)
+      const x = position.getX(i)
+      position.setZ(
+        i,
+        radius +
+          0.02 +
+          0.5 * down ** 4 +
+          0.022 * down * Math.sin(x * 5.2 + down * 2.4) * (1 - down),
+      )
       uv.setXY(i, uv.getX(i), 1 - down * 2.1)
     }
     sheet.computeVertexNormals()
     const drumUv = drum.geometry.attributes.uv
     for (let i = 0; i < drumUv.count; i++) drumUv.setXY(i, drumUv.getY(i), drumUv.getX(i) * 2)
-    root.add(drum, core, new T.Mesh(sheet, print))
+    // A stitched hem weighs down the loose end.
+    const hem = new T.Mesh(new T.CapsuleGeometry(0.024, width, 4, 10), ends)
+    hem.rotation.z = Math.PI / 2
+    hem.position.set(0, -length, radius + 0.52)
+    const collars = [-1, 1].map((k) => {
+      const collar = new T.Mesh(new T.TorusGeometry(0.165, 0.028, 8, 24), card)
+      collar.rotation.y = Math.PI / 2
+      collar.position.x = k * (width / 2 + 0.12)
+      return collar
+    })
+    root.add(drum, core, new T.Mesh(sheet, print), hem, ...collars)
     root.userData.print = print
     return root
   }
@@ -111,30 +157,105 @@ export function createShowcase(gl, paint) {
     print.needsUpdate = true
   }
 
-  // A shallow crate with a lid that flies off.
-  const crate = new T.Group(),
-    lid = new T.Group()
-  const board = new T.MeshStandardMaterial({ color: 0xff7a2c, roughness: 0.7 }),
-    strap = new T.MeshStandardMaterial({ color: 0x173150, roughness: 0.7 })
-  const slab = (parent, material, x, y, z, w, h, d) => {
-    const part = new T.Mesh(new RoundedBoxGeometry(w, h, d, 1, 0.03), material)
-    part.position.set(x, y, z)
-    parent.add(part)
+  // A planked supply crate with rope handles and a lid that flies off.
+  const wood = createCloth()
+  wood.dye(
+    Object.fromEntries(
+      Object.entries({
+        shell: 0xd98a4a,
+        trim: 0xf0eadb,
+        base: 0x234f5c,
+        plate: 0xf4c25a,
+        light: 0x4ce0c4,
+        glass: 0x14202e,
+        pack: 0xa9622f,
+        ear: 0x234f5c,
+        skin: 0xe8b98a,
+        hair: 0xc9a067,
+        sole: 0x2a2a30,
+        steel: 0x9aa6b4,
+      }).map(([role, hex]) => [role, new T.Color(hex)]),
+    ),
+  )
+  function makeCrate() {
+    const s = sculptor()
+    s.on('torso')
+    s.slab('pack', [0, -0.34, 0], [1.46, 0.07, 1.0])
+    for (const k of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const y = -0.275 + i * 0.185,
+          role = (i + (k > 0)) % 2 ? 'shell' : 'pack'
+        s.slab(role, [0, y, k * 0.5], [1.46, 0.176, 0.06], [0, 0, 0.006 * (i % 2 ? 1 : -1)], {
+          bevel: 0.2,
+        })
+        s.slab(role, [k * 0.71, y, 0], [1.0, 0.176, 0.06], [0, Math.PI / 2, 0], { bevel: 0.2 })
+      }
+      for (const j of [-1, 1]) {
+        s.slab('base', [k * 0.71, 0, j * 0.52], [0.13, 0.8, 0.07])
+        s.slab('base', [k * 0.75, 0, j * 0.46], [0.07, 0.8, 0.13])
+        for (const y of [-0.3, 0.3])
+          s.ball('plate', [k * 0.71, y, j * 0.56], [0.026, 0.026, 0.016], { seg: 10, rows: 5 })
+      }
+      s.tube(
+        'hair',
+        [
+          [k * 0.75, 0.12, -0.2],
+          [k * 0.84, 0.02, -0.12],
+          [k * 0.86, -0.02, 0],
+          [k * 0.84, 0.02, 0.12],
+          [k * 0.75, 0.12, 0.2],
+        ],
+        0.028,
+      )
+    }
+    // A painted panel with the pine and sun.
+    s.slab('trim', [0, 0, 0.545], [0.52, 0.44, 0.03])
+    s.ball('plate', [0.1, 0.07, 0.562], [0.075, 0.075, 0.012], { seg: 16, rows: 6 })
+    for (const [y, w] of [
+      [-0.09, 0.15],
+      [-0.01, 0.115],
+      [0.07, 0.075],
+    ])
+      s.loft(
+        'base',
+        'y',
+        [
+          [y - 0.05, -0.05, 0.565, w, 0.014],
+          [y + 0.07, -0.05, 0.565, 0.006, 0.01],
+        ],
+        { seg: 12 },
+      )
+    return s.finish().torso
   }
-  slab(crate, board, 0, -0.34, 0, 1.5, 0.08, 1.05)
-  for (const k of [-1, 1]) {
-    slab(crate, board, 0, 0, k * 0.5, 1.5, 0.74, 0.08)
-    slab(crate, board, k * 0.72, 0, 0, 0.08, 0.74, 1.05)
-    slab(crate, strap, k * 0.38, 0, 0.55, 0.16, 0.76, 0.04)
-    slab(lid, strap, k * 0.38, 0.05, 0, 0.16, 0.05, 1.16)
+  function makeLid() {
+    const s = sculptor()
+    s.on('torso')
+    for (let i = 0; i < 5; i++)
+      s.slab(i % 2 ? 'shell' : 'pack', [0, 0, -0.44 + i * 0.22], [1.6, 0.07, 0.212], undefined, {
+        bevel: 0.2,
+      })
+    for (const k of [-1, 1]) {
+      s.slab('base', [k * 0.62, 0.05, 0], [0.13, 0.05, 1.14])
+      for (const z of [-0.44, 0, 0.44])
+        s.ball('plate', [k * 0.62, 0.08, z], [0.026, 0.014, 0.026], { seg: 10, rows: 5 })
+    }
+    return s.finish().torso
   }
-  slab(lid, board, 0, 0, 0, 1.6, 0.1, 1.14)
+  const crate = new T.Mesh(makeCrate(), wood.material),
+    lid = new T.Mesh(makeLid(), wood.material)
   crate.add(lid)
   crate.visible = false
   scene.add(crate)
+  // Curled paper streamers and small discs.
+  const streamer = new T.PlaneGeometry(0.05, 0.19, 1, 8)
+  for (let i = 0, p = streamer.attributes.position; i < p.count; i++)
+    p.setZ(i, 0.03 * Math.sin(p.getY(i) * 38))
+  const disc = new T.CircleGeometry(0.038, 14)
+  const papers = [0xffd97a, 0xfff6e2, 0xff8a63, 0x4fd6bb].map(
+    (color) => new T.MeshBasicMaterial({ color, side: T.DoubleSide }),
+  )
   const confetti = Array.from({ length: 34 }, (_, i) => {
-    const color = [0xffe98a, 0xffffff, 0xff9a4d, 0x6efab9][i % 4]
-    const bit = new T.Mesh(new T.OctahedronGeometry(0.045), new T.MeshBasicMaterial({ color }))
+    const bit = new T.Mesh(i % 3 ? streamer : disc, papers[i % 4])
     bit.visible = false
     scene.add(bit)
     return bit
