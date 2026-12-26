@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { sliceSlotCost } from '../player/abilities.js'
 import { items as equipmentList } from '../player/equipment.js'
-import { collider, dispose, role } from '../worlds/format/assets.js'
+import { colliders, dispose, role } from '../worlds/format/assets.js'
 import { contains } from '../worlds/shared/areas.js'
 
 export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, music, onCollect) {
@@ -124,7 +124,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
       }
     resetCollectibles()
     for (const o of objects) {
-      if (o.solid) platforms.push(collider(o))
+      if (o.solid) platforms.push(...colliders(o))
       if (o.kind === 'Flow bolt') {
         const m = models.get(o.id),
           bolt = m.children[0].clone()

@@ -750,6 +750,51 @@ output {
   margin-top: 8px;
 }
 
+/* Presets you keep: a row each. */
+#presetDialog {
+  width: min(760px, calc(100vw - 40px));
+}
+#presetState {
+  flex: 1;
+  color: var(--muted);
+}
+#presetNew {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#presetNew[hidden] {
+  display: none;
+}
+#presetNew label {
+  flex: 1;
+  margin: 0;
+}
+.presetRow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--panel);
+}
+.presetRow > .shot {
+  width: 92px;
+  flex: none;
+}
+.presetRow > div,
+.presetRow.gone > span {
+  flex: 1;
+  min-width: 0;
+}
+.presetRow input {
+  width: 100%;
+}
+.presetRow small {
+  color: var(--muted);
+}
+
 /* World order: a card per world, first to last. */
 #orderDialog {
   width: min(860px, calc(100vw - 40px));

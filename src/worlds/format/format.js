@@ -1,5 +1,6 @@
 import { brushLimits, readTip, writeTip } from './brush.js'
 import { gateStyles } from './gates.js'
+import { readForm, trimForm } from './generic.js'
 import { platformStyles, propStyles } from './styles.js'
 import { discs, edges, skies, skyLimits } from './sky.js'
 import { effects, surfaces } from './surfaces.js'
@@ -263,6 +264,7 @@ export function read(file) {
           ? null
           : one(item.material, Object.keys(surfaces), where + ' "material"'),
       guides: one(item.guides, guides, where + ' "guides"', 'None'),
+      form: readForm(style?.type, item.form, where, bad),
       ink: colour(item.ink, where + ' "ink"', '#fff3cd'),
       arrows: (item.arrows ?? []).map((a, i) => {
         const at = where + ' arrows[' + i + ']'
@@ -290,6 +292,12 @@ export function read(file) {
       solid: item.solid ?? !!style?.solid,
       repeat: item.repeat === true,
       ...looks(item, where),
+      sideColor: colour(item.sideColor, where + ' "sideColor"', null),
+      material:
+        item.material == null
+          ? null
+          : one(item.material, Object.keys(surfaces), where + ' "material"'),
+      form: readForm(style?.type, item.form, where, bad),
     })
   })
   each('pickups', (item, where) =>
@@ -639,6 +647,7 @@ export function write(draft) {
         color: o.color === (style.tint ? plainTint(o.material) : '#ffffff') ? undefined : o.color,
         sideColor: o.sideColor ?? undefined,
         effect: o.effect ?? undefined,
+        form: trimForm(style.type, o.form),
         guides: o.guides === 'None' ? undefined : o.guides,
         ink: o.guides === 'None' ? undefined : o.ink,
         arrows: o.arrows?.length
@@ -662,8 +671,11 @@ export function write(draft) {
       turn: turn(o),
       solid: o.solid === !!propStyles[o.style].solid ? undefined : o.solid,
       repeat: o.repeat || undefined,
+      material: o.material || undefined,
       color: o.color === '#ffffff' ? undefined : o.color,
+      sideColor: o.sideColor ?? undefined,
       effect: o.effect ?? undefined,
+      form: trimForm(propStyles[o.style].type, o.form),
     })),
     terrain: of('Terrain').map((o) => writeTerrain(o, { xyz, size, turn, num })),
     strokes: draft.brushes.map((b) => ({

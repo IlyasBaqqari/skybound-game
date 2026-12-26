@@ -1,6 +1,6 @@
 # World files
 
-Each file in `src/worlds/files/` is one world. The game builds it directly, and Studio opens and saves the same file. Nothing is generated from it.
+Each file in `src/worlds/files/` is one world or level. The game builds it directly, and Studio opens and saves the same file. Nothing is generated from it.
 
 - [format.js](format.js) reads, checks and writes the file. It is the only code that knows this layout.
 - [world.js](world.js) builds a world from it in the game.
@@ -22,6 +22,7 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | Key | What it holds |
 | --- | --- |
 | `format` | Always `1` |
+| `type` | `level` for a timed level. Left out for a world. See [levels](#levels) |
 | `id`, `name` | The file name without `.json`, and the name players see |
 | `climate` | `highland`, `rift` or `isles`. Sets the sky, light and ground colours |
 | `rules` | `regular` (up to 300 collectibles) or `checkpoint` (up to 500) |
@@ -33,15 +34,49 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `sky` | Sky colours, clouds and the scenery around the edge. See [sky](#sky) |
 | `start`, `portal` | One each: `id`, `at`, `yaw` |
 | `places` | Named areas on the map: `name`, `color`, `shape` (`box`, `circle`, `polygon`), `at`, `size` |
-| `routes` | `name`, `skill` and `steps`. A step is `{ "object": "deck-1" }` for a platform, or has its own `id` and `at` on open ground. Add `"checkpoint": true` to save progress there |
+| `routes` | `name`, `skill` and `steps`. A step is `{ "object": "deck-1" }` for a platform, or has its own `id` and `at` on open ground. Add `"checkpoint": true` to save progress there. See [steps](#steps) |
 | `puzzle` | `name`, `reward` (`jump`, `dash`, `surf` or `null`) and 4, 8 or 12 `pieces` with an optional `hint` |
 | `collectibles`, `pickups` | `id` and `at`. Pickups also have a `kind`: `Jump`, `Dash`, `Run` or `Flow bolt` |
-| `platforms`, `props` | `style` is a key in [styles.js](styles.js). Platforms can have a `material`, `guides`, `ink`, `arrows`, `color`, `sideColor`, `effect` and `paint`. Props can have a `color`, an `effect` and `"repeat": true`, which fills their size with whole copies |
+| `platforms`, `props` | `style` is a key in [styles.js](styles.js). Both can have a `material`, `color`, `sideColor`, `effect` and [`form`](#form). Platforms can also have `guides`, `ink`, `arrows` and `paint`, and props `"solid": true` and `"repeat": true`, which fills their size with whole copies |
 | `terrain` | Land shapes. See [terrain](#terrain) and [materials](#materials) |
 | `strokes`, `dug` | Brush strokes on the ground, applied in order, and balls that hollow out or add to the ground and land shapes |
 | `pools` | Water or lava. Each fills the hollow around it up to `at[1]` |
 | `paths` | Ground paths: `style`, `width` and `[x, z]` `points` |
 | `views` | Camera views. The first five become the arrival tour |
+
+## Steps
+
+```json
+{ "object": "deck-2", "checkpoint": true, "gate": "arch", "color": "#ffd35c" }
+{ "id": "over-the-gap", "at": [12, 20, -30], "size": [6, 4, 6], "yaw": 45, "gate": "none" }
+```
+
+`gate` is a key in [gates.js](gates.js). Without one, the step looks as it always has. `none` draws nothing, so existing pieces or land can mark the way. `size` is the space players have to enter, for a step with its own place.
+
+## Levels
+
+A level has `"type": "level"` and exactly one route, which is its course. The clock starts with the player and stops at the last step. It has no portal, puzzle or places, and takes two more keys:
+
+| Key | What it does |
+| --- | --- |
+| `bounds` | Areas that send players back to their last checkpoint, written like `places` |
+| `falls` | `"ground": true` and `"water": true` count touching either as a fall |
+
+Levels are never listed in `progression.json`, so they stay out of builds.
+
+## Form
+
+`form` holds the settings that shape a piece. Only write the ones you change.
+
+```json
+{ "id": "old-oak", "style": "any-tree", "at": [8, 14, 3], "size": [9, 9, 9], "form": { "canopy": "cloud", "layers": 9, "roots": 0.4, "bend": 0.1 } }
+```
+
+- **Any piece** takes `taper`, `bulge`, `twist` (degrees), `bend`, `leanX`, `leanZ`, `rough`, `roughSize` and `seed`.
+- **Blank pieces** have styles that start with `any-`, such as `any-platform` or `any-tree`. Each has settings of its own, listed with their limits in [generic.js](generic.js). A setting the piece doesn't have is reported with the ones it does.
+- Blank platforms, solids, buildings, arches and stairs collide along their outline. Collision ignores bends.
+
+[presets.json](../presets.json) holds the presets saved in Studio, as `id`, `name`, `type`, `style`, `size` and the same look and `form` keys. The ready-made ones are in [presets.js](presets.js). Presets are copied into a piece, so a world file never depends on them.
 
 ## Groups
 
@@ -85,6 +120,7 @@ A land shape is described by a few numbers, so it stays sharp at any size and th
 - Shapes turn level, with `yaw`. They can't tip over.
 - Runners can climb a slope of about 1.1 metres up for each metre along, and step up 0.8 metres. Steeper land slides them back down.
 - `dug` cuts land shapes as well as the ground. The hole stays where it is if the shape moves.
+- A stroke can have a `tip` from [brush.js](brush.js), with `turn` in degrees and `stretch`. Dug balls also take `tall`. `target` is `ground` or `shapes` when a stroke only applies to one.
 
 ## Materials
 

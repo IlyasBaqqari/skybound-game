@@ -12,6 +12,8 @@ import { riftPlant } from '../saffron-rift/models.js'
 import { createIslandKit } from '../solara-isles/construction.js'
 import { plantIsles } from '../solara-isles/models.js'
 import { hue } from '../solara-isles/palette.js'
+import { bent, deform } from './deform.js'
+import { buildGeneric, buildSolidPlatform, types } from './generic.js'
 import { clear, coat, finish } from './materials.js'
 
 // Every style calls the builder that made it in the game. A stand-in site at
@@ -250,6 +252,22 @@ platform('Plain shapes', 'Any', 'round', 'Round', [6, 1, 6], plain('Round'), {
 })
 platform('Plain shapes', 'Any', 'octagon', 'Octagon', [6, 1, 6], plain('Octagon'), custom)
 
+// The blank platform. Its settings shape it.
+platform(
+  'Blank',
+  'Any',
+  'any-platform',
+  'Platform',
+  types.platform.size,
+  (s, o) => {
+    const color = new T.Color(o.color === '#ffffff' ? '#d5a578' : o.color)
+    s.blocks.add(
+      new T.Mesh(buildSolidPlatform(o.form, o, color), new T.MeshStandardMaterial({ color })),
+    )
+  },
+  { ...custom, type: 'platform' },
+)
+
 const chevron = (g, color, k, z) => {
   geometry.box(g, color, k * 0.54, 0, z, 1.42, 0.055, 0.38).rotation.y = -k * 0.6
 }
@@ -303,6 +321,13 @@ export function buildPlatform(o) {
   const s = site()
   platformStyles[o.style].build(s, o)
   const body = bake(s.blocks)
+  if (bent(o.form)) {
+    const old = body.geometry
+    old.scale(1 / o.w, 1 / o.h, 1 / o.d)
+    body.geometry = deform(old, o.form, true)
+    body.geometry.scale(o.w, o.h, o.d)
+    if (body.geometry !== old) old.dispose()
+  }
   coat(body.geometry, o, platformStyles[o.style].tint)
   clear(finish(body.material), o.effect === 'glass')
   if (!o.arrows?.length && (o.guides ?? 'None') === 'None') return body
@@ -455,10 +480,98 @@ prop('Signs and shade', S, 'station', 'Station beacons', (s) =>
   s.isles().station({ x: 0, y: 0, z: 0 }, 0),
 )
 
-const baked = new Map()
-// Props scale as a whole, so keep one unit-sized copy of each.
-export function propModel(id) {
+for (const [id, { name, group, solid, plant, kind }] of Object.entries(types))
+  if (kind !== 'Platform')
+    prop(group, 'Any', 'any-' + id, name, null, { solid: !!solid, plant, type: id })
+
+// The blank type a style belongs with, so its presets sit together.
+const byGroup = {}
+for (const [id, { groups = [] }] of Object.entries(types)) for (const g of groups) byGroup[g] = id
+export function typeOf(o) {
+  if (o.kind === 'Platform') return 'platform'
+  const style = propStyles[o.style]
+  if (o.style === 'arch' || o.style === 'arch-red') return 'arch'
+  if (o.style === 'rift-9') return 'crystal'
+  return style?.type ?? byGroup[style?.group] ?? 'solid'
+}
+// Only a blank asset has its type's own settings. The rest can still be bent.
+export const settingsType = (o) =>
+  (o.kind === 'Platform' ? platformStyles : propStyles)[o.style]?.type
+
+const baked = new Map(),
+  shaped = new Map()
+// Sizes a few percent apart share one model, so a scattered forest of slightly
+// different trees is still only a few draws.
+const near = (n) => 1.06 ** Math.round(Math.log(n) / Math.log(1.06))
+// One copy's size, when a piece repeats.
+const unit = (o) => {
+  const [{ w, d }] = copies(o)
+  return [o.w * w, o.h, o.d * d].map(near)
+}
+const sized = (o) => o.material || types[propStyles[o.style]?.type]?.metric
+// What makes one prop's model different from another's.
+export function propKey(o) {
+  if (!o.form && !o.material && !propStyles[o.style]?.type) return ''
+  return JSON.stringify([
+    o.form,
+    o.material,
+    o.material && o.sideColor,
+    sized(o) && unit(o).map((n) => +n.toFixed(3)),
+  ])
+}
+// Props scale as a whole, so keep one unit-sized copy of each. Give a style on
+// its own for its usual look, or a piece for exactly how that piece looks.
+export function propModel(o) {
+  if (typeof o === 'string') return original({ style: o })
+  const key = propKey(o)
+  if (!key) return original(o)
+  const id = o.style + key
+  let model = shaped.get(id)
+  if (model) {
+    // The ones used last stay longest.
+    shaped.delete(id)
+    shaped.set(id, model)
+    return model
+  }
+  const { type } = propStyles[o.style],
+    size = unit(o)
+  let geometry = type
+    ? buildGeneric(type, o.form, size)
+    : deform(original(o).geometry.clone(), o.form)
+  if (geometry.index) geometry = geometry.toNonIndexed()
+  if (o.material) {
+    const [w, h, d] = size
+    geometry.scale(w, h, d)
+    coat(geometry, { w, d, material: o.material, sideColor: o.sideColor })
+    geometry.scale(1 / w, 1 / h, 1 / d)
+  }
+  geometry.computeVertexNormals()
+  model = {
+    geometry,
+    material: plainMaterial(),
+    size: original(o).size,
+  }
+  shaped.set(id, model)
+  if (shaped.size > 500) {
+    const [oldest, { geometry }] = shaped.entries().next().value
+    geometry.dispose()
+    shaped.delete(oldest)
+  }
+  return model
+}
+const plainMaterial = () => new T.MeshStandardMaterial({ vertexColors: true, flatShading: true })
+function original({ style: id }) {
   if (!baked.has(id)) {
+    const { type } = propStyles[id]
+    if (type) {
+      const { size } = types[type]
+      baked.set(id, {
+        geometry: buildGeneric(type, undefined, size),
+        material: plainMaterial(),
+        size: new T.Vector3(...size),
+      })
+      return baked.get(id)
+    }
     const s = site()
     propStyles[id].build(s)
     const { geometry: g, material } = bake(s.blocks)

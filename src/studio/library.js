@@ -24,10 +24,10 @@ const kindNames = {
 export function createLibrary($, native, thumbnail, game, storage, tools) {
   const { session, terrain } = game
   const { choose, chooseGameplay, notify } = tools
-  const level = () => !!session.mode
+  const level = () => !!session.mode || terrain.region.file?.type === 'level'
   const scope = () => (level() ? 'level' : 'world')
   let tab = 'kitTab',
-    category = 'Platforms',
+    category = 'Blank',
     ticket = 0
   const pending = []
   let working = false
@@ -97,9 +97,9 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
     return true
   }
   function kitItems() {
-    const items = []
+    const items = tools.presets()
     for (const [id, s] of Object.entries(platformStyles))
-      if (allowed(s.only))
+      if (allowed(s.only) && !s.type)
         items.push({
           category: 'Platforms',
           type: s.group,
@@ -109,14 +109,15 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
           load: () => variant('Platform', id),
         })
     for (const [id, s] of Object.entries(propStyles))
-      items.push({
-        category: nature.includes(s.group) ? 'Nature' : 'Structures',
-        type: s.group,
-        name: s.name,
-        note: s.world,
-        asset: id,
-        load: () => variant('Prop', id),
-      })
+      if (!s.type)
+        items.push({
+          category: nature.includes(s.group) ? 'Nature' : 'Structures',
+          type: s.group,
+          name: s.name,
+          note: s.world,
+          asset: id,
+          load: () => variant('Prop', id),
+        })
     for (const kind of gameplay) {
       if (kind === 'Flow bolt' && level()) continue
       items.push({
@@ -128,18 +129,16 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
         load: () => variant(kind),
       })
     }
-    if (terrain.region.file) {
-      items.push(...landItems())
-      for (const [id, { name }] of Object.entries(surfaces))
-        items.push({
-          category: 'Materials',
-          type: 'Blocks',
-          name,
-          note: 'Any platform can use it',
-          asset: 'material-' + id,
-          load: () => variant('Platform', 'block', id),
-        })
-    }
+    items.push(...landItems())
+    for (const [id, { name }] of Object.entries(surfaces))
+      items.push({
+        category: 'Materials',
+        type: 'Blocks',
+        name,
+        note: 'Any platform can use it',
+        asset: 'material-' + id,
+        load: () => variant('Platform', 'block', id),
+      })
     if (level())
       items.push({
         category: 'Gameplay',
@@ -149,7 +148,7 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
         asset: 'Start',
         load: () => variant('Start'),
       })
-    if (terrain.region.file)
+    if (terrain.region.file && !level())
       for (const [kind, note] of [
         ['Puzzle piece', 'Up to 12'],
         ['Start', 'One per world'],
@@ -315,6 +314,7 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
     }
   }
   return {
+    allowed,
     filter,
     save,
     fillShapes() {

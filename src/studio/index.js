@@ -10,7 +10,7 @@ import {
   positionAsset,
   fitPlatform,
   dispose,
-  collider,
+  colliders,
   gameplay,
   variant as piece,
 } from '../worlds/format/assets.js'
@@ -43,6 +43,7 @@ import { setupTemplate } from './templates.js'
 import { volumes } from '../worlds/format/volume.js'
 import { playtest } from './play.js'
 import { createProps } from './props.js'
+import { createShapes } from './shapes.js'
 import { fromEdits, publish, worldFiles } from './publish.js'
 import { trainingRoute, jumpGuide } from './routes.js'
 import { sources } from './sources.js'
@@ -270,7 +271,24 @@ export async function createStudio(game) {
     asset = kind
     $('hint').textContent = 'Place ' + o.name + ' · Shift-click to repeat'
   }
+  const forms = createShapes($, thumbnail, files, {
+    everyone: () => everyone(),
+    change,
+    redraw,
+    notify,
+    allowed: (only) => variants.allowed(only),
+    place: (o) => chooseVariant(o, o.kind),
+    listed: () => variants.filter(),
+    // Show a setting as it is dragged, without drawing everything again.
+    live(some) {
+      if (isGroup()) props.sync(draft.objects.filter((o) => o.kind === 'Prop'))
+      for (const o of some) if (models.has(o.id)) positionAsset(models.get(o.id), o)
+      renderer.shadowMap.needsUpdate = true
+      invalidate()
+    },
+  })
   const variants = createLibrary($, native, thumbnail, game, storage, {
+    presets: forms.items,
     choose: chooseVariant,
     chooseGameplay,
     notify,
@@ -814,10 +832,13 @@ export async function createStudio(game) {
     draft.bookmarks.push({ eye: vec(camera.position), target: vec(orbit.target) })
     hierarchy()
   }
-  function colliders() {
+  function showCollision() {
     while (boxes.children.length) dispose(boxes.children[0])
     if (!$('collision').checked) return
-    for (const p of [...game.platforms, ...draft.objects.filter((o) => o.solid).map(collider)]) {
+    for (const p of [
+      ...game.platforms,
+      ...draft.objects.filter((o) => o.solid).flatMap(colliders),
+    ]) {
       if (!p.w || !p.d) continue
       const box = new T.Box3(
         new T.Vector3(p.x - p.w / 2, p.bottom ?? p.y - 0.35, p.z - p.d / 2),
@@ -826,7 +847,7 @@ export async function createStudio(game) {
       boxes.add(new T.Box3Helper(box, p.studio ? 0x58ffab : 0xff8a45))
     }
   }
-  $('collision').onchange = colliders
+  $('collision').onchange = showCollision
   function fields() {
     const o = current()
     $('work').classList.toggle('selected', !!o)
@@ -876,8 +897,7 @@ export async function createStudio(game) {
     $('rename').disabled = group
     $('h').parentElement.hidden = group
     if (group) groupFields()
-    show('materialField', style && draft.world)
-    show('repeatField', o.kind === 'Prop' && draft.world)
+    show('repeatField', o.kind === 'Prop')
     $('repeat').checked = !!o.repeat
     show('hintField', o.kind === 'Puzzle piece')
     $('pieceHint').value = o.hint ?? ''
@@ -927,10 +947,8 @@ export async function createStudio(game) {
           '. Drag the coloured faces with Extrude to reshape it.'
     } else outline.setFromObject(models.get(o.id))
     if (style) {
-      $('style').value = o.style
       $('ink').value = o.ink
       $('guides').value = o.guides
-      $('material').value = o.material ?? ''
       paintSwatches(o, style)
       plan.render()
     }
@@ -938,7 +956,9 @@ export async function createStudio(game) {
     for (const key of ['x', 'y', 'z', 'w', 'h', 'd', 'pitch', 'yaw', 'roll'])
       $(key).value = round(o[key] ?? 0)
     $('solid').checked = o.solid
-    $('boxWarning').hidden = area || !(o.solid && (o.pitch || o.roll || o.yaw % 90))
+    const warning = area || !o.solid ? '' : forms.collision(o)
+    $('boxWarning').textContent = warning
+    $('boxWarning').hidden = !warning
     gizmo.setRotationSnap(T.MathUtils.degToRad(Number($('angle').value)) || null)
   }
   function groupFields() {
@@ -1016,10 +1036,14 @@ export async function createStudio(game) {
     return top?.color ?? '#ffffff'
   }
   function lookFields(o, none) {
-    const sides = o.kind === 'Platform' || o.kind === 'Terrain',
+    const sides =
+        o.kind === 'Platform' || o.kind === 'Terrain' || (o.kind === 'Prop' && o.material),
       base = usualColour(o)
+    forms.fields(none ? null : o)
     $('lookConfig').hidden = none
     if (none) return
+    $('materialField').hidden = !['Platform', 'Prop'].includes(o.kind)
+    $('material').value = o.material ?? ''
     const usual = o.color === base || (!own(o.color) && styled(o))
     $('colourName').textContent = o.kind === 'Terrain' ? 'Top colour' : 'Colour'
     $('color').value = usual ? base : o.color
@@ -1156,13 +1180,15 @@ export async function createStudio(game) {
     Object.assign(o, options, { shape: value, surface: o.surface, sides: o.sides })
   })
   $('material').onchange = () => {
-    const o = current(),
-      material = $('material').value || null
-    if (o?.kind !== 'Platform') return
+    const material = $('material').value || null
+    const some = everyone().filter((o) => ['Platform', 'Prop'].includes(o?.kind))
+    if (!some.length) return
     change()
-    // A plain shape follows its material until it has a colour of its own.
-    if (platformStyles[o.style].tint && o.color === usualColour(o)) o.color = plainTint(material)
-    o.material = material
+    for (const o of some) {
+      // A plain shape follows its material until it has a colour of its own.
+      if (platformStyles[o.style]?.tint && o.color === usualColour(o)) o.color = plainTint(material)
+      o.material = material
+    }
     redraw()
   }
   $('repeat').onchange = () => {
@@ -1419,7 +1445,7 @@ export async function createStudio(game) {
     const last = mode
     select(selected)
     if (current() && last !== 'select') tool(last)
-    colliders()
+    showCollision()
   }
   function refresh(soil = false) {
     paths.paint()
@@ -1741,7 +1767,7 @@ export async function createStudio(game) {
       for (const land of lands()) positionAsset(models.get(land.id), land)
     } else positionAsset(models.get(o.id), o)
     fields()
-    colliders()
+    showCollision()
     renderer.shadowMap.needsUpdate = true
   }
   function editPlatform(id, apply) {
@@ -1755,14 +1781,6 @@ export async function createStudio(game) {
   }
   editPlatform('guides', (o, value) => (o.guides = value))
   editPlatform('ink', (o, value) => (o.ink = value))
-  editPlatform('style', (o, value) => {
-    const from = platformStyles[o.style],
-      to = platformStyles[value]
-    if (o.name.startsWith(from.name)) o.name = o.name.replace(from.name, to.name)
-    o.style = value
-    o.paint = to.paint
-    if (to.tint && o.color === '#ffffff') o.color = '#d5a578'
-  })
   $('saveVariant').onclick = () => variants.save(current())
   $('marksOn').onchange = () => {
     change()
@@ -2072,7 +2090,6 @@ export async function createStudio(game) {
     return op
   }
   let shapeMode = true
-  // World files start with shapes. Other scenes only have the brushes.
   function landPage(brushes) {
     $('shapePage').hidden = brushes
     $('brushPage').hidden = !brushes
@@ -2092,7 +2109,7 @@ export async function createStudio(game) {
   }
   function openTool(key) {
     routes.draw()
-    if (key === 'terrainTab') landPage(!draft.world || !shapeMode)
+    if (key === 'terrainTab') landPage(!shapeMode)
     else if (key === 'waterTab') landTool(lastLiquid)
     else if (key === 'pathsTab') paths.open()
     else if (key === 'areasTab') select(isArea() ? selected : null)

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { contains } from '../shared/areas.js'
 import { worlds } from '../registry.js'
-import { collider } from './assets.js'
+import { colliders } from './assets.js'
 import { pickups, read, sizes, tokenOf } from './format.js'
 import { layoutSteps } from './gates.js'
 import { drawPaths } from './paths.js'
@@ -124,9 +124,11 @@ export function createFileWorlds(game) {
     const { areas, rest } = places()
     for (const o of draft.objects) {
       if (!o.solid) continue
-      const p = { ...collider(o), id: o.id, gate: o.style === 'check' && !region.level }
-      platforms.push(p)
-      decks.set(o.id, p)
+      const parts = colliders(o)
+      for (const part of parts)
+        platforms.push({ ...part, id: o.id, gate: o.style === 'check' && !region.level })
+      // A step made of several parts counts from anywhere on the piece.
+      if (parts.length === 1) decks.set(o.id, platforms.at(-1))
     }
     scenery.build(of('Platform', 'Prop'))
     scenery.shape(of('Terrain'), landscapeSource.mesh.material, {

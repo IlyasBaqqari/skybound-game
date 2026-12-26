@@ -8,7 +8,7 @@ updated: 2026-12-26
 
 ## Resume here
 
-- **State:** All parts, including the second round, are built on `perplexity/world-edit`. Main at `1ba892a` is merged.
+- **State:** All parts, including the third round, are built on `perplexity/world-edit`. Main at `1ba892a` is merged.
 - **Next:** The test pass. Start with the list below, then run the suites in AGENTS.md.
 - **Blockers:** None.
 - **Unverified:** Test suites are skipped until the work is complete, at the owner's request.
@@ -35,6 +35,13 @@ Second round:
 - [x] 10. Sky, clouds and edge scenery.
 - [x] 11. Scatter, groups and the main menu.
 
+Third round:
+
+- [x] 12. Level respawn loop fixed. Out of bounds is only its own tool.
+- [x] 13. Levels are files with every world tool. One course editor, gate styles, and sea or land around the edge.
+- [x] 14. Brush shapes, targets and sizes. Numbers scroll and drag.
+- [x] 15. Blank pieces, shape settings, presets, and collision that follows an outline. Land shapes and materials in the original scenes.
+
 ## Test pass
 
 - **Land shapes:** seams between blended shapes, Super Run and wall runs on them, flying under islands and arches, and the camera in tight spaces.
@@ -45,7 +52,13 @@ Second round:
 - **Dug and brushed shapes:** walking, running and flying through tunnels in a shape, and on brushed tops and edges.
 - **Groups:** move, turn, spread, undo, save and reopen, in worlds, original worlds and levels.
 - **Sky:** the three original worlds must look unchanged, before and after opening a world with its own sky.
-- **Suites that need updating:** Studio tests that expect the old View menu, camera controls, loading screen, New scene button, or Highland open at the start. Music and light are now pages of World, and Scatter moved to the top of Assets.
+- **Levels:** falls, bounds, checkpoints, finish time and retry, in level files and in the 28 originals. An original level tested from an odd spot must not respawn for ever.
+- **Steps:** gates of every kind, invisible steps on pieces and land, and steps on pieces with several colliders. Routes in the original worlds must look as before.
+- **Shaped pieces:** collision on turned stars, rings, arches, stairs and roofs, wall runs beside them, and moving, resizing and repeating them.
+- **Presets:** save, update, rename, delete and restore, an edited or broken `presets.json`, and two Studio tabs saving at once.
+- **Numbers:** scroll, label drag and typing, each with one undo step, and scrolling a panel past a number.
+- **Brushes:** each shape and target on ground and shapes, at the smallest and largest sizes.
+- **Suites that need updating:** level creation, the edge setting (`edgeSea`, `edgeLand`), the Style list (now `preset`), and the Terrain page, which opens on Shapes everywhere. Also Studio tests that expect the old View menu, camera controls, loading screen, New scene button, or Highland open at the start. Music and light are now pages of World, and Scatter moved to the top of Assets.
 
 ## Decisions
 
@@ -62,6 +75,9 @@ Second round:
 | 2026-12-26 | Brush strokes on a shape are stored on it as shares of its size, so they follow it. Dig belongs to the world, so its hole stays when a shape moves. |
 | 2026-12-26 | A group is only an ID on each piece. There is no separate list to fall out of step. |
 | 2026-12-26 | Props are instanced in Studio as in the game. The piece being edited gets its own model. |
-| 2026-12-26 | Level starts and out of bounds boxes stay in Studio drafts, because levels have no file format. |
+| 2026-12-26 | New levels use the world file format with a type of their own. The original 28 are still built in code, and their edits stay in Studio drafts. |
+| 2026-12-26 | Presets are copied into pieces, not linked, so a changed preset never moves the ground under a finished course. |
+| 2026-12-26 | The game's own models can be bent and recoloured. Only blank pieces can change how they are built, as the originals are drawn by hand-written code. |
+| 2026-12-26 | Shaped collision is made of straight strips, because the runner only collides with upright boxes and circles. |
 | 2026-12-26 | Highland still loads behind the main menu, as the developer tools read its rings at the start. |
 | 2026-12-26 | One shader draws every material in metres. Materials change looks, not movement. |

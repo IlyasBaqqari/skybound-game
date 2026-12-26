@@ -1,8 +1,10 @@
 import { catalog, guideStyles, newArrow } from '../worlds/format/assets.js'
-import { platformStyles, propStyles } from '../worlds/format/styles.js'
+import { readForm } from '../worlds/format/generic.js'
+import { platformStyles, propStyles, settingsType } from '../worlds/format/styles.js'
 import { objectLimit } from '../worlds/format/format.js'
 import { brushLimits, tipNames } from '../worlds/format/brush.js'
-import { effects } from '../worlds/format/surfaces.js'
+import { effects, surfaces } from '../worlds/format/surfaces.js'
+import { limits, shapes } from '../worlds/format/terrain.js'
 import * as T from 'three'
 export function blank() {
   return {
@@ -249,6 +251,17 @@ export function validate({ draft, music }) {
       )
     }
     if (o.kind === 'Prop') check(Object.hasOwn(propStyles, o.style))
+    if (o.form) o.form = readForm(settingsType(o), o.form, 'piece', () => check(false))
+    check(o.material == null || Object.hasOwn(surfaces, o.material))
+    if (o.kind === 'Terrain') {
+      check(Object.hasOwn(shapes, o.shape))
+      for (const key of ['surface', 'sides', 'capSurface'])
+        check(
+          o[key] == null || ['ground', 'auto'].includes(o[key]) || Object.hasOwn(surfaces, o[key]),
+        )
+      for (const key of [...Object.keys(limits), 'seed', 'bumps'])
+        check(o[key] === undefined || num(o[key], 1e4))
+    }
     if (o.kind === 'Replica')
       check(
         o.model &&

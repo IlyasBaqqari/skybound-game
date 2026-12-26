@@ -3,7 +3,6 @@ import { names } from '../levels/campaign.js'
 import { guideStyles, makeAsset, dispose } from '../worlds/format/assets.js'
 import { tips } from '../worlds/format/brush.js'
 import { gateStyles } from '../worlds/format/gates.js'
-import { platformStyles } from '../worlds/format/styles.js'
 import { discs, edges, skies, skyLimits } from '../worlds/format/sky.js'
 import { effects, surfaces } from '../worlds/format/surfaces.js'
 import { bumpy, limits, seeds, shapes } from '../worlds/format/terrain.js'
@@ -136,17 +135,6 @@ const tools = [
   ['puzzleTab', 'puzzleTools', 'Puzzle', ''],
   ['audioTab', 'sound', 'Music', ''],
 ]
-function styleOptions() {
-  const groups = new Map()
-  for (const [id, s] of Object.entries(platformStyles)) {
-    if (!groups.has(s.group)) groups.set(s.group, [])
-    groups.get(s.group).push(`<option value="${id}">${s.name}</option>`)
-  }
-  return [...groups]
-    .map(([g, list]) => `<optgroup label="${g}">${list.join('')}</optgroup>`)
-    .join('')
-}
-
 export function panel(kit) {
   const host = document.createElement('div')
   host.id = 'studio'
@@ -354,13 +342,15 @@ export function panel(kit) {
  <label class="check">Follow the ground<input id="groupFollow" type="checkbox" checked></label>
  <div class="row"><button id="groupShuffle">Vary them again</button><button id="ungroup">Ungroup</button></div></div>
  <div id="memberConfig"><p class="note">One piece of a group.</p><div class="row"><button id="wholeGroup">Select the group</button><button id="leaveGroup">Take it out</button></div></div>
+ <div id="presetConfig"><label>Preset<select id="preset"></select></label>
+ <label class="check">Take its size too<input id="presetSized" type="checkbox"></label>
+ <div class="row"><button id="presetSave" title="Keep these settings to use again">Save as preset</button><button id="presetManage">Manage presets</button></div></div>
  <div id="lookConfig">
  <div id="colourField" class="pick"><span id="colourName">Colour</span><button id="colourReset" title="Use the original colour">Reset</button><input id="color" type="color" aria-label="Colour"></div>
  <div id="sideField" class="pick"><span>Side colour</span><button id="sideReset" title="Use the original colour">Reset</button><input id="sideColor" type="color" aria-label="Side colour"></div>
+ <label id="materialField">Material<select id="material"><option value="">From the preset</option>${choices(surfaces)}</select></label>
  <label id="effectField">Effect<select id="effect">${choices(effects)}</select></label></div>
  <div id="platformConfig">
- <label>Style<select id="style">${styleOptions()}</select></label>
- <label id="materialField">Material<select id="material"><option value="">From the style</option>${choices(surfaces)}</select></label>
  <div id="paintField"><span>Paint</span><div class="chips swatches" id="paint"></div></div>
  <h3>Arrows</h3>
  <div class="planBox"><div id="plan"></div></div>
@@ -416,7 +406,8 @@ export function panel(kit) {
  <label id="hintField">Hint<input id="pieceHint" maxlength="120" placeholder="Where to look"></label>
  <label id="solidField" class="check">Solid<input type="checkbox" id="solid"></label>
  <div class="actions"><button id="ground">Drop to ground</button><button id="clone">Duplicate</button><button id="saveVariant">Save to library</button><button id="measure">Measure to next</button><button id="customise">Replace with editable platform</button><button id="revert">Restore original</button><button id="delete" class="danger">Delete</button></div>
- <p class="note" id="partOf"></p><p class="note" id="report"></p></section></aside>
+ <p class="note" id="partOf"></p><p class="note" id="report"></p>
+ <div id="formConfig"></div></section></aside>
 
  <div id="nav"><div id="map"><canvas id="minimap" width="392" height="392" title="Click to travel"></canvas><button id="expandMap" title="Open the full map" aria-label="Open the full map">⤢</button></div>
  <div id="cam" role="group" aria-label="Camera">
@@ -459,6 +450,9 @@ export function panel(kit) {
  <dialog id="orderDialog"><div class="dialogHead"><h2>World order</h2><span id="orderState" role="status"></span><button id="orderSave" class="accent">Save order</button><button id="orderClose" aria-label="Close">×</button></div>
  <p class="note">Players start in the first world. Reaching a world’s goal opens the next one.</p>
  <div id="orderList"></div><h3 id="draftHead">Not in the game yet</h3><div id="orderDrafts"></div></dialog>
+ <dialog id="presetDialog"><div class="dialogHead"><h2>Presets</h2><span id="presetState" role="status"></span><button id="presetClose" aria-label="Close">×</button></div>
+ <form id="presetNew"><label>Name<input id="presetName" maxlength="48" placeholder="Such as Autumn oak"></label><button class="accent">Save these settings</button></form>
+ <p class="note" id="presetNote"></p><div id="presetList"></div></dialog>
  <dialog id="published"><h2>Edits sent to the game</h2><p id="publishedInfo"></p><ul id="publishedSkips"></ul><p class="note">Only moved, resized, turned and removed originals are sent. New pieces, terrain, water, paths, areas and collectibles stay in Studio.</p><div class="row"><button id="publishedClose" class="accent">Done</button></div></dialog>
  <dialog id="unsaved"><h2>Keep your changes?</h2><p id="pending" class="note"></p><div class="row"><button id="stay">Cancel</button><button id="discard" class="danger">Discard</button><button class="accent" id="saveSwitch">Save and switch</button></div></dialog>
  <dialog id="mapDialog"><div class="dialogHead"><h2 id="mapTitle"></h2><span id="mapCount"></span><button id="closeMap" aria-label="Close">×</button></div><canvas id="bigMap" width="920" height="920"></canvas><p class="note">Click anywhere to travel there.</p></dialog>
@@ -498,7 +492,6 @@ export function panel(kit) {
     $('seaBox').hidden = !isFile
     $('hub').hidden = !isFile
     $('worldStat').hidden = $('tierFold').hidden = isFile
-    $('landMode').hidden = !isFile
   }
   function open(key) {
     for (const [k, id] of tools) {

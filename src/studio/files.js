@@ -11,7 +11,8 @@ export const testWorld = fileKey('test-world')
 // overwrite a file that changed since it was opened.
 export function createFiles() {
   const seen = new Map()
-  let orderText = ''
+  let orderText = '',
+    presetText = ''
   async function refresh() {
     const response = await fetch('/__studio/worlds')
     if (!response.ok) throw Error('Could not read the world files')
@@ -81,6 +82,15 @@ export function createFiles() {
       seen.delete(file.id)
       await files.save(read(file))
       return fileKey(file.id)
+    },
+    async presets() {
+      const response = await fetch('/__studio/presets')
+      if (!response.ok) throw Error('Could not read the presets')
+      presetText = await response.text()
+      return JSON.parse(presetText)
+    },
+    async savePresets(value) {
+      presetText = await send('presets', { value, was: presetText })
     },
     async order() {
       orderText = (await refresh()).progression

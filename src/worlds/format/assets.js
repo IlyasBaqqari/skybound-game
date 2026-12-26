@@ -1,7 +1,16 @@
 import * as T from 'three'
 import { angles } from '../shared/pieces.js'
 import { clear, finish, own } from './materials.js'
-import { buildPlatform, copies, platformStyles, propModel, propStyles } from './styles.js'
+import { footprint, formOf, slices, types } from './generic.js'
+import {
+  buildPlatform,
+  copies,
+  platformStyles,
+  propKey,
+  propModel,
+  propStyles,
+  settingsType,
+} from './styles.js'
 import { markers, plainTint } from './format.js'
 import { surfaces } from './surfaces.js'
 import { buildTerrain, shapes } from './terrain.js'
@@ -125,10 +134,12 @@ export function makeAsset(o, kit) {
       root.add(new T.Mesh())
       break
     case 'Prop': {
-      const { geometry, material } = propModel(o.style)
+      const { geometry, material } = propModel(o)
+      root.userData.built = propKey(o)
       const m = new T.Mesh(geometry.clone(), material.clone())
       if (own(o.color)) m.material.color.set(o.color)
-      if (o.effect) clear(finish(m.material, { effect: o.effect }), o.effect === 'glass')
+      if (o.effect || o.material)
+        clear(finish(m.material, { effect: o.effect }), o.effect === 'glass')
       m.castShadow = m.receiveShadow = true
       root.add(m)
       break
@@ -305,6 +316,7 @@ export function fitPlatform(root, o, scale = root.scale) {
       o.guides,
       o.ink,
       o.arrows,
+      o.form,
     ])
   const [old] = root.children
   if (root.userData.built !== key) {
@@ -319,12 +331,15 @@ export function fitPlatform(root, o, scale = root.scale) {
   root.children[0].scale.set(1 / w, 1 / h, 1 / d)
 }
 // Draw as many copies of a repeated prop as its size has room for.
-export function fitProp(root, o, { x: w, z: d } = root.scale) {
-  const list = copies({ ...o, w, d }),
+export function fitProp(root, o, { x: w, y: h, z: d } = root.scale) {
+  const now = { ...o, w: Math.abs(w), h: Math.abs(h), d: Math.abs(d) },
+    list = copies(now),
+    key = propKey(now),
     [mesh] = root.children
-  if ((root.userData.copies ?? 1) === list.length) return
+  if ((root.userData.copies ?? 1) === list.length && root.userData.built === key) return
   root.userData.copies = list.length
-  const { geometry } = propModel(o.style)
+  root.userData.built = key
+  const { geometry } = propModel(now)
   mesh.geometry.dispose()
   mesh.geometry = mergeGeometries(
     list.map(({ x, z, w, d }) =>
@@ -379,7 +394,131 @@ export function collider(o) {
     bottom: style?.open && level ? o.y + o.h - Math.min(o.h, style.open) : o.y + box.min.y,
     kind: style?.kind ?? 'deck',
     striped: style?.striped || o.guides === 'Wall run' || undefined,
-    radius: style?.round && o.w === o.d && level ? o.w / 2 : undefined,
+    radius: (style?.round || circular(o)) && o.w === o.d && level ? o.w / 2 : undefined,
     studio: true,
   }
+}
+// A blank round shape stands on a true circle, like the round decks.
+function circular(o) {
+  const type = settingsType(o)
+  if (type !== 'platform' && type !== 'solid') return false
+  const f = formOf(type, o.form)
+  return f.sides > 16 && !f.hollow && f.arc >= 360
+}
+
+// Cut a flat outline into straight strips that run along the world, which is
+// all the runner can collide with. Finer strips follow the shape more closely.
+function strips(loops, o, scale, bottom, top) {
+  const a = T.MathUtils.degToRad(o.yaw),
+    [c, s] = [Math.cos(a), Math.sin(a)],
+    placed = loops.map((loop) =>
+      loop.map(([x, z]) => [
+        o.x + x * scale[0] * c + z * scale[1] * s,
+        o.z - x * scale[0] * s + z * scale[1] * c,
+      ]),
+    ),
+    zs = placed.flat().map((p) => p[1]),
+    [from, to] = [Math.min(...zs), Math.max(...zs)],
+    n = T.MathUtils.clamp(Math.ceil((to - from) / 0.75), 3, 28),
+    each = (to - from) / n,
+    list = []
+  for (let i = 0; i < n; i++) {
+    const z = from + (i + 0.5) * each,
+      hits = []
+    for (const loop of placed)
+      loop.forEach((p, k) => {
+        const q = loop[(k + 1) % loop.length]
+        if (p[1] <= z !== q[1] <= z) hits.push(p[0] + ((q[0] - p[0]) * (z - p[1])) / (q[1] - p[1]))
+      })
+    hits.sort((a, b) => a - b)
+    for (let k = 0; k + 1 < hits.length; k += 2)
+      if (hits[k + 1] - hits[k] > 0.05)
+        list.push({
+          x: (hits[k] + hits[k + 1]) / 2,
+          y: top,
+          z,
+          w: hits[k + 1] - hits[k],
+          d: each,
+          bottom,
+        })
+  }
+  return list
+}
+// Everything the runner can touch on a piece. Most need one box. Blank shapes
+// with holes, slices, corners, arches or steps are made of several.
+export function colliders(o) {
+  const list = o.repeat ? copies(o) : []
+  if (list.length > 1) {
+    const [c, s] = [Math.cos(T.MathUtils.degToRad(o.yaw)), Math.sin(T.MathUtils.degToRad(o.yaw))]
+    return list.flatMap(({ x, z, w, d }) => {
+      const [px, pz] = [x * o.w, z * o.d]
+      return colliders({
+        ...o,
+        repeat: false,
+        x: o.x + px * c + pz * s,
+        z: o.z - px * s + pz * c,
+        w: o.w * w,
+        d: o.d * d,
+      })
+    })
+  }
+  const whole = collider(o),
+    type = settingsType(o)
+  if (!type || o.pitch || o.roll) return [whole]
+  const f = formOf(type, o.form),
+    square = !(o.yaw % 90),
+    { boxes } = types[type]
+  const parts = (list) =>
+    list.length ? list.map((p) => ({ ...whole, radius: undefined, ...p })) : [whole]
+  if (boxes)
+    return parts(
+      boxes(f, o).flatMap(([x0, y0, z0, x1, y1, z1]) =>
+        strips(
+          [
+            [
+              [x0, z0],
+              [x1, z0],
+              [x1, z1],
+              [x0, z1],
+            ],
+          ],
+          o,
+          [1, 1],
+          o.y + y0,
+          o.y + y1,
+        ).reduce(square ? joined : (list, p) => [...list, p], []),
+      ),
+    )
+  if (type !== 'platform' && type !== 'solid') return [whole]
+  const levels = slices(f, type === 'platform')
+  if (circular(o) && o.w === o.d)
+    return parts(
+      levels.map(([a, b, s]) => ({
+        y: o.y + b * o.h,
+        bottom: o.y + a * o.h,
+        w: o.w * s,
+        d: o.d * s,
+        radius: (o.w * s) / 2,
+      })),
+    )
+  const box = f.sides === 4 && !f.notch && !f.hollow && f.arc >= 360 && f.corner < 0.35,
+    loops = footprint(f)
+  return parts(
+    levels.flatMap(([a, b, s]) => {
+      const list = strips(loops, o, [o.w * s, o.d * s], o.y + a * o.h, o.y + b * o.h)
+      return box && square ? list.reduce(joined, []) : list
+    }),
+  )
+}
+// Strips that line up are one box.
+function joined(list, p) {
+  const last = list.at(-1)
+  if (last && Math.abs(last.w - p.w) < 1e-6 && Math.abs(last.x - p.x) < 1e-6 && last.y === p.y) {
+    const from = last.z - last.d / 2,
+      to = p.z + p.d / 2
+    last.z = (from + to) / 2
+    last.d = to - from
+    return list
+  }
+  return [...list, { ...p }]
 }

@@ -6,6 +6,7 @@ import { studioLoading } from './src/studio/loading-screen.js'
 const editFiles = /\/src\/worlds\/edits\/(highland-park|saffron-rift|solara-isles)\.json$/
 const worldFiles = /\/src\/worlds\/files\/([a-z0-9][a-z0-9-]*)\.json$/
 const orderFile = '/src/worlds/progression.json'
+const presetFile = '/src/worlds/presets.json'
 const pretty = async (path, value) =>
   format(JSON.stringify(value), { ...(await resolveConfig(path)), filepath: path })
 
@@ -30,6 +31,12 @@ const writers = {
     await replace(root + orderFile, text, was)
     return text
   },
+  async presets(root, { value, was }) {
+    if (!Array.isArray(value?.presets)) throw Error('The presets are not valid')
+    const text = await pretty(root + presetFile, value)
+    await replace(root + presetFile, text, was)
+    return text
+  },
 }
 async function replace(path, text, was) {
   const now = await readFile(path, 'utf8').catch(() => null)
@@ -52,6 +59,8 @@ const studioFiles = (root) => async (req, res) => {
     name = req.url.replace(/^\/|[?].*/g, '')
   try {
     if (req.method === 'GET' && name === 'worlds') return reply(200, await readWorlds(root))
+    if (req.method === 'GET' && name === 'presets')
+      return reply(200, await readFile(root + presetFile, 'utf8'))
     if (req.method !== 'POST' || type !== 'application/json' || !Object.hasOwn(writers, name))
       return reply(405)
     if (origin !== 'http://' + host) return reply(403)
