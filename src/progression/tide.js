@@ -548,8 +548,10 @@ export function createTide(scene, pause, capacity, onComplete, dull, light, spee
       playTime += dt
       fx.step(dt, pos, false, false)
     },
-    draw(time, pos, yaw, surf, burn, gone = false) {
-      fx.draw(playTime, pos, surf, burn, gone)
+    // `effort` is how hard a run is climbing, `tip` how the runner leans to stand on the hill
+    // and `heading` which way they face.
+    draw(time, pos, yaw, surf, burn, gone, effort, tip, heading) {
+      fx.draw(playTime, pos, surf, burn, gone, effort, tip, heading)
       if (!group.visible) return
       for (const o of items) {
         if (!o.root.visible) continue
@@ -587,7 +589,28 @@ function effects(scene, glow, light, speedAura) {
   const heads = Array.from({ length: 4 }, () => new T.Vector3()),
     base = new T.Vector3(),
     wash = new T.Vector3()
+  // Climbing drains a run faster, and its light burns from yellow to orange with the meter.
+  const shades = {
+    halo: [0xffc021, 0xff5a08],
+    glow: [0xffc42e, 0xff6a14],
+    pool: [0xffb81f, 0xff5206],
+    heel: [0xffb81f, 0xff4a04],
+    shoulder: [0xffd84a, 0xff7a1c],
+    mote: [0xffc934, 0xff6410],
+    spark: [0xfff0a8, 0xffb060],
+  }
+  const tones = {}
+  for (const name in shades) {
+    const [calm, hard] = shades[name].map((hex) => new T.Color(hex))
+    shades[name] = [calm, hard]
+    tones[name] = calm.clone()
+  }
+  const up = new T.Vector3(0, 1, 0),
+    ahead = new T.Vector3(),
+    across = new T.Vector3(),
+    lean = new T.Euler(0, 0, 0, 'YXZ')
   let heat = 0,
+    strain = 0,
     clock = 0
   const pool = particlePool(scene, 260)
   let particles = [],
@@ -599,15 +622,17 @@ function effects(scene, glow, light, speedAura) {
     dir = new T.Vector3(0, 0, -1),
     faced = dir.clone()
   const streamLook = {
-    tints: [0xffb81f, 0xffd84a],
+    tints: [tones.heel, tones.shoulder],
     width: 0.07,
     life: 0.36,
     alpha: 0.5,
   }
+  // Which way is uphill under the runner, and how steeply it rises.
+  const slant = { heading: 0, rise: 0 }
   return {
     reset() {
       particles = []
-      trail = step = heat = 0
+      trail = step = heat = strain = 0
       blaze.mesh.visible = halo.visible = false
       streams.reset()
       speedAura(0)
@@ -624,7 +649,18 @@ function effects(scene, glow, light, speedAura) {
       prev.copy(pos)
       if ((trail -= dt) <= 0) {
         trail = 0.022
-        particles.push({ age: 0, x: pos.x, y: pos.y + 0.18, z: pos.z, a, wet, seed: seeds++ })
+        particles.push({
+          age: 0,
+          x: pos.x,
+          y: pos.y + 0.18,
+          z: pos.z,
+          a,
+          wet,
+          seed: seeds++,
+          tint: tones.pool.getHex(),
+          uphill: slant.heading,
+          rise: slant.rise,
+        })
       }
       if (wet && (step -= dt) <= 0) {
         side *= -1
@@ -644,7 +680,7 @@ function effects(scene, glow, light, speedAura) {
         }
       }
     },
-    draw(time, pos, surf, burn, gone) {
+    draw(time, pos, surf, burn, gone, effort, tip, heading) {
       // A sharp turn would drag each trail across to the other side.
       if (faced.dot(dir) < 0.3) streams.reset()
       faced.copy(dir)
@@ -654,29 +690,52 @@ function effects(scene, glow, light, speedAura) {
       // The last second of a run flickers as a warning.
       const weak = running && surf < 1.2 ? 0.62 + 0.3 * sin(time * 26) : 1
       heat = T.MathUtils.damp(heat, running ? weak : 0, running ? 10 : 5, dt)
+      strain = T.MathUtils.damp(strain, running ? T.MathUtils.clamp(effort, 0, 1) : 0, 9, dt)
+      for (const name in tones) tones[name].lerpColors(...shades[name], strain)
+      // Everything is laid out along the runner's own body, which stands square to the hill.
+      up.set(0, 1, 0).applyEuler(lean.set(tip.pitch, heading, tip.roll))
+      ahead.copy(dir).addScaledVector(up, -dir.dot(up)).normalize()
+      across.crossVectors(up, ahead)
+      slant.heading = Math.atan2(-up.x, -up.z)
+      slant.rise = Math.min(4, hypot(up.x, up.z) / Math.max(0.05, up.y))
       halo.visible = heat > 0.02 && !gone
-      if (halo.visible) light(0xffc42e, 0.85 * heat, time)
-      halo.position.copy(pos)
-      halo.position.y += 1
+      if (halo.visible) light(tones.glow.getHex(), 0.85 * heat, time)
+      halo.position.copy(pos).add(up)
+      halo.material.color.copy(tones.halo)
       halo.material.opacity = heat * (0.5 + 0.06 * sin(time * 10))
       // The aura streams up off the runner when they're slow and back when they're fast.
-      wash.set(-dir.x, 0.42 + 0.06 * sin(time * 5), -dir.z).normalize()
-      speedAura(dt, { level: heat, time, wash, running, gone })
+      wash
+        .copy(ahead)
+        .multiplyScalar(-1)
+        .addScaledVector(up, 0.42 + 0.06 * sin(time * 5))
+        .normalize()
+      speedAura(dt, { level: heat, time, wash, effort: strain, running, gone })
       // Light peels off the heels and shoulders and hangs in the air behind.
       heads.forEach((head, i) => {
-        const side_ = i % 2 ? 1 : -1,
-          high = i > 1,
-          across = side_ * (high ? 0.42 : 0.2)
-        head.set(
-          pos.x + across * dir.z - 0.2 * dir.x,
-          pos.y + (high ? 1.25 : 0.16 + 0.1 * Math.abs(sin(time * 13 + i * PI))),
-          pos.z - across * dir.x - 0.2 * dir.z,
-        )
+        const high = i > 1
+        head
+          .copy(pos)
+          .addScaledVector(across, (i % 2 ? 1 : -1) * (high ? 0.42 : 0.2))
+          .addScaledVector(ahead, -0.2)
+          .addScaledVector(up, high ? 1.25 : 0.16 + 0.1 * Math.abs(sin(time * 13 + i * PI)))
       })
       streams.draw(dt, running ? heads : null, streamLook)
       pool.begin()
       if (heat > 0.02 && !gone) {
-        pool.put(kinds.pool, pos.x, pos.y + 0.08, pos.z, 2.7, 0xffb81f, 0.55 * heat, 0, 0, 1)
+        pool.put(
+          kinds.pool,
+          pos.x,
+          pos.y + 0.08,
+          pos.z,
+          2.7,
+          tones.pool,
+          0.55 * heat,
+          0,
+          0,
+          1 / Math.hypot(1, slant.rise),
+          slant.heading,
+          slant.rise,
+        )
         // Motes of light are left hanging in the slipstream.
         for (let i = 0; i < 18; i++) {
           const t = (time * (1.5 + (i % 4) * 0.22) + i * 0.618) % 1,
@@ -688,17 +747,17 @@ function effects(scene, glow, light, speedAura) {
           if (y < 0.05) continue
           pool.put(
             kinds.streak,
-            pos.x - back * dir.x + x * dir.z,
-            pos.y + y,
-            pos.z - back * dir.z - x * dir.x,
+            pos.x - back * ahead.x + x * across.x + y * up.x,
+            pos.y - back * ahead.y + x * across.y + y * up.y,
+            pos.z - back * ahead.z + x * across.z + y * up.z,
             0.045 * (1 - t) * heat,
-            i % 3 ? 0xffc934 : 0xfff0a8,
+            i % 3 ? tones.mote : tones.spark,
             1,
             0,
             0,
-            dir.x * 0.22,
-            0.03,
-            dir.z * 0.22,
+            ahead.x * 0.22 + up.x * 0.03,
+            ahead.y * 0.22 + up.y * 0.03,
+            ahead.z * 0.22 + up.z * 0.03,
           )
         }
       }
@@ -742,7 +801,20 @@ function effects(scene, glow, light, speedAura) {
           // Footfalls leave light on the ground that sinks away.
           const seed = p.seed
           if (!p.wet && seed % 3 === 0)
-            pool.put(kinds.pool, p.x, p.y - 0.1, p.z, 1.05 * k, 0xffbf28, 0.32 * k, 0, 0, 1)
+            pool.put(
+              kinds.pool,
+              p.x,
+              p.y - 0.1,
+              p.z,
+              1.05 * k,
+              p.tint,
+              0.32 * k,
+              0,
+              0,
+              1 / Math.hypot(1, p.rise),
+              p.uphill,
+              p.rise,
+            )
           if (p.wet)
             for (const s of [-1, 1]) {
               const offset = s * (0.22 + t * 4.5)

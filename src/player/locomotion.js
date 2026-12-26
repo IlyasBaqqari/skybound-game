@@ -284,7 +284,7 @@ export function createLocomotion({
   // ground on the right foot. Brief hops over bumps hardly show.
   function poseSuperRun(dt) {
     const { leap } = player,
-      lean = Math.atan(powerState.grade) * 0.81
+      lean = powerState.tip.pitch
     player.gale = ((player.gale ?? 0) + dt * 15) % (Math.PI * 4)
     if (leap) {
       leap.time += dt
@@ -313,7 +313,28 @@ export function createLocomotion({
     if (!leap && soar.amount < 0.01) player.soar = null
     poses.superLeap(player.phase, soar.t, soar.amount, lean, player.gale)
   }
+  // In a Super Run the hill is the floor, so the runner stands square to it whichever way
+  // they cross it. In the air they come upright again.
+  function tipToHill(dt) {
+    const { tip, grade } = powerState,
+      speed = Math.hypot(player.vx, player.vz)
+    let across = 0
+    if (powerState.surfTime > 0 && player.ground === fieldFloor && speed > 1) {
+      const x = (-player.vz / speed) * 0.8,
+        z = (player.vx / speed) * 0.8
+      across = (height(pos.x + x, pos.z + z) - height(pos.x - x, pos.z - z)) / 1.6
+    }
+    const rate = player.ground ? 22 : 5
+    tip.pitch = T.MathUtils.damp(tip.pitch, Math.atan(grade), rate, dt)
+    tip.roll = T.MathUtils.damp(
+      tip.roll,
+      Math.asin(across / Math.hypot(1, across, grade)),
+      rate * 0.6,
+      dt,
+    )
+  }
   function poseRunner(dt) {
+    tipToHill(dt)
     const velocity = Math.hypot(player.vx, player.vz)
     // Dropping down a face, they turn their back to it as in a slide.
     const { fall } = player
@@ -329,10 +350,10 @@ export function createLocomotion({
     if (grounded) player.lead = Math.cos(player.phase) > 0 ? 1 : -1
     body.position.set(0, 0, 0)
     body.scale.y = 1
-    body.rotation.x = Math.atan(powerState.grade) * 0.81 - velocity * 0.007
+    body.rotation.x = powerState.tip.pitch - velocity * 0.007
     body.rotation.z = player.pivot?.angle
       ? Math.sign(player.pivot.angle) * Math.sin(player.pivot.t * Math.PI) * 0.27
-      : 0
+      : powerState.tip.roll
     if (grounded) {
       // The leg that reached for the ground takes the first step of the run.
       const { leap } = player
@@ -382,6 +403,7 @@ export function createLocomotion({
     pickups(dt)
     abilities.tick(dt, pos, player.ground, !player.swimming && !player.flight && !powerState.hover)
     if (stepSpecial(dt, x, z, dx, dz)) {
+      if (!park.riding) powerState.tip.pitch = powerState.tip.roll = 0
       player.flail = 0
       player.sliding = player.slipping = false
       player.slopeKick = null

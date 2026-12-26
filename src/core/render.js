@@ -21,6 +21,7 @@ export function createRender({
   effects,
   transition,
   drawSuit,
+  runIncline,
   sortPlants,
   trimAreas,
   blocks,
@@ -59,6 +60,9 @@ export function createRender({
       powerState.surfTime,
       player.crash?.burning ? player.crash.time : null,
       !!player.crash?.burst,
+      runIncline(),
+      powerState.tip,
+      avatar.runner.rotation.y,
     )
     drawBlast(session.paused ? 0 : dt, pos, player.crash)
     updateLight()

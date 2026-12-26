@@ -839,6 +839,7 @@ const { animate, render } = createRender({
   effects,
   transition,
   drawSuit: flightGearControls.drawSuit,
+  runIncline,
   sortPlants,
   trimAreas: geometry.trimAreas,
   blocks,

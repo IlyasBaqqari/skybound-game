@@ -43,7 +43,8 @@ export function createSpeedAura(scene, body) {
   const { skeleton } = suit
   const wash = { value: new T.Vector3(0, 1, 0) },
     time = { value: 0 },
-    level = { value: 0 }
+    level = { value: 0 },
+    strain = { value: 0 }
   const frozen = () => {
     const joints = skeleton.bones.map(() => ({ matrixWorld: new T.Matrix4() }))
     return new T.Skeleton(joints, skeleton.boneInverses)
@@ -75,6 +76,7 @@ export function createSpeedAura(scene, body) {
           wash,
           time,
           level,
+          strain,
           shape: { value: new T.Vector3(swell, reach, strength) },
         },
         vertexShader: skinned(
@@ -93,7 +95,7 @@ varying float far;`,
         ),
         fragmentShader: `uniform highp sampler3D noise;
 uniform vec3 wash,shape;
-uniform float time,level;
+uniform float time,level,strain;
 varying vec3 n,v,spot;
 varying float far;
 void main(){
@@ -104,7 +106,8 @@ void main(){
  float a=smoothstep(0.,.62,deep)*(1.-.72*far)*(.62+.5*thread)*shape.z*level;
  if(a<.004)discard;
  a=min(a,1.);
- vec3 tint=mix(vec3(1.,.55,.02),vec3(1.,.9,.42),smoothstep(.25,.95,a+.25*thread));
+ vec3 edge=mix(vec3(1.,.55,.02),vec3(1.,.1,0.),strain),heart=mix(vec3(1.,.9,.42),vec3(1.,.42,.06),strain);
+ vec3 tint=mix(edge,heart,smoothstep(.25,.95,a+.25*thread));
  gl_FragColor=vec4(tint,1.);
  #include <colorspace_fragment>
  gl_FragColor=vec4(gl_FragColor.rgb*a,a*.45);
@@ -122,7 +125,7 @@ void main(){
       'at+=wash*smear*smoothstep(-.1,1.,dot(way,wash));',
     )
   const ghosts = Array.from({ length: GHOSTS }, () => {
-    const uniforms = { fade: { value: 0 }, smear: { value: 0 }, wash },
+    const uniforms = { fade: { value: 0 }, smear: { value: 0 }, strain: { value: 0 }, wash },
       bones = frozen()
     const parts = [
       // Fill in depth first, so the limbs don't show through each other.
@@ -144,13 +147,13 @@ void main(){
           ...lit,
           uniforms,
           vertexShader: blurred,
-          fragmentShader: `uniform float fade;
+          fragmentShader: `uniform float fade,strain;
 varying vec3 n,v;
 void main(){
  float rim=pow(1.-abs(dot(normalize(n),normalize(v))),1.6);
  // They thin out close to the camera, so the way ahead stays clear.
  float a=(.5+.5*rim)*fade*smoothstep(.9,3.4,v.z);
- gl_FragColor=vec4(mix(vec3(1.,.52,.004),vec3(1.,.8,.12),rim),1.);
+ gl_FragColor=vec4(mix(mix(vec3(1.,.52,.004),vec3(1.,.13,0.),strain),mix(vec3(1.,.8,.12),vec3(1.,.38,.04),strain),rim),1.);
  #include <colorspace_fragment>
  gl_FragColor=vec4(gl_FragColor.rgb*a,a*.96);
 }`,
@@ -159,14 +162,21 @@ void main(){
         1.5,
       ),
     ]
-    return { parts, bones, fade: uniforms.fade, smear: uniforms.smear, age: 1 }
+    return {
+      parts,
+      bones,
+      fade: uniforms.fade,
+      smear: uniforms.smear,
+      strain: uniforms.strain,
+      age: 1,
+    }
   })
   let clock = 0,
     index = 0
   // `gone` is once the runner has blown up: only the ghosts behind them are left.
   return (
     dt,
-    { level: amount = 0, time: now = 0, wash: way, running = false, gone = false } = {},
+    { level: amount = 0, time: now = 0, wash: way, effort = 0, running = false, gone = false } = {},
   ) => {
     root.visible = amount > 0.02
     if (!root.visible) {
@@ -179,6 +189,7 @@ void main(){
     }
     for (const part of envelopes) part.visible = !gone
     level.value = amount
+    strain.value = effort
     time.value = now % 1000
     wash.value.copy(way)
     body.updateWorldMatrix(true, true)
@@ -186,6 +197,8 @@ void main(){
       clock = LIFE / GHOSTS
       const ghost = ghosts[index++ % GHOSTS]
       ghost.age = 0
+      // Each keeps the colour of the moment it was left.
+      ghost.strain.value = effort
       ghost.bones.bones.forEach(({ matrixWorld }, i) =>
         matrixWorld.copy(skeleton.bones[i].matrixWorld),
       )

@@ -575,7 +575,9 @@ export function createPoses({ body, limbs, pose }) {
     const swing = sin(phase),
       steps = [-1, 1].map((k) => gaits.sprint.leg(beat(phase, k)))
     body.position.y = 0.075 * abs(swing)
-    body.rotation.x = lean - 0.42 + 0.02 * sin(gale * 0.5)
+    // On a steep hill they straighten up, so it's clear that they're standing on it.
+    body.rotation.x =
+      lean - lerp(0.42, 0.22, smoothstep(abs(lean), 0.2, 0.9)) + 0.02 * sin(gale * 0.5)
     hold('surf', {
       // The sprint's own stride, opened out further.
       legs: steps.map(([thigh]) => [0.06 + 1.22 * thigh, 0.05]),

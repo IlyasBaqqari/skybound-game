@@ -38,7 +38,7 @@ void main(){
   // These lie on the surface, stretched along a heading.
   float s=sin(way.y),k=cos(way.y);
   vec2 q=c*size*vec2(1.,way.x);
-  at+=vec3(q.x*k+q.y*s,0.,q.y*k-q.x*s);
+  at+=vec3(q.x*k+q.y*s,q.y*way.z,q.y*k-q.x*s);
  }
  vec4 p=modelViewMatrix*vec4(at,1.);
  // Light on the ground is brought a little nearer, so a slope doesn't cut it in half.
@@ -203,7 +203,7 @@ export function particlePool(parent, limit, order = 2) {
     },
     // `wear` runs from 0 to 1 as a particle ages. `turn` rotates it and picks its
     // own noise. Drops, streaks and flames stretch along (wx, wy, wz) in metres.
-    // For a ring, wx is its stretch and wy its heading.
+    // For a ring, wx is its stretch, wy its heading and wz how steeply it rises that way.
     put(kind, x, y, z, size, tint, alpha = 1, wear = 0, turn = 0, wx = 0, wy = 0, wz = 0) {
       if (n >= limit || size <= 0 || alpha <= 0) return
       spot.setXYZW(n, x, y, z, size)

@@ -139,7 +139,9 @@ export function createSurf({
     player.vy = v.y
     powerState.surfYaw = runner.rotation.y = Math.atan2(-player.vx, -player.vz)
     player.phase += dt * 25
-    poses.superRun(player.phase, v.launch ? 0.3 : v.tilt)
+    powerState.tip.pitch = v.launch ? 0.3 : v.tilt
+    powerState.tip.roll = body.rotation.z = 0
+    poses.superRun(player.phase, powerState.tip.pitch)
     collectRings()
     return true
   }

@@ -71,6 +71,8 @@ export function createPlayer(avatar, abilities) {
     // Where the current run began, or the last safe ground before it.
     runStart: null,
     grade: 0,
+    // How far a run tips the runner to stand square to the hill, fore and aft and sideways.
+    tip: { pitch: 0, roll: 0 },
     hover: null,
     // A charge was dropped in the air, so the next one waits for a landing.
     hoverSpent: false,
