@@ -4,16 +4,29 @@ You need Node.js 24+, or 22.13+ on the 22.x line, and a WebGL 2 browser.
 
 - **Play:** run `npm ci`, then `npm run build`, and open `dist/index.html`. The single file works offline.
 - **Develop:** run `npm ci`, then `npm run dev -- --port 3000 --strictPort`.
-- **Edit worlds:** run `npm run studio` after installing dependencies. Open [Skybound Studio](http://localhost:41873) in a desktop browser. It runs only on your computer. Edits to original pieces can be [sent to the game](#skybound-studio).
+- **Edit worlds:** run `npm run studio` after installing dependencies. Open [Skybound Studio](http://localhost:41873) in a desktop browser. It runs only on your computer. New worlds save as files the game loads directly.
 - **Test and tweak:** run `npm ci`, then `npm run dev:tools`. See [developer tools](#developer-tools).
 
 ### Skybound Studio
 
-Each tool has one place on the left rail: Assets, Terrain, Water, Paths, Areas, Scene, World or Level, and Music. The bar at the bottom holds Select, Move, Rotate, Scale and Extrude, the camera shortcuts and a View menu. The panel on the right opens when something is selected. Tab hides the panels.
+Each tool has one place on the left rail. The bar at the bottom holds Select, Move, Rotate, Scale and Extrude, with snapping and display options beside them. The camera has its own panel under the map. The panel on the right opens when something is selected. Tab hides the panels.
 
 Click the scene name or press Ctrl/Cmd+K to find any of the three worlds or 28 levels. Save and switch keeps the current draft. Discard leaves the last saved version intact.
 
 To build a test route, open Meadow Run, choose **Level → Create six decks**, then **Play here**. **Retry** returns to the latest Studio checkpoint and **Edit** (Esc) returns to the editor. The orange line shows your last attempt.
+
+**Worlds you make**
+
+New worlds live in [src/worlds/files](src/worlds/files/), one readable file each. Save writes the file and the game loads it as it is. The [format guide](src/worlds/format/README.md) covers editing by hand. The three original worlds and the levels use the older format, with their own tools below.
+
+- **World panel:** Overview checks the start, portal, collectibles, puzzle pieces, routes and places, and flags what is missing. Settings, routes, puzzle and places each have a page beside it.
+- **World order:** sets which worlds players see, in what order, what opens each one and what it gives. A world that isn't in the list is a draft that only you can see. To try one in the game, run `npm run dev` and open `/?world=` with its file name.
+- **Land shapes:** in Terrain, place a hill, ridge, plateau, ramp, terraces, peak, boulder, crater, arch or floating island. Move, turn and resize it like any piece, then set its surface, side slope, roundness and unevenness. Choose how far it blends into the ground and its neighbours. Brushes are beside it.
+- **Materials:** give any platform one of 20 materials. Patterns keep their real size as the piece grows. Props can add copies instead of stretching.
+- **Test world:** open Test world to see every platform, prop, material and shape, with steps, gaps and slopes to try moves on. Players never see it.
+- **Testing:** playtests use the game's own loader. The [developer tools](#developer-tools) are there too, from the bar at the top or the **`` ` ``** key.
+
+**Every scene**
 
 - **Create:** in the scene library click **New scene** and choose World or Level. Worlds have Regular (300 collectibles) or Checkpoint (500) rules. Pick Highland, Desert or Tropical styling and Blank ground or a Starter layout. Blank worlds count placed collectibles in playtests without creating campaign unlocks.
 - **Assets:** pieces are sorted by category, then type, then variant. Library has 41 platform styles and 48 props made by the game's own builders. Its Gameplay category has the original pickups. In scene lists the pieces already in the open scene, and Saved holds pieces you kept with Save to library, separately for worlds and levels. Click a piece, then a surface. Shift-click repeats and Scatter places a cluster. Checkpoint and finish gates work during a playtest. Copies of scene pieces hold geometry and colour, not scripts, puzzles or reward IDs.
@@ -24,15 +37,15 @@ To build a test route, open Meadow Run, choose **Level → Create six decks**, t
 - **Terrain:** hold or drag to repeat. Ctrl/Cmd+Z removes a whole stroke. Use [ and ] to resize the brush. Raise, Lower, Smooth, Flatten, Plateau and Restore edit ground height. Dig and Grow use a sphere, so they can cut into a bank or extend a ledge. Their collision samples the ground every metre and is approximate on fine edges. Restore affects heights, not Dig and Grow.
 - **Paths:** choose a surface and width, then drag to draw. Pick an existing line and drag a section to reshape it. This edits the painted path network, not meshes or race routes.
 - **Original pieces:** hover to highlight and click to select, or search under Scene. Move, resize, turn or delete them. Restore original clears the change. Some landmarks are built from separate parts, so nearby decoration, scripts and collision may not follow.
-- **Transform:** Move (G), Rotate (R), Scale (T) or Extrude (X). Extrude pulls one side and keeps the opposite side fixed. Snapping for distance and angle is in View. A tilted platform still collides as an upright box, which View → Colliders shows.
-- **Navigate:** drag to orbit or right-drag to pan. View has Level, Fly and Orbit cameras, speed, render quality and a movement pad. In Fly, right-drag looks around. Use WASD or arrows, Q and E for height and Shift for speed. F frames the selection. Alt-drag orbits while a brush is active. Scene stores saved views.
+- **Transform:** Move (G), Rotate (R), Scale (T) or Extrude (X). Extrude pulls one side and keeps the opposite side fixed. Snapping for distance and angle is in Snapping and display. A tilted platform still collides as an upright box, which Colliders there shows.
+- **Navigate:** drag to orbit or right-drag to look around. The camera panel has Level, Fly and Orbit modes, speed, and buttons to frame the selection, the start or a side view. Use WASD or arrows, Q and E for height and Shift for speed. F frames the selection. Alt-drag orbits while a brush is active. Scene stores saved views.
 - **World rules:** World shows the collectible count and reward tiers, and sets the collectible shape, tint and scale. In a full world, pick Collectible in Assets, choose an existing one and click its destination. IDs and reward ownership stay unchanged. Collectibles placed in levels reset each run and do not buy rewards.
 - **Test:** F5 or Play here starts on the selected platform, or where the view is centred. Measure to next compares walk, sprint and edge-jump arcs between two decks. It ignores obstacles, assistance and takeoff timing.
 - **Music:** choose an audio file up to 32 MiB. Turn off Trim silent edges to keep intentional silence. Audio stays local and is embedded in exports, so don't commit exports containing private or unlicensed music.
-- **Save:** Ctrl/Cmd+S stores one draft per scene in this browser. Use Project → Export for a JSON backup before clearing site data or changing port. Older drafts are upgraded when opened. Playtest progress is kept apart from the normal game profile.
+- **Save:** Ctrl/Cmd+S writes a world file, or stores one draft per scene in this browser for original worlds and levels. Use Project → Export for a JSON backup before clearing site data or changing port. Older drafts are upgraded when opened. Playtest progress is kept apart from the normal game profile.
 - **Send edits to game:** in the three original worlds, Project → Send edits to game writes your changes to original pieces to a file for that world. The normal game, developer tools and builds then use it. See [world edits](documentation/DEVELOPMENT.md#world-edits) for what is left out.
 
-The editor saves overrides, not rewritten world generators. In drafts, original piece IDs depend on generation order, so keep an export and recheck placement if a generator changes. Limits per draft: 1,500 objects, 4,000 height stamps, 800 Dig and Grow stamps, 500 paths, 150 areas and 100 pools. Exported projects do not change the game.
+For original worlds and levels, the editor saves overrides, not rewritten world generators. In drafts, original piece IDs depend on generation order, so keep an export and recheck placement if a generator changes. Limits per draft: 1,500 objects, 4,000 height stamps, 800 Dig and Grow stamps, 500 paths, 150 areas and 100 pools. Exported projects do not change the game.
 
 After browser setup, run `npm run test:studio` for editing, saving and playing, and `node tests/studio-authoring.mjs` for scenes, areas, arrows, pools and paths. `node tests/studio-geometry.mjs` checks brushes, liquids and extrusion. `node tests/studio-performance.mjs` times 50 picks and height stamps on both grid layouts, without GPU work.
 
@@ -51,7 +64,7 @@ Jump to any world or level, tune the physics and try things out without risking 
 - **Your save:** it's backed up before your first change. Choose **Restore My Save** to get it back.
 - **Started fresh?** Each address has its own save. To use the one from `npm run dev` above, stop that server and run `npm run dev:tools -- --port 3000 --strictPort`.
 
-`npm run dev` and builds don't include these tools. The [developer guide](documentation/DEVELOPMENT.md#developer-tools) lists every shortcut.
+Playtests in Skybound Studio have them too. `npm run dev` and builds don't. The [developer guide](documentation/DEVELOPMENT.md#developer-tools) lists every shortcut.
 
 ### Development
 

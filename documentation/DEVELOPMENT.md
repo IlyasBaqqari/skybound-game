@@ -23,6 +23,7 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 | Jigsaws, clues, Flow Charges and rewards | [Progression](../src/progression/) |
 | Wardrobe, runner models and flight gear | [Wardrobe](../src/ui/wardrobe.js), [cosmetics](../src/cosmetics/) and [gear patterns](../src/cosmetics/patterns/) |
 | Dash ghost, charging, water spray and finish celebration | [Effects](../src/effects/) |
+| World files: loading, land shapes, materials and progression | [Format guide](../src/worlds/format/README.md), [registry](../src/worlds/registry.js) and [world order](../src/worlds/progression.json) |
 | Local world editor | [Studio](../src/studio/), with [platform and prop styles](../src/worlds/format/styles.js), [liquids](../src/worlds/format/liquids.js) and [areas](../src/studio/areas.js) |
 | Studio's changes to original pieces | [World edits](#world-edits) |
 | Presets, warps, save editing and sliders for testing | [Developer tools](#developer-tools) |
@@ -59,6 +60,8 @@ Start at the module script in [index.html](../index.html). In [main.js](../src/m
 The sky similarly waits for the runner, Tide for input reset, and session for the builder and menu. Pickups call into surf, which collects rings through pickups. Surf requests holds and hover updates from charging, which can start or end surf. Pass these operations explicitly. Read changing values such as ability capacity at use time. [Browser probes](../tests/helpers/browser.mjs) access the same instances on an intercepted test page only.
 
 ## Register a world
+
+New worlds are files, so make them in [Studio](../README.md#skybound-studio) or by hand with the [format guide](../src/worlds/format/README.md). The steps below explain the three original worlds, which are built in code.
 
 Follow **Saffron Rift**, world index **1**, from its travel card to the first saved Amber Gate coin. Registration spans several owners. When extending the list, preserve existing indices and check every place that assumes three destinations.
 
@@ -99,7 +102,7 @@ With Vite running, use `node tests/gameplay/physics.mjs`. It prints measurements
 
 ## Developer tools
 
-Run `npm run dev:tools` and press **`` ` ``** to open the tools, and again to go back. You can also pause and choose **Dev Tools**. Search finds any setting, preset, place or level. The block at the end of [main.js](../src/main.js) loads them in that mode only. `npm run dev` and builds contain none of it.
+Run `npm run dev:tools` and press **`` ` ``** to open the tools, and again to go back. You can also pause and choose **Dev Tools**. Search finds any setting, preset, place or level. The block at the end of [main.js](../src/main.js) loads them in that mode only. Studio adds them to its playtests. `npm run dev` and builds contain none of it.
 
 - **Instant:** warps, sliders, cheats, gear, badge levels and the HUD. Sliders last until you reset them or close the browser tab.
 - **Needs Apply:** collectibles, jigsaws, levels, lessons and cosmetics. Apply writes the save, refreshes the page and puts you back where you were. Presets and raw saves do this in one click.
