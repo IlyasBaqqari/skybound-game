@@ -5,7 +5,8 @@ import { aviator, trailblazer } from './designs/highland.js'
 import { diver, islander, macaw } from './designs/isles.js'
 import { duneScout, guardian } from './designs/rift.js'
 import { deepCurrent, fox, knight, rebel, ronin, stardust } from './designs/trials.js'
-import { bones, pivots, sculptor } from './sculpt.js'
+import { cut, designs } from './designs/all.js'
+import { bones, pivots } from './sculpt.js'
 
 // Each runner owns its materials. No tint changes reach the scenery.
 export const outfits = [
@@ -260,22 +261,6 @@ export const outfits = [
     light: 0x10ebfa,
   },
 ]
-// What each outfit is cut from, in the order above.
-const designs = [
-  ...Array(3).fill(trailblazer),
-  ...Array(2).fill(aviator),
-  ...Array(3).fill(duneScout),
-  ...Array(2).fill(guardian),
-  ...Array(3).fill(islander),
-  ...Array(3).fill(diver),
-  ...Array(3).fill(macaw),
-  rebel,
-  knight,
-  stardust,
-  fox,
-  deepCurrent,
-  ronin,
-]
 // What each design is made of. Anything not listed keeps its usual finish.
 const fabrics = new Map([
   [trailblazer, { shell: 'nylon', helm: 'paint', trim: 'nylon', plate: 'rubber', pack: 'canvas' }],
@@ -300,15 +285,16 @@ const swaps = {
   18: { plate: 'gold' },
 }
 
-// Outfits are cut the first time they're worn, then kept.
-const cut = new Map()
+// Outfits are cut the first time they're worn, or ahead of time in the background, then
+// kept. See cutting.js.
+const kept = new Map()
+export const isCut = (index) => kept.has(index)
+export function keep(index, geometry) {
+  if (!kept.has(index)) kept.set(index, geometry)
+}
 function geometry(index) {
-  if (!cut.has(index)) {
-    const s = sculptor()
-    designs[index](s, index)
-    cut.set(index, s.finish(true).whole)
-  }
-  return cut.get(index)
+  if (!kept.has(index)) keep(index, cut(index))
+  return kept.get(index)
 }
 
 // Dress a runner, or a copy of one, in an outfit's shapes.
