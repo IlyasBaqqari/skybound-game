@@ -16,7 +16,7 @@ export function createPlatforms({
   cream,
 }) {
   const { ringGeometry, gold, areas } = collections
-  const { group, box, white, mesh, rand, navy, orange, mint, of, leaves } = geometry
+  const { group, box, chevron, white, mesh, rand, navy, orange, mint, of, leaves } = geometry
 
   function collectible(x, y, z) {
     const r = new T.Mesh(
@@ -105,9 +105,8 @@ export function createPlatforms({
         box(g, 0x5f584e, side * (w * 0.5 - 0.65), -3.3, 0, 0.9, 7.1, d * 0.76)
     }
     if (kind === 'start') {
-      for (const k of [-1, 1])
-        for (let i = 0; i < 2; i++)
-          box(g, white, k * 0.54, 0.029, -2 + i * 0.72, 1.32, 0.018, 0.34).rotation.y = -k * 0.52
+      for (let i = 0; i < 2; i++)
+        chevron(g, white, 0.029, -2 + i * 0.72, 0.54, 1.32, 0.018, 0.34, 0.52)
     } else if (kind === 'bridge' || kind === 'log') {
       for (let j = 0; j < 10; j++) {
         if (kind === 'log') {
@@ -246,10 +245,8 @@ export function createPlatforms({
         }
       }
       if (pad)
-        for (const k of [-1, 1])
-          for (let i = 0; i < 2; i++)
-            box(g, orange, k * 0.54, y + 0.038, -0.34 + i * 0.69, 1.32, 0.018, 0.35).rotation.y =
-              -k * 0.52
+        for (let i = 0; i < 2; i++)
+          chevron(g, orange, y + 0.038, -0.34 + i * 0.69, 0.54, 1.32, 0.018, 0.35, 0.52)
     }
     if (kind === 'check' || kind === 'finish') {
       for (const k of [-1, 1]) {

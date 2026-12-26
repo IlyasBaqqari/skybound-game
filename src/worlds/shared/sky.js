@@ -18,19 +18,31 @@ export function createSky({ geometry, scene, getFocus }) {
   // Two ranges of far mountains wrap the horizon. Their tones already include
   // the distance, so they stay readable at any fog density.
   function range(radius, base, peak, seed) {
-    const across = 220,
-      up = 7,
+    const across = 420,
+      up = 9,
       position = [],
       level = [],
       index = []
     const at = (a, f, s) => Math.sin(a * f + s * seed)
     for (let i = 0; i <= across; i++) {
       const a = (i / across) * Math.PI * 2
-      const big = 0.5 + 0.27 * at(a, 5, 1) + 0.2 * at(a, 11, 2.3) + 0.12 * at(a, 23, 0.7)
-      const crest = Math.max(0.12, big + 0.09 * at(a, 41, 1.9) + 0.05 * at(a, 83, 3.1)) * peak
+      // Folding a wave at zero gives sharp crests with rounded valleys between.
+      const ridge = (f, s) => 1 - Math.abs(at(a, f, s))
+      const big = 0.46 + 0.2 * at(a, 5, 1) + 0.12 * at(a, 11, 2.3)
+      const crest =
+        Math.max(
+          0.12,
+          big +
+            0.2 * (ridge(8.5, 0.7) ** 1.4 - 0.45) +
+            0.13 * (ridge(19.5, 1.9) - 0.5) +
+            0.07 * (ridge(43.5, 3.1) - 0.5) +
+            0.03 * at(a, 97, 1.3),
+        ) * peak
       for (let j = 0; j <= up; j++) {
         const t = j / up
-        const fold = Math.sin(a * 67 + t * 5 + seed) * 9 * Math.sin(t * Math.PI)
+        // Spurs run down from the crest and fork as they reach the foothills.
+        const spur = ridge(19.5, 1.9) * 26 + ridge(43.5, 3.1 + t * 0.4) * 17
+        const fold = -(spur - 21) * Math.sin(t * Math.PI) ** 0.8
         const r = radius - (1 - t) * 115 + fold
         position.push(Math.sin(a) * r, base + crest * t ** 1.25, Math.cos(a) * r)
         level.push(t * Math.min(1, crest / peak + 0.25))
@@ -59,12 +71,12 @@ export function createSky({ geometry, scene, getFocus }) {
       fragmentShader: `uniform vec3 horizon,body,toLight,lit;uniform sampler2D noise;varying float l;varying vec3 n,p;
  void main(){
  vec2 q=vec2(atan(p.x,p.z)*3.2,p.y*.006);
- float rough=texture2D(noise,q).r,chips=texture2D(noise,q*2.3).a;
+ float rough=texture2D(noise,q).r,chips=texture2D(noise,q*2.3).r;
  vec3 m=normalize(n);if(dot(m,p)>0.)m=-m;
  float sun=smoothstep(-.12,.3,dot(m,toLight)+.4*(rough-.5));
  vec3 c=body*mix(.86,1.12,sun)*(.94+.1*chips);
  float snow=smoothstep(.6,.68,l+.3*(rough-.5));
- c=mix(c,mix(body*1.18,lit,.35+.5*sun),snow*.85);
+ c=mix(c,mix(body*1.12,lit,.2+.42*sun),snow*.8);
  c=mix(horizon,c,smoothstep(.02,.62,l)*.92);
  gl_FragColor=vec4(c,1.);
  }`,

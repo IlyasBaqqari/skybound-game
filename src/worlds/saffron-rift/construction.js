@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 const { cos, sin, PI, abs, min, max } = Math
 const { lerp } = T.MathUtils
 import { matter, randomFrom } from '../../core/art.js'
@@ -12,7 +13,7 @@ import {
   limb,
   turned,
 } from '../../core/shapes.js'
-import { teal, bronze, gilt, ivory, umber } from './palette.js'
+import { teal, tile, bronze, gilt, ivory, umber } from './palette.js'
 
 const of = (kind, o) => {
   o.userData.matter = matter[kind]
@@ -22,18 +23,54 @@ const of = (kind, o) => {
 const dice = randomFrom(71)
 const tileGlow = 0x4fcfb8
 const indigoShade = 0x33304c
+const drop = [
+  [0, -1],
+  [0.16, -0.9],
+  [0.52, -0.55],
+  [0.72, -0.18],
+  [0.66, 0.14],
+  [0.38, 0.48],
+  [0.16, 0.76],
+  [0, 1.08],
+]
+const crystal = [
+  [0, -1],
+  [0.6, -0.42],
+  [0.72, 0.1],
+  [0.44, 0.62],
+  [0, 1.05],
+]
 const pick = (list) => list[Math.floor(dice() * list.length)]
 
 // Bind coin ownership to the site. Every platform and pickup still uses the shared world arrays.
 export function createRiftSite(
-  { blocks: g, box, mesh, group, height, platforms, coin, practice, abilities, stations, rand },
+  {
+    blocks: g,
+    box,
+    chevron,
+    mesh,
+    group,
+    height,
+    platforms,
+    coin,
+    practice,
+    abilities,
+    stations,
+    rand,
+  },
   region,
 ) {
   const placeCoin = (x, y, z) => coin(region, x, y, z)
   const stone = (color, x, y, z, w, h, d) => box(g, color, x, y, z, w, h, d)
   const cyl = (color, x, y, z, a, b, h, n = 10) =>
     mesh(g, new T.CylinderGeometry(a, b, h, n), color, x, y, z)
-  const gem = (color, x, y, z, r) => mesh(g, new T.OctahedronGeometry(r), color, x, y, z)
+  // Metal and tile turn into a smooth drop. Anything else is a cut crystal.
+  const gem = (color, x, y, z, r) => {
+    const worked = color === gilt || color === tile
+    const cut = (worked ? drop : crystal).map(([u, v]) => new T.Vector2(u * r, v * r))
+    const stone = new T.LatheGeometry(cut, worked ? 16 : 7)
+    return mesh(g, worked ? stone : toCreasedNormals(stone, 0.3), color, x, y, z)
+  }
   const hoop = (color, x, y, z, r, t) => mesh(g, new T.TorusGeometry(r, t, 8, 48), color, x, y, z)
   function bridgeSupport(wood, u, v, y) {
     const length = max(0.46, y - height(u, v) + 1)
@@ -405,8 +442,7 @@ export function createRiftSite(
   function arrow(p, q, c = gilt) {
     const a = group(g, p.x, p.y + 0.04, p.z)
     a.rotation.y = Math.atan2(p.x - q.x, p.z - q.z)
-    for (const k of [-1, 1])
-      box(a, c, k * 0.54, 0, -min(p.w, p.d) * 0.31, 1.42, 0.055, 0.38).rotation.y = k * 0.6
+    chevron(a, c, 0, -min(p.w, p.d) * 0.31, 0.54, 1.42, 0.055, 0.38, 0.6)
   }
   // Damp stone steps that reach just below the surface let swimmers get
   // back onto the course without requiring a fresh launch from the rim.
@@ -435,6 +471,7 @@ export function createRiftSite(
   return {
     g,
     box,
+    chevron,
     mesh,
     group,
     height,

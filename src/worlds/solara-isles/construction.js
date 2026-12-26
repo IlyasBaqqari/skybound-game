@@ -18,6 +18,7 @@ const boards = [0xc79763, 0xb9875a, 0xd3a673, 0xae7b50]
 export function createIslandKit({
   blocks: g,
   box,
+  chevron,
   rock,
   group,
   mesh,
@@ -361,9 +362,9 @@ export function createIslandKit({
     return p
   }
   function arrow(p, q, c) {
-    const a = group(g, p.x, p.y + 0.07, p.z)
+    const a = group(g, p.x, p.y + 0.04, p.z)
     a.rotation.y = Math.atan2(p.x - q.x, p.z - q.z)
-    for (const k of [-1, 1]) box(a, c, k * 0.5, 0, -1.45, 1.28, 0.06, 0.34).rotation.y = -k * 0.58
+    chevron(a, c, 0, -1.45, 0.5, 1.28, 0.05, 0.34, 0.58)
   }
   function station(p, n) {
     p.station = n

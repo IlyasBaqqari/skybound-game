@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
-import { rounded } from '../shared/tokens.js'
+import { rounded } from '../../core/shapes.js'
 const { cos, sin, PI } = Math
 
 // One solid wedge per collectible. All locations share the vertex positions

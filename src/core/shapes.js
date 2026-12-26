@@ -315,3 +315,22 @@ export function hull(w, h, l, { bow = 0.34, stern = 0.72, sheer = 0.16 } = {}) {
   g.computeVertexNormals()
   return g
 }
+
+// A closed outline with every corner rounded off by up to `r` metres.
+export function rounded(points, r) {
+  const shape = new T.Shape()
+  points.forEach(([x, y], i) => {
+    const [px, py] = points.at(i - 1),
+      [nx, ny] = points[(i + 1) % points.length]
+    const back = Math.hypot(px - x, py - y),
+      on = Math.hypot(nx - x, ny - y)
+    const a = Math.min(0.45, r / back),
+      b = Math.min(0.45, r / on)
+    const start = [x + (px - x) * a, y + (py - y) * a]
+    if (i) shape.lineTo(...start)
+    else shape.moveTo(...start)
+    shape.quadraticCurveTo(x, y, x + (nx - x) * b, y + (ny - y) * b)
+  })
+  shape.closePath()
+  return shape
+}

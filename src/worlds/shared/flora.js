@@ -336,7 +336,7 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
         [0.045, h * 0.72, 0.005],
         [lean, h, 0.01],
       ],
-      [0.042, 0.027, 0.022, 0.02],
+      [0.037, 0.021, 0.017, 0.0155],
     )
     const count = level > 1 ? 7 : 11
     for (let j = 0; j < count; j++) {

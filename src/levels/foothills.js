@@ -168,7 +168,7 @@ export function foothillHeight(level, x, z) {
   )
 }
 export function foothills(level, kit) {
-  const { start, blocks, platform, group, box, mesh, flag, gate, route, wall } = kit
+  const { start, blocks, platform, group, box, chevron, mesh, flag, gate, route, wall } = kit
   const line = routes[level - 1],
     palette = [0x5c9c68, 0xbf6f45, 0x4f7f93]
   const accent = palette[level - 1],
@@ -215,19 +215,8 @@ export function foothills(level, kit) {
     const arrow = group(blocks, a.x, a.y + 0.075, a.z)
     arrow.rotation.y = a.heading
     const long = hypot(dx, dz) > 14
-    for (const k of [-1, 1]) {
-      box(arrow, ink, k * 0.48, 0, -a.d * 0.28, 1.45, 0.043, 0.43).rotation.y = -k * 0.56
-      box(
-        arrow,
-        long ? amber : 0xffffff,
-        k * 0.48,
-        0.032,
-        -a.d * 0.28,
-        1.28,
-        0.04,
-        0.28,
-      ).rotation.y = -k * 0.56
-    }
+    chevron(arrow, ink, 0, -a.d * 0.28, 0.48, 1.45, 0.043, 0.43, 0.56)
+    chevron(arrow, long ? amber : 0xffffff, 0.032, -a.d * 0.28, 0.48, 1.28, 0.04, 0.28, 0.56)
     if (long) box(arrow, amber, 0, 0.023, -a.d * 0.46, a.w * 0.76, 0.05, 0.32)
     if (level === 3 && i === 35) wall(a, p, -1)
     if (mark) {

@@ -2,19 +2,19 @@ import * as T from 'three'
 import { matter, randomFrom, sceneryMaterial } from '../../core/art.js'
 
 // A clump of curved blades. Every normal points up so grass takes the same light
-// as the ground it grows from. The distant kind has a few broad blades instead.
+// as the ground it grows from. The distant kind has a single facet to each blade.
 function tuft(coarse) {
   const random = randomFrom(5)
   const position = [],
     color = [],
     index = []
-  for (let i = 0; i < (coarse ? 4 : 6); i++) {
-    const a = i * (coarse ? 1.6 : 1.05) + random() * 0.5,
+  for (let i = 0; i < (coarse ? 6 : 7); i++) {
+    const a = i * 0.95 + random() * 0.5,
       c = Math.cos(a),
       s = Math.sin(a),
       out = 0.12 + random() * 0.5,
       tall = 0.62 + random() * 0.42,
-      w = coarse ? 0.13 : 0.075,
+      w = coarse ? 0.055 : 0.052,
       base = position.length / 3
     const px = (random() - 0.5) * 0.6,
       pz = (random() - 0.5) * 0.6
@@ -73,7 +73,7 @@ export function createGrass({ scene, surface, water, region, session, platforms,
   const light = matchMedia('(pointer:coarse)').matches
   const eye = { value: new T.Vector3() }
 
-  // Two rings follow the runner: dense tufts nearby and sparse broad ones far
+  // Two rings follow the runner: dense tufts nearby and sparse simple ones far
   // out. Every tuft starts and stops at its own distance, so neither ring has
   // an edge to notice.
   function ring({ cell, reach, each, from, coarse }) {

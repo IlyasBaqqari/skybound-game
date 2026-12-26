@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { boulder, crown, orb } from './shapes.js'
+import { boulder, crown, orb, rounded, turned } from './shapes.js'
 import { matter, matterOf, sceneryMaterial } from './art.js'
 
 export function createGeometry() {
@@ -43,6 +43,112 @@ export function createGeometry() {
       y,
       z,
     )
+  }
+
+  // A painted arrowhead lying flat and pointing along -z. Its arms sit `u` out
+  // from the middle, `w` long and `d` wide, swept back by `sweep` radians.
+  function chevron(g, c, y, z, u, w, h, d, sweep = 0.52) {
+    const apex = z - Math.tan(sweep) * u,
+      x = u + (Math.cos(sweep) * w) / 2,
+      end = z + (Math.sin(sweep) * w) / 2,
+      half = d / 2 / Math.cos(sweep)
+    // Shapes are drawn upright, so the outline is mirrored before it lies down.
+    const outline = rounded(
+      [
+        [0, half - apex],
+        [x, half - end],
+        [x - 0.12 * d, -half - end],
+        [0, -half - apex],
+        [0.12 * d - x, -half - end],
+        [-x, half - end],
+      ],
+      d * 0.22,
+    )
+    const round = Math.min(0.02, h * 0.4)
+    const flat = new T.ExtrudeGeometry(outline, {
+      depth: h - round,
+      bevelSize: round,
+      bevelOffset: -round,
+      bevelThickness: round,
+      bevelSegments: 1,
+      curveSegments: 3,
+    })
+    return mesh(g, flat.rotateX(-Math.PI / 2), c, 0, y - h / 2, 0)
+  }
+
+  // A turned timber post with a painted sleeve, pale bands and a gilt cap.
+  const postPole = turned(
+    [
+      [0.16, 0],
+      [0.16, 0.03],
+      [0.115, 0.06],
+      [0.09, 1],
+      [0, 1],
+    ],
+    9,
+  )
+  const sleeve = turned(
+    [
+      [0.1, 0],
+      [0.15, 0.03],
+      [0.165, 0.5],
+      [0.15, 0.97],
+      [0.1, 1],
+    ],
+    10,
+  )
+  const band = turned(
+    [
+      [0.1, -0.05],
+      [0.185, -0.045],
+      [0.2, 0],
+      [0.185, 0.045],
+      [0.1, 0.05],
+    ],
+    10,
+  )
+  const cap = turned(
+    [
+      [0.07, 0],
+      [0.14, 0.05],
+      [0.16, 0.14],
+      [0.11, 0.24],
+      [0.03, 0.33],
+      [0, 0.36],
+    ],
+    10,
+  )
+  function post(g, c, x, y, z, tall = 4, painted = 2, girth = 1) {
+    const pole = of('wood', mesh(g, postPole, 0x6b4a35, x, y, z))
+    pole.scale.set(girth, tall, girth)
+    const coat = mesh(g, sleeve, c, x, y + tall - painted - 0.05, z)
+    coat.scale.set(girth, painted, girth)
+    for (const t of [0.02, 0.98])
+      mesh(g, band, white, x, coat.position.y + t * painted, z).scale.setScalar(girth)
+    mesh(g, cap, 0xf2c14e, x, y + tall - 0.03, z).scale.setScalar(girth)
+  }
+
+  // A swallow-tailed cloth, hung at `x` and flying `long` towards either side.
+  function pennant(g, c, x, y, z, long, tall) {
+    const flag = new T.BoxGeometry(1, 1, 0.05, 8, 2, 1).translate(0.5, 0, 0)
+    const at = flag.attributes.position
+    for (let i = 0; i < at.count; i++) {
+      const u = at.getX(i),
+        v = at.getY(i)
+      at.setXYZ(
+        i,
+        u - 0.24 * u * u * (1 - Math.abs(v) * 2),
+        v * (1 - 0.14 * u) - 0.1 * u * u,
+        at.getZ(i) + Math.sin(u * 5.2) * 0.075 * u,
+      )
+    }
+    flag.computeVertexNormals()
+    // It is no longer a box, so it should not get a box's shaded edges.
+    flag.type = 'BufferGeometry'
+    const cloth = mesh(g, flag, c, x, y, z)
+    cloth.scale.set(Math.abs(long), tall, 1)
+    if (long < 0) cloth.rotation.y = Math.PI
+    return cloth
   }
 
   // Say what a piece is made of when its colour would not give it away.
@@ -143,6 +249,9 @@ export function createGeometry() {
     rock,
     leaves,
     of,
+    chevron,
+    post,
+    pennant,
     shape,
     batch,
   }

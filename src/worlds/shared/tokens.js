@@ -1,28 +1,10 @@
 import * as T from 'three'
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
+import { rounded } from '../../core/shapes.js'
 
 // Everything the runner collects belongs to one family: cushioned enamel in a
 // raised rim, with a rounded emblem standing proud of both faces.
 const { PI, sin, cos } = Math
-
-// A closed outline with every corner rounded off by up to `r` metres.
-export function rounded(points, r) {
-  const shape = new T.Shape()
-  points.forEach(([x, y], i) => {
-    const [px, py] = points.at(i - 1),
-      [nx, ny] = points[(i + 1) % points.length]
-    const back = Math.hypot(px - x, py - y),
-      on = Math.hypot(nx - x, ny - y)
-    const a = Math.min(0.45, r / back),
-      b = Math.min(0.45, r / on)
-    const start = [x + (px - x) * a, y + (py - y) * a]
-    if (i) shape.lineTo(...start)
-    else shape.moveTo(...start)
-    shape.quadraticCurveTo(x, y, x + (nx - x) * b, y + (ny - y) * b)
-  })
-  shape.closePath()
-  return shape
-}
 
 const polygon = (sides, r, turn = 0) =>
   Array.from({ length: sides }, (_, i) => {

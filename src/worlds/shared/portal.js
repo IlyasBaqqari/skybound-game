@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { createGeometry } from '../../core/geometry.js'
-import { cushion, rounded } from './tokens.js'
+import { rounded } from '../../core/shapes.js'
+import { cushion } from './tokens.js'
 import { kinds, particlePool } from '../../effects/particles.js'
 import '../../../styles/portal.css'
 

@@ -7,10 +7,11 @@ export function sunspire(kit) {
   const {
     g,
     mesh,
+    group,
+    chevron,
     height,
     platforms,
     stations,
-    stone,
     cyl,
     gem,
     hoop,
@@ -124,8 +125,9 @@ export function sunspire(kit) {
   const launch = pad(22, 0, crown, 27, 'span', 6, false)
   launch.sailRun = 'Sunwake'
   for (const x of [13, 20, 27, 32]) {
-    for (const k of [-1, 1])
-      stone(ember, x, crown + 0.04, k * 0.57, 0.4, 0.06, 1.62).rotation.y = -k * 0.69
+    const arrow = group(g, x, crown + 0.04, 0)
+    arrow.rotation.y = -PI / 2
+    chevron(arrow, ember, 0, 0, 0.57, 1.62, 0.06, 0.4, 0.69)
   }
   buttresses()
   astrolabe(crown)
