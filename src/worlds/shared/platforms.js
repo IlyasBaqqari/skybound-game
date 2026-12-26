@@ -15,12 +15,12 @@ export function createPlatforms({
   stone,
   cream,
 }) {
-  const { coinGeometry, ringGeometry, gold, areas } = collections
+  const { ringGeometry, gold, areas } = collections
   const { group, box, white, mesh, rand, navy, orange, mint, of, leaves } = geometry
 
   function collectible(x, y, z) {
     const r = new T.Mesh(
-      region.isles ? region.area.geometry : region.rift ? coinGeometry : ringGeometry,
+      session.mode ? ringGeometry : (region.area.geometry ?? ringGeometry),
       session.mode ? gold : region.area.material,
     )
     if (!session.mode) {

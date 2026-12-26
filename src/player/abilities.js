@@ -1,7 +1,7 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { mechanics } from '../core/mechanics.js'
 import { createBadges } from './badges.js'
+import { enamel, tokenInk, tokenShell } from '../worlds/shared/tokens.js'
 
 export const sliceSlotCost = 450
 export const types = {
@@ -40,23 +40,6 @@ function drawSlot(slot, power, next) {
   slot.innerHTML = power ? powerIcon(power) : ''
 }
 const cells = $('cells').children
-// Every Jump and Dash pickup shares these shapes: a disc, and its ring and
-// chevrons as one mesh.
-const tokenShell = new T.CylinderGeometry(0.78, 0.78, 0.19, 6).rotateX(Math.PI / 2)
-const tokenInk = Object.fromEntries(
-  ['jump', 'dash'].map((kind) => {
-    const up = kind === 'jump'
-    const parts = [new T.TorusGeometry(0.93, 0.06, 8, 40)]
-    for (const offset of [-0.19, 0.19])
-      for (const side of [-1, 1])
-        parts.push(
-          new T.BoxGeometry(0.54, 0.13, 0.08)
-            .rotateZ(-side * (up ? 0.68 : 0.89))
-            .translate(up ? side * 0.2 : offset, up ? offset : side * 0.2, 0.13),
-        )
-    return [kind, mergeGeometries(parts)]
-  }),
-)
 // Playground pickups are only a few pixels tall beyond this many metres.
 const viewRange = 180
 // One the player has no room for starts to grey at the far distance and is fully
@@ -65,7 +48,7 @@ const greyNear = 45,
   greyFar = 75
 const dullShell = new T.Color('#646e79'),
   dullInk = new T.Color('#aeb7c2'),
-  white = new T.Color('white'),
+  cream = new T.Color('#fffdf4'),
   black = new T.Color('black')
 const tints = Object.fromEntries(
   Object.entries(types).map(([kind, { color }]) => [kind, new T.Color(color)]),
@@ -213,8 +196,8 @@ export class Abilities {
   }
   place(kind, x, y, z, levelPad = null) {
     const root = new T.Group()
-    const shell = new T.MeshBasicMaterial({ color: types[kind].color })
-    const ink = new T.MeshBasicMaterial({ color: 0xffffff })
+    const shell = enamel(types[kind].color, 0.42)
+    const ink = enamel(0xfffdf4, 0.45)
     root.add(new T.Mesh(tokenShell, shell), new T.Mesh(tokenInk[kind], ink))
     this.world.add(root)
     this.items.push({ kind, x, y: y + 1.55, z, root, shell, ink, pad: levelPad, cooldown: 0 })
@@ -259,13 +242,10 @@ export class Abilities {
       if (lit) part.material = grey ? item.copies.get(lit) : lit
     })
     for (const [lit, copy] of item.copies) {
-      if (!lit.emissive) {
-        copy.color.lerpColors(lit.color, dullInk, grey)
-        continue
-      }
+      const dull = lit.userData.pale ? dullInk : dullShell
       // Grey pickups ignore the light, so the colour moves into the glow.
       copy.color.lerpColors(lit.color, black, grey)
-      copy.emissive.lerpColors(lit.emissive, dullShell, grey)
+      copy.emissive.lerpColors(lit.emissive, dull, grey)
       copy.emissiveIntensity = T.MathUtils.lerp(lit.emissiveIntensity, 1, grey)
       copy.metalness = lit.metalness * (1 - grey)
       copy.roughness = T.MathUtils.lerp(lit.roughness, 1, grey)
@@ -343,7 +323,9 @@ export class Abilities {
         continue
       }
       p.shell.color.lerpColors(tints[p.kind], dullShell, p.grey)
-      p.ink.color.lerpColors(white, dullInk, p.grey)
+      p.ink.color.lerpColors(cream, dullInk, p.grey)
+      p.shell.emissive.copy(p.shell.color)
+      p.ink.emissive.copy(p.ink.color)
     }
     const full = this.full && !flowTime,
       running = remaining > 0 && this.charge === null && !banked,

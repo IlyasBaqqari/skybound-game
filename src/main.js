@@ -592,6 +592,7 @@ const { step } = createSimulation({
   suit,
   gates,
   checkPracticeGates,
+  groundTint: (x, z, out) => tint(x, z, out),
 })
 
 // Layouts supply geometry. Gate and practice checks run in the simulation.

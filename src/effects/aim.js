@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { kinds, particlePool } from './particles.js'
 
 export function createAim({
   geometry,
@@ -19,20 +20,9 @@ export function createAim({
 
   const dashTrail = group(scene)
   guide.renderOrder = dashTrail.renderOrder = 3
-  const dotShape = new T.SphereGeometry(0.086, 8, 6)
-  const dotInk = new T.MeshBasicMaterial({
-    color: 0xc38aff,
-    transparent: true,
-    opacity: 0.52,
-    depthWrite: false,
-  })
-  const greyInk = dotInk.clone()
-  greyInk.color.set(0xaab4c2)
-  const dashDots = Array.from({ length: 14 }, () => {
-    const dot = new T.Mesh(dotShape, dotInk)
-    dashTrail.add(dot)
-    return dot
-  })
+  const dots = 14
+  const trail = particlePool(dashTrail, dots, 3)
+  const spot = new T.Vector3()
   // The ghost starts on the runner and moves out as the charge builds, passing
   // each stage's distance as that stage arrives. Dots turn purple as far as a
   // release would carry. Once released it stays put, even if the camera turns.
@@ -56,15 +46,16 @@ export function createAim({
     const i = Math.floor(progress)
     guide.position.lerpVectors(dashPath[i], dashPath[Math.min(i + 1, path.count)], progress - i)
     // Sample the actual path so dots follow slopes and disappear as we pass them.
-    dashDots.forEach((dot, n) => {
-      const t = (progress * (n + 1)) / (dashDots.length + 1)
-      dot.visible = t > path.index
-      if (!dot.visible) return
-      dot.material = t <= reached ? dotInk : greyInk
+    trail.begin()
+    for (let n = 1; n <= dots; n++) {
+      const t = (progress * n) / (dots + 1)
+      if (t <= path.index) continue
       const j = Math.floor(t)
-      dot.position.lerpVectors(dashPath[j], dashPath[Math.min(j + 1, path.count)], t - j)
-      dot.position.y += 0.13
-    })
+      spot.lerpVectors(dashPath[j], dashPath[Math.min(j + 1, path.count)], t - j)
+      const lit = t <= reached
+      trail.put(kinds.dot, spot.x, spot.y + 0.13, spot.z, 0.11, lit ? 0xb56bff : 0x9aa5b5, 0.85)
+    }
+    trail.end()
     if (dash || !stage) return
     const goal = session.mode && (powerState.hover?.from?.dashTo || route[race.nextGate - 1])
     const { x, z } = end
@@ -73,5 +64,5 @@ export function createAim({
       $('ready').classList.add('aligned')
     }
   }
-  return { dashTrail, dashDots, showDashAim }
+  return { dashTrail, showDashAim }
 }

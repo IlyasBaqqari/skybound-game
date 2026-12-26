@@ -1,3 +1,4 @@
+import * as T from 'three'
 import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
 import { mechanics } from './mechanics.js'
 import { toast } from '../ui/hud.js'
@@ -29,11 +30,31 @@ export function createSimulation({
   suit,
   gates,
   checkPracticeGates,
+  groundTint,
 }) {
   const { releasePower } = charging
   const { waterAt, wet } = water
   const { wreck } = recovery
   const { checkProgress } = gates
+
+  // Dust takes the colour of the ground, or a pale grit on built surfaces.
+  const dust = new T.Color(),
+    grit = new T.Color(0xe9dcc4)
+  let stood = null
+  function kickDust(dt) {
+    const { ground } = player
+    const landed = ground && !stood
+    stood = ground
+    if (!ground || player.crash || player.swimming) return
+    const speed = Math.hypot(player.vx, player.vz)
+    if (!landed && speed < 6) return
+    if (ground === fieldFloor) {
+      if (wet(pos.x, pos.z) && pos.y < waterAt(pos.x, pos.z)) return
+      groundTint(pos.x, pos.z, dust).lerp(grit, 0.45)
+    } else dust.copy(grit)
+    if (landed) spray.land(pos, player.impact, dust)
+    else spray.run(pos, speed * dt, player.vx, player.vz, dust)
+  }
 
   function step(dt) {
     if (portal.cinematic) {
@@ -76,6 +97,7 @@ export function createSimulation({
       }
     }
     movePlayer(dt)
+    kickDust(dt)
     const water = waterAt(pos.x, pos.z)
     spray.step(
       dt,

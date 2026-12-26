@@ -29,7 +29,7 @@ function run(){
  const groups=[...areas,trails]
  assert(groups.length===15&&groups.every(a=>a.total>0),'location rings')
  assert(groups.reduce((n,a)=>n+a.total,0)===rings.length,'ring totals')
- assert(new Set(groups.map(a=>a.material.color.getHex())).size===groups.length&&trails.material===gold,'unique colors and yellow trails')
+ assert(new Set(groups.map(a=>a.color)).size===groups.length&&trails.material===gold,'unique colors and yellow trails')
  for(const a of groups){
  const sample=rings.find(r=>r.area===a)
  assert(sample.material===a.material,'material '+a.name)

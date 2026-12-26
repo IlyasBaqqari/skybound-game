@@ -1,26 +1,21 @@
 import * as T from 'three'
+import { kinds, particlePool } from './particles.js'
 
-// One persistent particle pool for footfalls, strokes and impact crowns.
+const LIMIT = 260
+
+// One persistent pool for everything underfoot: water crowns, foam rings, and
+// the dust kicked up by landings and quick steps.
 export function waterSpray(scene) {
-  const beads = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshBasicMaterial(), 164)
-  const foam = new T.InstancedMesh(
-    new T.RingGeometry(0.945, 1, 48).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({ transparent: true, opacity: 0.72, depthWrite: false }),
-    22,
-  )
-  const m = new T.Matrix4(),
-    color = new T.Color(),
-    teal = new T.Color(0x2fbcc8)
+  const pool = particlePool(scene, LIMIT)
+  const teal = new T.Color(0x2fbcc8),
+    white = new T.Color(0xf6ffff),
+    shade = new T.Color()
   const drops = [],
-    ripples = []
+    ripples = [],
+    puffs = []
   let delay = 0,
-    side = 1
-  for (const mesh of [beads, foam]) {
-    mesh.frustumCulled = false
-    mesh.count = 0
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    scene.add(mesh)
-  }
+    side = 1,
+    stride = 0
   function emit(x, y, z, size, n) {
     const seed = Math.random() * 6
     for (let i = 0; i < n; i++) {
@@ -34,17 +29,92 @@ export function waterSpray(scene) {
         vx: speed * Math.sin(a),
         vz: speed * Math.cos(a),
         vy: Math.sqrt(18 * size) * t,
-        r: Math.sqrt(size) * (0.038 + Math.random() * 0.062),
+        r: Math.sqrt(size) * (0.034 + Math.random() * 0.05),
         age: 0,
       })
     }
-    ripples.push({ x, y, z, age: 0, life: 0.39 + Math.sqrt(size) * 0.49, size: 0.26 + size * 1.18 })
+    const life = 0.5 + Math.sqrt(size) * 0.55
+    ripples.push({ x, y, z, age: 0, life, size: 0.34 + size * 1.3, turn: seed })
+  }
+  function puff(x, y, z, vx, vy, vz, size, life, tint, alpha = 0.85) {
+    if (puffs.length > 60) puffs.shift()
+    puffs.push({
+      x,
+      y,
+      z,
+      vx,
+      vy,
+      vz,
+      size,
+      life,
+      alpha,
+      tint: tint.clone(),
+      age: 0,
+      turn: Math.random() * 6,
+    })
   }
   function impact(p, y, height) {
     const size = 0.93 + Math.min(6.8, Math.sqrt(Math.max(0, height)) * 0.51)
     emit(p.x, y, p.z, size, Math.round(24 + size * 10))
     emit(p.x, y, p.z, size * 0.49, 27)
+    // A burst of white water at the foot of the crown.
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4,
+        r = Math.sqrt(size)
+      puff(
+        p.x + 0.2 * r * Math.sin(a),
+        y + 0.12,
+        p.z + 0.2 * r * Math.cos(a),
+        r * 1.5 * Math.sin(a),
+        r * (0.9 + 0.3 * (i % 3)),
+        r * 1.5 * Math.cos(a),
+        0.3 * r,
+        0.55 + 0.05 * (i % 4),
+        white,
+      )
+    }
     delay = 0.24
+  }
+  // Landings throw a low ring of dust. Quick steps leave a small puff behind.
+  function land(p, force, tint) {
+    if (force < 0.2) return
+    const n = Math.round(4 + 7 * force)
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.5,
+        v = 1.2 + 2.6 * force * (0.7 + Math.random() * 0.5)
+      puff(
+        p.x + 0.2 * Math.sin(a),
+        p.y + 0.09,
+        p.z + 0.2 * Math.cos(a),
+        v * Math.sin(a),
+        0.35 + 0.5 * force * Math.random(),
+        v * Math.cos(a),
+        0.14 + 0.17 * force,
+        0.42 + 0.25 * force,
+        tint,
+        0.8,
+      )
+    }
+    stride = 0
+  }
+  function run(p, distance, vx, vz, tint) {
+    stride += distance
+    if (stride < 1.75) return
+    stride = 0
+    side = -side
+    const speed = Math.hypot(vx, vz)
+    puff(
+      p.x - (vz / speed) * side * 0.12 - (vx / speed) * 0.2,
+      p.y + 0.07,
+      p.z + (vx / speed) * side * 0.12 - (vz / speed) * 0.2,
+      vx * 0.08,
+      0.4,
+      vz * 0.08,
+      0.12 + 0.007 * Math.min(12, speed),
+      0.42,
+      tint,
+      0.62,
+    )
   }
   function step(dt, p, y, wading, swimming, vx, vz) {
     const speed = Math.hypot(vx, vz)
@@ -61,53 +131,82 @@ export function waterSpray(scene) {
       )
       delay = swimming ? 0.16 : 0.21
     }
-    let n = 0
+    if (!drops.length && !ripples.length && !puffs.length) {
+      if (pool.count) {
+        pool.begin()
+        pool.end()
+      }
+      return
+    }
+    pool.begin()
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const q = ripples[i],
+        t = (q.age += dt) / q.life
+      if (t > 1) {
+        ripples.splice(i, 1)
+        continue
+      }
+      const r = q.size * (0.12 + 0.88 * Math.sqrt(t))
+      shade.copy(white).lerp(teal, t * 0.7)
+      pool.put(kinds.ring, q.x, q.y + 0.046, q.z, r, shade, 0.85, t, q.turn, 1)
+    }
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const q = puffs[i],
+        t = (q.age += dt) / q.life
+      if (t > 1) {
+        puffs.splice(i, 1)
+        continue
+      }
+      // Air drag brings each puff to a stop as it swells.
+      const drift = (q.life * (1 - (1 - t) ** 3)) / 3
+      pool.put(
+        kinds.puff,
+        q.x + q.vx * drift,
+        q.y + q.vy * drift,
+        q.z + q.vz * drift,
+        q.size * (0.7 + 1.1 * Math.sqrt(t)),
+        q.tint,
+        q.alpha,
+        t,
+        q.turn,
+      )
+    }
     for (let i = drops.length - 1; i >= 0; i--) {
       const q = drops[i],
         t = (q.age += dt),
         h = t * (q.vy - 9 * t)
-      if (h < 0 || n >= 164) {
+      if (h < 0) {
         drops.splice(i, 1)
         continue
       }
-      const r = q.r * (1 - (0.55 * t * 9) / q.vy)
-      m.makeScale(r, r * (1 + Math.abs(q.vy - 18 * t) * 0.16), r).setPosition(
+      const r = q.r * (1 - (0.55 * t * 9) / q.vy),
+        rise = q.vy - 18 * t
+      pool.put(
+        kinds.drop,
         q.x + q.vx * t,
         q.y + h,
         q.z + q.vz * t,
+        r,
+        i % 3 ? 0xeafdff : 0x7fe3f2,
+        0.95,
+        0,
+        0,
+        q.vx * 0.022,
+        rise * 0.022,
+        q.vz * 0.022,
       )
-      beads.setColorAt(n, color.set(i % 3 ? 0xf3ffff : 0x80eeff))
-      beads.setMatrixAt(n++, m)
     }
-    beads.count = n
-    if (n) {
-      beads.instanceMatrix.needsUpdate = true
-      beads.instanceColor.needsUpdate = true
-    }
-    n = 0
-    for (let i = ripples.length - 1; i >= 0; i--) {
-      const q = ripples[i],
-        t = (q.age += dt) / q.life
-      if (t > 1 || n >= 22) {
-        ripples.splice(i, 1)
-        continue
-      }
-      const r = q.size * (0.1 + 0.9 * Math.sqrt(t))
-      m.makeScale(r, 1, r).setPosition(q.x, q.y + 0.046, q.z)
-      foam.setColorAt(n, color.set(0xe8ffff).lerp(teal, t))
-      foam.setMatrixAt(n++, m)
-    }
-    foam.count = n
-    if (n) {
-      foam.instanceMatrix.needsUpdate = true
-      foam.instanceColor.needsUpdate = true
-    }
+    pool.end()
   }
   return {
     impact,
     step,
+    land,
+    run,
     clear() {
-      drops.length = ripples.length = beads.count = foam.count = delay = 0
+      drops.length = ripples.length = puffs.length = delay = stride = 0
+      pool.begin()
+      pool.end()
     },
   }
 }

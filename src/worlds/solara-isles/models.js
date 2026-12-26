@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
+import { rounded } from '../shared/tokens.js'
 const { cos, sin, PI } = Math
 
 // One solid wedge per collectible. All locations share the vertex positions
@@ -8,13 +9,16 @@ export function sliceGeometry() {
   const parts = [],
     tones = []
   function slab(shape, depth, bevel, shade, cream) {
-    const part = new T.ExtrudeGeometry(shape, {
-      depth,
-      bevelThickness: bevel,
-      bevelSize: bevel,
-      bevelSegments: 1,
-      curveSegments: 8,
-    })
+    const part = toCreasedNormals(
+      new T.ExtrudeGeometry(shape, {
+        depth,
+        bevelThickness: bevel,
+        bevelSize: bevel,
+        bevelSegments: bevel > 0.01 ? 3 : 1,
+        curveSegments: 18,
+      }),
+      0.7,
+    )
     part.translate(0, 0, -depth / 2)
     parts.push(part)
     tones.push([part.attributes.position.count, shade, cream])
@@ -33,23 +37,20 @@ export function sliceGeometry() {
       radius * cos(mid + offset),
       radius * sin(mid + offset) - 0.047,
     ]
-    const shape = new T.Shape()
-    shape.moveTo(...point(0.077, 0))
-    shape.lineTo(...point(0.54, -0.179))
-    shape.lineTo(...point(0.576, -0.14))
-    shape.lineTo(...point(0.59, 0))
-    shape.lineTo(...point(0.576, 0.14))
-    shape.lineTo(...point(0.54, 0.179))
-    shape.closePath()
-    slab(shape, 0.38, 0.019, i % 2 ? 1 : 0.82, 0)
-    // Tiny faceted juice glints on both faces.
+    // A plump segment with soft corners.
+    const shape = rounded(
+      [point(0.077, 0), point(0.57, -0.19), point(0.6, 0), point(0.57, 0.19)],
+      0.07,
+    )
+    slab(shape, 0.37, 0.03, i % 2 ? 1 : 0.82, 0)
+    // Small juice glints on both faces.
     const glint = new T.Shape()
     glint.moveTo(...point(0.34, -0.08))
     glint.lineTo(...point(0.46, -0.095))
     glint.lineTo(...point(0.49, -0.045))
     glint.lineTo(...point(0.404, -0.02))
     glint.closePath()
-    slab(glint, 0.424, 0.002, 1, 0.56)
+    slab(glint, 0.44, 0.002, 1, 0.56)
   }
   const body = mergeGeometries(parts).translate(0, 0.33, 0).rotateZ(-0.29)
   const pith = new T.Color(0xfff2bc)

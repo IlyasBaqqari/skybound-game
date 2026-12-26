@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { types } from '../player/abilities.js'
+import { kinds, particlePool } from './particles.js'
 
 function glowTexture() {
   const canvas = document.createElement('canvas')
@@ -31,13 +32,7 @@ export function flowAura(runner) {
   )
   glow.material.depthWrite = false
   root.add(glow)
-  const ink = new T.MeshBasicMaterial({ color: 0xa6ffd0, transparent: true, depthWrite: false })
-  const shard = new T.OctahedronGeometry(1)
-  const motes = Array.from({ length: 10 }, () => {
-    const mote = new T.Mesh(shard, ink)
-    root.add(mote)
-    return mote
-  })
+  const motes = particlePool(root, 14, 3)
   let level = 0,
     clock = 0
   return (dt, { flowTime, floating }) => {
@@ -47,15 +42,21 @@ export function flowAura(runner) {
     if (!root.visible) return
     clock += dt
     const pulse = 1 + 0.06 * Math.sin(clock * 5)
-    glow.scale.set(2.7 * pulse, 3.5 * pulse, 1)
-    glow.material.opacity = 0.72 * level
-    ink.opacity = 0.85 * level
-    motes.forEach((mote, i) => {
+    glow.scale.set(2.5 * pulse, 3.3 * pulse, 1)
+    glow.material.opacity = 0.5 * level
+    motes.begin()
+    for (let i = 0; i < 14; i++) {
       const turn = i * 2.4 + clock * 1.3,
-        rise = (clock * 0.55 + i * 0.237) % 1
-      mote.position.set(0.72 * Math.cos(turn), rise * 2.3 - 1.05, 0.72 * Math.sin(turn))
-      mote.scale.set(0.022, 0.075, 0.022).multiplyScalar(Math.sin(rise * Math.PI))
-    })
+        rise = (clock * 0.55 + i * 0.237) % 1,
+        swell = Math.sin(rise * Math.PI) * level
+      const x = 0.72 * Math.cos(turn),
+        y = rise * 2.3 - 1.05,
+        z = 0.72 * Math.sin(turn)
+      // Leaves of light spiral up between twinkling glints.
+      if (i % 3) motes.put(kinds.glint, x, y, z, 0.12 * swell, 0x8dffc4, 1, 0, 0.3 * Math.sin(turn))
+      else motes.put(kinds.leaf, x, y, z, 0.13 * swell, 0x54f0a0, 1, clock * 4 + i, turn)
+    }
+    motes.end()
   }
 }
 
@@ -99,6 +100,8 @@ export function chargeEffect(runner) {
  void main(){
  v=uv;
  vec4 center=modelViewMatrix*vec4(0.,0.,0.,1.);
+ // Held just beyond the runner, so it never washes over their limbs.
+ center.xyz*=1.+.75/max(1.,length(center.xyz));
  center.xy+=(uv-.5)*vec2(3.6,4.);
  gl_Position=projectionMatrix*center;
  }`,
@@ -122,10 +125,12 @@ export function chargeEffect(runner) {
  float fire=envelope-edge+(n-.51)*(.35+1.24*h);
  float base=smoothstep(-1.31,-.72,p.y+.3*n);
  float tips=1.-smoothstep(.37+.29*heat,1.,h+(1.-n)*.28);
- float alpha=smoothstep(-.06,.14,fire)*base*tips*fade;
+ float alpha=smoothstep(0.,.05,fire)*base*tips*fade;
+ // Three flat bands with crisp edges, like painted fire.
  float hot=smoothstep(.04,.52,fire)*(.3+.7*heat);
- vec3 c=mix(tint*.56,tint*1.35,hot);
- c=mix(c,vec3(1.,.97,.99),smoothstep(.32,.9,hot)*.91);
+ vec3 c=mix(tint*.6,tint*1.2,smoothstep(.16,.2,hot));
+ c=mix(c,mix(tint,vec3(1.),.6)*1.1,smoothstep(.44,.48,hot));
+ c=mix(c,vec3(1.,.97,.99),smoothstep(.7,.75,hot));
  gl_FragColor=vec4(c,alpha*(.09+.87*heat));
  #include <colorspace_fragment>
  }`,
@@ -135,18 +140,9 @@ export function chargeEffect(runner) {
   flame.renderOrder = 2
   root.add(flame)
   const uniforms = flame.material.uniforms
-  const sparks = new T.Group()
-  root.add(sparks)
-  const ink = new T.MeshBasicMaterial({ transparent: true, depthWrite: false })
-  const shard = new T.OctahedronGeometry(1)
-  const particles = Array.from({ length: 26 }, () => {
-    const p = new T.Mesh(shard, ink)
-    sparks.add(p)
-    return p
-  })
-  const wave = new T.Mesh(new T.TorusGeometry(1, 0.022, 5, 64), ink)
-  wave.rotation.x = Math.PI / 2
-  root.add(wave)
+  const sparks = particlePool(root, 32, 3)
+  const ink = new T.Color(),
+    white = new T.Color(0xffffff)
   let clock = 0,
     remaining = 0,
     burst = 0,
@@ -157,7 +153,7 @@ export function chargeEffect(runner) {
     halo.material.color.set(types[kind].color)
     uniforms.tint.value.set(kind === 'surf' ? 0xffba00 : kind === 'dash' ? 0xa22aff : 0x1084ff)
     core.material.color.copy(halo.material.color)
-    ink.color.copy(halo.material.color).lerp(new T.Color(0xffffff), 0.35)
+    ink.copy(halo.material.color).lerp(white, 0.35)
   }
   return {
     reset() {
@@ -198,28 +194,42 @@ export function chargeEffect(runner) {
       const size = firing ? 3.6 + 3 * t + f : 2.2 + 1.84 * f + 0.09 * Math.sin(clock * 8)
       if (!firing) halo.scale.set(size + 2.4 * pop, size + 2.4 * pop, 1)
       else halo.scale.set(size, size, 1)
-      halo.material.opacity = fade * (firing ? 0.94 : 0.24 + 0.61 * f)
+      halo.material.opacity = fade * (firing ? 0.6 : 0.16 + 0.36 * f)
       core.scale.set(size * 0.72, size * 0.81, 1)
-      core.material.opacity = fade * (firing ? 0.88 : 0.18 + 0.45 * f)
-      ink.opacity = fade * (firing ? 1 : 0.55 + 0.45 * f)
-      wave.visible = firing || pop > 0
-      wave.scale.setScalar(firing ? radius : 0.6 + 2.6 * (1 - pop))
-      wave.position.y = firing ? -0.65 + t * 0.55 : 0
-      particles.forEach((p, i) => {
-        p.visible = firing || i < 6 + 20 * f
-        const a = i * 2.4 + clock * (1.8 + f)
-        const y = (clock * (0.86 + 0.77 * f) + i * 0.237) % 1
-        p.position.set(
-          radius * Math.cos(a),
-          (y - 0.5) * (firing ? 2 + 3 * t : 2.1 + f),
-          radius * Math.sin(a),
+      core.material.opacity = fade * (firing ? 0.5 : 0.1 + 0.26 * f)
+      const solid = fade * (firing ? 1 : 0.55 + 0.45 * f)
+      sparks.begin()
+      if (firing || pop > 0)
+        sparks.put(
+          kinds.ring,
+          0,
+          firing ? -0.65 + t * 0.55 : 0,
+          0,
+          1.15 * (firing ? radius : 0.6 + 2.6 * (1 - pop)),
+          ink,
+          solid,
+          firing ? t * 0.8 : 1 - pop,
+          2,
+          1,
         )
-        p.scale
-          .set(0.026, 0.072 + 0.18 * f, 0.026)
-          .multiplyScalar(firing ? 1 : Math.sin(y * Math.PI))
-        if (firing) p.quaternion.setFromUnitVectors(p.up, p.position.clone().normalize())
-        else p.quaternion.identity()
-      })
+      for (let i = 0; i < (firing ? 26 : 6 + 20 * f); i++) {
+        const a = i * 2.4 + clock * (1.8 + f)
+        const rise = (clock * (0.86 + 0.77 * f) + i * 0.237) % 1
+        const x = radius * Math.cos(a),
+          y = (rise - 0.5) * (firing ? 2 + 3 * t : 2.1 + f),
+          z = radius * Math.sin(a)
+        const swell = firing ? 1 : Math.sin(rise * Math.PI)
+        if (i % 4 === 0) {
+          sparks.put(kinds.glint, x, y, z, (0.1 + 0.09 * f) * swell, ink, solid, 0, a)
+          continue
+        }
+        // Streaks climb while charging and burst outwards on release.
+        const l = (0.07 + 0.2 * f) * swell,
+          out = firing ? l / Math.hypot(x, y, z) : 0
+        const wy = firing ? y * out : l
+        sparks.put(kinds.streak, x, y, z, 0.036 * swell, ink, solid, 0, 0, x * out, wy, z * out)
+      }
+      sparks.end()
     },
   }
 }

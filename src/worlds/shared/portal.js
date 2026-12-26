@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { createGeometry } from '../../core/geometry.js'
+import { cushion, rounded } from './tokens.js'
+import { kinds, particlePool } from '../../effects/particles.js'
 import '../../../styles/portal.css'
 
 const $ = (id) => document.getElementById(id)
@@ -32,7 +35,7 @@ export function makePortal(scene, travel) {
   function add(geometry, color, y, lit = false) {
     const mat = lit
       ? new T.MeshBasicMaterial({ color })
-      : new T.MeshStandardMaterial({ color, metalness: 0.28, roughness: 0.32 })
+      : new T.MeshStandardMaterial({ color, roughness: 0.55 })
     const obj = new T.Mesh(geometry, mat)
     obj.position.y = y
     root.add(obj)
@@ -49,7 +52,32 @@ export function makePortal(scene, travel) {
     obj.material.side = T.DoubleSide
     return obj
   }
-  add(new T.CylinderGeometry(5.45, 5.75, 0.48, 64), metal, 0.01)
+  add(new T.CylinderGeometry(4.98, 4.98, 0.48, 48), metal, 0.01)
+  // A ring of fitted kerb stones, no two quite alike, laid around the dial.
+  const kit = createGeometry(),
+    kerb = kit.group(root)
+  const stones = 22
+  for (let i = 0; i < stones; i++) {
+    const span = (2 * Math.PI) / stones,
+      a = i * span + 0.012,
+      b = (i + 1) * span - 0.012,
+      reach = 5.66 + 0.16 * kit.rand()
+    const shape = new T.Shape()
+    shape.absarc(0, 0, reach, a, b, false)
+    shape.absarc(0, 0, 4.93, b, a, true)
+    shape.closePath()
+    const stone = new T.ExtrudeGeometry(shape, {
+      depth: 0.5,
+      curveSegments: 4,
+      bevelSegments: 2,
+      bevelSize: 0.05,
+      bevelOffset: -0.05,
+      bevelThickness: 0.05,
+    }).rotateX(-Math.PI / 2)
+    const tone = [0xcbbfa9, 0xbcb09c, 0xd6c9b0][Math.floor(kit.rand() * 3)]
+    kit.of('stone', kit.mesh(kerb, stone, tone, 0, -0.3 + 0.012 * kit.rand(), 0))
+  }
+  kit.batch(kerb)
   const hub = add(new T.CylinderGeometry(3.91, 3.91, 0.11, 64), 0x8496af, 0.235)
   circle(3.94, 4.06, 0.28, 0xdce4f4)
   circle(4.2, 4.86, 0.28, 0x0c172b)
@@ -75,7 +103,22 @@ export function makePortal(scene, travel) {
       marks.push(mark)
     }
   }
-  for (let i = 0; i < 3; i++) circle(1.24 + i * 0.53, 1.32 + i * 0.53, 0.3, metal)
+  // A raised compass rose at the centre, inside two inlaid rings.
+  const rose = (r, waist, turn) =>
+    rounded(
+      Array.from({ length: 8 }, (_, i) => {
+        const a = turn + (i * Math.PI) / 4,
+          reach = i % 2 ? waist : r
+        return [reach * Math.sin(a), reach * Math.cos(a)]
+      }),
+      0.05,
+    )
+  for (const [r, waist, turn, color, y] of [
+    [1.75, 0.5, Math.PI / 4, 0xe08a2c, 0.27],
+    [2.3, 0.46, 0, 0xfff1cf, 0.3],
+  ])
+    add(cushion(rose(r, waist, turn), 0.12, 0.05).rotateX(-Math.PI / 2), color, y)
+  for (const r of [2.55, 2.78]) circle(r, r + 0.07, 0.3, 0x9a5b1e)
   const beam = new T.Mesh(
     new T.CylinderGeometry(3.98, 3.98, 5, 64, 1, true),
     new T.ShaderMaterial({
@@ -87,33 +130,28 @@ export function makePortal(scene, travel) {
         'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: `varying vec2 v;uniform float time,charge,fade;
  void main(){
- float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
- float streak=pow(max(0.,cos(150.796*v.x)),14.);
- float wave=pow(max(0.,cos(v.y*10.-time*3.)),16.);
- float a=(1.-v.y)*(.55+.26*wave+.23*streak)+.23*charge;
- float rim=1.-smoothstep(0.,.045,abs(v.y-.018));
- if(noise>fade*(a*1.28+rim))discard;
- gl_FragColor=vec4(1.,.45+.32*wave,.045,.62+.23*streak+.15*charge);
+ // Ribbons of light wind up the shaft and thin out towards the top.
+ float a=sin(v.x*25.13+v.y*5.-time*1.2),b=sin(v.x*43.98-v.y*7.-time*1.9);
+ float ribbon=smoothstep(.15,.45,a)*.5+smoothstep(.5,.75,b)*.4;
+ float wave=pow(max(0.,cos(v.y*10.-time*3.)),10.);
+ float rim=1.-smoothstep(.02,.06,v.y);
+ float up=pow(1.-v.y,1.4);
+ float alpha=fade*(up*(.3+.5*ribbon+.2*wave)+.5*rim+.25*charge*(1.-v.y));
+ vec3 c=mix(vec3(1.,.5,.06),vec3(1.,.86,.42),clamp(ribbon+rim,0.,1.));
+ gl_FragColor=vec4(c,min(.9,alpha));
  #include <colorspace_fragment>
  }`,
     }),
   )
   beam.position.y = 2.78
   root.add(beam)
-  const sparks = Array.from({ length: 36 }, () =>
-    add(new T.OctahedronGeometry(0.08), 0xffeb9b, 0, true),
-  )
-  const flare = circle(0.93, 1, 0.41, 0xffeba7, true)
-  flare.material.transparent = true
-  flare.material.depthWrite = false
-  flare.visible = false
-  const echoes = [0.22, 0.5].map((delay) => {
-    const ring = circle(0.95, 1, 0.42, aqua, true)
-    ring.material.transparent = true
-    ring.material.depthWrite = false
-    ring.visible = false
-    return { ring, delay }
-  })
+  const sparks = particlePool(root, 60, 3)
+  // The shockwaves that follow ignition: a warm flare, then two cool echoes.
+  const waves = [
+    { delay: 0, length: 0.9, reach: 7.6, color: 0xffd98a },
+    { delay: 0.22, length: 1.3, reach: 13.4, color: aqua },
+    { delay: 0.5, length: 1.3, reach: 13.4, color: aqua },
+  ]
   const smooth = T.MathUtils.smoothstep
   const title = $('portalTitle'),
     readout = $('portalCount')
@@ -134,8 +172,6 @@ export function makePortal(scene, travel) {
     time = charge = 0
     block = false
     title.hidden = true
-    flare.visible = false
-    for (const { ring } of echoes) ring.visible = false
     document.body.classList.remove('reveal')
     beam.scale.y = 1
     beam.position.y = 2.78
@@ -293,16 +329,6 @@ export function makePortal(scene, travel) {
         const wound = smooth(time, reveal.charge, reveal.ignite)
         lap.geometry.setDrawRange(0, 6 * Math.floor(200 * wound))
         marks.forEach((m, i) => m.scale.setScalar(time > reveal.ignite || i / 8 < wound ? 1.7 : 1))
-        for (const { ring, delay } of echoes) {
-          const spread = smooth(time, reveal.ignite + delay, reveal.ignite + delay + 1.3)
-          ring.visible = spread > 0 && spread < 1
-          ring.scale.setScalar(0.4 + 13 * spread)
-          ring.material.opacity = 0.8 * (1 - spread)
-        }
-        const pulse = smooth(time, reveal.ignite, reveal.ignite + 0.9)
-        flare.visible = pulse > 0 && pulse < 1
-        flare.scale.setScalar(0.33 + 7 * pulse)
-        flare.material.opacity = 1 - pulse
         title.hidden = time < reveal.title || time > reveal.titleEnds
         if (time >= revealEnds) {
           for (const m of marks) m.scale.setScalar(1)
@@ -393,8 +419,14 @@ export function makePortal(scene, travel) {
         )
       beam.material.uniforms.time.value = clock
       beam.material.uniforms.charge.value = charge
-      sparks.forEach((s, i) => {
-        s.visible = ready
+      sparks.begin()
+      if (this.cinematic)
+        waves.forEach(({ delay, length, reach, color }, i) => {
+          const start = reveal.ignite + delay,
+            t = smooth(time, start, start + length)
+          if (t > 0 && t < 1) sparks.put(kinds.ring, 0, 0.42, 0, 0.4 + reach * t, color, 1, t, i, 1)
+        })
+      for (let i = 0; ready && i < 40; i++) {
         const a = i * 2.4 + clock * 0.52,
           t = (i * 0.627 + clock * 0.43) % 1
         // Sparks fly outwards as the beam ignites, then settle around it.
@@ -402,9 +434,35 @@ export function makePortal(scene, travel) {
           ? 4.5 * Math.sin(Math.PI * smooth(time, reveal.ignite, reveal.ignite + 2.2))
           : 0
         const r = 3.77 + thrown - 2.9 * charge + 0.21 * Math.sin(i)
-        s.position.set(r * Math.cos(a), 0.3 + t * 5 * beam.scale.y, r * Math.sin(a))
-        s.scale.set(0.76, 1.5 + 12 * charge, 0.76).multiplyScalar(1 - t * t)
-      })
+        const x = r * Math.cos(a),
+          y = 0.3 + t * 5 * beam.scale.y,
+          z = r * Math.sin(a),
+          k = 1 - t * t
+        if (i % 3 === 0)
+          sparks.put(
+            kinds.glint,
+            x,
+            y,
+            z,
+            0.2 * k * (0.75 + 0.25 * Math.sin(clock * 6 + i)),
+            0xffe08a,
+          )
+        else
+          sparks.put(
+            kinds.streak,
+            x,
+            y,
+            z,
+            0.05 * k,
+            0xffc65a,
+            1,
+            0,
+            0,
+            0,
+            (0.12 + 0.9 * charge) * k,
+          )
+      }
+      sparks.end()
     },
   }
 }

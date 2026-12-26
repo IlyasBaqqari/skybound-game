@@ -1,5 +1,7 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { kinds, particlePool } from '../effects/particles.js'
+import { column } from '../effects/column.js'
+import { cushion, enamel, runInk, runShell } from '../worlds/shared/tokens.js'
 const $ = (id) => document.getElementById(id)
 const { sin, cos, PI, hypot } = Math
 const puzzles = [
@@ -394,71 +396,15 @@ export function createTide(scene, pause, capacity, onComplete, dull) {
     c.fillStyle = g
     c.fillRect(0, 0, 64, 64)
   })
-  // A bevelled hexagonal token with a raised triple wake on both faces.
-  const disc = new T.CylinderGeometry(token.radius, token.radius, 0.31, token.sides)
-  const band = new T.TorusGeometry(token.ring, token.rim, 8, 48)
-  const stripe = new T.BoxGeometry(token.width, token.height, 0.066)
-  const lemon = new T.MeshStandardMaterial({
-    color: gold,
-    metalness: 0.4,
-    roughness: 0.2,
-    emissive: 0xffa100,
-    emissiveIntensity: 0.47,
-  })
-  const pearl = new T.MeshBasicMaterial({ color: 0xfffffb })
-  // The rim and both wakes share a material, so they draw as one mesh.
-  const waves = [band]
-  for (const side of [-1, 1])
-    forEachWake((x, y, angle) =>
-      waves.push(
-        stripe
-          .clone()
-          .rotateZ(angle)
-          .translate(x, y, 0.18 * side),
-      ),
-    )
-  const trim = mergeGeometries(waves)
+  // An enamel medallion like the other powers, with a raised triple wake.
+  const lemon = enamel(gold, 0.4),
+    pearl = enamel(0xfffdf4, 0.45)
+  pearl.userData.pale = true
+  const trim = runInk(token, forEachWake)
   function runToken() {
     const root = new T.Group()
-    const coin = new T.Mesh(disc, lemon)
-    coin.rotation.x = PI / 2
-    root.add(coin, new T.Mesh(trim, pearl))
+    root.add(new T.Mesh(runShell, lemon), new T.Mesh(trim, pearl))
     return root
-  }
-  // Open, vertical columns in world space. Keep occlusion from terrain,
-  // while fading the shaft independently of the world's atmospheric fog.
-  const shaft = new T.CylinderGeometry(0.5, 0.5, 43, 24, 1, true)
-  function column() {
-    const mat = new T.MeshBasicMaterial({
-      transparent: true,
-      depthWrite: false,
-      fog: false,
-      color: gold,
-      side: T.DoubleSide,
-    })
-    mat.forceSinglePass = true
-    mat.onBeforeCompile = (shader) => {
-      shader.vertexShader =
-        'varying vec2 columnUV;\n' +
-        shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\ncolumnUV=uv;')
-      shader.fragmentShader =
-        'varying vec2 columnUV;\n' +
-        shader.fragmentShader.replace(
-          '#include <color_fragment>',
-          `
- #include <color_fragment>
- float h=columnUV.y;
- float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
- float fade=1.-smoothstep(.24,1.,h);
- if(noise>.25+.64*fade)discard;
- diffuseColor.a*=fade*(.41+.24*pow(abs(sin(columnUV.x*25.13274)),12.));
- `,
-        )
-    }
-    const beam = new T.Mesh(shaft, mat)
-    beam.position.y = 21.5
-    beam.renderOrder = 2
-    return beam
   }
   const outline = new T.Shape()
   outline.moveTo(-0.62, -0.62)
@@ -472,37 +418,26 @@ export function createTide(scene, pause, capacity, onComplete, dull) {
   outline.lineTo(-0.62, 0.18)
   outline.bezierCurveTo(-1.12, 0.41, -1.12, -0.41, -0.62, -0.18)
   outline.closePath()
-  const geo = new T.ExtrudeGeometry(outline, {
-    depth: 0.21,
-    bevelSegments: 2,
-    bevelSize: 0.04,
-    bevelThickness: 0.04,
-  })
-  const brass = new T.MeshStandardMaterial({
-    color: gold,
-    emissive: 0xff8500,
-    emissiveIntensity: 0.64,
-    roughness: 0.26,
-  })
-  const face = new T.MeshBasicMaterial({ color: 0xfff2a7 })
-  const plate = new T.ShapeGeometry(outline)
+  // A cushioned piece in the world's colour, with a pale raised face.
+  const piece = cushion(outline, 0.34, 0.1, 1, { curves: 14, layers: 4 })
+  const inlay = cushion(outline, 0.4, 0.06, 1, { curves: 14 }).scale(0.76, 0.76, 1)
+  inlay.translate(0, 0.015, 0)
+  const tinted = enamel(gold, 0.4),
+    face = enamel(0xfff0b4, 0.35)
   const items = Array.from({ length: 37 }, (_, i) => {
     const root = new T.Group(),
-      piece = i < 12
+      puzzle = i < 12
     group.add(root)
-    const icon = piece ? new T.Mesh(geo, brass) : runToken()
-    const halo = sprite(glow, gold, 3.7)
+    const icon = puzzle ? new T.Mesh(piece, tinted) : runToken()
+    const halo = sprite(glow, gold, 3.2)
     root.add(halo, icon)
     let beam
-    if (piece) {
-      const inset = new T.Mesh(plate, face)
-      inset.scale.setScalar(0.84)
-      inset.position.z = 0.26
-      icon.add(inset)
-      beam = column()
+    if (puzzle) {
+      icon.add(new T.Mesh(inlay, face))
+      beam = column(gold)
       root.add(beam)
     }
-    return { root, icon, halo, beam, i, piece, rest: 0 }
+    return { root, icon, halo, beam, i, piece: puzzle, rest: 0 }
   })
   const fx = effects(scene, glow)
   return {
@@ -549,8 +484,8 @@ export function createTide(scene, pause, capacity, onComplete, dull) {
       theme = stats[index]
       theme.sites = pieces
       refresh()
-      brass.color.set(theme.tint)
-      brass.emissive.set(theme.tint)
+      tinted.color.set(theme.tint)
+      tinted.emissive.set(theme.tint)
       for (const o of items) if (o.piece) o.halo.material.color.set(theme.tint)
       for (const [i, p] of pieces.entries()) {
         const o = items[i]
@@ -641,45 +576,13 @@ function effects(scene, glow) {
   const flame = sprite(glow, 0xff5300, 6.2)
   scene.add(halo, flame)
   halo.material.blending = flame.material.blending = T.AdditiveBlending
-  const pool = new T.InstancedMesh(new T.OctahedronGeometry(1), new T.MeshBasicMaterial(), 240)
-  pool.frustumCulled = false
-  const ring = new T.Mesh(
-    new T.TorusGeometry(1, 0.069, 6, 48),
-    new T.MeshBasicMaterial({ color: 0xffac26, transparent: true, depthWrite: false }),
-  )
-  ring.rotation.x = -PI / 2
-  scene.add(pool, ring)
-  const ripples = new T.InstancedMesh(
-    new T.RingGeometry(0.885, 1, 32),
-    new T.MeshBasicMaterial({
-      color: 0xcdffff,
-      side: T.DoubleSide,
-      transparent: true,
-      opacity: 0.74,
-      depthWrite: false,
-    }),
-    10,
-  )
-  ripples.frustumCulled = false
-  scene.add(ripples)
-  const crest = new T.Object3D()
-  const scratch = new T.Object3D(),
-    color = new T.Color()
+  const pool = particlePool(scene, 260)
   let particles = [],
     step = 0,
     trail = 0,
-    count = 0,
-    side = 1
+    side = 1,
+    seeds = 0
   const prev = new T.Vector3()
-  function display(x, y, z, w, h, d, tint, angle = 0) {
-    if (count >= 240) return
-    scratch.position.set(x, y, z)
-    scratch.scale.set(w, h, d)
-    scratch.rotation.set(0, angle, 0)
-    scratch.updateMatrix()
-    pool.setMatrixAt(count, scratch.matrix)
-    pool.setColorAt(count++, color.set(tint))
-  }
   return {
     reset() {
       particles = []
@@ -696,7 +599,7 @@ function effects(scene, glow) {
       prev.copy(pos)
       if ((trail -= dt) <= 0) {
         trail = 0.016
-        particles.push({ age: 0, x: pos.x, y: pos.y + 0.18, z: pos.z, a, wet })
+        particles.push({ age: 0, x: pos.x, y: pos.y + 0.18, z: pos.z, a, wet, seed: seeds++ })
       }
       if (wet && (step -= dt) <= 0) {
         side *= -1
@@ -717,112 +620,164 @@ function effects(scene, glow) {
       }
     },
     draw(time, pos, surf, burn) {
-      count = 0
       halo.visible = surf > 0
-      let n = 0
+      pool.begin()
       halo.position.copy(pos)
       halo.position.y += 1
-      halo.material.opacity = 0.81 + 0.11 * sin(time * 10)
-      for (const p of particles) {
-        const t = p.age,
+      halo.material.opacity = 0.5 + 0.08 * sin(time * 10)
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i],
+          t = p.age,
           k = 1 - t / 0.55
         if (p.ring) {
-          const radius = 0.23 + 4.9 * t
-          crest.rotation.set(-PI / 2, p.a, 0, 'YXZ')
-          crest.scale.set(radius, 1.48 * radius, 1)
-          crest.position.set(p.x, p.y + 0.066, p.z)
-          crest.updateMatrix()
-          ripples.setMatrixAt(n++, crest.matrix)
+          pool.put(
+            kinds.ring,
+            p.x,
+            p.y + 0.066,
+            p.z,
+            0.3 + 5 * t,
+            0xe2ffff,
+            0.8,
+            1 - k,
+            i,
+            1.4,
+            p.a,
+          )
         } else if (p.vy) {
-          const y = p.y + t * (p.vy - 12 * t)
+          const rise = p.vy - 24 * t,
+            y = p.y + t * (p.vy - 12 * t)
           if (y > p.y)
-            display(
+            pool.put(
+              kinds.drop,
               p.x + p.dx * t,
               y,
               p.z + p.dz * t,
-              0.115 * k,
-              0.32 * k,
-              0.115 * k,
-              p.vy % 2 ? 0xb2ffff : 0xffffff,
+              0.1 * k,
+              p.vy % 2 ? 0x9fecf7 : 0xf2ffff,
+              0.95,
+              0,
+              0,
+              p.dx * 0.03,
+              rise * 0.03,
+              p.dz * 0.03,
             )
         } else {
-          display(
-            p.x,
-            p.y + 0.32 * t,
-            p.z,
-            0.38 * k,
-            0.16 * k,
-            0.76 * k,
-            t < 0.13 ? 0xffffb3 : 0xffd02a,
-            p.a,
+          // Golden fire at the heels breaks up into drifting sparks.
+          const seed = p.seed
+          const x = p.x + 0.22 * sin(seed * 2.4),
+            z = p.z + 0.22 * cos(seed * 2.4),
+            back = 0.62 * k + 0.1
+          pool.put(
+            seed % 3 ? kinds.flame : kinds.glint,
+            x,
+            p.y + (0.5 + 0.3 * (seed % 4)) * t,
+            z,
+            seed % 3 ? 0.34 * k : 0.17 * k,
+            t < 0.13 ? 0xffd84a : seed % 2 ? 0xffb21c : 0xff8a1f,
+            0.95,
+            seed % 3 ? 1 - k : 0,
+            seed,
+            -back * sin(p.a),
+            0.12,
+            -back * cos(p.a),
           )
           if (p.wet)
             for (const s of [-1, 1]) {
               const offset = s * (0.22 + t * 4.5)
-              display(
+              pool.put(
+                kinds.puff,
                 p.x + offset * cos(p.a),
-                p.y - 0.046,
+                p.y + 0.02,
                 p.z - offset * sin(p.a),
-                0.205 * k,
-                0.184 * k,
-                1.28 * k,
-                0xabfffa,
-                p.a - s * 0.22,
+                0.16 + 0.35 * t,
+                0xe4ffff,
+                0.9,
+                1 - k,
+                seed + s,
               )
             }
         }
       }
-      ripples.count = n
-      ripples.visible = n > 0
-      if (n) ripples.instanceMatrix.needsUpdate = true
-      ring.visible = flame.visible = burn !== null
+      flame.visible = burn !== null
       if (burn !== null) {
         const t = burn
         flame.position.copy(pos)
         flame.position.y += 0.65
-        flame.material.opacity = Math.max(0, Math.min(0.87, 2 - t))
-        ring.position.copy(pos)
-        ring.position.y += 0.15
-        ring.scale.setScalar(1 + 5 * t)
-        ring.material.opacity = Math.max(0, 1 - 1.01 * t)
-        for (let i = 0; i < 86; i++) {
+        flame.material.opacity = Math.max(0, Math.min(0.6, 2 - t))
+        const spread = Math.min(1, t)
+        pool.put(
+          kinds.ring,
+          pos.x,
+          pos.y + 0.15,
+          pos.z,
+          1.2 + 5.6 * t,
+          0xffb63a,
+          1 - spread,
+          spread,
+          1,
+          1,
+        )
+        // Dark smoke first, so the fire and embers sit in front of it.
+        for (let i = 0; i < 14; i++) {
+          const v = (i * 0.618 + t * 0.7) % 1,
+            a = i * 2.4 + t * 0.6
+          pool.put(
+            kinds.puff,
+            pos.x + (0.3 + 0.5 * v) * sin(a),
+            pos.y + 0.8 + 2.6 * v,
+            pos.z + (0.3 + 0.5 * v) * cos(a),
+            0.34 + 0.5 * v,
+            0x7a5a55,
+            Math.min(0.7, Math.max(0, 2.04 - t)),
+            v,
+            i,
+          )
+        }
+        for (let i = 0; i < 40; i++) {
           const a = i * 2.39996,
             r = 0.3 + t * (1.5 + ((i * 13) % 27) * 0.23)
-          const h = t * (5 + ((i * 17) % 37) * 0.29 - 12 * t)
+          const lift = 5 + ((i * 17) % 37) * 0.29,
+            h = t * (lift - 12 * t)
           if (h < 0) continue
-          const w = (0.09 + 0.065 * (i % 5)) * (1 - t * 0.55)
-          display(
+          const w = (0.045 + 0.016 * (i % 5)) * (1 - t * 0.55),
+            out = (r - 0.3) / Math.max(0.05, t)
+          pool.put(
+            i % 4 ? kinds.streak : kinds.glint,
             pos.x + r * sin(a),
             pos.y + h,
             pos.z + r * cos(a),
-            w,
-            w * 2.1,
-            w,
-            [0xff4200, 0xff9416, 0xffe550][i % 3],
+            i % 4 ? w : w * 3,
+            [0xff5a14, 0xff9416, 0xffe550][i % 3],
+            1,
+            0,
+            a,
+            out * sin(a) * 0.035,
+            (lift - 24 * t) * 0.035,
+            out * cos(a) * 0.035,
           )
         }
-        for (let i = 0; i < 48; i++) {
+        for (let i = 0; i < 30; i++) {
           const a = i * 2.4 + t,
-            r = ((i % 6) + 2) * 0.118,
+            r = ((i % 6) + 2) * 0.1,
             v = (i * 0.618 + t * 1.65) % 1
-          const k = Math.min(1, (2.04 - t) * 1.7) * (1 - v)
-          display(
+          const k = Math.min(1, (2.04 - t) * 1.7) * (1 - 0.6 * v)
+          pool.put(
+            kinds.flame,
             pos.x + r * sin(a),
-            pos.y + 0.18 + v * (1.6 + (i % 4) * 0.38),
+            pos.y + 0.3 + v * (1.6 + (i % 4) * 0.38),
             pos.z + r * cos(a),
-            0.29 * k,
-            0.79 * k,
-            0.29 * k,
-            v > 0.57 ? 0xff4406 : i % 2 ? 0xffae1a : 0xffef72,
+            0.42 * k,
+            i % 2 ? 0xffa21a : 0xff7a1c,
+            1,
+            v,
+            i,
+            0,
+            0.34 * k,
+            0,
           )
         }
       }
-      pool.count = count
-      pool.visible = count > 0
-      if (count) {
-        pool.instanceMatrix.needsUpdate = true
-        pool.instanceColor.needsUpdate = true
-      }
+      pool.end()
     },
   }
 }
