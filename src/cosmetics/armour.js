@@ -55,7 +55,7 @@ export function pauldron(s, roles, o = {}) {
       ['pauldron', top, drop, lift, flare, thick, scallop, inner, i, roles.length].join(),
       [0.22, low - 0.09, -0.26],
       [0.66, i ? high + 0.09 : 1.5, 0.26],
-      0.0165,
+      0.013,
       under,
       (x, y, z) => {
         const around = scallop ? scallop * abs(sin(atan2(z, max(0.02, x - 0.36)) * 3.1)) : 0
