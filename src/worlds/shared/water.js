@@ -242,8 +242,18 @@ export function createWater({ scene, session, region, surface }) {
     waterMesh.geometry.setAttribute('depth', new T.Float32BufferAttribute(depth, 1))
     waterMesh.geometry.setIndex(index)
     for (const layer of [waterMesh, ...waterLayers]) {
-      const { material, order } = layer.userData
-      tileSurface(layer, waterMesh.geometry, material)
+      const { material, order } = layer.userData,
+        level = material.uniforms.level?.value ?? -1,
+        shape = new T.BufferGeometry()
+      shape.attributes = waterMesh.geometry.attributes
+      // A tint has nothing to show where the bed is above it.
+      const seen = []
+      for (let i = 0; i < index.length; i += 3)
+        if (Math.max(depth[index[i]], depth[index[i + 1]], depth[index[i + 2]]) > level)
+          seen.push(index[i], index[i + 1], index[i + 2])
+      shape.setIndex(seen)
+      // The sea is cheap to draw but wide, so larger squares save more than they waste.
+      tileSurface(layer, shape, material, 300)
       for (const tile of layer.children) tile.renderOrder = order
     }
   }
