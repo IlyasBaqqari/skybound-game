@@ -492,6 +492,9 @@ void RE_IndirectDiffuse_Art(const in vec3 irradiance,const in vec3 position,cons
 const grade = /* glsl */ `
 {
  vec3 c=gl_FragColor.rgb;
+ // Richer colour, most of all where it was muted.
+ float grey=dot(c,vec3(.2126,.7152,.0722)),rich=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
+ c=max(mix(vec3(grey),c,1.17-.1*smoothstep(.1,.6,rich)),0.);
  vec3 hot=max(c-.72,0.);
  gl_FragColor.rgb=min(c,vec3(.72))+.33*(1.-exp(-hot/.33));
 }

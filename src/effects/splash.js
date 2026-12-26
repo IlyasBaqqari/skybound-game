@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { sunWay } from './particles.js'
+import { sunWay, waterHue } from './particles.js'
 import { noiseBlock } from './energy.js'
 
 const COUNT = 7
@@ -96,7 +96,7 @@ void main(){
 // Sheets of water thrown up by whatever hits the surface.
 export function createSheets(parent) {
   const geometry = sheet(),
-    deep = { value: new T.Color(0x2c93a0) }
+    deep = waterHue
   const all = Array.from({ length: COUNT }, () => {
     const uniforms = {
       noise: { value: noiseBlock() },
@@ -140,9 +140,6 @@ export function createSheets(parent) {
         one.mesh.visible = one.age < 1
         one.uniforms.form.value.x = one.age
       }
-    },
-    tint(colour) {
-      deep.value.set(colour)
     },
     clear() {
       for (const one of all) {

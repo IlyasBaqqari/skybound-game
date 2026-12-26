@@ -12,6 +12,11 @@ export function createWater({ scene, session, region, surface }) {
 
   // Water planes follow the same terrain triangles as collision. Shorelines
   // are clipped by depth, including where the river bends under a bridge.
+  const hues = {
+    shoal: { value: new T.Color() },
+    pool: { value: new T.Color() },
+    deep: { value: new T.Color() },
+  }
   const waterMaterial = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -24,11 +29,12 @@ export function createWater({ scene, session, region, surface }) {
       horizon: { value: new T.Color() },
       sun: { value: new T.Vector3() },
       glow: { value: new T.Color() },
+      ...hues,
     },
     vertexShader: `attribute float depth;varying float v;varying vec2 p;
   void main(){v=depth;p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `varying float v; varying vec2 p;uniform float time;uniform bool ocean;uniform float mist;
- uniform vec3 sky,horizon,sun,glow;
+ uniform vec3 sky,horizon,sun,glow,shoal,pool,deep;
  vec2 wave(vec2 q,vec2 way,float size,float pace){return way*cos(dot(q,way)*size+time*pace)*size;}
  float cell(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);
  vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1.,0.),vec2(127.1,311.7)),dot(i+vec2(0.,1.),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.5);
@@ -42,16 +48,28 @@ export function createWater({ scene, session, region, surface }) {
  vec2 bend=p+1.6*vec2(sin(p.y*.21+time*.3),sin(p.x*.17-time*.24))+2.4*cell(p*.19);
  vec2 slope=.05*mix(.25,1.,near)*(wave(bend,vec2(.8,.6),.42,.9)+wave(bend,vec2(-.45,.89),.63,-1.1))*(.35+1.3*cell(p*.06+time*.05));
  slope+=near*.022*(wave(bend,vec2(.96,-.28),1.9,1.7)+wave(bend,vec2(.3,.95),2.7,-2.1)+wave(bend,vec2(-.7,.71),4.1,2.6));
+ // Open sea carries long rollers that lean over as they near the beach.
+ float crest=0.;
+ if(ocean){
+  float far=1.-smoothstep(60.,420.,d),set=.55+.9*cell(p*.021-time*.03);
+  vec2 q=p+7.*vec2(cell(p*.031),cell(p*.027+9.));
+  float a=dot(q,vec2(.86,.51))*.23+time*.62,b=dot(q,vec2(.34,-.94))*.31+time*.71;
+  float ha=.5+.5*sin(a),hb=.5+.5*sin(b);
+  // Raised to a power, so troughs are broad and crests narrow.
+  slope+=far*set*(vec2(.86,.51)*cos(a)*ha*.15+vec2(.34,-.94)*cos(b)*hb*.09);
+  crest=far*set*(ha*ha*ha*.7+hb*hb*hb*.4);
+ }
  vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
  // v measures depth to the bed in metres, including interpolated shores.
  float depth=smoothstep(.1,5.6,v);
- vec3 color=mix(vec3(.16,.62,.56),vec3(.012,.2,.3),depth);
- color=mix(color,vec3(.006,.085,.19),smoothstep(5.,14.,v));
- if(ocean){
- float reef=cell(p*.045)*.65+cell(p*.13+7.)*.35;
- vec3 tropical=mix(vec3(.03,.46,.48),vec3(.008,.15,.29),smoothstep(1.,13.,v-reef*5.));
- color=mix(color,tropical,smoothstep(.1,1.6,v));
- }
+ vec3 color=mix(shoal,pool,smoothstep(.05,2.6,v));
+ color=mix(color,deep,smoothstep(2.2,ocean?13.:6.5,v-(ocean?cell(p*.045)*5.+cell(p*.13+7.)*2.:0.)));
+ // Light comes through the thin top of a wave.
+ color=mix(color,mix(pool,shoal,.55),clamp(crest*.42,0.,.6));
+ // Sun on the bed, drawn as a drifting net of bright lines.
+ vec2 net=p*.62+.5*vec2(cell(p*.9+time*.22),cell(p*.9-time*.19+5.));
+ float lines=1.-abs(2.*cell(net*1.7+time*.09)-1.);
+ color+=glow*shoal*.36*pow(lines,7.)*near*(1.-smoothstep(.6,4.2,v));
  float fresnel=.03+.72*pow(1.-max(dot(n,look),0.),4.);
  vec3 away=reflect(-look,n);
  color=mix(color,mix(horizon,sky,smoothstep(0.,.55,away.y)),fresnel);
@@ -62,6 +80,14 @@ export function createWater({ scene, session, region, surface }) {
  float lap=v+.16*sin(time*.9+p.x*.31+p.y*.27)+.3*(lace-.5);
  float foam=1.-smoothstep(.1,.2,lap);
  foam=max(foam,.55*smoothstep(.36,.42,lap)*(1.-smoothstep(.48,.56,lap)));
+ if(ocean){
+  // Waves break in the shallows, run up the sand and thin out.
+  float roll=fract(v*.42+time*.11+.35*cell(p*.05));
+  float surf=smoothstep(.0,.04,roll)*(1.-smoothstep(.05,.34,roll))*(1.-smoothstep(.7,2.3,v));
+  foam=max(foam,surf*smoothstep(.28,.62,lace+.25*(1.-roll)));
+  // Now and then a crest further out breaks as well.
+  foam=max(foam,.5*near*smoothstep(1.02,1.3,crest+.5*(lace-.5))*smoothstep(2.,4.,v));
+ }
  color=mix(color,vec3(.93,.96,.92),foam*.9);
  float body=mix(ocean?.42:.4,ocean?.62:.56,depth);
  float alpha=max(max(body,fresnel),foam*.85);
@@ -82,13 +108,13 @@ export function createWater({ scene, session, region, surface }) {
     const material = new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { level: { value: level } },
+      uniforms: { level: { value: level }, ...hues },
       vertexShader: waterMaterial.vertexShader,
-      fragmentShader: `varying float v;uniform float level;
+      fragmentShader: `varying float v;uniform float level;uniform vec3 shoal,pool,deep;
  void main(){
  float depth=smoothstep(level,5.6,v);
- vec3 color=mix(vec3(.05,.42,.41),vec3(.01,.2,.3),smoothstep(1.45,5.6,v));
- color=mix(color,vec3(.002,.088,.22),smoothstep(5.6,13.,v));
+ vec3 color=mix(mix(shoal,pool,.6),pool*.8,smoothstep(1.45,5.6,v));
+ color=mix(color,deep*.7,smoothstep(4.,13.,v));
  gl_FragColor=vec4(color,depth*(level<2.?.65:1.));
  #include <colorspace_fragment>
   }`,
@@ -114,6 +140,7 @@ export function createWater({ scene, session, region, surface }) {
     horizon.value.set(air.horizon)
     sun.value.fromArray(air.from).normalize()
     glow.value.set(air.light)
+    ;['shoal', 'pool', 'deep'].forEach((name, i) => hues[name].value.set(air.water[i]))
     for (const layer of [waterMesh, ...waterLayers]) layer.visible = true
     // Flood only connected triangles from known water sources, never isolated
     // low meadows. Edges use the exact intersections with the terrain mesh.

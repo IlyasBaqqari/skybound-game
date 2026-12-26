@@ -151,7 +151,9 @@ void main(){
 
 let material
 // Where the sun is, so clouds of dust are lit from the same side as the world.
+// Set with the climate, so every effect is lit and coloured by the world it's in.
 export const sunWay = { value: new T.Vector3(0.42, 0.76, 0.5) }
+export const waterHue = { value: new T.Color(0x2c93a0) }
 const square = new T.PlaneGeometry(2, 2)
 
 export function particlePool(parent, limit, order = 2) {

@@ -259,7 +259,6 @@ export function waterSpray(scene) {
   }
   return {
     // What the water here looks like in the body of a splash.
-    tint: sheets.tint,
     // Water droplets in the air, for tests.
     get airborne() {
       return drops.length

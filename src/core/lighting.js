@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { detail } from './art.js'
 import { climates, display } from './climate.js'
+import { sunWay, waterHue } from '../effects/particles.js'
 
 export function createLighting({ scene, renderer }) {
   scene.fog = new T.FogExp2(0xd6ecec, 0.0034)
@@ -85,6 +86,8 @@ export function createLighting({ scene, renderer }) {
     uniforms.dusk.value = index === 1 ? 1 : 0
     scene.fog.color.set(c.horizon)
     sun.userData.from.set(...c.from)
+    sunWay.value.copy(sun.userData.from).normalize()
+    waterHue.value.set(c.water[0]).lerp(sun.color.set(c.water[1]), 0.5)
     sun.color.set(c.light)
     sun.intensity = c.power
     fill.color.set(c.above)
