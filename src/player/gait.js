@@ -53,7 +53,7 @@ function loop(...keys) {
 // foot is planted, and those rows keep it there under a hip that dips and rises smoothly.
 // Each arm row is the time, the swing, the lift away from the body, how far the hand crosses
 // in front, and the elbow. `lean` tips the whole body and `hips` is its height, bounce and
-// how far it leaves the ground between steps.
+// how far it leaves the ground between steps. `give` is how much it squashes and stretches.
 export const gaits = {
   stroll: {
     leg: loop(
@@ -73,6 +73,7 @@ export const gaits = {
     ),
     lean: 0.05,
     hips: [0, 0.01, 0],
+    give: 0.006,
   },
   jog: {
     leg: loop(
@@ -98,6 +99,7 @@ export const gaits = {
     ),
     lean: 0.1,
     hips: [0.02, 0.03, 0.05],
+    give: 0.036,
   },
   sprint: {
     leg: loop(
@@ -123,6 +125,7 @@ export const gaits = {
     ),
     lean: 0.2,
     hips: [0.03, 0.04, 0.07],
+    give: 0.045,
   },
 }
 
@@ -133,13 +136,15 @@ export const beat = (phase, k) => phase / (2 * PI) - k / 4
 export const footfall = (k) => (0.11 + k / 4) * 2 * PI
 
 // The hips are lowest as the weight passes over a foot and highest between steps. `air` is
-// the arc from one foot to the other.
+// the arc from one foot to the other, and `give` how the body squashes and stretches.
 export function bounce(phase) {
   const half = beat(phase, 1) * 2,
     step = half - floor(half),
     off = (step < 0.5 ? step + 1 : step) - 0.65
   return {
     wave: -Math.cos(2 * PI * (step - 0.44)),
+    // Squashed just after the foot takes the weight, stretched as it pushes off.
+    give: -Math.cos(2 * PI * (step - 0.36)) - 0.25 * Math.cos(4 * PI * (step - 0.36)),
     air: off > 0 && off < 0.6 ? Math.sin((PI * off) / 0.6) ** 1.6 : 0,
   }
 }

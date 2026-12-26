@@ -96,6 +96,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     idle = 0,
     coil = 0,
     fold = 0,
+    tread = 0,
     blink = 2,
     glance = 0,
     glanceTo = 0,
@@ -338,15 +339,13 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     // stride has a small bounce with the low point as the feet pass.
     const stretch = held?.stretch ?? 0
     const fall = mode === 'air' ? clamp(abs(rise) * 0.0055, 0, 0.09) : 0
-    const bounce = grounded
-      ? (held?.hips ?? 0) * 0.35
-      : mode === 'surf'
-        ? (abs(split) - 0.4) * 0.085 * min(1, pace)
-        : 0
+    const bounce = mode === 'surf' ? (abs(split) - 0.4) * 0.085 * min(1, pace) : 0
     const breath = sin(clock * 2.1) * 0.0085 * idle
     const s = squash.step(fall + bounce + stretch - charge * 0.045, dt)
     rise0 = mode === 'air' || mode === 'surf' ? rise : 0
-    const tall = clamp(1 + s + breath, 0.76, 1.27),
+    // Each footfall comes too soon for the spring, so it's added after.
+    tread = damp(tread, held?.give ?? 0, 60, dt)
+    const tall = clamp(1 + s + breath + tread, 0.76, 1.27),
       thin = 1 / Math.sqrt(tall)
     rig.scale.set(thin, tall, thin)
 

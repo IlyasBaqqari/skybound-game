@@ -23,6 +23,7 @@ export function createPoses({ body, limbs, pose }) {
       gaze = 0,
       soles = null,
       hips = 0,
+      give = 0,
     },
   ) {
     limbs.forEach(({ leg, arm, k }, i) => {
@@ -32,7 +33,7 @@ export function createPoses({ body, limbs, pose }) {
       arm.rotation.set(ax, k * ay, k * az)
     })
     Object.assign(pose, { kind, knees, elbows, twist, coil, fold, stretch, gaze })
-    Object.assign(pose, { soles, hips, grips: null })
+    Object.assign(pose, { soles, hips, give, grips: null })
   }
   // Add up several poses, each counting for its share.
   const sum = (poses, shares) =>
@@ -90,7 +91,7 @@ export function createPoses({ body, limbs, pose }) {
     const late = cadence(speed) / (2 * PI),
       legs = sides.map((k) => limb('leg', beat(phase, k) + 0.024 * late, run, sprint)),
       arms = sides.map((k) => limb('arm', beat(phase, -k) + 0.034 * late, run, sprint)),
-      { wave, air } = bounce(phase)
+      { wave, air, give } = bounce(phase)
     body.position.y = 0
     body.rotation.x -= go * between((gait) => gait.lean, run, sprint)
     hold('ground', {
@@ -99,6 +100,7 @@ export function createPoses({ body, limbs, pose }) {
       soles: legs.map(([, , sole]) => go * sole),
       arms: arms.map(([swing, out, cross]) => [go * swing, lerp(0.08, out, go), go * cross]),
       elbows: arms.map(([, , , elbow]) => lerp(0.22, elbow, go)),
+      give: go * give * between((gait) => gait.give, run, sprint),
       // The chest dips a touch as each foot takes the weight.
       fold: 0.028 * go * run * wave,
       hips:
