@@ -377,3 +377,4 @@ section,#lesson,#wardrobe,#milestones,#worlds,#puzzle,#puzzleProgress,#resetProm
 #modes{background:#0c1d22}
 @media(pointer:coarse),(max-width:650px){#stick,#jump{border-color:#fff2dc66}#jump{color:#2a130a}}
 @media(max-width:650px){.panel,button{height:40px}#clock,#score{font-size:16px}#score{padding:0 12px}small{font-size:12px}header .right :is(#outfits,#pause){width:40px;height:40px}}
+@media(max-width:650px),(pointer:coarse){#points{padding:5px 9px;gap:7px}#cells{gap:2px}#cells i{width:7px;height:7px}}
