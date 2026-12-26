@@ -50,12 +50,13 @@ export function createSwimming({
     player.pace = player.chain = 0
     hideFlow()
     // Even a small hop has the weight to take them under for a moment.
-    player.vy = drop > 0.1 ? -Math.min(17, 3.6 + Math.sqrt(drop) * 4.6) : 0
+    player.vy = drop > 0.1 ? -Math.min(30, 3.6 + Math.sqrt(drop) * 4.9) : 0
     // Wading in starts from where they stand. A fall goes under from the surface.
     const level = waterAt(pos.x, pos.z)
     pos.y = T.MathUtils.clamp(pos.y, level - SWIM_DEPTH, level)
     player.apex = level
     effects.actionTime = 0
+    player.impact = Math.min(1, Math.max(0, drop) / 14)
     // Carry on from however they were held in the air.
     player.stroke = player.under = 0
     player.tilt = T.MathUtils.clamp(body.rotation.x, -1.2, 0.3)
@@ -100,9 +101,13 @@ export function createSwimming({
       player.apex = bed
       return
     }
+    player.impact = Math.max(0, player.impact - dt * 5)
     const surface = waterline - 0.92
     // Water carries them like a soft spring: they sink, slow, float up and settle.
-    player.vy = Math.min(3.8, player.vy + ((surface - pos.y) * 17 - player.vy * 3.5) * dt)
+    // Breaking the surface takes most of the speed off, which leaves only a bob.
+    const drag =
+      player.vy > 0 ? 3.5 + 6 * T.MathUtils.smoothstep(pos.y, surface - 0.9, surface) : 3.5
+    player.vy = Math.min(5.6, player.vy + ((surface - pos.y) * 17 - player.vy * drag) * dt)
     pos.y = Math.max(bed, pos.y + player.vy * dt)
     if (pos.y <= bed) player.vy = Math.max(0, player.vy)
     player.camY = T.MathUtils.damp(player.camY, Math.max(pos.y, waterline - 1.6), 7, dt)

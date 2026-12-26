@@ -47,6 +47,11 @@ export function waterSpray(scene) {
       }
     }
   }
+  // One drop falling from `up` above the ground at y.
+  function drip(x, y, z, up, vx, vz) {
+    if (drops.length > 380) return
+    drops.push({ x, y, z, up, vx, vz, vy: 0, r: 0.008 + 0.005 * Math.random(), age: 0 })
+  }
   function ripple(x, y, z, size, life) {
     ripples.push({ x, y, z, age: 0, life, size, turn: Math.random() * 6 })
   }
@@ -71,23 +76,26 @@ export function waterSpray(scene) {
     // Wading in deep only stirs the surface.
     if (height < 0.3) return ripple(p.x, y, p.z, 1.3, 1)
     const force = Math.min(1, Math.sqrt(Math.max(0, height)) / 5.5),
-      radius = 0.5 + 0.75 * force,
-      tall = 0.75 + 2.1 * force
+      // A long fall moves far more water than a hop.
+      heavy = force * force,
+      radius = 0.5 + 0.7 * force + 1.05 * heavy,
+      tall = 0.75 + 2 * force + 1.7 * heavy
     // A crown opens round the runner, then the hole closes and throws a jet up the middle.
     sheets.raise(p.x, y, p.z, radius, tall, 0.62 + 0.4 * force)
     sheets.raise(p.x, y, p.z, radius * 0.62, tall * 0.62, 0.5 + 0.3 * force)
+    if (heavy > 0.2) sheets.raise(p.x, y, p.z, radius * 1.5, tall * 0.42, 0.75 + 0.45 * force)
     burst(p.x, y + 0.1, p.z, {
-      jets: Math.round(13 + 13 * force),
+      jets: Math.round(13 + 13 * force + 8 * heavy),
       beads: 7,
-      lift: 4.6 + 5.4 * force,
-      wide: 2 + 2.3 * force,
-      size: 0.026 + 0.014 * force,
+      lift: 4.6 + 5.4 * force + 3.4 * heavy,
+      wide: 2 + 2.3 * force + 2 * heavy,
+      size: 0.026 + 0.014 * force + 0.01 * heavy,
       radius: radius * 0.6,
     })
-    rebound = { x: p.x, y, z: p.z, force, wait: 0.2 + 0.14 * force }
-    ripple(p.x, y, p.z, 1.5 + 2.4 * force, 1 + 0.6 * force)
+    rebound = { x: p.x, y, z: p.z, force, wait: 0.2 + 0.14 * force + 0.1 * heavy }
+    ripple(p.x, y, p.z, 1.5 + 2.4 * force + 3 * heavy, 1 + 0.6 * force + 0.7 * heavy)
     ripple(p.x, y, p.z, 0.8 + 1.3 * force, 0.7 + 0.4 * force)
-    mist(p.x, y + 0.15, p.z, 8, radius, 0.5 + 0.9 * force)
+    mist(p.x, y + 0.15, p.z, Math.round(8 + 8 * heavy), radius, 0.5 + 0.9 * force + heavy)
     delay = 0.24
   }
   // Water torn too fine to see as drops hangs for a moment as mist.
@@ -180,7 +188,14 @@ export function waterSpray(scene) {
     if (rebound && (rebound.wait -= dt) <= 0) {
       const { x, y: at, z, force } = rebound
       rebound = null
-      sheets.raise(x, at, z, 0.16 + 0.16 * force, 0.9 + 2.2 * force, 0.6 + 0.3 * force)
+      sheets.raise(
+        x,
+        at,
+        z,
+        0.16 + 0.24 * force,
+        0.9 + 2.2 * force + 1.6 * force * force,
+        0.6 + 0.3 * force,
+      )
       burst(x, at + 0.2, z, {
         jets: 6,
         beads: 7,
@@ -232,13 +247,13 @@ export function waterSpray(scene) {
     for (let i = drops.length - 1; i >= 0; i--) {
       const q = drops[i],
         t = (q.age += dt),
-        h = t * (q.vy - 9 * t)
+        h = (q.up ?? 0) + t * (q.vy - 9 * t)
       if (h < 0) {
         drops.splice(i, 1)
         continue
       }
       const rise = q.vy - 18 * t,
-        life = (t * 9) / q.vy
+        life = q.up ? 0 : (t * 9) / q.vy
       // Beads this small read as short bright threads, longer the faster they go.
       pool.put(
         kinds.drop,
@@ -264,6 +279,7 @@ export function waterSpray(scene) {
       return drops.length
     },
     impact,
+    drip,
     step,
     land,
     run,
