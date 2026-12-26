@@ -13,6 +13,7 @@ import {
   trunk,
   visor,
 } from '../robot.js'
+import { gorget, legBand, pauldron, plumage } from '../armour.js'
 import { hood } from './highland.js'
 
 const { PI, cos, sin } = Math
@@ -181,23 +182,9 @@ export function macaw(s, index) {
   trunk(s, { hem: 'plate' })
   arms(s, {})
   legs(s, { shaft: 'trim', heel: 'shell' })
-  for (const k of sides) {
-    const a = k * 0.415,
-      x = k * 0.165
-    s.on('arm' + k)
-    s.block('plate', [a, 1.215, 0], [0.32, 0.2, 0.4], { r: 0.09, power: 3 })
-    for (const [i, z] of [-0.125, 0, 0.125].entries())
-      s.blade(
-        'trim',
-        [a + k * 0.1, 1.1, z],
-        [0.14, 0.27, 0.05],
-        [0, PI / 2, k * 0.1 * (i - 1) * 0],
-        {},
-      )
-    s.on('shin' + k)
-    for (const z of [-0.09, 0.05])
-      s.blade('plate', [x + k * 0.135, 0.27, z], [0.12, 0.23, 0.035], [0, PI / 2, 0])
-  }
+  pauldron(s, ['plate', 'trim', 'shell'], { drop: 0.075, lift: 0.018, flare: 0.022, scallop: 0.05 })
+  plumage(s, ['plate', 'trim', 'shell', 'plate'])
+  legBand(s, 'plate', 0.335, 0.385, { lift: 0.03, flare: 0.014 })
   s.on('head')
   s.block('helm', [0, 1.626, 0], [0.79, 0.7, 0.72], { r: 0.19, power: 4, seg: 36 })
   s.block('glass', [0, 1.59, -0.295], [0.78, 0.35, 0.27], { r: 0.115, power: 3.8, seg: 36 })
@@ -259,17 +246,6 @@ export function macaw(s, index) {
         [0.17, 0.86 - 0.081 * j, 0.065],
         [0, 0, -k * (0.93 - 0.09 * j)],
       )
-      strap(
-        s,
-        role,
-        [
-          [k * 0.3, 1.29 - 0.118 * j],
-          [k * 0.15, 1.215 - 0.118 * j],
-          [k * 0.0, 1.125 - 0.118 * j],
-        ],
-        [0.058, 0.02],
-        { side: [0, 1, 0], lift: 0.018 - j * 0.003, power: 2.4 },
-      )
       if (index === 17)
         s.blade(
           'light',
@@ -283,7 +259,7 @@ export function macaw(s, index) {
       s.blade('plate', [k * 0.62, 0.97, 0.47], [0.14, 0.82, 0.06], [0, 0, -k * 1.19])
   }
   s.on('torso')
-  s.band('plate', [0, 1.345, 0], [0.335, 0.27], [0.12, 0.08], { count: 16 })
+  gorget(s, 'plate')
   s.block('base', [0, 1.01, 0.3], [0.56, 0.6, 0.23], { r: 0.1, power: 3.6 })
   s.block('plate', [0, 1.09, 0.43], [0.26, 0.26, 0.06], {
     r: 0.026,

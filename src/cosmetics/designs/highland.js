@@ -13,6 +13,7 @@ import {
   trunk,
   visor,
 } from '../robot.js'
+import { armBand, cuirass, gorget, legBand, pauldron } from '../armour.js'
 import { brick, join, limb } from '../clay.js'
 
 const { PI, atan2, cos, exp, hypot, max, min, sin } = Math
@@ -94,24 +95,22 @@ export function aviator(s, index) {
   trunk(s, { hem: 'joint' })
   arms(s, { cuff: null, lower: 'base' })
   legs(s, { shaft: 'shell', heel: 'joint' })
+  // A moulded breastplate that swells over the chest and comes to a soft keel.
+  cuirass(s, 'shell', 'aviator', {
+    low: 0.85,
+    form: (x, y) => 0.014 * exp(-(((y - 1.13) / 0.13) ** 2)) + 0.008 * exp(-((x / 0.05) ** 2)),
+    edge: (x) => 0.35 * x * x * 4 - 0.05,
+  })
+  pauldron(s, ['plate', 'trim'], { drop: 0.06, lift: 0.024 })
+  legBand(s, 'trim', 0.35, 0.395, { lift: 0.034 })
+  armBand(s, 'base', 0.83, 0.965, { lift: 0.018, flare: 0.012 })
+  armBand(s, 'light', 0.878, 0.906, { lift: 0.026 })
   for (const k of sides) {
-    const x = k * 0.165,
-      a = k * 0.415
+    const x = k * 0.165
     s.on('shin' + k)
-    box('trim', x, 0.36, 0, 0.29, 0.06, 0.35, 0.028)
     box('light', x, 0.265, 0.17, 0.12, 0.045, 0.02, 0.01)
     s.on('foot' + k)
     box('light', x, 0.12, 0.2, 0.15, 0.036, 0.018, 0.008)
-    s.on('arm' + k)
-    s.block('plate', [a + k * 0.012, 1.215, 0], [0.32, 0.215, 0.42], {
-      r: 0.085,
-      power: 3.4,
-      turn: [0, 0, k * 0.18],
-      grooves: [-0.45],
-    })
-    s.on('fore' + k)
-    box('base', a, 0.895, 0, 0.275, 0.15, 0.375, 0.05)
-    box('light', a, 0.885, 0, 0.286, 0.036, 0.386, 0.016)
   }
   s.on('head')
   box('base', 0, 1.62, 0, 0.8, 0.6, 0.7, 0.17)
@@ -132,8 +131,8 @@ export function aviator(s, index) {
   s.rim('joint', [0, 1.61, -0.3], [0.39, 0.175], [0.028, 0.016], { shape: 4.4, wrap: 0.06 })
   eyes(s, { x: 0.165, y: 1.615, z: -0.405, size: [0.235, 0.062], slant: 0.22 })
   s.on('torso')
-  s.band('joint', [0, 1.36, 0.01], [0.34, 0.27], [0.13, 0.08], { count: 16 })
-  s.band('trim', [0, 1.385, 0.015], [0.365, 0.295], [0.05, 0.045], { count: 16 })
+  gorget(s, 'joint', { rx: 0.325 })
+  gorget(s, 'trim', { low: 1.35, high: 1.392, flare: 0.05, thick: 0.02, rx: 0.33 })
   box('base', 0, 0.98, 0.28, 0.49, 0.62, 0.23, 0.09)
   s.block('trim', [0, 1.04, 0.41], [0.27, 0.27, 0.07], { r: 0.03, turn: [0, 0, PI / 4], power: 6 })
   s.block('light', [0, 1.04, 0.445], [0.15, 0.15, 0.05], {
@@ -150,8 +149,8 @@ export function aviator(s, index) {
       [k * 0.14, 1.125],
       [k * 0.012, 1.045],
     ]
-    strap(s, 'joint', at, [0.064, 0.016], { side: [0, 1, 0], lift: 0.012 })
-    strap(s, 'light', at, [0.021, 0.012], { side: [0, 1, 0], lift: 0.03 })
+    strap(s, 'joint', at, [0.064, 0.016], { side: [0, 1, 0], lift: 0.046 })
+    strap(s, 'light', at, [0.021, 0.012], { side: [0, 1, 0], lift: 0.06 })
     // Jet pods with a lit nozzle.
     s.block('plate', [k * 0.245, 1.03, 0.334], [0.155, 0.57, 0.19], {
       r: 0.07,

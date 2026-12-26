@@ -60,7 +60,7 @@ function along(rows, t) {
 // Shapes shared by many outfits are only worked out once.
 const kept = new Map()
 export function shape(name, from, to, cell, field) {
-  if (!kept.has(name)) kept.set(name, skin(field, from, to, cell))
+  if (!kept.has(name)) kept.set(name, skin(field, from, to, cell * 1.22))
   return kept.get(name)
 }
 

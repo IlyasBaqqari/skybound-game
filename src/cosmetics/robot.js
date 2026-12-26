@@ -16,7 +16,7 @@ const mix = (a, b, t) => a + (b - a) * t
 
 const flip = ([x, y, z]) => [-x, y, z]
 // Add a shape made for the right side to the left as well.
-function pair(s, role, made, joints, o = {}) {
+export function pair(s, role, made, joints, o = {}) {
   for (const k of sides) {
     s.on(joints(k)[0])
     s.patch(role, k > 0 ? made.points : made.points.map(flip), made.faces, {
@@ -29,13 +29,13 @@ function pair(s, role, made, joints, o = {}) {
 }
 
 // The jacket's body: wide at the chest, drawn in at the waist and round at the shoulder.
-function coat(x, y, z) {
+export function coat(x, y, z) {
   const w = mix(0.286, 0.304, ease(y, 0.82, 1.12)),
     d = mix(0.196, 0.222, ease(y, 0.78, 1.1))
   return brick((x * 0.304) / w, y - 1.035, (z * 0.222) / d, 0.304, 0.345, 0.222, 0.135)
 }
 // One sleeve, hanging a little away from the ribs.
-const sleeve = (x, y, z) =>
+export const sleeve = (x, y, z) =>
   join(
     limb(x, y, z, [0.386, 1.245, 0, 0.098, 0.128], [0.424, 1, 0, 0.104, 0.142]),
     limb(x, y, z, [0.424, 1, 0, 0.104, 0.142], [0.43, 0.8, -0.008, 0.098, 0.132]),
@@ -57,7 +57,7 @@ const pads = (y, deep, rows) =>
   deep * (abs(sin(((y - 0.685) / 0.7) * rows * PI)) ** 0.6 * 1.7 - 1.15)
 
 // The trousers, from the hips to the hem.
-function slacks(x, y, z) {
+export function slacks(x, y, z) {
   const ax = abs(x)
   const hips = brick(x, y - 0.71, z, 0.272, 0.11, 0.186, 0.09)
   const leg = join(
@@ -140,7 +140,7 @@ const midsole = slice(0.022, 0.07, 0.011),
   tread = slice(-0.002, 0.03, 0.015)
 
 // How each joint shares the cloth over it.
-const shoulder = (k) => (x, y) => {
+export const shoulder = (k) => (x, y) => {
   const reach = mix(0.003, 0.075, ease(y, 1.18, 1.27)),
     arm = ease(abs(x), 0.312 - reach, 0.312 + reach),
     fore = ease(y, 1.05, 0.93)
@@ -151,11 +151,11 @@ const shoulder = (k) => (x, y) => {
     ['fore' + side, arm * fore],
   ]
 }
-const elbow = (k) => (x, y) => [
+export const elbow = (k) => (x, y) => [
   ['arm' + k, 1 - ease(y, 1.05, 0.93)],
   ['fore' + k, ease(y, 1.05, 0.93)],
 ]
-function hip(x, y) {
+export function hip(x, y) {
   const down = ease(y, 0.75, 0.6),
     right = ease(x, -0.05, 0.05),
     shin = ease(y, 0.465, 0.335)
@@ -323,6 +323,16 @@ export function legs(s, o = {}) {
   pair(s, 'sole', sole, (k) => ['foot' + k])
   const foam = shape('foam', [-0.01, 0, -0.38], [0.34, 0.13, 0.26], 0.0145, midsole)
   pair(s, 'plate', foam, (k) => ['foot' + k])
+  if (shaft) {
+    const wrap = shape('shaft', [-0.03, 0.15, -0.23], [0.33, 0.43, 0.23], 0.0165, (x, y, z) =>
+      meet(
+        slacks(x, y, z) - 0.015 - 0.016 * ease(y, 0.24, 0.37),
+        max(abs(y - 0.285 - z * 0.12) - 0.085, 0.01 - x),
+        0.022,
+      ),
+    )
+    pair(s, shaft, wrap, (k) => ['shin' + k])
+  }
   // Moulded pieces over the upper: a toe bumper, a heel cup and side panels.
   const cup = shape('heel', [0.005, 0.04, -0.2], [0.325, 0.24, 0.25], 0.0135, (x, y, z) => {
     const back = brick(x - 0.165, y - 0.13, z - 0.17, 0.2, 0.068, 0.085, 0.05),
@@ -332,23 +342,14 @@ export function legs(s, o = {}) {
   pair(s, heel, cup, (k) => ['foot' + k])
   const bumper = shape('toe', [0.005, 0.04, -0.36], [0.325, 0.17, -0.12], 0.0135, (x, y, z) =>
     meet(
-      shoe(x, y, z) - 0.008,
-      brick(x - 0.165, y - 0.075, z + 0.33, 0.2, 0.034, 0.115, 0.03),
+      shoe(x, y, z) - 0.02,
+      brick(x - 0.165, y - 0.072, z + 0.33, 0.2, 0.04, 0.115, 0.012),
       0.012,
     ),
   )
   pair(s, 'joint', bumper, (k) => ['foot' + k])
   for (const k of sides) {
     const x = k * 0.165
-    if (shaft) {
-      s.on('shin' + k)
-      s.block(shaft, [x, 0.285, 0.004], [0.258, 0.17, 0.3], {
-        r: 0.06,
-        power: 3,
-        taper: 0.035,
-        bulge: 0.03,
-      })
-    }
     s.on('foot' + k)
     s.band('joint', [x, 0.232, 0.038], [0.1, 0.116], [0.062, 0.05], {
       count: 12,

@@ -12,20 +12,14 @@ import {
   trunk,
   visor,
 } from '../robot.js'
+import { armBand, cuirass, gorget, legBand, pauldron, wound } from '../armour.js'
 
-const { PI } = Math
+const { PI, abs, hypot } = Math
 
 // A scarf wound round the neck, with loose ends that stream out behind.
 export function scarf(s, tails, { role = 'trim', stripe = 'plate' } = {}) {
   s.on('torso')
-  s.band(role, [0, 1.335, 0.01], [0.335, 0.285, 0.31], [0.13, 0.13], {
-    count: 18,
-    lift: (a) => 0.02 * Math.sin(a * 2 + 1),
-  })
-  s.band(role, [0, 1.405, 0.015], [0.325, 0.265, 0.3], [0.1, 0.12], {
-    count: 18,
-    lift: (a) => 0.022 * Math.sin(a + 2.4),
-  })
+  wound(s, role)
   s.block(role, [0.15, 1.32, 0.325], [0.16, 0.13, 0.1], { r: 0.045, power: 2.6, turn: [0, 0, 0.5] })
   for (const [x, z, length, lean] of tails) {
     const top = 1.31,
@@ -63,11 +57,11 @@ export function duneScout(s) {
   neck(s)
   trunk(s, { hem: 'joint' })
   arms(s, {})
-  legs(s, { shaft: 'pack' })
+  legs(s, {})
+  // Linen wound up the shin, each turn lapping the last.
+  for (const [i, y] of [0.2, 0.245, 0.29, 0.335].entries())
+    legBand(s, 'plate', y, y + 0.056, { lift: 0.012, flare: 0.012, lean: i % 2 ? -0.16 : 0.13 })
   for (const k of sides) {
-    s.on('shin' + k)
-    for (const y of [0.22, 0.29, 0.35])
-      s.block('plate', [k * 0.165, y, 0], [0.286, 0.026, 0.348], { r: 0.012, power: 3.8 })
     s.on('torso')
     // Cargo pockets.
     s.block('shell', [k * 0.185, 0.83, -0.212], [0.17, 0.14, 0.05], { r: 0.02, power: 4 })
@@ -131,15 +125,21 @@ export function guardian(s, index) {
   trunk(s, { hem: 'plate' })
   arms(s, { cuff: 'plate' })
   legs(s, { heel: 'plate' })
-  for (const k of sides) {
-    const x = k * 0.165,
-      a = k * 0.415
-    s.on('arm' + k)
-    s.block('plate', [a, 1.13, 0], [0.282, 0.15, 0.392], { r: 0.05, power: 3.8 })
-    s.block('shell', [a, 1.135, 0], [0.292, 0.05, 0.402], { r: 0.022, power: 3.8 })
-    s.on('shin' + k)
-    s.block('plate', [x, 0.325, 0], [0.276, 0.07, 0.335], { r: 0.028, power: 3.8 })
-    s.block('trim', [x, 0.245, 0], [0.268, 0.04, 0.322], { r: 0.018, power: 3.8 })
+  legBand(s, 'plate', 0.285, 0.37, { lift: 0.018, flare: 0.014 })
+  legBand(s, 'trim', 0.222, 0.27, { lift: 0.016 })
+  pauldron(s, ['shell', 'plate'], { top: 1.2, drop: 0.06, lift: 0.018 })
+  armBand(s, 'plate', 0.86, 0.93, { lift: 0.014 })
+  // A broad collar in tiers, like a string of enamel laid over the shoulders.
+  for (const [i, role] of ['plate', 'trim', 'plate', 'shell', 'plate'].entries()) {
+    const from = 0.13 + 0.054 * i
+    cuirass(s, role, ['usekh', i], {
+      low: 0.7,
+      high: 1.5,
+      lift: 0.022 - 0.002 * i + (i % 2 ? 0 : 0.006),
+      back: false,
+      // Only a ring round the neck is kept.
+      ring: (x, y) => abs(hypot(x * 0.86, y - 1.34) - from - 0.027) - 0.027,
+    })
   }
   s.on('head')
   box('base', 0, 1.62, 0, 0.78, 0.64, 0.7, 0.18)
@@ -169,18 +169,6 @@ export function guardian(s, index) {
     s.blade('trim', [k * 0.3, 1.99, -0.005], [0.12, 0.28, 0.08], [0.35, 0, -k * 0.38])
     s.on('torso')
     for (let j = 0; j < 3; j++) {
-      // The collar falls in three tiers.
-      strap(
-        s,
-        ['plate', 'trim', 'plate'][j],
-        [
-          [k * 0.285, 1.23 - j * 0.1],
-          [k * 0.15, 1.13 - j * 0.1],
-          [k * 0.0, 1.05 - j * 0.1],
-        ],
-        [[0.034, 0.024, 0.03][j], 0.015],
-        { side: [0, 1, 0], lift: 0.012 },
-      )
       s.blade(
         'plate',
         [k * (0.25 - 0.023 * j), 1.157 - 0.11 * j, 0.436],
@@ -190,8 +178,8 @@ export function guardian(s, index) {
     }
   }
   s.on('torso')
-  s.band('plate', [0, 1.34, 0], [0.345, 0.275], [0.13, 0.08], { count: 16 })
-  s.band('trim', [0, 1.34, 0], [0.352, 0.283], [0.04, 0.085], { count: 16 })
+  gorget(s, 'plate', { high: 1.37 })
+  gorget(s, 'trim', { low: 1.305, high: 1.335, thick: 0.023, rx: 0.325 })
   box('base', 0, 1, 0.3, 0.51, 0.56, 0.24, 0.09)
   // The scarab: a lit body under a gold rim.
   s.ball('plate', [0, 1.06, 0.42], [0.135, 0.165, 0.05], { seg: 20 })

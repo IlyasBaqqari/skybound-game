@@ -1,6 +1,7 @@
 import { arms, boxes, eyes, helmet, legs, neck, onChest, sides, strap, trunk } from '../robot.js'
+import { armBand, cuirass, gorget, legBand, pauldron, plumage, wound } from '../armour.js'
 
-const { PI, abs, cos, sin } = Math
+const { PI, abs, cos, exp, sin } = Math
 
 // A studded leather jacket and a spiked crest.
 export function rebel(s) {
@@ -8,6 +9,8 @@ export function rebel(s) {
   trunk(s, { hem: 'joint' })
   arms(s, { cuff: 'plate' })
   legs(s, { heel: 'trim', shaft: 'joint' })
+  // A padded leather yoke for the spikes to sit in.
+  pauldron(s, ['joint'], { top: 1.215, lift: 0.012, flare: 0.006 })
   helmet(s, { size: [0.72, 0.65, 0.68], at: [0, 1.62, 0], r: 0.19, open: null })
   s.on('head')
   s.block('glass', [0, 1.62, -0.275], [0.71, 0.25, 0.18], { r: 0.08, power: 4 })
@@ -44,7 +47,6 @@ export function rebel(s) {
       turn: [0, 0, k * 0.4],
     })
     s.on('arm' + k)
-    s.block('shell', [k * 0.415, 1.235, 0], [0.31, 0.23, 0.38], { r: 0.1, power: 3 })
     for (let j = -1; j <= 1; j++)
       s.loft(
         'plate',
@@ -54,7 +56,7 @@ export function rebel(s) {
           [0.03, 0, 0, 0.028, 0.028],
           [0.11, 0, 0, 0.003, 0.003],
         ],
-        { sub: 2, seg: 10, at: [k * 0.47, 1.325, j * 0.105], turn: [0, 0, -k * 0.5] },
+        { sub: 2, seg: 10, at: [k * 0.455, 1.352, j * 0.092], turn: [0, 0, -k * 0.5] },
       )
   }
   s.on('torso')
@@ -68,7 +70,7 @@ export function rebel(s) {
     ],
     [0.01, 0.008],
   )
-  s.band('trim', [0, 1.315, 0], [0.365, 0.275], [0.15, 0.09], { count: 16 })
+  gorget(s, 'trim', { low: 1.25, high: 1.4, flare: 0.06, thick: 0.021, dip: 0.055 })
   // Belt with studs, and a lightning bolt on the back.
   s.block('joint', [0, 0.735, 0], [0.655, 0.075, 0.478], { r: 0.026, power: 4.6 })
   for (let j = -3; j <= 3; j++)
@@ -154,12 +156,21 @@ export function knight(s) {
   }
   s.block('plate', [0, 1.985, -0.03], [0.12, 0.06, 0.16], { r: 0.024, power: 3 })
   s.on('torso')
-  s.block('shell', [0, 1.03, -0.03], [0.67, 0.5, 0.46], {
-    r: 0.09,
-    power: 4,
-    grooves: [-0.55],
-    bulge: 0.06,
+  // A breastplate with a raised keel, over two hoops at the waist.
+  cuirass(s, 'shell', 'knight', {
+    low: 0.875,
+    lift: 0.028,
+    form: (x, y) =>
+      0.026 * exp(-(((y - 1.08) / 0.16) ** 2)) +
+      0.018 * exp(-((x / 0.07) ** 2)) +
+      0.009 * exp(-(((y - 0.89) / 0.014) ** 2)),
   })
+  for (const i of [0, 1])
+    cuirass(s, 'shell', ['hoop', i], {
+      low: 0.79 - 0.055 * i,
+      high: 0.88 - 0.055 * i,
+      lift: 0.02 + 0.007 * i,
+    })
   strap(
     s,
     'plate',
@@ -169,9 +180,9 @@ export function knight(s) {
       [0, 1.22],
     ],
     [0.014, 0.012],
-    { lift: 0.054 },
+    { lift: 0.086 },
   )
-  s.band('plate', [0, 1.33, 0], [0.335, 0.265], [0.07, 0.09], { count: 16 })
+  gorget(s, 'plate', { high: 1.36, thick: 0.02 })
   // The tabard: cloth that flares and lifts, with gold borders.
   const top = 1.32,
     seg = 14,
@@ -220,16 +231,10 @@ export function knight(s) {
     turn: [0, 0, PI / 4],
     sway: 0.3,
   })
+  pauldron(s, ['shell', 'shell', 'plate'], { drop: 0.068, lift: 0.024, flare: 0.03 })
+  armBand(s, 'shell', 0.835, 0.955, { lift: 0.014, flare: 0.016 })
+  legBand(s, 'plate', 0.352, 0.385, { lift: 0.035 })
   for (const k of sides) {
-    const a = k * 0.415
-    s.on('arm' + k)
-    for (let j = 0; j < 3; j++)
-      s.block(
-        j === 2 ? 'plate' : 'shell',
-        [a + k * 0.012, 1.315 - j * 0.105, 0],
-        [0.37 - j * 0.026, 0.15, 0.43 - j * 0.008],
-        { r: 0.062, power: 3.2, turn: [0, 0, k * -0.1] },
-      )
     s.on('foot' + k)
     s.block('shell', [k * 0.165, 0.14, -0.2], [0.27, 0.075, 0.17], { r: 0.034, power: 3 })
   }
@@ -241,10 +246,11 @@ export function stardust(s) {
   trunk(s, { quilt: 0.006, rows: 4, hem: 'joint' })
   arms(s, { cuff: 'plate', quilt: 0.004 })
   legs(s, { leg: 'base', shaft: 'shell', heel: 'trim' })
+  legBand(s, 'trim', 0.2, 0.25, { lift: 0.026 })
   s.on('head')
   s.block('helm', [0, 1.68, 0], [0.86, 0.82, 0.84], { r: 0.34, power: 2.9, seg: 40, bulge: 0.03 })
   s.block('glass', [0, 1.665, -0.215], [0.76, 0.6, 0.55], { r: 0.26, power: 2.8, seg: 40 })
-  s.rim('trim', [0, 1.665, -0.3], [0.39, 0.315], [0.04, 0.022], { shape: 2.9, wrap: 0.09 })
+  s.rim('trim', [0, 1.665, -0.385], [0.375, 0.3], [0.045, 0.026], { shape: 2.9, wrap: 0.13 })
   eyes(s, { x: 0.14, y: 1.655, z: -0.487, size: [0.085, 0.13] })
   s.ring('plate', [0, 1.735, 0.05], 0.6, 0.024, [1.22, 0, 0], { step: 4, seg: 8 })
   s.ball('light', [0.45, 1.875, 0.42], [0.055, 0.055, 0.055], { seg: 14 })
@@ -253,7 +259,7 @@ export function stardust(s) {
     s.block('light', [k * 0.476, 1.66, 0.03], [0.016, 0.18, 0.045], { r: 0.007 })
   }
   s.on('torso')
-  s.band('plate', [0, 1.33, 0], [0.32, 0.25], [0.09, 0.08], { count: 16 })
+  gorget(s, 'plate', { high: 1.36, thick: 0.024 })
   // Chest controls.
   s.block('joint', onChest(0, 1.07, 0.012), [0.27, 0.19, 0.05], { r: 0.022 })
   for (let j = -1; j <= 1; j++)
@@ -268,9 +274,6 @@ export function stardust(s) {
   for (const k of sides) {
     s.block('plate', [k * 0.274, 0.982, 0.369], [0.125, 0.53, 0.18], { r: 0.058, power: 2.6 })
     s.block('joint', [k * 0.274, 0.7, 0.369], [0.09, 0.07, 0.12], { r: 0.02, power: 2.4 })
-    s.on('foot' + k)
-    s.block('trim', [k * 0.165, 0.215, 0.02], [0.29, 0.075, 0.33], { r: 0.034, power: 3.4 })
-    s.on('torso')
   }
 }
 
@@ -330,15 +333,8 @@ export function fox(s) {
     s.block('joint', [k * 0.15, 1.2, 0.225], [0.05, 0.16, 0.03], { r: 0.012 })
   }
   s.on('torso')
-  // Chest ruff.
-  for (let j = -2; j <= 2; j++)
-    s.blade(
-      'plate',
-      onChest(j * 0.088, 1.2 - abs(j) * -0.02, 0.022),
-      [0.12, 0.25, 0.06],
-      [0.1, 0, j * 0.16 + PI],
-    )
-  s.band('plate', [0, 1.335, 0], [0.33, 0.265], [0.12, 0.11], { count: 16 })
+  plumage(s, ['plate', 'plate', 'plate'], { drop: 0.085, count: 5, wide: 0.2, point: 0.06 })
+  gorget(s, 'plate', { thick: 0.03, flare: 0.045, high: 1.385 })
   // One full tail that sweeps up behind, tipped in cream.
   const tail = [
     [0, 0.76, 0.2],
@@ -423,7 +419,7 @@ export function deepCurrent(s) {
     )
   }
   s.on('torso')
-  s.band('joint', [0, 1.335, 0], [0.33, 0.265], [0.12, 0.09], { count: 16 })
+  gorget(s, 'joint', { thick: 0.022 })
   // Scales down the spine.
   for (let i = 0; i < 5; i++)
     s.block('plate', [0, 0.81 + 0.115 * i, 0.262], [0.3 + 0.07 * i, 0.09, 0.08], {
@@ -440,6 +436,17 @@ export function ronin(s) {
   trunk(s, { hem: 'joint' })
   arms(s, { cuff: 'light', lower: 'base' })
   legs(s, { shaft: 'base', heel: 'trim' })
+  pauldron(s, ['shell', 'plate', 'shell'], { drop: 0.082, lift: 0.03, flare: 0.042 })
+  armBand(s, 'shell', 0.875, 0.97, { lift: 0.018, flare: 0.012 })
+  legBand(s, 'trim', 0.355, 0.39, { lift: 0.034 })
+  // Lacquered hoops, each lapping the one below.
+  for (let i = 0; i < 4; i++)
+    cuirass(s, 'shell', ['lame', i], {
+      low: 1.11 - 0.115 * i,
+      high: i ? 1.255 - 0.115 * i : 1.32,
+      lift: 0.02 + 0.004 * i,
+      form: (x, y) => 0.012 * exp(-(((y - 1.12 + 0.115 * i) / 0.03) ** 2)),
+    })
   s.on('head')
   box('base', 0, 1.62, 0, 0.74, 0.66, 0.66, 0.2)
   s.block('helm', [0, 1.845, 0.025], [0.85, 0.38, 0.78], { r: 0.17, power: 3.4, seg: 36 })
@@ -526,7 +533,7 @@ export function ronin(s) {
           [k * 0.02, 1.15 - 0.12 * i],
         ],
         [i === 1 ? 0.018 : 0.034, 0.016],
-        { side: [0, 1, 0], lift: 0.012 },
+        { side: [0, 1, 0], lift: 0.04 },
       )
       // Lacquered skirt plates that part round the thighs.
       s.block('shell', [k * 0.187, 0.715 - 0.082 * i, 0.02], [0.35, 0.1, 0.52], {
@@ -542,22 +549,9 @@ export function ronin(s) {
         skirt: () => 0.03 * i,
       })
     }
-    const a = k * 0.415,
-      x = k * 0.165
-    s.on('arm' + k)
-    for (let j = 0; j < 3; j++) {
-      s.block(
-        j === 1 ? 'plate' : 'shell',
-        [a + k * 0.055, 1.265 - j * 0.092, 0],
-        [0.36, 0.115, 0.455],
-        { r: 0.042, power: 3.4, turn: [0, 0, -k * 0.29] },
-      )
-    }
-    s.on('fore' + k)
-    s.block('shell', [a + k * 0.06, 0.93, 0], [0.16, 0.13, 0.3], { r: 0.05, power: 3.2 })
+    const x = k * 0.165
     s.on('shin' + k)
     s.block('shell', [x, 0.27, -0.13], [0.2, 0.22, 0.09], { r: 0.04, power: 3 })
-    s.block('trim', [x, 0.375, 0], [0.28, 0.045, 0.34], { r: 0.02, power: 3.6 })
   }
   s.on('torso')
   s.block('base', [0, 1.01, 0.25], [0.55, 0.56, 0.14], { r: 0.06, power: 3.6 })
@@ -573,14 +567,7 @@ export function ronin(s) {
       [0.024, 0.012],
       { back: true, side: [0, 1, 0], lift: 0.11 },
     )
-  s.band('trim', [0, 1.32, 0], [0.37, 0.32], [0.14, 0.14], {
-    count: 18,
-    lift: (t) => 0.025 * sin(t + 0.6),
-  })
-  s.band('trim', [0, 1.395, 0.01], [0.34, 0.29], [0.09, 0.11], {
-    count: 18,
-    lift: (t) => 0.02 * sin(t + 3),
-  })
+  wound(s, 'trim')
   for (const [x, long, lean] of [
     [0.1, 0.98, 0.06],
     [0.25, 1.2, 0.16],
