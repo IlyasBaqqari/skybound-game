@@ -77,6 +77,7 @@ export function createJumps({ actor, progress, practiceRuns, feedback, terrain }
     player.vy *= Math.sqrt(lift)
     aimFastJump(alignment, speed, dx, dz)
     if (edge) feedback('Edge jump')
+    player.takeoff = { edge, chain: player.chain }
     player.ground = null
     player.grace = player.buffer = player.edgeTime = 0
   }

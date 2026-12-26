@@ -51,7 +51,7 @@ export function createLocomotion({
   const { height } = surface
   const { wet, waterAt, deepWater } = water
   const { gateLanding } = gates
-  const { runner, body, limbs } = avatar
+  const { runner, body, poses } = avatar
 
   const { updatePace, steerInAir, steerOnGround, steerSurf } = createSteering({
     player,
@@ -220,27 +220,36 @@ export function createLocomotion({
     if (caught && below() <= waterAt(pos.x, pos.z)) return 0
     return past < 0 ? 0.4 * (1 + past / 5) : 1
   }
-  // Loose circles with the arms and a kick of the legs, on top of the falling pose.
+  // Panic, on top of the falling pose.
   function flail(dt) {
-    player.flail = player.ground ? 0 : T.MathUtils.damp(player.flail, alarm(), 14, dt)
+    player.flail = player.ground ? 0 : T.MathUtils.damp(player.flail, alarm(), 9, dt)
     if (player.flail < 0.01) {
       player.flail = player.flailTime = 0
       return
     }
     player.flailTime += dt
-    const { flail: amount, flailTime: t } = player
-    const { lerp } = T.MathUtils
-    body.rotation.x = lerp(body.rotation.x, 0.12 + 0.07 * Math.sin(t * 5.3), amount)
-    body.rotation.z += 0.08 * Math.sin(t * 6.1) * amount
-    for (const { leg, arm, k } of limbs) {
-      arm.rotation.x = lerp(arm.rotation.x, 0.75 * Math.sin(t * 10.5 + k * 1.2), amount)
-      arm.rotation.z = lerp(
-        arm.rotation.z,
-        k * (1.75 + 0.45 * Math.cos(t * 10.5 + k * 1.2)),
-        amount,
-      )
-      leg.rotation.x = lerp(leg.rotation.x, 0.5 * k * Math.sin(t * 8.4), amount)
+    poses.flail(player.flail, player.flailTime)
+  }
+  // Which jump this is. Small ones stay simple. Chained, charged and edge jumps each get
+  // a bigger move of their own, timed to the height they'll reach.
+  function takeOff() {
+    const { vy } = player,
+      pull = gravityFor(powerState),
+      span = (2 * Math.max(0, vy)) / pull,
+      height = (vy * vy) / (2 * pull)
+    const { edge = false, chain = 0 } = player.takeoff ?? {}
+    player.takeoff = null
+    const light = powerState.flowTime > 0 || powerState.floating
+    let kind = 'hop'
+    if (vy > 0 && player.kickLock <= 0 && !player.wall) {
+      if (powerState.boostJump || height > 7) kind = 'launch'
+      else if (light && height > 1.8) kind = 'float'
+      else if (edge) kind = 'twist'
+      else if (chain > 2) kind = 'tuck'
+      else if (chain > 1) kind = 'star'
+      else if (chain > 0 || Math.hypot(player.vx, player.vz) > 13) kind = 'bound'
     }
+    player.leap = { kind, span, time: 0, lead: player.lead ?? 1 }
   }
   function poseRunner(dt) {
     const velocity = Math.hypot(player.vx, player.vz)
@@ -252,20 +261,30 @@ export function createLocomotion({
       const angle = heading - runner.rotation.y
       runner.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * dt * 18
     }
-    player.phase += velocity * dt * 1.65
-    const swing = player.ground
-      ? Math.sin(player.phase) * Math.min(velocity * 0.09, 0.92)
-      : 0.68 + player.vy * 0.018
-    body.position.y = player.ground ? Math.abs(swing) * 0.095 : 0
+    const surfing = powerState.surfTime > 0
+    player.phase += (surfing ? 25 : poses.cadence(velocity)) * dt
+    const grounded = !!player.ground
+    if (grounded) player.lead = Math.cos(player.phase) > 0 ? 1 : -1
+    body.position.y = 0
     body.scale.y = 1 - 0.16 * player.impact
-    body.rotation.x = Math.atan(powerState.grade) * 0.81 - velocity * 0.015
+    body.rotation.x = Math.atan(powerState.grade) * 0.81 - velocity * 0.007
     body.rotation.z = player.pivot?.angle
       ? Math.sign(player.pivot.angle) * Math.sin(player.pivot.t * Math.PI) * 0.27
       : 0
-    for (const { leg, arm, k } of limbs) {
-      leg.rotation.x = swing * k
-      arm.rotation.x = -swing * k
-      arm.rotation.z = k * (player.ground ? 0.1 : 0.86)
+    if (grounded) player.leap = null
+    else if (!player.leap || player.takeoff) takeOff()
+    if (surfing && velocity > 4) poses.superRun(player.phase, Math.atan(powerState.grade) * 0.81)
+    else if (grounded) poses.stride(player.phase, velocity)
+    else {
+      const { leap } = player
+      leap.time += dt
+      // Touching a wall ends a somersault.
+      if (player.wallTime > 0 && leap.kind !== 'hop') leap.kind = 'hop'
+      poses.jump({
+        ...leap,
+        up: T.MathUtils.smoothstep(player.vy, -9, 7),
+        t: leap.span ? leap.time / leap.span : 1,
+      })
     }
     poseSlide(dt)
     flail(dt)

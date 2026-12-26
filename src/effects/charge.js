@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { types } from '../player/abilities.js'
 import { kinds, particlePool } from './particles.js'
 
@@ -234,110 +235,128 @@ export function chargeEffect(runner) {
   }
 }
 
+// Skinned copies of the runner made of light. `lit` colours them from how edge-on each
+// point is, and `far` fades the copy.
+const lightSuit = (lit, uniforms) =>
+  new T.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    vertexShader: `#include <common>
+#include <skinning_pars_vertex>
+varying vec3 n,v;
+varying float high;
+void main(){
+ #include <beginnormal_vertex>
+ #include <skinbase_vertex>
+ #include <skinnormal_vertex>
+ #include <begin_vertex>
+ #include <skinning_vertex>
+ vec4 p=modelViewMatrix*vec4(transformed,1.);
+ n=normalMatrix*objectNormal;
+ v=-p.xyz;
+ high=position.y;
+ gl_Position=projectionMatrix*p;
+}`,
+    fragmentShader: `varying vec3 n,v;
+varying float high;
+${lit}`,
+  })
+
 // Clone before flight gear and charge effects are attached. Keep geometry shared
 // with the runner, but give the projection its own pose and one glowing material.
 export function dashGhost(body) {
-  const ghost = body.clone()
+  const ghost = clone(body)
   ghost.visible = false
   const uniforms = {
     tint: { value: new T.Color() },
     glow: { value: 0.5 },
-    density: { value: 0.8 },
+    time: { value: 0 },
   }
-  const material = new T.ShaderMaterial({
-    uniforms,
-    vertexShader: `attribute vec3 suit;
-varying vec3 n,v;
-varying float shade,high;
+  const material = lightSuit(
+    `uniform vec3 tint;
+uniform float glow,time;
 void main(){
- vec4 p=modelViewMatrix*vec4(position,1.);
- n=normalMatrix*normal;
- v=-p.xyz;
- shade=suit.y*(suit.x<.5||suit.x>2.5?1.:.72);
- high=(modelMatrix*vec4(position,1.)).y;
- gl_Position=projectionMatrix*p;
-}`,
-    // Screen-space stippling keeps the holes aligned through overlapping parts.
-    fragmentShader: `uniform vec3 tint;
-uniform float glow,density;
-varying vec3 n,v;
-varying float shade,high;
-void main(){
- float rim=pow(1.-abs(dot(normalize(n),normalize(v))),1.6);
- float solid=density*(.42+.75*rim);
- float grain=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));
- if(grain>solid)discard;
- float scan=.9+.1*sin(high*46.);
- vec3 c=mix(tint*.42*shade,tint*1.5+.22,rim)*(.45+glow)*scan;
- gl_FragColor=vec4(c,1.);
+ float rim=pow(1.-abs(dot(normalize(n),normalize(v))),1.8);
+ float scan=.72+.28*smoothstep(-.3,.6,sin(high*70.-time*7.));
+ float sweep=exp(-pow((fract(high*.5-time*.55)-.5)*9.,2.));
+ vec3 c=tint*(.16+1.5*rim+.55*sweep)+vec3(1.)*pow(rim,3.)*.7;
+ gl_FragColor=vec4(c*scan*glow,1.);
  #include <colorspace_fragment>
 }`,
-  })
+    uniforms,
+  )
+  // Fill in depth first, so only the nearest surface glows.
+  const solid = new T.MeshBasicMaterial({ colorWrite: false })
+  const extra = []
   ghost.traverse((part) => {
-    if (part.isMesh) part.material = material
+    if (!part.isSkinnedMesh) return
+    part.material = material
+    part.renderOrder = 4
+    const under = new T.SkinnedMesh(part.geometry, solid)
+    under.renderOrder = 3
+    under.frustumCulled = false
+    under.bind(part.skeleton, new T.Matrix4())
+    extra.push([part.parent, under])
   })
+  for (const [parent, under] of extra) parent.add(under)
   // A lunge: one knee driven forward, the other leg trailing, arms swept back.
   const count = { leg: 0, arm: 0 }
-  for (const joint of ghost.children) {
-    if (!(joint.name in count)) continue
+  ghost.traverse((joint) => {
+    if (!(joint.name in count)) return
     const k = count[joint.name]++ ? 1 : -1
     if (joint.name === 'leg') {
-      joint.rotation.x = k > 0 ? 0.95 : -0.62
+      joint.rotation.set(k > 0 ? 0.95 : -0.62, 0, 0)
       joint.getObjectByName('shin').rotation.x = k > 0 ? -1.15 : -0.35
     } else {
       joint.rotation.set(k > 0 ? -0.85 : 0.75, 0, k * 0.22)
       joint.getObjectByName('fore').rotation.x = 0.8
     }
-  }
+  })
   // Grey while a release would only cancel, purple at stage I, vivid at stage II.
   const grey = new T.Color(0x8c94a8),
     purple = new T.Color(0x9b45ff)
   ghost.userData.showStage = (stage) => {
     uniforms.tint.value.copy(grey).lerp(purple, [0, 0.8, 1][stage])
-    uniforms.glow.value = [0.22, 0.45, 0.85][stage]
-    uniforms.density.value = [0.62, 0.84, 1][stage]
+    uniforms.glow.value = [0.4, 0.8, 1.15][stage]
+    uniforms.time.value = (performance.now() / 1000) % 1000
   }
   ghost.userData.showStage(1)
   return ghost
 }
 
-const TRAIL = 5
+const TRAIL = 4
 
-// Five fading copies of the runner's last poses, one draw for each jointed part.
+// Fading copies of the runner's last poses, left hanging in the air as light.
 export function afterimages(scene, body) {
-  const material = new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    vertexShader: `attribute float density;
-varying float d,rim;
-void main(){
- d=density;
- vec4 p=viewMatrix*instanceMatrix*vec4(position,1.);
- vec3 n=normalize(mat3(viewMatrix)*mat3(instanceMatrix)*normal);
- rim=1.-abs(dot(n,normalize(-p.xyz)));
- gl_Position=projectionMatrix*p;
-}`,
-    fragmentShader: `varying float d,rim;
-void main(){
- float h=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));
- if(h>d*(.55+rim))discard;
- gl_FragColor=vec4(mix(vec3(1.,.42,.05),vec3(1.,.9,.42),rim),.72);
- #include <colorspace_fragment>
-}`,
-  })
   const root = new T.Group()
   root.visible = false
   scene.add(root)
-  const parts = []
+  let suit
   body.traverse((part) => {
-    if (!part.userData.part) return
-    const copies = new T.InstancedMesh(new T.BufferGeometry(), material, TRAIL)
-    copies.frustumCulled = false
-    const density = new T.InstancedBufferAttribute(new Float32Array(TRAIL), 1)
-    root.add(copies)
-    parts.push({ part, copies, density, worn: null })
+    if (part.isSkinnedMesh) suit = part
   })
-  const ages = Array(TRAIL).fill(1)
+  const copies = Array.from({ length: TRAIL }, () => {
+    const uniforms = { far: { value: 0 } }
+    const material = lightSuit(
+      `uniform float far;
+void main(){
+ float rim=pow(1.-abs(dot(normalize(n),normalize(v))),1.5);
+ gl_FragColor=vec4(mix(vec3(1.,.2,.01),vec3(1.,.72,.25),rim)*(.12+rim)*far,1.);
+ #include <colorspace_fragment>
+}`,
+      uniforms,
+    )
+    // Each copy keeps the joints as they were when it was struck.
+    const joints = suit.skeleton.bones.map(() => ({ matrixWorld: new T.Matrix4() }))
+    const mesh = new T.SkinnedMesh(suit.geometry, material)
+    mesh.frustumCulled = false
+    mesh.bindMode = 'detached'
+    mesh.bind(new T.Skeleton(joints, suit.skeleton.boneInverses), new T.Matrix4())
+    root.add(mesh)
+    return { mesh, joints, far: uniforms.far, age: 1 }
+  })
   let clock = 0,
     index = 0
   return (dt, running) => {
@@ -346,32 +365,20 @@ void main(){
       clock = 0
       return
     }
-    if (!root.visible) ages.fill(1)
+    if (!root.visible) for (const copy of copies) copy.age = 1
     root.visible = true
     if ((clock -= dt) <= 0) {
-      clock = 0.037
-      const pose = index++ % TRAIL
-      ages[pose] = 0
+      clock = 0.05
+      const copy = copies[index++ % TRAIL]
+      copy.age = 0
+      copy.mesh.geometry = suit.geometry
       body.updateWorldMatrix(true, true)
-      for (const entry of parts) {
-        // Share the outfit's shapes, adding only how solid each copy is.
-        if (entry.worn !== entry.part.geometry) {
-          entry.worn = entry.part.geometry
-          const shape = new T.BufferGeometry()
-          shape.setIndex(entry.worn.index)
-          for (const name of ['position', 'normal'])
-            shape.setAttribute(name, entry.worn.getAttribute(name))
-          shape.setAttribute('density', entry.density)
-          entry.copies.geometry = shape
-        }
-        entry.copies.setMatrixAt(pose, entry.part.matrixWorld)
-        entry.copies.instanceMatrix.needsUpdate = true
-      }
+      suit.skeleton.bones.forEach((bone, i) => copy.joints[i].matrixWorld.copy(bone.matrixWorld))
     }
-    for (let i = 0; i < TRAIL; i++) ages[i] = Math.min(1, ages[i] + dt / 0.2)
-    for (const { density } of parts) {
-      ages.forEach((age, i) => density.setX(i, 0.62 * (1 - age) ** 1.3 * Math.min(1, age * 8)))
-      density.needsUpdate = true
+    for (const copy of copies) {
+      copy.age = Math.min(1, copy.age + dt / 0.22)
+      copy.mesh.visible = copy.age < 1
+      copy.far.value = 0.75 * (1 - copy.age) ** 1.4 * Math.min(1, copy.age * 6)
     }
   }
 }

@@ -24,7 +24,7 @@ export function createCharging({
   plotDash,
   dashTilt,
 }) {
-  const { body, runner, limbs } = avatar
+  const { body, runner, poses } = avatar
   const { localPlatforms, inside, HEAD_HEIGHT } = collision
 
   const JUMP_HEIGHT = 2.1675
@@ -56,6 +56,7 @@ export function createCharging({
     body.rotation.x = body.rotation.z = 0
   }
 
+  let chargeTime = 0
   function hoverStep(dt) {
     const h = powerState.hover
     h.rise = Math.max(0, h.rise - mechanics.gravity.normal * dt)
@@ -78,12 +79,12 @@ export function createCharging({
     pos.set(h.x, nextY, h.z)
     player.apex = Math.max(player.apex, pos.y)
     runner.rotation.y = player.yaw
-    body.rotation.x = T.MathUtils.damp(body.rotation.x, dashTilt(), 14, dt)
+    body.rotation.set(dashTilt(), 0, 0)
+    body.position.y = 0
+    player.leap = null
     player.camY = T.MathUtils.damp(player.camY, pos.y, 9, dt)
-    for (const { arm, leg, k } of limbs) {
-      arm.rotation.set(-0.25, 0, k * (0.68 + 0.38 * abilities.fraction))
-      leg.rotation.x = k * 0.26
-    }
+    chargeTime += dt
+    poses.charge(abilities.armed, abilities.fraction, chargeTime)
     collectRings()
   }
 

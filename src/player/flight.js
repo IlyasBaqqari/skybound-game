@@ -1,4 +1,3 @@
-import { wingArms } from '../cosmetics/flight-gear.js'
 import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
 import { mechanics } from '../core/mechanics.js'
 import { OPEN_SUIT, OPEN_CHUTE, gravityFor } from './flight-limits.js'
@@ -37,7 +36,7 @@ export function createFlight({
   const { clearFlight, wreck } = recovery
   const { gateAt, gateLanding } = gates
   const { height } = surface
-  const { runner, body, limbs } = avatar
+  const { runner, body, limbs, poses } = avatar
   const { waterAt, deepWater } = water
   const { finishLanding } = landing
 
@@ -277,10 +276,12 @@ export function createFlight({
     body.rotation.x = fromSuit ? -1.33 * open * (1 - brake) : 0
     body.position.y = fromSuit ? 1.05 * open * (1 - brake) : 0
     body.rotation.z = -roll * 0.35
-    for (const { leg, arm, k } of limbs) {
-      arm.rotation.set(0, 0, k * (wingArms + brake * 0.92))
-      leg.rotation.set(0.2, 0, k * 0.18)
-    }
+    if (fromSuit && !brake) poses.wingsuit(open, roll, player.deploy)
+    else
+      for (const { leg, arm, k } of limbs) {
+        arm.rotation.set(0, 0, k * 2.54)
+        leg.rotation.set(0.2, 0, k * 0.18)
+      }
     // The gathered canopy stays visibly narrow until the landing check switches.
     if (player.dome) {
       const t = Math.min(1, player.flight === 'land' ? 1 : player.deploy / OPEN_CHUTE)

@@ -111,7 +111,7 @@ const { group } = geometry
 const skyLayers = createSky({ geometry, scene, getFocus: () => runner.position })
 
 const avatar = createAvatar({ geometry, scene })
-const { runner, body, paint } = avatar
+const { runner, chest, paint } = avatar
 
 const world = group(scene),
   blocks = group(world),
@@ -178,7 +178,7 @@ const lowClouds = group(scene)
 
 const transition = { wipe: 0, returning: false, pendingLevel: null, pendingGuide: false }
 
-const gear = flightGear(body, runner, paint)
+const gear = flightGear(chest, runner, paint, avatar.limbs)
 const { suit, canopy, dome } = gear
 const equipment = createEquipment(session)
 const bolts = []

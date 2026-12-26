@@ -16,7 +16,7 @@ export function createView({
   dashTilt,
   $,
 }) {
-  const { player, powerState, pos, avatar } = actor
+  const { player, powerState, pos, avatar, abilities } = actor
   const { region, park, fieldFloor, seaFloor, water, surface } = terrain
   const { session } = progress
   const { camera, renderer, scene } = display
@@ -69,12 +69,29 @@ export function createView({
           : Math.atan(powerState.grade)
         : slideIncline(),
     })
-    if (!session.paused && !player.crash)
-      avatar.articulate(dt, {
-        speed: powerState.dash ? 30 : Math.hypot(player.vx, player.vz),
-        rise: player.ground ? 0 : player.vy,
-        wide: !!player.flight,
-      })
+    avatar.articulate(session.paused ? 0 : dt, {
+      speed: powerState.dash ? 30 : Math.hypot(player.vx, player.vz),
+      rise: player.ground ? 0 : player.vy,
+      yaw: runner.rotation.y,
+      wide: !!player.flight,
+      limp: !!player.crash,
+      charge: powerState.hover ? 0.35 + 0.65 * abilities.fraction : 0,
+      mode: player.flight
+        ? 'fly'
+        : powerState.dash
+          ? 'dash'
+          : player.swimming
+            ? 'swim'
+            : powerState.surfTime
+              ? 'surf'
+              : player.slidePose > 0.4
+                ? 'slide'
+                : powerState.hover
+                  ? 'charge'
+                  : player.climb || !player.ground
+                    ? 'air'
+                    : 'ground',
+    })
     runner.visible = camera.position.distanceTo(aim) > 1.18
     portal.draw(session.paused ? 0 : dt, runner, shadow, camera)
     if (tour.active) tour.frame(camera, aim, runner, shadow)

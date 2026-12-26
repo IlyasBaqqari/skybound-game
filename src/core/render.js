@@ -44,8 +44,8 @@ export function createRender({
   function render(now, dt) {
     resolution.watch(now)
     updateShadow()
-    drawSuit()
     const normalFov = followPlayer(dt)
+    drawSuit()
     drawEruption(region.isles, now * 0.001)
     motionTrail(
       session.paused ? 0 : dt,

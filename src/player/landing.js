@@ -76,7 +76,10 @@ export function createLanding({
     pos[c.axis] = c.from - c.n * c.travel * (0.3 * c.t + 0.7 * f)
     player.camY = T.MathUtils.damp(player.camY, pos.y, 14, dt)
     body.rotation.x = -0.55 * (1 - f)
-    for (const l of limbs) l.arm.rotation.x = 2.7 * (1 - f)
+    for (const { leg, arm, k } of limbs) {
+      arm.rotation.set(2.7 * (1 - f), 0, k * 0.12)
+      leg.rotation.x = k > 0 ? 1.25 * Math.sin(f * Math.PI) : -0.3 * (1 - f)
+    }
     if (c.t === 1) {
       player.climb = null
       finishLanding(c.p)

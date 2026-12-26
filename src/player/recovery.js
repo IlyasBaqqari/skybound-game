@@ -155,7 +155,8 @@ export function createRecovery({
     const up = nodes[1].p.clone().sub(nodes[0].p).normalize()
     body.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), up)
     body.position.copy(nodes[0].p).addScaledVector(up, -HIP)
-    const inv = body.quaternion.clone().invert()
+    const inv = body.quaternion.clone().invert(),
+      rest = new T.Vector3()
     limbs.forEach(({ arm, leg, shin, fore }, i) => {
       for (const [joint, end] of [
         [arm, i + 2],
@@ -165,7 +166,7 @@ export function createRecovery({
           .clone()
           .sub(body.position)
           .applyQuaternion(inv)
-          .sub(joint.position)
+          .sub(rest.fromArray(joint.userData.pivot))
           .normalize()
         joint.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), dir)
       }
