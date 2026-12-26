@@ -88,9 +88,11 @@ export function createView({
                 ? 'slide'
                 : powerState.hover
                   ? 'charge'
-                  : player.climb || !player.ground
-                    ? 'air'
-                    : 'ground',
+                  : player.climb
+                    ? 'climb'
+                    : player.ground
+                      ? 'ground'
+                      : 'air',
     })
     runner.visible = camera.position.distanceTo(aim) > 1.18
     portal.draw(session.paused ? 0 : dt, runner, shadow, camera)

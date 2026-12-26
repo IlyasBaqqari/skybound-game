@@ -5,13 +5,22 @@ export function createWalls({ actor, signals }) {
   const { effects, feedback } = signals
   function beginVault(hit, speed, dx, dz, rise) {
     const carry = Math.max(speed, effects.approach, 5) * 0.97
-    const duration = 0.09 + 0.038 * rise
+    const duration = 0.12 + 0.09 * rise
     const travel = Math.min(
       2.3,
       Math.max(0.85, carry * duration * 0.9),
       hit.axis === 'x' ? hit.p.w : hit.p.d,
     )
-    player.climb = { ...hit, t: 0, y: pos.y, from: pos[hit.axis], duration, travel }
+    player.climb = {
+      ...hit,
+      t: 0,
+      y: pos.y,
+      from: pos[hit.axis],
+      duration,
+      travel,
+      rise,
+      lead: player.lead ?? 1,
+    }
     const forward = Math.max(0.45, hit.inward)
     const side = hit.axis === 'x' ? dz : dx
     const scale = carry / Math.hypot(forward, side)

@@ -18,7 +18,7 @@ export function createPoses({ body, limbs, pose }) {
       leg.rotation.set(lx, k * ly, k * lz)
       arm.rotation.set(ax, k * ay, k * az)
     })
-    Object.assign(pose, { kind, knees, elbows, twist, coil, stretch, gaze })
+    Object.assign(pose, { kind, knees, elbows, twist, coil, stretch, gaze, grips: null })
   }
   const blend = (a, b, t) =>
     Object.fromEntries(
@@ -386,6 +386,72 @@ export function createPoses({ body, limbs, pose }) {
     })
   }
 
+  // Over a ledge. A low one is vaulted off one hand with the legs swept past. A high one is
+  // caught with both, pulled up, then stepped onto. `grip` finds where each hand goes.
+  function climb(t, high, lead, grip) {
+    const order = (pair) => mirror(lead, pair)
+    const pull = {
+      legs: order([
+        [0.95, 0.08],
+        [-0.12, 0.05],
+      ]),
+      knees: order([1.45, 0.5]),
+      arms: [
+        [2.2, 0.1],
+        [2.2, 0.1],
+      ],
+      elbows: [0.5, 0.5],
+    }
+    const press = {
+      legs: order([
+        [1.85, 0.12],
+        [-0.05, 0.05],
+      ]),
+      knees: order([2.05, 0.35]),
+      arms: [
+        [0.5, 0.2],
+        [0.5, 0.2],
+      ],
+      elbows: [0.4, 0.4],
+    }
+    const vault = {
+      legs: order([
+        [1.45, 0.3],
+        [1.05, -0.1],
+      ]),
+      knees: order([1.1, 1.75]),
+      arms: order([
+        [-0.3, 0.95],
+        [0.3, 0.3],
+      ]),
+      elbows: [0.4, 0.4],
+    }
+    const step = {
+      legs: order([
+        [0.75, 0.05],
+        [-0.55, 0.05],
+      ]),
+      knees: order([0.7, 0.6]),
+      arms: order([
+        [-0.55, 0.2],
+        [0.5, 0.2],
+      ]),
+      elbows: [1, 1],
+    }
+    const heave = smoothstep(t, 0.22, 0.6),
+      away = smoothstep(t, 0.72, 1)
+    const mantle = blend(pull, press, heave)
+    const now = blend(blend(vault, mantle, high), step, away)
+    now.stretch = 0.06 * high * (1 - heave) - 0.05 * sin(PI * away)
+    now.gaze = 0.35 * high * (1 - heave)
+    hold('climb', now)
+    body.position.set(0, 0, 0)
+    body.rotation.x = lerp(-0.22, lerp(0.06, -0.62, heave), high) * (1 - away) - 0.12 * away
+    body.rotation.z = -lead * 0.38 * (1 - high) * sin(PI * min(1, t * 1.15))
+    const grasp = smoothstep(t, 0, 0.16) * (1 - smoothstep(t, 0.66, 0.88))
+    pose.grips = limbs.map(({ k }) => ({ ...grip(k), hold: k === -lead ? grasp : grasp * high }))
+  }
+
   // A long drop: rocking on their front, arms windmilling and legs pedalling for ground
   // that isn't there. `amount` eases it in over whatever pose came before.
   function flail(amount, t) {
@@ -444,7 +510,7 @@ export function createPoses({ body, limbs, pose }) {
     })
   }
 
-  return { cadence, stride, jump, charge, superRun, wallRun, flail, dash, wingsuit }
+  return { cadence, stride, jump, charge, superRun, wallRun, climb, flail, dash, wingsuit }
 }
 
 // How far the arms lift to hold the wingsuit open.

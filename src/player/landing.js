@@ -22,7 +22,7 @@ export function createLanding({
   practiceLanding,
   gates,
 }) {
-  const { body, limbs, runner } = avatar
+  const { poses, runner } = avatar
   const { requestRespawn, nearSummit } = recovery
   const { reachGate } = gates
 
@@ -71,15 +71,36 @@ export function createLanding({
   function mantle(dt) {
     const c = player.climb
     c.t = Math.min(1, c.t + dt / c.duration)
-    const f = T.MathUtils.smoothstep(c.t, 0, 1)
-    pos.y = T.MathUtils.lerp(c.y, c.p.y, f)
-    pos[c.axis] = c.from - c.n * c.travel * (0.3 * c.t + 0.7 * f)
+    const { smoothstep, lerp } = T.MathUtils
+    // Up the face first, then over the top, so the body never passes through the edge.
+    const high = smoothstep(c.rise, 0.85, 1.25),
+      up = lerp(
+        Math.sin((Math.min(1, c.t / 0.62) * Math.PI) / 2),
+        // A beat to hang from the ledge before the pull.
+        smoothstep(c.t, 0.02, 0.76),
+        high,
+      ),
+      over = lerp(smoothstep(c.t, 0.05, 1.3) / 0.92, Math.max(0, (c.t - 0.3) / 0.7) ** 1.6, high)
+    pos.y = lerp(c.y, c.p.y, up) + 0.14 * (1 - high) * Math.sin(Math.PI * c.t)
+    pos[c.axis] = c.from - c.n * c.travel * Math.min(1, over)
     player.camY = T.MathUtils.damp(player.camY, pos.y, 14, dt)
-    body.rotation.x = -0.55 * (1 - f)
-    for (const { leg, arm, k } of limbs) {
-      arm.rotation.set(2.7 * (1 - f), 0, k * 0.12)
-      leg.rotation.x = k > 0 ? 1.25 * Math.sin(f * Math.PI) : -0.3 * (1 - f)
-    }
+    // Square up to the ledge while climbing it.
+    const across = c.axis === 'x' ? 'z' : 'x',
+      side = c.axis === 'x' ? player.vz : player.vx,
+      ahead = Math.max(0.1, Math.hypot(player.vx, player.vz)),
+      way = { [c.axis]: -c.n, [across]: (side / ahead) * lerp(0.8, 0.3, high) }
+    const angle = Math.atan2(-way.x, -way.z) - runner.rotation.y
+    runner.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 26)
+    // Hands plant on the platform just inside its lip, either side of the runner.
+    const lip = c.p[c.axis] + (c.n * (c.axis === 'x' ? c.p.w : c.p.d)) / 2,
+      yaw = runner.rotation.y,
+      right = { x: Math.cos(yaw), z: -Math.sin(yaw) }
+    c.hold ??= pos[across]
+    poses.climb(c.t, high, c.lead, (k) => ({
+      [c.axis]: lip - c.n * 0.09,
+      [across]: c.hold + k * right[across] * 0.36,
+      y: c.p.y + 0.05,
+    }))
     if (c.t === 1) {
       player.climb = null
       finishLanding(c.p)

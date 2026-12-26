@@ -3,6 +3,10 @@ import * as T from 'three'
 const { damp, clamp, lerp, smoothstep } = T.MathUtils
 const { sin, cos, abs, max, min, PI } = Math
 
+// From the shoulder to the elbow, and on to the palm.
+const UPPER = 0.25,
+  FORE = 0.3
+
 // A damped spring. `pull` is how tightly it holds and `drag` how soon it settles.
 function spring(pull, drag) {
   let at = 0,
@@ -54,11 +58,29 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     glanceTo = 0,
     nextGlance = 3,
     wideEyes = 0
-  const undo = new T.Quaternion(),
+  const goal = new T.Vector3(),
+    palm = new T.Vector3(),
+    turned = new T.Quaternion(),
+    undo = new T.Quaternion(),
     middle = new T.Vector3()
   for (const limb of limbs) {
     Object.assign(limb, { legNow: new T.Quaternion(), armNow: new T.Quaternion() })
     Object.assign(limb, { last: 0, bend: 0.1, elbow: 0.2, toe: 0 })
+  }
+
+  // Bend an arm so its hand lands on a point in the world.
+  function reach({ arm, armNow, upper, fore }, grip) {
+    if (!grip?.hold) return
+    arm.parent.updateWorldMatrix(true, false)
+    arm.parent.worldToLocal(goal.set(grip.x, grip.y, grip.z)).sub(arm.position)
+    const far = clamp(goal.length(), 0.14, UPPER + FORE - 0.01)
+    const fold =
+      PI - Math.acos(clamp((UPPER ** 2 + FORE ** 2 - far ** 2) / (2 * UPPER * FORE), -1, 1))
+    palm.set(0, -UPPER - FORE * cos(fold), -FORE * sin(fold)).normalize()
+    armNow.slerp(turned.setFromUnitVectors(palm, goal.normalize()), grip.hold)
+    upper.quaternion.copy(undo.copy(arm.quaternion).invert()).multiply(armNow)
+    fore.rotation.x = lerp(fore.rotation.x, fold, grip.hold)
+    fore.rotation.z *= 1 - grip.hold
   }
 
   // A ragdoll already has its own weight, so only the pose shows.
@@ -105,11 +127,13 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     // Limbs swing to each new pose, then track the stride closely.
     const rate = still
         ? 1e3
-        : lerp(
-            mode === 'air' ? 8 : 11,
-            wide ? 16 : mode === 'surf' ? 90 : mode === 'air' ? 15 : 46,
-            settled ** 2,
-          ),
+        : mode === 'climb'
+          ? 30
+          : lerp(
+              mode === 'air' ? 8 : 11,
+              wide ? 16 : mode === 'surf' ? 90 : mode === 'air' ? 15 : 46,
+              settled ** 2,
+            ),
       share = 1 - Math.exp(-rate * dt)
     // Only follow the finer pose while it belongs to what's being shown.
     const held = pose?.kind === mode && !still ? pose : null
@@ -236,6 +260,8 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     const open = still ? 1 : max(0.08, (1 + wideEyes) * (1 - shut))
     eyes.scale.set(1 + 0.12 * shut, open, 1)
     eyes.position.x = clamp(turning * 0.075, -0.035, 0.035)
+
+    if (held?.grips) limbs.forEach((limb, i) => reach(limb, held.grips[i]))
 
     // Kilts and skirts part round the thighs.
     limbs.forEach(({ legNow }, i) => {
