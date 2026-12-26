@@ -14,9 +14,9 @@ export function createJumps({ actor, progress, practiceRuns, feedback, terrain }
       player.vx *= gain
       player.vz *= gain
     }
-    if (!fast) player.chain = 0
-    else if (player.airTime >= mechanics.jump.chainAirTime) {
-      player.chain++
+    const links = fast && player.airTime >= mechanics.jump.chainAirTime
+    player.chain = links ? player.chain + 1 : 0
+    if (player.chain) {
       showFlow(player.chain)
       abilities.link(player.chain)
     }

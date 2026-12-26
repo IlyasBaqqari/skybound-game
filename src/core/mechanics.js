@@ -27,7 +27,7 @@ export const mechanics = {
     fastChainContact: 0.32,
     chainEnds: 0.34,
     // Least time in the air since the last jump for the next one to add to the
-    // chain. Quick hops up a hill keep the chain but earn nothing.
+    // chain. Anything shorter, such as quick hops up a hill, ends it.
     chainAirTime: 0.3,
   },
   // Open ground too steep to stand on. A grade is metres climbed per metre

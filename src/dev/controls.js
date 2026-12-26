@@ -179,7 +179,7 @@ export const CONTROLS = [
     key: 'chainAirTime',
     section: 'Flow',
     label: 'Shortest Chain Jump',
-    hint: 'Time in the air for a jump to earn Flow',
+    hint: 'Quicker hops end the Flow chain',
     words: 'spam cooldown gap delay quick hop uphill hill slope combo',
     min: 0,
     max: 1,

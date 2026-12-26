@@ -139,11 +139,11 @@ function run(){
  {const [x,z]=find(1,even(1.4,2.2))[0];setup(x,z,0);for(let i=0;i<60;i++)step(1/120);out.lean=[player.slidePose]
  player.ground=null;pos.y+=60;player.apex=pos.y;player.flight='glide';for(let i=0;i<120;i++)step(1/120);out.lean.push(player.slidePose)}
 
- // Holding jump up a hill earns no Flow and keeps the chain so far. Flat ground
- // still builds one.
- const hop=([x,z],chain=0)=>{
+ // Holding jump up a hill earns no Flow and ends the chain so far. Normal jumps
+ // straight afterwards start a new one.
+ const hop=([x,z],chain=0,air=0)=>{
  const flat=grade(x,z)<.1,[a,b]=flat?[1,0]:uphill(x,z)
- setup(x,z,facing(a,b));player.vx=a*13;player.vz=b*13;player.pace=1;player.contact=.05;player.airTime=0;player.chain=chain;abilities.points=0
+ setup(x,z,facing(a,b));player.vx=a*13;player.vz=b*13;player.pace=1;player.contact=.05;player.airTime=air;player.chain=chain;abilities.points=0
  keys.add('KeyW');setTouchSprint(true)
  let jumps=0
  for(let i=0;i<(flat?200:60);i++){player.buffer=.1;step(1/120);if(!player.buffer)jumps++}
@@ -151,7 +151,7 @@ function run(){
  }
  const hills=find(12,(x,z)=>!wet(x,z)&&[0,3,6,9].every(d=>{const [a,b]=uphill(x,z),g=grade(x+a*d,z+b*d);return g>.5&&g<.95}))
  const flats=find(12,(x,z)=>[-3,0,4,8,12,16,20,24,28].every(d=>!wet(x+d,z)&&clear(x+d,z)&&grade(x+d,z)<.08))
- out.flow={jumps:Math.min(...hills.map(p=>hop(p).jumps)),hills:Math.max(...hills.map(p=>hop(p).points)),grown:Math.max(...hills.map(p=>hop(p).chain)),kept:Math.min(...hills.map(p=>hop(p,2).chain)),flats:Math.min(...flats.map(p=>hop(p).chain))}
+ out.flow={jumps:Math.min(...hills.map(p=>hop(p).jumps)),hills:Math.max(...hills.map(p=>hop(p).points)),grown:Math.max(...hills.map(p=>hop(p).chain)),kept:Math.max(...hills.map(p=>hop(p,5).chain)),flats:Math.min(...flats.map(p=>hop(p,5).chain)),carried:Math.max(...flats.map(p=>hop(p,5).chain)),normal:Math.min(...flats.map(p=>hop(p,5,.4).chain))}
 
  // Turning it off gives back the old footing.
  slope.slides=false
@@ -174,6 +174,6 @@ try{
  assert(r.kicks.count>=8,'kicks');assert.equal(r.kicks.crashed,0,'kicks land in a slide');assert.equal(r.kicks.held,0,'a power ends the kick');assert.equal(r.kicks.survivedFall,0,'a kick is no parachute')
  assert(r.lean[0]>.9&&r.lean[1]<.05,'camera lean ends')
  assert(r.flow.jumps>2,'hops uphill');assert.equal(r.flow.hills,0,'no Flow from hopping uphill');assert.equal(r.flow.grown,0,'no chain from hopping uphill')
- assert.equal(r.flow.kept,2,'a hill keeps the chain');assert(r.flow.flats>=2,'flat jumps still chain')
+ assert.equal(r.flow.kept,0,'hopping uphill ends the chain');assert(r.flow.flats>=2&&r.flow.carried<5,'normal jumps then start a new chain');assert(r.flow.normal>=7,'normal jumps carry a chain on')
  assert.equal(r.off,0,'off');assert.deepEqual(errors,[])
 }finally{await browser.close()}
