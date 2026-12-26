@@ -136,6 +136,8 @@ export function panel(kit) {
  <label>Haze<input type="range" id="mist" min="0" max="4" step=".05"></label>
  <button id="resetLight" class="wide">Reset lighting</button>
  <h3>Playtest</h3>
+ <label>Player<select id="player">${options(['Everything unlocked', 'Test save'])}</select></label>
+ <p class="note">The developer tools edit the test save. Press \` in a playtest to open them.</p>
  <label>Starting power<select id="power">${options(['None', 'Jump', 'Dash', 'Run'])}</select></label></section>
 
  <section id="sound"><h2>Music</h2>
@@ -189,28 +191,29 @@ export function panel(kit) {
  <div class="actions"><button id="ground">Drop to ground</button><button id="clone">Duplicate</button><button id="saveVariant">Save to library</button><button id="measure">Measure to next</button><button id="customise">Replace with editable platform</button><button id="revert">Restore original</button><button id="delete" class="danger">Delete</button></div>
  <p class="note" id="report"></p></section></aside>
 
- <div id="map"><canvas id="minimap" width="392" height="392" title="Click to travel"></canvas><button id="expandMap" title="Open the full map" aria-label="Open the full map">⤢</button></div>
- <div id="hint"></div>
- <div id="fly"><button data-key="Q">Down</button><button data-key="W">Forward</button><button data-key="E">Up</button><button data-key="A">Left</button><button data-key="S">Back</button><button data-key="D">Right</button></div>
- <div id="dock" role="toolbar" aria-label="Edit and view">
- <button id="select" class="on" title="Select (Esc)">Select</button><button id="translate" title="Move (G)">Move</button><button id="rotate" title="Rotate (R)">Rotate</button><button id="scale" title="Scale (T)">Scale</button><button id="extrude" title="Pull one face (X)">Extrude</button>
- <span class="divider"></span><button id="focus" title="Frame the selection (F)">Focus</button><button id="top" title="Look straight down">Top</button><button id="home" title="Go to the start">Home</button>
- <span class="divider"></span><div class="menu up"><button id="viewMenu" aria-haspopup="true" aria-expanded="false">View ⌄</button><div class="popover" hidden>
- <h3>Camera</h3>${segmented('cameraModes', [
+ <div id="nav"><div id="map"><canvas id="minimap" width="392" height="392" title="Click to travel"></canvas><button id="expandMap" title="Open the full map" aria-label="Open the full map">⤢</button></div>
+ <div id="cam" role="group" aria-label="Camera">
+ ${segmented('cameraModes', [
    ['flat', 'Level'],
    ['free', 'Fly'],
    ['orbit', 'Orbit'],
  ])}
- <label>Speed<input id="speed" type="range" value="30" min="3" max="150"></label>
+ <label title="Scroll while holding the right button to change it">Speed<input id="speed" type="range" value="30" min="3" max="150"><output id="speedOut">30</output></label>
+ <div class="views"><button id="focus" title="Frame the selection (F)">Focus</button><button id="home" title="Go to the start (Home)">Start</button><button id="overview" title="See the whole scene">All</button><button id="top" title="Look straight down (8)">Top</button><button id="front" title="Look north (9)">Front</button><button id="side" title="Look west (0)">Side</button></div>
+ <details id="camHelp"><summary>Mouse and keys</summary><dl><dt>Drag</dt><dd>Orbit</dd><dt>Right-drag</dt><dd id="lookHelp">Look around</dd><dt>Middle-drag</dt><dd>Pan</dd><dt>Scroll</dt><dd>Zoom to pointer</dd><dt>W A S D</dt><dd>Move</dd><dt>Q E</dt><dd>Down, up</dd><dt>Shift</dt><dd>Faster</dd><dt>1 2 3</dt><dd>Level, Fly, Orbit</dd></dl></details></div></div>
+ <div id="hint"></div>
+ <div id="fly"><button data-key="Q">Down</button><button data-key="W">Forward</button><button data-key="E">Up</button><button data-key="A">Left</button><button data-key="S">Back</button><button data-key="D">Right</button></div>
+ <div id="dock" role="toolbar" aria-label="Edit and view">
+ <button id="select" class="on" title="Select (Esc)">Select</button><button id="translate" title="Move (G)">Move</button><button id="rotate" title="Rotate (R)">Rotate</button><button id="scale" title="Scale (T)">Scale</button><button id="extrude" title="Pull one face (X)">Extrude</button>
+  <span class="divider"></span><div class="menu up"><button id="viewMenu" aria-haspopup="true" aria-expanded="false">Snapping and display ⌄</button><div class="popover" hidden>
  <h3>Snapping</h3><label>Distance (m)<select id="snap">${options(['Off', '0.25', '0.5', '1', '2', '5'])}</select></label>
  <label>Angle (°)<select id="angle">${options(['Off', '5', '15', '30', '45', '90'])}</select></label>
  <h3>Display</h3><label>Render scale<select id="quality">${options(['Auto', 'Full', 'Balanced', 'Fast'])}</select></label>
- <label class="check">Minimap<input id="showMap" type="checkbox" checked></label>
+ <label class="check">Map and camera<input id="showMap" type="checkbox" checked></label>
  <label class="check">Colliders<input id="collision" type="checkbox"></label>
  <label class="check">Last run<input id="trail" type="checkbox" checked></label>
  <label class="check">Movement pad<input id="pad" type="checkbox"></label>
- <button id="hidePanels" class="wide" title="Tab">Hide panels</button>
- <p class="note">Drag to orbit, right-drag to pan, scroll to zoom. WASD moves, Q and E change height, Shift goes faster.</p></div></div></div>
+ <button id="hidePanels" class="wide" title="Tab">Hide panels</button></div></div></div>
  <footer><span id="status" role="status"></span><span class="spacer"></span><span id="landReadout"></span><span id="stats"></span></footer>
 
  <dialog id="browser"><div class="dialogHead"><h2>Scene library</h2><button id="newScene" class="accent">New scene</button><button id="closeBrowser" aria-label="Close">×</button></div>
@@ -227,9 +230,9 @@ export function panel(kit) {
  <dialog id="published"><h2>Edits sent to the game</h2><p id="publishedInfo"></p><ul id="publishedSkips"></ul><p class="note">Only moved, resized, turned and removed originals are sent. New pieces, terrain, water, paths, areas and collectibles stay in Studio.</p><div class="row"><button id="publishedClose" class="accent">Done</button></div></dialog>
  <dialog id="unsaved"><h2>Keep your changes?</h2><p id="pending" class="note"></p><div class="row"><button id="stay">Cancel</button><button id="discard" class="danger">Discard</button><button class="accent" id="saveSwitch">Save and switch</button></div></dialog>
  <dialog id="mapDialog"><div class="dialogHead"><h2 id="mapTitle"></h2><span id="mapCount"></span><button id="closeMap" aria-label="Close">×</button></div><canvas id="bigMap" width="920" height="920"></canvas><p class="note">Click anywhere to travel there.</p></dialog>
- <div id="busy" hidden></div>
+ <div id="busy" hidden><i></i><span></span></div>
  </div>
- <div id="testing" hidden><button id="back">Edit · Esc</button><button id="restart">Retry</button><span id="run"></span></div>`
+ <div id="testing" hidden><button id="back">Edit · Esc</button><button id="restart">Retry</button><button id="devOpen" title="Developer tools">Dev tools · \`</button><span id="run"></span></div>`
   for (const key of ['x', 'y', 'z', 'w', 'h', 'd'])
     $('xyz'.includes(key) ? 'location' : 'dimensions').insertAdjacentHTML(
       'beforeend',
@@ -275,7 +278,7 @@ export function panel(kit) {
   ui.addEventListener('pointerdown', (e) => close(e.target.closest('.menu')), true)
   $('fly').hidden = true
   $('pad').onchange = () => ($('fly').hidden = !$('pad').checked)
-  $('showMap').onchange = () => ($('map').hidden = !$('showMap').checked)
+  $('showMap').onchange = () => ($('nav').hidden = !$('showMap').checked)
   $('hidePanels').onclick = () => {
     const hidden = $('work').classList.toggle('minimal')
     $('hidePanels').textContent = hidden ? 'Show panels' : 'Hide panels'

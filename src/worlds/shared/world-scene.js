@@ -52,5 +52,5 @@ export function createWorldScene({
     shadowCenter.set(999, 999, 999)
     renderer.shadowMap.needsUpdate = true
   }
-  return { setClimate, clearObjects, finishScene, rings }
+  return { setClimate, clearObjects, finishScene, showFountains, rings }
 }

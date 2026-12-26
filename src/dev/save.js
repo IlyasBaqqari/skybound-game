@@ -53,7 +53,8 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
       index,
       name: area.name,
       color: area.color,
-      ids: rings.filter((r) => r.area === area).map((r) => r.ringId),
+      // Studio groups rings by its own areas, and keeps the original here.
+      ids: rings.filter((r) => (r.sourceArea ?? r.area) === area).map((r) => r.ringId),
     }))
   }
   // Only needed when the tools open during training, before Highland exists.

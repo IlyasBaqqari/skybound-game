@@ -68,7 +68,7 @@ export async function createStudio(game) {
   const { $, ui, thumbnail } = chrome
   const style = document.createElement('style')
   style.textContent =
-    'body.editing > :not(#game,#studio,script,style){display:none!important} body:not(.editing)>header{top:56px!important}'
+    'body.editing > :not(#game,#studio,#loading,script,style){display:none!important} body:not(.editing)>header{top:56px!important}'
   document.head.append(style)
   document.body.classList.add('editing')
   const storage = await database().catch(() => null)
@@ -76,8 +76,10 @@ export async function createStudio(game) {
     camera = display.camera.clone()
   const gizmo = new TransformControls(camera, viewport)
   const orbit = new OrbitControls(camera, viewport)
-  orbit.maxDistance = 700
+  orbit.maxDistance = 900
   orbit.minDistance = 0.5
+  orbit.zoomToCursor = true
+  orbit.mouseButtons.MIDDLE = T.MOUSE.PAN
   gizmo.setSize(0.78)
   const layer = new T.Group(),
     helpers = new T.Group(),
@@ -315,6 +317,32 @@ export async function createStudio(game) {
   function home() {
     focus(race.start, 22)
   }
+  // Buttons glide, so it's clear where the camera went. Any other input stops it.
+  let gliding = null
+  function glide(eye, target) {
+    gliding = {
+      from: [camera.position.clone(), orbit.target.clone()],
+      to: [eye, target],
+      t: 0,
+    }
+    invalidate()
+  }
+  function stepGlide(dt) {
+    if (!gliding) return
+    gliding.t = Math.min(1, gliding.t + dt / 0.3)
+    const { from, to, t } = gliding,
+      s = T.MathUtils.smoothstep(t, 0, 1)
+    camera.position.lerpVectors(from[0], to[0], s)
+    orbit.target.lerpVectors(from[1], to[1], s)
+    if (t === 1) gliding = null
+    motion()
+  }
+  // Look at the same spot from a set side.
+  function lookFrom(x, y, z) {
+    const target = current() ? pivot() : orbit.target.clone()
+    const eye = new T.Vector3(x, y, z).multiplyScalar(Math.max(12, orbit.getDistance()))
+    glide(eye.add(target), target)
+  }
   function overhead(distance) {
     camera.position
       .copy(orbit.target)
@@ -347,10 +375,11 @@ export async function createStudio(game) {
     }
     $('hint').textContent =
       next === 'flat'
-        ? 'Level travel · WASD to move · Q / E for height'
+        ? 'Level · WASD keeps your height · Right-drag to look'
         : next === 'free'
           ? 'Fly · W follows your view · Right-drag to look'
-          : 'Orbit · Drag around the pivot · Scroll to zoom'
+          : 'Orbit · Drag around the pivot · Right-drag to pan'
+    $('lookHelp').textContent = next === 'orbit' ? 'Pan' : 'Look around'
   }
   $(cameraMode).classList.add('on')
   for (const k of ['flat', 'free', 'orbit']) $(k).onclick = () => setCamera(k)
@@ -363,8 +392,9 @@ export async function createStudio(game) {
         if (current()) orbit.target.copy(pivot())
         orbit.update()
       }
-      if (cameraMode === 'free' && e.button === 2) {
+      if (cameraMode !== 'orbit' && e.button === 2) {
         e.stopImmediatePropagation()
+        gliding = null
         viewport.setPointerCapture(e.pointerId)
         look = {
           x: e.clientX,
@@ -389,22 +419,46 @@ export async function createStudio(game) {
       .addScaledVector(camera.getWorldDirection(new T.Vector3()), look.dist)
     orbit.update()
   })
+  function setSpeed(value) {
+    $('speed').value = value
+    $('speedOut').textContent = $('speed').value
+  }
+  $('speed').oninput = () => setSpeed($('speed').value)
+  viewport.addEventListener(
+    'wheel',
+    (e) => {
+      gliding = null
+      if (!look) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      setSpeed(number('speed', 3, 150) * Math.exp(-e.deltaY / 500))
+      $('hint').textContent = 'Camera speed ' + $('speed').value + ' m/s'
+    },
+    { capture: true, passive: false },
+  )
+  viewport.addEventListener('pointerdown', () => (gliding = null), true)
   viewport.addEventListener('lostpointercapture', () => {
     look = null
     orbit.mouseButtons.LEFT = brush || liquid ? null : T.MOUSE.ROTATE
   })
-  $('home').onclick = home
+  $('home').onclick = () => {
+    const p = new T.Vector3().copy(race.start)
+    glide(p.clone().add(new T.Vector3(15.8, 17.2, 22)), p)
+  }
   $('focus').onclick = () => {
     const o = current()
-    if (o) {
-      const centre = pivot()
-      const dir = camera.position.clone().sub(orbit.target).normalize()
-      orbit.target.copy(centre)
-      camera.position.copy(centre).addScaledVector(dir, Math.max(4, o.h, o.w, o.d) * 1.9)
-      setCamera('orbit')
-    }
+    if (!o) return notify('Select something to focus on it')
+    const centre = pivot()
+    const dir = camera.position.clone().sub(orbit.target).normalize()
+    glide(centre.clone().addScaledVector(dir, Math.max(4, o.h, o.w, o.d) * 1.9), centre)
   }
-  $('top').onclick = () => overhead(18)
+  $('overview').onclick = () => {
+    const far = region.limit * (camera.aspect < 1.3 ? 1.9 : 1.45)
+    glide(new T.Vector3(0, far * 0.78, far * 0.7), new T.Vector3(0, 10, 0))
+  }
+  $('top').onclick = () => lookFrom(0, 1, 0.001)
+  $('front').onclick = () => lookFrom(0, 0.12, 1)
+  $('side').onclick = () => lookFrom(1, 0.12, 0)
   function button(parent, title, fn, on = false) {
     const b = document.createElement('button')
     b.textContent = title
@@ -625,7 +679,7 @@ export async function createStudio(game) {
           ? 'Drag a ring · X pitch · Y yaw · Z roll'
           : areas.visible && !current()
             ? 'Click an area to edit it, or draw a new one'
-            : 'Click to select · F to orbit · Alt-drag to look around'
+            : 'Click to select · Drag to orbit · Right-drag to look around'
   }
   function select(id) {
     if (sourceProxy) {
@@ -738,7 +792,8 @@ export async function createStudio(game) {
     volume.rebuild()
     basins.rebuild(true)
   }
-  async function load(n, discard = false) {
+  // A kept draft is one already open, put back after the page or world changed.
+  async function load(n, discard = false, kept = null) {
     if (loading) return
     const template = sceneTitle.info(n),
       base = template?.source ?? n
@@ -761,13 +816,14 @@ export async function createStudio(game) {
     }
     loading = true
     $('busy').hidden = false
-    $('busy').textContent = 'Opening ' + title + '…'
+    $('busy').lastChild.textContent = 'Opening ' + title
     keys.clear()
     $('work').inert = true
     try {
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      const data = storage ? await storage('scene:' + n) : null
-      const next = data ? validate(data) : { draft: blank(), music: null }
+      const data = kept ?? (storage ? await storage('scene:' + n) : null)
+      const next = kept ?? (data ? validate(data) : { draft: blank(), music: null })
+      const eye = kept?.history && [camera.position.clone(), orbit.target.clone()]
       level = n
       basins.clear()
       volume.clear()
@@ -794,13 +850,18 @@ export async function createStudio(game) {
       if (shipped) draft.edits = shipped.edits
       $('publish').hidden = n > 2
       selected = measuring = null
-      past.length = future.length = 0
+      if (!kept?.history) past.length = future.length = 0
       test.clear()
-      chrome.open('library')
-      home()
+      if (eye) {
+        camera.position.copy(eye[0])
+        orbit.target.copy(eye[1])
+      } else {
+        chrome.open('library')
+        home()
+      }
       refresh(!!(draft.brushes.length || draft.volumes.length))
       variants.reset()
-      setDirty(false)
+      setDirty(!!kept?.dirty)
       minimap.refresh()
       $('report').textContent = ''
       document.title = 'Skybound Studio · ' + title
@@ -1594,7 +1655,7 @@ export async function createStudio(game) {
       select(pick())
     }
   })
-  function play(start = false) {
+  function play(start = false, at = null) {
     isolate(false)
     clearHover()
     game.collision.indexIsles()
@@ -1607,7 +1668,8 @@ export async function createStudio(game) {
       return
     }
     cast(innerWidth / 2, innerHeight / 2)
-    const p = start ? race.start : o?.solid ? { x: o.x, y: o.y + o.h, z: o.z } : hit() || race.start
+    const p =
+      at ?? (start ? race.start : o?.solid ? { x: o.x, y: o.y + o.h, z: o.z } : hit() || race.start)
     keys.clear()
     $('faces').hidden = true
     chrome.close()
@@ -1631,11 +1693,7 @@ export async function createStudio(game) {
         : undefined
     for (const place of areas.places) place.found = 0
     for (const ring of game.rings) if (!ring.visible && ring.area) ring.area.found++
-    test.start(
-      draft.objects,
-      p,
-      start ? race.start.heading || 0 : camera.rotation.clone().reorder('YXZ').y,
-    )
+    test.start(draft.objects, p, start ? p.heading || 0 : camera.rotation.clone().reorder('YXZ').y)
   }
   $('play').onclick = () => play()
   $('spawn').onclick = () => play(true)
@@ -1643,6 +1701,8 @@ export async function createStudio(game) {
     'keydown',
     (e) => {
       if (test.active) {
+        // Escape closes the developer tools or a game menu first.
+        if (document.querySelector('dialog[open]')) return
         if (e.code === 'Escape' || e.code === 'F7') {
           e.preventDefault()
           e.stopImmediatePropagation()
@@ -1695,6 +1755,16 @@ export async function createStudio(game) {
       const id = { KeyG: 'translate', KeyR: 'rotate', KeyT: 'scale', KeyX: 'extrude' }[e.code]
       if (current() && id) tool(id)
       if (e.code === 'KeyF') $('focus').click()
+      const view = {
+        Digit1: 'flat',
+        Digit2: 'free',
+        Digit3: 'orbit',
+        Digit8: 'top',
+        Digit9: 'front',
+        Digit0: 'side',
+        Home: 'home',
+      }[e.code]
+      if (view) $(view).click()
       if (e.code === 'Delete' || e.code === 'Backspace') $('delete').click()
       if (e.code === 'F5') {
         e.preventDefault()
@@ -1766,13 +1836,19 @@ export async function createStudio(game) {
     }
     isolate(chrome.tool === 'terrainTab' && $('isolate').checked)
     if (wasPlaying) {
+      dev?.stop()
       invalidate()
       volume.play(false)
       basins.play(false)
       navigation.resolveArea = navigation.markers = undefined
+      actor.avatar.shadow.visible = false
+      if (test.away) {
+        wasPlaying = false
+        load(level, true, { draft, music, dirty, history: true })
+        return true
+      }
       areas.sync()
       light()
-      actor.avatar.shadow.visible = false
       for (const r of game.rings) r.visible = true
       native.sync(draft.edits)
       kit.sync(draft.style, native.entries, areas.placeFor)
@@ -1781,6 +1857,7 @@ export async function createStudio(game) {
     }
     // Only render when something has changed. Keep input and the audio clock
     // responsive without continuously drawing a static million-triangle world.
+    stepGlide(dt)
     if (!invalid && !keys.size && !pointer && !painting && !dragging) {
       if (now - last > 1500) {
         last = now
@@ -1791,6 +1868,7 @@ export async function createStudio(game) {
     }
     invalid = false
     if (keys.size) {
+      gliding = null
       const dir = camera.getWorldDirection(new T.Vector3())
       if (cameraMode !== 'free') dir.y = 0
       dir.normalize()
@@ -1817,13 +1895,18 @@ export async function createStudio(game) {
     camera.updateMatrixWorld()
     drawFaces(mode === 'extrude')
     lighting.sky.position.copy(camera.position)
+    // From far away the haze would hide the whole scene.
+    const { density } = scene.fog
+    scene.fog.density *= Math.min(1, 90 / orbit.getDistance())
+    waterMaterial.uniforms.mist.value = scene.fog.density
     // Clouds would hide the ground when working from above.
     const clouds = camera.getWorldDirection(new T.Vector3()).y < -0.6 ? game.clouds : [],
       shown = clouds.map((c) => c.visible)
     for (const c of clouds) c.visible = false
     renderer.render(scene, camera)
     clouds.forEach((c, i) => (c.visible = shown[i]))
-    if (!$('map').hidden) minimap.draw()
+    scene.fog.density = density
+    if (!$('nav').hidden) minimap.draw()
     frames++
     if (now - last > 600) {
       const info = renderer.info.render
@@ -1845,6 +1928,37 @@ export async function createStudio(game) {
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
   })
+  $('devOpen').onclick = () => dev?.open()
+  const kept = await storage?.('recover').catch(() => null)
   await load(0)
+  // The developer tools note Highland's rings as they load, so open it first.
+  const dev = await game.devTools({
+    playing: () => test.active,
+    leave() {
+      if (!test.active || test.away) return
+      test.leave()
+      navigation.resolveArea = navigation.markers = undefined
+      basins.clear()
+      volume.clear()
+    },
+    // Changes to the test save need a fresh page. Keep the draft and the playtest.
+    async reload() {
+      const { pos, player } = actor
+      const at = { x: pos.x, y: pos.y, z: pos.z, heading: player.yaw }
+      await storage?.('recover', { level, draft, music, dirty, at: test.active ? at : null })
+      dirty = false
+      location.reload()
+    },
+  })
+  if (kept) {
+    await storage.remove('recover')
+    await sceneTitle.ready()
+    if (sceneTitle.info(kept.level) || kept.level !== 0 || kept.dirty)
+      await load(kept.level, true, kept)
+    if (kept.at) {
+      play(true, kept.at)
+      dev.arrive()
+    }
+  }
   return { frame }
 }

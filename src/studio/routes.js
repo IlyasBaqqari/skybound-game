@@ -34,8 +34,7 @@ export function trainingRoute(point, heading, gap, rise) {
 }
 
 // The same launch rule as groundJump in jumps.js. Its curve runs between two
-// fixed speeds. An edge jump also adds 1.9 m/s along the ground.
-const edgeGain = 1.9
+// fixed speeds. An edge jump also adds speed along the ground.
 function launches() {
   const { movement, jump } = mechanics,
     lift = (speed) =>
@@ -44,7 +43,7 @@ function launches() {
   return [
     ['Walk', walk, lift(walk), 0xffdd6a],
     ['Run', run, lift(run), 0x61f6cd],
-    ['Edge', run + edgeGain, lift(run) + jump.edgeBonus, 0xff8766],
+    ['Edge', run + jump.edgeSpeed, lift(run) + jump.edgeBonus, 0xff8766],
   ]
 }
 

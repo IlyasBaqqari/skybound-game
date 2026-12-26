@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { format, resolveConfig } from 'prettier'
 import { viteSingleFile } from 'vite-plugin-singlefile'
+import { studioLoading } from './src/studio/loading-screen.js'
 
 const editFiles = /\/src\/worlds\/edits\/(highland-park|saffron-rift|solara-isles)\.json$/
 // Lets Studio write its world edit files, and nothing else. It exists only on
@@ -43,14 +44,18 @@ export default ({ mode }) => ({
       handleHotUpdate({ file }) {
         if (editFiles.test(file)) return []
       },
-      transformIndexHtml() {
-        return [
-          {
-            tag: 'script',
-            injectTo: 'head-prepend',
-            children: "Object.defineProperty(window,'localStorage',{value:window.sessionStorage})",
-          },
-        ]
+      transformIndexHtml(html) {
+        return {
+          html: studioLoading(html),
+          tags: [
+            {
+              tag: 'script',
+              injectTo: 'head-prepend',
+              children:
+                "Object.defineProperty(window,'localStorage',{value:window.sessionStorage})",
+            },
+          ],
+        }
       },
     },
   ],

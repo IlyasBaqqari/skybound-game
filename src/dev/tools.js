@@ -77,11 +77,24 @@ const TIP_OF = {
   raw: 'raw',
 }
 
-// main.js calls this once, only under `npm run dev:tools`.
-export function mountDevTools(game) {
+// main.js calls this once, under `npm run dev:tools` or in Studio. Studio passes
+// a host: the tools only answer during its playtests, and it reloads the page
+// itself so unsaved work survives.
+export function mountDevTools(game, host) {
+  if (host) {
+    const { build } = game
+    game = {
+      ...game,
+      build(level) {
+        host.leave()
+        build(level)
+      },
+    }
+  }
+  const refresh = () => (host ? host.reload() : location.reload())
   const { $, session, region, pos, journey, tide, menu, resume, hud } = game
   connectSwitches(game.abilities, game.spares)
-  backup.onEndedElsewhere(() => location.reload())
+  backup.onEndedElsewhere(refresh)
   // Changed settings outlast a refresh, so the save has to stay protected too.
   try {
     if (active().length) backup.protect()
@@ -315,13 +328,15 @@ export function mountDevTools(game) {
   }
 
   function reload(next) {
+    // Studio opens its own scene again, so only the spot and the tab matter.
+    if (host) next = { tab: next.tab ?? tab, spot: warp.here().spot }
     try {
       sessionStorage.setItem(RETURN, JSON.stringify(next))
     } catch {}
     dialog.close()
     loading.hidden = false
     // Give the message a frame to appear before the page goes away.
-    setTimeout(() => location.reload(), 60)
+    setTimeout(refresh, 60)
   }
   function apply(next = { ...warp.here(), tab }) {
     attempt(() => {
@@ -355,7 +370,7 @@ export function mountDevTools(game) {
     if (!next) return
     if (TABS.some((t) => t.id === next.tab)) tab = next.tab
     // Training, tours and first-visit cards have to start the normal way.
-    if (!journey.ready) return
+    if (!journey.ready && !host) return
     if (next.level) {
       warp.toLevel(next.level)
       if (!next.tab && newLesson(next.level)) game.beginGuide()
@@ -500,10 +515,7 @@ export function mountDevTools(game) {
             }),
             button('Apply Save Changes', 'primary', () => apply()),
           ]
-        : [
-            button('Reload Page', '', () => location.reload()),
-            button('Resume Game', 'primary', closeAndPlay),
-          ]),
+        : [button('Reload Page', '', refresh), button('Resume Game', 'primary', closeAndPlay)]),
     )
   }
   // Redrawing replaces the control in use, so hand the focus to its successor.
@@ -615,7 +627,7 @@ export function mountDevTools(game) {
   window.addEventListener(
     'keydown',
     (e) => {
-      if (document.querySelector('dialog[open]')) return
+      if (document.querySelector('dialog[open]') || (host && !host.playing())) return
       const plain = !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey
       if (isShortcut(e)) {
         // Otherwise the key is typed into the search box.
@@ -740,7 +752,20 @@ export function mountDevTools(game) {
   }
 
   drawPill()
-  arrive()
+  if (!host) arrive()
   positionTrigger()
   document.body.dataset.devTools = 'ready'
+  return {
+    arrive,
+    open: () => {
+      $('pause').click()
+      if (!overlay.hidden) open(true)
+    },
+    // Hand the screen and camera back when a playtest ends.
+    stop() {
+      view.setFree(false)
+      view.setClean(false)
+      dialog.close()
+    },
+  }
 }

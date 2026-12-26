@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { sliceSlotCost } from '../player/abilities.js'
+import { items as equipmentList } from '../player/equipment.js'
 import { collider, dispose, role } from './catalog.js'
 
 export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, music, onCollect) {
@@ -23,7 +25,9 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     line,
     count = 0,
     elapsed = 0,
-    ended = false
+    ended = false,
+    away = false,
+    owned = null
   const collected = new Set()
   const worldProgress = new Set()
   let originals = []
@@ -63,8 +67,23 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     resume()
     route = []
   }
+  // Playtests start with every power and item, unless the test save should decide.
+  function lend(on) {
+    if (on) {
+      owned = { has: abilities.has, sliceCount: abilities.sliceCount }
+      abilities.has = () => true
+      abilities.sliceCount = () => sliceSlotCost
+      for (const id of Object.keys(equipmentList)) game.equipment.find(id)
+    } else if (owned) {
+      Object.assign(abilities, owned)
+      owned = null
+    }
+    if (!session.mode && !session.studioBlank && !away) game.spares.refresh()
+  }
   function start(objects, point, heading) {
     if (active) return
+    away = false
+    lend($('player').selectedIndex === 0)
     initial = { ...point, heading }
     checkpoint = initial
     originals = game.rings.slice()
@@ -104,12 +123,17 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
   function exit() {
     if (!active) return
     music.stop()
-    while (game.bolts.at(-1)?.studio) game.bolts.pop().o.removeFromParent()
-    if (!session.mode) {
-      for (const r of originals) if (!r.visible && r.position.y > -9999) worldProgress.add(r.ringId)
+    lend(false)
+    // Another world was opened from the developer tools, so none of this is left.
+    if (!away) {
+      while (game.bolts.at(-1)?.studio) game.bolts.pop().o.removeFromParent()
+      if (!session.mode) {
+        for (const r of originals)
+          if (!r.visible && r.position.y > -9999) worldProgress.add(r.ringId)
+      }
+      for (const r of game.rings) if (r.parent === layer) r.removeFromParent()
+      game.rings.splice(0, game.rings.length, ...originals)
     }
-    for (const r of game.rings) if (r.parent === layer) r.removeFromParent()
-    game.rings.splice(0, game.rings.length, ...originals)
     for (const el of document.querySelectorAll('dialog[open]')) el.close()
     for (let i = platforms.length - 1; i >= 0; i--) if (platforms[i].studio) platforms.splice(i, 1)
     collision.indexIsles()
@@ -135,7 +159,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
       exit()
       return false
     }
-    if (!session.paused && !ended) {
+    if (!session.paused && !ended && !away) {
       elapsed += dt
       if (route.length < 8000 && (!route.length || route.at(-1).distanceToSquared(pos) > 0.22))
         route.push(pos.clone())
@@ -198,6 +222,15 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     start,
     exit,
     step,
+    // The developer tools are about to build another place over this scene.
+    leave() {
+      if (!active) return
+      for (const child of [...layer.children]) child.visible = false
+      away = true
+    },
+    get away() {
+      return away
+    },
     get active() {
       return active
     },

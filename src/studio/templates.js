@@ -46,6 +46,8 @@ export function setupTemplate(game, item) {
   abilities.reset(session.mode)
   tide.load(-1, [], [], [])
   portal.place(false, 0, [0, 0, 0])
+  game.finds.place()
+  game.worldScene.showFountains(1)
   surface.heights.fill(14)
   const positions = geo.attributes.position
   for (let i = 0; i < positions.count; i++) positions.setY(i, 14)

@@ -845,12 +845,79 @@ details[open] > summary::after {
 #hint:empty {
   display: none;
 }
-#map {
+/* Where you are and how you look, always in one place. */
+#nav {
   position: absolute;
   top: 70px;
   right: calc(var(--r) + 14px);
-  width: 196px;
-  height: 196px;
+  bottom: 42px;
+  width: 212px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+#cam {
+  pointer-events: auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 9px;
+  border-radius: 11px;
+  background: var(--bg);
+  box-shadow: 0 3px 16px #10162138;
+}
+#cam .segmented {
+  margin: 0;
+}
+#cam label {
+  font-size: 13px;
+  margin: 6px 2px;
+}
+#cam label input {
+  width: auto;
+  flex: 1;
+}
+#cam output {
+  min-width: 25px;
+  text-align: right;
+}
+.views {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.views button {
+  min-height: 30px;
+  padding: 2px;
+  font-size: 13px;
+}
+#camHelp summary {
+  padding: 7px 2px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+#camHelp dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  margin: 8px 2px 2px;
+  font-size: 12px;
+}
+#camHelp dt {
+  font-weight: 600;
+}
+#camHelp dd {
+  margin: 0;
+  color: var(--muted);
+}
+#map {
+  position: relative;
+  flex: none;
+  pointer-events: auto;
+  width: 100%;
+  aspect-ratio: 1;
   border-radius: 11px;
   overflow: hidden;
   border: 3px solid var(--bg);
@@ -939,10 +1006,26 @@ details[open] > summary::after {
   inset: 0;
   z-index: 10;
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
   background: #0a101be6;
   font-size: 22px;
   color: var(--mint);
+}
+#busy i {
+  width: 32px;
+  height: 32px;
+  border: 5px solid #ffffff2b;
+  border-top-color: var(--mint);
+  border-right-color: var(--mint);
+  border-radius: 50%;
+  animation: turn 0.9s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
 }
 dialog {
   width: min(920px, 90vw);
@@ -1075,9 +1158,8 @@ dialog::backdrop {
   .divider {
     margin-inline: 2px;
   }
-  #map {
-    width: 150px;
-    height: 150px;
+  #nav {
+    width: 178px;
   }
 }
 @media (max-width: 1040px) {
@@ -1103,7 +1185,7 @@ dialog::backdrop {
 @media (max-width: 720px) {
   #spawn,
   #dock .divider,
-  #home {
+  #cam {
     display: none;
   }
   #dock > button,

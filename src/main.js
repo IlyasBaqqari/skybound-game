@@ -79,7 +79,8 @@ import { createWorldEdits } from './worlds/shared/edits.js'
 import { createWorldBuilder } from './worlds/shared/build.js'
 import { createLoading } from './ui/loading.js'
 
-const loading = await createLoading()
+const inStudio = import.meta.env.DEV && import.meta.env.MODE === 'studio'
+const loading = await createLoading({ tip: !inStudio })
 
 // Live state is shared by reference. Position stays on the runner.
 const session = { mode: 0, paused: false }
@@ -879,111 +880,30 @@ const { build } = createWorldBuilder({
   recovery,
   resume,
   // Studio starts from the original worlds, and keeps these edits in its drafts.
-  edits:
-    import.meta.env.MODE === 'studio'
-      ? null
-      : createWorldEdits({
-          blocks,
-          grove,
-          platforms,
-          abilities,
-          bolts,
-          tide,
-          region,
-          collision,
-          navigation,
-        }),
+  edits: inStudio
+    ? null
+    : createWorldEdits({
+        blocks,
+        grove,
+        platforms,
+        abilities,
+        bolts,
+        tide,
+        region,
+        collision,
+        navigation,
+      }),
   finds,
   spares,
 })
 
-let studio
-let previous = performance.now(),
-  acc = 0
-function frame(now) {
-  if (loading.holding(now)) {
-    previous = now
-    requestAnimationFrame(frame)
-    return
-  }
-  waterMaterial.uniforms.time.value = now * 0.001
-  const dt = Math.min(0.1, (now - previous) / 1000)
-  previous = now
-  if (studio?.frame(now, dt)) {
-    requestAnimationFrame(frame)
-    return
-  }
-  // Paint one fully covered frame before constructing the new scene.
-  if (transition.pendingLevel !== null) {
-    if (!advanceTransition(dt)) {
-      loading.wipe(dt)
-      requestAnimationFrame(frame)
-      return
-    }
-    acc = 0
-  } else if (tour.active) {
-    advanceTour(dt)
-  } else if (!session.paused) {
-    acc += dt * mechanics.time.scale
-    while (acc >= 1 / 120 && !session.paused) {
-      step(1 / 120)
-      acc -= 1 / 120
-    }
-    animate(now)
-    finds.draw(now * 0.001)
-  }
-
-  render(now, dt)
-  loading.wipe(dt)
-  requestAnimationFrame(frame)
-}
-
-if (import.meta.env.DEV && import.meta.env.MODE === 'studio') {
-  import('./studio/index.js').then(async ({ createStudio }) => {
-    studio = await createStudio({
-      clouds: [lowClouds, skyLayers.clouds, skyLayers.tradeClouds],
-      display,
-      lighting,
-      terrain,
-      landscapeSource,
-      navigation,
-      build,
-      actor,
-      recovery,
-      platforms,
-      collision,
-      blocks,
-      rings,
-      collections,
-      tide,
-      bolts,
-      grove,
-      paving,
-      roads,
-      portal,
-      route,
-      drawEruption,
-      update,
-      session,
-      race,
-      resetInput,
-      resume,
-      transition,
-      abilities,
-      waterMaterial,
-    })
-    requestAnimationFrame(frame)
-  })
-} else {
-  startGame()
-  loading.built()
-  requestAnimationFrame(frame)
-}
-
-// Developer tools, only under `npm run dev:tools`. Builds drop this block.
-if (import.meta.env.DEV && import.meta.env.MODE === 'devtools') {
-  import('./dev/tools.js').then(({ mountDevTools }) =>
-    mountDevTools({
+// Developer tools, only under `npm run dev:tools` and in Studio's playtests.
+// Builds drop this function and everything it imports.
+async function devTools(options) {
+  if (!import.meta.env.DEV) return
+  const { mountDevTools } = await import('./dev/tools.js')
+  return mountDevTools(
+    {
       $,
       scene,
       camera,
@@ -1024,6 +944,99 @@ if (import.meta.env.DEV && import.meta.env.MODE === 'devtools') {
       hud,
       beginGuide,
       startTour,
-    }),
+    },
+    options,
   )
 }
+
+let studio
+let previous = performance.now(),
+  acc = 0
+function frame(now) {
+  if (loading.holding(now)) {
+    previous = now
+    requestAnimationFrame(frame)
+    return
+  }
+  waterMaterial.uniforms.time.value = now * 0.001
+  const dt = Math.min(0.1, (now - previous) / 1000)
+  previous = now
+  if (studio?.frame(now, dt)) {
+    loading.wipe(dt)
+    requestAnimationFrame(frame)
+    return
+  }
+  // Paint one fully covered frame before constructing the new scene.
+  if (transition.pendingLevel !== null) {
+    if (!advanceTransition(dt)) {
+      loading.wipe(dt)
+      requestAnimationFrame(frame)
+      return
+    }
+    acc = 0
+  } else if (tour.active) {
+    advanceTour(dt)
+  } else if (!session.paused) {
+    acc += dt * mechanics.time.scale
+    while (acc >= 1 / 120 && !session.paused) {
+      step(1 / 120)
+      acc -= 1 / 120
+    }
+    animate(now)
+    finds.draw(now * 0.001)
+  }
+
+  render(now, dt)
+  loading.wipe(dt)
+  requestAnimationFrame(frame)
+}
+
+if (inStudio) {
+  import('./studio/index.js').then(async ({ createStudio }) => {
+    studio = await createStudio({
+      clouds: [lowClouds, skyLayers.clouds, skyLayers.tradeClouds],
+      display,
+      lighting,
+      terrain,
+      landscapeSource,
+      navigation,
+      build,
+      actor,
+      recovery,
+      platforms,
+      collision,
+      blocks,
+      rings,
+      collections,
+      tide,
+      bolts,
+      grove,
+      paving,
+      roads,
+      portal,
+      route,
+      drawEruption,
+      update,
+      session,
+      race,
+      resetInput,
+      resume,
+      transition,
+      abilities,
+      waterMaterial,
+      devTools,
+      finds,
+      spares,
+      equipment,
+      worldScene,
+    })
+    loading.built()
+    requestAnimationFrame(frame)
+  })
+} else {
+  startGame()
+  loading.built()
+  requestAnimationFrame(frame)
+}
+
+if (import.meta.env.DEV && import.meta.env.MODE === 'devtools') devTools()

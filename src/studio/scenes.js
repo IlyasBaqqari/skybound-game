@@ -234,6 +234,7 @@ export function scenes($, storage, load, getLevel) {
     $('level').selectedIndex = id
   }
   show.info = (id) => custom.get(id)
+  show.ready = readCustom
   show.restore = async ({ template, draft, music }) => {
     if (!storage) throw Error('Browser storage is unavailable')
     const { world, source, env, empty, checkpoint, name } = template

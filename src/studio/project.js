@@ -33,6 +33,13 @@ export async function database() {
       tx.oncomplete = () => resolve(req.result)
       tx.onabort = () => reject(tx.error)
     })
+  storeDraft.remove = (key) =>
+    new Promise((resolve, reject) => {
+      const tx = db.transaction('drafts', 'readwrite')
+      tx.objectStore('drafts').delete(key)
+      tx.oncomplete = resolve
+      tx.onabort = () => reject(tx.error)
+    })
   storeDraft.keys = () =>
     new Promise((resolve, reject) => {
       const req = db.transaction('drafts').objectStore('drafts').getAllKeys()
