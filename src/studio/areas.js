@@ -55,9 +55,16 @@ export function createAreas(game, helpers, tools) {
     start = null,
     trace = []
 
+  // Levels have no named places. The same tools draw their out of bounds boxes.
+  const bounds = () => !!session.mode
+  const zones = () => (bounds() ? getDraft().oob : getDraft().pois)
+  function setZones(value) {
+    if (bounds()) getDraft().oob = value
+    else getDraft().pois = value
+  }
   // The world's own areas, replaced by any edited copy, then the new ones.
   function list() {
-    const { pois } = getDraft()
+    const pois = zones()
     return [
       ...native.map((zone) => pois.find((p) => p.id === zone.id) ?? zone).filter((z) => !z.removed),
       ...pois.filter((p) => !p.id.startsWith('area:')),
@@ -65,7 +72,7 @@ export function createAreas(game, helpers, tools) {
   }
   const get = (id) => list().find((zone) => zone.id === id)
   const isNative = (id) => id?.startsWith('area:')
-  const edited = (id) => getDraft().pois.some((p) => p.id === id)
+  const edited = (id) => zones().some((p) => p.id === id)
   function capture() {
     const blank = session.studioBlank || !!session.mode
     native = blank ? [] : navigation.zones.map((z) => ({ ...z }))
@@ -74,7 +81,7 @@ export function createAreas(game, helpers, tools) {
   }
   // Start editing an original area without changing the shared world data.
   function own(id) {
-    const { pois } = getDraft()
+    const pois = zones()
     let zone = pois.find((p) => p.id === id)
     if (!zone) {
       zone = structuredClone(native.find((z) => z.id === id))
@@ -86,6 +93,11 @@ export function createAreas(game, helpers, tools) {
     a.shape === b.shape && ['x', 'y', 'z', 'w', 'h', 'd', 'yaw'].every((k) => a[k] === b[k])
 
   function rebuildPlaces() {
+    if (bounds()) {
+      rest = undefined
+      places = list().map((zone) => ({ ...zone, zone, native: false, total: 0 }))
+      return
+    }
     const base = session.studioBlank ? [] : navigation.placeList()
     const { style } = getDraft()
     const unplaced = base.find((a) => !a.radius)
@@ -123,6 +135,7 @@ export function createAreas(game, helpers, tools) {
   // New areas claim whatever is inside them. Original areas keep the
   // collectibles the game assigned until they are moved, resized or removed.
   function placeFor(point, index = -1) {
+    if (bounds()) return rest
     const drawn = places.findLast((p) => !p.native && contains(p.zone, point))
     if (drawn) return drawn
     const moved = places.findLast((p) => p.native && p.moved && contains(p.zone, point))
@@ -131,8 +144,12 @@ export function createAreas(game, helpers, tools) {
     return own || rest
   }
   function sync() {
-    if (session.mode) return []
     rebuildPlaces()
+    if (bounds()) {
+      renderList()
+      drawVolumes()
+      return places
+    }
     const base = navigation.placeList()
     for (const r of rings) {
       r.sourceArea ??= r.area
@@ -218,8 +235,10 @@ export function createAreas(game, helpers, tools) {
       b.className = 'areaRow'
       dot.style.background = p.color
       name.textContent = p.name
-      count.textContent = p.total
-      b.title = p.total + (p.total === 1 ? ' collectible' : ' collectibles')
+      if (!bounds()) {
+        count.textContent = p.total
+        b.title = p.total + (p.total === 1 ? ' collectible' : ' collectibles')
+      }
       b.classList.toggle('on', p.id === tools.selected())
       b.append(dot, name, count)
       b.onclick = () => {
@@ -231,19 +250,20 @@ export function createAreas(game, helpers, tools) {
       }
       root.append(b)
     }
-    const gone = native.filter((z) => getDraft().pois.some((p) => p.id === z.id && p.removed))
+    const gone = native.filter((z) => zones().some((p) => p.id === z.id && p.removed))
     for (const z of gone) {
       const b = document.createElement('button')
       b.className = 'areaRow gone'
       b.textContent = 'Restore ' + z.name
       b.onclick = () => {
         change()
-        getDraft().pois = getDraft().pois.filter((p) => p.id !== z.id)
+        setZones(zones().filter((p) => p.id !== z.id))
         tools.redraw()
       }
       root.append(b)
     }
-    $('areaRest').textContent = rest.total + ' outside every area · ' + rest.name
+    if (bounds()) $('areaRest').textContent = places.length ? '' : 'None yet.'
+    else $('areaRest').textContent = rest.total + ' outside every area · ' + rest.name
   }
 
   function arm(shape) {
@@ -295,10 +315,10 @@ export function createAreas(game, helpers, tools) {
     sketch.add(line)
   }
   const nextColour = () =>
-    colours[getDraft().pois.filter((p) => !isNative(p.id)).length % colours.length]
+    bounds() ? '#ff4d4d' : colours[zones().filter((p) => !isNative(p.id)).length % colours.length]
   function down(point) {
     if (!drawing || !point) return false
-    if (getDraft().pois.length >= 150) {
+    if (zones().length >= 150) {
       notify('Area limit reached')
       return false
     }
@@ -344,19 +364,37 @@ export function createAreas(game, helpers, tools) {
     if (low === Infinity) low = high = start.y
     zone.y = Math.floor(low - 3)
     zone.h = Math.ceil(high + 25) - zone.y
-    zone.id = tools.newId('Place')
-    zone.color = nextColour()
-    zone.name = 'Area ' + (getDraft().pois.filter((p) => !isNative(p.id)).length + 1)
-    change()
-    getDraft().pois.push(zone)
     cancel()
-    tools.redraw()
-    select(zone.id)
+    add(zone)
     $('rename').focus()
     $('rename').select()
   }
+  function add(zone) {
+    zone.id = tools.newId('Place')
+    zone.color = nextColour()
+    zone.name =
+      (bounds() ? 'Out of bounds ' : 'Area ') + (zones().filter((p) => !isNative(p.id)).length + 1)
+    change()
+    zones().push(zone)
+    tools.redraw()
+    select(zone.id)
+  }
+  // A ready-made box, centred where you clicked.
+  function drop(point) {
+    if (zones().length >= 150) return notify('Area limit reached')
+    add({ shape: 'box', x: point.x, y: point.y, z: point.z, w: 20, h: 12, d: 20, yaw: 0 })
+  }
+  // Catch falls anywhere under the lowest piece of a course.
+  function below(low) {
+    const across = region.limit * 2
+    add({ shape: 'box', x: 0, y: low - 100, z: 0, w: across, h: 94, d: across, yaw: 0 })
+  }
+  function copy(id) {
+    const { x, w, ...zone } = structuredClone(get(id))
+    add({ ...zone, w, x: x + w + 2 })
+  }
   function remove(id) {
-    const { pois } = getDraft()
+    const pois = zones()
     if (isNative(id)) own(id).removed = true
     else
       pois.splice(
@@ -365,7 +403,7 @@ export function createAreas(game, helpers, tools) {
       )
   }
   function revert(id) {
-    getDraft().pois = getDraft().pois.filter((p) => p.id !== id)
+    setZones(zones().filter((p) => p.id !== id))
   }
   // Game code reports an original area. Translate it to the edited one.
   function resolve(area, point) {
@@ -378,6 +416,10 @@ export function createAreas(game, helpers, tools) {
     list,
     get,
     own,
+    drop,
+    below,
+    copy,
+    zones,
     edited,
     isNative,
     show,

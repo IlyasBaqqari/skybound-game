@@ -11,6 +11,7 @@ export function blank() {
     pools: [],
     paths: [],
     pois: [],
+    oob: [],
     volumes: [],
     light: { sun: 2.1, fill: 1.85, mist: 1 },
     volume: 0.45,
@@ -106,6 +107,7 @@ export function validate({ draft, music }) {
   draft.edits ??= {}
   draft.paths ??= []
   draft.pois ??= []
+  draft.oob ??= []
   draft.volumes ??= []
   check(
     Array.isArray(draft.volumes) &&
@@ -114,9 +116,9 @@ export function validate({ draft, music }) {
         (o) => xyz(o) && ['Dig', 'Grow'].includes(o.mode) && num(o.radius, 16) && o.radius >= 1,
       ),
   )
-  check(Array.isArray(draft.pois) && draft.pois.length <= 150)
+  for (const zones of [draft.pois, draft.oob]) check(Array.isArray(zones) && zones.length <= 150)
   const areaIds = new Set()
-  for (const o of draft.pois) {
+  for (const o of [...draft.pois, ...draft.oob]) {
     upgradeArea(o)
     check(
       xyz(o) &&

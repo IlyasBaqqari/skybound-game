@@ -24,6 +24,7 @@ import { climates, markers, newId, plainTint, rules } from '../worlds/format/for
 import { forget } from '../worlds/format/progress.js'
 import { createFiles, fileId } from './files.js'
 import { createHub } from './hub.js'
+import { createLevelHub } from './level-hub.js'
 import { createOrder } from './order.js'
 import { createRouteTool } from './route-tool.js'
 import { pathEditor } from './routes-editor.js'
@@ -198,6 +199,21 @@ export async function createStudio(game) {
     },
     reload: () => load(level, true, { draft, music, dirty: true, history: true }),
   })
+  const levelHub = createLevelHub($, game, {
+    getDraft: () => draft,
+    show,
+    areas,
+    open: chrome.open,
+    arm: chooseGameplay,
+    armGate: (style) => chooseVariant(piece('Platform', style), 'Platform'),
+    addStart(at) {
+      change()
+      const start = { ...piece('Start'), ...at, id: uid('Start'), pitch: 0, roll: 0, parts: 12 }
+      draft.objects.push(start)
+      redraw()
+      show(start.id)
+    },
+  })
   createOrder($, files, {
     getDraft: () => draft,
     level: () => level,
@@ -327,9 +343,10 @@ export async function createStudio(game) {
     const { id, name, color, shape, points, x, y, z, w, h, d, yaw } = sourceObject
     const zone = { id, name, color, shape, x, y, z, w, h, d, yaw }
     if (points) zone.points = points
-    const i = draft.pois.findIndex((p) => p.id === id)
-    if (i < 0) draft.pois.push(zone)
-    else draft.pois[i] = zone
+    const zones = areas.zones(),
+      i = zones.findIndex((p) => p.id === id)
+    if (i < 0) zones.push(zone)
+    else zones[i] = zone
   }
   const isArea = () => sourceObject?.kind === 'Area'
   function commitSource() {
@@ -673,7 +690,9 @@ export async function createStudio(game) {
       source = native.entries.get(o.id),
       style = o.kind === 'Platform' ? platformStyles[o.style] : null
     $('objectName').textContent = area
-      ? 'Area'
+      ? session.mode
+        ? 'Out of bounds'
+        : 'Area'
       : style
         ? style.group
         : o.native
@@ -695,7 +714,9 @@ export async function createStudio(game) {
       single = o.kind === 'Start' || o.kind === 'Portal'
     show(
       'clone',
-      !area && !o.native && !single && (session.mode || draft.world || o.kind !== 'Collectible'),
+      area
+        ? !areas.isNative(o.id)
+        : !o.native && !single && (session.mode || draft.world || o.kind !== 'Collectible'),
     )
     show('dimensions', !fixed)
     show('sizeTitle', !fixed)
@@ -741,10 +762,15 @@ export async function createStudio(game) {
       $('areaColor').value = o.color
       for (const b of $('areaColors').children) b.classList.toggle('on', b.title === o.color)
       const place = areas.places.find((p) => p.id === o.id)
-      $('areaInfo').textContent =
-        (place?.total ?? 0) +
-        (place?.total === 1 ? ' collectible inside' : ' collectibles inside') +
-        '. Drag the coloured faces with Extrude to reshape it.'
+      show('areaLook', !session.mode)
+      if (session.mode)
+        $('areaInfo').textContent =
+          'Entering it sends the player back to their last checkpoint. Drag the coloured faces with Extrude to reshape it.'
+      else
+        $('areaInfo').textContent =
+          (place?.total ?? 0) +
+          (place?.total === 1 ? ' collectible inside' : ' collectibles inside') +
+          '. Drag the coloured faces with Extrude to reshape it.'
     } else outline.setFromObject(models.get(o.id))
     if (style) {
       $('style').value = o.style
@@ -909,8 +935,8 @@ export async function createStudio(game) {
         ? 'Drag a coloured face handle · Opposite face stays fixed'
         : mode === 'rotate'
           ? 'Drag a ring · X pitch · Y yaw · Z roll'
-          : areas.visible && !current()
-            ? 'Click an area to edit it, or draw a new one'
+          : chrome.tool === 'areasTab' && !current()
+            ? 'Click a box to edit it, or draw a new one'
             : 'Click to select · Drag to orbit · Right-drag to look around'
   }
   function select(id) {
@@ -940,10 +966,13 @@ export async function createStudio(game) {
       helpers.add(sourceProxy)
       models.set(id, sourceProxy)
     } else if (!draft.objects.some((o) => o.id === id)) selected = null
-    areas.show(chrome.tool === 'areasTab' || isArea())
+    areas.show(
+      chrome.tool === 'areasTab' || isArea() || (!!session.mode && $('boundsShow').checked),
+    )
     areas.highlight(selected)
     if (areas.visible) areas.renderList()
     hub.render()
+    levelHub.render()
     routes.render()
     if (id !== planned) plan.reset()
     planned = id
@@ -1464,6 +1493,7 @@ export async function createStudio(game) {
     redraw()
   }
   $('clone').onclick = () => {
+    if (isArea()) return areas.copy(selected)
     if (
       sourceObject ||
       !current() ||
@@ -1614,6 +1644,7 @@ export async function createStudio(game) {
       $('select').classList.remove('on')
       orbit.mouseButtons.LEFT = null
     }
+  $('boundsShow').onchange = () => select(selected)
   $('pond').onclick = () => landTool('Water')
   $('magma').onclick = () => landTool('Lava')
   $('brushes').onclick = (e) => {
@@ -1672,6 +1703,7 @@ export async function createStudio(game) {
     return 1500
   }
   function place(point, repeat) {
+    if (asset === 'Out of bounds') return areas.drop(point)
     if (asset === 'Collectible' && !session.mode && !session.studioBlank) {
       if (!relocate) return
       change()
@@ -1767,6 +1799,10 @@ export async function createStudio(game) {
   }
   function pick() {
     if (chrome.tool === 'areasTab') return areas.pick(ray)
+    // Out of bounds boxes surround a course, so anything else comes first.
+    return pickPiece() ?? (session.mode ? areas.pick(ray) : null)
+  }
+  function pickPiece() {
     const placed = ray.intersectObject(layer, true)[0],
       stock = native.pick(ray)
     if (placed && (!stock || placed.distance < stock.distance)) {
@@ -1778,6 +1814,7 @@ export async function createStudio(game) {
   }
   function preview(id) {
     if (areas.get(id) || (!id && areas.visible)) {
+      clearHover()
       areas.highlight(id ?? selected)
       viewport.style.cursor = id ? 'pointer' : ''
       if (id) $('hint').textContent = areas.get(id).name + ' · Click to edit'
@@ -2191,7 +2228,7 @@ export async function createStudio(game) {
   function frame(now, dt) {
     if (loading || ui.querySelector('dialog[open]')) return true
     adjustResolution(now)
-    if (test.step(dt, draft.objects)) {
+    if (test.step(dt, draft.objects, session.mode ? draft.oob : [])) {
       wasPlaying = true
       return false
     }

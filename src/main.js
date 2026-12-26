@@ -1036,6 +1036,7 @@ if (inStudio) {
       build,
       actor,
       recovery,
+      feedback,
       platforms,
       collision,
       blocks,

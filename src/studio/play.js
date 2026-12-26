@@ -2,6 +2,7 @@ import * as T from 'three'
 import { sliceSlotCost } from '../player/abilities.js'
 import { items as equipmentList } from '../player/equipment.js'
 import { collider, dispose, role } from '../worlds/format/assets.js'
+import { contains } from '../worlds/shared/areas.js'
 
 export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, music, onCollect) {
   const {
@@ -28,7 +29,8 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     ended = false,
     away = false,
     real = false,
-    owned = null
+    owned = null,
+    inside = false
   const collected = new Set()
   const worldProgress = new Set()
   let originals = []
@@ -59,6 +61,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     resetInput()
   }
   function restart() {
+    inside = false
     race.checkpoint = { ...checkpoint }
     recovery.spawn()
     player.yaw = checkpoint.heading
@@ -160,7 +163,12 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     helpers.add(line)
     notify('Back in Studio · ' + count + ' collectibles')
   }
-  function step(dt, objects) {
+  // Feet and head, so a low ceiling of a box counts too.
+  function outside(zones) {
+    const head = { x: pos.x, y: pos.y + 1.7, z: pos.z }
+    return zones.some((zone) => contains(zone, pos) || contains(zone, head))
+  }
+  function step(dt, objects, bounds = []) {
     if (!active) return false
     if (transition.pendingLevel !== null) {
       exit()
@@ -168,6 +176,16 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     }
     if (!session.paused && !ended && (!away || real)) {
       elapsed += dt
+      // Only count it once the player has been in bounds, so a box over the
+      // start or a checkpoint can't send them back for ever.
+      if (!real && !transition.wipe && !player.crash) {
+        const out = outside(bounds)
+        if (out && inside) {
+          game.feedback('Out of bounds', 1.2)
+          recovery.requestRespawn(true)
+        }
+        inside = !out
+      }
       if (route.length < 8000 && (!route.length || route.at(-1).distanceToSquared(pos) > 0.22))
         route.push(pos.clone())
       for (const o of real ? [] : objects) {

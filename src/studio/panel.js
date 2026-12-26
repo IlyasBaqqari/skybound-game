@@ -136,10 +136,12 @@ export function panel(kit) {
  <div class="row"><button id="pathFocus">Go to</button><button id="pathDelete" class="danger">Remove</button></div></section>
 
  <section id="areaTools"><h2 id="areasTitle">Areas</h2>
- <p class="note">Named places on the map. Each one colours the collectibles inside it.</p>
+ <p class="note" id="areasNote"></p>
  <h3>Draw from above</h3>
  <div class="tiles three" id="areaShapes"><button id="area-box"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/></svg>Box</button><button id="area-circle"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 12h9"/></svg>Radius</button><button id="area-polygon"><svg viewBox="0 0 24 24"><path d="M5 17q-4-9 5-11 3-4 8-1 5 5 1 10-4 6-14 2"/></svg>Freeform</button></div>
- <h3>In this world</h3><div id="areaList"></div><p class="note" id="areaRest"></p></section>
+ <div id="boundsMore"><div class="row"><button id="boundsPlace">Place a box</button><button id="boundsBelow">Everything below</button></div>
+ <label class="check">Always show them<input id="boundsShow" type="checkbox" checked></label></div>
+ <h3 id="areasHere">In this world</h3><div id="areaList"></div><p class="note" id="areaRest"></p></section>
 
  <section id="routeTools"><h2>Routes</h2>
  <p class="note">Short named courses with a start, steps and an end. They appear on the map and keep best times.</p>
@@ -186,7 +188,7 @@ export function panel(kit) {
  <label>Scale<input id="size" type="number" min=".25" max="3" step=".1"></label>
  <button id="resetStyle" class="wide">Use area colours</button>
  <details class="fold" id="tierFold"><summary>Reward tiers</summary><div id="tiers" class="note"></div></details></div>
- <div id="practice"><h3>Practice route</h3>
+ <div id="practice"><h3>In this level</h3><div id="levelChecks"></div><h3>Practice route</h3>
  <label>Gap (m)<input id="gap" type="number" min="0" max="18" step=".5" value="4"></label>
  <label>Rise (m)<input id="rise" type="number" min="-4" max="4" step=".25" value=".5"></label>
  <button id="course" class="wide">Create six decks</button>
@@ -215,7 +217,7 @@ export function panel(kit) {
  <aside id="right" hidden><section id="inspector">
  <div class="head"><small id="objectName"></small><button id="deselect" title="Close (Esc)" aria-label="Close">×</button></div>
  <input id="rename" aria-label="Name" maxlength="52">
- <div id="areaDetails"><label>Colour<input type="color" id="areaColor"></label><div class="chips swatches" id="areaColors"></div><p class="note" id="areaInfo"></p></div>
+ <div id="areaDetails"><div id="areaLook"><label>Colour<input type="color" id="areaColor"></label><div class="chips swatches" id="areaColors"></div></div><p class="note" id="areaInfo"></p></div>
  <div id="platformConfig">
  <label>Style<select id="style">${styleOptions()}</select></label>
  <label id="materialField">Material<select id="material"><option value="">From the style</option>${choices(surfaces)}</select></label>
@@ -334,7 +336,6 @@ export function panel(kit) {
     $('hub').hidden = !isFile
     $('worldStat').hidden = $('tierFold').hidden = isFile
     $('landMode').hidden = !isFile
-    $('areasTitle').textContent = isFile ? 'Places' : 'Areas'
   }
   function open(key) {
     for (const [k, id] of tools) {
