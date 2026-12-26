@@ -243,8 +243,11 @@ export function flightGear(chest, runner, paint, limbs = []) {
     }
   }
   let shaped = 1
-  // Wind sends ripples down the cloth, strongest at the hem and still at the arms.
-  function spread(amount, trail = 0, wind = 0, time = 0) {
+  // Wind sends ripples down the cloth, strongest at the hem and still at the arms. `fill`
+  // goes above 0 as the suit is held wide to catch the air, and below 0 in a dart.
+  function spread(amount, trail = 0, wind = 0, time = 0, fill = 0) {
+    const belly = 0.07 + 0.075 * Math.max(0, fill) + 0.025 * Math.min(0, fill),
+      quick = 1 - 0.5 * Math.min(0, fill)
     shaped = amount
     findEnds()
     const sin = Math.sin(-trail),
@@ -296,12 +299,19 @@ export function flightGear(chest, runner, paint, limbs = []) {
           cell = Math.abs(Math.sin(across * RIBS)) * Math.sin(Math.PI * down ** 0.8)
         const flap =
           wind *
+          quick *
           Math.sin(Math.PI * down) *
           (0.022 * across ** 3 * Math.sin(down * 15 - time * 34 + side) +
             0.008 * Math.sin(across * 8 + down * 9 - time * 27))
         const z =
-          lerp(lerp(0.27, wrist.z + 0.09, across ** 0.8), lerp(0.2, ankle.z, across), down) +
-          0.07 * full +
+          lerp(
+            lerp(0.27, wrist.z + 0.09, across ** 0.8),
+            lerp(0.34, ankle.z, across ** 0.7),
+            down,
+          ) +
+          belly * full +
+          // Room for a pack, a coat or a kilt beneath.
+          0.13 * (1 - across) ** 0.8 * Math.sin(Math.PI * down ** 1.2) +
           0.024 * cell +
           flap
         return point.set(

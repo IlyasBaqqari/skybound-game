@@ -11,7 +11,7 @@ export function createHanging({ body, canopy, dome, poses, calm }) {
   const weight = (pull, drag) => ({ at: 0, speed: 0, pull, drag })
   const wing = { roll: weight(46, 9), pitch: weight(38, 6.4) },
     man = { roll: weight(26, 5.4), pitch: weight(24, 5.2) },
-    suit = { roll: weight(38, 9.4), pitch: weight(42, 10.5) }
+    suit = { roll: weight(30, 7.2), pitch: weight(34, 8.6), push: weight(26, 8.4) }
   const all = [wing, man, suit].flatMap(Object.values)
   function swing(w, goal, dt) {
     w.speed += ((goal - w.at) * w.pull - w.speed * w.drag) * dt
@@ -22,6 +22,9 @@ export function createHanging({ body, canopy, dome, poses, calm }) {
   const harness = new T.Vector3(0, 1.47, 0.02),
     waist = new T.Vector3(0, 0.95, 0),
     level = new T.Vector3(0, 1.276, -0.922),
+    // How the body was held as the parachute came out.
+    launch = new T.Vector3(),
+    tilted = new T.Euler(),
     from = new T.Vector3(),
     turned = new T.Vector3()
   // Out of the backpack and back again: how far out, and how full of air.
@@ -33,7 +36,8 @@ export function createHanging({ body, canopy, dome, poses, calm }) {
     hung = 0,
     flare = 0,
     clock = 0,
-    stirred = 0
+    stirred = 0,
+    fill = 0
   const pulls = [0, 0]
 
   // Keep `point` of an object at `at`, however it's turned and scaled.
@@ -52,6 +56,8 @@ export function createHanging({ body, canopy, dome, poses, calm }) {
     stirred = 2.4
     hung = fromSuit ? 0 : 1
     wing.pitch.at = 1.02
+    tilted.copy(body.rotation)
+    launch.copy(harness).applyEuler(tilted).add(body.position)
   }
   // Let the air out, drop it back, and zip it into the backpack. `landed` gives it a moment
   // longer to sink behind the runner.
@@ -83,21 +89,29 @@ export function createHanging({ body, canopy, dome, poses, calm }) {
   }
   function begin() {
     for (const w of all) w.at = w.speed = 0
-    hung = flare = 0
+    hung = flare = fill = 0
+    suit.pitch.at = -1.33
   }
 
-  // Flying flat. `open` runs from 0 to 1 as the suit is pulled taut.
+  // Flying flat. `open` runs from 0 to 1 as the suit is pulled taut. Pushing forward tips the
+  // body into a dart, and pulling back lifts the chest into the wind.
   function glide(dt, amount, roll, push) {
     clock += dt
-    const e = smoothstep(amount, 0, 1)
-    const pitch = swing(suit.pitch, -1.33 + 0.17 * push * e, dt * (amount < 1 ? 0 : 1))
-    if (amount < 1) suit.pitch.at = -1.33
-    const bank = swing(suit.roll, roll * 0.62, dt)
-    // Banking turns the body about its own length. A little yaw leads it into the turn.
-    body.rotation.set((amount < 1 ? -1.33 : pitch) * e, bank * e, -bank * 0.22)
+    const e = smoothstep(amount, 0, 1),
+      reach = clamp(swing(suit.push, clamp(push, -1, 1) * e, dt), -1.1, 1.1),
+      dive = max(0, -reach),
+      slow = max(0, reach)
+    const pitch = swing(suit.pitch, -1.33 - 0.25 * dive + 0.36 * slow, dt)
+    // A dart rolls hard into its turns, and a slow wide suit leans gently.
+    const most = 0.78 + 0.04 * dive - 0.18 * slow,
+      bank = swing(suit.roll, roll * most * e, dt),
+      lead = clamp(roll * e - bank / most, -1, 1)
+    // Banking turns the body about its own length. The nose dips and leads it into the turn.
+    body.rotation.set((pitch - 0.07 * Math.abs(bank)) * e, bank, -bank * 0.26)
     from.copy(waist).lerp(level, e)
     pin(body, waist, from)
-    poses.wingsuit(amount, bank / 0.62, push, clock)
+    poses.wingsuit(amount, { roll: bank / 0.78, lead, push: reach, time: clock })
+    fill = slow - dive
   }
 
   // Hanging under the glider or parachute. `room` is the height left to fall.
@@ -132,8 +146,12 @@ export function createHanging({ body, canopy, dome, poses, calm }) {
     shown.rotation.set(dive, 0, tip)
     pin(shown, harness, harness)
     // Coming out of the suit, the body falls upright as the parachute takes its weight.
-    body.rotation.set(lerp(suit.pitch.at, kick, hung), lerp(suit.roll.at, 0, hung), lean * hung)
-    from.copy(harness).lerp(turned.set(0, 1.41, -1.44), 1 - hung)
+    body.rotation.set(
+      lerp(tilted.x, kick, hung),
+      lerp(tilted.y, 0, hung),
+      lerp(tilted.z, lean, hung),
+    )
+    from.copy(harness).lerp(launch, 1 - hung)
     pin(body, harness, from)
     for (const [i, k] of [-1, 1].entries())
       pulls[i] = damp(pulls[i], clamp(max(0, k * roll) * 0.8 + flare * 0.95, 0, 1), 9, dt)
@@ -158,6 +176,10 @@ export function createHanging({ body, canopy, dome, poses, calm }) {
     glide,
     hang,
     stir,
+    // How full of air the wingsuit is: under 0 in a dart, over 0 held wide.
+    get fill() {
+      return fill
+    },
     get closing() {
       return closing > 0
     },
