@@ -99,7 +99,7 @@ export const gaits = {
     ),
     lean: 0.1,
     hips: [0.02, 0.03, 0.05],
-    give: 0.036,
+    give: 0.014,
   },
   sprint: {
     leg: loop(
@@ -125,7 +125,7 @@ export const gaits = {
     ),
     lean: 0.2,
     hips: [0.03, 0.04, 0.07],
-    give: 0.045,
+    give: 0.017,
   },
 }
 
