@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { quality } from './quality.js'
 import { detail } from './art.js'
 import { climates, display } from './climate.js'
 import { sunWay, waterHue } from '../effects/particles.js'
@@ -71,7 +72,7 @@ export function createLighting({ scene, renderer }) {
   renderer.shadowMap.autoUpdate = false
   sun.castShadow = true
   Object.assign(sun.shadow.camera, { left: -128, right: 128, top: 128, bottom: -128, far: 330 })
-  sun.shadow.mapSize.set(3072, 3072)
+  sun.shadow.mapSize.set(quality.shadows, quality.shadows)
   sun.shadow.normalBias = 0.07
   sun.shadow.bias = -0.0004
   sun.shadow.radius = 2.2

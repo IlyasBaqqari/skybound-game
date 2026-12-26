@@ -2,6 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { boulder, crown, orb, rounded, turned } from './shapes.js'
+import { quality } from './quality.js'
 import { matter, matterOf, sceneryMaterial } from './art.js'
 
 export function createGeometry() {
@@ -267,7 +268,36 @@ export function createGeometry() {
       areas.get(key).push(geom)
     }
     g.clear()
-    for (const list of areas.values()) g.add(solid(list))
+    // Largest first, so the end of the list can be dropped once it is too small to see.
+    for (const list of areas.values()) {
+      const size = (geom) => geom.boundingSphere.radius
+      list.sort((a, b) => size(b) - size(a))
+      const area = solid(list)
+      let end = 0
+      area.userData.pieces = list.map((geom) => [size(geom), (end += geom.index.count)])
+      area.geometry.computeBoundingBox()
+      area.geometry.computeBoundingSphere()
+      g.add(area)
+    }
+  }
+
+  // Leave out pieces smaller than a speck from here. Haze hides things sooner.
+  function trimAreas(g, camera, pixels, haze) {
+    const metre = pixels / 2 / Math.tan((camera.fov * Math.PI) / 360)
+    for (const { geometry, userData } of g.children) {
+      const { pieces } = userData,
+        away = geometry.boundingBox.distanceToPoint(camera.position),
+        clear = Math.max(0.25, Math.exp(-((away * haze) ** 2))),
+        least = (quality.speck * away) / (metre * clear)
+      let low = 0,
+        high = pieces.length
+      while (low < high) {
+        const middle = (low + high) >> 1
+        if (pieces[middle][0] >= least) low = middle + 1
+        else high = middle
+      }
+      geometry.setDrawRange(0, low ? pieces[low - 1][1] : 0)
+    }
   }
   return {
     resetSeed,
@@ -288,5 +318,6 @@ export function createGeometry() {
     shape,
     batch,
     batchAreas,
+    trimAreas,
   }
 }

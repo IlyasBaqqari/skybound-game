@@ -4,6 +4,7 @@ import { nearRoad } from '../highland-park/valley.js'
 import * as T from 'three'
 import { sceneryMaterial } from '../../core/art.js'
 import { createFlora } from './flora.js'
+import { quality } from '../../core/quality.js'
 
 export function createVegetation({
   geometry,
@@ -30,7 +31,7 @@ export function createVegetation({
 
   // Trees swap between three models and small plants between two. Each pair
   // dissolves across a wide band, one keeping exactly the pixels the other drops.
-  const scale = matchMedia('(pointer:coarse)').matches ? 0.65 : 1
+  const scale = quality.plants
   const bands = {
     tree: [
       [66, 88],

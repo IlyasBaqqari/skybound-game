@@ -22,6 +22,9 @@ export function createRender({
   transition,
   drawSuit,
   sortPlants,
+  trimAreas,
+  blocks,
+  skyLayers,
   grass,
   resolution,
 }) {
@@ -59,8 +62,10 @@ export function createRender({
     )
     drawBlast(session.paused ? 0 : dt, pos, player.crash)
     updateLight()
+    trimAreas(blocks, camera, renderer.domElement.height, scene.fog.density)
+    skyLayers.gather(camera)
     sortPlants(camera, renderer.shadowMap.needsUpdate)
-    grass.follow(tour.active ? camera.position : pos)
+    grass.follow(tour.active ? camera.position : pos, camera)
     hud()
     if (portal.cutaway) dashTrail.visible = guide.visible = false
     drawCelebration(effects.victoryLeft)

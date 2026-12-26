@@ -840,6 +840,9 @@ const { animate, render } = createRender({
   transition,
   drawSuit: flightGearControls.drawSuit,
   sortPlants,
+  trimAreas: geometry.trimAreas,
+  blocks,
+  skyLayers,
   grass,
   resolution,
 })
@@ -919,7 +922,19 @@ function build(value) {
 let previous = performance.now(),
   acc = 0,
   drawn = 0,
+  settle = 0,
   still = ''
+// Something covers the game and nothing behind it is moving.
+const behindScreen = () =>
+  !portal.busy &&
+  !tour.active &&
+  !transition.wipe &&
+  (closet.active ||
+    (session.paused && (!$('overlay').hidden || !!document.querySelector('dialog[open]'))))
+// Developer tools can change the world from behind their own window.
+for (const type of ['input', 'click', 'keyup'])
+  addEventListener(type, () => closet.active || (settle = Math.max(settle, 12)), true)
+
 function frame(now) {
   // One frame of the game is ready under the loading screen. Get the wardrobe ready there
   // too, or its first visit would stall.
@@ -960,11 +975,13 @@ function frame(now) {
     finds.draw(now * 0.001)
   }
 
-  // The world stands still behind the wardrobe, so there's no need to keep drawing it. The
-  // last picture stays up, unless the window changes size.
+  // The world stands still behind a menu, so there's no need to keep drawing it. The last
+  // picture stays up until something is pressed or the window changes size.
   const { width, height } = renderer.domElement,
-    picture = closet.active && !portal.busy ? width + 'x' + height : ''
-  if (!picture || picture !== still) render(now, dt)
+    picture = behindScreen() ? width + 'x' + height : ''
+  if (!picture || picture !== still) settle = closet.active ? 1 : 12
+  if (settle > 0) render(now, dt)
+  settle--
   still = picture
   loading.wipe(dt)
   requestAnimationFrame(frame)

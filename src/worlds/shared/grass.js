@@ -72,53 +72,55 @@ export function createGrass({ scene, surface, water, region, session, platforms,
   const { height } = surface
   const light = matchMedia('(pointer:coarse)').matches
   const eye = { value: new T.Vector3() }
+  // Each tuft is kept as its place, turn and height, colour, and where it starts and stops.
+  const NOTE = 11
 
   // Two rings follow the runner: dense tufts nearby and sparse simple ones far
   // out. Every tuft starts and stops at its own distance, so neither ring has
   // an edge to notice.
   function ring({ cell, reach, each, from, coarse }) {
-    const side = reach * 2 + 1,
-      split = light ? 2 : 4
+    const side = reach * 2 + 1
     const material = sceneryMaterial({ side: T.DoubleSide, roughness: 1 }, false)
-    const range = { value: new T.Vector2(from, reach * cell) }
     material.onBeforeCompile = (shader) => {
       shader.uniforms.grassEye = eye
-      shader.uniforms.grassRange = range
       shader.vertexShader =
-        'uniform vec3 grassEye;uniform vec2 grassRange;\n' +
+        'uniform vec3 grassEye;attribute vec2 span;\n' +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
  {
-  vec3 root=instanceMatrix[3].xyz;
-  float own=fract(sin(dot(root.xz,vec2(41.3,289.1)))*9137.7),away=distance(root,grassEye);
-  float stop=grassRange.y*(.45+.5*own),start=grassRange.x*(.6+.5*own);
-  transformed*=(1.-smoothstep(stop*.82,stop,away))*(grassRange.x>0.?smoothstep(start*.8,start,away):1.);
+  float away=distance(instanceMatrix[3].xyz,grassEye);
+  transformed*=(1.-smoothstep(span.y*.82,span.y,away))*(span.x>0.?smoothstep(span.x*.8,span.x,away):1.);
  }`,
         )
     }
-    // Each ring is split into patches, so grass behind the camera is skipped.
+    // Room for the tufts that can stand in view at once. The rest are only noted down.
     const model = tuft(coarse),
-      slots = Array.from({ length: side * side }, () => ({ x: NaN, z: NaN })),
-      patches = Array.from({ length: split * split }, () => ({ slots: [] }))
-    slots.forEach((slot, k) => {
-      const across = Math.floor(((k % side) * split) / side),
-        down = Math.floor((Math.floor(k / side) * split) / side)
-      slot.patch = patches[down * split + across]
-      slot.at = slot.patch.slots.push(slot) - 1
-    })
-    for (const patch of patches) {
-      const count = patch.slots.length * each
-      const field = new T.InstancedMesh(model, material, count)
-      field.instanceColor = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3)
-      field.instanceMatrix.setUsage(T.DynamicDrawUsage)
-      field.instanceColor.setUsage(T.DynamicDrawUsage)
-      field.boundingSphere = new T.Sphere()
-      field.receiveShadow = true
-      scene.add(field)
-      patch.field = field
+      count = side * side * each,
+      span = new T.InstancedBufferAttribute(new Float32Array(count * 2), 2),
+      field = new T.InstancedMesh(model, material, count)
+    field.instanceColor = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3)
+    model.setAttribute('span', span)
+    for (const list of [field.instanceMatrix, field.instanceColor, span])
+      list.setUsage(T.DynamicDrawUsage)
+    field.count = 0
+    field.frustumCulled = false
+    field.receiveShadow = true
+    scene.add(field)
+    const slots = Array.from({ length: side * side }, (_, at) => ({ at, x: NaN, z: NaN, live: 0 }))
+    const notes = new Float32Array(count * NOTE)
+    return {
+      cell,
+      reach,
+      each,
+      from,
+      side,
+      slots,
+      notes,
+      field,
+      wide: coarse ? 1.9 : 1,
+      fresh: true,
     }
-    return { cell, reach, each, side, slots, patches, wide: coarse ? 1.9 : 1, fresh: true }
   }
   const rings = light
     ? [
@@ -135,9 +137,7 @@ export function createGrass({ scene, surface, water, region, session, platforms,
   const mask = document.createElement('canvas')
   mask.width = mask.height = span
   const pen = mask.getContext('2d', { willReadFrequently: true })
-  const place = new T.Matrix4(),
-    size = new T.Vector3(),
-    shade = new T.Color()
+  const shade = new T.Color()
 
   // Read the painted paths once per world, then clear the ground under decks.
   function plant() {
@@ -163,33 +163,18 @@ export function createGrass({ scene, surface, water, region, session, platforms,
     }
   }
 
-  const bounds = new T.Box3(),
-    corner = new T.Vector3()
-  function measure({ cell }, { slots, field }) {
-    bounds.makeEmpty()
-    for (const s of slots) {
-      if (s.low > s.high) continue
-      bounds.expandByPoint(corner.set(s.x * cell - 1, s.low - 1, s.z * cell - 1))
-      bounds.expandByPoint(corner.set((s.x + 1) * cell + 1, s.high + 3, (s.z + 1) * cell + 1))
-    }
-    bounds.getBoundingSphere(field.boundingSphere)
-    field.userData.bare = bounds.isEmpty()
-  }
-
-  function sow({ cell, each, wide }, slot, cx, cz) {
-    const { field } = slot.patch
+  function sow({ cell, reach, each, from, wide, notes }, slot, cx, cz) {
+    slot.live = 0
     slot.low = Infinity
     slot.high = -Infinity
     const random = randomFrom((cx * 73856093) ^ (cz * 19349663) ^ (cell * 7919))
     for (let i = 0; i < each; i++) {
-      const k = slot.at * each + i
       const x = (cx + random()) * cell,
         z = (cz + random()) * cell,
         turn = random() * 6.28,
         grow = random()
       const u = Math.floor(x + 540),
         v = Math.floor(z + 540)
-      let h = 0
       if (
         Math.abs(x) < region.limit + 40 &&
         Math.abs(z) < region.limit + 40 &&
@@ -205,66 +190,133 @@ export function createGrass({ scene, surface, water, region, session, platforms,
           const slope = Math.abs(height(x + 0.8, z) - y) + Math.abs(height(x, z + 0.8) - y)
           const drift = 0.5 + 0.5 * Math.sin(x * 0.13 + Math.sin(z * 0.11) * 2) * Math.cos(z * 0.09)
           if (slope < 1.1) {
-            h = (0.24 + 0.34 * grow) * (0.7 + 0.75 * drift)
-            place
-              .makeRotationY(turn)
-              .scale(
-                size.set((0.62 + h * 0.3) * wide, h * (0.8 + 0.2 * wide), (0.62 + h * 0.3) * wide),
-              )
-              .setPosition(x, y, z)
+            const h = (0.24 + 0.34 * grow) * (0.7 + 0.75 * drift),
+              girth = (0.62 + h * 0.3) * wide,
+              own = random()
             slot.low = Math.min(slot.low, y)
             slot.high = Math.max(slot.high, y)
-            const vary = 0.94 + 0.2 * random()
-            field.setColorAt(k, shade.multiplyScalar(vary))
+            shade.multiplyScalar(0.94 + 0.2 * random())
+            notes.set(
+              [
+                x,
+                y,
+                z,
+                Math.cos(turn) * girth,
+                Math.sin(turn) * girth,
+                h * (0.8 + 0.2 * wide),
+                shade.r,
+                shade.g,
+                shade.b,
+                from * (0.6 + 0.5 * own),
+                reach * cell * (0.45 + 0.5 * own),
+              ],
+              (slot.at * each + slot.live++) * NOTE,
+            )
           }
         }
       }
-      if (!h) place.makeScale(0, 0, 0)
-      field.setMatrixAt(k, place)
     }
-    field.instanceMatrix.addUpdateRange(slot.at * each * 16, each * 16)
-    field.instanceColor.addUpdateRange(slot.at * each * 3, each * 3)
+  }
+
+  // Only tufts that are up and in front of the camera are handed over to be drawn, with a
+  // few steps and a little turn to spare before the next time.
+  const slack = 3,
+    seen = { at: new T.Vector3(1e9), camera: new T.Vector3(), way: new T.Vector3(), fov: 0 }
+  const way = new T.Vector3()
+  function gather({ cell, each, slots, notes, field }, camera) {
+    const { instanceMatrix, instanceColor } = field,
+      { span } = field.geometry.attributes,
+      { x: ex, y: ey, z: ez } = eye.value,
+      { x: px, y: py, z: pz } = camera.position
+    const slope = Math.tan((camera.fov * Math.PI) / 360) * Math.hypot(1, camera.aspect) + 0.12
+    let n = 0
+    for (const slot of slots) {
+      if (!slot.live) continue
+      const dx = (slot.x + 0.5) * cell - px,
+        dy = (slot.low + slot.high) / 2 - py,
+        dz = (slot.z + 0.5) * cell - pz,
+        size = cell * 0.75 + (slot.high - slot.low) / 2 + slack
+      const along = dx * way.x + dy * way.y + dz * way.z
+      const aside = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - along * along))
+      if (along < -size || aside > Math.max(0, along) * slope + size * (1 + slope)) continue
+      const end = (slot.at * each + slot.live) * NOTE
+      for (let o = slot.at * each * NOTE; o < end; o += NOTE) {
+        const away = Math.hypot(notes[o] - ex, notes[o + 1] - ey, notes[o + 2] - ez)
+        if (away > notes[o + 10] + slack || away < notes[o + 9] * 0.8 - slack) continue
+        const m = instanceMatrix.array,
+          k = n * 16
+        m[k] = m[k + 10] = notes[o + 3]
+        m[k + 8] = notes[o + 4]
+        m[k + 2] = -notes[o + 4]
+        m[k + 5] = notes[o + 5]
+        m[k + 12] = notes[o]
+        m[k + 13] = notes[o + 1]
+        m[k + 14] = notes[o + 2]
+        m[k + 15] = 1
+        for (let j = 0; j < 3; j++) instanceColor.array[n * 3 + j] = notes[o + 6 + j]
+        span.array[n * 2] = notes[o + 9]
+        span.array[n * 2 + 1] = notes[o + 10]
+        n++
+      }
+    }
+    field.count = n
+    for (const list of [instanceMatrix, instanceColor, span]) {
+      list.clearUpdateRanges()
+      list.addUpdateRange(0, n * list.itemSize)
+      list.needsUpdate = n > 0
+    }
   }
 
   // New cells sit past the point where their tufts have shrunk away, so a few
   // can be sown each frame without anything showing.
-  function follow(at) {
+  function follow(at, camera) {
     eye.value.copy(at)
     const drop = at.y - height(at.x, at.z)
+    let stale = false
     for (const ring of rings) {
-      const { cell, reach, side, slots, patches } = ring
-      const shown = session.mode !== 3 && drop < reach * cell
-      for (const { field } of patches) field.visible = shown && !field.userData.bare
-      if (!shown) continue
+      const { cell, reach, side, slots, field } = ring
+      field.visible = session.mode !== 3 && drop < reach * cell
+      if (!field.visible) {
+        ring.idle = true
+        continue
+      }
+      // Grass that has just come back into range has nothing handed over yet.
+      if (ring.fresh || ring.idle) stale = true
+      ring.idle = false
       const mx = Math.floor(at.x / cell),
         mz = Math.floor(at.z / cell)
-      let left = ring.fresh ? Infinity : 7
-      const changed = new Set()
+      let left = ring.fresh ? Infinity : 7,
+        sown = false
       for (let j = -reach; j <= reach && left; j++)
         for (let i = -reach; i <= reach && left; i++) {
           const cx = mx + i,
             cz = mz + j
-          const s = slots[(((cz % side) + side) % side) * side + (((cx % side) + side) % side)],
-            { patch } = s
+          const s = slots[(((cz % side) + side) % side) * side + (((cx % side) + side) % side)]
           if (s.x === cx && s.z === cz) continue
-          if (!changed.has(patch)) {
-            patch.field.instanceMatrix.clearUpdateRanges()
-            patch.field.instanceColor.clearUpdateRanges()
-            changed.add(patch)
-          }
           left--
+          sown = true
           s.x = cx
           s.z = cz
           sow(ring, s, cx, cz)
         }
       ring.fresh = false
-      for (const patch of changed) {
-        const { field } = patch
-        field.instanceMatrix.needsUpdate = field.instanceColor.needsUpdate = true
-        measure(ring, patch)
-        field.visible = !field.userData.bare
-      }
+      // The last of a new batch is in.
+      if (sown && left) stale = true
     }
+    camera.getWorldDirection(way)
+    if (
+      !stale &&
+      seen.at.distanceTo(at) < slack * 0.8 &&
+      seen.camera.distanceTo(camera.position) < slack * 0.8 &&
+      seen.way.dot(way) > 0.9962 &&
+      Math.abs(camera.fov - seen.fov) < 3
+    )
+      return
+    seen.at.copy(at)
+    seen.camera.copy(camera.position)
+    seen.way.copy(way)
+    seen.fov = camera.fov
+    for (const ring of rings) if (ring.field.visible) gather(ring, camera)
   }
   return { plant, follow }
 }

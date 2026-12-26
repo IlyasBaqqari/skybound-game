@@ -203,7 +203,52 @@ export function createSky({ geometry, scene, getFocus }) {
     g.add(layer)
   }
 
+  // Hand over only the banks in front of the camera. Mirrors where the shader puts them.
+  const view = new T.Frustum(),
+    turn = new T.Matrix4(),
+    ball = new T.Sphere(),
+    round = (v) => v - span * Math.floor(v / span)
+  function gather(camera) {
+    camera.updateMatrixWorld()
+    view.setFromProjectionMatrix(
+      turn.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    )
+    for (const { visible, children } of [clouds, tradeClouds]) {
+      if (!visible) continue
+      const { geometry, userData } = children[0],
+        lists = Object.values(geometry.attributes).filter((a) => a.isInstancedBufferAttribute)
+      userData.all ??= lists.map((a) => a.array.slice())
+      const banks = userData.all[2],
+        count = banks.length / 4 / BANK
+      let shown = ''
+      for (let i = 0; i < count; i++) {
+        const [x, y, z, size] = banks.subarray(i * BANK * 4)
+        ball.center.set(
+          round(x + wind.value.x * mood[0] + span / 2) - span / 2,
+          y + 10,
+          round(z + wind.value.y * mood[0] + span / 2) - span / 2,
+        )
+        ball.radius = size * 4.4 + 16
+        shown += view.intersectsSphere(ball) ? '1' : '0'
+      }
+      if (shown === userData.shown) continue
+      userData.shown = shown
+      let n = 0
+      for (let i = 0; i < count; i++)
+        if (shown[i] === '1') {
+          lists.forEach(({ array, itemSize }, k) => {
+            const step = itemSize * BANK
+            array.set(userData.all[k].subarray(i * step, (i + 1) * step), n * step)
+          })
+          n++
+        }
+      for (const list of lists) list.needsUpdate = true
+      geometry.instanceCount = n * BANK
+    }
+  }
+
   // A broad heap with smaller puffs boiling off the top and a trail downwind.
+  const BANK = 15
   function puffs(g, x, y, z, size, tall) {
     const bank = [x, y, z, size]
     const put = (dx, dy, dz, w, h, d) => {
@@ -323,5 +368,5 @@ export function createSky({ geometry, scene, getFocus }) {
     }
   }
   setClimate(0)
-  return { scenery, clouds, cloudBatch, tradeClouds, puffs, setClimate }
+  return { scenery, clouds, cloudBatch, tradeClouds, puffs, setClimate, gather }
 }

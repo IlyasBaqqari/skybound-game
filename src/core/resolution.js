@@ -1,3 +1,5 @@
+import { quality } from './quality.js'
+
 const sample = 90,
   slow = 20
 
@@ -5,7 +7,7 @@ const sample = 90,
 // picture is drawn a little smaller. A step that buys nothing is undone, since
 // the display or processor is then the limit and sharpness costs nothing.
 export function createResolution(renderer) {
-  const full = () => Math.min(devicePixelRatio, 1.6)
+  const full = () => Math.min(devicePixelRatio, quality.sharpness)
   let scale = 1,
     last = 0,
     total = 0,
