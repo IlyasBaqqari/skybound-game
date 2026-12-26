@@ -68,6 +68,7 @@ export function createLocomotion({
     checkFooting,
     slide,
     slipDown,
+    loseGrip,
     holdAtBank,
     clearFace,
     kickOff,
@@ -122,7 +123,7 @@ export function createLocomotion({
       const y = wet(x, z) ? waterAt(x, z) : height(x, z)
       const startY = player.ground === seaFloor ? player.ground.y : height(lastX, lastZ)
       const slope = (y - startY) / distance
-      if (Math.abs(slope) <= 9) stride /= Math.hypot(1, slope)
+      if (Math.abs(slope) <= mechanics.superRun.climbLimit) stride /= Math.hypot(1, slope)
     }
     return stride
   }
@@ -174,11 +175,14 @@ export function createLocomotion({
       height(pos.x + ((pos.x - lastX) * 0.85) / dist, pos.z + ((pos.z - lastZ) * 0.85) / dist) <=
         lastY + STEP_HEIGHT
     if (!lowLip) {
-      if (hitWall()) return
+      // Running up a hill that gets too steep is a loss of grip, not a collision.
+      const climbing = powerState.surfTime > 0 && player.climbing > 0
+      if (!climbing && hitWall()) return
       pos.x = lastX
       pos.z = lastZ
       player.vx = player.vz = 0
       fieldFloor.y = height(lastX, lastZ)
+      if (climbing) loseGrip()
     }
   }
   function canWalkOnto(p, lastY) {
@@ -411,7 +415,10 @@ export function createLocomotion({
     // airborne approach never enters ground grip. Water ramps have their own arc.
     // A slide only holds on to ground that falls away.
     const grip =
-      follow && strideDistance > 0.001 && Math.abs(slope) <= 9 && (!player.sliding || rise <= 0)
+      follow &&
+      strideDistance > 0.001 &&
+      Math.abs(slope) <= mechanics.superRun.climbLimit &&
+      (!player.sliding || rise <= 0)
     powerState.grade =
       grip && !player.sliding ? T.MathUtils.damp(powerState.grade, slope, 19, dt) : 0
     if (grip && rise > 0 && powerState.surfTime > 0)
@@ -419,7 +426,7 @@ export function createLocomotion({
     if (
       !grip &&
       // Meeting a hillside in the air during a Super Run lands on it.
-      !(powerState.surfTime > 0 && slope <= 9) &&
+      !(powerState.surfTime > 0 && slope <= mechanics.superRun.climbLimit) &&
       !powerState.leap &&
       (!session.mode || session.mode > 3) &&
       fieldFloor.y > Math.max(lastY, pos.y) + 1.15 * strideDistance + 0.001 &&

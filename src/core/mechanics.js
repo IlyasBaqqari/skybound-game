@@ -132,6 +132,11 @@ export const mechanics = {
     // Jumping off a hill steeper than this throws the player clear and spends some
     // of the run. Level III turns that jump into a long leap.
     steepGrade: 1.15,
+    // The steepest rise per metre a run can follow. Meeting anything steeper head-on
+    // is a crash, unless the runner was on ground too steep to stand on within
+    // climbMemory seconds. Then the run ends and they slide or fall.
+    climbLimit: 9,
+    climbMemory: 0.5,
     slopeJumpCost: 3,
     hopLift: 9,
     hopAway: 4,

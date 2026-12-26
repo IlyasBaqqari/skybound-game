@@ -41,6 +41,8 @@ export function createPlayer(avatar, abilities) {
     wedge: null,
     // Slid back down a hill they are still beside, so it won't be climbed again.
     repelled: false,
+    // Seconds left of having just run on ground too steep to stand on.
+    climbing: 0,
     slopeKick: null,
     slidePose: 0,
     // Straight downhill as a unit vector, and how steep it is.

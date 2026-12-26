@@ -4,7 +4,7 @@ import { gravityFor } from './flight-limits.js'
 
 // Open ground that is too steep to stand on. Hills slide, and faces close to
 // vertical drop the runner. Platforms and Super Runs keep their footing.
-export function createSliding({ actor, terrain, collision, feedback }) {
+export function createSliding({ actor, terrain, collision, feedback, surf }) {
   const { avatar, player, pos, powerState } = actor
   const { surface, fieldFloor } = terrain
   const { height } = surface
@@ -92,6 +92,12 @@ export function createSliding({ actor, terrain, collision, feedback }) {
   // Decide whether the ground holds before anything else uses it.
   function checkFooting(dt) {
     const { slope } = mechanics
+    const climbs =
+      slope.slides &&
+      powerState.surfTime > 0 &&
+      player.ground === fieldFloor &&
+      readSlope() >= slope.slideGrade
+    player.climbing = climbs ? mechanics.superRun.climbMemory : Math.max(0, player.climbing - dt)
     if (!player.ground || powerState.surfTime > 0) {
       // Landing on a steep hill, or a run ending on one, slides straight away.
       player.sliding = false
@@ -140,6 +146,17 @@ export function createSliding({ actor, terrain, collision, feedback }) {
     player.slipping = true
     player.grace = player.edgeTime = 0
     if (player.slopeKick) player.slopeKick.fell = true
+  }
+  // A Super Run up a hill met a face too steep to follow. It ends there, and the
+  // ground underneath decides between a slide and a fall.
+  function loseGrip() {
+    surf.endSurf()
+    player.climbing = 0
+    player.loose = Infinity
+    if (readSlope() < mechanics.slope.fallGrade) return
+    dropAnchor()
+    if (player.ground) letGo()
+    else player.slipping = true
   }
   // Called when a falling runner meets the ground. On a face too steep to slide
   // down they scrape past it and keep falling. Returns false if the ground catches
@@ -327,6 +344,7 @@ export function createSliding({ actor, terrain, collision, feedback }) {
     checkFooting,
     slide,
     slipDown,
+    loseGrip,
     holdAtBank,
     clearFace,
     kickOff,
