@@ -96,14 +96,23 @@ export function sculptor() {
       )
     }
     // Turn the piece the right way out, whichever way it was drawn.
-    const mid = [0, 1, 2].map((j) => points.reduce((sum, p) => sum + p[j], 0) / points.length)
+    const mid = [0, 0, 0]
+    for (const p of points) for (let j = 0; j < 3; j++) mid[j] += p[j] / points.length
     let volume = 0
     for (let i = 0; i < faces.length; i += 3) {
-      const [a, b, c] = [0, 1, 2].map((j) => points[faces[i + j]].map((v, n) => v - mid[n]))
-      volume +=
-        a[0] * (b[1] * c[2] - b[2] * c[1]) +
-        a[1] * (b[2] * c[0] - b[0] * c[2]) +
-        a[2] * (b[0] * c[1] - b[1] * c[0])
+      const a = points[faces[i]],
+        b = points[faces[i + 1]],
+        c = points[faces[i + 2]]
+      const ax = a[0] - mid[0],
+        ay = a[1] - mid[1],
+        az = a[2] - mid[2],
+        bx = b[0] - mid[0],
+        by = b[1] - mid[1],
+        bz = b[2] - mid[2],
+        cx = c[0] - mid[0],
+        cy = c[1] - mid[1],
+        cz = c[2] - mid[2]
+      volume += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)
     }
     if (volume < 0)
       for (let i = 0; i < faces.length; i += 3) [faces[i], faces[i + 1]] = [faces[i + 1], faces[i]]
@@ -427,32 +436,59 @@ export function sculptor() {
 
   // Darken the places other pieces crowd, from a coarse map of the whole figure.
   function crevices() {
-    const cell = 0.036,
-      map = new Map()
-    const key = (x, y, z) => x + y * 512 + z * 262144
-    const fill = (p) => {
-      const [x, y, z] = p.map((v) => Math.floor(v / cell) + 128)
-      map.set(key(x, y, z), 1)
+    const per = 1 / 0.036,
+      low = [Infinity, Infinity, Infinity],
+      high = [-Infinity, -Infinity, -Infinity]
+    const all = Object.values(parts).flat()
+    for (const { points } of all)
+      for (const p of points)
+        for (let j = 0; j < 3; j++) {
+          const v = Math.floor(p[j] * per)
+          if (v < low[j]) low[j] = v
+          if (v > high[j]) high[j] = v
+        }
+    const [x0, y0, z0] = low,
+      w = high[0] - x0 + 1,
+      h = high[1] - y0 + 1,
+      d = high[2] - z0 + 1,
+      map = new Uint8Array(w * h * d)
+    const fill = (x, y, z) => {
+      map[
+        Math.floor(x * per) - x0 + w * (Math.floor(y * per) - y0 + h * (Math.floor(z * per) - z0))
+      ] = 1
     }
-    for (const pieces of Object.values(parts))
-      for (const { points, faces } of pieces) {
-        for (const p of points) fill(p)
-        for (let i = 0; i < faces.length; i += 3)
-          fill(
-            [0, 1, 2].map(
-              (n) => (points[faces[i]][n] + points[faces[i + 1]][n] + points[faces[i + 2]][n]) / 3,
-            ),
-          )
+    for (const { points, faces } of all) {
+      for (const [x, y, z] of points) fill(x, y, z)
+      for (let i = 0; i < faces.length; i += 3) {
+        const a = points[faces[i]],
+          b = points[faces[i + 1]],
+          c = points[faces[i + 2]]
+        fill((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3)
       }
-    return (x, y, z) => {
-      const p = [x, y, z].map((v) => v / cell + 127.5),
-        o = p.map(Math.floor),
-        f = p.map((v, i) => v - o[i])
+    }
+    // This runs six times for every point, so it's written out plainly.
+    return (px, py, pz) => {
+      const x = px * per - 0.5 - x0,
+        y = py * per - 0.5 - y0,
+        z = pz * per - 0.5 - z0,
+        i = Math.floor(x),
+        j = Math.floor(y),
+        k = Math.floor(z),
+        fx = x - i,
+        fy = y - j,
+        fz = z - k
+      if (i < -1 || j < -1 || k < -1 || i >= w || j >= h || k >= d) return 0
       let sum = 0
-      for (let i = 0; i < 8; i++) {
-        const c = [i & 1, (i >> 1) & 1, i >> 2]
-        if (map.has(key(o[0] + c[0], o[1] + c[1], o[2] + c[2])))
-          sum += c.reduce((n, on, j) => n * (on ? f[j] : 1 - f[j]), 1)
+      for (let c = 0; c < 2; c++) {
+        if (k + c < 0 || k + c >= d) continue
+        const wz = c ? fz : 1 - fz
+        for (let b = 0; b < 2; b++) {
+          if (j + b < 0 || j + b >= h) continue
+          const row = w * (j + b + h * (k + c)),
+            wy = wz * (b ? fy : 1 - fy)
+          if (i >= 0 && map[row + i]) sum += wy * (1 - fx)
+          if (i + 1 < w && map[row + i + 1]) sum += wy * fx
+        }
       }
       return sum
     }
@@ -469,8 +505,11 @@ export function sculptor() {
             from.push(points[i])
     return (x, y, z) => {
       let sum = 0
-      for (const [a, b, c] of from) {
-        const d = (x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2
+      for (let i = 0; i < from.length; i++) {
+        const a = x - from[i][0],
+          b = y - from[i][1],
+          c = z - from[i][2],
+          d = a * a + b * b + c * c
         if (d < 0.03) sum += Math.exp(-d * 260)
       }
       return Math.min(1, sum * 0.16)
@@ -498,50 +537,73 @@ export function sculptor() {
       let start = 0
       for (const [name, piece] of pieces) {
         const { role, points, faces, loose, smooth, held, bends, rib } = piece
-        const n = piece.normals ?? points.map(() => [0, 0, 0])
+        // Pieces without normals of their own take them from the faces round each point.
+        const own = piece.normals,
+          n = own ? null : new Float64Array(points.length * 3)
         for (let i = 0; i < faces.length; i++) index.push(start + faces[i])
-        for (let i = 0; !piece.normals && i < faces.length; i += 3) {
-          const [a, b, c] = [points[faces[i]], points[faces[i + 1]], points[faces[i + 2]]]
-          const u = b.map((v, j) => v - a[j]),
-            v = c.map((w, j) => w - a[j])
-          const face = [
-            u[1] * v[2] - u[2] * v[1],
-            u[2] * v[0] - u[0] * v[2],
-            u[0] * v[1] - u[1] * v[0],
-          ]
-          for (let j = 0; j < 3; j++) for (let m = 0; m < 3; m++) n[faces[i + j]][m] += face[m]
+        for (let i = 0; !own && i < faces.length; i += 3) {
+          const a = points[faces[i]],
+            b = points[faces[i + 1]],
+            c = points[faces[i + 2]]
+          const ux = b[0] - a[0],
+            uy = b[1] - a[1],
+            uz = b[2] - a[2],
+            vx = c[0] - a[0],
+            vy = c[1] - a[1],
+            vz = c[2] - a[2]
+          for (let j = 0; j < 3; j++) {
+            const at = faces[i + j] * 3
+            n[at] += uy * vz - uz * vy
+            n[at + 1] += uz * vx - ux * vz
+            n[at + 2] += ux * vy - uy * vx
+          }
         }
-        points.forEach(([x, y, z], i) => {
-          const at = start + i,
-            l = Math.hypot(...n[i]) || 1,
-            [nx, ny, nz] = n[i].map((v) => v / l)
-          position.set([x - ox, y - oy, z - oz], at * 3)
-          normal.set([nx, ny, nz], at * 3)
-          if (whole)
-            for (const [j, [bone, share]] of (held?.[i] ?? [[name, 1]]).entries()) {
-              joints[at * 4 + j] = bones.indexOf(bone)
-              weights[at * 4 + j] = share
+        const bone = whole && bones.indexOf(name)
+        for (let i = 0; i < points.length; i++) {
+          const [x, y, z] = points[i],
+            at = start + i
+          let nx = own ? own[i][0] : n[i * 3],
+            ny = own ? own[i][1] : n[i * 3 + 1],
+            nz = own ? own[i][2] : n[i * 3 + 2]
+          const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1
+          nx /= l
+          ny /= l
+          nz /= l
+          position[at * 3] = x - ox
+          position[at * 3 + 1] = y - oy
+          position[at * 3 + 2] = z - oz
+          normal[at * 3] = nx
+          normal[at * 3 + 1] = ny
+          normal[at * 3 + 2] = nz
+          if (whole && held?.[i])
+            for (let j = 0; j < held[i].length; j++) {
+              joints[at * 4 + j] = bones.indexOf(held[i][j][0])
+              weights[at * 4 + j] = held[i][j][1]
             }
+          else if (whole) {
+            joints[at * 4] = bone
+            weights[at * 4] = 1
+          }
           let dark = 0
-          if (!smooth)
-            for (const [reach, a, b] of [
-              [0.075, 0, 0],
-              [0.12, 0, 0],
-              [0.095, 0.7, 0],
-              [0.095, -0.7, 0],
-              [0.095, 0, 0.7],
-              [0.095, 0, -0.7],
-            ])
-              dark += crowded(
-                x + (nx + ny * a) * reach,
-                y + (ny - nx * a + nz * b) * reach,
-                z + (nz - ny * b) * reach,
-              )
+          if (!smooth) {
+            // Straight out near and far, then leaning to each side.
+            const o = 0.095,
+              s = 0.7
+            dark =
+              crowded(x + nx * 0.075, y + ny * 0.075, z + nz * 0.075) +
+              crowded(x + nx * 0.12, y + ny * 0.12, z + nz * 0.12) +
+              crowded(x + (nx + ny * s) * o, y + (ny - nx * s) * o, z + nz * o) +
+              crowded(x + (nx - ny * s) * o, y + (ny + nx * s) * o, z + nz * o) +
+              crowded(x + nx * o, y + (ny + nz * s) * o, z + (nz - ny * s) * o) +
+              crowded(x + nx * o, y + (ny - nz * s) * o, z + (nz + ny * s) * o)
+          }
           // Folds collect shade and edges catch the light.
           const worn = bends ? clamp(bends[i], -0.6, 0.35) * 0.55 : 0
-          const tone = (1 - 0.6 * clamp(dark / 5, 0, 1)) * (1 + worn)
-          suit.set([role + rib * 0.25, tone, loose[i], lit(x, y, z)], at * 4)
-        })
+          suit[at * 4] = role + rib * 0.25
+          suit[at * 4 + 1] = (1 - 0.6 * clamp(dark / 5, 0, 1)) * (1 + worn)
+          suit[at * 4 + 2] = loose[i]
+          suit[at * 4 + 3] = lit(x, y, z)
+        }
         start += points.length
       }
       const g = new T.BufferGeometry()
