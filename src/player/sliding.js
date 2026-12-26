@@ -67,7 +67,7 @@ export function createSliding({ actor, terrain, collision, feedback }) {
     Object.assign(anchor, { x: pos.x, y: pos.y, z: pos.z, time: 0 })
   }
   function stand() {
-    if (player.sliding) player.repelled = true
+    if (player.sliding || player.slipping) player.repelled = true
     player.sliding = player.slipping = false
     player.loose = 0
     player.slopeKick = null
@@ -96,6 +96,7 @@ export function createSliding({ actor, terrain, collision, feedback }) {
       // Landing on a steep hill, or a run ending on one, slides straight away.
       player.sliding = false
       player.loose = Infinity
+      if (player.ground) player.slipping = false
       if (player.slipping) wedged(dt)
       else player.wedge = null
       return
@@ -111,8 +112,9 @@ export function createSliding({ actor, terrain, collision, feedback }) {
     }
     if (!player.sliding) {
       // Running over a short steep bank, or up to a lip, keeps its footing.
+      // A face too steep to slide down never does.
       player.loose += dt
-      if (player.loose < slope.foothold) return
+      if (player.loose < slope.foothold && fall.grade < slope.fallGrade) return
       if (!player.slipping) dropAnchor()
     }
     if (fall.grade >= slope.fallGrade) {
@@ -180,22 +182,39 @@ export function createSliding({ actor, terrain, collision, feedback }) {
     return false
   }
   // Leaving water up a bank that slides would only drop the runner back in, so
-  // treat it as a wall. The same goes for a hill they have just slid down. They can still move along it. Returns true beside one.
-  function holdAtBank(lastX, lastZ) {
+  // treat it as a wall. The same goes for a hill they have just slid down. They
+  // glide along it at the height of limit. Returns true beside one.
+  function holdAtBank(lastX, lastZ, limit = height(lastX, lastZ)) {
     if (!mechanics.slope.slides || player.sliding || player.slipping) return false
     // Someone who slid off it needs stopping sooner, where the hill starts to rise.
     if (!steepBank(player.repelled ? 2.4 : 1.2)) return false
-    const start = height(lastX, lastZ),
-      here = height(pos.x, pos.z)
-    const [x, z] = gradient(0.6)
-    const length = Math.hypot(x, z) || 1
-    const up = { x: x / length, z: z / length }
-    // Flying in well above the bank is fine.
-    if (here <= start || pos.y > height(pos.x + up.x * 1.4, pos.z + up.z * 1.4)) return true
-    const climb = Math.max(0, (pos.x - lastX) * up.x + (pos.z - lastZ) * up.z)
-    pos.x -= up.x * climb
-    pos.z -= up.z * climb
-    if (height(pos.x, pos.z) > start + 0.001) {
+    if (height(pos.x, pos.z) <= limit) return true
+    const up = uphill()
+    const x = pos.x - lastX,
+      z = pos.z - lastZ
+    const climb = Math.max(0, x * up.x + z * up.z)
+    const alongX = x - up.x * climb,
+      alongZ = z - up.z * climb
+    // Swimmers pushing against the bank at an angle keep most of their speed.
+    const along = Math.hypot(alongX, alongZ)
+    const glide =
+      player.swimming && along > 1e-6
+        ? Math.min(mechanics.slope.bankGlide, Math.hypot(x, z) / along)
+        : 1
+    pos.x = lastX
+    pos.z = lastZ
+    move('x', alongX * glide)
+    move('z', alongZ * glide)
+    // Follow the shoreline as it curves, rather than catching on it.
+    for (let i = 0; i < 6; i++) {
+      const over = height(pos.x, pos.z) - limit
+      if (over <= 0) break
+      const { x, z, grade } = uphill()
+      const back = Math.min(0.15, over / Math.max(0.5, grade) + 0.002)
+      move('x', -x * back)
+      move('z', -z * back)
+    }
+    if (height(pos.x, pos.z) > limit + 0.001) {
       pos.x = lastX
       pos.z = lastZ
     }
@@ -203,6 +222,23 @@ export function createSliding({ actor, terrain, collision, feedback }) {
     player.vx -= up.x * into
     player.vz -= up.z * into
     return true
+  }
+  // Measured close by, so a cliff to one side can't hide the way past it.
+  function uphill() {
+    const [x, z] = gradient(0.15)
+    const grade = Math.hypot(x, z)
+    return { x: x / (grade || 1), z: z / (grade || 1), grade }
+  }
+
+  // Someone dropping down a face can't push back into it. They come away from it
+  // instead, whichever way they were running before.
+  function clearFace() {
+    if (!player.slipping || player.ground || powerState.surfTime > 0) return
+    if (height(pos.x - fall.x * 0.6, pos.z - fall.z * 0.6) < pos.y) return
+    const short = mechanics.slope.dropAway - (player.vx * fall.x + player.vz * fall.z)
+    if (short <= 0) return
+    player.vx += fall.x * short
+    player.vz += fall.z * short
   }
 
   // Gravity does the work. Input only drifts across the hill, or eases the speed.
@@ -292,6 +328,7 @@ export function createSliding({ actor, terrain, collision, feedback }) {
     slide,
     slipDown,
     holdAtBank,
+    clearFace,
     kickOff,
     holdKick,
     softLanding,

@@ -64,8 +64,17 @@ export function createLocomotion({
     terrain,
   })
   const { tryVault, runBend, runWall, wallKick } = createWalls({ actor, signals })
-  const { checkFooting, slide, slipDown, holdAtBank, kickOff, holdKick, softLanding, poseSlide } =
-    sliding
+  const {
+    checkFooting,
+    slide,
+    slipDown,
+    holdAtBank,
+    clearFace,
+    kickOff,
+    holdKick,
+    softLanding,
+    poseSlide,
+  } = sliding
 
   function updateRuns(dt) {
     if (!session.mode && race.summitStage < mountainPath.length) {
@@ -238,8 +247,12 @@ export function createLocomotion({
   }
   function poseRunner(dt) {
     const velocity = Math.hypot(player.vx, player.vz)
-    if (velocity > 0.2) {
-      const angle = Math.atan2(-player.vx, -player.vz) - runner.rotation.y
+    // Dropping down a face, they turn their back to it as in a slide.
+    const { fall } = player
+    const dropping = player.slipping && !player.ground
+    if (dropping || velocity > 0.2) {
+      const heading = dropping ? Math.atan2(-fall.x, -fall.z) : Math.atan2(-player.vx, -player.vz)
+      const angle = heading - runner.rotation.y
       runner.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * dt * 18
     }
     player.phase += velocity * dt * 1.65
@@ -289,7 +302,7 @@ export function createLocomotion({
     abilities.tick(dt, pos, player.ground, !player.swimming && !player.flight && !powerState.hover)
     if (stepSpecial(dt, x, z, dx, dz)) {
       player.flail = 0
-      player.sliding = false
+      player.sliding = player.slipping = false
       return
     }
     checkFooting(dt)
@@ -325,6 +338,7 @@ export function createLocomotion({
       player.vz *= drag
     }
     holdKick()
+    clearFace()
     if (player.ground) {
       player.grace = player.sliding ? 0 : 0.14
       player.contact += dt
@@ -381,8 +395,9 @@ export function createLocomotion({
     if (!player.crash) move('z', player.vz * stride)
     if (player.crash) return
     if (curves.length) slideCurve(pos, lastX, lastZ)
-    // Don't run back up a bank only to slide off it again, over and over.
-    if (!powerState.surfTime && (player.repelled || wet(lastX, lastZ)))
+    // Don't run back up a bank only to slide off it again, over and over. Jumping
+    // onto one is fine, and slides back down.
+    if (player.ground && !powerState.surfTime && (player.repelled || wet(lastX, lastZ)))
       player.repelled = holdAtBank(lastX, lastZ) && player.repelled
     player.vy -= gravityFor(powerState) * dt
     pos.y += player.vy * dt

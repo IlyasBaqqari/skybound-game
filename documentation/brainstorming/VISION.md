@@ -227,7 +227,7 @@ Leave the entire cave world, including the ginkgo grove, the abandoned mall and 
 
 Review where each route starts, what makes the destination worthwhile and how a fall leads back to play. Keep open areas and scenic pauses. Design intentional routes for the earliest equipment available and opportunities to revisit later with different gear.
 
-**Water edges.** Decide which banks can be climbed. Give those a flat, shallow shelf leading out. Steep banks act as walls to a swimmer, so make them look like it. Every body of water needs at least one obvious way out.
+**Water edges.** Decide which banks can be climbed. Give those a flat, shallow shelf leading out. Steep banks act as walls to a swimmer, so make them look like it. Every body of water needs at least one obvious way out. Keep steep shorelines smooth, because swimmers glide along them and catch in tight notches.
 
 **Gradients.** Use sliding deliberately. Walkable ground, slides and drops should be easy to tell apart, with clear changes in gradient between them. The current limits are about 50° for sliding and 70° for falling. Smooth ground that steepens into a slide is fine where that is the intention. Avoid long stretches close to either limit. Make ledges meant for standing at least two metres wide.
 

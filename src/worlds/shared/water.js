@@ -2,6 +2,9 @@ import { inTarn, lakeLevel } from '../solara-isles/wave-park.js'
 import { waterline } from '../highland-park/valley.js'
 import * as T from 'three'
 
+// Water at least this deep is swum in rather than waded through.
+export const SWIM_DEPTH = 0.93
+
 export function createWater({ scene, session, region, surface }) {
   const { flooded, grid, heights, axisIndex, wideGrid, height } = surface
 
@@ -176,7 +179,7 @@ export function createWater({ scene, session, region, surface }) {
   // Use depth at the feet, including the interpolated shoreline.
 
   function deepWater(x, z) {
-    return wet(x, z) && waterAt(x, z) - height(x, z) >= 0.93
+    return wet(x, z) && waterAt(x, z) - height(x, z) >= SWIM_DEPTH
   }
   return { waterMaterial, waterMesh, waterAt, fillWater, wet, deepWater }
 }

@@ -57,6 +57,10 @@ export const mechanics = {
     kickAway: 7,
     kickLift: 7.5,
     kickDrop: 1.5,
+    // Speed away from a face while dropping down it.
+    dropAway: 1.5,
+    // How much of their speed swimmers get back when a steep bank turns them.
+    bankGlide: 1.4,
   },
   // Drops that cause a crash, and the longer one allowed under light gravity.
   falling: { hardLanding: 16, lightLanding: 25, canCrash: true },
