@@ -1,10 +1,10 @@
 import * as T from 'three'
-import { randomFrom, detail } from '../../core/art.js'
+import { randomFrom, detail, mood } from '../../core/art.js'
 import { climates, display } from '../../core/climate.js'
 import { cloud } from '../../core/shapes.js'
 
 export function createSky({ geometry, scene, getFocus }) {
-  const { group, mesh, box, navy, orange, batch, shape } = geometry
+  const { group, mesh, box, navy, orange, batch } = geometry
   const random = randomFrom(29)
 
   const air = {
@@ -79,80 +79,168 @@ export function createSky({ geometry, scene, getFocus }) {
 
   const scenery = group(scene)
 
-  // Soft edges come from wearing away the rim with noise rather than blending,
-  // so a whole bank stays one opaque draw.
-  function cloudBatch(g) {
-    const merged = shape(g)
-    for (const name of ['facing', 'matter', 'color']) merged.deleteAttribute(name)
-    g.clear()
-    const material = new T.ShaderMaterial({
-      uniforms: { ...air, focus: { value: null } },
-      vertexShader: `varying vec3 w,n;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=normal;gl_Position=projectionMatrix*viewMatrix*p;}`,
-      fragmentShader: `uniform vec3 horizon,lit,shade,toLight,focus;uniform sampler2D noise;varying vec3 w,n;
+  // Clouds are instanced puffs grouped into banks. The shader carries each bank
+  // along the wind, lets its puffs swell and settle, and melts it away before it
+  // reaches the edge of the sky or anywhere that has to stay clear. Soft edges
+  // come from wearing away the rim with noise, so everything is one opaque draw.
+  const wind = { value: new T.Vector2(1.9, 0.75) },
+    span = 1040
+  const cloudMaterial = (clear) =>
+    new T.ShaderMaterial({
+      defines: { CLEARINGS: clear?.length ?? 0 },
+      uniforms: {
+        ...air,
+        wind,
+        focus: { value: null },
+        artMood: { value: mood },
+        clearings: { value: (clear ?? []).map((c) => new T.Vector4(...c)) },
+        margins: { value: (clear ?? []).map((c) => c[4]) },
+      },
+      vertexShader: `attribute vec3 at,size;attribute vec4 bank;attribute vec2 whim;
+ uniform vec2 wind;uniform vec4 artMood;
+ #if CLEARINGS > 0
+ uniform vec4 clearings[CLEARINGS];uniform float margins[CLEARINGS];
+ #endif
+ varying vec3 w,n,q,skin;varying float thin,rise;
+ void main(){
+ float t=artMood.x,here=1.;
+ vec3 centre=bank.xyz;
+ #if CLEARINGS > 0
+ centre.xz=mod(centre.xz+wind*t+${span / 2}.,${span}.)-${span / 2}.;
+ vec2 edge=${span / 2}.-abs(centre.xz);
+ here=smoothstep(0.,90.,min(edge.x,edge.y));
+ for(int i=0;i<CLEARINGS;i++){
+  vec4 c=clearings[i];
+  vec2 d=max(max(c.xy-centre.xz,centre.xz-c.zw),0.);
+  here*=smoothstep(margins[i],margins[i]+95.,length(d));
+ }
+ #endif
+ // Puffs breathe out of step and lean slowly over one another.
+ float swell=1.+.09*sin(t*.16+whim.x*6.28)+.04*sin(t*.37+whim.y*9.);
+ vec3 lean=vec3(sin(t*.07+whim.y*6.28),.5*sin(t*.11+whim.x*4.),cos(t*.083+whim.x*6.28))*size.x*.12;
+ float c=cos(whim.x*6.28),s=sin(whim.x*6.28);
+ vec3 v=position;v.xz=mat2(c,s,-s,c)*v.xz;
+ vec3 m=normal;m.xz=mat2(c,s,-s,c)*m.xz;
+ vec3 p=(at-bank.xyz+lean+v*size*swell);
+ // Undersides settle onto one level, as they do in fair weather.
+ float base=-bank.w*.1;
+ skin=normalize(m/size);
+ if(p.y<base){p.y=base+(p.y-base)*.22;skin=normalize(skin*vec3(.3,1.,.3));}
+ p*=mix(.35,1.,here);
+ rise=clamp((p.y-base)/(bank.w*1.5),0.,1.);
+ n=normalize(mix(skin,vec3(p.x/bank.w*.5,(p.y-base)/bank.w-.12,p.z/bank.w*.9),.42));
+ q=p+bank.yzx*.37;
+ thin=1.-here;
+ w=centre+p;
+ gl_Position=here<=.001?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(w,1.);
+ }`,
+      fragmentShader: `uniform vec3 horizon,lit,shade,toLight,focus;uniform sampler2D noise;uniform vec4 artMood;
+ varying vec3 w,n,q,skin;varying float thin,rise;
  void main(){
  vec3 eye=cameraPosition-w;float far=length(eye);eye/=far;
  float nearest=min(far,distance(focus,w));
  float dither=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  if(dither>smoothstep(2.,21.,nearest))discard;
  vec3 m=normalize(n);
- float puff=texture2D(noise,w.xz*.021+w.y*.013).r*.6+texture2D(noise,w.zy*.043+w.x*.011).r*.4;
- if(abs(dot(m,eye))<(puff-.1)*.72)discard;
- float light=dot(m,toLight)*.5+.5+.42*(puff-.5);
- vec3 c=mix(shade,lit,smoothstep(.3,.62,light)*.62+.38*smoothstep(.55,.95,light));
- c+=.12*pow(1.-abs(dot(m,eye)),3.)*lit;
- gl_FragColor=vec4(mix(min(c,1.),horizon,.78*smoothstep(90.,520.,far)),1.);
+ float t=artMood.x*.0021;
+ float broad=texture2D(noise,q.xz*.013+vec2(q.y*.011+t,t*.6)).r;
+ float fine=texture2D(noise,q.zy*.034+vec2(q.x*.027,-t*1.7)).r;
+ float puff=broad*.55+fine*.45;
+ float rim=dot(normalize(skin),eye);
+ if(rim<.13+.58*max(puff-.18,0.)+thin*(.3+puff*.9))discard;
+ float light=dot(m,toLight)*.42+.34+.3*rise+.5*(puff-.5);
+ vec3 c=mix(shade,lit,smoothstep(.2,.72,light)*.7+.3*smoothstep(.6,1.,light));
+ // Light leaks through the thin edges facing the sun.
+ float leak=pow(max(0.,dot(-eye,toLight)),4.);
+ c+=(.1+.3*leak)*pow(1.-max(rim,0.),2.5)*lit;
+ gl_FragColor=vec4(mix(min(c,1.),horizon,.74*smoothstep(90.,560.,far)),1.);
  }`,
     })
-    const bank = new T.Mesh(merged, material)
+  const still = cloudMaterial()
+
+  function cloudBatch(g, material = still) {
+    const puffs = g.children.slice()
+    g.clear()
+    const base = cloud(),
+      merged = new T.InstancedBufferGeometry()
+    merged.index = base.index
+    for (const name of ['position', 'normal']) merged.setAttribute(name, base.attributes[name])
+    const fill = (name, size, read) =>
+      merged.setAttribute(
+        name,
+        new T.InstancedBufferAttribute(new Float32Array(puffs.flatMap(read)), size),
+      )
+    fill('at', 3, (o) => o.position.toArray())
+    fill('size', 3, (o) => o.scale.toArray())
+    fill('bank', 4, (o) => o.userData.bank ?? [...o.position.toArray(), o.scale.x])
+    fill('whim', 2, () => [random(), random()])
+    merged.instanceCount = puffs.length
+    const layer = new T.Mesh(merged, material)
+    layer.frustumCulled = false
     // The runner is made after the sky, so look it up when drawing.
-    bank.onBeforeRender = () => (material.uniforms.focus.value = getFocus())
-    g.add(bank)
+    layer.onBeforeRender = () => (material.uniforms.focus.value = getFocus())
+    g.add(layer)
   }
 
-  // A heap of puffs with a level underside.
+  // A broad heap with smaller puffs boiling off the top and a trail downwind.
   function puffs(g, x, y, z, size, tall) {
+    const bank = [x, y, z, size]
+    const put = (dx, dy, dz, w, h, d) => {
+      const o = new T.Object3D()
+      o.position.set(x + dx * size, y + dy, z + dz * size)
+      o.scale.set(w * size, h, d * size)
+      o.userData.bank = bank
+      g.add(o)
+    }
+    for (let j = 0; j < 5; j++) {
+      const t = (j - 2) / 2,
+        h = tall * (1 - 0.55 * t * t) * (0.7 + 0.4 * random())
+      const w = (1 - 0.4 * t * t) * (0.85 + 0.35 * random())
+      put(t * 1.9, h * 0.34, (random() - 0.5) * 0.8, w, h, w * 0.9)
+    }
     for (let j = 0; j < 7; j++) {
-      const t = (j - 3) / 3,
-        w = size * (1.05 - 0.5 * t * t) * (0.8 + 0.4 * random())
-      const h = tall * (1 - 0.62 * t * t) * (0.75 + 0.5 * random())
-      const o = mesh(
-        g,
-        cloud(),
-        0xffffff,
-        x + t * size * 2.1,
-        y + h * 0.42,
-        z + (random() - 0.5) * size * 0.9,
-      )
-      o.scale.set(w, h, w * 0.92)
-      o.rotation.y = random() * 6
+      const t = random() * 2 - 1,
+        r = 0.34 + 0.3 * random()
+      const lift = tall * (0.62 + 0.5 * random()) * (1 - 0.7 * t * t)
+      put(t * 1.7, lift, (random() - 0.5) * 1.1, r, r * tall * 0.95, r)
+    }
+    const tail = random() < 0.5 ? -1 : 1
+    for (let j = 0; j < 3; j++) {
+      const r = 0.42 - 0.1 * j
+      put(tail * (2.5 + j * 0.62), tall * 0.1, (random() - 0.5) * 0.7, r * 1.3, r * tall * 0.5, r)
     }
   }
 
+  // Each clearing is a box on the map and the distance to keep from it.
   const clouds = group(scene)
-  for (let i = 0; i < 62; i++) {
-    const a = random() * 6.28,
-      r = 150 + random() * 370,
-      x = Math.sin(a) * r,
-      z = Math.cos(a) * r - 32
-    if (Math.hypot(x + 38, z + 246) < 115 || (x > -60 && x < 195 && z < -40 && z > -260)) continue
-    puffs(clouds, x, 112 + random() * 34, z, 13 + random() * 14, 11 + random() * 15)
+  for (let i = 0; i < 60; i++) {
+    const x = (random() - 0.5) * span,
+      z = (random() - 0.5) * span
+    puffs(clouds, x, 116 + random() * 40, z, 13 + random() * 14, 12 + random() * 14)
   }
-  cloudBatch(clouds)
+  cloudBatch(
+    clouds,
+    cloudMaterial([
+      [-38, -246, -38, -246, 95],
+      [-60, -260, 195, -40, 12],
+    ]),
+  )
 
   // Keep the island cloud bank clear of the caldera and its launch line.
   const tradeClouds = group(scene)
   for (let i = 0; i < 74; i++) {
-    const x = Math.sin(i * 3.75) * 465,
-      z = Math.cos(i * 0.751) * 480
-    if (
-      Math.hypot(x + 276, z + 278) < 185 ||
-      (Math.abs(z + 266) < 75 && x < 0) ||
-      (Math.abs(z - 321) < 58 && x < 0)
-    )
-      continue
-    puffs(tradeClouds, x, 124 + 21 * Math.sin(i * 9), z, 11 + random() * 10, 10 + random() * 14)
+    const x = (random() - 0.5) * span,
+      z = (random() - 0.5) * span
+    puffs(tradeClouds, x, 126 + random() * 40, z, 11 + random() * 11, 10 + random() * 14)
   }
-  cloudBatch(tradeClouds)
+  cloudBatch(
+    tradeClouds,
+    cloudMaterial([
+      [-276, -278, -276, -278, 165],
+      [-520, -341, 0, -191, 10],
+      [-520, 263, 0, 379, 10],
+    ]),
+  )
 
   function balloon(x, y, z, s, c) {
     const g = group(scenery, x, y, z)

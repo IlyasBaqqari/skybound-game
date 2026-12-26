@@ -37,8 +37,8 @@ export function createLighting({ scene, renderer }) {
  if(h>.015){
   vec2 p=d.xz/(h+.16);
   vec2 a=vec2(p.x*.92+p.y*.39,p.y*.92-p.x*.39);
-  float broad=texture2D(noise,a*vec2(.034,.07)+time*.0007).r;
-  float fine=texture2D(noise,a*vec2(.09,.24)+broad*.09+time*.0011).r;
+  float broad=texture2D(noise,a*vec2(.034,.07)+time*.0019).r;
+  float fine=texture2D(noise,a*vec2(.09,.24)+broad*.09+time*.0031).r;
   float veil=smoothstep(.5,.86,broad*.72+fine*.36)*smoothstep(.02,.24,h);
   float lit=smoothstep(.45,.75,fine);
   sky=mix(sky,mix(mix(sky,shade,.35),cloud,lit),veil*mix(.62,.8,dusk));

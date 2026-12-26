@@ -214,6 +214,7 @@ uniform sampler2D artDetail;
 uniform vec4 artMood;
 float artRim=1.;
 float artShade=1.;
+float artSun=1.;
 #endif
 #ifdef ART_MATTER
 varying vec4 vFacing;
@@ -228,6 +229,10 @@ vec3 artView=-vViewPosition;
 vec3 artWorld=cameraPosition+(vec4(artView,0.)*viewMatrix).xyz;
 vec3 artNormal=normalize((vec4(normal,0.)*viewMatrix).xyz);
 float artFar=length(vViewPosition);
+#ifdef USE_FOG
+// Broad cloud shadows cross the land with the wind.
+artSun=1.-.2*smoothstep(.5,.78,texture2D(artDetail,artWorld.xz*.0021-artMood.x*vec2(.004,.0016)).r);
+#endif
 #endif
 #ifdef ART_MATTER
 {
@@ -416,7 +421,7 @@ float artRamp(float d){
 }
 void RE_Direct_Art(const in IncidentLight light,const in vec3 position,const in vec3 n,const in vec3 v,const in vec3 cc,const in PhysicalMaterial m,inout ReflectedLight r){
  float d=dot(n,light.direction);
- r.directDiffuse+=artRamp(d)*light.color*RECIPROCAL_PI*mix(m.diffuseColor,m.diffuseContribution,.5);
+ r.directDiffuse+=artRamp(d)*artSun*light.color*RECIPROCAL_PI*mix(m.diffuseColor,m.diffuseContribution,.5);
  float gloss=1.-m.roughness;
  if(gloss>.02){
   float h=max(dot(n,normalize(light.direction+v)),0.);
