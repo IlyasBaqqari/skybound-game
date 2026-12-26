@@ -682,6 +682,7 @@ export function mountDevTools(game) {
       speed: round(Math.hypot(player.vx, player.vz)),
       vy: round(player.vy),
       onGround: !!player.ground,
+      sliding: player.sliding,
       swimming: !!player.swimming,
       flight: player.flight || null,
       crashed: !!player.crash,

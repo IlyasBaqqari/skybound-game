@@ -27,6 +27,29 @@ export const mechanics = {
     fastChainContact: 0.32,
     chainEnds: 0.34,
   },
+  // Open ground too steep to stand on. A grade is metres climbed per metre
+  // forward, so 1.2 is about 50 degrees. Running stops at 1.15.
+  slope: {
+    slides: true,
+    slideGrade: 1.2,
+    // A slide carries on until the ground is gentler than this.
+    settleGrade: 1,
+    // Seconds of footing kept when running from firm ground onto a steep bank.
+    foothold: 0.12,
+    // Speed along the hill, from the gentlest slide to a cliff.
+    slowest: 11,
+    fastest: 18,
+    // Holding downhill or uphill changes that speed by this share.
+    lean: 0.2,
+    // Fastest sideways drift, and how quickly a slide stops an uphill run.
+    drift: 5,
+    uphillBrake: 70,
+    // Jumping off a slide, and the height to lose before steering back or
+    // jumping again.
+    kickAway: 7,
+    kickLift: 7.5,
+    kickDrop: 1.5,
+  },
   // Drops that cause a crash, and the longer one allowed under light gravity.
   falling: { hardLanding: 16, lightLanding: 25, canCrash: true },
   lava: { burns: true },

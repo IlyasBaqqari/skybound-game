@@ -1,4 +1,4 @@
-import { firmFloor } from './collision.js'
+import { firmFooting } from './collision.js'
 import { RUN } from './speeds.js'
 import { mechanics } from '../core/mechanics.js'
 import * as T from 'three'
@@ -62,7 +62,9 @@ export function createSurf({
 
   function markRunStart() {
     const floor = player.ground
-    const place = firmFloor(floor) ? { x: pos.x, y: pos.y, z: pos.z, surface: floor } : player.safe
+    const place = firmFooting(player)
+      ? { x: pos.x, y: pos.y, z: pos.z, surface: floor }
+      : player.safe
     powerState.runStart = place && { ...place, heading: player.yaw }
   }
 

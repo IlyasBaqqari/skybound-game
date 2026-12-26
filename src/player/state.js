@@ -32,6 +32,15 @@ export function createPlayer(avatar, abilities) {
     kickLock: 0,
     climb: null,
     pivot: null,
+    // On ground too steep to stand on: whether it has given way, seconds spent on
+    // it so far, a spot that holds anyway, and the last jump off a slide.
+    sliding: false,
+    loose: 0,
+    wedge: null,
+    slopeKick: null,
+    slidePose: 0,
+    // Straight downhill as a unit vector, and how steep it is.
+    fall: { x: 0, z: 0, grade: 0 },
     // How wildly the limbs flail, from 0 to 1, and how long they have.
     flail: 0,
     flailTime: 0,

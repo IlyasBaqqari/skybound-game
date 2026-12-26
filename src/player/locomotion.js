@@ -1,6 +1,7 @@
 import { createSteering } from './steering.js'
 import { createJumps } from './jumps.js'
 import { createWalls } from './walls.js'
+import { createSliding } from './sliding.js'
 import { mechanics } from '../core/mechanics.js'
 import { curves, contactCurve, slideCurve } from '../core/curves.js'
 import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
@@ -63,6 +64,11 @@ export function createLocomotion({
     terrain,
   })
   const { tryVault, runBend, runWall, wallKick } = createWalls({ actor, signals })
+  const { checkFooting, slide, kickOff, holdKick, softLanding, poseSlide } = createSliding({
+    actor,
+    terrain,
+    feedback,
+  })
 
   function updateRuns(dt) {
     if (!session.mode && race.summitStage < mountainPath.length) {
@@ -84,6 +90,8 @@ export function createLocomotion({
       player.apex = pos.y
       if (
         !session.mode &&
+        // Never respawn on a hill that slides.
+        (!player.loose || powerState.surfTime > 0) &&
         player.ground.kind !== 'ramp' &&
         player.ground !== seaFloor &&
         player.ground.kind !== 'tree' &&
@@ -202,7 +210,7 @@ export function createLocomotion({
   // runner, so nothing stirs until they drop below its lip.
   function alarm() {
     if (player.ground || player.vy >= 0 || !mechanics.falling.canCrash) return 0
-    if (powerState.airCharge || player.wallTime > 0 || park.flying) return 0
+    if (powerState.airCharge || player.wallTime > 0 || park.flying || softLanding()) return 0
     const past = player.apex - pos.y - hardFall(powerState)
     if (past < -5) return 0
     const caught = powerState.surfTime > 0 ? wet(pos.x, pos.z) : deepWater(pos.x, pos.z)
@@ -252,6 +260,7 @@ export function createLocomotion({
       arm.rotation.x = -swing * k
       arm.rotation.z = k * (player.ground ? 0.1 : 0.86)
     }
+    poseSlide(dt)
     flail(dt)
   }
 
@@ -283,8 +292,10 @@ export function createLocomotion({
     abilities.tick(dt, pos, player.ground, !player.swimming && !player.flight && !powerState.hover)
     if (stepSpecial(dt, x, z, dx, dz)) {
       player.flail = 0
+      player.sliding = false
       return
     }
+    checkFooting(dt)
     updateSafeGround()
     effects.approach = Math.max(0, effects.approach - dt * 9)
     if (player.climb) {
@@ -298,6 +309,7 @@ export function createLocomotion({
     const { walk, jog, run } = mechanics.movement
     const target = (sprint ? T.MathUtils.lerp(jog, run, player.pace) : walk) * Math.min(1, input)
     if (player.pivot) turn(dt)
+    else if (player.sliding) speed = slide(dt, input, dx, dz)
     else if ((park.flying || powerState.leap) && !player.ground) {
       // Keep the launch vector. Steering only adds a small correction in the air.
       if (input && (!park.vertical || x || z > 0)) {
@@ -315,14 +327,19 @@ export function createLocomotion({
       player.vx *= drag
       player.vz *= drag
     }
+    holdKick()
     if (player.ground) {
-      player.grace = 0.14
+      player.grace = player.sliding ? 0 : 0.14
       player.contact += dt
     }
     player.edgeTime = Math.max(0, player.edgeTime - dt)
-    if (edgeReady(speed)) player.edgeTime = 0.15
+    if (!player.sliding && edgeReady(speed)) player.edgeTime = 0.15
     const bend = !player.ground && curves.length ? contactCurve(pos, sprint) : null
-    const hit = !player.ground ? nearbyWall(dx, dz, sprint) : null
+    let hit = !player.ground || player.sliding ? nearbyWall(dx, dz, sprint) : null
+    // From a slide the runner can still climb onto a ledge they steer into.
+    if (player.sliding && !(hit?.reachable && hit.inward > 0.2 && hit.p.y - pos.y > STEP_HEIGHT))
+      hit = null
+    if ((hit || bend) && player.slopeKick) player.slopeKick.free = true
     // Do not let the wall-kick grace period steal a buffered vault.
     if (player.wall && player.wall.p.y - pos.y <= HEAD_HEIGHT) player.wallTime = 0
     if (hit?.reachable) {
@@ -336,7 +353,9 @@ export function createLocomotion({
       runWall(dt, hit, sprint, speed, dx, dz)
     }
     fadeDashSpeed(dt)
-    if (player.buffer > 0 && player.grace > 0) {
+    if (player.buffer > 0 && player.sliding) {
+      kickOff()
+    } else if (player.buffer > 0 && player.grace > 0) {
       if (!slopeJump()) groundJump(speed, alignment, dx, dz)
     } else if (player.buffer > 0 && player.wallTime > 0 && !player.kicked) {
       wallKick()
@@ -354,12 +373,13 @@ export function createLocomotion({
     // Use the next triangle's grade directly so changes of mesh resolution
     // can't make a traversable face suddenly block the run.
     const follow =
-      powerState.surfTime > 0 &&
+      (powerState.surfTime > 0 || player.sliding) &&
       player.ground &&
       (player.ground === fieldFloor ||
         player.ground === seaFloor ||
         Math.abs(lastY - height(lastX, lastZ)) <= STEP_HEIGHT)
-    const stride = projectStride(dt, follow, lastX, lastZ)
+    // A slide already works out its speed over the map.
+    const stride = player.sliding ? dt : projectStride(dt, follow, lastX, lastZ)
     move('x', player.vx * stride)
     if (!player.crash) move('z', player.vz * stride)
     if (player.crash) return
@@ -374,9 +394,12 @@ export function createLocomotion({
     const slope = rise / Math.max(0.001, strideDistance)
     // True wall faces still collide in shiftAxis. A near-vertical cliff or an
     // airborne approach never enters ground grip. Water ramps have their own arc.
-    const grip = follow && strideDistance > 0.001 && Math.abs(slope) <= 9
-    powerState.grade = grip ? T.MathUtils.damp(powerState.grade, slope, 19, dt) : 0
-    if (grip && rise > 0)
+    // A slide only holds on to ground that falls away.
+    const grip =
+      follow && strideDistance > 0.001 && Math.abs(slope) <= 9 && (!player.sliding || rise <= 0)
+    powerState.grade =
+      grip && !player.sliding ? T.MathUtils.damp(powerState.grade, slope, 19, dt) : 0
+    if (grip && rise > 0 && powerState.surfTime > 0)
       powerState.surfTime = Math.max(0.001, powerState.surfTime - rise * climbDrain(slope))
     if (
       !grip &&
@@ -413,7 +436,13 @@ export function createLocomotion({
       if (park.flying) park.reset()
       const { canCrash } = mechanics.falling
       const drop = player.apex - floor.y
-      if (canCrash && !player.ground && floor !== seaFloor && drop >= hardFall(powerState)) {
+      if (
+        canCrash &&
+        !player.ground &&
+        floor !== seaFloor &&
+        drop >= hardFall(powerState) &&
+        !(floor === fieldFloor && softLanding())
+      ) {
         pos.y = floor.y
         wreck()
         return

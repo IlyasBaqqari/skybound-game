@@ -34,6 +34,9 @@ export const DEFAULTS = Object.freeze({
   lightFall: mechanics.falling.lightLanding,
   jumpPowerScale: 1,
   wallRunDurationScale: 1,
+  noSliding: false,
+  slideGrade: mechanics.slope.slideGrade,
+  slideSpeedScale: 1,
   pickupRadiusScale: 1,
   // Wingsuit and glider
   anyAltitudeFlight: false,
@@ -107,6 +110,11 @@ function fill(m, s) {
   m.lava.burns = !s.noLavaBurn
   scale('movement', s.speedScale, ['walk', 'jog', 'run'])
   scale('movement', s.wallRunDurationScale, ['wallRunTime'])
+  m.slope.slides = !s.noSliding
+  m.slope.slideGrade = s.slideGrade
+  // Settling stays gentler than sliding, so a slide can't flicker on and off.
+  m.slope.settleGrade *= s.slideGrade / original.slope.slideGrade
+  scale('slope', s.slideSpeedScale, ['slowest', 'fastest'])
   if (s.oldGravity)
     for (const [group, numbers] of Object.entries(OLD_GRAVITY)) Object.assign(m[group], numbers)
   for (const name of Object.keys(m.gravity)) m.gravity[name] *= s.gravityScale

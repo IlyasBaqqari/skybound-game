@@ -11,7 +11,7 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 | Loading screen and its tips | [Markup and tips](../index.html), [styles](../styles/loading.css) and [start-up](../src/ui/loading.js) |
 | Speeds, jumps, gravity, power, Flow and camera numbers | [Mechanics](../src/core/mechanics.js) |
 | Input, pause, onboarding and travel | [Bindings](../src/core/input.js), [control state](../src/core/controls.js), [menu](../src/ui/menu.js) and [session](../src/progression/session.js) |
-| Running, jumping, landing and retries | [Locomotion](../src/player/locomotion.js), [steering](../src/player/steering.js), [jumps](../src/player/jumps.js), [walls](../src/player/walls.js), [collision](../src/player/collision.js), [landing](../src/player/landing.js) and [recovery](../src/player/recovery.js) |
+| Running, jumping, landing and retries | [Locomotion](../src/player/locomotion.js), [steering](../src/player/steering.js), [jumps](../src/player/jumps.js), [walls](../src/player/walls.js), [steep hills](../src/player/sliding.js), [collision](../src/player/collision.js), [landing](../src/player/landing.js) and [recovery](../src/player/recovery.js) |
 | Flight, swimming and Super Run | [Flight](../src/player/flight.js), [swimming](../src/player/swimming.js) and [surf](../src/player/surf.js) |
 | World construction and local runs | [Build order](../src/worlds/shared/build.js), [route layout](../src/worlds/shared/layout.js), [practice gates](../src/worlds/shared/practice.js) and [Highland landmarks](../src/worlds/highland-park/landmarks.js) |
 | World terrain and routes | [Highland Park](../src/worlds/highland-park/), [Saffron Rift](../src/worlds/saffron-rift/) and [Solara Isles](../src/worlds/solara-isles/) |

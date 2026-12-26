@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mechanics } from '../core/mechanics.js'
-import { firmFloor } from './collision.js'
+import { firmFooting } from './collision.js'
 import { chime } from '../effects/sound.js'
 
 export function createCharging({
@@ -169,7 +169,7 @@ export function createCharging({
       return
     }
     // Super Jump needs firm footing. Super Dash can also start in the air.
-    if (abilities.armed === 'jump' && !firmFloor(player.ground)) {
+    if (abilities.armed === 'jump' && !firmFooting(player)) {
       // At badge level III a second jump can charge while the first one flies.
       if (abilities.level('jump') > 2 && powerState.boostJump && !player.ground) {
         powerState.powerHold = source

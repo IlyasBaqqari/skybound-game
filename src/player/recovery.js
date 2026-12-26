@@ -232,7 +232,9 @@ export function createRecovery({
     player.runTime = player.edgeTime = player.kickLock = effects.actionTime = 0
     player.chain = player.impact = player.wallTime = 0
     player.contact = 1
-    player.kicked = false
+    player.kicked = player.sliding = false
+    player.wedge = player.slopeKick = null
+    player.loose = player.slidePose = 0
     const p = rerun
       ? rerun
       : afterCrash && !session.mode && race.summitSave && nearSummit(pos.x, pos.z)

@@ -115,6 +115,7 @@ export function createDevHud(ctx) {
     if (player.climb) return 'Vault'
     if (player.swimming) return 'Swim'
     if (player.runTime > 0 && !player.ground) return 'Wall Run'
+    if (player.sliding) return 'Slide'
     if (player.ground) return 'Ground'
     return 'Air'
   }

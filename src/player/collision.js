@@ -5,6 +5,7 @@ import * as T from 'three'
 
 // Steady enough to charge a Super Jump or change gear on.
 export const firmFloor = (floor) => !!floor && !['ramp', 'tree', 'pad', 'surf'].includes(floor.kind)
+export const firmFooting = (player) => firmFloor(player.ground) && !player.sliding
 
 export function createCollision({
   region,
