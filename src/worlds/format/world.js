@@ -72,7 +72,7 @@ export function createFileWorlds(game) {
   const tone = new T.Color()
   function color(x, y, z) {
     return tone
-      .set(surfaces[groundOf(draft.world)].color)
+      .set(draft.world.ground.color ?? surfaces[groundOf(draft.world)].color)
       .multiplyScalar(0.96 + 0.045 * Math.sin(x * 1.86 + z * 3.1))
   }
 
@@ -129,6 +129,8 @@ export function createFileWorlds(game) {
       ground: surface.baseHeight,
       span: region.wide ? 1080 : 800,
       base: groundOf(draft.world),
+      baseColor: draft.world.ground.color,
+      baseEffect: draft.world.ground.effect,
     })
     for (const o of of('Collectible')) {
       const area = navigation.areaAt(o),

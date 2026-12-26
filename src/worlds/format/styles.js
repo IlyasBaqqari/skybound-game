@@ -12,7 +12,7 @@ import { riftPlant } from '../saffron-rift/models.js'
 import { createIslandKit } from '../solara-isles/construction.js'
 import { plantIsles } from '../solara-isles/models.js'
 import { hue } from '../solara-isles/palette.js'
-import { coat, finish } from './materials.js'
+import { clear, coat, finish } from './materials.js'
 
 // Every style calls the builder that made it in the game. A stand-in site at
 // the origin with level ground replaces the world, so new pieces and originals
@@ -304,7 +304,7 @@ export function buildPlatform(o) {
   platformStyles[o.style].build(s, o)
   const body = bake(s.blocks)
   coat(body.geometry, o, platformStyles[o.style].tint)
-  finish(body.material)
+  clear(finish(body.material), o.effect === 'glass')
   if (!o.arrows?.length && (o.guides ?? 'None') === 'None') return body
   const g = new T.Group()
   markings(o, g)

@@ -1,5 +1,6 @@
 import { catalog, guideStyles, newArrow } from '../worlds/format/assets.js'
 import { platformStyles, propStyles } from '../worlds/format/styles.js'
+import { effects } from '../worlds/format/surfaces.js'
 import * as T from 'three'
 export function blank() {
   return {
@@ -207,8 +208,9 @@ export function validate({ draft, music }) {
       Number.isInteger(o.parts) && o.parts > 0 && o.parts <= 48 && /^#[0-9a-f]{6}$/i.test(o.color),
     )
     check(typeof o.name === 'string' && typeof o.solid === 'boolean')
-    for (const key of ['bark', 'roof', 'glass'])
-      if (o[key] !== undefined) check(/^#[0-9a-f]{6}$/i.test(o[key]))
+    check(o.effect == null || Object.hasOwn(effects, o.effect))
+    for (const key of ['bark', 'roof', 'glass', 'sideColor'])
+      if (o[key] != null) check(/^#[0-9a-f]{6}$/i.test(o[key]))
     if (o.layers !== undefined) check(Number.isInteger(o.layers) && o.layers >= 2 && o.layers <= 7)
     if (o.fronds !== undefined) check(Number.isInteger(o.fronds) && o.fronds >= 3 && o.fronds <= 16)
     if (o.glow !== undefined) check(num(o.glow, 3))

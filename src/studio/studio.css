@@ -324,7 +324,14 @@ small {
   width: 108px;
   flex: none;
 }
-.up .popover > .wide {
+.up .popover > .pick span {
+  flex: 1;
+}
+.pick button {
+  min-height: 28px;
+  padding: 2px 9px;
+}
+.wide {
   background: var(--control);
   text-align: center;
   margin-top: 12px;
@@ -425,6 +432,7 @@ p {
 label,
 .row,
 .head,
+.pick,
 #paintField {
   display: flex;
   align-items: center;

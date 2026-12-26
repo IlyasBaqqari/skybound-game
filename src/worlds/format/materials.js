@@ -1,9 +1,9 @@
 import * as T from 'three'
-import { patterns, surfaces } from './surfaces.js'
+import { effectCode, effects, patterns, surfaces } from './surfaces.js'
 
 // One shader draws every surface pattern. Each vertex carries a finish: its
-// place on the face in metres, then which pattern to draw, with the shine in the
-// fraction. A piece without one, such as the ground mesh, uses its own position.
+// place on the face in metres, then which effect and pattern to draw. Effects
+// count in hundreds, patterns in ones, and the shine is the fraction. A piece without one, such as the ground mesh, uses its own position.
 const is = (name) => 'id==' + patterns.indexOf(name)
 const pattern = `
 float fHash(vec2 p){p=fract(p*vec2(.1031,.1137));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.31);}
@@ -66,13 +66,51 @@ float finishShade(int id,vec2 p,float px){
 // Patterns are finer than a pixel in the distance, so they fade out before then.
 const shade = `
  float finishPx=max(length(dFdx(finishAt.xy)),length(dFdy(finishAt.xy)));
- int finishId=int(floor(finishAt.z+.02));
+ int finishId=int(floor(mod(finishAt.z+.02,100.)));
+ int finishFx=int(floor((finishAt.z+.02)/100.));
  if(finishId>0)diffuseColor.rgb*=mix(1.,finishShade(finishId,finishAt.xy,finishPx),1.-smoothstep(.12,.55,finishPx));
 `
-export function finish(material, ground = null) {
+// There is no scene for shiny things to reflect, so give them a plain sky and
+// ground. Runs after the lights, which still do most of the work.
+const fx = (name) => 'finishFx==' + Object.keys(effects).indexOf(name)
+const roughness = `
+ roughnessFactor*=1.-.8*fract(finishAt.z+.02);
+ if(${fx('matte')})roughnessFactor=1.;
+ if(${fx('satin')})roughnessFactor=.5;
+ if(${fx('gloss')}||${fx('glass')})roughnessFactor=.12;
+ if(${fx('metallic')}||${fx('pearl')})roughnessFactor=.28;
+`
+const effect = `
+ if(finishFx>1){
+  vec3 eye=normalize(vViewPosition),face=normalize(normal);
+  vec3 to=inverseTransformDirection(reflect(-eye,face),viewMatrix);
+  float rim=pow(1.-clamp(dot(face,eye),0.,1.),3.);
+  vec3 sky=mix(vec3(.2,.22,.25),vec3(.85,.93,1.),smoothstep(-.12,.12,to.y));
+  sky=mix(sky,vec3(.2,.5,.95),smoothstep(.15,.9,to.y));
+  if(${fx('satin')})outgoingLight+=sky*(.03+.16*rim);
+  if(${fx('gloss')})outgoingLight+=sky*(.1+.6*rim);
+  if(${fx('metallic')})outgoingLight=outgoingLight*.42+diffuseColor.rgb*sky*.95+sky*.35*rim;
+  if(${fx('glow')})outgoingLight=diffuseColor.rgb*1.12+outgoingLight*.22;
+  if(${fx('pearl')}){
+   vec3 hue=.5+.5*cos(6.283*(rim*1.1+to.y*.35+vec3(0.,.33,.67)));
+   outgoingLight=outgoingLight*.68+hue*.3+sky*.35*rim;}
+  if(${fx('sparkle')}){
+   vec2 q=floor(finishAt.xy*17.);float n=fHash(q);
+   float flash=smoothstep(.93,1.,sin(n*40.+dot(eye,vec3(9.,13.,7.))*2.)*.5+.5)*step(.72,fHash(q+31.));
+   float near=1.-smoothstep(.03,.12,finishPx);
+   outgoingLight+=vec3(.75)*flash*near+sky*.12*rim;}
+  if(${fx('glass')}){
+   outgoingLight=outgoingLight*.5+diffuseColor.rgb*.22+sky*(.12+.7*rim);
+   diffuseColor.a*=clamp(.34+.6*rim,0.,1.);}
+ }
+`
+// A piece without the attribute, such as the ground or a plant, takes one
+// surface and effect for the whole of it.
+export function finish(material, whole = {}) {
   const compile = material.onBeforeCompile,
     key = material.customProgramCacheKey(),
-    uniform = { value: ground ? code(surfaces[ground]) : 0 }
+    surface = surfaces[whole.surface],
+    uniform = { value: (surface ? code(surface) : 0) + effectCode(whole.effect) }
   material.customProgramCacheKey = () => key + '-finish'
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer)
@@ -90,18 +128,29 @@ export function finish(material, ground = null) {
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + shade)
         .replace(
           '#include <roughnessmap_fragment>',
-          '#include <roughnessmap_fragment>\n roughnessFactor*=1.-.8*fract(finishAt.z+.02);',
+          '#include <roughnessmap_fragment>\n' + roughness,
         )
+        .replace('#include <opaque_fragment>', effect + '#include <opaque_fragment>')
   }
   return material
 }
-export const code = (surface) => patterns.indexOf(surface.pattern) + surface.shine * 0.9
+// Glass is the one effect that lets you see what is behind it.
+export function clear(material, on) {
+  material.transparent = on
+  return material
+}
+export const code = (surface, effect) =>
+  effectCode(effect) + patterns.indexOf(surface.pattern) + surface.shine * 0.9
+// White stands for no colour of its own, as it leaves every material as it is.
+export const PLAIN = '#ffffff'
+export const own = (color) => (color && color !== PLAIN ? color : null)
 
 const A = new T.Vector3(),
   B = new T.Vector3(),
   C = new T.Vector3(),
   N = new T.Vector3(),
-  tone = new T.Color()
+  tone = new T.Color(),
+  C2 = new T.Color()
 export const STEEP = 0.72
 // Lay a face's points out flat, from the side it mostly faces. Boards run along
 // the longer way on top, and level on the sides.
@@ -110,14 +159,18 @@ export function flatten(normal, { x, y, z }, boards, across) {
   const along = Math.abs(normal.x) > Math.abs(normal.z) ? z : x
   return boards ? [y, along] : [along, y]
 }
-// Give a platform its material. Without one it keeps its own colours.
-export function coat(geometry, { w, d, material }, tinted) {
+// Give a platform its material, colours and effect. Without a material it keeps
+// its own colours, washed with any you choose.
+export function coat(geometry, { w, d, material, color: chosen, sideColor, effect }, tinted) {
   const { position, color } = geometry.attributes,
     laid = new Float32Array(position.count * 3),
-    top = surfaces[material]
+    top = surfaces[material],
+    side = top && (surfaces[top.sides] ?? top),
+    wash = tinted ? null : own(chosen),
+    walls = own(sideColor),
+    plain = effectCode(effect)
   geometry.setAttribute('finish', new T.BufferAttribute(laid, 3))
-  if (!top) return
-  const side = surfaces[top.sides] ?? top
+  if (!top && !wash && !walls && !plain) return
   // Keep the light and dark parts of the original, so its shape still reads.
   const bright = (i) => color.getX(i) * 0.3 + color.getY(i) * 0.6 + color.getZ(i) * 0.1
   let usual = 0
@@ -127,16 +180,26 @@ export function coat(geometry, { w, d, material }, tinted) {
     B.fromBufferAttribute(position, i + 1)
     C.fromBufferAttribute(position, i + 2)
     N.copy(B).sub(A).cross(C.clone().sub(A)).normalize()
-    const kind = N.y > STEEP ? top : side,
+    const upper = N.y > STEEP,
+      kind = upper ? top : side,
       share = tinted ? 1 : T.MathUtils.clamp(bright(i) / (usual || 1), 0.72, 1.18)
     for (const [k, v] of [A, B, C].entries()) {
       // Measured from one corner, so pulling the far face adds to the pattern.
       v.x += w / 2
       v.z += d / 2
-      const [u, t] = flatten(N, v, kind.pattern === 'planks', w > d)
-      laid.set([u, t, code(kind)], (i + k) * 3)
-      if (tinted && kind === top) continue
-      tone.set(kind.color).multiplyScalar(share)
+      const [u, t] = flatten(N, v, kind?.pattern === 'planks', w > d)
+      laid.set([u, t, kind ? code(kind, effect) : plain], (i + k) * 3)
+      const paint = upper ? wash : (walls ?? (side === top ? wash : null))
+      if (!kind) {
+        const over = paint ?? wash
+        if (!over) continue
+        tone.set(over)
+        if (!tinted) tone.multiply(C2.fromBufferAttribute(color, i + k))
+      } else {
+        if (tinted && !walls && kind === top) continue
+        if (tinted && upper) continue
+        tone.set(paint ?? kind.color).multiplyScalar(share)
+      }
       color.setXYZ(i + k, tone.r, tone.g, tone.b)
     }
   }

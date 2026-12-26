@@ -1,4 +1,5 @@
 import { markers } from '../worlds/format/format.js'
+import { groundOf, surfaces } from '../worlds/format/surfaces.js'
 import { checkWorld } from './checks.js'
 
 export const node = (tag, props = {}, ...children) => {
@@ -84,6 +85,9 @@ export function createHub($, tools) {
     $('worldSize').value = world.size
     $('groundHeight').value = world.ground.height
     $('groundSurface').value = world.ground.surface ?? ''
+    $('groundColor').value = world.ground.color ?? surfaces[groundOf(world)].color
+    $('groundReset').disabled = !world.ground.color
+    $('groundEffect').value = world.ground.effect ?? 'standard'
     $('hasSea').checked = world.ground.sea !== null
     $('seaLevel').value = world.ground.sea ?? 5
     $('seaField').hidden = world.ground.sea === null
@@ -110,6 +114,17 @@ export function createHub($, tools) {
   setting('worldSize', (w, { value }) => (w.size = value), true)
   setting('groundHeight', (w, { value }) => (w.ground.height = clamp(value, -50, 200)), true)
   setting('groundSurface', (w, { value }) => (w.ground.surface = value || null), true)
+  setting('groundColor', (w, { value }) => (w.ground.color = value), true)
+  setting(
+    'groundEffect',
+    (w, { value }) => (w.ground.effect = value === 'standard' ? null : value),
+    true,
+  )
+  $('groundReset').onclick = () => {
+    change()
+    getDraft().world.ground.color = null
+    reload()
+  }
   setting('hasSea', (w, { checked }) => (w.ground.sea = checked ? w.ground.height - 9 : null), true)
   setting('seaLevel', (w, { value }) => (w.ground.sea = clamp(value, -50, 200)), true)
 

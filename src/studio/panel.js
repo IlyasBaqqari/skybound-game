@@ -2,7 +2,7 @@ import css from './studio.css?inline'
 import { names } from '../levels/campaign.js'
 import { guideStyles, makeAsset, dispose } from '../worlds/format/assets.js'
 import { platformStyles } from '../worlds/format/styles.js'
-import { surfaces } from '../worlds/format/surfaces.js'
+import { effects, surfaces } from '../worlds/format/surfaces.js'
 import { bumpy, limits, seeds, shapes } from '../worlds/format/terrain.js'
 import * as T from 'three'
 
@@ -227,6 +227,8 @@ export function panel(kit) {
  <label>Size<select id="worldSize"><option value="standard">Standard · 640 m</option><option value="large">Large · 960 m</option></select></label>
  <label>Ground height (m)<input id="groundHeight" type="number" step="1"></label>
  <label>Ground surface<select id="groundSurface"><option value="">Match the environment</option>${choices(surfaces)}</select></label>
+ <div class="pick"><span>Ground colour</span><button id="groundReset" title="Use the surface's own colour">Reset</button><input id="groundColor" type="color" aria-label="Ground colour"></div>
+ <label>Ground effect<select id="groundEffect">${choices(Object.fromEntries(Object.entries(effects).filter(([, e]) => !e.pieces)))}</select></label>
  <label class="check">Surrounded by sea<input id="hasSea" type="checkbox"></label>
  <label id="seaField">Sea level (m)<input id="seaLevel" type="number" step="0.5"></label></div>
  <div id="worldStat" class="stat"><b id="kind"></b><span id="quota"></span></div>
@@ -267,6 +269,10 @@ export function panel(kit) {
  <div class="head"><small id="objectName"></small><button id="deselect" title="Close (Esc)" aria-label="Close">×</button></div>
  <input id="rename" aria-label="Name" maxlength="52">
  <div id="areaDetails"><div id="areaLook"><label>Colour<input type="color" id="areaColor"></label><div class="chips swatches" id="areaColors"></div></div><p class="note" id="areaInfo"></p></div>
+ <div id="lookConfig">
+ <div id="colourField" class="pick"><span id="colourName">Colour</span><button id="colourReset" title="Use the original colour">Reset</button><input id="color" type="color" aria-label="Colour"></div>
+ <div id="sideField" class="pick"><span>Side colour</span><button id="sideReset" title="Use the original colour">Reset</button><input id="sideColor" type="color" aria-label="Side colour"></div>
+ <label id="effectField">Effect<select id="effect">${choices(effects)}</select></label></div>
  <div id="platformConfig">
  <label>Style<select id="style">${styleOptions()}</select></label>
  <label id="materialField">Material<select id="material"><option value="">From the style</option>${choices(surfaces)}</select></label>
@@ -321,7 +327,6 @@ export function panel(kit) {
  <h3 id="sizeTitle">Size (m)</h3><div class="triple" id="dimensions"></div>
  <h3>Rotation (°)</h3><div class="triple"><label id="pitchField">Pitch<input id="pitch" type="number" step="5"></label><label>Yaw<input id="yaw" type="number" step="5"></label><label id="rollField">Roll<input id="roll" type="number" step="5"></label></div>
  <p class="note" id="boxWarning" hidden>Collision uses an upright box around the tilted piece.</p>
- <label id="colourField">Tint<input id="color" type="color"></label>
  <label id="repeatField" class="check">Add copies instead of stretching<input id="repeat" type="checkbox"></label>
  <label id="hintField">Hint<input id="pieceHint" maxlength="120" placeholder="Where to look"></label>
  <label id="solidField" class="check">Solid<input type="checkbox" id="solid"></label>

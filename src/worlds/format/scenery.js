@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { angles } from '../shared/pieces.js'
 import { seeThrough } from '../shared/vegetation.js'
-import { finish } from './materials.js'
+import { clear as glaze, finish, own } from './materials.js'
 import { buildPlatform, copies, propModel, propStyles } from './styles.js'
 import { buildTerrain, terrainMatrix } from './terrain.js'
 
@@ -17,7 +17,8 @@ const place = (o, scale) =>
   )
 
 export function createScenery(scene, runner) {
-  const root = new T.Group(),
+  const tone = new T.Color(),
+    root = new T.Group(),
     one = new T.Vector3(1, 1, 1)
   scene.add(root)
   function clear() {
@@ -29,8 +30,9 @@ export function createScenery(scene, runner) {
     }
     root.clear()
   }
-  function show(mesh) {
-    mesh.castShadow = mesh.receiveShadow = true
+  function show(mesh, shadow = true) {
+    mesh.castShadow = shadow
+    mesh.receiveShadow = true
     root.add(mesh)
   }
   function build(objects) {
@@ -42,29 +44,31 @@ export function createScenery(scene, runner) {
       if (o.kind === 'Platform') {
         const mesh = buildPlatform(o)
         mesh.material.dispose()
-        const key = Math.floor(o.x / CHUNK) + ':' + Math.floor(o.z / CHUNK)
+        const glass = o.effect === 'glass' ? ':glass' : '',
+          key = Math.floor(o.x / CHUNK) + ':' + Math.floor(o.z / CHUNK) + glass
         into(chunks, key, mesh.geometry.applyMatrix4(place(o, one)))
-      } else if (o.kind === 'Prop') into(props, o.style, o)
-    for (const parts of chunks.values()) {
-      show(
-        new T.Mesh(
-          mergeGeometries(parts),
-          finish(new T.MeshStandardMaterial({ vertexColors: true, flatShading: true })),
-        ),
-      )
+      } else if (o.kind === 'Prop') into(props, o.style + ':' + (o.effect ?? 'standard'), o)
+    for (const [key, parts] of chunks) {
+      const glass = key.endsWith('glass'),
+        material = finish(new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }))
+      show(new T.Mesh(mergeGeometries(parts), glaze(material, glass)), !glass)
       for (const part of parts) part.dispose()
     }
-    for (const [style, list] of props) {
-      const model = propModel(style),
+    for (const [key, list] of props) {
+      const [style, effect] = key.split(':'),
+        model = propModel(style),
         spots = list.flatMap((o) => copies(o).map((copy) => [o, copy])),
+        tinted = list.some((o) => own(o.color)),
         mesh = new T.InstancedMesh(model.geometry.clone(), model.material.clone(), spots.length)
       spots.forEach(([o, { x, z, w, d }], i) => {
         const whole = place(o, new T.Vector3(o.w, o.h, o.d)),
           part = new T.Matrix4().makeScale(w, 1, d).setPosition(x, 0, z)
         mesh.setMatrixAt(i, whole.multiply(part))
+        if (tinted) mesh.setColorAt(i, tone.set(o.color))
       })
       if (propStyles[style].plant) seeThrough(mesh.material, runner)
-      show(mesh)
+      if (effect !== 'standard') glaze(finish(mesh.material, { effect }), effect === 'glass')
+      show(mesh, effect !== 'glass')
     }
   }
   // Land shapes use the ground's own material, so paths run over them.

@@ -1,5 +1,5 @@
 import { platformStyles, propStyles } from './styles.js'
-import { surfaces } from './surfaces.js'
+import { effects, surfaces } from './surfaces.js'
 import { bumpsOf, bumpy, limits, seedOf, seeds, shapes, strokeModes } from './terrain.js'
 
 // The world file. Studio and the game both read it through this module, and it
@@ -98,6 +98,19 @@ export function read(file) {
     bad(where, 'must be a colour such as #ffaa00')
     return fallback
   }
+  // Glass needs a piece of its own, so land and the ground can't use it.
+  const effectOf = (item, where, glass = true) =>
+    item.effect == null || item.effect === 'standard'
+      ? null
+      : one(
+          item.effect,
+          Object.keys(effects).filter((id) => glass || !effects[id].pieces),
+          where + ' "effect"',
+        )
+  const looks = (item, where, usual = '#ffffff') => ({
+    color: colour(item.color, where + ' "color"', usual),
+    effect: effectOf(item, where),
+  })
   function each(name, fn, source = file[name]) {
     if (source === undefined) return []
     if (!Array.isArray(source)) {
@@ -154,6 +167,8 @@ export function read(file) {
         ground.surface == null
           ? null
           : one(ground.surface, Object.keys(surfaces), 'ground.surface'),
+      color: colour(ground.color, 'ground.color', null),
+      effect: effectOf(ground, 'ground', false),
     },
   }
 
@@ -184,11 +199,8 @@ export function read(file) {
       style: item.style,
       ...body(item, where),
       solid: true,
-      color: colour(
-        item.color,
-        where + ' "color"',
-        style?.tint ? plainTint(item.material) : '#ffffff',
-      ),
+      ...looks(item, where, style?.tint ? plainTint(item.material) : '#ffffff'),
+      sideColor: colour(item.sideColor, where + ' "sideColor"', null),
       paint: item.paint ?? style?.paint,
       material:
         item.material == null
@@ -220,7 +232,7 @@ export function read(file) {
       ...body(item, where),
       solid: item.solid ?? !!style?.solid,
       repeat: item.repeat === true,
-      color: '#ffffff',
+      ...looks(item, where),
     })
   })
   each('pickups', (item, where) =>
@@ -259,7 +271,7 @@ export function read(file) {
     puzzle.pieces,
   )
   const terrain = each('terrain', (item, where) =>
-    readTerrain(item, where, { bad, body, one, amount, point, claim }),
+    readTerrain(item, where, { bad, body, one, amount, point, claim, colour, effectOf }),
   )
   objects.push(...terrain)
 
@@ -384,7 +396,7 @@ export function read(file) {
   return draft
 }
 
-function readTerrain(item, where, { body, one, amount, bad, point, claim }) {
+function readTerrain(item, where, { body, one, amount, bad, point, claim, colour, effectOf }) {
   const shape = one(item.shape, Object.keys(shapes), where + ' "shape"', 'hill'),
     { name, size, options } = shapes[shape]
   if (item.turn) bad(where, 'can only turn level. Use "yaw", in degrees')
@@ -396,7 +408,9 @@ function readTerrain(item, where, { body, one, amount, bad, point, claim }) {
     ...body({ size, ...item, turn: undefined }, where, 400),
     yaw: amount(item.yaw, where + ' "yaw"', 0),
     parts: 12,
-    color: '#ffffff',
+    color: colour(item.color, where + ' "color"', '#ffffff'),
+    sideColor: colour(item.sideColor, where + ' "sideColor"', null),
+    effect: effectOf(item, where, false),
     solid: false,
     surface: one(
       item.surface,
@@ -464,6 +478,8 @@ export function write(draft) {
       height: num(world.ground.height),
       sea: world.ground.sea === null ? null : num(world.ground.sea),
       surface: world.ground.surface ?? undefined,
+      color: world.ground.color ?? undefined,
+      effect: world.ground.effect ?? undefined,
     },
     look: {
       shape: Object.keys(tokens).find((k) => tokens[k] === style.shape),
@@ -517,7 +533,9 @@ export function write(draft) {
         turn: turn(o),
         material: o.material || undefined,
         paint: o.paint === style.paint ? undefined : o.paint,
-        color: style.tint && o.color !== plainTint(o.material) ? o.color : undefined,
+        color: o.color === (style.tint ? plainTint(o.material) : '#ffffff') ? undefined : o.color,
+        sideColor: o.sideColor ?? undefined,
+        effect: o.effect ?? undefined,
         guides: o.guides === 'None' ? undefined : o.guides,
         ink: o.guides === 'None' ? undefined : o.ink,
         arrows: o.arrows?.length
@@ -540,6 +558,8 @@ export function write(draft) {
       turn: turn(o),
       solid: o.solid === !!propStyles[o.style].solid ? undefined : o.solid,
       repeat: o.repeat || undefined,
+      color: o.color === '#ffffff' ? undefined : o.color,
+      effect: o.effect ?? undefined,
     })),
     terrain: of('Terrain').map((o) => writeTerrain(o, { xyz, size, turn, num })),
     strokes: draft.brushes.map((b) => ({
@@ -585,6 +605,9 @@ function writeTerrain(o, { xyz, size }) {
     const value = typeof o[key] === 'number' ? num(o[key]) : o[key]
     item[key] = value === usual ? undefined : value
   }
+  if (o.color !== '#ffffff') item.color = o.color
+  if (o.sideColor) item.sideColor = o.sideColor
+  if (o.effect) item.effect = o.effect
   // Without these, bumps follow the outline and the pattern follows the id.
   if (bumpsOf(o) !== (o.rough ?? 0)) item.bumps = num(o.bumps)
   if (seedOf(o) !== seedOf({ id: o.id })) item.seed = num(o.seed)

@@ -17,8 +17,8 @@ import { platformStyles, paints } from '../worlds/format/styles.js'
 import { landControls, landValue, panel } from './panel.js'
 import { blank, database, readAudio, validate } from './project.js'
 import { bumpsOf, controls, seedOf, shapes, strokeModes } from '../worlds/format/terrain.js'
-import { finish } from '../worlds/format/materials.js'
-import { groundOf } from '../worlds/format/surfaces.js'
+import { finish, own } from '../worlds/format/materials.js'
+import { effects, groundOf, surfaces } from '../worlds/format/surfaces.js'
 import { sculpt } from '../worlds/format/sculpt.js'
 import { climates, markers, newId, plainTint, rules } from '../worlds/format/format.js'
 import { forget } from '../worlds/format/progress.js'
@@ -264,7 +264,12 @@ export async function createStudio(game) {
   kit.land = (o) => {
     const own = o.id && volume.terrain.find(o.id),
       base = draft.world ? groundOf(draft.world) : 'grass'
-    if (!own) return { material: plainLand, key: base + JSON.stringify(o), options: { base } }
+    if (!own)
+      return {
+        material: plainLand,
+        key: base + JSON.stringify(o),
+        options: { base, baseColor: draft.world?.ground.color },
+      }
     const { material } = landscapeSource.mesh,
       around = volume.terrain.list
         .filter((p) => Math.hypot(p.o.x - o.x, p.o.z - o.z) < p.reach + own.reach)
@@ -281,6 +286,8 @@ export async function createStudio(game) {
         ground: surface.baseHeight,
         span: region.wide ? 1080 : 800,
         base,
+        baseColor: draft.world?.ground.color,
+        baseEffect: draft.world?.ground.effect,
       },
     }
   }
@@ -765,16 +772,7 @@ export async function createStudio(game) {
       'solidField',
       !area && !o.native && !style && !fixed && o.kind !== 'Terrain' && !gameplay.includes(o.kind),
     )
-    show(
-      'colourField',
-      style
-        ? style.tint
-        : !area &&
-            !o.native &&
-            !fixed &&
-            !['Prop', 'Terrain'].includes(o.kind) &&
-            !gameplay.includes(o.kind),
-    )
+    lookFields(o, area || o.native || fixed || gameplay.includes(o.kind))
     $('marksOn').checked = !o.hideMarks
     $('delete').disabled = !!o.removed
     if (area) {
@@ -803,10 +801,61 @@ export async function createStudio(game) {
     for (const key of ['x', 'y', 'z', 'w', 'h', 'd', 'pitch', 'yaw', 'roll'])
       $(key).value = round(o[key] ?? 0)
     $('solid').checked = o.solid
-    $('color').value = o.color
     $('boxWarning').hidden = area || !(o.solid && (o.pitch || o.roll || o.yaw % 90))
     gizmo.setRotationSnap(T.MathUtils.degToRad(Number($('angle').value)) || null)
   }
+  const styled = (o) => ['Platform', 'Prop', 'Terrain'].includes(o.kind)
+  // The colours a piece shows until you choose others.
+  function usualColour(o, side) {
+    const tint = o.kind === 'Platform' && platformStyles[o.style].tint,
+      top =
+        o.kind === 'Terrain'
+          ? (surfaces[o.surface] ?? surfaces[draft.world ? groundOf(draft.world) : 'grass'])
+          : surfaces[o.material]
+    if (side)
+      return (surfaces[o.sides] ?? surfaces[top?.sides])?.color ?? own(o.color) ?? usualColour(o)
+    if (tint) return plainTint(o.material)
+    if (o.kind === 'Terrain' && !surfaces[o.surface] && draft.world?.ground.color)
+      return draft.world.ground.color
+    return top?.color ?? '#ffffff'
+  }
+  function lookFields(o, none) {
+    const sides = o.kind === 'Platform' || o.kind === 'Terrain',
+      base = usualColour(o)
+    $('lookConfig').hidden = none
+    if (none) return
+    const usual = o.color === base || (!own(o.color) && styled(o))
+    $('colourName').textContent = o.kind === 'Terrain' ? 'Top colour' : 'Colour'
+    $('color').value = usual ? base : o.color
+    $('colourReset').hidden = usual || !styled(o)
+    $('sideField').hidden = !sides
+    $('sideColor').value = o.sideColor ?? usualColour(o, true)
+    $('sideReset').hidden = !o.sideColor
+    $('effectField').hidden = !styled(o)
+    $('effect').value = o.effect ?? 'standard'
+    for (const option of $('effect').options)
+      option.hidden = o.kind === 'Terrain' && !!effects[option.value].pieces
+  }
+  // White means no colour of its own, so a chosen white is a hair darker.
+  const chosen = (value) => (value === '#ffffff' ? '#fefefe' : value)
+  function lookEdit(id, event, apply) {
+    $(id)[event] = () => {
+      const o = current()
+      if (!o || o.native) return
+      change()
+      apply(o, $(id).value)
+      redraw()
+    }
+  }
+  lookEdit('color', 'onchange', (o, value) => (o.color = styled(o) ? chosen(value) : value))
+  lookEdit(
+    'colourReset',
+    'onclick',
+    (o) => (o.color = platformStyles[o.style]?.tint ? usualColour(o) : '#ffffff'),
+  )
+  lookEdit('sideColor', 'onchange', (o, value) => (o.sideColor = chosen(value)))
+  lookEdit('sideReset', 'onclick', (o) => (o.sideColor = null))
+  lookEdit('effect', 'onchange', (o, value) => (o.effect = value === 'standard' ? null : value))
   // Bumps and the seed follow other settings until they are chosen.
   const landSetting = (o, key) =>
     key === 'seed'
@@ -910,7 +959,8 @@ export async function createStudio(game) {
       material = $('material').value || null
     if (o?.kind !== 'Platform') return
     change()
-    if (platformStyles[o.style].tint) o.color = plainTint(material)
+    // A plain shape follows its material until it has a colour of its own.
+    if (platformStyles[o.style].tint && o.color === usualColour(o)) o.color = plainTint(material)
     o.material = material
     redraw()
   }
@@ -1481,37 +1531,20 @@ export async function createStudio(game) {
     change()
     current().hint = $('pieceHint').value.trim()
   }
-  for (const k of [
-    'x',
-    'y',
-    'z',
-    'w',
-    'h',
-    'd',
-    'pitch',
-    'yaw',
-    'roll',
-    'solid',
-    'color',
-    'rename',
-  ])
+  for (const k of ['x', 'y', 'z', 'w', 'h', 'd', 'pitch', 'yaw', 'roll', 'solid', 'rename'])
     $(k).onchange = () => {
       const o = current()
       if (!o) return
       change()
       if (k === 'rename') o.name = $(k).value.trim() || o.kind
       else if (k === 'solid') o.solid = $(k).checked
-      else if (k === 'color') o.color = $(k).value
       else if (fixedSize(o) && 'whd'.includes(k)) return
       else
         o[k] = 'whd'.includes(k)
           ? number(k, 0.1, isArea() ? 1200 : o.kind === 'Terrain' ? 400 : 150)
           : number(k, -1500, 1500)
-      if (k === 'color') redraw()
-      else {
-        updateModel(o)
-        hierarchy()
-      }
+      updateModel(o)
+      hierarchy()
     }
   $('ground').onclick = () => {
     const o = current(),

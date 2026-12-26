@@ -37,3 +37,20 @@ export const patterns = ['none', ...new Set(Object.values(surfaces).map((s) => s
 const native = { highland: 'grass', rift: 'sand', isles: 'jungle' }
 // The surface a world's ground is made of, chosen or from its climate.
 export const groundOf = (world) => world.ground.surface ?? native[world.climate]
+
+// How a piece catches the light. It works over any material and colour. The
+// order is part of the shader, so add new ones at the end.
+export const effects = {
+  standard: { name: 'Standard' },
+  matte: { name: 'Matte' },
+  satin: { name: 'Satin' },
+  gloss: { name: 'Gloss' },
+  metallic: { name: 'Metallic' },
+  glow: { name: 'Glow' },
+  pearl: { name: 'Pearl' },
+  sparkle: { name: 'Sparkle' },
+  // See-through, so it needs its own draw. Land shares one, and leaves it out.
+  glass: { name: 'Glass', pieces: true },
+}
+const effectList = Object.keys(effects)
+export const effectCode = (effect) => Math.max(0, effectList.indexOf(effect)) * 100

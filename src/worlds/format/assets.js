@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { angles } from '../shared/pieces.js'
+import { clear, finish, own } from './materials.js'
 import { buildPlatform, copies, platformStyles, propModel, propStyles } from './styles.js'
 import { markers, plainTint } from './format.js'
 import { surfaces } from './surfaces.js'
@@ -126,6 +127,8 @@ export function makeAsset(o, kit) {
     case 'Prop': {
       const { geometry, material } = propModel(o.style)
       const m = new T.Mesh(geometry.clone(), material.clone())
+      if (own(o.color)) m.material.color.set(o.color)
+      if (o.effect) clear(finish(m.material, { effect: o.effect }), o.effect === 'glass')
       m.castShadow = m.receiveShadow = true
       root.add(m)
       break
@@ -273,13 +276,13 @@ export function makeAsset(o, kit) {
       geom.setAttribute('color', new T.BufferAttribute(colors, 3))
       return geom
     })
-    const finish = root.children[0].material
+    const usual = root.children[0].material
     const mesh = mergeGeometries(pieces)
     while (root.children.length) dispose(root.children[0])
     const surface = part(mesh, '#ffffff', 0, 0, 0, 1, 1, 1)
     surface.material.vertexColors = true
-    surface.material.metalness = finish.metalness
-    surface.material.roughness = finish.roughness
+    surface.material.metalness = usual.metalness
+    surface.material.roughness = usual.roughness
   }
   root.userData.id = o.id
   positionAsset(root, o)
@@ -297,6 +300,8 @@ export function fitPlatform(root, o, scale = root.scale) {
       d,
       o.paint,
       o.color,
+      o.sideColor,
+      o.effect,
       o.guides,
       o.ink,
       o.arrows,

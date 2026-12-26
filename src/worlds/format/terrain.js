@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { angles } from '../shared/pieces.js'
-import { code, flatten, STEEP } from './materials.js'
+import { code, flatten, own, STEEP } from './materials.js'
 import { surfaces } from './surfaces.js'
 
 // Land shapes. Each is a set of simple formulas rather than a sculpted mesh, so
@@ -603,7 +603,7 @@ const A = new T.Vector3(),
 export function buildTerrain(
   o,
   material,
-  { terrain, ground = () => o.y, span = 800, base = 'grass' } = {},
+  { terrain, ground = () => o.y, span = 800, base = 'grass', baseColor, baseEffect } = {},
 ) {
   // A preview has no world around it, so it is worked out on its own.
   const p = terrain?.find(o.id) ?? compile(o),
@@ -611,6 +611,11 @@ export function buildTerrain(
     parts = meshParts()
   const topOf = (o) => surfaces[o.surface] ?? surfaces[base],
     sideOf = (o) => surfaces[o.sides] ?? surfaces[topOf(o).sides] ?? topOf(o)
+  // A chosen colour, or the one the surface comes with.
+  const topColor = (o) =>
+      own(o.color) ?? (surfaces[o.surface] ? null : own(baseColor)) ?? topOf(o).color,
+    sideColor = (o) => own(o.sideColor) ?? (sideOf(o) === topOf(o) ? topColor(o) : sideOf(o).color),
+    effect = o.effect ?? (surfaces[o.surface] ? null : baseEffect)
   const surface = topOf(o),
     side = sideOf(o),
     cap = p.o.cap ? surfaces[p.o.capSurface] : null,
@@ -620,10 +625,11 @@ export function buildTerrain(
   const world = (lx, lz) => [o.x + lx * p.c + lz * p.s, o.z - lx * p.s + lz * p.c]
 
   // Neighbours fade into each other's colours over the distance they blend.
+  const colours = [sideColor(o), topColor(o)]
   function paint(kind, flat, { mix, rival }) {
-    tone.set(kind.color)
+    tone.set(kind)
     if (!mix) return
-    other.set((flat ? topOf(rival.o) : sideOf(rival.o)).color)
+    other.set(flat ? topColor(rival.o) : sideColor(rival.o))
     tone.lerp(other, mix)
   }
   function face(a, b, c, flip) {
@@ -656,12 +662,15 @@ export function buildTerrain(
     ]) {
       const [x, z] = world(v.x, v.z)
       if (capped) tone.set(cap.color)
-      else paint(kind, flat, from)
+      else paint(colours[+flat], flat, from)
       tone.multiplyScalar(shade * (N.y < -0.2 ? 0.72 : 1))
       parts.position.push(v.x, v.y - o.y, v.z)
       parts.color.push(tone.r, tone.g, tone.b)
       parts.uv.push(0.5 + x / span, 0.5 - z / span)
-      parts.finish.push(...flatten(facing, { x, y: v.y, z }, kind.pattern === 'planks'), code(kind))
+      parts.finish.push(
+        ...flatten(facing, { x, y: v.y, z }, kind.pattern === 'planks'),
+        code(kind, effect),
+      )
     }
   }
   // Cut round holes out of a face. Split it until it is finer than the hole,

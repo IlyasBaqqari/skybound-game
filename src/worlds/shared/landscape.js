@@ -238,7 +238,11 @@ export function createLandscape({
         )
       if (lavaRock) shadeBrasa(shader, waterMaterial.uniforms.time)
     }
-    if (region.file) finish(terrain.material, groundOf(region.file))
+    if (region.file)
+      finish(terrain.material, {
+        surface: groundOf(region.file),
+        effect: region.file.ground.effect,
+      })
   }
   return {
     field,
