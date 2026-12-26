@@ -72,33 +72,32 @@ export function slacks(x, y, z) {
   return max(join(hips, leg, mix(0.012, 0.07, ease(y, 0.5, 0.62))) - folds, 0.182 - y)
 }
 
-// A chunky glove with three curled fingers and a thumb.
+// A chunky glove with four curled fingers and a thumb.
 function glove(x, y, z) {
   x += 0.02
   let d = join(
     limb(x, y, z, [0.45, 0.85, -0.006, 0.068, 0.094], [0.45, 0.79, -0.004, 0.066, 0.1]),
-    limb(x, y, z, [0.45, 0.78, -0.002, 0.07, 0.112], [0.452, 0.722, 0, 0.07, 0.116]),
+    limb(x, y, z, [0.45, 0.78, -0.002, 0.066, 0.112], [0.454, 0.722, 0, 0.062, 0.118]),
     0.05,
   )
+  // From the first finger back to the little one, each curled a touch more than the last.
+  // They fan out from the knuckles, so there's a clear gap between them.
   let fingers = 9
-  for (const [at, long, r] of [
-    [-0.079, 0.0, 0.0425],
-    [0.001, 0.014, 0.044],
-    [0.08, -0.008, 0.041],
+  for (const [at, long, r, curl] of [
+    [-0.09, 0.006, 0.0315, 0.03],
+    [-0.03, 0.022, 0.0325, 0.036],
+    [0.031, 0.014, 0.0315, 0.043],
+    [0.089, -0.014, 0.0285, 0.05],
   ]) {
-    const knuckle = [0.462, 0.695, at, r],
-      bend = [0.462, 0.628 - long, at * 1.03, r],
-      tip = [0.424, 0.582 - long, at, r * 0.86]
-    fingers = join(
-      fingers,
-      join(rod(x, y, z, knuckle, bend), rod(x, y, z, bend, tip), 0.012),
-      0.007,
-    )
+    const knuckle = [0.466, 0.69, at, r],
+      bend = [0.466, 0.622 - long, at * 1.1, r],
+      tip = [0.466 - curl, 0.574 - long, at * 1.12, r * 0.9]
+    fingers = min(fingers, join(rod(x, y, z, knuckle, bend), rod(x, y, z, bend, tip), 0.012))
   }
-  d = join(d, fingers, 0.032)
+  d = join(d, fingers, 0.02)
   const thumb = join(
-    rod(x, y, z, [0.43, 0.785, -0.07, 0.045], [0.408, 0.71, -0.148, 0.042]),
-    rod(x, y, z, [0.408, 0.71, -0.148, 0.042], [0.392, 0.66, -0.158, 0.035]),
+    rod(x, y, z, [0.43, 0.785, -0.07, 0.044], [0.408, 0.71, -0.15, 0.039]),
+    rod(x, y, z, [0.408, 0.71, -0.15, 0.039], [0.388, 0.655, -0.156, 0.033]),
     0.012,
   )
   return join(d, thumb, 0.03)
@@ -254,7 +253,7 @@ export function trunk(s, { coat = 'shell', quilt = 0, rows = 5, hem = 'base' } =
   }
 }
 
-// Sleeves joined to the jacket, cuffs, and three-fingered gloves.
+// Sleeves joined to the jacket, cuffs, and gloves.
 export function arms(s, o = {}) {
   const { coat: tone, quilt, rows } = s.notes.jacket
   const { sleeve: top = tone, lower = top, cuff = 'plate', glove: hand = 'base' } = o
@@ -285,7 +284,7 @@ export function arms(s, o = {}) {
     )
     pair(s, tone, roll, (k) => ['arm' + k, elbow(k)])
   }
-  const mitt = shape('glove', [0.31, 0.51, -0.22], [0.53, 0.89, 0.15], 0.0118, glove)
+  const mitt = shape('glove', [0.31, 0.49, -0.22], [0.53, 0.89, 0.16], 0.0092, glove)
   pair(s, hand, mitt, (k) => ['fore' + k])
   // A padded guard moulded over the knuckles and the back of the hand.
   const guard = shape('guard', [0.43, 0.64, -0.14], [0.54, 0.81, 0.14], 0.0118, (x, y, z) =>
