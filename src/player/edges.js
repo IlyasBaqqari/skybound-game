@@ -25,7 +25,8 @@ export function createEdges({
   // Leaving the course only counts once the player has been on it since the last
   // spawn. Otherwise a start away from the course would respawn for ever.
   let onCourse = false,
-    stood = false
+    stood = false,
+    spawns = 0
 
   // A turn at the playable boundary also turns the input frame inland.
 
@@ -47,8 +48,8 @@ export function createEdges({
 
   function boundaries(dt) {
     if (race.won) return false
-    if (transition.spawned) {
-      transition.spawned = false
+    if (spawns !== transition.spawns) {
+      spawns = transition.spawns
       onCourse = false
       stood = player.ground !== fieldFloor
     } else if (player.ground && player.ground !== fieldFloor) stood = true

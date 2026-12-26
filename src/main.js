@@ -77,6 +77,7 @@ import { createSpeedEffects } from './effects/speed.js'
 import { createInstruments } from './ui/instruments.js'
 import { createRender } from './core/render.js'
 import { createWorldEdits } from './worlds/shared/edits.js'
+import { createCourse } from './worlds/format/course.js'
 import { createFileWorlds } from './worlds/format/world.js'
 import { createWorldBuilder } from './worlds/shared/build.js'
 import { createLoading } from './ui/loading.js'
@@ -245,6 +246,8 @@ const practiceRuns = createPractice({
   trials,
   nearDeck: (value) => nearDeck(value),
   withinDeck: (value) => withinDeck(value),
+  pos,
+  course: () => levelCourse,
 })
 const { runs, practiceRecords, practice, checkPracticeGates, practiceLanding } = practiceRuns
 const navigation = createNavigation({
@@ -532,6 +535,19 @@ const flightGearControls = createFlight({
   landing,
 })
 
+// Levels built from a file run their own course.
+const levelCourse = createCourse({
+  region,
+  race,
+  trials,
+  player,
+  pos,
+  terrain,
+  transition,
+  recovery,
+  nearDeck,
+  feedback,
+})
 const { turn, boundaries } = createEdges({
   player,
   avatar,
@@ -893,6 +909,7 @@ const fileWorlds = createFileWorlds({
   lightning,
   tide,
   practiceRuns,
+  course: () => levelCourse,
   paving,
   actor,
   navigation,
@@ -1067,6 +1084,9 @@ if (inStudio) {
       spares,
       equipment,
       worldScene,
+      geometry,
+      trials,
+      course: levelCourse,
     })
     loading.built()
     requestAnimationFrame(frame)

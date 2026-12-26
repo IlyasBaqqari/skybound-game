@@ -25,6 +25,8 @@ export function registerWorld(file) {
     quota: rules[file.rules ?? 'regular'],
     limit: sizes[file.size ?? 'standard'],
     climate: file.climate,
+    // Levels are never part of the world order.
+    level: file.type === 'level',
     goal: file.goal ?? 200,
     file,
   }
@@ -42,7 +44,7 @@ export function setOrder({ worlds: list }) {
   order.length = 0
   for (const { id, goal } of list) {
     const i = worlds.findIndex((w) => w.id === id)
-    if (i < 0) continue
+    if (i < 0 || worlds[i].level) continue
     order.push(i)
     // A file keeps its own goal, so it plays the same wherever it is placed.
     if (i < legacyCount) worlds[i].goal = goal

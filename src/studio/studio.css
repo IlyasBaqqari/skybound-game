@@ -628,7 +628,7 @@ output {
   display: flex;
   flex-direction: column;
 }
-.fileWorld #areasTab {
+.fileWorld:not(.fileLevel) #areasTab {
   display: none;
 }
 .summary {

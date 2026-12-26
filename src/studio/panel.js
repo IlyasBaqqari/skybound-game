@@ -1,6 +1,7 @@
 import css from './studio.css?inline'
 import { names } from '../levels/campaign.js'
 import { guideStyles, makeAsset, dispose } from '../worlds/format/assets.js'
+import { gateStyles } from '../worlds/format/gates.js'
 import { platformStyles } from '../worlds/format/styles.js'
 import { discs, edges, skies, skyLimits } from '../worlds/format/sky.js'
 import { effects, surfaces } from '../worlds/format/surfaces.js'
@@ -184,7 +185,8 @@ export function panel(kit) {
  ])}
  <p class="note" id="liquidInfo"></p>
  ${slider('poolRadius', 'Radius', 5, 50, 12)}${slider('depth', 'Depth', 0.25, 40, 3, 0.25)}
- <h3>In this scene</h3><div id="pools"></div></section>
+ <h3>In this scene</h3><div id="pools"></div>
+ <div id="seaBox"><h3>Sea around the edge</h3><p class="note" id="seaInfo"></p><button id="seaSwitch" class="wide"></button></div></section>
 
  <section id="pathTools"><h2>Paths</h2>
  ${segmented('pathMode', [
@@ -207,14 +209,18 @@ export function panel(kit) {
  <label class="check">Always show them<input id="boundsShow" type="checkbox" checked></label></div>
  <h3 id="areasHere">In this world</h3><div id="areaList"></div><p class="note" id="areaRest"></p></section>
 
- <section id="routeTools"><h2>Routes</h2>
- <p class="note">Short named courses with a start, steps and an end. They appear on the map and keep best times.</p>
+ <section id="routeTools"><h2 id="routesTitle">Routes</h2>
+ <p class="note" id="routesNote"></p>
  <button id="routeNew" class="wide">New route</button>
  <div id="routeList" class="list"></div>
  <div id="routeEditor" hidden>
  <label>Name<input id="routeName" maxlength="45"></label>
  <label>What to do<input id="routeSkill" maxlength="80" placeholder="Jump between the decks"></label>
  <h3>Steps</h3><div id="stepList"></div>
+ <div id="stepEditor"><label>Gate<select id="stepGate">${named(gateStyles)}</select></label>
+ <div class="pick"><span>Gate colour</span><button id="stepReset" title="Use the usual colour">Reset</button><input id="stepColor" type="color" aria-label="Gate colour"></div>
+ <p class="note" id="stepNote"></p>
+ <button id="stepAll" class="wide">Use this gate for every step</button></div>
  <button id="stepsAdd" class="accent wide">Add steps</button>
  <button id="routeDelete" class="danger wide">Delete route</button></div></section>
 
@@ -234,18 +240,28 @@ export function panel(kit) {
 
  <section id="world"><h2 id="worldHeading">World settings</h2>
  <div id="hub" hidden><p id="hubSummary" class="summary"></p><div id="checks"></div>
+ <h3 id="edgeTitle">Around the edge</h3>
+ ${segmented('worldEdge', [
+   ['edgeSea', 'Sea'],
+   ['edgeLand', 'Land'],
+ ])}
+ ${slider('seaLevel', 'Sea level', -50, 100, 5, 0.5)}
+ <p class="note" id="edgeNote"></p>
+ <div id="fallRules"><h3>Falling off</h3>
+ <label class="check">Touching the ground sends you back<input id="fallGround" type="checkbox"></label>
+ <label class="check">Touching water sends you back<input id="fallWater" type="checkbox"></label>
+ <p class="note">Shapes and platforms are always safe. Draw other places to avoid with Bounds.</p></div>
  <h3>Settings</h3>
  <label>Name<input id="worldName" maxlength="48"></label>
- <label>Goal to open the next world<input id="worldGoal" type="number" min="1" max="500"></label>
+ <label id="goalField">Goal to open the next world<input id="worldGoal" type="number" min="1" max="500"></label>
  <label>Environment<select id="worldClimate"><option value="highland">Highland</option><option value="rift">Desert</option><option value="isles">Tropical</option></select></label>
- <label>Rules<select id="worldRules"><option value="regular">Regular · 300</option><option value="checkpoint">Checkpoint · 500</option></select></label>
+ <label id="rulesField">Rules<select id="worldRules"><option value="regular">Regular · 300</option><option value="checkpoint">Checkpoint · 500</option></select></label>
  <label>Size<select id="worldSize"><option value="standard">Standard · 640 m</option><option value="large">Large · 960 m</option></select></label>
  <label>Ground height (m)<input id="groundHeight" type="number" step="1"></label>
  <label>Ground surface<select id="groundSurface"><option value="">Match the environment</option>${choices(surfaces)}</select></label>
  <div class="pick"><span>Ground colour</span><button id="groundReset" title="Use the surface's own colour">Reset</button><input id="groundColor" type="color" aria-label="Ground colour"></div>
  <label>Ground effect<select id="groundEffect">${choices(Object.fromEntries(Object.entries(effects).filter(([, e]) => !e.pieces)))}</select></label>
- <label class="check">Surrounded by sea<input id="hasSea" type="checkbox"></label>
- <label id="seaField">Sea level (m)<input id="seaLevel" type="number" step="0.5"></label></div>
+</div>
  <div id="worldStat" class="stat"><b id="kind"></b><span id="quota"></span></div>
  <div id="rules"><h3>Collectibles</h3>
  <label>Shape<select id="shape">${options(['Original', 'Ring', 'Coin', 'Slice'])}</select></label>
@@ -398,7 +414,9 @@ export function panel(kit) {
  <label>Create<select id="newMode"><option>World</option><option>Level</option></select></label>
  <label>Rules<select id="newType"><option>Regular</option><option>Checkpoint</option></select></label>
  <label>Environment<select id="newEnv"><option>Highland</option><option>Desert</option><option>Tropical</option></select></label>
- <label id="newStart">Start with<select id="newLayout"><option>Blank</option><option>Starter</option></select></label>
+ <label id="newStart">Start with<select id="newLayout"><option>Blank</option><option>Starter course</option></select></label>
+ <label>Around the edge<select id="newEdge"><option>Sea</option><option>Land</option></select></label>
+ <label>Size<select id="newSize"><option value="">Usual</option><option value="standard">640 m</option><option value="large">960 m</option></select></label>
  <span id="createStatus"></span><button id="cancelNew">Cancel</button><button id="createScene" class="accent">Create</button></div>
  <input type="search" id="sceneSearch" placeholder="Search worlds, levels and techniques" aria-label="Search scenes">
  <div class="chips" id="filters"><button class="on">All</button><button>Worlds</button><button>Levels</button><button>Drafts</button><button>Pinned</button></div>
@@ -424,14 +442,25 @@ export function panel(kit) {
   for (const k of ['x', 'y', 'z']) $(k).parentElement.firstChild.data = k.toUpperCase()
   let onTool = () => {},
     fileWorld = false,
+    fileLevel = false,
     tool
   // A world file keeps routes, puzzle and places together under World.
-  function setKind(isFile) {
+  function setKind(isFile, isLevel = false) {
     fileWorld = isFile
+    fileLevel = isFile && isLevel
+    $('work').classList.toggle('fileLevel', fileLevel)
     $('work').classList.toggle('fileWorld', isFile)
     $('routesTab').hidden = $('puzzleTab').hidden = $('audioTab').hidden = $('skyTab').hidden = true
     for (const b of $('worldPages').children)
-      b.hidden = !isFile && worldPages.find(([k]) => k === b.dataset.page)[2]
+      b.hidden = isFile
+        ? fileLevel && ['puzzleTab', 'areasTab'].includes(b.dataset.page)
+        : worldPages.find(([k]) => k === b.dataset.page)[2]
+    $('worldPages').querySelector('[data-page=routesTab]').textContent = fileLevel
+      ? 'Course'
+      : 'Routes'
+    $('goalField').hidden = $('rulesField').hidden = fileLevel
+    $('fallRules').hidden = !fileLevel
+    $('seaBox').hidden = !isFile
     $('hub').hidden = !isFile
     $('worldStat').hidden = $('tierFold').hidden = isFile
     $('landMode').hidden = !isFile
@@ -441,7 +470,9 @@ export function panel(kit) {
       $(id).hidden = key !== k
       $(k).classList.toggle('on', key === k)
     }
-    const world = worldPages.some(([k, , fileOnly]) => k === key && (fileWorld || !fileOnly))
+    const world =
+      worldPages.some(([k, , fileOnly]) => k === key && (fileWorld || !fileOnly)) &&
+      !(fileLevel && key === 'areasTab')
     $('worldPages').hidden = !world
     for (const b of $('worldPages').children) b.classList.toggle('on', b.dataset.page === key)
     $('worldTab').classList.toggle('on', world)

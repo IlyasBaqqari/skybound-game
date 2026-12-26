@@ -1,3 +1,4 @@
+import { contains } from '../worlds/shared/areas.js'
 import { pieceCounts, rules, sizes } from '../worlds/format/format.js'
 
 const plural = (n, one, many = one + 's') => n + ' ' + (n === 1 ? one : many)
@@ -114,4 +115,53 @@ export function checkWorld(draft) {
     )
   return rows
 }
-export const problemsIn = (draft) => checkWorld(draft).flatMap((r) => r.problems)
+
+// What a level still needs before it can be finished.
+export function checkLevel(draft) {
+  const { objects, routes, oob, world } = draft,
+    steps = routes[0]?.steps ?? [],
+    start = objects.find((o) => o.kind === 'Start'),
+    saves = steps.filter((s, i) => s.checkpoint && i && i < steps.length - 1).length,
+    covered = start && oob.some((zone) => contains(zone, start))
+  const row = (key, label, detail, problems = [], note = '') => ({
+    key,
+    label,
+    detail,
+    problems,
+    notes: note ? [note] : [],
+    state: problems.length ? 'missing' : note ? 'note' : 'done',
+  })
+  const falls = [world.falls.ground && 'the ground', world.falls.water && 'water'].filter(Boolean)
+  return [
+    row(
+      'start',
+      'Start',
+      !start ? 'Missing' : covered ? 'Inside an out of bounds area' : 'Placed',
+      !start
+        ? ['Place a start, so players know where they begin.']
+        : covered
+          ? ['Move the start or the area.']
+          : [],
+    ),
+    row(
+      'course',
+      'Course',
+      steps.length ? plural(steps.length, 'step') + ', ' + plural(saves, 'checkpoint') : 'None',
+      steps.length > 1 ? [] : ['Add at least two steps. The last one is the finish.'],
+    ),
+    row(
+      'collectibles',
+      'Collectibles',
+      String(objects.filter((o) => o.kind === 'Collectible').length || 'None'),
+    ),
+    row(
+      'bounds',
+      'Out of bounds',
+      oob.length ? plural(oob.length, 'area') : 'None',
+      [],
+      oob.length || falls.length ? '' : 'Nothing sends players back when they fall.',
+    ),
+  ]
+}
+export const problemsIn = (draft) =>
+  (draft.world.type === 'level' ? checkLevel : checkWorld)(draft).flatMap((r) => r.problems)

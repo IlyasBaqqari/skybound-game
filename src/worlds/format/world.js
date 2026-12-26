@@ -3,6 +3,7 @@ import { contains } from '../shared/areas.js'
 import { worlds } from '../registry.js'
 import { collider } from './assets.js'
 import { pickups, read, sizes, tokenOf } from './format.js'
+import { layoutSteps } from './gates.js'
 import { drawPaths } from './paths.js'
 import { createPools } from './pools.js'
 import { recordKey, worldProgress } from './progress.js'
@@ -46,11 +47,13 @@ export function createFileWorlds(game) {
     region.mist = 1
     region.sky = null
     region.tour = null
+    region.level = null
     region.wide = region.climate === 'isles' && !draft
     if (!draft) return
     region.wide = draft.world.size === 'large'
     region.limit = sizes[draft.world.size]
     if (region.editing) return
+    if (draft.world.type === 'level') region.level = { falls: draft.world.falls, bounds: draft.oob }
     sun.intensity = draft.light.sun
     fill.intensity = draft.light.fill
     region.mist = draft.light.mist
@@ -121,7 +124,7 @@ export function createFileWorlds(game) {
     const { areas, rest } = places()
     for (const o of draft.objects) {
       if (!o.solid) continue
-      const p = { ...collider(o), id: o.id, gate: o.style === 'check' }
+      const p = { ...collider(o), id: o.id, gate: o.style === 'check' && !region.level }
       platforms.push(p)
       decks.set(o.id, p)
     }
@@ -149,34 +152,33 @@ export function createFileWorlds(game) {
       if (kind === 'Flow bolt') lightning(x, y, z)
       else if (kind === 'Run') abilities.placeRun(x, y, z, tide.runToken())
       else abilities.place(kind.toLowerCase(), x, y, z)
-    steps(new Map(of('Route step').map((o) => [o.id, o])), decks)
+    steps(decks)
     portal(of('Portal')[0])
     region.start = start(of('Start')[0])
     region.tour = tour(of('Portal')[0])
     region.paths = draft.paths.map((p) => p.points)
     tide.loadWorld(worlds[region.worldIndex], draft.puzzle, of('Puzzle piece'))
   }
-  function steps(marks, decks) {
+  function steps(decks) {
+    const pieces = new Map(draft.objects.map((o) => [o.id, o]))
+    if (region.level) game.course().load(null)
     for (const route of draft.routes) {
-      const points = route.steps.flatMap(({ id, checkpoint }) => {
-        const mark = marks.get(id),
-          p = decks.get(id) ?? (mark && { ...marker(mark), id })
-        if (p) p.save = checkpoint
-        return p ?? []
+      const points = layoutSteps(route, (id) => pieces.get(id)).map((step) => {
+        const deck = step.deck && decks.get(step.id)
+        // Land on the platform itself, so its own collider starts the step.
+        if (deck) return Object.assign(deck, { ...step, ...deck, w: deck.w, d: deck.d, y: deck.y })
+        return { ...step, kind: 'marker', marker: true, surface: fieldFloor }
       })
-      if (points.length > 1)
-        practiceRuns.practice(
-          route.name,
-          route.skill || route.name,
-          points,
-          recordKey(region.file.id, route.id),
-        )
+      if (points.length < 2) continue
+      practiceRuns.practice(
+        route.name,
+        route.skill || route.name,
+        points,
+        recordKey(region.file.id, route.id),
+      )
+      // The first route of a level is the course players finish.
+      if (region.level && route === draft.routes[0]) game.course().load(practiceRuns.runs.at(-1))
     }
-  }
-  // A step on open ground, drawn as a low round pad.
-  function marker({ x, y, z, w, d }) {
-    geometry.mesh(blocks, new T.CylinderGeometry(w / 2, w / 2 + 0.2, 0.12, 28), 0x1c4b55, x, y, z)
-    return { x, y, z, w, d, kind: 'marker', marker: true, surface: fieldFloor }
   }
   function portal(o) {
     navigation.portalPad = o && {

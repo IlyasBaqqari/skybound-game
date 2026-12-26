@@ -75,7 +75,8 @@ export function createLocomotion({
     }
     if (trials.attempt) {
       const q = trials.attempt.run.points[trials.attempt.next]
-      if (Math.hypot(pos.x - q.x, pos.z - q.z) > (q.wave ? 60 : 47)) trials.attempt = null
+      if (!trials.attempt.level && Math.hypot(pos.x - q.x, pos.z - q.z) > (q.wave ? 60 : 47))
+        trials.attempt = null
       else trials.attempt.time += dt
     }
   }

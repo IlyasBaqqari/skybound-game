@@ -177,7 +177,7 @@ export function createOrder($, files, tools) {
     // The test world stays in Studio, so it can't be added.
     const drafts = worlds
       .slice(legacyCount)
-      .filter((w) => fileKey(w.id) !== testWorld && !list.some((e) => e.id === w.id))
+      .filter((w) => !w.level && fileKey(w.id) !== testWorld && !list.some((e) => e.id === w.id))
     $('orderList').replaceChildren(...list.map(card))
     $('orderDrafts').replaceChildren(...drafts.map(draftCard))
     $('draftHead').hidden = !drafts.length

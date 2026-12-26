@@ -3,7 +3,6 @@ import { climates } from '../worlds/format/format.js'
 import { legacyCount, order, worlds } from '../worlds/registry.js'
 import { fileId, fileKey, testWorld } from './files.js'
 import { node } from './hub.js'
-import { blank } from './project.js'
 
 function landscape(i) {
   const [sky, back, front] = [
@@ -83,39 +82,22 @@ export function scenes($, storage, load, getLevel, files, unsaved) {
     }
     const world = $('newMode').value === 'World',
       env = $('newEnv').selectedIndex
-    if (world) {
-      try {
-        const id = await files.create({
-          name,
-          climate: climates[env],
-          rules: ['regular', 'checkpoint'][$('newType').selectedIndex],
-        })
-        $('newForm').hidden = true
-        $('newName').value = $('createStatus').textContent = ''
-        choose(id)
-      } catch (e) {
-        $('createStatus').textContent = e.message
-      }
-      return
-    }
-    const id = 'custom-' + crypto.randomUUID()
-    const empty = $('newLayout').value === 'Blank'
-    // Blank courses must not inherit the elevated tarn of the ascent course.
-    const source = empty ? 3 : [3, 4, 18][env]
-    const item = { id, name, source, world, env, empty, checkpoint: false }
-    if (!storage) {
-      $('createStatus').textContent = 'Browser storage is unavailable'
-      return
-    }
+    // Levels and worlds are the same kind of file, so both get every tool.
     try {
-      await storage('scene:' + id, { draft: blank(), music: null })
-      await storage('template:' + id, item)
-      custom.set(id, item)
+      const id = await files.create({
+        name,
+        climate: climates[env],
+        type: world ? 'world' : 'level',
+        rules: ['regular', 'checkpoint'][world ? $('newType').selectedIndex : 0],
+        size: $('newSize').value || undefined,
+        sea: $('newEdge').value === 'Sea' ? 5 : null,
+        starter: !world && $('newLayout').selectedIndex === 1,
+      })
       $('newForm').hidden = true
-      $('newName').value = ''
+      $('newName').value = $('createStatus').textContent = ''
       choose(id)
-    } catch {
-      $('createStatus').textContent = 'Could not save. Check available storage.'
+    } catch (e) {
+      $('createStatus').textContent = e.message
     }
   }
   $('newMode').onchange = () => {
@@ -151,6 +133,17 @@ export function scenes($, storage, load, getLevel, files, unsaved) {
     const own = show.info(id)
     if (own?.file) {
       const at = order.indexOf(own.source)
+      if (!own.world) {
+        const { steps = [] } = worlds[own.source].file.routes?.[0] ?? {}
+        return {
+          world: false,
+          env: own.env,
+          title: own.name,
+          tag: 'YOUR LEVEL',
+          text:
+            steps.length + (steps.length === 1 ? ' step · ' : ' steps · ') + climateNames[own.env],
+        }
+      }
       return {
         world: true,
         env: own.env,
@@ -168,7 +161,7 @@ export function scenes($, storage, load, getLevel, files, unsaved) {
         world: own.world,
         env: own.env,
         title: own.name,
-        tag: own.world ? 'OLDER WORLD DRAFT' : 'YOUR LEVEL',
+        tag: own.world ? 'OLDER WORLD DRAFT' : 'OLDER LEVEL DRAFT',
         text: (own.empty ? 'Blank' : 'Starter') + ' · ' + climateNames[own.env],
       }
     if (!titles[id]) return null
@@ -257,12 +250,13 @@ export function scenes($, storage, load, getLevel, files, unsaved) {
     group(
       'Your worlds, not in the game yet',
       all
-        .filter((i) => !order.includes(i))
+        .filter((i) => !order.includes(i) && !worlds[i].level)
         .map(key)
         .filter((id) => id !== testWorld),
     )
     if (scope !== 'All' || query) group('Test world', [testWorld])
-    group('Your levels and older drafts', [...custom.keys()])
+    group('Your levels', all.filter((i) => worlds[i].level).map(key))
+    group('Older drafts', [...custom.keys()])
     for (const set of sets)
       group(
         'Levels · ' + set.title,
@@ -332,7 +326,9 @@ export function scenes($, storage, load, getLevel, files, unsaved) {
         ? 'World 0' + (order.indexOf(file.source) + 1)
         : id === testWorld
           ? 'Test world'
-          : 'Unlisted world'
+          : !file.world
+            ? 'Your level'
+            : 'Unlisted world'
       return
     }
     if (custom.has(id)) {
@@ -358,7 +354,7 @@ export function scenes($, storage, load, getLevel, files, unsaved) {
       id,
       name,
       source,
-      world: true,
+      world: !worlds[source].level,
       file: true,
       empty: true,
       env: climates.indexOf(climate),

@@ -56,7 +56,7 @@ export function createAreas(game, helpers, tools) {
     trace = []
 
   // Levels have no named places. The same tools draw their out of bounds boxes.
-  const bounds = () => !!session.mode
+  const bounds = () => !!session.mode || getDraft().world?.type === 'level'
   const zones = () => (bounds() ? getDraft().oob : getDraft().pois)
   function setZones(value) {
     if (bounds()) getDraft().oob = value
@@ -74,7 +74,7 @@ export function createAreas(game, helpers, tools) {
   const isNative = (id) => id?.startsWith('area:')
   const edited = (id) => zones().some((p) => p.id === id)
   function capture() {
-    const blank = session.studioBlank || !!session.mode
+    const blank = session.studioBlank || bounds()
     native = blank ? [] : navigation.zones.map((z) => ({ ...z }))
     places = []
     cancel()

@@ -1,3 +1,4 @@
+import { gateStyles } from './gates.js'
 import { platformStyles, propStyles } from './styles.js'
 import { discs, edges, skies, skyLimits } from './sky.js'
 import { effects, surfaces } from './surfaces.js'
@@ -15,6 +16,7 @@ export const pieceCounts = [4, 8, 12]
 export const powers = ['jump', 'dash', 'surf']
 export const tokens = { ring: 'Ring', coin: 'Coin', slice: 'Slice' }
 export const pickups = ['Jump', 'Dash', 'Run', 'Flow bolt']
+export const types = ['world', 'level']
 export const pathStyles = ['Road', 'Trail', 'Gravel', 'Sand', 'Stone', 'Dirt']
 const strokes = ['Raise', 'Lower', 'Flatten', 'Smooth', 'Restore', 'Plateau', 'Excavate']
 const guides = ['None', 'Sides', 'Border', 'Launch', 'Wall run']
@@ -49,17 +51,28 @@ export const slug = (name) =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 40)
 
-export function emptyWorld({ id, name, climate = 'highland', rules = 'regular', size, sea }) {
+export function emptyWorld({
+  id,
+  name,
+  type = 'world',
+  climate = 'highland',
+  rules = 'regular',
+  size,
+  sea,
+}) {
+  const level = type === 'level'
   return {
     format: FORMAT,
+    type: level ? 'level' : undefined,
     id,
     name,
     climate,
-    rules,
+    rules: level ? undefined : rules,
     size: size ?? (rules === 'checkpoint' ? 'large' : 'standard'),
-    goal: rules === 'checkpoint' ? 350 : 200,
-    ground: { height: 14, sea: sea ?? (climate === 'isles' ? 5 : null) },
+    goal: level ? undefined : rules === 'checkpoint' ? 350 : 200,
+    ground: { height: 14, sea: sea === undefined ? (climate === 'isles' ? 5 : null) : sea },
     start: { id: 'start', at: [0, 14, 0] },
+    routes: level ? [{ id: 'course', name: 'Course', steps: [] }] : undefined,
   }
 }
 export const tokenOf = (file) => file.look?.shape ?? nativeToken[file.climate]
@@ -162,7 +175,9 @@ export function read(file) {
     rule = one(file.rules, Object.keys(rules), 'rules', 'regular'),
     size = one(file.size, Object.keys(sizes), 'size', 'standard')
   const ground = file.ground ?? {}
+  const type = one(file.type, types, 'type', 'world')
   const world = {
+    type,
     id: file.id,
     name: file.name,
     climate,
@@ -179,6 +194,8 @@ export function read(file) {
       color: colour(ground.color, 'ground.color', null),
       effect: effectOf(ground, 'ground', false),
     },
+    // What sends the player back in a level.
+    falls: { ground: file.falls?.ground === true, water: file.falls?.water === true },
   }
 
   function readSky(item) {
@@ -319,6 +336,29 @@ export function read(file) {
   const known = new Map(objects.map((o) => [o.id, o]))
   for (const group of new Set(objects.map((o) => o.group)))
     if (known.has(group)) bad('group ' + group, 'has the same name as a piece')
+  const zone = (item, where, name, usual) => {
+    const [w, h, d] = point(item.size, where + ' "size"')
+    const o = {
+      id: item.id,
+      name: named(item, name),
+      color: colour(item.color, where + ' "color"', usual),
+      shape: one(item.shape, ['box', 'circle', 'polygon'], where + ' "shape"', 'box'),
+      ...place(item, where),
+      w,
+      h,
+      d,
+      yaw: amount(item.yaw, where + ' "yaw"', 0),
+    }
+    if (o.shape === 'polygon') o.points = (item.points ?? []).map((p) => [...p])
+    return o
+  }
+  // A step on open ground can be any size, so an invisible one can fit anything.
+  const sized = (step, at) => {
+    if (!step.size) return {}
+    const [w, h, d] = point(step.size, at + ' "size"')
+    if (Math.min(w, h, d) < 0.1 || Math.max(w, h, d) > 200) bad(at, 'size must be from 0.1 to 200')
+    return { w, h, d }
+  }
   const routes = each('routes', (item, where) => {
     if (!Array.isArray(item.steps)) bad(where, 'needs a list of steps')
     return {
@@ -327,11 +367,15 @@ export function read(file) {
       skill: typeof item.skill === 'string' ? item.skill : '',
       steps: (Array.isArray(item.steps) ? item.steps : []).map((step, i) => {
         const at = where + ' steps[' + i + ']',
-          checkpoint = !!step.checkpoint
+          look = {
+            checkpoint: !!step.checkpoint,
+            gate: one(step.gate, Object.keys(gateStyles), at + ' "gate"', 'auto'),
+            color: colour(step.color, at + ' "color"', null),
+          }
         if (step.object !== undefined) {
-          if (known.get(step.object)?.kind !== 'Platform')
-            bad(at, 'points at ' + step.object + ', which is not a platform in this file')
-          return { id: step.object, checkpoint }
+          if (!['Platform', 'Prop'].includes(known.get(step.object)?.kind))
+            bad(at, 'points at ' + step.object + ', which is not a platform or prop in this file')
+          return { id: step.object, ...look }
         }
         claim(step.id, at)
         add('Route step', {
@@ -339,13 +383,17 @@ export function read(file) {
           name: named(step, 'Step'),
           ...place(step, at),
           ...markers['Route step'],
+          ...sized(step, at),
+          yaw: amount(step.yaw, at + ' "yaw"', 0),
           solid: false,
           color: '#28ffd2',
         })
-        return { id: step.id, checkpoint }
+        return { id: step.id, ...look }
       }),
     }
   })
+  if (type === 'level' && !routes.length)
+    routes.push({ id: 'course', name: 'Course', skill: '', steps: [] })
   const draft = {
     version: 1,
     world,
@@ -387,22 +435,8 @@ export function read(file) {
         return { x, z }
       }),
     })),
-    pois: each('places', (item, where) => {
-      const [w, h, d] = point(item.size, where + ' "size"')
-      const zone = {
-        id: item.id,
-        name: named(item, 'Area'),
-        color: colour(item.color, where + ' "color"', '#ff8744'),
-        shape: one(item.shape, ['box', 'circle', 'polygon'], where + ' "shape"', 'box'),
-        ...place(item, where),
-        w,
-        h,
-        d,
-        yaw: amount(item.yaw, where + ' "yaw"', 0),
-      }
-      if (zone.shape === 'polygon') zone.points = (item.points ?? []).map((p) => [...p])
-      return zone
-    }),
+    pois: each('places', (item, where) => zone(item, where, 'Area', '#ff8744')),
+    oob: each('bounds', (item, where) => zone(item, where, 'Out of bounds', '#ff4d4d')),
     style: {
       shape: file.look?.shape
         ? tokens[one(file.look.shape, Object.keys(tokens), 'look.shape')]
@@ -510,16 +544,35 @@ export function write(draft) {
     const [o] = of(kind)
     return o && { id: o.id, at: xyz(o), yaw: num(o.yaw) || undefined }
   }
+  const zone = (o, usual) => ({
+    id: o.id,
+    name: o.name,
+    color: o.color === usual ? undefined : o.color,
+    shape: o.shape,
+    at: xyz(o),
+    size: size(o),
+    yaw: num(o.yaw) || undefined,
+    points: o.points?.map((p) => p.map(num)),
+  })
+  const free = (o, usual) => ({
+    id: o.id,
+    at: xyz(o),
+    size: ['w', 'h', 'd'].some((k) => o[k] !== usual[k]) ? size(o) : undefined,
+    yaw: num(o.yaw) || undefined,
+  })
   const steps = new Map(of('Route step').map((o) => [o.id, o]))
   const pieces = of('Puzzle piece')
+  const level = world.type === 'level',
+    usual = markers['Route step']
   return {
     format: FORMAT,
+    type: level ? 'level' : undefined,
     id: world.id,
     name: world.name,
     climate: world.climate,
-    rules: world.rules,
+    rules: level ? undefined : world.rules,
     size: world.size,
-    goal: world.goal,
+    goal: level ? undefined : world.goal,
     ground: {
       height: num(world.ground.height),
       sea: world.ground.sea === null ? null : num(world.ground.sea),
@@ -538,25 +591,23 @@ export function write(draft) {
       mist: light.mist === 1 ? undefined : light.mist,
     },
     sky: draft.sky && Object.keys(draft.sky).length ? draft.sky : undefined,
+    falls:
+      level && (world.falls.ground || world.falls.water)
+        ? { ground: world.falls.ground || undefined, water: world.falls.water || undefined }
+        : undefined,
     start: marker('Start'),
     portal: marker('Portal'),
-    places: draft.pois.map((o) => ({
-      id: o.id,
-      name: o.name,
-      color: o.color,
-      shape: o.shape,
-      at: xyz(o),
-      size: size(o),
-      yaw: num(o.yaw) || undefined,
-      points: o.points?.map((p) => p.map(num)),
-    })),
+    places: draft.pois.map((o) => zone(o)),
+    bounds: level ? draft.oob.map((o) => zone(o, '#ff4d4d')) : undefined,
     routes: draft.routes.map((r) => ({
       id: r.id,
       name: r.name,
       skill: r.skill || undefined,
-      steps: r.steps.map(({ id, checkpoint }) => ({
-        ...(steps.has(id) ? { id, at: xyz(steps.get(id)) } : { object: id }),
+      steps: r.steps.map(({ id, checkpoint, gate, color }) => ({
+        ...(steps.has(id) ? free(steps.get(id), usual) : { object: id }),
         checkpoint: checkpoint || undefined,
+        gate: !gate || gate === 'auto' ? undefined : gate,
+        color: color ?? undefined,
       })),
     })),
     puzzle:
@@ -692,7 +743,12 @@ function block(value, indent) {
     return (
       '[\n' +
       value
-        .map((item) => pad + '  ' + (item.strokes ? block(item, indent + 2) : inline(item)))
+        .map(
+          (item) =>
+            pad +
+            '  ' +
+            (item.strokes || item.steps?.length > 2 ? block(item, indent + 2) : inline(item)),
+        )
         .join(',\n') +
       '\n' +
       pad +

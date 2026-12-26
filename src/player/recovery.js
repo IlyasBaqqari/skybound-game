@@ -214,7 +214,7 @@ export function createRecovery({
       }
     }
     transition.wipe = 0
-    transition.spawned = true
+    transition.spawns = (transition.spawns ?? 0) + 1
     transition.returning = false
     player.pivot = null
     controls.lastForward = null
@@ -227,7 +227,7 @@ export function createRecovery({
     player.swimming = player.cutAway = false
     clearFlight()
     // A run that ends in a wall goes back to where it began.
-    const rerun = player.crash?.burst && !session.mode ? powerState.runStart : null
+    const rerun = player.crash?.burst && !session.mode && !region.level ? powerState.runStart : null
     powerState.runStart = null
     player.crash = null
     effects.flowFlash = effects.approach = powerState.surfTime = 0
@@ -246,7 +246,7 @@ export function createRecovery({
         ? kept.saved.point
         : afterCrash && !session.mode && race.summitSave && nearSummit(pos.x, pos.z)
           ? race.summitSave
-          : afterCrash && !session.mode && player.safe
+          : afterCrash && !session.mode && !region.level && player.safe
             ? player.safe
             : race.checkpoint
     if (session.mode) {

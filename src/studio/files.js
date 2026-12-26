@@ -1,4 +1,5 @@
 import { emptyWorld, print, read, slug, write } from '../worlds/format/format.js'
+import { starterCourse } from './templates.js'
 import { registerWorld, setOrder, worlds } from '../worlds/registry.js'
 
 export const fileKey = (id) => 'file:' + id
@@ -70,7 +71,8 @@ export function createFiles() {
         used = (id) => taken[id] || worlds.some((w) => w.id === id)
       let id = base
       for (let n = 2; used(id); n++) id = base + '-' + n
-      await files.save(read(emptyWorld({ ...options, id })))
+      const file = emptyWorld({ ...options, id })
+      await files.save(read(options.starter ? starterCourse(file) : file))
       return fileKey(id)
     },
     async add(file) {

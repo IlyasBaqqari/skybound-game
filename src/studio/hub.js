@@ -1,6 +1,6 @@
 import { markers } from '../worlds/format/format.js'
 import { groundOf, surfaces } from '../worlds/format/surfaces.js'
-import { checkWorld } from './checks.js'
+import { checkLevel, checkWorld } from './checks.js'
 
 export const node = (tag, props = {}, ...children) => {
   const element = Object.assign(document.createElement(tag), props)
@@ -14,6 +14,8 @@ const signs = { done: '✓', note: '–', missing: '!' }
 export function createHub($, tools) {
   const { getDraft, change, show, arm, open, reload } = tools
   const of = (kind) => getDraft().objects.filter((o) => o.kind === kind)
+  const isLevel = () => getDraft().world?.type === 'level',
+    check = () => (isLevel() ? checkLevel : checkWorld)(getDraft())
   let last = 0
   // Step through items one at a time, such as every collectible in turn.
   function next(list) {
@@ -27,6 +29,9 @@ export function createHub($, tools) {
     collectibles: () => (of('Collectible').length ? next(of('Collectible')) : arm('Collectible')),
     pieces: () => open('puzzleTab'),
     routes: () => open('routesTab'),
+    course: () => open('routesTab'),
+    finish: () => open('routesTab'),
+    bounds: () => open('areasTab'),
     places: () => open('areasTab'),
     outside: () => next(getDraft().objects.filter((o) => tools.isOutside(o))),
   }
@@ -36,15 +41,18 @@ export function createHub($, tools) {
     collectibles: ['Add', 'Next'],
     pieces: ['Edit', 'Edit'],
     routes: ['Edit', 'Edit'],
+    course: ['Edit', 'Edit'],
+    finish: ['Edit', 'Edit'],
+    bounds: ['Edit', 'Edit'],
     places: ['Edit', 'Edit'],
     outside: ['Next', 'Next'],
   }
   function checklist() {
-    const rows = checkWorld(getDraft()),
+    const rows = check(),
       problems = rows.flatMap((r) => r.problems)
     $('hubSummary').textContent = problems.length
       ? problems.length + (problems.length === 1 ? ' thing' : ' things') + ' to fix'
-      : 'This world has everything it needs'
+      : 'This ' + (isLevel() ? 'level' : 'world') + ' has everything it needs'
     $('hubSummary').className = problems.length ? 'summary missing' : 'summary done'
     $('checks').replaceChildren(
       ...rows.map(({ key, label, detail, state, problems, notes }) => {
@@ -88,9 +96,22 @@ export function createHub($, tools) {
     $('groundColor').value = world.ground.color ?? surfaces[groundOf(world)].color
     $('groundReset').disabled = !world.ground.color
     $('groundEffect').value = world.ground.effect ?? 'standard'
-    $('hasSea').checked = world.ground.sea !== null
-    $('seaLevel').value = world.ground.sea ?? 5
-    $('seaField').hidden = world.ground.sea === null
+    const { sea, height } = world.ground,
+      scene = isLevel() ? 'level' : 'world'
+    $('edgeSea').classList.toggle('on', sea !== null)
+    $('edgeLand').classList.toggle('on', sea === null)
+    $('seaLevel').parentElement.hidden = sea === null
+    $('seaLevel').value = sea ?? height - 9
+    $('seaLevelOut').textContent = (sea ?? 0) + ' m'
+    $('edgeNote').textContent =
+      sea === null
+        ? 'The ground runs flat to the edge of the ' + scene + '.'
+        : 'The ground slopes under the water all the way round.'
+    $('seaInfo').textContent =
+      sea === null ? 'This ' + scene + ' has no sea.' : 'The sea is at ' + sea + ' m.'
+    $('seaSwitch').textContent = sea === null ? 'Surround it with sea' : 'Remove the sea'
+    $('fallGround').checked = world.falls.ground
+    $('fallWater').checked = world.falls.water
   }
   function setting(id, apply, rebuild = false) {
     $(id).onchange = () => {
@@ -125,10 +146,24 @@ export function createHub($, tools) {
     getDraft().world.ground.color = null
     reload()
   }
-  setting('hasSea', (w, { checked }) => (w.ground.sea = checked ? w.ground.height - 9 : null), true)
+  // Sea or land around the edge. The ground folds under the water by itself.
+  function edge(on) {
+    const { world } = getDraft()
+    if (!world || (world.ground.sea !== null) === on) return
+    change()
+    world.ground.sea = on ? world.ground.height - 9 : null
+    reload()
+  }
+  $('edgeSea').onclick = () => edge(true)
+  $('edgeLand').onclick = () => edge(false)
+  $('seaSwitch').onclick = () => edge(getDraft().world?.ground.sea === null)
+  $('seaLevel').oninput = () => ($('seaLevelOut').textContent = $('seaLevel').value + ' m')
+  setting('fallGround', (w, { checked }) => (w.falls.ground = checked))
+  setting('fallWater', (w, { checked }) => (w.falls.water = checked))
   setting('seaLevel', (w, { value }) => (w.ground.sea = clamp(value, -50, 200)), true)
 
   function puzzle() {
+    if (isLevel()) return
     const { puzzle } = getDraft(),
       pieces = of('Puzzle piece'),
       { detail, problems, notes } = checkWorld(getDraft()).find((r) => r.key === 'pieces')

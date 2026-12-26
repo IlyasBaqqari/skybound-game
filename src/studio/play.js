@@ -64,6 +64,8 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
   function restart() {
     inside = false
     race.checkpoint = { ...checkpoint }
+    // Retry runs a level again from its start. Respawning keeps the checkpoint.
+    if (game.terrain.region.level) game.trials.attempt = null
     recovery.spawn()
     player.yaw = checkpoint.heading
     abilities.stack.length = 0
@@ -104,7 +106,10 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     if (session.mode && !built) race.start = { ...race.start, ...initial }
     checkpoint = initial
     originals = game.rings.slice()
-    if (built) return begin()
+    if (built) {
+      if (game.terrain.region.level) race.start = checkpoint = { ...initial, facing: true }
+      return begin()
+    }
     if (session.mode)
       game.rings.splice(0, game.rings.length, ...originals.filter((r) => r.position.y > -9999))
     for (const o of objects)
@@ -186,7 +191,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
       exit()
       return false
     }
-    if (!session.paused && !ended && (!away || real)) {
+    if (!session.paused && (!ended || real) && (!away || real)) {
       elapsed += dt
       // Only count it once the player has been in bounds, so a box over the
       // start or a checkpoint can't send them back for ever.
@@ -230,8 +235,16 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
       }
     }
     count = race.score
+    let saved = checkpoint !== initial
+    if (real && game.terrain.region.level) {
+      saved = !!game.trials.attempt?.saved
+      const { finished } = game.course,
+        time = finished?.time ?? game.trials.attempt?.time
+      ended = !!finished
+      if (time !== undefined) elapsed = time
+    }
     $('run').textContent =
-      (ended ? 'Finish · ' : checkpoint !== initial ? 'Checkpoint · ' : '') +
+      (ended ? 'Finish · ' : saved ? 'Checkpoint · ' : '') +
       elapsed.toFixed(1) +
       ' s · ' +
       count +
@@ -241,7 +254,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     return true
   }
   $('restart').onclick = () => {
-    if (ended) {
+    if (ended && !real) {
       checkpoint = initial
       collected.clear()
       count = elapsed = 0

@@ -108,8 +108,12 @@ export function createKit(game) {
       add(new T.TorusGeometry(4.55, 0.32, 8, 64).rotateX(Math.PI / 2), 0x44ffed, 0.25, 0.7)
       arrow(0.5, 1, 0x44ffed)
     } else if (kind === 'Route step') {
-      add(new T.CylinderGeometry(2.5, 2.7, 0.12, 28), 0x1c4b55, 0.06, 0.1)
-      add(new T.TorusGeometry(2.3, 0.09, 6, 40).rotateX(Math.PI / 2), 0x28ffd2, 0.14, 0.8)
+      // The gate is drawn with the course. This shows the space that counts,
+      // which can be any size, so an invisible step is still easy to find.
+      const m = add(new T.BoxGeometry(1, 1, 1), 0x28ffd2, 0.5, 0.4)
+      Object.assign(m.material, { transparent: true, opacity: 0.22, depthWrite: false })
+      m.castShadow = false
+      return group
     } else {
       add(
         mergeGeometries([
@@ -146,10 +150,11 @@ export function createKit(game) {
   }
   function general($, draft) {
     const i = terrain.region.worldIndex,
-      level = !!session.mode,
-      file = draft.world
-    $('rules').hidden = level
-    $('practice').hidden = !level
+      file = draft.world,
+      // Levels are timed courses. New ones are files, like worlds.
+      level = !!session.mode || file?.type === 'level'
+    $('rules').hidden = !!session.mode
+    $('practice').hidden = !session.mode
     $('worldTab').querySelector('span').textContent = level ? 'Level' : 'World'
     $('worldHeading').textContent = level ? 'Level settings' : 'World settings'
     $('areasTab').querySelector('span').textContent = level ? 'Bounds' : 'Areas'
@@ -164,6 +169,10 @@ export function createKit(game) {
       : (file ? file.rules === 'checkpoint' : i === 2)
         ? 'Checkpoint world'
         : 'Standard world'
+    $('routesTitle').textContent = level ? 'Course' : 'Routes'
+    $('routesNote').textContent = level
+      ? 'The order players run the level in. The clock starts with them, checkpoints save their place and the last step is the finish.'
+      : 'Short named courses with a start, steps and an end. They appear on the map and keep best times.'
     $('spawn').textContent = level ? 'Play from level start' : 'Play from world start'
     const empty = Object.values(draft.edits).filter(
       (e) => e.kind === 'Collectible' && e.removed,
@@ -179,7 +188,7 @@ export function createKit(game) {
         ' collectibles · ' +
         terrain.region.limit * 2 +
         ' m across'
-    if (!level) {
+    if (!session.mode) {
       $('tiers').replaceChildren()
       const tiers = file
         ? [{ cost: file.goal, name: 'Opens the next world' }]

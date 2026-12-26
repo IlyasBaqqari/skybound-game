@@ -1,4 +1,5 @@
 import { toast } from '../../ui/hud.js'
+import { buildGate, reaches } from '../format/gates.js'
 
 export function createPractice({
   region,
@@ -9,9 +10,14 @@ export function createPractice({
   trials,
   nearDeck,
   withinDeck,
+  pos,
+  course,
 }) {
   const { gate } = markers
   const { mint, group, box } = geometry
+  // Steps from a world file can be any piece, or a spot on open ground.
+  const near = (p) => (p.style && (!p.deck || p.style === 'hoop') ? reaches(p, pos) : nearDeck(p)),
+    within = (p) => (p.style && !p.deck ? reaches(p, pos) : withinDeck(p))
 
   const runs = []
   // Keep the exact record keys even when a level unloads the playground.
@@ -36,17 +42,19 @@ export function createPractice({
         end = i === points.length - 1
       p.practice = runs.length
       p.stage = i
-      if (!i || end) {
+      if (p.style) buildGate(blocks, p, geometry)
+      else if (!i || end) {
         const neighbor = points[end ? i - 1 : 1]
         gate(p, mint, Math.abs(neighbor.x - p.x) > Math.abs(neighbor.z - p.z))
       } else if (p.save) {
         const next = points[i + 1]
         gate(p, 0xffb44a, Math.abs(next.x - p.x) > Math.abs(next.z - p.z))
       }
-      for (const dir of [1, -1]) {
+      if (p.style === 'none' || p.style === 'hoop') continue
+      for (const dir of region.level ? [1] : [1, -1]) {
         const q = points[i + dir]
         if (!q) continue
-        const g = group(blocks, p.x, p.y + 0.065, p.z)
+        const g = group(blocks, p.x, p.y + (p.h ?? 0) + 0.065, p.z)
         g.rotation.y = Math.atan2(p.x - q.x, p.z - q.z)
         for (const k of [-1, 1])
           box(g, mint, k * 0.3, 0, -0.52, 0.78, 0.05, 0.21).rotation.y = -k * 0.54
@@ -56,6 +64,7 @@ export function createPractice({
   // Trigger both ends on entry, without restarting the timer every tick.
 
   function checkPracticeGates() {
+    if (region.level) return course().step()
     if (region.isles && powerState.surfTime > 0) {
       const point = trials.attempt?.run.points[trials.attempt.next]
       if (point?.wave && nearDeck(point)) {
@@ -66,16 +75,16 @@ export function createPractice({
 
     // Steps on open ground have no deck to land on.
     const next = trials.attempt?.run.points[trials.attempt.next]
-    if (next?.marker && nearDeck(next)) {
+    if (next?.marker && near(next)) {
       practiceLanding(next)
       return
     }
 
-    if (trials.practiceGate && withinDeck(trials.practiceGate)) return
+    if (trials.practiceGate && within(trials.practiceGate)) return
     trials.practiceGate = null
     for (const run of runs) {
       for (const p of [run.points[0], run.points.at(-1)]) {
-        if ((!p.wave || powerState.surfTime > 0) && nearDeck(p)) {
+        if ((!p.wave || powerState.surfTime > 0) && near(p)) {
           practiceLanding(p)
           return
         }
@@ -83,6 +92,10 @@ export function createPractice({
     }
   }
 
+  // A level keeps its own order, and a ring has to be flown through.
+  function landedOn(p) {
+    if (!region.level && p.style !== 'hoop') practiceLanding(p)
+  }
   function practiceLanding(p) {
     const run = runs[p.practice - 1]
     if (!run) return
@@ -130,6 +143,6 @@ export function createPractice({
     practiceKey,
     practice,
     checkPracticeGates,
-    practiceLanding,
+    practiceLanding: landedOn,
   }
 }

@@ -136,7 +136,10 @@ export async function createStudio(game) {
   // Pickups and markers keep one size in a world file.
   // These only turn level.
   const upright = (o) => ['Area', 'Terrain', 'Group'].includes(o?.kind) || !!markers[o?.kind]
-  const fixedSize = (o) => !!markers[o?.kind] || (!!draft.world && gameplay.includes(o?.kind))
+  const fixedSize = (o) =>
+    (!!markers[o?.kind] && o.kind !== 'Route step') || (!!draft.world && gameplay.includes(o?.kind))
+  // Original levels are built by code. New ones are files, like worlds.
+  const isLevel = () => !!session.mode || draft.world?.type === 'level'
   const current = () => sourceObject ?? draft.objects.find((o) => o.id === selected)
   const mask = brushMask()
   // World files get short readable ids. Older drafts keep the long ones.
@@ -150,9 +153,17 @@ export async function createStudio(game) {
   function names() {
     if (!draft.world) return null
     const used = new Set(
-      ['objects', 'routes', 'brushes', 'volumes', 'pools', 'paths', 'pois', 'bookmarks'].flatMap(
-        (key) => draft[key].map((o) => o.id),
-      ),
+      [
+        'objects',
+        'routes',
+        'brushes',
+        'volumes',
+        'pools',
+        'paths',
+        'pois',
+        'oob',
+        'bookmarks',
+      ].flatMap((key) => (draft[key] ?? []).map((o) => o.id)),
     )
     for (const o of draft.objects) {
       if (o.group) used.add(o.group)
@@ -198,6 +209,8 @@ export async function createStudio(game) {
   }
   const routes = createRouteTool($, helpers, {
     getDraft: () => draft,
+    geometry: game.geometry,
+    isLevel,
     change,
     select,
     show,
@@ -824,7 +837,7 @@ export async function createStudio(game) {
     $('objectName').textContent = group
       ? 'Group'
       : area
-        ? session.mode
+        ? isLevel()
           ? 'Out of bounds'
           : 'Area'
         : style
@@ -900,8 +913,8 @@ export async function createStudio(game) {
       $('areaColor').value = o.color
       for (const b of $('areaColors').children) b.classList.toggle('on', b.title === o.color)
       const place = areas.places.find((p) => p.id === o.id)
-      show('areaLook', !session.mode)
-      if (session.mode)
+      show('areaLook', !isLevel())
+      if (isLevel())
         $('areaInfo').textContent =
           'Entering it sends the player back to their last checkpoint. Drag the coloured faces with Extrude to reshape it.'
       else
@@ -1326,9 +1339,7 @@ export async function createStudio(game) {
       helpers.add(glow)
     } else if (draft.objects.some((o) => o.id === id)) lift(id)
     else selected = null
-    areas.show(
-      chrome.tool === 'areasTab' || isArea() || (!!session.mode && $('boundsShow').checked),
-    )
+    areas.show(chrome.tool === 'areasTab' || isArea() || (isLevel() && $('boundsShow').checked))
     areas.highlight(selected)
     if (areas.visible) areas.renderList()
     hub.render()
@@ -1496,7 +1507,7 @@ export async function createStudio(game) {
       const shipped = !data && n < 3 ? fromEdits(native, n) : null
       if (shipped) draft.edits = shipped.edits
       $('publish').hidden = !(n < 3)
-      chrome.setKind(!!file)
+      chrome.setKind(!!file, draft.world?.type === 'level')
       routes.reset()
       selected = measuring = null
       if (!kept?.history) past.length = future.length = 0
@@ -2297,7 +2308,7 @@ export async function createStudio(game) {
   function pick() {
     if (chrome.tool === 'areasTab') return areas.pick(ray)
     // Out of bounds boxes surround a course, so anything else comes first.
-    return pickPiece() ?? (session.mode ? areas.pick(ray) : null)
+    return pickPiece() ?? (isLevel() ? areas.pick(ray) : null)
   }
   function pickPiece() {
     const placed = ray.intersectObject(layer, true)[0],
@@ -2565,8 +2576,7 @@ export async function createStudio(game) {
     down = null
     cast(e.clientX, e.clientY)
     if (routes.adding) {
-      const id = pick()
-      routes.add(id, id ? null : hit())
+      routes.add(pick(), hit())
     } else if (liquid) {
       basins.fill(liquid, basins.hit(ray, volume.hit(ray)))
     } else if (asset === 'Collectible' && !relocate && !session.mode && !session.studioBlank) {
