@@ -12,7 +12,7 @@ const spring = (t) => 1 + 2.70158 * (clamp(t, 0, 1) - 1) ** 3 + 1.70158 * (clamp
 // Things shown on their own, without the runner: each piece of equipment, a
 // wrap on its roll, and the crate that opens when equipment is found. Draws with
 // the wardrobe's renderer, so there is no second WebGL context.
-export function createShowcase(gl, paint) {
+export function createShowcase(gl, stage, paint) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(28, 1, 0.1, 60)
   scene.add(new T.HemisphereLight(0xfffaff, 0xaebfe8, 2))
@@ -137,6 +137,7 @@ export function createShowcase(gl, paint) {
   const rolls = new Map()
   // A wrap on its roll. With no wrap, the roll carries the outfit's own colours.
   function wrapRoll(pattern) {
+    const before = print.map
     if (!pattern) {
       print.map = null
       print.color.copy(paint.shell.color)
@@ -153,7 +154,8 @@ export function createShowcase(gl, paint) {
       print.map = rolls.get(pattern.name)
       print.color.set(0xffffff)
     }
-    print.needsUpdate = true
+    // Only gaining or losing a print changes how it's drawn.
+    if (!before !== !print.map) print.needsUpdate = true
   }
 
   const { crate, lid } = makeCrate()
@@ -188,32 +190,30 @@ export function createShowcase(gl, paint) {
     camera.lookAt(0, 0, 0)
     camera.updateProjectionMatrix()
   }
-  function render(width, height) {
-    const { width: w, height: h } = gl.domElement
-    if (w !== width || h !== height) gl.setSize(width, height, false)
-    gl.render(scene, camera)
-  }
-  function copy(target) {
-    const ctx = target.getContext('2d')
-    ctx.clearRect(0, 0, target.width, target.height)
-    ctx.drawImage(gl.domElement, 0, 0)
-  }
   function dress(id, pattern, look) {
     if (id === 'roll') wrapRoll(pattern)
     else gear.apply(pattern, look)
   }
 
   return {
+    // Get every material ready, with and without a print, before anything is asked for.
+    async warm(pattern) {
+      for (const wrap of [pattern, null]) {
+        for (const id in models) dress(id, wrap, 0)
+        await gl.compileAsync(scene, camera)
+      }
+    },
     // Straight onto the renderer's own canvas, for the large preview.
-    draw(id, { pattern, look, turn = 0, width, height, reach = 0.86 }) {
+    draw(id, { pattern, look, turn = 0, width, height, lift, reach = 0.86 }) {
       dress(id, pattern, look)
       frame(id, turn, width, height, reach)
-      render(width, height)
+      stage.fill(scene, camera, width, height, lift)
     },
     picture(target, id, { pattern, look, turn = 0, reach = 0.8 }) {
       const { width, height } = target
-      this.draw(id, { pattern, look, turn, width, height, reach })
-      copy(target)
+      dress(id, pattern, look)
+      frame(id, turn, width, height, reach)
+      stage.picture(scene, camera, target)
     },
     // One frame of the reveal, `time` seconds after the crate appears.
     unveil(target, id, time, { pattern, look }) {
@@ -249,8 +249,7 @@ export function createShowcase(gl, paint) {
         bit.rotation.set(time * 5 + i, time * 7, 0)
         bit.scale.setScalar(Math.max(0.01, 1 - flight / 1.4))
       })
-      render(width, height)
-      copy(target)
+      stage.picture(scene, camera, target)
       crate.visible = false
       for (const bit of confetti) bit.visible = false
     },

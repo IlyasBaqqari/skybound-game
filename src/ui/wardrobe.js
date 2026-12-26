@@ -6,6 +6,7 @@ import { makeRunner, outfits } from '../cosmetics/outfits.js'
 import { flightGear } from '../cosmetics/flight-gear.js'
 import { wingArms } from '../player/poses.js'
 import { createShowcase } from '../cosmetics/showcase.js'
+import { createStage } from '../cosmetics/stage.js'
 import { createGuideCard } from './guide-card.js'
 import { marks } from './gear.js'
 import '../../styles/wardrobe.css'
@@ -24,15 +25,21 @@ const check = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-
 function studio(rows) {
   const canvas = $('tryOn')
   const gl = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
+  // Reading back a shader's log makes the page wait for it to compile.
+  gl.debug.checkShaderErrors = false
+  const stage = createStage(gl)
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 20)
   const { body, chest, limbs, wear, paint, articulate } = makeRunner()
   const model = new T.Group()
   model.add(body)
   const gear = flightGear(chest, model, paint, limbs)
-  const showcase = createShowcase(gl, paint)
+  const showcase = createShowcase(gl, stage, paint)
   let view = 'outfit',
-    roll = { pattern: null, turn: 0 }
+    roll = { pattern: null, turn: 0 },
+    // What the large preview is showing, to put back after drawing small pictures.
+    shown = null,
+    waiting = []
 
   scene.add(model, new T.HemisphereLight(0xfffaff, 0xbacfff, 1.76))
   for (const [x, y, z, c, p] of [
@@ -87,9 +94,8 @@ function studio(rows) {
   }
   neutral()
   model.rotation.y = -0.44
-  function render(w, h, focus, span) {
+  function render(w, h, focus, span, { target, lift } = {}) {
     if (!w || !h) return
-    if (w !== canvas.width || h !== canvas.height) gl.setSize(w, h, false)
     const half = span * 0.5
     Object.assign(camera, {
       left: (-half * w) / h,
@@ -100,40 +106,67 @@ function studio(rows) {
     camera.position.set(0, focus + (view === 'glider' ? 5 : 1), -7)
     camera.lookAt(0, focus, 0)
     camera.updateProjectionMatrix()
-    gl.render(scene, camera)
+    if (target) stage.picture(scene, camera, target)
+    else stage.fill(scene, camera, w, h, lift)
+  }
+  // Small pictures are painted a few milliseconds at a time, so a long list never holds up
+  // the click that opened it. The large preview shares the canvas, so it's drawn again after.
+  function paintSoon(jobs) {
+    waiting = jobs
+    paintSome()
+  }
+  function paintSome(later) {
+    const until = performance.now() + 5
+    if (!waiting.length) return
+    do waiting.shift()()
+    while (waiting.length && performance.now() < until)
+    if (later && shown) show(...shown)
+    if (waiting.length) requestAnimationFrame(paintSome)
   }
   // Prepare only the visible collection on entry to the outfit tab.
   // A mid-run unlock never needs to draw the wardrobe's thumbnail list.
-  function thumbnails() {
-    const angle = model.rotation.y
+  function thumbnail(row, i) {
+    const angle = model.rotation.y,
+      was = view
+    view = 'outfit'
     model.rotation.y = -0.44
     gear.display(null)
-    rows.forEach((row, i) => {
-      if (!row.isConnected || row.dataset.painted) return
-      wear(i)
-      pose(i)
-      const thumb = row.querySelector('canvas')
-      render(
-        thumb.width,
-        thumb.height,
-        i === 18 ? 1.53 : 1.32,
-        i === 18 ? 2.36 : [4, 8, 9, 16, 17, 19, 22, 24].includes(i) ? 2.15 : 1.84,
-      )
-      thumb.getContext('2d').drawImage(canvas, 0, 0)
-      row.dataset.painted = 'true'
-    })
+    wear(i)
+    pose(i)
+    const thumb = row.querySelector('canvas')
+    render(
+      thumb.width,
+      thumb.height,
+      i === 18 ? 1.53 : 1.32,
+      i === 18 ? 2.36 : [4, 8, 9, 16, 17, 19, 22, 24].includes(i) ? 2.15 : 1.84,
+      { target: thumb },
+    )
+    row.dataset.painted = 'true'
     neutral()
     model.rotation.y = angle
+    view = was
+  }
+  function thumbnails() {
+    const jobs = []
+    rows.forEach((row, i) => {
+      if (row.isConnected && !row.dataset.painted) jobs.push(() => thumbnail(row, i))
+    })
+    paintSoon(jobs)
+  }
+  function size() {
+    const scale = Math.min(2, devicePixelRatio * 1.3),
+      lift = +getComputedStyle(canvas).getPropertyValue('--lift')
+    return [canvas.clientWidth, canvas.clientHeight, lift].map((side) => Math.round(side * scale))
   }
   function draw() {
-    const scale = Math.min(2, devicePixelRatio * 1.3)
-    const w = Math.round(canvas.clientWidth * scale),
-      h = Math.round(canvas.clientHeight * scale)
-    if (view === 'roll') {
-      if (w && h) showcase.draw('roll', { ...roll, width: w, height: h })
-    } else if (view === 'glider') render(w, h, 3.08, Math.max(6.9, (7.4 * h) / w))
-    else if (view === 'wingsuit') render(w, h, 1.04, Math.max(2.7, (2.75 * h) / w))
-    else render(w, h, 1.04, Math.max(2.74, (1.95 * h) / w))
+    const [w, tall, lift] = size(),
+      h = tall - lift,
+      at = { lift }
+    if (h <= 0) return
+    if (view === 'roll') showcase.draw('roll', { ...roll, width: w, height: h, lift })
+    else if (view === 'glider') render(w, h, 3.08, Math.max(6.9, (7.4 * h) / w), at)
+    else if (view === 'wingsuit') render(w, h, 1.04, Math.max(2.7, (2.75 * h) / w), at)
+    else render(w, h, 1.04, Math.max(2.74, (1.95 * h) / w), at)
   }
   new ResizeObserver(draw).observe(canvas)
   function turn(angle) {
@@ -154,6 +187,7 @@ function studio(rows) {
     }
   }
   function show(index, next = 'outfit', pattern = null) {
+    shown = [index, next, pattern]
     if (view !== next)
       model.rotation.y = next === 'outfit' ? -0.44 : Math.PI - (next === 'glider' ? 0.17 : 0.4)
     if (view !== next) roll.turn = 0
@@ -179,6 +213,21 @@ function studio(rows) {
   // Snapshot the actual rig. The image continues to work when the wardrobe
   // is closed and its preview canvas has no layout dimensions.
   show.thumbnails = thumbnails
+  show.paintSoon = paintSoon
+  // Compile every shader and send the current outfit over before the first visit.
+  show.warm = async (look, pattern) => {
+    const [w, h] = size()
+    if (w && h) gl.setSize(w, h, false)
+    wear(look)
+    await gl.compileAsync(scene, camera)
+    await showcase.warm(pattern)
+    const scrap = document.createElement('canvas')
+    scrap.width = scrap.height = 16
+    for (const id of ['roll', 'glider', 'wingsuit']) {
+      await new Promise((next) => setTimeout(next, 20))
+      show.picture(scrap, id, look, null)
+    }
+  }
   // Equipment, and wraps on their roll, in the player's own colours.
   show.picture = (target, id, look, pattern) => {
     wear(look)
@@ -197,8 +246,9 @@ function studio(rows) {
     model.rotation.y = -0.46
     show(look)
     pose(look)
-    render(target.width, target.height, look === 18 ? 1.27 : 1.12, look === 18 ? 2.87 : 2.66)
-    target.getContext('2d').drawImage(canvas, 0, 0)
+    render(target.width, target.height, look === 18 ? 1.27 : 1.12, look === 18 ? 2.87 : 2.66, {
+      target,
+    })
     neutral()
     model.rotation.y = -0.44
   }
@@ -369,11 +419,11 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
   }
   // Locked wraps all share one grey roll. The rest are drawn once each.
   let greyRoll = null
-  function paintRow(row, area, known) {
-    const canvas = row.querySelector('canvas')
-    const face = known ? area?.name || 'outfit ' + equipped : 'locked'
-    if (!preview || row.dataset.painted === face) return
-    row.dataset.painted = face
+  const faceOf = (area) => (unlocked(area) ? area?.name || 'outfit ' + equipped : 'locked')
+  function paintRow(row, area) {
+    const canvas = row.querySelector('canvas'),
+      known = unlocked(area)
+    row.dataset.painted = faceOf(area)
     if (known) {
       preview.picture(canvas, 'roll', equipped, area)
       return
@@ -414,8 +464,13 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
             's'
           : look.name
       row.querySelector('.lock').innerHTML = worn ? check + 'Equipped' : unlocked(a) ? '' : lock
-      paintRow(row, a, known)
     })
+    preview.paintSoon(
+      gearRows
+        .map((row, i) => [row, patterns[i]])
+        .filter(([row, a]) => row.dataset.painted !== faceOf(a))
+        .map((row) => () => paintRow(...row)),
+    )
     const left = area ? area.total - area.found : 0
     note.innerHTML = unlocked(area)
       ? ''
@@ -665,6 +720,14 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     startOver()
   }
   return {
+    // Get the wardrobe ready while the loading screen is up.
+    warm() {
+      preview ??= studio(rows)
+      // Lay the page out unseen for a moment, so the preview can be given its real size.
+      dialog.classList.add('measuring')
+      preview.warm(equipped, areas[0])
+      dialog.classList.remove('measuring')
+    },
     // Play the reveal for equipment that has just been found.
     unveil(id, done) {
       preview ??= studio(rows)

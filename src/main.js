@@ -11,6 +11,7 @@ import { createTerrain } from './worlds/shared/terrain.js'
 import { createPlayer } from './player/state.js'
 import { waterSpray } from './effects/spray.js'
 import { createDamp } from './effects/damp.js'
+import { cutAhead } from './cosmetics/cutting.js'
 import { createFeedback } from './effects/feedback.js'
 
 import './worlds/shared/portal.js'
@@ -910,8 +911,18 @@ function build(value) {
 }
 
 let previous = performance.now(),
-  acc = 0
+  acc = 0,
+  drawn = 0,
+  still = ''
 function frame(now) {
+  // One frame of the game is ready under the loading screen. Get the wardrobe ready there
+  // too, or its first visit would stall.
+  if (++drawn === 2) {
+    closet.warm()
+    previous = now
+    requestAnimationFrame(frame)
+    return
+  }
   if (loading.holding(now)) {
     previous = now
     requestAnimationFrame(frame)
@@ -943,13 +954,19 @@ function frame(now) {
     finds.draw(now * 0.001)
   }
 
-  render(now, dt)
+  // The world stands still behind the wardrobe, so there's no need to keep drawing it. The
+  // last picture stays up, unless the window changes size.
+  const { width, height } = renderer.domElement,
+    picture = closet.active && !portal.busy ? width + 'x' + height : ''
+  if (!picture || picture !== still) render(now, dt)
+  still = picture
   loading.wipe(dt)
   requestAnimationFrame(frame)
 }
 
 startGame()
 loading.built()
+cutAhead()
 requestAnimationFrame(frame)
 
 // Developer tools, only under `npm run dev:tools`. Builds drop this block.
