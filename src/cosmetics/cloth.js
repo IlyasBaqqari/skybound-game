@@ -83,6 +83,7 @@ uniform vec4 suitFinish[${roles.length}];
 uniform vec4 suitEyes;
 uniform vec2 suitBrow;
 uniform vec3 suitOpen,suitGaze;
+uniform vec4 suitAura;
 float suitRib;
 // How far the cloth stands up at each point, in metres.
 float nap(float kind){
@@ -171,6 +172,12 @@ float nap(float kind){
  outgoingLight+=sheen*gloss*(.06+.5*edge)*(1.-suitOf.y);
  // Cloth catches light round its outline, tinted by its own dye.
  outgoingLight+=(diffuseColor.rgb*.34+vec3(.02,.028,.04))*edge*(1.-min(suitOf.z,1.));
+ // A power lights its owner up from the edges in, in waves that climb the body.
+ if(suitAura.w>0.){
+  float climb=.65+.35*sin(vWeave.y*7.-suitGaze.z);
+  float rim=pow(1.-abs(dot(normal,toEye)),1.7);
+  outgoingLight+=(suitAura.rgb*(.07+1.5*rim*climb)+vec3(.55)*pow(rim,3.)*climb)*suitAura.w;
+ }
 #include <opaque_fragment>`,
       )
 }
@@ -178,7 +185,8 @@ float nap(float kind){
 export function createCloth() {
   const wind = new T.Vector4(0, 0.1, 0.2, 0),
     // How far each thigh swings: left forward, left back, right forward, right back.
-    stride = new T.Vector4()
+    stride = new T.Vector4(),
+    aura = new T.Vector4()
   const uniforms = {
     suitWind: { value: wind },
     suitStride: { value: stride },
@@ -187,6 +195,7 @@ export function createCloth() {
     suitBrow: { value: new T.Vector2() },
     suitOpen: { value: new T.Vector3(1, 1, 1) },
     suitGaze: { value: new T.Vector3() },
+    suitAura: { value: aura },
     suitFinish: { value: roles.map((role) => new T.Vector4(...cloths[usual[role]])) },
   }
   const material = new T.MeshStandardMaterial({ side: T.DoubleSide })
@@ -207,5 +216,12 @@ export function createCloth() {
       uniforms.suitBrow.value.set(slant, round)
     },
   }
-  return { material, uniforms, wind, stride, dye, face }
+  // Lights the runner's outline in a power's colour, until it's set again.
+  const glow = new T.Color()
+  function light(tint, level, time = 0) {
+    glow.set(tint)
+    aura.set(glow.r, glow.g, glow.b, level)
+    uniforms.suitGaze.value.z = (time * 9) % (Math.PI * 200)
+  }
+  return { material, uniforms, wind, stride, dye, face, light }
 }

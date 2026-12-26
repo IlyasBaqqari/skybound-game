@@ -1,5 +1,5 @@
 import { makeRunner } from './outfits.js'
-import { dashGhost, afterimages } from '../effects/charge.js'
+import { dashGhost } from '../effects/charge.js'
 import { createPoses } from '../player/poses.js'
 import * as T from 'three'
 
@@ -7,10 +7,9 @@ export function createAvatar({ geometry, scene }) {
   const { group } = geometry
 
   const runner = group(scene)
-  const { body, chest, limbs, wear, paint, articulate, pose } = makeRunner()
+  const { body, chest, limbs, wear, paint, articulate, pose, light } = makeRunner()
   runner.add(body)
   const guide = dashGhost(body)
-  const motionTrail = afterimages(scene, body)
   scene.add(guide)
   const shadow = new T.Mesh(
     new T.CircleGeometry(1, 32),
@@ -27,9 +26,9 @@ export function createAvatar({ geometry, scene }) {
     wear,
     paint,
     articulate,
+    light,
     poses: createPoses({ body, limbs, pose }),
     guide,
-    motionTrail,
     shadow,
     shadowCenter,
   }

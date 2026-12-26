@@ -196,9 +196,10 @@ const tide = createTide(
   () => abilities.capacity,
   () => spares.refresh(),
   (item, distance) => abilities.fade(item, distance),
+  avatar.light,
 )
 const spares = createSpares({ region: terrain.region, session, abilities, tide })
-const chargeFX = chargeEffect(runner)
+const chargeFX = chargeEffect(runner, avatar.light)
 
 const decks = createPlatforms({
   region,
@@ -762,7 +763,7 @@ const aim = createAim({
 const { dashTrail, showDashAim } = aim
 const { speedEffects } = createSpeedEffects({
   chargeFX,
-  drawAura: flowAura(runner),
+  drawAura: flowAura(runner, avatar.light),
   abilities,
   chase,
   powerState,

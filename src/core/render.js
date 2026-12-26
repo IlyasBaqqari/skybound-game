@@ -26,7 +26,7 @@ export function createRender({
   const { player, powerState, pos, avatar } = actor
   const { session, race } = progress
   const { camera, renderer, scene } = display
-  const { motionTrail, guide } = avatar
+  const { guide } = avatar
   const { updateShadow, followPlayer, updateLight } = view
 
   function animate(now) {
@@ -47,10 +47,6 @@ export function createRender({
     const normalFov = followPlayer(dt)
     drawSuit()
     drawEruption(region.isles, now * 0.001)
-    motionTrail(
-      session.paused ? 0 : dt,
-      powerState.surfTime > 0 && !player.crash && !powerState.hover && !powerState.dash,
-    )
     tide.draw(
       now * 0.001,
       pos,

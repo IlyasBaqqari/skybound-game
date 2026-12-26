@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { createFlame, createTrail } from '../effects/energy.js'
 import { kinds, particlePool } from '../effects/particles.js'
 import { column } from '../effects/column.js'
 import { cushion, enamel, runInk, runShell } from '../worlds/shared/tokens.js'
@@ -242,7 +243,7 @@ function sprite(t, color, size) {
   s.scale.setScalar(size)
   return s
 }
-export function createTide(scene, pause, capacity, onComplete, dull) {
+export function createTide(scene, pause, capacity, onComplete, dull, light) {
   const group = new T.Group()
   scene.add(group)
   const stats = puzzles.map((p) => {
@@ -439,7 +440,7 @@ export function createTide(scene, pause, capacity, onComplete, dull) {
     }
     return { root, icon, halo, beam, i, piece: puzzle, rest: 0 }
   })
-  const fx = effects(scene, glow)
+  const fx = effects(scene, glow, light)
   return {
     items,
     runToken,
@@ -571,22 +572,41 @@ export function createTide(scene, pause, capacity, onComplete, dull) {
 
 // Pool trail and splash particles. Their ages follow simulation time so
 // opening a menu cannot advance a run or an impact.
-function effects(scene, glow) {
-  const halo = sprite(glow, gold, 3.75)
-  const flame = sprite(glow, 0xff5300, 6.2)
-  scene.add(halo, flame)
-  halo.material.blending = flame.material.blending = T.AdditiveBlending
+function effects(scene, glow, light) {
+  const halo = sprite(glow, 0xff8a1a, 5)
+  scene.add(halo)
+  halo.material.blending = T.AdditiveBlending
+  // Super Run wears its fire like a comet, blown back by its own speed.
+  const comet = createFlame(scene, 2),
+    blaze = createFlame(scene, 2)
+  comet.dye(0xffb414, 0xff3600)
+  blaze.dye(0xff9a12, 0xe02400)
+  const streams = createTrail(scene, 4, 16)
+  const heads = Array.from({ length: 4 }, () => new T.Vector3()),
+    base = new T.Vector3(),
+    wash = new T.Vector3()
+  let heat = 0,
+    clock = 0
   const pool = particlePool(scene, 260)
   let particles = [],
     step = 0,
     trail = 0,
     side = 1,
     seeds = 0
-  const prev = new T.Vector3()
+  const prev = new T.Vector3(),
+    dir = new T.Vector3(0, 0, -1)
+  const streamLook = {
+    tints: [0xff8a1a, 0xffb52a],
+    width: 0.09,
+    life: 0.34,
+    alpha: 0.6,
+  }
   return {
     reset() {
       particles = []
-      trail = step = 0
+      trail = step = heat = 0
+      comet.mesh.visible = blaze.mesh.visible = halo.visible = false
+      streams.reset()
     },
     step(dt, pos, wet, running) {
       for (const p of particles) p.age += dt
@@ -596,9 +616,10 @@ function effects(scene, glow) {
         return
       }
       const a = Math.atan2(pos.x - prev.x, pos.z - prev.z)
+      if (Math.hypot(pos.x - prev.x, pos.z - prev.z) > 0.01) dir.set(sin(a), 0, cos(a))
       prev.copy(pos)
       if ((trail -= dt) <= 0) {
-        trail = 0.016
+        trail = 0.022
         particles.push({ age: 0, x: pos.x, y: pos.y + 0.18, z: pos.z, a, wet, seed: seeds++ })
       }
       if (wet && (step -= dt) <= 0) {
@@ -620,11 +641,68 @@ function effects(scene, glow) {
       }
     },
     draw(time, pos, surf, burn) {
-      halo.visible = surf > 0
-      pool.begin()
+      const dt = Math.min(0.1, Math.max(0, time - clock))
+      clock = time
+      const running = surf > 0
+      // The last second of a run gutters like a fire about to go out.
+      const weak = running && surf < 1.2 ? 0.62 + 0.3 * sin(time * 26) : 1
+      heat = T.MathUtils.damp(heat, running ? weak : 0, running ? 10 : 5, dt)
+      halo.visible = heat > 0.02
+      if (halo.visible) light(0xff7a12, 0.8 * heat, time)
       halo.position.copy(pos)
-      halo.position.y += 1
-      halo.material.opacity = 0.5 + 0.08 * sin(time * 10)
+      halo.position.y += 0.9
+      halo.material.opacity = heat * (0.3 + 0.04 * sin(time * 31))
+      wash.set(-dir.x, 0.52 + 0.05 * sin(time * 9), -dir.z)
+      comet.burn(dt, {
+        base: base.set(pos.x + 0.5 * dir.x, pos.y + 0.35, pos.z + 0.5 * dir.z),
+        axis: wash,
+        length: 3.6,
+        radius: 1.15,
+        front: 0.12,
+        heat: 0.7 * heat,
+        fade: heat,
+        speed: 9,
+      })
+      // Light peels off the heels and shoulders and hangs in the air behind.
+      heads.forEach((head, i) => {
+        const side_ = i % 2 ? 1 : -1,
+          high = i > 1,
+          across = side_ * (high ? 0.42 : 0.2)
+        head.set(
+          pos.x + across * dir.z - 0.2 * dir.x,
+          pos.y + (high ? 1.25 : 0.16 + 0.1 * Math.abs(sin(time * 13 + i * PI))),
+          pos.z - across * dir.x - 0.2 * dir.z,
+        )
+      })
+      streams.draw(dt, running ? heads : null, streamLook)
+      pool.begin()
+      if (heat > 0.02) {
+        pool.put(kinds.pool, pos.x, pos.y + 0.08, pos.z, 2.5, 0xff7410, 0.5 * heat, 0, 0, 1)
+        // Embers tear off the comet and tumble away.
+        for (let i = 0; i < 26; i++) {
+          const t = (time * (1.5 + (i % 4) * 0.22) + i * 0.618) % 1,
+            a = i * 2.4 + Math.floor(time * 1.5 + i * 0.618) * 1.7,
+            back = 0.4 + 5.4 * t,
+            wide = 0.35 + 0.8 * t
+          const x = sin(a) * wide,
+            y = 0.85 + cos(a) * wide * 0.9 + 0.5 * t
+          if (y < 0.05) continue
+          pool.put(
+            kinds.streak,
+            pos.x - back * dir.x + x * dir.z,
+            pos.y + y,
+            pos.z - back * dir.z - x * dir.x,
+            0.055 * (1 - t) * heat,
+            i % 3 ? 0xffa21f : 0xffe27a,
+            1,
+            0,
+            0,
+            dir.x * 0.22,
+            0.03,
+            dir.z * 0.22,
+          )
+        }
+      }
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i],
           t = p.age,
@@ -662,25 +740,27 @@ function effects(scene, glow) {
               p.dz * 0.03,
             )
         } else {
-          // Golden fire at the heels breaks up into drifting sparks.
+          // Every footfall leaves the ground burning for a moment.
           const seed = p.seed
-          const x = p.x + 0.22 * sin(seed * 2.4),
-            z = p.z + 0.22 * cos(seed * 2.4),
-            back = 0.62 * k + 0.1
-          pool.put(
-            seed % 3 ? kinds.flame : kinds.glint,
-            x,
-            p.y + (0.5 + 0.3 * (seed % 4)) * t,
-            z,
-            seed % 3 ? 0.34 * k : 0.17 * k,
-            t < 0.13 ? 0xffd84a : seed % 2 ? 0xffb21c : 0xff8a1f,
-            0.95,
-            seed % 3 ? 1 - k : 0,
-            seed,
-            -back * sin(p.a),
-            0.12,
-            -back * cos(p.a),
-          )
+          const x = p.x + 0.26 * sin(seed * 2.4),
+            z = p.z + 0.26 * cos(seed * 2.4)
+          if (!p.wet && seed % 2)
+            pool.put(kinds.pool, x, p.y - 0.1, z, 0.8 * k, 0xff7a10, 0.3 * k, 0, 0, 1)
+          if (!p.wet)
+            pool.put(
+              kinds.flame,
+              x,
+              p.y + 0.12 + 0.3 * k,
+              z,
+              0.2 * k,
+              seed % 2 ? 0xffb21c : 0xff8a1f,
+              0.7,
+              1 - k,
+              seed,
+              0,
+              0.2 * k,
+              0,
+            )
           if (p.wet)
             for (const s of [-1, 1]) {
               const offset = s * (0.22 + t * 4.5)
@@ -698,82 +778,86 @@ function effects(scene, glow) {
             }
         }
       }
-      flame.visible = burn !== null
-      if (burn !== null) {
-        const t = burn
-        flame.position.copy(pos)
-        flame.position.y += 0.65
-        flame.material.opacity = Math.max(0, Math.min(0.6, 2 - t))
-        const spread = Math.min(1, t)
+      if (burn === null) blaze.mesh.visible = false
+      else {
+        const t = burn,
+          going = Math.max(0, Math.min(1, (2.04 - t) * 1.4)),
+          flare = Math.exp(-t * 5)
+        blaze.burn(dt, {
+          base: base.set(pos.x, pos.y - 0.05, pos.z),
+          axis: wash.set(0.05 * sin(t * 3), 1, 0.05 * cos(t * 2.3)),
+          length: 2.7 + 1.9 * flare,
+          radius: 0.95 + 0.9 * flare,
+          front: 0.75,
+          heat: 0.55 + 0.45 * flare,
+          fade: going,
+          speed: 3.4 + 4 * flare,
+        })
         pool.put(
-          kinds.ring,
+          kinds.pool,
           pos.x,
-          pos.y + 0.15,
+          pos.y + 0.08,
           pos.z,
-          1.2 + 5.6 * t,
-          0xffb63a,
-          1 - spread,
-          spread,
-          1,
+          3.2 + 2 * flare,
+          0xff6a10,
+          0.8 * going,
+          0,
+          0,
           1,
         )
-        // Dark smoke first, so the fire and embers sit in front of it.
-        for (let i = 0; i < 14; i++) {
-          const v = (i * 0.618 + t * 0.7) % 1,
+        pool.put(kinds.glow, pos.x, pos.y + 1, pos.z, 2.6 + 2 * flare, 0xff5200, 0.5 * going)
+        if (t < 0.7) {
+          const spread = t / 0.7
+          pool.put(
+            kinds.wave,
+            pos.x,
+            pos.y + 0.12,
+            pos.z,
+            1 + 5.4 * spread ** 0.6,
+            0xffa22c,
+            1,
+            spread,
+            1,
+            1,
+          )
+        }
+        // Smoke rolls up off the top of the fire.
+        for (let i = 0; i < 16; i++) {
+          const v = (i * 0.618 + t * 0.55) % 1,
             a = i * 2.4 + t * 0.6
           pool.put(
             kinds.puff,
-            pos.x + (0.3 + 0.5 * v) * sin(a),
-            pos.y + 0.8 + 2.6 * v,
-            pos.z + (0.3 + 0.5 * v) * cos(a),
-            0.34 + 0.5 * v,
-            0x7a5a55,
-            Math.min(0.7, Math.max(0, 2.04 - t)),
-            v,
+            pos.x + (0.25 + 0.7 * v) * sin(a),
+            pos.y + 2 + 2.9 * v,
+            pos.z + (0.25 + 0.7 * v) * cos(a),
+            0.32 + 0.75 * v,
+            0x4d4348,
+            Math.min(0.62, going) * Math.min(1, v * 5),
+            v * 0.9,
             i,
           )
         }
-        for (let i = 0; i < 40; i++) {
+        // Embers fly out and fall.
+        for (let i = 0; i < 56; i++) {
           const a = i * 2.39996,
             r = 0.3 + t * (1.5 + ((i * 13) % 27) * 0.23)
           const lift = 5 + ((i * 17) % 37) * 0.29,
             h = t * (lift - 12 * t)
           if (h < 0) continue
-          const w = (0.045 + 0.016 * (i % 5)) * (1 - t * 0.55),
-            out = (r - 0.3) / Math.max(0.05, t)
+          const out = (r - 0.3) / Math.max(0.05, t)
           pool.put(
-            i % 4 ? kinds.streak : kinds.glint,
+            kinds.streak,
             pos.x + r * sin(a),
             pos.y + h,
             pos.z + r * cos(a),
-            i % 4 ? w : w * 3,
-            [0xff5a14, 0xff9416, 0xffe550][i % 3],
+            (0.05 + 0.014 * (i % 5)) * (1 - t * 0.45),
+            [0xff5a14, 0xff9416, 0xffd04a][i % 3],
             1,
             0,
             a,
             out * sin(a) * 0.035,
             (lift - 24 * t) * 0.035,
             out * cos(a) * 0.035,
-          )
-        }
-        for (let i = 0; i < 30; i++) {
-          const a = i * 2.4 + t,
-            r = ((i % 6) + 2) * 0.1,
-            v = (i * 0.618 + t * 1.65) % 1
-          const k = Math.min(1, (2.04 - t) * 1.7) * (1 - 0.6 * v)
-          pool.put(
-            kinds.flame,
-            pos.x + r * sin(a),
-            pos.y + 0.3 + v * (1.6 + (i % 4) * 0.38),
-            pos.z + r * cos(a),
-            0.42 * k,
-            i % 2 ? 0xffa21a : 0xff7a1c,
-            1,
-            v,
-            i,
-            0,
-            0.34 * k,
-            0,
           )
         }
       }
