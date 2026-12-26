@@ -78,7 +78,9 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     dip = spring(210, 19),
     trunk = spring(150, 15),
     look = spring(110, 16)
+  // `clock` hurries in a wind, for loose cloth. `real` keeps time for the visor.
   let clock = 0,
+    real = 0,
     lift = 0.1,
     flutter = 0.2,
     rise0 = 0,
@@ -176,7 +178,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     rig.scale.setScalar(1)
     chest.rotation.set(0, 0, 0)
     head.rotation.set(0.12, 0, 0)
-    eyes.scale.set(1, 0.35, 1)
+    eyes.scale.set(1, 0.35, real)
     for (const limb of limbs) {
       const { thigh, upper, foot, leg, arm, legNow, armNow } = limb
       limb.legSpeed.set(0, 0, 0)
@@ -202,6 +204,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     const { speed = 0, rise = 0, yaw = 0, wide = false, mode = 'ground', charge = 0 } = state
     const still = state.still ?? false
     clock += dt
+    real = (real + dt) % 1000
     const changed = mode !== mode0
     if (changed) {
       // Water slows every change of posture.
@@ -426,7 +429,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     const shut = blink < 0 && !still ? sin((-blink / 0.13) * PI) : 0
     wideEyes = damp(wideEyes, clamp(-rise * 0.03 - 0.2, 0, 0.35) - charge * 0.3, 9, dt)
     const open = still ? 1 : max(0.08, (1 + wideEyes) * (1 - shut))
-    eyes.scale.set(1 + 0.12 * shut, open, 1)
+    eyes.scale.set(1 + 0.12 * shut, open, real)
     eyes.position.x = clamp(turning * 0.075, -0.035, 0.035)
 
     if (held?.grips) limbs.forEach((limb, i) => reach(limb, held.grips[i]))

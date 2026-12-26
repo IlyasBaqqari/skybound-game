@@ -141,8 +141,14 @@ float nap(float kind){
   float d=length(max(q,0.))+min(max(q.x,q.y),0.)-r;
   float edge=max(fwidth(d),.0008);
   float shape=1.-smoothstep(-edge,edge,d);
-  // Fine rows of light, brighter towards the middle of each eye.
-  float rows=1.-.14*seen*(.5+.5*sin(vWeave.y*760.));
+  // The visor is a screen: fine dark rows across all of it, with a slow band of light
+  // rolling down. They blend away with distance, before they could shimmer.
+  float clear=1.-smoothstep(.0011,.0032,fwidth(vWeave.y));
+  float line=.5+.5*sin(vWeave.y*560.);
+  float rows=1.-.3*clear*line;
+  float roll=fract(vWeave.y*1.9+suitOpen.z*.22);
+  float band=smoothstep(.0,.12,roll)*(1.-smoothstep(.12,.3,roll));
+  totalEmissiveRadiance+=lamp*(1.-line)*(.035+.075*band)*clear;
   float core=smoothstep(0.,.03,-d);
   totalEmissiveRadiance+=lamp*(.42*exp(-max(d,0.)*34.)+.05)*(1.-shape);
   totalEmissiveRadiance+=mix(lamp,vec3(1.),.22+.4*core)*shape*1.45*rows;
