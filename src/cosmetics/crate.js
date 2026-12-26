@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { createCloth } from './cloth.js'
-import { sculptor } from './sculpt.js'
+import { pivots, sculptor } from './sculpt.js'
 
 function makeBox() {
   const s = sculptor()
@@ -22,7 +22,7 @@ function makeBox() {
         s.ball('plate', [k * 0.71, y, j * 0.56], [0.026, 0.026, 0.016], { seg: 10, rows: 5 })
     }
     s.tube(
-      'hair',
+      'joint',
       [
         [k * 0.75, 0.12, -0.2],
         [k * 0.84, 0.02, -0.12],
@@ -50,7 +50,7 @@ function makeBox() {
       ],
       { seg: 12 },
     )
-  return s.finish().torso
+  return s.finish().torso.translate(...pivots.torso)
 }
 function makeLid() {
   const s = sculptor()
@@ -64,7 +64,7 @@ function makeLid() {
     for (const z of [-0.44, 0, 0.44])
       s.ball('plate', [k * 0.62, 0.08, z], [0.026, 0.014, 0.026], { seg: 10, rows: 5 })
   }
-  return s.finish().torso
+  return s.finish().torso.translate(...pivots.torso)
 }
 
 // A planked supply crate with rope handles, brass studs and a separate lid.
@@ -81,12 +81,13 @@ export function makeCrate() {
         glass: 0x14202e,
         pack: 0xa9622f,
         ear: 0x234f5c,
-        skin: 0xe8b98a,
-        hair: 0xc9a067,
+        helm: 0xd98a4a,
+        joint: 0xc9a067,
         sole: 0x2a2a30,
         steel: 0x9aa6b4,
       }).map(([role, hex]) => [role, new T.Color(hex)]),
     ),
+    { shell: 'canvas', trim: 'satin', pack: 'canvas', joint: 'canvas' },
   )
   const crate = new T.Mesh(makeBox(), wood.material),
     lid = new T.Mesh(makeLid(), wood.material)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { skin } from './clay.js'
 
 // A small sculpting kit for the runner. Pieces are drawn in the runner's resting
 // pose, with their feet at 0 and their back to +z, then cut into jointed parts.
@@ -6,30 +7,34 @@ import * as T from 'three'
 // Each piece is dyed with one of these. The order is shared with the cloth shader.
 export const roles = [
   'shell',
+  'helm',
   'trim',
   'base',
+  'joint',
   'plate',
   'light',
   'glass',
   'pack',
   'ear',
-  'skin',
-  'hair',
   'sole',
   'steel',
 ]
 
 // Where every part turns.
 export const pivots = {
-  torso: [0, 0, 0],
-  head: [0, 1.56, 0.01],
+  torso: [0, 0.74, 0],
+  head: [0, 1.33, 0.02],
 }
 for (const k of [-1, 1]) {
-  pivots['leg' + k] = [k * 0.098, 0.93, 0]
-  pivots['shin' + k] = [k * 0.098, 0.5, 0]
-  pivots['arm' + k] = [k * 0.212, 1.435, 0.005]
-  pivots['fore' + k] = [k * 0.212, 1.165, 0.005]
+  pivots['leg' + k] = [k * 0.165, 0.7, 0]
+  pivots['shin' + k] = [k * 0.165, 0.4, 0]
+  pivots['foot' + k] = [k * 0.165, 0.17, 0.03]
+  pivots['arm' + k] = [k * 0.415, 1.24, 0]
+  pivots['fore' + k] = [k * 0.415, 0.99, 0]
 }
+
+// The order the whole runner's bones are listed in.
+export const bones = Object.keys(pivots)
 
 const { lerp, clamp } = T.MathUtils
 const curl = (v, power) => Math.sign(v) * Math.abs(v) ** (2 / power)
@@ -52,8 +57,16 @@ function along(rows, t) {
   })
 }
 
+// Shapes shared by many outfits are only worked out once.
+const kept = new Map()
+export function shape(name, from, to, cell, field) {
+  if (!kept.has(name)) kept.set(name, skin(field, from, to, cell))
+  return kept.get(name)
+}
+
 export function sculptor() {
-  const parts = {}
+  const parts = {},
+    notes = {}
   let current = 'torso'
   const matrix = new T.Matrix4(),
     spin = new T.Quaternion(),
@@ -63,7 +76,11 @@ export function sculptor() {
   // `at` and `turn` place a piece that was drawn round the origin. `sway` says how
   // freely each point hangs, in metres of loose cloth above it. `skirt` cloth is pushed
   // aside by the thighs instead.
-  function add(role, points, faces, { at, turn, size, sway = 0, skirt, smooth = false } = {}) {
+  // `bend(x, y, z)` shares points between joints as [name, weight] pairs, so cloth
+  // stretches round an elbow instead of breaking there.
+  function add(role, points, faces, o = {}) {
+    const { at, turn, size, sway = 0, skirt, smooth = false } = o,
+      { bend, normals, bends, rib = 0 } = o
     if (at || turn || size) {
       euler.set(...(turn ?? [0, 0, 0]))
       matrix.compose(
@@ -97,7 +114,17 @@ export function sculptor() {
           ? Math.max(0, sway(...p))
           : sway,
     )
-    ;(parts[current] ??= []).push({ role: roles.indexOf(role), points, faces, loose, smooth })
+    ;(parts[current] ??= []).push({
+      role: roles.indexOf(role),
+      points,
+      faces,
+      loose,
+      smooth,
+      normals,
+      bends,
+      rib,
+      held: bend && points.map((p) => bend(...p)),
+    })
   }
 
   // Rings along one axis, each [place, middle u, middle v, half u, half v, power].
@@ -247,6 +274,78 @@ export function sculptor() {
     )
   }
 
+  // A box with every edge rounded off and its sides gently swollen. `taper` widens the
+  // top, and `grooves` cuts shallow seams round it at heights from -1 to 1.
+  function block(role, at, [w, h, d], o = {}) {
+    const { r = 0.32 * Math.min(w, h, d), power = 4.4, bulge = 0.045, taper = 0, ...rest } = o
+    const { grooves = [], depth = 0.007, ...more } = rest
+    const edge = Math.min(r, h / 2),
+      rows = []
+    const row = (y, inset) => {
+      const swell = 1 + bulge * (1 - (y / (h / 2)) ** 2) + taper * (y / (h / 2))
+      rows.push([
+        y,
+        0,
+        0,
+        Math.max(0.001, w / 2 - inset) * swell,
+        Math.max(0.001, d / 2 - inset) * swell,
+        power,
+      ])
+    }
+    const arc = Math.min(w, d) / 2,
+      round = Math.min(edge, arc),
+      flat = h / 2 - edge
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * (Math.PI / 2)
+      row(-flat - edge * Math.cos(a), round * (1 - Math.sin(a)))
+    }
+    const heights = [-1, -0.34, 0.34, 1].map((v) => v * flat)
+    for (const g of grooves) for (const n of [-0.012, 0, 0.012]) heights.push((g * h) / 2 + n)
+    heights.sort((a, b) => a - b)
+    for (const y of heights)
+      row(y, grooves.some((g) => Math.abs((g * h) / 2 - y) < 1e-6) ? depth : 0)
+    for (let i = 3; i >= 0; i--) {
+      const a = (i / 4) * (Math.PI / 2)
+      row(flat + edge * Math.cos(a), round * (1 - Math.sin(a)))
+    }
+    loft(role, 'y', rows, { sub: 1, seg: Math.max(w, d) > 0.3 ? 28 : 16, at, ...more })
+  }
+
+  // A broad quill or armour blade with a rounded tip, drawn upright round `at`.
+  function blade(role, at, [w, h, d], turn, o = {}) {
+    loft(
+      role,
+      'y',
+      [
+        [-0.5 * h, 0, 0, w * 0.16, d * 0.2, 2.4],
+        [-0.44 * h, 0, 0, w * 0.34, d * 0.42, 2.4],
+        [-0.2 * h, 0, 0, w * 0.46, d * 0.5, 2.6],
+        [0.18 * h, 0, 0, w * 0.52, d * 0.48, 2.6],
+        [0.4 * h, 0, 0, w * 0.4, d * 0.36, 2.4],
+        [0.5 * h, 0, 0, w * 0.1, d * 0.12, 2],
+      ],
+      { sub: 2, seg: 12, at, turn, ...o },
+    )
+  }
+
+  // A rounded-square rim, such as the seal round a visor.
+  function rim(role, at, [hw, hh], thick, o = {}) {
+    const { shape = 4, wrap = 0, ...rest } = o
+    const pts = Array.from({ length: 28 }, (_, i) => {
+      const a = (i / 28) * Math.PI * 2,
+        x = hw * curl(Math.cos(a), shape)
+      return [x, hh * curl(Math.sin(a), shape), wrap * (x / hw) ** 4]
+    })
+    tube(role, pts, [Array.isArray(thick) ? thick : [thick, thick]], {
+      closed: true,
+      side: [0, 0, 1],
+      step: 1,
+      seg: 7,
+      at,
+      ...rest,
+    })
+  }
+
   // An egg, or the slice of one between two heights from 1 (top) to -1.
   function ball(role, at, [rx, ry, rz], o = {}) {
     const { from = 1, to = -1, seg = 18, rows = 10, ...rest } = o
@@ -320,6 +419,12 @@ export function sculptor() {
   // Any faces drawn by hand.
   const patch = (role, points, faces, o) => add(role, points, [...faces], o)
 
+  // One continuous surface wrapped round a distance field. See clay.js.
+  function sculpt(role, name, from, to, cell, field, o) {
+    const { points, faces, normals, bends } = shape(name, from, to, cell, field)
+    patch(role, points, faces, { normals, bends, ...o })
+  }
+
   // Darken the places other pieces crowd, from a coarse map of the whole figure.
   function crevices() {
     const cell = 0.036,
@@ -353,20 +458,49 @@ export function sculptor() {
     }
   }
 
-  function finish() {
+  // Lamps throw a little of their light on whatever is close to them.
+  function lamps() {
+    const glow = roles.indexOf('light'),
+      from = []
+    for (const pieces of Object.values(parts))
+      for (const { role, points } of pieces)
+        if (role === glow)
+          for (let i = 0; i < points.length; i += Math.ceil(points.length / 10))
+            from.push(points[i])
+    return (x, y, z) => {
+      let sum = 0
+      for (const [a, b, c] of from) {
+        const d = (x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2
+        if (d < 0.03) sum += Math.exp(-d * 260)
+      }
+      return Math.min(1, sum * 0.16)
+    }
+  }
+
+  // Everything as one mesh in the resting pose with `whole`, for a skeleton to move.
+  // Otherwise each part on its own, drawn round its joint.
+  function finish(whole = false) {
     const crowded = crevices(),
+      lit = lamps(),
       done = {}
-    for (const [name, pieces] of Object.entries(parts)) {
-      const total = pieces.reduce((n, p) => n + p.points.length, 0)
+    const groups = whole
+      ? [['whole', Object.entries(parts).flatMap(([name, list]) => list.map((p) => [name, p]))]]
+      : Object.entries(parts).map(([name, list]) => [name, list.map((p) => [name, p])])
+    for (const [title, pieces] of groups) {
+      const total = pieces.reduce((n, [, p]) => n + p.points.length, 0)
       const position = new Float32Array(total * 3),
         normal = new Float32Array(total * 3),
-        suit = new Float32Array(total * 3),
+        suit = new Float32Array(total * 4),
+        joints = whole && new Uint8Array(total * 4),
+        weights = whole && new Float32Array(total * 4),
         index = [],
-        [ox, oy, oz] = pivots[name]
+        [ox, oy, oz] = whole ? [0, 0, 0] : pivots[title]
       let start = 0
-      for (const { role, points, faces, loose, smooth } of pieces) {
-        const n = points.map(() => [0, 0, 0])
-        for (let i = 0; i < faces.length; i += 3) {
+      for (const [name, piece] of pieces) {
+        const { role, points, faces, loose, smooth, held, bends, rib } = piece
+        const n = piece.normals ?? points.map(() => [0, 0, 0])
+        for (let i = 0; i < faces.length; i++) index.push(start + faces[i])
+        for (let i = 0; !piece.normals && i < faces.length; i += 3) {
           const [a, b, c] = [points[faces[i]], points[faces[i + 1]], points[faces[i + 2]]]
           const u = b.map((v, j) => v - a[j]),
             v = c.map((w, j) => w - a[j])
@@ -375,10 +509,7 @@ export function sculptor() {
             u[2] * v[0] - u[0] * v[2],
             u[0] * v[1] - u[1] * v[0],
           ]
-          for (let j = 0; j < 3; j++) {
-            index.push(start + faces[i + j])
-            for (let m = 0; m < 3; m++) n[faces[i + j]][m] += face[m]
-          }
+          for (let j = 0; j < 3; j++) for (let m = 0; m < 3; m++) n[faces[i + j]][m] += face[m]
         }
         points.forEach(([x, y, z], i) => {
           const at = start + i,
@@ -386,6 +517,11 @@ export function sculptor() {
             [nx, ny, nz] = n[i].map((v) => v / l)
           position.set([x - ox, y - oy, z - oz], at * 3)
           normal.set([nx, ny, nz], at * 3)
+          if (whole)
+            for (const [j, [bone, share]] of (held?.[i] ?? [[name, 1]]).entries()) {
+              joints[at * 4 + j] = bones.indexOf(bone)
+              weights[at * 4 + j] = share
+            }
           let dark = 0
           if (!smooth)
             for (const [reach, a, b] of [
@@ -401,31 +537,45 @@ export function sculptor() {
                 y + (ny - nx * a + nz * b) * reach,
                 z + (nz - ny * b) * reach,
               )
-          suit.set([role, 1 - 0.62 * clamp(dark / 5, 0, 1), loose[i]], at * 3)
+          // Folds collect shade and edges catch the light.
+          const worn = bends ? clamp(bends[i], -0.6, 0.35) * 0.55 : 0
+          const tone = (1 - 0.6 * clamp(dark / 5, 0, 1)) * (1 + worn)
+          suit.set([role + rib * 0.25, tone, loose[i], lit(x, y, z)], at * 4)
         })
         start += points.length
       }
       const g = new T.BufferGeometry()
       g.setAttribute('position', new T.BufferAttribute(position, 3))
       g.setAttribute('normal', new T.BufferAttribute(normal, 3))
-      g.setAttribute('suit', new T.BufferAttribute(suit, 3))
+      g.setAttribute('suit', new T.BufferAttribute(suit, 4))
+      if (whole) {
+        g.setAttribute('skinIndex', new T.BufferAttribute(joints, 4))
+        g.setAttribute('skinWeight', new T.BufferAttribute(weights, 4))
+      }
       g.setIndex(index)
       g.computeBoundingSphere()
-      done[name] = g
+      Object.assign(g.userData, notes)
+      done[title] = g
     }
     return done
   }
 
   return {
+    // Anything a design wants to pass on with its shapes, such as its eyes.
+    notes,
     loft,
     tube,
     band,
     slab,
     ball,
     ring,
+    block,
+    blade,
+    rim,
     feather,
     sheet,
     patch,
+    sculpt,
     finish,
     on(name) {
       current = name

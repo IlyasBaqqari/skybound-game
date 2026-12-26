@@ -3,7 +3,8 @@ import { sliceSlotCost } from '../player/abilities.js'
 import { medals, completed, mastered, earnedGear, gearCourse, sets } from '../levels/campaign.js'
 import * as T from 'three'
 import { makeRunner, outfits } from '../cosmetics/outfits.js'
-import { flightGear, wingArms } from '../cosmetics/flight-gear.js'
+import { flightGear } from '../cosmetics/flight-gear.js'
+import { wingArms } from '../player/poses.js'
 import { createShowcase } from '../cosmetics/showcase.js'
 import { createGuideCard } from './guide-card.js'
 import { marks } from './gear.js'
@@ -25,10 +26,10 @@ function studio(rows) {
   const gl = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 20)
-  const { body, limbs, wear, paint, articulate } = makeRunner()
+  const { body, chest, limbs, wear, paint, articulate } = makeRunner()
   const model = new T.Group()
   model.add(body)
-  const gear = flightGear(body, model, paint)
+  const gear = flightGear(chest, model, paint, limbs)
   const showcase = createShowcase(gl, paint)
   let view = 'outfit',
     roll = { pattern: null, turn: 0 }
@@ -82,7 +83,7 @@ function studio(rows) {
   }
   // Knees, elbows and loose cloth come to rest in the new pose.
   function settle(speed = 1.2) {
-    for (let i = 0; i < 3; i++) articulate(1, { speed, wide: view !== 'outfit' })
+    for (let i = 0; i < 3; i++) articulate(1, { speed, wide: view !== 'outfit', still: true })
   }
   neutral()
   model.rotation.y = -0.44
@@ -164,15 +165,15 @@ function studio(rows) {
       return
     }
     gear.apply(pattern, index)
-    gear.display(view, true)
     for (const { arm, k } of limbs) {
       arm.rotation.set(
         view === 'outfit' ? -0.16 * k : 0,
         0,
-        k * (view === 'wingsuit' ? wingArms : view === 'glider' ? 2.54 : 0.18),
+        k * (view === 'wingsuit' ? wingArms : view === 'glider' ? 2.54 : 0.07),
       )
     }
     settle()
+    gear.display(view, true)
     draw()
   }
   // Snapshot the actual rig. The image continues to work when the wardrobe

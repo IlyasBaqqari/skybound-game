@@ -1,12 +1,13 @@
 import { makeRunner } from './outfits.js'
 import { dashGhost, afterimages } from '../effects/charge.js'
+import { createPoses } from '../player/poses.js'
 import * as T from 'three'
 
 export function createAvatar({ geometry, scene }) {
   const { group } = geometry
 
   const runner = group(scene)
-  const { body, limbs, wear, paint, articulate } = makeRunner()
+  const { body, chest, limbs, wear, paint, articulate, pose } = makeRunner()
   runner.add(body)
   const guide = dashGhost(body)
   const motionTrail = afterimages(scene, body)
@@ -21,10 +22,12 @@ export function createAvatar({ geometry, scene }) {
   return {
     runner,
     body,
+    chest,
     limbs,
     wear,
     paint,
     articulate,
+    poses: createPoses({ body, limbs, pose }),
     guide,
     motionTrail,
     shadow,

@@ -1,1138 +1,618 @@
-import {
-  sides,
-  belt,
-  boots,
-  core,
-  goggles,
-  hands,
-  jacket,
-  scarf,
-  skull,
-  sleeves,
-  trousers,
-} from '../figure.js'
-import { helmet } from './highland.js'
+import { arms, boxes, eyes, helmet, legs, neck, onChest, sides, strap, trunk } from '../robot.js'
 
-// A lightning bolt as a pointed ribbon.
-function bolt(s, role, at, size, turn = [0, 0, 0]) {
-  const p = [
-    [0.32, 1],
-    [-0.42, 0.02],
-    [0.02, 0.06],
-    [-0.3, -1],
-    [0.46, 0.2],
-    [0.04, 0.16],
-  ]
-  const pts = [],
-    faces = []
-  for (const z of [0, 0.012]) for (const [x, y] of p) pts.push([x * size * 0.6, y * size, z])
-  const cap = [0, 1, 5, 1, 2, 5, 2, 4, 5, 2, 3, 4]
-  // Flat faces keep their own corners, so the edge stays crisp.
-  const front = p.map(([x, y]) => [x * size * 0.6, y * size, 0.012])
-  for (let i = 0; i < 6; i++) {
-    const n = (i + 1) % 6
-    faces.push(i, n, i + 6, n, n + 6, i + 6)
-  }
-  s.patch(role, pts, faces, { at, turn })
-  s.patch(role, front, cap, { at, turn })
-}
+const { PI, abs, cos, sin } = Math
 
-// A studded jacket with a bolt on the back, ripped jeans and a tall mohawk.
+// A studded leather jacket and a spiked crest.
 export function rebel(s) {
-  trousers(s, 'base', { fit: 0.006, end: 0.2, fold: 0.005 })
-  boots(s, { upper: 'trim', sole: 'plate', cap: 'plate', cuff: 'base', top: 0.24, wide: 1.06 })
-  core(s, 'plate', { from: 0.94, to: 1.6, puff: 0.006 })
-  jacket(s, 'shell', { hem: 1.03, puff: 0.022, top: 1.5 })
-  s.on('torso')
-  s.tube(
-    'plate',
-    [
-      [0, 1.46, -0.135],
-      [0, 1.33, -0.158],
-      [0, 1.18, -0.146],
-      [0, 1.05, -0.138],
-    ],
-    [
-      [0.05, 0.012],
-      [0.034, 0.012],
-      [0.024, 0.012],
-      [0.02, 0.012],
-    ],
-    { side: [1, 0, 0], power: 4 },
-  )
-  belt(s, 'shell', 1.04, 0.04, { puff: 0.03, t: 0.022 })
-  belt(s, 'pack', 0.985, 0.032, { puff: 0.018, t: 0.012 })
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2
-    s.ball(
-      'steel',
-      [0.18 * Math.cos(a), 0.985, (Math.sin(a) < 0 ? 0.138 : 0.148) * Math.sin(a)],
-      [0.009, 0.009, 0.009],
-      { seg: 6, rows: 4 },
-    )
-  }
-  bolt(s, 'light', [0, 1.245, 0.15], 0.125, [-0.02, 0, -0.18])
-  // A turned-up collar.
-  for (const k of sides) {
-    s.tube(
+  neck(s)
+  trunk(s, { hem: 'joint' })
+  arms(s, { cuff: 'plate' })
+  legs(s, { heel: 'trim', shaft: 'joint' })
+  helmet(s, { size: [0.72, 0.65, 0.68], at: [0, 1.62, 0], r: 0.19, open: null })
+  s.on('head')
+  s.block('glass', [0, 1.62, -0.275], [0.71, 0.25, 0.18], { r: 0.08, power: 4 })
+  eyes(s, { x: 0.0, y: 1.62, z: -0.362, size: [0.56, 0.115] })
+  for (let j = -3; j <= 3; j++)
+    s.blade(
       'trim',
-      [
-        [k * 0.045, 1.42, -0.15],
-        [k * 0.108, 1.505, -0.08],
-        [k * 0.112, 1.555, 0.03],
-        [0, 1.57, 0.108],
-      ],
-      [
-        [0.014, 0.008],
-        [0.036, 0.01],
-        [0.046, 0.01],
-        [0.044, 0.01],
-      ],
-      { side: [0, 1, 0.2], power: 3, step: 6 },
+      [0, 2.03 - 0.009 * j * j, 0.112 * j + 0.02],
+      [0.13, 0.52 - 0.035 * abs(j), 0.1],
+      [j * 0.24, 0, 0],
     )
+  s.block('joint', [0, 1.93, 0.02], [0.17, 0.07, 0.62], { r: 0.03, power: 3 })
+  for (const k of sides) {
+    s.on('head')
+    s.block('joint', [k * 0.366, 1.6, 0.04], [0.09, 0.32, 0.36], { r: 0.04, power: 3 })
+    s.block('trim', [k * 0.392, 1.6, 0.04], [0.09, 0.24, 0.28], { r: 0.04, power: 3 })
+    s.ring('light', [k * 0.438, 1.6, 0.04], 0.062, 0.01, [0, PI / 2, 0], { step: 1 })
+    s.on('torso')
+    // Wide lapels with a steel edge.
+    strap(
+      s,
+      'shell',
+      [
+        [k * 0.2, 1.3],
+        [k * 0.16, 1.18],
+        [k * 0.05, 1.0],
+      ],
+      [0.075, 0.018],
+      { lift: 0.016 },
+    )
+    s.block('steel', onChest(k * 0.215, 1.17, 0.034), [0.03, 0.03, 0.02], { r: 0.01 })
+    s.block('steel', onChest(k * 0.19, 0.9, 0.012), [0.14, 0.016, 0.016], {
+      r: 0.006,
+      turn: [0, 0, k * 0.4],
+    })
     s.on('arm' + k)
-    // Shoulder studs and an armband.
-    for (let i = 0; i < 3; i++)
-      for (let j = -1; j <= 1; j++) {
-        const x = 0.184 + i * 0.026
-        s.loft(
-          'steel',
-          'y',
-          [
-            [0, 0, 0, 0.0095, 0.0095],
-            [0.024, 0, 0, 0.001, 0.001],
-          ],
-          {
-            at: [k * x, 1.517 - i * i * 0.0085 - Math.abs(j) * 0.009, j * 0.036 + 0.004],
-            turn: [j * 0.35, 0, -k * i * 0.35],
-            seg: 7,
-            sub: 1,
-          },
-        )
-      }
-    s.band('trim', [k * 0.215, 1.3, 0.005], [0.07, 0.078], [0.04, 0.012], { count: 12 })
-    s.on('leg' + k)
-    s.slab('skin', [k * 0.1, 0.56, -0.074], [0.066, 0.02, 0.018])
-    s.on('shin' + k)
-    s.slab('skin', [k * 0.1, 0.47, -0.058], [0.07, 0.024, 0.018])
+    s.block('shell', [k * 0.415, 1.235, 0], [0.31, 0.23, 0.38], { r: 0.1, power: 3 })
+    for (let j = -1; j <= 1; j++)
+      s.loft(
+        'plate',
+        'y',
+        [
+          [0, 0, 0, 0.034, 0.034],
+          [0.03, 0, 0, 0.028, 0.028],
+          [0.11, 0, 0, 0.003, 0.003],
+        ],
+        { sub: 2, seg: 10, at: [k * 0.47, 1.325, j * 0.105], turn: [0, 0, -k * 0.5] },
+      )
   }
-  sleeves(s, 'shell', { fit: 0.018, end: 0.99, cuff: 'trim', fold: 0.005 })
-  hands(s, 'base', { bulk: 0.004, tips: 'skin' })
-  // Chain at the hip.
   s.on('torso')
-  s.tube(
+  strap(
+    s,
     'steel',
     [
-      [0.14, 0.965, -0.09],
-      [0.2, 0.87, -0.02],
-      [0.15, 0.96, 0.1],
+      [0.03, 0.72],
+      [0.03, 0.86],
+      [0.03, 1.0],
     ],
-    [0.005, 0.005],
-    { seg: 6, step: 8 },
+    [0.01, 0.008],
   )
-  skull(s)
-  s.on('head')
-  s.ball('base', [0, 1.79, 0.016], [0.121, 0.148, 0.138], {
-    from: 1,
-    to: -0.05,
-    turn: [0.3, 0, 0],
-    seg: 20,
-  })
-  for (let i = 0; i < 11; i++) {
-    const t = i / 10,
-      a = -0.62 + t * 2.45,
-      r = 0.135
-    const root = [0, 1.79 + r * Math.cos(a), 0.016 + r * Math.sin(a)]
-    const long = 0.13 + 0.07 * Math.sin(t * Math.PI)
-    s.feather(
-      i % 3 === 1 ? 'light' : 'trim',
-      root,
-      [
-        0.006 * (i % 2 ? 1 : -1),
-        root[1] + long * Math.cos(a - 0.12),
-        root[2] + long * Math.sin(a - 0.12) + 0.03,
-      ],
-      0.038,
-      { side: [0, -Math.sin(a), Math.cos(a)], bow: [0, 0, 0.004], sway: () => 0.018 },
-    )
-  }
-  goggles(s, { frame: 'trim', lens: 'light', band: 'base', y: 1.776 })
-  s.tube(
-    'base',
+  s.band('trim', [0, 1.315, 0], [0.365, 0.275], [0.15, 0.09], { count: 16 })
+  // Belt with studs, and a lightning bolt on the back.
+  s.block('joint', [0, 0.735, 0], [0.655, 0.075, 0.478], { r: 0.026, power: 4.6 })
+  for (let j = -3; j <= 3; j++)
+    for (const z of [-1, 1])
+      s.block('plate', [j * 0.083, 0.735, z * 0.241], [0.042, 0.042, 0.03], {
+        r: 0.012,
+        turn: [0, 0, PI / 4],
+      })
+  const bolt = [
+    [0.05, 1.2],
+    [-0.1, 1.0],
+    [0.0, 1.0],
+    [-0.05, 0.82],
+    [0.11, 1.04],
+    [0.01, 1.045],
+  ]
+  const z = 0.236
+  s.patch(
+    'light',
+    [...bolt.map(([x, y]) => [x, y, z + 0.018]), ...bolt.map(([x, y]) => [x, y, z - 0.03])],
     [
-      [-0.03, 1.688, -0.113],
-      [0.004, 1.683, -0.122],
-      [0.04, 1.698, -0.108],
+      ...[0, 1, 5, 5, 1, 2, 5, 2, 4, 2, 3, 4],
+      ...[6, 11, 7, 11, 8, 7, 11, 10, 8, 8, 10, 9],
+      ...Array.from({ length: 6 }, (_, i) => {
+        const n = (i + 1) % 6
+        return [i, i + 6, n, n, i + 6, n + 6]
+      }).flat(),
     ],
-    [0.003, 0.004, 0.002],
   )
-  s.ring('steel', [0.128, 1.722, 0.01], 0.013, 0.003, [0, 1.2, 0], { step: 1 })
 }
 
-// Fluted plate, a crested great helm and a swallowtail cloak.
+// Fluted plate, a plume and a swallowtail tabard.
 export function knight(s) {
-  trousers(s, 'base', { fit: 0.006, end: 0.3, fold: 0.002 })
-  core(s, 'base', { from: 0.8, to: 1.6, puff: 0.006 })
-  // Breastplate: a ridge in front, a waist and flared faulds.
-  core(s, 'shell', {
-    from: 1.02,
-    to: 1.5,
-    puff: (y) => 0.02 + 0.016 * Math.exp(-(((y - 1.32) / 0.1) ** 2)),
-  })
-  s.on('torso')
-  s.tube(
-    'plate',
-    [
-      [0, 1.47, -0.115],
-      [0, 1.34, -0.176],
-      [0, 1.18, -0.15],
-      [0, 1.05, -0.134],
-    ],
-    [
-      [0.008, 0.008],
-      [0.011, 0.012],
-      [0.009, 0.01],
-      [0.005, 0.005],
-    ],
-  )
-  for (const [i, y] of [1.03, 0.985, 0.94].entries())
-    belt(s, i % 2 ? 'steel' : 'shell', y, 0.054, { puff: 0.026 + i * 0.012, t: 0.016 })
-  belt(s, 'plate', 1.055, 0.026, { puff: 0.03, t: 0.016 })
-  // Tabard in front, cloak behind.
-  s.tube(
-    'trim',
-    [
-      [0, 1.03, -0.172],
-      [0, 0.85, -0.185],
-      [0, 0.68, -0.19],
-    ],
-    [
-      [0.055, 0.007],
-      [0.062, 0.007],
-      [0.07, 0.006],
-    ],
-    { side: [1, 0, 0], power: 4, step: 6 },
-  )
-  s.slab('plate', [0, 0.87, -0.193], [0.05, 0.05, 0.01], [0, 0, Math.PI / 4])
-  const pts = [],
-    rows = 16,
-    seg = 24
-  for (let i = 0; i <= rows; i++) {
-    const t = i / rows
-    for (let j = 0; j < seg * 2; j++) {
-      const front = j < seg,
-        u = (front ? j / (seg - 1) : (seg * 2 - 1 - j) / (seg - 1)) * 2 - 1
-      const width = 0.17 + 0.085 * t,
-        cut = t > 0.72 ? 0.13 * (1 - Math.abs(u)) * ((t - 0.72) / 0.28) : 0
-      pts.push([
-        u * width,
-        1.475 - 0.86 * t + cut + 0.02 * (1 - u * u) * (1 - t),
-        0.152 +
-          0.055 * t ** 0.6 +
-          0.012 * Math.sin(u * 9 + 1) * Math.min(1, t * 2) -
-          0.045 * u * u * (1 - t) +
-          (front ? 0.004 : -0.004),
-      ])
-    }
-  }
-  const loose = (_, y) => Math.max(0, 1.42 - y) * 0.85
-  s.sheet('trim', pts, seg * 2, { sway: loose })
-  // Heraldry: a gold chevron and star, and a gold edge.
-  for (const k of sides) {
-    s.tube(
-      'plate',
-      [
-        [k * 0.13, 1.06, 0.215],
-        [k * 0.065, 1.13, 0.226],
-        [0, 1.2, 0.228],
-      ],
-      [0.017, 0.006],
-      { side: [0, 1, 0], power: 4, sway: loose },
-    )
-    s.ball('plate', [k * 0.15, 1.475, 0.11], [0.03, 0.03, 0.022], { seg: 12, rows: 6 })
-  }
-  for (let i = 0; i < 4; i++)
-    s.feather(
-      'plate',
-      [0, 1.29, 0.222],
-      [0.06 * Math.sin((i * Math.PI) / 2), 1.29 + 0.06 * Math.cos((i * Math.PI) / 2), 0.222],
-      0.018,
-      { sway: loose },
-    )
-  sleeves(s, 'base', { fit: 0.004, end: 0.96, fold: 0.001 })
-  hands(s, 'steel', { bulk: 0.008, cuff: 'shell' })
-  boots(s, { upper: 'shell', cap: 'steel', cuff: 'plate', lace: '', top: 0.1 })
-  for (const k of sides) {
-    const x = k * 0.212
-    s.on('arm' + k)
-    // Three overlapping plates on each shoulder.
-    for (let j = 0; j < 3; j++)
-      s.ball(
-        j === 1 ? 'steel' : 'shell',
-        [k * (0.226 + j * 0.006), 1.452 - j * 0.044, 0.005],
-        [0.088 - j * 0.004, 0.07, 0.098 - j * 0.006],
-        { from: 1, to: -0.02, turn: [0, 0, -k * 0.35], seg: 16, rows: 7 },
-      )
-    s.band('plate', [k * 0.228, 1.45, 0.005], [0.089, 0.099], [0.012, 0.01], {
-      count: 12,
-      lift: (a) => -k * 0.032 * Math.cos(a),
-    })
-    s.on('fore' + k)
-    s.ball('plate', [x + k * 0.012, 1.165, 0.022], [0.05, 0.048, 0.05], { seg: 12, rows: 8 })
-    s.loft(
-      'shell',
-      'y',
-      [
-        [0.99, x, 0, 0.044, 0.05],
-        [1.06, x, 0.001, 0.051, 0.057],
-        [1.12, x, 0.003, 0.053, 0.059],
-      ],
-      { seg: 14 },
-    )
-    s.on('leg' + k)
-    s.loft(
-      'shell',
-      'y',
-      [
-        [0.56, k * 0.102, -0.002, 0.075, 0.085],
-        [0.68, k * 0.101, -0.002, 0.086, 0.1],
-        [0.8, k * 0.104, 0, 0.092, 0.108],
-        [0.84, k * 0.106, 0, 0.088, 0.1],
-      ],
-      { seg: 16 },
-    )
-    s.on('shin' + k)
-    s.ball('plate', [k * 0.101, 0.497, -0.034], [0.062, 0.062, 0.058], { seg: 14, rows: 8 })
-    s.feather('plate', [k * 0.15, 0.5, -0.01], [k * 0.2, 0.52, 0.035], 0.036, { side: [0, 1, 0] })
-    s.loft(
-      'shell',
-      'y',
-      [
-        [0.09, k * 0.1, 0.014, 0.058, 0.064],
-        [0.2, k * 0.1, 0.012, 0.056, 0.062],
-        [0.35, k * 0.102, 0.014, 0.068, [0.07, 0.078]],
-        [0.44, k * 0.102, 0.006, 0.06, 0.064],
-      ],
-      { seg: 16 },
-    )
-    s.tube(
-      'steel',
-      [
-        [k * 0.1, 0.42, -0.058],
-        [k * 0.1, 0.3, -0.06],
-        [k * 0.1, 0.13, -0.05],
-      ],
-      [0.007, 0.01],
-    )
-  }
-  // The helm.
+  neck(s)
+  trunk(s, { hem: 'joint' })
+  arms(s, { cuff: 'plate' })
+  legs(s, { shaft: 'shell', heel: 'shell', knee: 'shell' })
+  helmet(s, { size: [0.755, 0.71, 0.69], at: [0, 1.64, 0], r: 0.18, open: null })
   s.on('head')
+  s.block('glass', [0, 1.665, -0.3], [0.7, 0.15, 0.13], { r: 0.05, power: 4 })
+  eyes(s, { x: 0.15, y: 1.665, z: -0.369, size: [0.12, 0.052] })
+  s.block('shell', [0, 1.775, -0.31], [0.765, 0.085, 0.16], { r: 0.034, power: 4 })
+  // The visor plate comes to a gentle keel.
   s.loft(
     'shell',
     'y',
     [
-      [1.545, 0, 0.004, 0.105, 0.11],
-      [1.58, 0, 0.0, 0.1, [0.112, 0.106]],
-      [1.68, 0, 0, 0.122, [0.15, 0.13]],
-      [1.77, 0, 0.004, 0.135, [0.156, 0.146]],
-      [1.85, 0, 0.008, 0.134, [0.14, 0.146]],
-      [1.915, 0, 0.012, 0.1, [0.104, 0.112]],
-      [1.955, 0, 0.014, 0.045, 0.05],
-      [1.965, 0, 0.014, 0.008, 0.008],
+      [1.32, 0, -0.27, 0.24, [0.05, 0.05], 3],
+      [1.36, 0, -0.27, 0.33, [0.1, 0.05], 2.8],
+      [1.46, 0, -0.27, 0.365, [0.13, 0.05], 2.8],
+      [1.56, 0, -0.27, 0.365, [0.12, 0.05], 3],
+      [1.59, 0, -0.27, 0.34, [0.08, 0.05], 3],
     ],
-    { seg: 28, sub: 4 },
+    { sub: 3, seg: 26 },
   )
-  // A dark slit under a gold brow, with breaths below.
-  s.tube(
-    'glass',
+  s.block('plate', [0, 1.67, -0.393], [0.06, 0.37, 0.05], { r: 0.022, power: 3 })
+  for (let j = -2; j <= 2; j++)
+    if (j)
+      s.block('joint', [j * 0.088, 1.46, -0.383 + abs(j) * 0.008], [0.026, 0.13, 0.034], {
+        r: 0.012,
+        turn: [0, -j * 0.06, 0],
+      })
+  for (const k of sides)
+    s.loft(
+      'plate',
+      'x',
+      [
+        [-0.02, 0, 0, 0.07, 0.07],
+        [0.0, 0, 0, 0.082, 0.082],
+        [0.02, 0, 0, 0.055, 0.055],
+      ],
+      { sub: 2, seg: 20, at: [k * 0.4, 1.655, -0.04] },
+    )
+  // Plume: overlapping tufts that stream back.
+  for (let j = 0; j < 7; j++) {
+    const a = j * 0.34
+    s.ball(
+      'trim',
+      [0, 2.07 + sin(a * 1.9) * 0.11 - Math.max(0, j - 4) * 0.05, -0.04 + j * 0.098],
+      [0.085 - j * 0.003, 0.115, 0.1],
+      { seg: 14, rows: 8, turn: [a, 0, 0], sway: j * 0.03 },
+    )
+  }
+  s.block('plate', [0, 1.985, -0.03], [0.12, 0.06, 0.16], { r: 0.024, power: 3 })
+  s.on('torso')
+  s.block('shell', [0, 1.03, -0.03], [0.67, 0.5, 0.46], {
+    r: 0.09,
+    power: 4,
+    grooves: [-0.55],
+    bulge: 0.06,
+  })
+  strap(
+    s,
+    'plate',
     [
-      [-0.12, 1.79, -0.075],
-      [-0.07, 1.785, -0.135],
-      [0, 1.783, -0.159],
-      [0.07, 1.785, -0.135],
-      [0.12, 1.79, -0.075],
+      [0, 0.86],
+      [0, 1.05],
+      [0, 1.22],
     ],
     [0.014, 0.012],
-    { side: [0, 1, 0], power: 3 },
+    { lift: 0.054 },
   )
-  s.tube(
-    'light',
-    [
-      [-0.085, 1.785, -0.122],
-      [0, 1.783, -0.162],
-      [0.085, 1.785, -0.122],
-    ],
-    [0.0045, 0.012],
-    { side: [0, 1, 0] },
-  )
-  s.tube(
-    'plate',
-    [
-      [-0.135, 1.825, -0.055],
-      [-0.07, 1.812, -0.143],
-      [0, 1.808, -0.164],
-      [0.07, 1.812, -0.143],
-      [0.135, 1.825, -0.055],
-    ],
-    [0.012, 0.01],
-    { side: [0, 1, 0], power: 3 },
-  )
-  s.tube(
-    'plate',
-    [
-      [0, 1.94, -0.075],
-      [0, 1.85, -0.148],
-      [0, 1.74, -0.17],
-      [0, 1.6, -0.13],
-    ],
-    [
-      [0.008, 0.008],
-      [0.013, 0.012],
-      [0.015, 0.014],
-      [0.008, 0.008],
-    ],
-  )
+  s.band('plate', [0, 1.33, 0], [0.335, 0.265], [0.07, 0.09], { count: 16 })
+  // The tabard: cloth that flares and lifts, with gold borders.
+  const top = 1.32,
+    seg = 14,
+    rows = 9,
+    points = []
+  const place = (u, t, lift) => {
+    const wide = 0.27 + 0.1 * t,
+      notch = abs(u) < 0.999 ? 0.11 * t ** 6 * (1 - abs(u)) : 0
+    return [
+      u * wide,
+      top - t * (0.92 - notch * 2),
+      0.27 + 0.07 * t + 0.018 * sin(u * 7) * t + lift - 0.06 * abs(u) ** 3,
+    ]
+  }
+  for (const [side, d] of [
+    [1, 0.012],
+    [-1, -0.012],
+  ])
+    for (let i = 0; i <= rows; i++)
+      for (let j = 0; j < seg; j++)
+        points.push(place((j / (seg - 1)) * 2 - 1, i / rows, d * (side > 0 ? 1 : 1)))
+  const faces = [],
+    half = (rows + 1) * seg
+  for (const start of [0, half])
+    for (let i = 0; i < rows; i++)
+      for (let j = 0; j < seg - 1; j++) {
+        const p = start + i * seg + j
+        faces.push(
+          ...(start
+            ? [p, p + seg, p + 1, p + 1, p + seg, p + seg + 1]
+            : [p, p + 1, p + seg, p + 1, p + seg + 1, p + seg]),
+        )
+      }
+  const sway = (_, y) => (top - y) * 0.85
+  s.patch('trim', points, faces, { sway })
   for (const k of sides)
-    for (let i = 0; i < 6; i++)
-      s.ball(
-        'glass',
-        [
-          k * (0.034 + (i % 3) * 0.022),
-          1.715 - Math.floor(i / 3) * 0.03,
-          -0.146 + (i % 3) * 0.012 + (i > 2 ? 0.006 : 0),
-        ],
-        [0.007, 0.007, 0.007],
-        { seg: 6, rows: 4 },
+    s.tube(
+      'plate',
+      [0, 0.25, 0.5, 0.75, 1].map((t) => place(k * 0.98, t, 0)),
+      [[0.026, 0.016]],
+      { side: [1, 0, 0], power: 3, sway },
+    )
+  s.block('plate', [0, 0.95, 0.33], [0.2, 0.2, 0.035], {
+    r: 0.014,
+    power: 6,
+    turn: [0, 0, PI / 4],
+    sway: 0.3,
+  })
+  for (const k of sides) {
+    const a = k * 0.415
+    s.on('arm' + k)
+    for (let j = 0; j < 3; j++)
+      s.block(
+        j === 2 ? 'plate' : 'shell',
+        [a + k * 0.012, 1.315 - j * 0.105, 0],
+        [0.37 - j * 0.026, 0.15, 0.43 - j * 0.008],
+        { r: 0.062, power: 3.2, turn: [0, 0, k * -0.1] },
       )
-  s.band('plate', [0, 1.555, 0.004], [0.112, 0.116], [0.022, 0.018])
-  // A swept plume.
-  for (let i = 0; i < 9; i++) {
-    const t = i / 8
-    s.feather(
-      i % 3 === 1 ? 'plate' : 'trim',
-      [0, 1.955 - t * t * 0.05, -0.05 + t * 0.15],
-      [0.012 * (i % 2 ? 1 : -1), 2.09 - t * 0.2, 0.1 + t * 0.24],
-      0.042,
+    s.on('foot' + k)
+    s.block('shell', [k * 0.165, 0.14, -0.2], [0.27, 0.075, 0.17], { r: 0.034, power: 3 })
+  }
+}
+
+// A pressure suit with a bubble visor and an orbiting ring.
+export function stardust(s) {
+  neck(s)
+  trunk(s, { quilt: 0.006, rows: 4, hem: 'joint' })
+  arms(s, { cuff: 'plate', quilt: 0.004 })
+  legs(s, { leg: 'base', shaft: 'shell', heel: 'trim' })
+  s.on('head')
+  s.block('helm', [0, 1.68, 0], [0.86, 0.82, 0.84], { r: 0.34, power: 2.9, seg: 40, bulge: 0.03 })
+  s.block('glass', [0, 1.665, -0.215], [0.76, 0.6, 0.55], { r: 0.26, power: 2.8, seg: 40 })
+  s.rim('trim', [0, 1.665, -0.3], [0.39, 0.315], [0.04, 0.022], { shape: 2.9, wrap: 0.09 })
+  eyes(s, { x: 0.14, y: 1.655, z: -0.487, size: [0.085, 0.13] })
+  s.ring('plate', [0, 1.735, 0.05], 0.6, 0.024, [1.22, 0, 0], { step: 4, seg: 8 })
+  s.ball('light', [0.45, 1.875, 0.42], [0.055, 0.055, 0.055], { seg: 14 })
+  for (const k of sides) {
+    s.block('trim', [k * 0.425, 1.66, 0.03], [0.1, 0.36, 0.29], { r: 0.045, power: 3 })
+    s.block('light', [k * 0.476, 1.66, 0.03], [0.016, 0.18, 0.045], { r: 0.007 })
+  }
+  s.on('torso')
+  s.band('plate', [0, 1.33, 0], [0.32, 0.25], [0.09, 0.08], { count: 16 })
+  // Chest controls.
+  s.block('joint', onChest(0, 1.07, 0.012), [0.27, 0.19, 0.05], { r: 0.022 })
+  for (let j = -1; j <= 1; j++)
+    s.block(j ? 'plate' : 'light', onChest(j * 0.075, 1.1, 0.04), [0.045, 0.045, 0.024], {
+      r: 0.01,
+    })
+  s.block('light', onChest(0, 1.02, 0.04), [0.19, 0.022, 0.016], { r: 0.007 })
+  s.block('base', [0, 1, 0.31], [0.56, 0.61, 0.26], { r: 0.1, power: 3.6 })
+  s.ring('light', [0, 1.01, 0.448], 0.172, 0.024, [0, 0, 0], { step: 2, seg: 9 })
+  s.ball('glass', [0, 1.01, 0.43], [0.15, 0.15, 0.035], { seg: 20 })
+  s.ball('light', [0.045, 1.03, 0.462], [0.02, 0.02, 0.012], { seg: 8, rows: 5 })
+  for (const k of sides) {
+    s.block('plate', [k * 0.274, 0.982, 0.369], [0.125, 0.53, 0.18], { r: 0.058, power: 2.6 })
+    s.block('joint', [k * 0.274, 0.7, 0.369], [0.09, 0.07, 0.12], { r: 0.02, power: 2.4 })
+    s.on('foot' + k)
+    s.block('trim', [k * 0.165, 0.215, 0.02], [0.29, 0.075, 0.33], { r: 0.034, power: 3.4 })
+    s.on('torso')
+  }
+}
+
+// A fox mask with tall lit ears and a thick brush of a tail.
+export function fox(s) {
+  neck(s)
+  trunk(s, { hem: 'joint' })
+  arms(s, { cuff: 'light', lower: 'base' })
+  legs(s, { shaft: 'base' })
+  s.on('head')
+  s.block('helm', [0, 1.61, 0], [0.77, 0.64, 0.68], { r: 0.19, power: 3.8, seg: 36 })
+  // Muzzle and nose.
+  s.loft(
+    'plate',
+    'z',
+    [
+      [-0.26, 0, 1.44, 0.26, 0.12, 2.6],
+      [-0.38, 0, 1.43, 0.2, 0.1, 2.4],
+      [-0.46, 0, 1.42, 0.13, 0.078, 2.2],
+      [-0.505, 0, 1.415, 0.06, 0.045, 2],
+    ],
+    { sub: 4, seg: 22 },
+  )
+  s.ball('joint', [0, 1.465, -0.495], [0.062, 0.042, 0.038], { seg: 14, rows: 8 })
+  eyes(s, { x: 0.172, y: 1.66, z: -0.402, size: [0.15, 0.062], slant: 0.235 })
+  for (const k of sides) {
+    s.on('head')
+    s.block('glass', [k * 0.172, 1.655, -0.338], [0.27, 0.15, 0.1], {
+      r: 0.045,
+      power: 3,
+      turn: [0, 0, k * 0.235],
+    })
+    // Cheek fur in three points.
+    for (let j = 0; j < 3; j++)
+      s.blade(
+        'plate',
+        [k * (0.315 + j * 0.02), 1.52 - j * 0.055, -0.235 + j * 0.05],
+        [0.12, 0.3 - j * 0.03, 0.1],
+        [0.0, k * 0.3, k * (1.75 + j * 0.22) + PI],
+      )
+    const ear = (role, w, h, d, z, up) =>
+      s.loft(
+        role,
+        'y',
+        [
+          [-0.5 * h, 0, 0, w * 0.44, d * 0.5, 2.6],
+          [-0.25 * h, 0, 0, w * 0.5, d * 0.5, 2.6],
+          [0.1 * h, 0, 0, w * 0.4, d * 0.42, 2.4],
+          [0.4 * h, 0, 0, w * 0.18, d * 0.26, 2.2],
+          [0.5 * h, 0, 0, w * 0.03, d * 0.08, 2],
+        ],
+        { sub: 3, seg: 16, at: [k * 0.3, 1.99 + up, z], turn: [0, 0, -k * 0.29] },
+      )
+    ear('helm', 0.29, 0.56, 0.17, 0.01, 0)
+    ear('light', 0.15, 0.32, 0.05, -0.078, -0.03)
+    s.on('torso')
+    s.block('joint', [k * 0.15, 1.2, 0.225], [0.05, 0.16, 0.03], { r: 0.012 })
+  }
+  s.on('torso')
+  // Chest ruff.
+  for (let j = -2; j <= 2; j++)
+    s.blade(
+      'plate',
+      onChest(j * 0.088, 1.2 - abs(j) * -0.02, 0.022),
+      [0.12, 0.25, 0.06],
+      [0.1, 0, j * 0.16 + PI],
+    )
+  s.band('plate', [0, 1.335, 0], [0.33, 0.265], [0.12, 0.11], { count: 16 })
+  // One full tail that sweeps up behind, tipped in cream.
+  const tail = [
+    [0, 0.76, 0.2],
+    [0, 0.74, 0.42],
+    [0, 0.82, 0.62],
+    [0, 1.0, 0.72],
+    [0, 1.17, 0.7],
+  ]
+  const sway = (x, y, z) => Math.max(0, z - 0.25) * 0.42
+  s.tube('trim', tail, [0.06, 0.13, 0.185, 0.19, 0.15], { seg: 18, step: 5, sway })
+  s.tube(
+    'plate',
+    [
+      [0, 1.1, 0.72],
+      [0, 1.24, 0.69],
+      [0, 1.38, 0.61],
+    ],
+    [0.165, 0.14, 0.02],
+    { seg: 18, step: 6, sway },
+  )
+  for (let j = 0; j < 6; j++) {
+    const a = (j / 6) * PI * 2
+    s.blade(
+      j % 2 ? 'shell' : 'trim',
+      [0.13 * cos(a), 0.98 + 0.05 * sin(a), 0.7 + 0.13 * sin(a)],
+      [0.13, 0.32, 0.07],
+      [-0.1, 0, 0],
+      { sway },
+    )
+  }
+}
+
+// A finned racing suit with overlapping scales.
+export function deepCurrent(s) {
+  neck(s)
+  trunk(s, { hem: 'joint' })
+  arms(s, { cuff: 'light' })
+  legs(s, { shaft: 'shell', heel: 'trim' })
+  s.on('head')
+  s.block('helm', [0, 1.64, 0], [0.8, 0.7, 0.77], { r: 0.25, power: 3.3, seg: 40 })
+  s.block('glass', [0, 1.65, -0.262], [0.8, 0.4, 0.36], { r: 0.15, power: 3.2, seg: 36 })
+  eyes(s, { x: 0, y: 1.645, z: -0.444, size: [0.52, 0.07] })
+  // Dorsal fin.
+  s.loft(
+    'trim',
+    'y',
+    [
+      [1.88, 0, 0.12, 0.05, 0.26, 2.2],
+      [1.99, 0, 0.17, 0.045, 0.2, 2.2],
+      [2.1, 0, 0.24, 0.035, 0.12, 2.2],
+      [2.18, 0, 0.3, 0.012, 0.04, 2],
+    ],
+    { sub: 4, seg: 18 },
+  )
+  for (const k of sides) {
+    s.on('head')
+    s.block('joint', [k * 0.395, 1.62, 0.02], [0.08, 0.3, 0.38], { r: 0.036, power: 3 })
+    for (let j = 0; j < 3; j++)
+      s.block('trim', [k * 0.42, 1.62, -0.06 + j * 0.09], [0.06, 0.22 - j * 0.03, 0.045], {
+        r: 0.02,
+        power: 3,
+        turn: [0.4, 0, 0],
+      })
+    s.on('torso')
+    for (let j = 0; j < 3; j++)
+      s.blade(
+        'plate',
+        [k * (0.3 + j * 0.035), 1.21 - j * 0.115, 0.34 + j * 0.02],
+        [0.13, 0.5, 0.05],
+        [PI / 2 - 0.35, k * 0.35, 0],
+      )
+    strap(
+      s,
+      'light',
+      [
+        [k * 0.29, 1.24],
+        [k * 0.2, 1.08],
+        [k * 0.19, 0.9],
+        [k * 0.25, 0.76],
+      ],
+      [0.013, 0.01],
+    )
+  }
+  s.on('torso')
+  s.band('joint', [0, 1.335, 0], [0.33, 0.265], [0.12, 0.09], { count: 16 })
+  // Scales down the spine.
+  for (let i = 0; i < 5; i++)
+    s.block('plate', [0, 0.81 + 0.115 * i, 0.262], [0.3 + 0.07 * i, 0.09, 0.08], {
+      r: 0.034,
+      power: 2.6,
+      turn: [-0.35, 0, 0],
+    })
+}
+
+// Lacquered plates, an ivory crest, a lit mask and a crimson scarf.
+export function ronin(s) {
+  const box = boxes(s)
+  neck(s)
+  trunk(s, { hem: 'joint' })
+  arms(s, { cuff: 'light', lower: 'base' })
+  legs(s, { shaft: 'base', heel: 'trim' })
+  s.on('head')
+  box('base', 0, 1.62, 0, 0.74, 0.66, 0.66, 0.2)
+  s.block('helm', [0, 1.845, 0.025], [0.85, 0.38, 0.78], { r: 0.17, power: 3.4, seg: 36 })
+  // Ribs over the bowl.
+  for (let j = -2; j <= 2; j++)
+    s.tube(
+      'joint',
+      [
+        [j * 0.13, 1.83, -0.375 + abs(j) * 0.012],
+        [j * 0.115, 1.985, -0.2],
+        [j * 0.1, 2.04 - abs(j) * 0.006, 0.03],
+        [j * 0.115, 1.985, 0.25],
+        [j * 0.13, 1.83, 0.42 - abs(j) * 0.012],
+      ],
+      [[0.011, 0.012]],
+      { side: [1, 0, 0], seg: 6 },
+    )
+  s.block('joint', [0, 1.752, -0.05], [1.0, 0.085, 0.86], { r: 0.036, power: 3.4, taper: -0.05 })
+  s.block('trim', [0, 1.79, -0.06], [0.94, 0.04, 0.835], { r: 0.018, power: 3.4 })
+  s.block('glass', [0, 1.61, -0.307], [0.68, 0.24, 0.185], { r: 0.08, power: 3.6 })
+  eyes(s, { x: 0.165, y: 1.638, z: -0.404, size: [0.22, 0.058], slant: 0.19 })
+  s.loft(
+    'plate',
+    'y',
+    [
+      [1.35, 0, -0.33, 0.1, 0.05, 2.8],
+      [1.4, 0, -0.34, 0.17, 0.085, 2.8],
+      [1.5, 0, -0.345, 0.23, 0.095, 2.8],
+      [1.57, 0, -0.34, 0.24, 0.07, 2.8],
+    ],
+    { sub: 3, seg: 22 },
+  )
+  for (let j = -1; j <= 1; j++)
+    s.block('joint', [j * 0.075, 1.455, -0.435 + abs(j) * 0.006], [0.024, 0.1, 0.028], {
+      r: 0.01,
+      turn: [0, 0, j * 0.18],
+    })
+  for (const z of [-0.462, 0.43]) {
+    s.block('plate', [0, 1.825, z], [0.16, 0.16, 0.05], {
+      r: 0.018,
+      power: 6,
+      turn: [0, 0, PI / 4],
+    })
+    s.block('light', [0, 1.825, z * 1.055], [0.088, 0.088, 0.04], {
+      r: 0.014,
+      power: 6,
+      turn: [0, 0, PI / 4],
+    })
+  }
+  for (const k of sides) {
+    s.on('head')
+    // Horns sweep up and out from the crest.
+    s.tube(
+      'plate',
+      [
+        [k * 0.05, 1.8, -0.45],
+        [k * 0.25, 1.885, -0.45],
+        [k * 0.45, 2.05, -0.43],
+        [k * 0.61, 2.29, -0.39],
+      ],
+      [
+        [0.03, 0.024],
+        [0.062, 0.03],
+        [0.055, 0.024],
+        [0.006, 0.006],
+      ],
+      { side: [0, 1, 0], power: 2.2, seg: 12, step: 6 },
+    )
+    for (let i = 0; i < 3; i++)
+      s.block(
+        i === 2 ? 'base' : 'shell',
+        [k * (0.37 + 0.03 * i), 1.685 - 0.115 * i, 0.09],
+        [0.14, 0.165, 0.58],
+        { r: 0.046, power: 3.4, turn: [0, 0, k * 0.23] },
+      )
+    s.on('torso')
+    for (let i = 0; i < 3; i++) {
+      strap(
+        s,
+        i === 1 ? 'light' : 'joint',
+        [
+          [k * 0.29, 1.215 - 0.12 * i],
+          [k * 0.15, 1.18 - 0.12 * i],
+          [k * 0.02, 1.15 - 0.12 * i],
+        ],
+        [i === 1 ? 0.018 : 0.034, 0.016],
+        { side: [0, 1, 0], lift: 0.012 },
+      )
+      // Lacquered skirt plates that part round the thighs.
+      s.block('shell', [k * 0.187, 0.715 - 0.082 * i, 0.02], [0.35, 0.1, 0.52], {
+        r: 0.036,
+        power: 3.6,
+        turn: [0, 0, k * 0.12],
+        skirt: () => 0.03 * i,
+      })
+      s.block('trim', [k * 0.187, 0.672 - 0.082 * i, 0.02], [0.354, 0.016, 0.526], {
+        r: 0.007,
+        power: 3.6,
+        turn: [0, 0, k * 0.12],
+        skirt: () => 0.03 * i,
+      })
+    }
+    const a = k * 0.415,
+      x = k * 0.165
+    s.on('arm' + k)
+    for (let j = 0; j < 3; j++) {
+      s.block(
+        j === 1 ? 'plate' : 'shell',
+        [a + k * 0.055, 1.265 - j * 0.092, 0],
+        [0.36, 0.115, 0.455],
+        { r: 0.042, power: 3.4, turn: [0, 0, -k * 0.29] },
+      )
+    }
+    s.on('fore' + k)
+    s.block('shell', [a + k * 0.06, 0.93, 0], [0.16, 0.13, 0.3], { r: 0.05, power: 3.2 })
+    s.on('shin' + k)
+    s.block('shell', [x, 0.27, -0.13], [0.2, 0.22, 0.09], { r: 0.04, power: 3 })
+    s.block('trim', [x, 0.375, 0], [0.28, 0.045, 0.34], { r: 0.02, power: 3.6 })
+  }
+  s.on('torso')
+  s.block('base', [0, 1.01, 0.25], [0.55, 0.56, 0.14], { r: 0.06, power: 3.6 })
+  for (const k of sides)
+    strap(
+      s,
+      'light',
+      [
+        [k * 0.26, 1.2],
+        [k * 0.13, 1.08],
+        [0, 0.96],
+      ],
+      [0.024, 0.012],
+      { back: true, side: [0, 1, 0], lift: 0.11 },
+    )
+  s.band('trim', [0, 1.32, 0], [0.37, 0.32], [0.14, 0.14], {
+    count: 18,
+    lift: (t) => 0.025 * sin(t + 0.6),
+  })
+  s.band('trim', [0, 1.395, 0.01], [0.34, 0.29], [0.09, 0.11], {
+    count: 18,
+    lift: (t) => 0.02 * sin(t + 3),
+  })
+  for (const [x, long, lean] of [
+    [0.1, 0.98, 0.06],
+    [0.25, 1.2, 0.16],
+  ]) {
+    const top = 1.31
+    const sway = (_, y) => (top - y) * 0.95
+    const pts = Array.from({ length: 12 }, (_, i) => {
+      const t = i / 11
+      return [x + lean * t, top - long * t, 0.37 + 0.03 * sin(t * 4)]
+    })
+    s.tube(
+      'trim',
+      pts,
+      [
+        [0.05, 0.026],
+        [0.08, 0.02],
+        [0.088, 0.018],
+        [0.092, 0.017],
+      ],
+      { side: [1, 0, 0], power: 3, seg: 12, sway },
+    )
+    s.tube(
+      'plate',
+      [pts[10], pts[11]].map(([a, b, c]) => [a, b + 0.03, c]),
+      [[0.095, 0.021]],
       {
-        side: [0, 0.6, -0.8],
-        bow: [0, 0.045, 0.01],
-        sway: (_, y, z) => Math.max(0, z - 0.02) * 0.4,
+        side: [1, 0, 0],
+        power: 3,
+        seg: 12,
+        step: 2,
+        sway,
       },
     )
   }
-}
-
-// A pressure suit with a clear dome, ribbed joints and an orbital ring.
-export function stardust(s) {
-  trousers(s, 'shell', { fit: 0.026, end: 0.26, fold: 0.006 })
-  core(s, 'shell', { from: 0.94, to: 1.55, puff: 0.032, fold: 0.004, sub: 5 })
-  core(s, 'base', { from: 1.48, to: 1.66, puff: 0.02 })
-  boots(s, { upper: 'shell', cap: 'trim', cuff: 'trim', lace: '', top: 0.31, wide: 1.16 })
-  sleeves(s, 'shell', { fit: 0.028, end: 0.98, cuff: 'trim', fold: 0.005 })
-  hands(s, 'trim', { bulk: 0.011 })
-  belt(s, 'trim', 1.0, 0.05, { puff: 0.04, t: 0.024 })
-  s.on('torso')
-  s.slab('base', [0, 1.27, -0.172], [0.15, 0.11, 0.05], [0.06, 0, 0])
-  for (const [i, role] of ['light', 'plate', 'trim'].entries())
-    s.ball(role, [-0.045 + i * 0.045, 1.295, -0.2], [0.013, 0.013, 0.009], { seg: 10, rows: 5 })
-  s.slab('plate', [0, 1.248, -0.196], [0.11, 0.02, 0.012])
-  for (const k of sides) {
-    s.on('arm' + k)
-    for (const y of [1.4, 1.375, 1.35])
-      s.band(y === 1.375 ? 'trim' : 'shell', [k * 0.215, y, 0.005], [0.085, 0.095], [0.02, 0.018], {
-        count: 12,
-        power: 2,
-      })
-    s.on('leg' + k)
-    for (const y of [0.6, 0.575])
-      s.band('trim', [k * 0.103, y, 0], [0.094, 0.106], [0.018, 0.014], { count: 12, power: 2 })
-    s.on('shin' + k)
-    s.ball('plate', [k * 0.102, 0.49, -0.06], [0.05, 0.056, 0.042], { seg: 14, rows: 8 })
-    s.on('torso')
-    // Life support: two glowing cells either side of a console.
-    s.loft(
-      'plate',
-      'y',
-      [
-        [1.03, k * 0.105, 0.2, 0.02, 0.02],
-        [1.05, k * 0.105, 0.2, 0.042, 0.045],
-        [1.34, k * 0.105, 0.2, 0.042, 0.045],
-        [1.38, k * 0.105, 0.2, 0.018, 0.02],
-      ],
-      { seg: 14 },
-    )
-    s.band('light', [k * 0.105, 1.2, 0.2], [0.045, 0.048], [0.1, 0.008], { count: 12 })
-    s.tube(
-      'trim',
-      [
-        [k * 0.09, 1.37, 0.21],
-        [k * 0.16, 1.47, 0.2],
-        [k * 0.155, 1.56, 0.1],
-      ],
-      [0.014, 0.014],
-      { step: 6 },
-    )
-  }
-  s.slab('shell', [0, 1.22, 0.185], [0.15, 0.32, 0.13], [0, 0, 0], { power: 4 })
-  s.ring('light', [0, 1.26, 0.255], 0.044, 0.007, [0, 0, 0])
-  bolt(s, 'light', [0, 1.26, 0.25], 0.032)
-  s.slab('trim', [0, 1.12, 0.254], [0.09, 0.03, 0.014])
-  s.band('trim', [0, 1.565, 0.006], [0.132, 0.136], [0.055, 0.036])
-  s.on('head')
-  skull(s, 'base', { ears: false, nose: false })
-  // The dome is dark glass over a shell, so it needs no blending.
-  s.ball('shell', [0, 1.775, 0.02], [0.178, 0.188, 0.176], { seg: 28, rows: 14 })
-  s.ball('glass', [0, 1.77, -0.03], [0.156, 0.142, 0.152], { seg: 28, rows: 12 })
-  s.tube(
-    'plate',
-    Array.from({ length: 16 }, (_, i) => {
-      const a = (i / 16) * Math.PI * 2
-      return [0.158 * Math.cos(a), 1.772 + 0.144 * Math.sin(a), -0.068 + 0.012 * Math.cos(a * 2)]
-    }),
-    [0.012, 0.012],
-    { closed: true, step: 2 },
-  )
-  s.tube(
-    'light',
-    [
-      [-0.092, 1.85, -0.128],
-      [-0.05, 1.872, -0.146],
-      [-0.012, 1.878, -0.15],
-    ],
-    [0.004, 0.007, 0.002],
-  )
-  for (const k of sides) {
-    s.loft(
-      'trim',
-      'x',
-      [
-        [k * 0.16, 1.765, 0.03, 0.05, 0.05],
-        [k * 0.186, 1.765, 0.03, 0.05, 0.05],
-        [k * 0.196, 1.765, 0.03, 0.03, 0.03],
-      ],
-      { seg: 16 },
-    )
-    s.ball('light', [k * 0.197, 1.765, 0.03], [0.007, 0.018, 0.018], { seg: 10, rows: 5 })
-  }
-  s.tube(
-    'steel',
-    [
-      [0.165, 1.86, 0.06],
-      [0.185, 1.97, 0.09],
-    ],
-    0.004,
-  )
-  s.ball('light', [0.186, 1.985, 0.092], [0.014, 0.014, 0.014], { seg: 10, rows: 6 })
-  // A tilted ring with a moon on it.
-  const orbit = (a) => [
-    0.27 * Math.cos(a),
-    1.79 + 0.075 * Math.cos(a) + 0.03 * Math.sin(a),
-    0.02 + 0.27 * Math.sin(a),
-  ]
-  s.tube(
-    'plate',
-    Array.from({ length: 24 }, (_, i) => orbit((i / 24) * Math.PI * 2)),
-    [0.011, 0.004],
-    { closed: true, side: [1, 0, 1], step: 2, power: 3 },
-  )
-  s.ball('trim', orbit(2.2), [0.026, 0.026, 0.026], { seg: 12, rows: 8 })
-}
-
-// A fox hood with tall ears, a pale ruff and a great brush of a tail.
-export function fox(s) {
-  trousers(s, 'base', { fit: 0.012, end: 0.28, fold: 0.004 })
-  boots(s, { upper: 'base', cap: 'light', cuff: 'trim', lace: '', top: 0.3 })
-  jacket(s, 'shell', { hem: 0.97, puff: 0.022 })
-  belt(s, 'base', 0.975, 0.05, { puff: 0.028, t: 0.022 })
-  s.on('torso')
-  s.tube(
-    'plate',
-    [
-      [0, 1.46, -0.13],
-      [0, 1.33, -0.158],
-      [0, 1.18, -0.146],
-      [0, 1.02, -0.14],
-    ],
-    [
-      [0.07, 0.012],
-      [0.066, 0.012],
-      [0.045, 0.012],
-      [0.028, 0.012],
-    ],
-    { side: [1, 0, 0], power: 3 },
-  )
-  sleeves(s, 'shell', { fit: 0.018, fore: 'base', end: 0.97, cuff: 'light' })
-  hands(s, 'base', { bulk: 0.007 })
-  for (const k of sides) {
-    // Neon piping over the shoulders and down the back.
-    s.tube(
-      'light',
-      [
-        [k * 0.1, 1.49, 0.108],
-        [k * 0.12, 1.36, 0.152],
-        [k * 0.07, 1.2, 0.14],
-        [k * 0.1, 1.02, 0.142],
-      ],
-      0.0055,
-      { step: 6 },
-    )
-    s.on('shin' + k)
-    s.band('light', [k * 0.102, 0.42, 0.012], [0.07, 0.079], [0.012, 0.01], { count: 12 })
-    s.on('torso')
-  }
-  // Fur collar.
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * Math.PI * 2,
-      c = Math.cos(a),
-      d = Math.sin(a)
-    s.feather(
-      i % 2 ? 'plate' : 'trim',
-      [0.075 * c, 1.565, 0.004 + 0.075 * d],
-      [0.17 * c, 1.49 - 0.022 * (i % 2), 0.006 + 0.15 * d],
-      0.036,
-      { side: [-d, 0, c], bow: [0, 0.018, 0] },
-    )
-  }
-  // The tail swings from the belt: a full brush with a pale tip.
-  const path = [
-    [0, 1.0, 0.14],
-    [0.02, 0.93, 0.27],
-    [0.05, 0.78, 0.36],
-    [0.08, 0.62, 0.41],
-    [0.1, 0.5, 0.5],
-    [0.11, 0.45, 0.62],
-  ]
-  const swing = (_, y) => Math.max(0, 1.0 - y) * 0.42
-  s.tube('shell', path.slice(0, 5), [0.036, 0.075, 0.108, 0.108, 0.082], {
-    seg: 14,
-    step: 6,
-    sway: swing,
-  })
-  s.tube(
-    'plate',
-    path.slice(3),
-    [
-      [0.104, 0.104],
-      [0.086, 0.086],
-      [0.004, 0.004],
-    ],
-    { seg: 14, step: 6, sway: swing },
-  )
-  for (let i = 0; i < 16; i++) {
-    const t = 0.2 + (i / 16) * 0.72,
-      n = Math.min(4, Math.floor(t * 5)),
-      f = t * 5 - n,
-      a = i * 2.4
-    const p = path[n].map((v, j) => v + (path[n + 1][j] - v) * f),
-      r = [0.05, 0.085, 0.1, 0.095, 0.07][n]
-    s.feather(
-      t > 0.66 ? 'plate' : i % 3 ? 'shell' : 'trim',
-      [p[0] + r * Math.cos(a) * 0.8, p[1] + r * Math.sin(a) * 0.6, p[2]],
-      [p[0] + r * Math.cos(a) * 1.5, p[1] + r * Math.sin(a) * 1.1 - 0.05, p[2] + 0.1],
-      0.04,
-      { sway: swing },
-    )
-  }
-  // The mask: a long muzzle, slanted eyes and cheek ruffs.
-  s.on('head')
-  s.loft(
-    'shell',
-    'y',
-    [
-      [1.555, 0, 0.006, 0.09, 0.094],
-      [1.62, 0, 0, 0.108, [0.112, 0.114]],
-      [1.69, 0, 0.002, 0.13, [0.132, 0.134]],
-      [1.77, 0, 0.006, 0.139, [0.136, 0.148]],
-      [1.85, 0, 0.012, 0.13, [0.126, 0.144]],
-      [1.915, 0, 0.014, 0.092, [0.092, 0.108]],
-      [1.945, 0, 0.014, 0.012, 0.014],
-    ],
-    { seg: 26, sub: 4 },
-  )
-  s.loft(
-    'shell',
-    'z',
-    [
-      [-0.09, 0, 1.748, 0.088, 0.058],
-      [-0.16, 0, 1.738, 0.058, 0.044],
-      [-0.24, 0, 1.728, 0.036, 0.029],
-      [-0.285, 0, 1.726, 0.018, 0.017],
-    ],
-    { seg: 16 },
-  )
-  s.loft(
-    'plate',
-    'z',
-    [
-      [-0.08, 0, 1.698, 0.088, 0.05],
-      [-0.155, 0, 1.7, 0.058, 0.031],
-      [-0.235, 0, 1.704, 0.034, 0.018],
-      [-0.27, 0, 1.707, 0.014, 0.009],
-    ],
-    { seg: 16 },
-  )
-  for (const k of sides)
-    s.ball('plate', [k * 0.066, 1.695, -0.082], [0.066, 0.05, 0.066], { seg: 14, rows: 8 })
-  s.ball('glass', [0, 1.74, -0.284], [0.022, 0.016, 0.016], { seg: 10, rows: 6 })
-  for (const k of sides) {
-    s.tube(
-      'glass',
-      [
-        [k * 0.03, 1.775, -0.13],
-        [k * 0.066, 1.797, -0.128],
-        [k * 0.112, 1.823, -0.086],
-      ],
-      [
-        [0.008, 0.008],
-        [0.02, 0.012],
-        [0.004, 0.004],
-      ],
-    )
-    s.tube(
-      'light',
-      [
-        [k * 0.042, 1.783, -0.138],
-        [k * 0.068, 1.797, -0.138],
-        [k * 0.094, 1.811, -0.115],
-      ],
-      [
-        [0.004, 0.004],
-        [0.009, 0.006],
-        [0.003, 0.003],
-      ],
-    )
-    for (let i = 0; i < 4; i++)
-      s.feather(
-        i % 2 ? 'trim' : 'plate',
-        [k * 0.095, 1.73 - i * 0.022, -0.07 + i * 0.02],
-        [k * (0.19 - i * 0.012), 1.7 - i * 0.045, 0.0 + i * 0.03],
-        0.027,
-        { side: [0, 1, 0.3] },
-      )
-    // Ears with dark backs and glowing linings.
-    s.tube(
-      'shell',
-      [
-        [k * 0.082, 1.88, 0.015],
-        [k * 0.112, 1.98, 0.025],
-        [k * 0.135, 2.11, 0.05],
-      ],
-      [
-        [0.056, 0.03],
-        [0.042, 0.02],
-        [0.004, 0.004],
-      ],
-      { side: [1, 0, 0.35], step: 6 },
-    )
-    s.tube(
-      'light',
-      [
-        [k * 0.088, 1.915, -0.012],
-        [k * 0.111, 1.98, 0.004],
-        [k * 0.127, 2.055, 0.03],
-      ],
-      [
-        [0.026, 0.006],
-        [0.021, 0.006],
-        [0.003, 0.003],
-      ],
-      { side: [1, 0, 0.35] },
-    )
-    s.tube(
-      'base',
-      [
-        [k * 0.12, 2.025, 0.037],
-        [k * 0.137, 2.118, 0.053],
-      ],
-      [
-        [0.03, 0.019],
-        [0.004, 0.004],
-      ],
-      { side: [1, 0, 0.35] },
-    )
-  }
-}
-
-// A racing suit built like a ray: gill lights, fins on every limb and a swept helm.
-export function deepCurrent(s) {
-  trousers(s, 'base', { fit: 0.004, end: 0.2, fold: 0.001 })
-  core(s, 'shell', { from: 0.97, to: 1.56, puff: 0.012 })
-  core(s, 'base', { from: 1.48, to: 1.66, puff: 0.014 })
-  core(s, 'base', { from: 1.02, to: 1.24, puff: 0.0145 })
-  boots(s, { upper: 'shell', cap: 'trim', cuff: 'trim', lace: '', top: 0.36 })
-  sleeves(s, 'shell', { fit: 0.007, fore: 'base', end: 0.95, cuff: 'trim', fold: 0.001 })
-  hands(s, 'trim', { bulk: 0.004 })
-  belt(s, 'trim', 0.985, 0.036, { puff: 0.018, t: 0.014 })
-  for (const k of sides) {
-    s.on('torso')
-    // Gills along the ribs, front and back.
-    for (let i = 0; i < 4; i++) {
-      const y = 1.36 - i * 0.052
-      s.tube(
-        'light',
-        [
-          [k * 0.055, y - 0.012, 0.142 - i * 0.004],
-          [k * 0.12, y + 0.008, 0.128 - i * 0.004],
-          [k * 0.17, y - 0.004, 0.066],
-        ],
-        [0.005, 0.0075, 0.002],
-      )
-      s.tube(
-        'light',
-        [
-          [k * 0.06, y - 0.012, -0.145 + i * 0.006],
-          [k * 0.12, y + 0.008, -0.128 + i * 0.006],
-          [k * 0.17, y - 0.004, -0.066],
-        ],
-        [0.004, 0.006, 0.002],
-      )
-    }
-    s.on('fore' + k)
-    s.feather('trim', [k * 0.24, 1.13, 0.02], [k * 0.33, 0.96, 0.13], 0.05, {
-      side: [0, 1, 0.4],
-      bow: [k * 0.02, 0.02, 0.02],
-    })
-    s.band('light', [k * 0.212, 1.03, 0.001], [0.044, 0.051], [0.012, 0.008], { count: 10 })
-    s.on('shin' + k)
-    s.feather('trim', [k * 0.15, 0.36, 0.05], [k * 0.22, 0.13, 0.19], 0.058, {
-      side: [0, 1, 0.3],
-      bow: [k * 0.015, 0.03, 0.02],
-    })
-    s.tube(
-      'light',
-      [
-        [k * 0.165, 0.32, 0.0],
-        [k * 0.158, 0.2, 0.02],
-        [k * 0.155, 0.11, 0.04],
-      ],
-      0.005,
-    )
-    s.on('arm' + k)
-    s.ball('trim', [k * 0.219, 1.455, 0.005], [0.074, 0.058, 0.083], {
-      from: 1,
-      to: -0.1,
-      turn: [0, 0, -k * 0.42],
-      seg: 16,
-    })
-  }
-  // One tall fin down the spine.
-  s.on('torso')
-  const pts = [],
-    seg = 12
-  for (let i = 0; i <= 12; i++) {
-    const t = i / 12,
-      reach = 0.02 + 0.17 * Math.sin(Math.min(1, t * 1.15) * Math.PI) ** 0.8 * (1 - t * 0.35)
-    for (let j = 0; j < seg; j++) {
-      const a = (j / seg) * Math.PI * 2
-      pts.push([
-        (0.016 * (0.6 - 0.4 * Math.cos(a)) + 0.002) * Math.sin(a),
-        1.47 - t * 0.46 - 0.075 * (0.5 - 0.5 * Math.cos(a)) * 1,
-        0.115 + reach * (0.5 - 0.5 * Math.cos(a)),
-      ])
-    }
-  }
-  s.sheet('trim', pts, seg)
-  s.tube(
-    'light',
-    [
-      [0, 1.42, 0.17],
-      [0, 1.28, 0.27],
-      [0, 1.12, 0.268],
-      [0, 1.0, 0.18],
-    ],
-    [0.004, 0.008, 0.007, 0.003],
-    { step: 6 },
-  )
-  helmet(s, { shell: 'shell', visor: 'glass', chin: 'base' })
-  s.on('head')
-  s.tube(
-    'light',
-    [
-      [-0.13, 1.79, -0.05],
-      [-0.075, 1.812, -0.137],
-      [0, 1.82, -0.158],
-      [0.075, 1.812, -0.137],
-      [0.13, 1.79, -0.05],
-    ],
-    0.0045,
-  )
-  s.feather('trim', [0, 1.92, -0.09], [0, 2.0, 0.28], 0.06, {
-    side: [0, 1, -0.3],
-    bow: [0, 0.03, 0],
-  })
-  for (const k of sides)
-    s.feather('trim', [k * 0.12, 1.76, 0.0], [k * 0.2, 1.8, 0.24], 0.04, {
-      side: [0, 1, -0.2],
-      bow: [k * 0.02, 0, 0],
-    })
-}
-
-// The ronin: horned helmet, lacquered plates laced in crimson, a mask and long tails.
-export function ronin(s) {
-  trousers(s, 'base', { fit: 0.03, end: 0.3, fold: 0.007 })
-  core(s, 'base', { from: 0.92, to: 1.58, puff: 0.012 })
-  boots(s, { upper: 'base', cap: 'plate', cuff: '', lace: '', top: 0.3 })
-  // Cuirass in laced rows.
-  for (const [i, y] of [1.41, 1.355, 1.3, 1.245, 1.19, 1.135, 1.08].entries()) {
-    belt(s, 'shell', y, 0.058, { puff: 0.025, t: 0.018 })
-    if (i % 2) belt(s, 'trim', y - 0.028, 0.009, { puff: 0.032, t: 0.012 })
-  }
-  belt(s, 'trim', 1.03, 0.06, { puff: 0.03, t: 0.03, power: 2 })
-  belt(s, 'plate', 1.03, 0.014, { puff: 0.045, t: 0.01 })
-  s.on('torso')
-  s.ball('trim', [0, 1.035, 0.165], [0.042, 0.034, 0.028], { seg: 12, rows: 6 })
-  // Skirt plates hang all the way round.
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + Math.PI / 2,
-      c = Math.cos(a),
-      d = Math.sin(a)
-    for (let row = 0; row < 4; row++) {
-      const y = 0.965 - row * 0.056,
-        r = 1 + row * 0.055
-      s.slab(
-        row === 3 ? 'trim' : 'shell',
-        [0.186 * c * r, y, 0.15 * d * r],
-        [0.128, row === 3 ? 0.022 : 0.056, 0.016],
-        [0, Math.atan2(c * 0.8, d), 0],
-        { skirt: (_, y) => 0.98 - y },
-      )
-    }
-  }
-  // A glowing crest cut into the back.
-  s.ring('light', [0, 1.26, 0.162], 0.062, 0.007, [0, 0, 0])
-  s.tube(
-    'light',
-    [
-      [-0.05, 1.225, 0.164],
-      [0, 1.31, 0.168],
-      [0.05, 1.225, 0.164],
-    ],
-    0.006,
-  )
-  for (const k of sides) {
-    s.on('arm' + k)
-    // Square shoulder guards.
-    for (let j = 0; j < 4; j++) {
-      s.tube(
-        j === 3 ? 'plate' : 'shell',
-        [
-          [k * (0.262 + j * 0.017), 1.475 - j * 0.052, -0.092],
-          [k * (0.288 + j * 0.017), 1.482 - j * 0.052, 0.005],
-          [k * (0.262 + j * 0.017), 1.475 - j * 0.052, 0.102],
-        ],
-        [0.03, 0.009],
-        { side: [0, 1, 0], power: 4 },
-      )
-      if (j < 3)
-        s.tube(
-          'trim',
-          [
-            [k * (0.27 + j * 0.017), 1.448 - j * 0.052, -0.09],
-            [k * (0.297 + j * 0.017), 1.455 - j * 0.052, 0.005],
-            [k * (0.27 + j * 0.017), 1.448 - j * 0.052, 0.1],
-          ],
-          0.0055,
-        )
-    }
-    s.on('fore' + k)
-    s.loft(
-      'shell',
-      'y',
-      [
-        [0.97, k * 0.212, 0, 0.042, 0.049],
-        [1.05, k * 0.212, 0.001, 0.049, 0.056],
-        [1.11, k * 0.212, 0.002, 0.05, 0.056],
-      ],
-      { seg: 14 },
-    )
-    for (const y of [1.0, 1.08])
-      s.band('trim', [k * 0.212, y, 0.001], [0.05, 0.057], [0.014, 0.01], { count: 10 })
-    s.band('light', [k * 0.212, 1.04, 0.001], [0.05, 0.057], [0.007, 0.01], { count: 10 })
-    s.on('shin' + k)
-    s.loft(
-      'shell',
-      'y',
-      [
-        [0.12, k * 0.1, 0.01, 0.062, 0.068],
-        [0.3, k * 0.102, 0.012, 0.075, 0.08],
-        [0.41, k * 0.102, 0, 0.07, [0.082, 0.07]],
-        [0.47, k * 0.102, -0.02, 0.046, [0.066, 0.03]],
-      ],
-      { seg: 16 },
-    )
-    for (const y of [0.18, 0.34])
-      s.band(
-        'trim',
-        [k * 0.101, y, 0.012],
-        [0.072 + (y - 0.18) * 0.07, 0.078 + (y - 0.18) * 0.07],
-        [0.018, 0.012],
-        { count: 12 },
-      )
-  }
-  sleeves(s, 'base', { fit: 0.016, end: 0.97 })
-  hands(s, 'base', { bulk: 0.006 })
-  // A sheathed blade across the hips.
-  s.on('torso')
-  s.tube(
-    'glass',
-    [
-      [-0.2, 1.02, 0.08],
-      [-0.25, 0.95, 0.26],
-      [-0.27, 0.84, 0.5],
-    ],
-    [
-      [0.02, 0.013],
-      [0.019, 0.012],
-      [0.015, 0.01],
-    ],
-    { step: 6 },
-  )
-  s.tube(
-    'trim',
-    [
-      [-0.195, 1.04, 0.02],
-      [-0.165, 1.12, -0.17],
-    ],
-    [0.015, 0.012],
-  )
-  s.ring('plate', [-0.194, 1.045, 0.01], 0.028, [0.006, 0.01], [0.4, 0, 0])
-  // The helmet: a ribbed bowl, a flared neck guard, horns and a scowling mask.
-  skull(s, 'glass', { ears: false, nose: false })
-  s.on('head')
-  s.ball('shell', [0, 1.82, 0.01], [0.147, 0.15, 0.156], { from: 1, to: -0.05, seg: 26 })
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2
-    s.tube(
-      'base',
-      [
-        [0.03 * Math.cos(a), 1.97, 0.01 + 0.03 * Math.sin(a)],
-        [0.11 * Math.cos(a), 1.925, 0.01 + 0.115 * Math.sin(a)],
-        [0.149 * Math.cos(a), 1.83, 0.01 + 0.158 * Math.sin(a)],
-      ],
-      [0.004, 0.005],
-      { seg: 5 },
-    )
-  }
-  s.ball('plate', [0, 1.972, 0.01], [0.026, 0.014, 0.026], { seg: 12, rows: 6 })
-  s.band('plate', [0, 1.825, 0.008], [0.151, 0.154, 0.16], [0.024, 0.014])
-  for (let row = 0; row < 4; row++) {
-    const r = 0.158 + row * 0.02
-    s.tube(
-      row === 3 ? 'plate' : 'shell',
-      Array.from({ length: 9 }, (_, i) => {
-        const a = -0.35 + (i / 8) * (Math.PI + 0.7)
-        return [r * Math.cos(a), 1.795 - row * 0.045, 0.014 + (r + 0.01) * Math.sin(a)]
-      }),
-      [0.027, 0.0075],
-      { side: [0, 1, 0], power: 4 },
-    )
-    if (row < 3)
-      s.tube(
-        'trim',
-        Array.from({ length: 9 }, (_, i) => {
-          const a = -0.35 + (i / 8) * (Math.PI + 0.7)
-          return [(r + 0.012) * Math.cos(a), 1.772 - row * 0.045, 0.014 + (r + 0.022) * Math.sin(a)]
-        }),
-        0.005,
-        { seg: 6 },
-      )
-  }
-  // Mask.
-  s.loft(
-    'trim',
-    'y',
-    [
-      [1.6, 0, -0.006, 0.05, [0.09, 0.03]],
-      [1.64, 0, -0.004, 0.085, [0.13, 0.04]],
-      [1.7, 0, 0, 0.11, [0.148, 0.04]],
-      [1.735, 0, 0, 0.114, [0.142, 0.04]],
-    ],
-    { seg: 22, sub: 4 },
-  )
-  s.tube(
-    'plate',
-    [
-      [-0.05, 1.672, -0.128],
-      [0, 1.66, -0.15],
-      [0.05, 1.672, -0.128],
-    ],
-    [0.008, 0.006],
-    { side: [0, 1, 0] },
-  )
-  s.loft(
-    'glass',
-    'y',
-    [
-      [1.72, 0, 0, 0.112, [0.128, 0.05]],
-      [1.77, 0, 0, 0.118, [0.13, 0.05]],
-      [1.82, 0, 0, 0.118, [0.128, 0.05]],
-    ],
-    { seg: 22 },
-  )
-  for (const k of sides) {
-    s.tube(
-      'light',
-      [
-        [k * 0.022, 1.764, -0.134],
-        [k * 0.055, 1.778, -0.13],
-        [k * 0.094, 1.8, -0.1],
-      ],
-      [
-        [0.003, 0.003],
-        [0.01, 0.006],
-        [0.003, 0.003],
-      ],
-    )
-    s.tube(
-      'plate',
-      [
-        [k * 0.02, 1.86, -0.152],
-        [k * 0.085, 1.925, -0.175],
-        [k * 0.15, 2.03, -0.15],
-        [k * 0.165, 2.13, -0.1],
-      ],
-      [
-        [0.017, 0.013],
-        [0.02, 0.012],
-        [0.014, 0.009],
-        [0.002, 0.002],
-      ],
-      { step: 6 },
-    )
-    s.tube(
-      'plate',
-      [
-        [k * 0.05, 1.665, -0.132],
-        [k * 0.072, 1.63, -0.142],
-      ],
-      [0.007, 0.002],
-    )
-  }
-  s.ball('light', [0, 1.862, -0.158], [0.021, 0.021, 0.01], { seg: 12, rows: 6 })
-  scarf(s, 'trim', {
-    tails: [
-      [0.055, 0.82, 0.05],
-      [-0.04, 0.66, 0.044],
-    ],
-    hem: 'plate',
-    y: 1.535,
-    bulk: 1.05,
-  })
-  // The sash is tied behind.
-  s.on('torso')
-  for (const k of sides)
-    s.tube(
-      'trim',
-      [
-        [k * 0.02, 1.03, 0.185],
-        [k * 0.07, 0.97, 0.2],
-        [k * 0.08, 0.84, 0.21],
-      ],
-      [
-        [0.014, 0.01],
-        [0.022, 0.007],
-        [0.024, 0.006],
-      ],
-      { side: [1, 0, 0], power: 3, sway: (_, y) => (1.03 - y) * 0.8 },
-    )
 }

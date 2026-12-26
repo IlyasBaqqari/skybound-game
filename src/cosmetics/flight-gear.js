@@ -2,8 +2,8 @@ import { campaignPatterns } from './patterns/campaign.js'
 import { islesPatterns } from './patterns/isles.js'
 import { riftPatterns } from './patterns/rift.js'
 import { highlandPatterns } from './patterns/highland.js'
-import { sides, belt, girth } from './figure.js'
-import { sculptor } from './sculpt.js'
+import { onChest, sides, strap } from './robot.js'
+import { pivots, sculptor } from './sculpt.js'
 import * as T from 'three'
 
 // Each place has its own half-panel illustration. Mirror it from the spine
@@ -58,10 +58,8 @@ export function fabric(area) {
   return map
 }
 
-// How far the arms lift to hold the wingsuit open.
-export const wingArms = 1.62
-
-const { lerp } = T.MathUtils
+const { lerp } = T.MathUtils,
+  RIBS = Math.PI * 4
 
 // Straps over the shoulders and round the thighs, a buckled chest band, and the
 // packed canopy on the back.
@@ -69,60 +67,58 @@ function harness() {
   const s = sculptor()
   s.on('torso')
   for (const k of sides) {
-    const at = (x, y, front) => {
-      const [, f, b] = girth(y)
-      return [k * x, y, front ? -(f + 0.043) : b + 0.045]
-    }
+    // One webbing loop goes up the chest, over the shoulder and down to the pack.
     s.tube(
       'plate',
       [
-        at(0.15, 1.02, true),
-        at(0.09, 1.2, true),
-        at(0.13, 1.36, true),
-        [k * 0.145, 1.47, -0.095],
-        [k * 0.14, 1.53, 0.01],
-        [k * 0.13, 1.46, 0.13],
-        at(0.1, 1.3, false),
-        at(0.15, 1.05, false),
+        onChest(k * 0.2, 0.76, 0.03),
+        onChest(k * 0.15, 0.98, 0.034),
+        onChest(k * 0.18, 1.2, 0.034),
+        [k * 0.215, 1.375, -0.14],
+        [k * 0.215, 1.425, 0.02],
+        [k * 0.205, 1.36, 0.2],
+        onChest(k * 0.19, 1.16, 0.05, true),
       ],
-      [[0.027, 0.008]],
+      [[0.034, 0.012]],
       { side: [1, 0, 0], power: 4, step: 5 },
     )
-    // Risers and their rings.
-    s.ring('steel', [k * 0.143, 1.45, -0.12], 0.021, 0.006, [0.5, 0, 0], { step: 1 })
-    s.ball('trim', [k * 0.166, 1.5, 0.01], [0.062, 0.036, 0.075], { seg: 14, rows: 8 })
-    s.slab('steel', at(0.092, 1.2, true), [0.062, 0.034, 0.024], [0, 0, 0])
+    s.block('trim', [k * 0.222, 1.432, 0.01], [0.13, 0.05, 0.2], { r: 0.022, power: 3 })
+    s.ring('steel', [k * 0.205, 1.37, -0.18], 0.032, 0.009, [0.5, 0, 0], { step: 1 })
+    s.block('steel', onChest(k * 0.168, 1.1, 0.054), [0.095, 0.05, 0.024], { r: 0.009 })
   }
-  belt(s, 'plate', 1.29, 0.042, { puff: 0.044, t: 0.014 })
-  belt(s, 'plate', 1.02, 0.046, { puff: 0.046, t: 0.016 })
-  s.slab('steel', [0, 1.29, -0.185], [0.075, 0.056, 0.026])
-  s.slab('light', [0, 1.29, -0.2], [0.034, 0.02, 0.012])
-  s.slab('steel', [0, 1.02, -0.16], [0.07, 0.05, 0.024])
-  // The container, with a closing flap and a pull handle.
-  s.loft(
-    'base',
-    'y',
-    [
-      [1.09, 0, 0.17, 0.1, 0.035, 3.4],
-      [1.11, 0, 0.18, 0.125, 0.058, 3.4],
-      [1.26, 0, 0.19, 0.135, 0.07, 3],
-      [1.4, 0, 0.175, 0.12, 0.054, 3],
-      [1.43, 0, 0.165, 0.09, 0.03, 3],
-    ],
-    { seg: 22, sub: 4, fold: 0.002 },
-  )
-  s.slab('trim', [0, 1.3, 0.262], [0.17, 0.12, 0.02], [0.04, 0, 0])
+  for (const [y, tone] of [
+    [1.2, 'plate'],
+    [0.86, 'plate'],
+  ])
+    strap(
+      s,
+      tone,
+      [
+        [-0.29, y],
+        [-0.1, y - 0.015],
+        [0.1, y - 0.015],
+        [0.29, y],
+      ],
+      [0.03, 0.012],
+      { side: [0, 1, 0], lift: 0.03 },
+    )
+  s.block('steel', onChest(0, 1.185, 0.052), [0.115, 0.085, 0.032], { r: 0.014 })
+  s.block('light', onChest(0, 1.185, 0.072), [0.05, 0.028, 0.014], { r: 0.006 })
+  s.block('steel', onChest(0, 0.845, 0.05), [0.1, 0.07, 0.028], { r: 0.012 })
+  // The container on top of the pack, with a closing flap and a pull handle.
+  s.block('base', [0, 1.19, 0.455], [0.44, 0.34, 0.16], { r: 0.066, power: 3.6, grooves: [0.3] })
+  s.block('trim', [0, 1.21, 0.54], [0.24, 0.17, 0.03], { r: 0.014, power: 4 })
   s.tube(
     'light',
     [
-      [-0.03, 1.2, 0.262],
-      [0, 1.17, 0.285],
-      [0.03, 1.2, 0.262],
+      [-0.045, 1.09, 0.54],
+      [0, 1.045, 0.565],
+      [0.045, 1.09, 0.54],
     ],
-    0.008,
+    0.012,
     { seg: 6 },
   )
-  return s.finish().torso
+  return s.finish().torso.translate(...pivots.torso)
 }
 
 // Taut lines drawn as one thin mesh. Each is [from, to, radius].
@@ -282,11 +278,11 @@ function domeSkin() {
   return geometry
 }
 
-export function flightGear(body, runner, paint) {
+export function flightGear(chest, runner, paint, limbs = []) {
   const suit = new T.Group(),
     canopy = new T.Group()
   suit.position.y = 1.07
-  body.add(suit)
+  chest.add(suit)
   runner.add(canopy)
   suit.visible = canopy.visible = false
   // The wingsuit's emergency parachute. Its round dome never reads as a glider.
@@ -330,7 +326,7 @@ export function flightGear(body, runner, paint) {
     paintGroups(cloak, groups)
     const wing = add(suit, cloak, plain)
     wing.frustumCulled = false
-    wings.push({ wing, grid, side, width: 0.86, tail: 0.3, drop: -0.93 })
+    wings.push({ wing, grid, side })
     // Piping along the free edge, reshaped with the cloth.
     const piping = new T.BufferGeometry(),
       loop = []
@@ -368,20 +364,40 @@ export function flightGear(body, runner, paint) {
   // The harness goes on when the suit is readied and stays on in flight.
   const ready = new T.Group()
   ready.visible = false
-  body.add(ready)
+  chest.add(ready)
   add(ready, harness(), paint.cloth)
 
   // Shape the cloth, always behind the runner. At 0 it hangs from the shoulders
   // as a pleated cape that trails behind a run. At 1 its top edge is pulled out
   // along the backs of the arms. A stiff edge runs down each side throughout.
-  const top = new T.Vector3()
+  const top = new T.Vector3(),
+    held = new T.Quaternion()
+  // Where each wrist and ankle is now, so the cloth stays fixed to them.
+  const ends = sides.map((k) => ({
+    wrist: new T.Vector3(k * 0.86, 1.22, 0),
+    ankle: new T.Vector3(k * 0.32, 0.25, 0),
+  }))
+  function findEnds() {
+    for (const [i, limb] of limbs.entries()) {
+      const { arm, upper, leg, thigh, k } = limb
+      ends[i].wrist
+        .set(k * 0.012, -0.44, 0.015)
+        .applyQuaternion(held.copy(arm.quaternion).multiply(upper.quaternion))
+        .add(top.fromArray(pivots['arm' + k]))
+      ends[i].ankle
+        .set(k * 0.09, -0.44, 0.02)
+        .applyQuaternion(held.copy(leg.quaternion).multiply(thigh.quaternion))
+        .add(top.fromArray(pivots['leg' + k]))
+    }
+  }
   let shaped = 1
   // Wind sends ripples down the cloth, strongest at the hem and still at the arms.
   function spread(amount, trail = 0, wind = 0, time = 0) {
     shaped = amount
+    if (amount) findEnds()
     const sin = Math.sin(-trail),
       cos = Math.cos(trail)
-    for (const [i, { wing, grid, side, width, tail, drop }] of wings.entries()) {
+    for (const [i, { wing, grid, side }] of wings.entries()) {
       const { position } = wing.geometry.attributes
       function place(point, across, down) {
         // Clear the backpack in the middle, and stay close to the arms outside.
@@ -389,33 +405,47 @@ export function flightGear(body, runner, paint) {
         const pleat = Math.sin(across * 13) * (0.25 + down)
         const hang = -down * (1.04 + 0.12 * across),
           back = 0.03 + 0.18 * down + pack + 0.05 * pleat - 0.13 * across * across
-        const cape = across * (0.27 + 0.27 * down),
-          // Wide at the arms, pinched at the hips, then out again to the feet.
-          pinch = 1 - 0.36 * Math.sin(Math.PI * Math.min(1, down * 1.12) ** 0.85) ** 1.3,
-          wingX = across * lerp(width, tail + 0.24, down) * pinch
-        const loose = wind * down * (1 - 0.75 * across ** 4)
+        const cape = across * (0.27 + 0.27 * down)
         const ruffle =
-          loose *
-          (0.075 * Math.sin(down * 6 - time * 15 + side * across * 2.2) +
-            0.035 * Math.sin(across * 9 + side - time * 23))
-        // Ribs run from the arms to the hem, and air fills the cloth between them.
-        const cell = Math.sin(((across * 4) % 1) * Math.PI) * Math.sin(Math.PI * down ** 0.7)
+          wind *
+          down *
+          (1 - 0.75 * across ** 4) *
+          (0.09 * Math.sin(down * 6 - time * 13 + side * across * 2.2) +
+            0.035 * Math.sin(across * 9 + side - time * 21))
+        point.set(
+          side * cape,
+          0.4 + hang * cos - back * sin,
+          0.17 + hang * sin + back * cos + ruffle * (1 - amount),
+        )
+        if (!amount) return point
+        // In flight it's one taut sheet over the back: out along each arm to the hand,
+        // then down in a nearly straight line to a corner held wide by the foot.
+        const { wrist, ankle } = ends[i]
+        const inward = 1 - 0.13 * Math.sin(Math.PI * down) * across ** 2
+        const x = lerp(wrist.x * 1.1, ankle.x + side * 0.2, down) * across * inward
+        const y = lerp(
+          lerp(1.3, wrist.y + 0.05, across ** 1.3),
+          lerp(0.42, ankle.y - 0.04, across ** 1.2),
+          down,
+        )
+        // Air fills it from below in shallow cells between the ribs. Pulled this tight,
+        // only the trailing edge has enough slack to shiver.
+        const full = Math.sin(Math.PI * down ** 0.8) * Math.sin(Math.PI * across ** 0.8),
+          cell = Math.abs(Math.sin(across * RIBS)) * Math.sin(Math.PI * down ** 0.8)
+        const flap =
+          wind *
+          Math.sin(Math.PI * down) *
+          (0.022 * across ** 3 * Math.sin(down * 15 - time * 34 + side) +
+            0.008 * Math.sin(across * 8 + down * 9 - time * 27))
+        const z =
+          lerp(lerp(0.27, wrist.z + 0.09, across ** 0.8), lerp(0.2, ankle.z + 0.08, across), down) +
+          0.07 * full +
+          0.024 * cell +
+          flap
         return point.set(
-          side * lerp(cape, wingX, amount),
-          lerp(
-            0.4 + hang * cos - back * sin,
-            lerp(0.37, drop + 0.2 * (1 - across) ** 1.5 + 0.05 * cell, down),
-            amount,
-          ),
-          ruffle +
-            lerp(
-              0.17 + hang * sin + back * cos,
-              0.15 +
-                0.2 * Math.min(1, 0.4 + down * 3) * (1 - across * across) +
-                0.05 * cell -
-                0.07 * across,
-              amount,
-            ),
+          lerp(point.x, x, amount),
+          lerp(point.y, y - suit.position.y, amount),
+          lerp(point.z, z, amount),
         )
       }
       for (const [j, { across, down }] of grid.entries()) {
@@ -464,21 +494,18 @@ export function flightGear(body, runner, paint) {
             ? 1
             : 0
     const variant = area?.set === undefined ? (area?.variant ?? 0) : 0
-    const [reach, tail, tip, sweep, bow, scallop] = [
-      [0.86, 0.3, -0.93, 0.08, 0.115, 0.04],
-      [0.95, 0.36, -1.0, 0.52, 0.164, 0.05],
-      [1.0, 0.45, -0.95, -0.36, 0.072, 0.17],
-      [0.9, 0.32, -0.88, 0.21, 0.097, 0.07],
-      [1.0, 0.44, -0.98, 0.69, 0.125, 0.04],
-      [0.96, 0.33, -1.02, -0.46, 0.176, 0.094],
-      [1.06, 0.4, -1.0, 0.81, 0.143, 0.14],
-      [1.03, 0.5, -0.99, -0.57, 0.105, 0.095],
-      [1.14, 0.42, -1.04, 1.09, 0.164, 0.246],
+    const [sweep, bow, scallop] = [
+      [0.08, 0.115, 0.04],
+      [0.52, 0.164, 0.05],
+      [-0.36, 0.072, 0.17],
+      [0.21, 0.097, 0.07],
+      [0.69, 0.125, 0.04],
+      [-0.46, 0.176, 0.094],
+      [0.81, 0.143, 0.14],
+      [-0.57, 0.105, 0.095],
+      [1.09, 0.164, 0.246],
     ][shape]
-    const width = reach + variant * 0.03,
-      drop = tip - variant * 0.02
     wings.forEach((sheet, i) => {
-      Object.assign(sheet, { width, tail, drop })
       sheet.wing.material = area ? cloth : plain
       borders[i].material = area ? cable : paint.plate
     })

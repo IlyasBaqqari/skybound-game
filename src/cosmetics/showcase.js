@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { makeCrate } from './crate.js'
-import { belt, core } from './figure.js'
 import { fabric, flightGear } from './flight-gear.js'
-import { sculptor } from './sculpt.js'
+import { neck, trunk } from './robot.js'
+import { pivots, sculptor } from './sculpt.js'
 
 const { clamp, lerp, smoothstep } = T.MathUtils
 const grey = 0x7f8c9d
@@ -63,10 +63,9 @@ export function createShowcase(gl, paint) {
   // A plain undersuit, so the harness and cape have shoulders to hang from.
   function makeVest() {
     const s = sculptor()
-    core(s, 'base', { from: 0.98, to: 1.56, puff: 0.018, fold: 0.002, sub: 5 })
-    belt(s, 'trim', 1.54, 0.05, { puff: 0.016, t: 0.026 })
-    belt(s, 'trim', 0.99, 0.036, { puff: 0.022, t: 0.016 })
-    return s.finish().torso
+    neck(s)
+    trunk(s, { coat: 'base', hem: 'trim' })
+    return s.finish().torso.translate(...pivots.torso)
   }
 
   // The layers of the roll, seen from its end.

@@ -2,29 +2,46 @@ import * as T from 'three'
 import { roles } from './sculpt.js'
 
 // One material dresses the whole runner. It looks up each piece's colour and finish
-// by role, weaves the fabric, and lets scarves, capes and hair hang in the wind.
+// by role, weaves the fabric, and lets scarves and capes hang in the wind.
 
-// Roughness, metal, glow and how much weave shows.
-const finish = {
-  shell: [0.94, 0, 0, 1],
-  trim: [0.94, 0, 0, 1],
-  base: [0.95, 0, 0, 1],
-  plate: [0.66, 0, 0, 0.15],
-  light: [0.4, 0, 0.9, 0],
-  glass: [0.1, 0, 0, 0],
-  pack: [0.82, 0, 0, 0.5],
-  ear: [0.5, 0, 0, 0.1],
-  skin: [0.85, 0, 0, 0],
-  hair: [0.74, 0, 0, 0.35],
-  sole: [0.92, 0, 0, 0.4],
-  steel: [0.34, 0.55, 0, 0],
+// Roughness, metal, glow and the weave: 1 is woven, 2 is brushed or quilted cloth with a
+// soft nap, 3 is pebbled leather and 0 is smooth.
+const cloths = {
+  canvas: [0.95, 0, 0, 1],
+  wool: [1, 0, 0, 2],
+  nylon: [0.78, 0, 0, 2],
+  leather: [0.62, 0, 0, 3],
+  feather: [0.85, 0, 0, 2],
+  rubber: [0.8, 0, 0, 0],
+  satin: [0.62, 0, 0, 0],
+  paint: [0.6, 0, 0, 0],
+  enamel: [0.4, 0.06, 0, 0],
+  steel: [0.36, 0.62, 0, 0],
+  brass: [0.38, 0.68, 0.03, 0],
+  gold: [0.32, 0.72, 0.05, 0],
+  glass: [0.2, 0, 0, 0],
+  lamp: [0.5, 0, 1.5, 0],
+}
+const usual = {
+  shell: 'nylon',
+  helm: 'paint',
+  trim: 'nylon',
+  base: 'canvas',
+  joint: 'rubber',
+  plate: 'satin',
+  light: 'lamp',
+  glass: 'glass',
+  pack: 'canvas',
+  ear: 'paint',
+  sole: 'rubber',
+  steel: 'steel',
 }
 
 export function dressCloth(shader, uniforms) {
   Object.assign(shader.uniforms, uniforms)
   shader.vertexShader =
-    `attribute vec3 suit;
-varying vec3 vSuit;
+    `attribute vec4 suit;
+varying vec4 vSuit;
 varying vec3 vWeave;
 uniform vec4 suitWind,suitStride;
 ` +
@@ -34,12 +51,20 @@ uniform vec4 suitWind,suitStride;
  vSuit=suit;
  vWeave=position;
  if(suit.z>0.){
-  float loose=suit.z,ripple=suitWind.z*loose;
-  float beat=suitWind.x-loose*9.+position.x*5.;
-  float lift=suitWind.y+ripple*.55*sin(beat);
-  transformed.y+=loose*(1.-cos(lift));
-  transformed.z+=loose*sin(lift)+.09*ripple*sin(beat*1.7+2.);
-  transformed.x+=loose*(suitWind.w+.16*suitWind.z*sin(beat*.72+position.x*7.));
+  // Follow the cloth down from where it is fixed, turning a little further at each step.
+  // Waves run along it and grow towards the loose end, and its length never changes.
+  float loose=suit.z,part=loose*.25;
+  vec2 hang=vec2(0.);
+  float drift=0.;
+  for(int i=0;i<4;i++){
+   float s=(float(i)+.5)*part;
+   float free=smoothstep(0.,.5,s);
+   float beat=suitWind.x-s*8.5+position.x*2.2;
+   float bend=suitWind.y*(.55+.45*free)+suitWind.z*(.35+1.25*free)*(sin(beat)+.35*sin(beat*1.9+position.x*4.));
+   hang+=part*vec2(sin(bend),1.-cos(bend));
+   drift+=part*(suitWind.w+suitWind.z*free*.55*sin(beat*.63+1.3));
+  }
+  transformed+=vec3(drift,hang.y,hang.x);
  }else if(suit.z<0.){
   vec2 push=mix(suitStride.xy,suitStride.zw,smoothstep(-.12,.12,position.x));
   float face=smoothstep(-.05,.07,position.z);
@@ -49,32 +74,104 @@ uniform vec4 suitWind,suitStride;
  }
 `,
     )
+  const lit = roles.indexOf('light'),
+    glass = roles.indexOf('glass')
   shader.fragmentShader =
-    `varying vec3 vSuit;
-varying vec3 vWeave;
+    `varying vec4 vSuit;\nvarying vec3 vWeave;
 uniform vec3 suitColor[${roles.length}];
 uniform vec4 suitFinish[${roles.length}];
+uniform vec4 suitEyes;
+uniform vec2 suitBrow;
+uniform vec3 suitOpen,suitGaze;
+float suitRib;
+// How far the cloth stands up at each point, in metres.
+float nap(float kind){
+ vec3 p=vWeave;
+ float across=p.x*.8+p.z*.6;
+ if(suitRib>.1)return .0016*abs(sin(atan(p.z,abs(p.x)<.3?p.x:abs(p.x)-.45)*22.));
+ if(kind<.5)return 0.;
+ if(kind<1.5)return .00055*sin(across*520.)*sin(p.y*520.);
+ if(kind<2.5)return .0007*sin(p.y*61.+sin(across*43.)*2.2)*sin(across*57.+sin(p.y*37.)*2.);
+ return .0009*sin(across*150.+3.*sin(p.y*83.))*sin(p.y*140.+3.*sin(across*71.));
+}
 ` +
     shader.fragmentShader
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
  int suitRole=int(vSuit.x+.5);
+ suitRib=fract(vSuit.x+.01);
  vec4 suitOf=suitFinish[suitRole];
- diffuseColor.rgb*=suitColor[suitRole]*mix(vec3(.62,.6,.78),vec3(1.),vSuit.y)*vSuit.y;
- float threads=sin(vWeave.x*620.+vWeave.z*300.)*sin(vWeave.y*640.);
- float seen=1.-smoothstep(.0008,.0032,fwidth(vWeave.y)+fwidth(vWeave.x));
- float slub=sin(vWeave.y*41.+sin(vWeave.x*37.)*2.+vWeave.z*23.);
- diffuseColor.rgb*=1.+suitOf.w*(.07*threads*seen+.035*slub);
+ float seen=1.-smoothstep(.0012,.0045,fwidth(vWeave.y)+fwidth(vWeave.x));
+ float raised=nap(suitOf.w);
+ diffuseColor.rgb*=suitColor[suitRole]*mix(vec3(.6,.56,.8),vec3(1.),min(vSuit.y,1.))*vSuit.y;
+ // Warmer and paler towards the top, as a painter would shade it.
+ diffuseColor.rgb*=mix(vec3(.8,.8,.98),vec3(1.06,1.03,.99),smoothstep(.0,1.75,vWeave.y));
+ diffuseColor.rgb*=1.+(raised*(suitOf.w>2.5?150.:suitRib>.1?170.:95.)-(suitRib>.1?.16:0.))*seen;
 `,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+ if(seen>.01){
+  vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+  vec3 r1=cross(dy,normal),r2=cross(normal,dx);
+  float det=dot(dx,r1);
+  vec3 tilt=sign(det)*(dFdx(raised)*r1+dFdy(raised)*r2);
+  normal=normalize(abs(det)*normal-tilt*seen*.9);
+ }`,
       )
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=suitOf.x;`)
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor=suitOf.y;`)
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
- totalEmissiveRadiance+=diffuseColor.rgb*suitOf.z;
+ vec3 lamp=suitColor[${lit}];
+ // Lamps burn towards white in the middle and light up whatever is beside them.
+ if(suitOf.z>1.)totalEmissiveRadiance+=mix(lamp,vec3(1.),.3)*suitOf.z;
+ else totalEmissiveRadiance+=diffuseColor.rgb*suitOf.z+lamp*vSuit.w*(.3+diffuseColor.rgb)*.9;
+ if(suitRole==${glass}&&vWeave.z<-.12&&vWeave.y>1.3){
+  vec2 p=vec2(abs(vWeave.x-suitGaze.x)-suitEyes.x,vWeave.y-suitGaze.y-suitEyes.y);
+  float c=cos(suitBrow.x),s=sin(suitBrow.x);
+  p=vec2(c*p.x+s*p.y,c*p.y-s*p.x);
+  vec2 wide=suitEyes.zw*.5*suitOpen.xy;
+  float r=min(wide.x,wide.y)*suitBrow.y;
+  vec2 q=abs(p)-wide+r;
+  float d=length(max(q,0.))+min(max(q.x,q.y),0.)-r;
+  float edge=max(fwidth(d),.0008);
+  float shape=1.-smoothstep(-edge,edge,d);
+  // Fine rows of light, brighter towards the middle of each eye.
+  float rows=1.-.14*seen*(.5+.5*sin(vWeave.y*760.));
+  float core=smoothstep(0.,.03,-d);
+  totalEmissiveRadiance+=lamp*(.42*exp(-max(d,0.)*34.)+.05)*(1.-shape);
+  totalEmissiveRadiance+=mix(lamp,vec3(1.),.22+.4*core)*shape*1.45*rows;
+ }
 `,
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+ // Broad, soft highlights. A small hot dot is what makes a surface look like plastic.
+ reflectedLight.directSpecular*=mix(.16,1.,suitOf.y);`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `// A simple sky, horizon and ground to shine in metal, paint and glass.
+ vec3 toEye=normalize(vViewPosition);
+ vec3 bounce=inverseTransformDirection(reflect(-toEye,normal),viewMatrix);
+ float gloss=(1.-suitOf.x)*(1.-suitOf.x)*min(vSuit.y,1.);
+ vec3 sheen=mix(vec3(.14,.16,.16),vec3(.6,.78,1.),smoothstep(-.3,.7,bounce.y));
+ float edge=pow(1.-saturate(dot(normal,toEye)),3.);
+ // Metal is mostly reflection: dark below the horizon, a bright band, then sky.
+ vec3 metal=mix(vec3(.12,.12,.15),vec3(.36,.38,.44),smoothstep(-.8,-.1,bounce.y));
+ metal=mix(metal,vec3(1.3,1.24,1.14),smoothstep(-.14,.03,bounce.y));
+ metal=mix(metal,vec3(.74,.82,.96),smoothstep(.1,.55,bounce.y));
+ metal+=vec3(.7,.65,.55)*smoothstep(.55,.92,dot(bounce,vec3(.42,.76,.5)));
+ outgoingLight=mix(outgoingLight,outgoingLight*.38+metal*diffuseColor.rgb*(.45+.55*min(vSuit.y,1.)),suitOf.y);
+ outgoingLight+=sheen*gloss*(.06+.5*edge)*(1.-suitOf.y);
+ // Cloth catches light round its outline, tinted by its own dye.
+ outgoingLight+=(diffuseColor.rgb*.34+vec3(.02,.028,.04))*edge*(1.-min(suitOf.z,1.));
+#include <opaque_fragment>`,
       )
 }
 
@@ -86,17 +183,29 @@ export function createCloth() {
     suitWind: { value: wind },
     suitStride: { value: stride },
     suitColor: { value: roles.map(() => new T.Color()) },
-    suitFinish: { value: roles.map((role) => new T.Vector4(...finish[role])) },
+    suitEyes: { value: new T.Vector4() },
+    suitBrow: { value: new T.Vector2() },
+    suitOpen: { value: new T.Vector3(1, 1, 1) },
+    suitGaze: { value: new T.Vector3() },
+    suitFinish: { value: roles.map((role) => new T.Vector4(...cloths[usual[role]])) },
   }
   const material = new T.MeshStandardMaterial({ side: T.DoubleSide })
   material.onBeforeCompile = (shader) => dressCloth(shader, uniforms)
   material.customProgramCacheKey = () => 'suit'
-  function dye(colors, metals = []) {
+  function dye(colors, worn = {}) {
     roles.forEach((role, i) => {
       uniforms.suitColor.value[i].copy(colors[role])
-      const now = uniforms.suitFinish.value[i].set(...finish[role])
-      if (metals.includes(role)) now.set(0.32, 0.5, 0.08, 0)
+      uniforms.suitFinish.value[i].set(...cloths[worn[role] ?? usual[role]])
     })
   }
-  return { material, uniforms, wind, stride, dye }
+  // The eyes are moved like any joint, but only a picture on the visor changes.
+  const face = {
+    scale: uniforms.suitOpen.value,
+    position: uniforms.suitGaze.value,
+    draw({ x, y, size, slant, round }) {
+      uniforms.suitEyes.value.set(x, y, ...size)
+      uniforms.suitBrow.value.set(slant, round)
+    },
+  }
+  return { material, uniforms, wind, stride, dye, face }
 }
