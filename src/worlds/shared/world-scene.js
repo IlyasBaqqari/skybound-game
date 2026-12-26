@@ -14,6 +14,7 @@ export function createWorldScene({
   avatar,
   session,
   showFountains,
+  skyline,
 }) {
   const { scene, renderer } = display
   const { scenery, balloons, clouds, tradeClouds } = skyLayers
@@ -35,6 +36,12 @@ export function createWorldScene({
     sky.material.uniforms.island.value = isles
     scene.fog.color.set(isles ? 0x9debee : rift ? 0xffc494 : 0xbceafa)
     sun.color.set(isles ? 0xffefd8 : rift ? 0xffdfbc : 0xfff3d9)
+    skyline.capture()
+    skyline.apply(region.sky, {
+      climate: region.climate,
+      limit: region.limit,
+      ground: region.file?.ground.height,
+    })
   }
 
   function clearObjects() {

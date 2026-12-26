@@ -11,10 +11,15 @@ export function createWater({ scene, session, region, surface }) {
     transparent: true,
     depthWrite: false,
     side: T.DoubleSide,
-    uniforms: { time: { value: 0 }, ocean: { value: false }, mist: { value: 0.005 } },
+    uniforms: {
+      time: { value: 0 },
+      ocean: { value: false },
+      mist: { value: 0.005 },
+      sky: { value: new T.Color().setRGB(0.345, 0.831, 0.855) },
+    },
     vertexShader: `attribute float depth;varying float v;varying vec2 p;
   void main(){v=depth;p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying float v; varying vec2 p;uniform float time;uniform bool ocean;uniform float mist;
+    fragmentShader: `varying float v; varying vec2 p;uniform float time;uniform bool ocean;uniform float mist;uniform vec3 sky;
  void main(){
  float ripple=sin(p.y*4.+time*2.+sin(p.x*.87+time))+sin(p.x*1.9-time+p.y*3.);
  // v measures depth to the bed in metres, including interpolated shores.
@@ -31,7 +36,7 @@ export function createWater({ scene, session, region, surface }) {
  color=mix(color,tropical+glint,smoothstep(.1,1.6,v));
  float distanceToEye=length(vec3(cameraPosition.xz-p,cameraPosition.y-5.));
  float haze=max(1.-exp(-pow(distanceToEye*mist,2.)),smoothstep(418.,717.,d));
- gl_FragColor=vec4(mix(color,vec3(.345,.831,.855),haze),mix(mix(.36,.58,depth),1.,haze));
+ gl_FragColor=vec4(mix(color,sky,haze),mix(mix(.36,.58,depth),1.,haze));
  }
  #include <colorspace_fragment>
  }`,

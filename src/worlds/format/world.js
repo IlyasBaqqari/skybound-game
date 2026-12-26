@@ -44,6 +44,7 @@ export function createFileWorlds(game) {
     region.climate = worlds[index].climate
     region.token = worlds[index].token
     region.mist = 1
+    region.sky = null
     region.tour = null
     region.wide = region.climate === 'isles' && !draft
     if (!draft) return
@@ -53,6 +54,7 @@ export function createFileWorlds(game) {
     sun.intensity = draft.light.sun
     fill.intensity = draft.light.fill
     region.mist = draft.light.mist
+    region.sky = draft.sky
   }
 
   // The flat ground a world starts from. With a sea, the edges fold under it.

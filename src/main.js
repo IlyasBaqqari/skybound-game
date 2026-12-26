@@ -3,6 +3,7 @@ import { createLandscapePass } from './worlds/shared/landscape-pass.js'
 import { createNavigation } from './worlds/shared/navigation.js'
 import { createLayout } from './worlds/shared/layout.js'
 import { createFountains } from './worlds/shared/fountain.js'
+import { createSkyline } from './worlds/format/sky.js'
 import { createWorldScene } from './worlds/shared/world-scene.js'
 import { createView } from './core/view.js'
 import { createRadar } from './ui/radar.js'
@@ -832,7 +833,9 @@ const { animate, render } = createRender({
   transition,
   drawSuit: flightGearControls.drawSuit,
 })
+const skyline = createSkyline({ scene, lighting, skyLayers, lowClouds, water: waterMaterial })
 const worldScene = createWorldScene({
+  skyline,
   display,
   lighting,
   skyLayers,
@@ -1026,7 +1029,8 @@ function frame(now) {
 if (inStudio) {
   import('./studio/index.js').then(async ({ createStudio }) => {
     studio = await createStudio({
-      clouds: [lowClouds, skyLayers.clouds, skyLayers.tradeClouds],
+      clouds: [lowClouds, skyLayers.clouds, skyLayers.tradeClouds, skyline.clouds],
+      skyline,
       balloons: skyLayers.balloons,
       display,
       lighting,

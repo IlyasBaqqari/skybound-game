@@ -1,4 +1,5 @@
 import { platformStyles, propStyles } from './styles.js'
+import { discs, edges, skies, skyLimits } from './sky.js'
 import { effects, surfaces } from './surfaces.js'
 import { bumpsOf, bumpy, limits, seedOf, seeds, shapes, strokeModes } from './terrain.js'
 
@@ -170,6 +171,34 @@ export function read(file) {
       color: colour(ground.color, 'ground.color', null),
       effect: effectOf(ground, 'ground', false),
     },
+  }
+
+  function readSky(item) {
+    const sky = {}
+    if (item == null) return sky
+    const set = (from, to, group, key, check) => {
+      if (from?.[key] != null)
+        to[key] = check(from[key], ['sky', group, key].filter(Boolean).join('.'))
+    }
+    const shade = (value, where) => colour(value, where, '#ffffff'),
+      pick = (table) => (value, where) => one(value, Object.keys(table), where),
+      within = (name) => (value, where) =>
+        amount(value, where, undefined, ...skyLimits[name].slice(0, 2))
+    set(item, sky, '', 'preset', pick(skies))
+    for (const key of ['top', 'horizon', 'haze', 'sun']) set(item, sky, '', key, shade)
+    set(item, sky, '', 'stars', within('stars'))
+    set(item, sky, '', 'disc', pick(discs))
+    for (const [group, keys] of [
+      ['clouds', ['amount', 'height', 'size', 'flat']],
+      ['edge', ['amount', 'height', 'fade']],
+    ]) {
+      const part = {}
+      if (group === 'edge') set(item.edge, part, group, 'kind', pick(edges))
+      set(item[group], part, group, 'color', shade)
+      for (const key of keys) set(item[group], part, group, key, within(group + '.' + key))
+      if (Object.keys(part).length) sky[group] = part
+    }
+    return sky
   }
 
   const objects = []
@@ -372,6 +401,7 @@ export function read(file) {
       fill: amount(file.light?.fill, 'light.fill', 1.85, 0, 10),
       mist: amount(file.light?.mist, 'light.mist', 1, 0, 10),
     },
+    sky: readSky(file.sky),
     bookmarks: each('views', (item, where) => {
       const [ex, ey, ez] = point(item.eye, where + ' "eye"'),
         [x, y, z] = point(item.target, where + ' "target"')
@@ -491,6 +521,7 @@ export function write(draft) {
       fill: light.fill === 1.85 ? undefined : light.fill,
       mist: light.mist === 1 ? undefined : light.mist,
     },
+    sky: draft.sky && Object.keys(draft.sky).length ? draft.sky : undefined,
     start: marker('Start'),
     portal: marker('Portal'),
     places: draft.pois.map((o) => ({

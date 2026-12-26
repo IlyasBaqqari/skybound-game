@@ -53,16 +53,19 @@ export function createSky({ geometry, scene, getFocus }) {
   batch(scenery)
   batch(balloons)
 
+  // Clouds thin out near the camera and the runner, so they never hide either.
   function cloudBatch(g) {
     batch(g)
-    const material = g.children[0].material
+    nearFade(g.children[0].material)
+  }
+  function nearFade(material) {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.focus = { value: getFocus() }
       shader.vertexShader =
         'varying vec3 cloudPos;\n' +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\ncloudPos=(modelMatrix*vec4(position,1.)).xyz;',
+          '#include <begin_vertex>\n\n vec4 puff=vec4(position,1.);\n#ifdef USE_INSTANCING\n puff=instanceMatrix*puff;\n#endif\n cloudPos=(modelMatrix*puff).xyz;',
         )
       shader.fragmentShader =
         'varying vec3 cloudPos;uniform vec3 focus;\n' +
@@ -100,5 +103,5 @@ export function createSky({ geometry, scene, getFocus }) {
       )
   }
   cloudBatch(tradeClouds)
-  return { scenery, balloons, clouds, cloudBatch, tradeClouds }
+  return { scenery, balloons, clouds, cloudBatch, nearFade, tradeClouds }
 }

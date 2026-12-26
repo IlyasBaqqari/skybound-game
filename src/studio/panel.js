@@ -2,6 +2,7 @@ import css from './studio.css?inline'
 import { names } from '../levels/campaign.js'
 import { guideStyles, makeAsset, dispose } from '../worlds/format/assets.js'
 import { platformStyles } from '../worlds/format/styles.js'
+import { discs, edges, skies, skyLimits } from '../worlds/format/sky.js'
 import { effects, surfaces } from '../worlds/format/surfaces.js'
 import { bumpy, limits, seeds, shapes } from '../worlds/format/terrain.js'
 import * as T from 'three'
@@ -15,6 +16,14 @@ const slider = (id, name, min, max, value, step = 1) =>
 const choices = (table) =>
   Object.entries(table)
     .map(([id, { name }]) => `<option value="${id}">${name}</option>`)
+    .join('')
+const skyId = (key) => 'sky-' + key.replace('.', '-')
+const skySlider = (key, name, step = 0.01) => slider(skyId(key), name, ...skyLimits[key], step)
+const colourRow = (key, name) =>
+  `<div class="pick"><span>${name}</span><button id="${skyId(key)}-reset" title="Use the original colour">Reset</button><input id="${skyId(key)}" type="color" aria-label="${name}"></div>`
+const named = (table) =>
+  Object.entries(table)
+    .map(([id, name]) => `<option value="${id}">${name}</option>`)
     .join('')
 // How a land shape is built, in groups. Studio shows the ones its shape uses.
 const landGroups = [
@@ -80,6 +89,7 @@ const landStep = (key, [min, max]) =>
 // pages marked true.
 const worldPages = [
   ['worldTab', 'Overview'],
+  ['skyTab', 'Sky'],
   ['routesTab', 'Routes', true],
   ['puzzleTab', 'Puzzle', true],
   ['areasTab', 'Places', true],
@@ -100,6 +110,7 @@ const tools = [
   ['pathsTab', 'pathTools', 'Paths', 'M5 21c0-7 14-5 14-11 0-5-9-3-9-7M5 21h.1M10 3h.1'],
   ['areasTab', 'areaTools', 'Areas', 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M12 8v8M8 12h8'],
   // These have no button of their own. They are pages of World.
+  ['skyTab', 'skyTools', 'Sky', ''],
   ['routesTab', 'routeTools', 'Routes', ''],
   ['puzzleTab', 'puzzleTools', 'Puzzle', ''],
   ['audioTab', 'sound', 'Music', ''],
@@ -244,15 +255,29 @@ export function panel(kit) {
  <label>Rise (m)<input id="rise" type="number" min="-4" max="4" step=".25" value=".5"></label>
  <button id="course" class="wide">Create six decks</button>
  <p class="note">Built above the view centre, with a checkpoint and a finish.</p></div>
- <h3>Lighting</h3>
- <label>Sun<input type="range" id="sun" min="0" max="6" step=".05"></label>
- <label>Ambient<input type="range" id="fill" min="0" max="5" step=".05"></label>
- <label>Haze<input type="range" id="mist" min="0" max="4" step=".05"></label>
- <button id="resetLight" class="wide">Reset lighting</button>
  <h3>Playtest</h3>
  <label>Player<select id="player">${options(['Everything unlocked', 'Test save'])}</select></label>
  <p class="note">The developer tools edit the test save. Press \` in a playtest to open them.</p>
  <label>Starting power<select id="power">${options(['None', 'Jump', 'Dash', 'Run'])}</select></label></section>
+
+ <section id="skyTools"><h2>Sky</h2>
+ <label>Preset<select id="skyPreset">${choices(skies)}</select></label>
+ <h3>Colours</h3>
+ ${colourRow('top', 'Sky')}${colourRow('horizon', 'Horizon')}${colourRow('haze', 'Haze')}${colourRow('sun', 'Sunlight')}
+ <label>In the sky<select id="sky-disc">${named(discs)}</select></label>
+ ${skySlider('stars', 'Stars')}
+ <h3>Clouds</h3>
+ ${skySlider('clouds.amount', 'Density')}${skySlider('clouds.height', 'Height', 1)}${skySlider('clouds.size', 'Size')}${skySlider('clouds.flat', 'Flatness')}${colourRow('clouds.color', 'Colour')}
+ <button id="skyClouds" class="wide">Use the original clouds</button>
+ <h3>Around the edge</h3>
+ <label>Scenery<select id="sky-edge-kind">${named(edges)}</select></label>
+ <div id="edgeMore">${skySlider('edge.amount', 'Amount')}${skySlider('edge.height', 'Height')}${skySlider('edge.fade', 'Fade into haze')}${colourRow('edge.color', 'Colour')}</div>
+ <h3>Light</h3>
+ <label>Sun<input type="range" id="sun" min="0" max="6" step=".05"></label>
+ <label>Ambient<input type="range" id="fill" min="0" max="5" step=".05"></label>
+ <label>Haze<input type="range" id="mist" min="0" max="4" step=".05"></label>
+ <button id="resetLight" class="wide">Reset light</button>
+ <button id="skyReset" class="wide danger">Reset the whole sky</button></section>
 
  <section id="sound"><h2>Music</h2>
  <p class="note">Your track is saved with this scene and included when you export it.</p>
@@ -395,7 +420,7 @@ export function panel(kit) {
   function setKind(isFile) {
     fileWorld = isFile
     $('work').classList.toggle('fileWorld', isFile)
-    $('routesTab').hidden = $('puzzleTab').hidden = $('audioTab').hidden = true
+    $('routesTab').hidden = $('puzzleTab').hidden = $('audioTab').hidden = $('skyTab').hidden = true
     for (const b of $('worldPages').children)
       b.hidden = !isFile && worldPages.find(([k]) => k === b.dataset.page)[2]
     $('hub').hidden = !isFile

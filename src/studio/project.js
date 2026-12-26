@@ -14,6 +14,7 @@ export function blank() {
     pois: [],
     oob: [],
     volumes: [],
+    sky: {},
     light: { sun: 2.1, fill: 1.85, mist: 1 },
     volume: 0.45,
     loop: true,
@@ -156,6 +157,8 @@ export function validate({ draft, music }) {
           typeof o.name === 'string',
       ),
   )
+  draft.sky ??= {}
+  check(typeof draft.sky === 'object' && !Array.isArray(draft.sky))
   draft.pools ??= []
   // Older Studio drafts stored elliptical overlays as props. Retain the
   // original fill height and anchor without silently excavating the land.

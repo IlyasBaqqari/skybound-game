@@ -45,6 +45,7 @@ import { trainingRoute, jumpGuide } from './routes.js'
 import { sources } from './sources.js'
 import { createKit } from './kit.js'
 import { soundtrack } from './music.js'
+import { createSkyTool } from './sky-tool.js'
 
 const clamp = T.MathUtils.clamp,
   round = (n) => Math.round(n * 100) / 100
@@ -450,7 +451,23 @@ export async function createStudio(game) {
     $('trim').checked = draft.trim ?? true
     audio.volume()
   }
+  const skyTool = createSkyTool($, {
+    getDraft: () => draft,
+    change,
+    apply: light,
+    climate: skyClimate,
+  })
+  // An empty scene can borrow another environment from its template.
+  function skyClimate() {
+    return climates[sceneTitle.info(level)?.env] ?? region.climate
+  }
   function light() {
+    game.skyline.apply(draft.sky, {
+      climate: skyClimate(),
+      limit: region.limit,
+      ground: draft.world?.ground.height,
+    })
+    invalidate()
     lighting.sun.intensity = draft.light.sun
     fill.intensity = draft.light.fill
     scene.fog.density =
@@ -1151,7 +1168,7 @@ export async function createStudio(game) {
     redraw()
     syncSound()
     light()
-    for (const k of ['sun', 'fill', 'mist']) $(k).value = draft.light[k]
+    skyTool.render()
   }
   function refitLand(some = lands()) {
     for (const o of some) if (models.has(o.id)) fitTerrain(models.get(o.id), o)
@@ -1216,6 +1233,7 @@ export async function createStudio(game) {
       region.selectedWorld = file ? index : base < 3 ? base : 0
       build(file || base < 3 ? 0 : base - 2)
       setupTemplate(game, template)
+      game.skyline.capture()
       mask.install(landscapeSource.mesh.material)
       native.capture()
       areas.capture()
