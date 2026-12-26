@@ -80,25 +80,33 @@ function glove(x, y, z) {
     limb(x, y, z, [0.45, 0.78, -0.002, 0.066, 0.112], [0.454, 0.722, 0, 0.062, 0.118]),
     0.05,
   )
-  // From the first finger back to the little one, each curled a touch more than the last.
-  // They fan out from the knuckles, so there's a clear gap between them.
+  // From the first finger back to the little one. They hang side by side, touching, and
+  // curl loosely in towards the palm at each joint, as a hand does when it's at rest.
   let fingers = 9
-  for (const [at, long, r, curl] of [
-    [-0.09, 0.006, 0.0315, 0.03],
-    [-0.03, 0.022, 0.0325, 0.036],
-    [0.031, 0.014, 0.0315, 0.043],
-    [0.089, -0.014, 0.0285, 0.05],
+  for (const [at, long, r] of [
+    [-0.083, 0.94, 0.0335],
+    [-0.028, 1.06, 0.0345],
+    [0.027, 1, 0.0335],
+    [0.078, 0.8, 0.03],
   ]) {
-    const knuckle = [0.466, 0.69, at, r],
-      bend = [0.466, 0.622 - long, at * 1.1, r],
-      tip = [0.466 - curl, 0.574 - long, at * 1.12, r * 0.9]
-    fingers = min(fingers, join(rod(x, y, z, knuckle, bend), rod(x, y, z, bend, tip), 0.012))
+    const joint = (x, down, k, size) => [x, 0.705 - down * long, at * k, r * size],
+      a = joint(0.464, 0, 1, 1.02),
+      b = joint(0.468, 0.062, 0.99, 1),
+      c = joint(0.45, 0.108, 0.96, 0.97),
+      e = joint(0.422, 0.132, 0.93, 0.92)
+    const finger = join(
+      join(rod(x, y, z, a, b), rod(x, y, z, b, c), 0.014),
+      rod(x, y, z, c, e),
+      0.014,
+    )
+    fingers = join(fingers, finger, 0.006)
   }
-  d = join(d, fingers, 0.02)
+  d = join(d, fingers, 0.026)
+  // The thumb lies forward and down along the side of the first finger.
   const thumb = join(
-    rod(x, y, z, [0.43, 0.785, -0.07, 0.044], [0.408, 0.71, -0.15, 0.039]),
-    rod(x, y, z, [0.408, 0.71, -0.15, 0.039], [0.388, 0.655, -0.156, 0.033]),
-    0.012,
+    rod(x, y, z, [0.436, 0.795, -0.074, 0.044], [0.42, 0.728, -0.126, 0.041]),
+    rod(x, y, z, [0.42, 0.728, -0.126, 0.041], [0.402, 0.672, -0.134, 0.036]),
+    0.02,
   )
   return join(d, thumb, 0.03)
 }
