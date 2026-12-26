@@ -3,6 +3,8 @@ import { registerWorld, setOrder, worlds } from '../worlds/registry.js'
 
 export const fileKey = (id) => 'file:' + id
 export const fileId = (level) => (String(level).startsWith('file:') ? level.slice(5) : null)
+// Studio's own playground. It has a place of its own, apart from the real worlds.
+export const testWorld = fileKey('test-world')
 
 // World files on disk. Studio opens and saves them directly, and refuses to
 // overwrite a file that changed since it was opened.

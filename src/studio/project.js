@@ -1,5 +1,6 @@
 import { catalog, guideStyles, newArrow } from '../worlds/format/assets.js'
 import { platformStyles, propStyles } from '../worlds/format/styles.js'
+import { objectLimit } from '../worlds/format/format.js'
 import { effects } from '../worlds/format/surfaces.js'
 import * as T from 'three'
 export function blank() {
@@ -105,7 +106,7 @@ export function validate({ draft, music }) {
   }
   const num = (v, max = 1500) => Number.isFinite(v) && Math.abs(v) <= max
   const xyz = (o) => num(o.x) && num(o.y) && num(o.z)
-  check(draft.version === 1 && Array.isArray(draft.objects) && draft.objects.length <= 1500)
+  check(draft.version === 1 && Array.isArray(draft.objects) && draft.objects.length <= objectLimit)
   draft.edits ??= {}
   draft.paths ??= []
   draft.pois ??= []
@@ -211,6 +212,7 @@ export function validate({ draft, music }) {
       Number.isInteger(o.parts) && o.parts > 0 && o.parts <= 48 && /^#[0-9a-f]{6}$/i.test(o.color),
     )
     check(typeof o.name === 'string' && typeof o.solid === 'boolean')
+    check(o.group === undefined || typeof o.group === 'string')
     check(o.effect == null || Object.hasOwn(effects, o.effect))
     for (const key of ['bark', 'roof', 'glass', 'sideColor'])
       if (o[key] != null) check(/^#[0-9a-f]{6}$/i.test(o[key]))

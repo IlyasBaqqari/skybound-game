@@ -1,7 +1,7 @@
 import { read, tokens } from '../worlds/format/format.js'
 import { legacyCount, worlds } from '../worlds/registry.js'
 import { problemsIn } from './checks.js'
-import { fileKey } from './files.js'
+import { fileKey, testWorld } from './files.js'
 import { node } from './hub.js'
 
 const powerNames = { jump: 'Super Jump', dash: 'Super Dash', surf: 'Super Run' }
@@ -174,7 +174,10 @@ export function createOrder($, files, tools) {
     return root
   }
   function render() {
-    const drafts = worlds.slice(legacyCount).filter((w) => !list.some((e) => e.id === w.id))
+    // The test world stays in Studio, so it can't be added.
+    const drafts = worlds
+      .slice(legacyCount)
+      .filter((w) => fileKey(w.id) !== testWorld && !list.some((e) => e.id === w.id))
     $('orderList').replaceChildren(...list.map(card))
     $('orderDrafts').replaceChildren(...drafts.map(draftCard))
     $('draftHead').hidden = !drafts.length

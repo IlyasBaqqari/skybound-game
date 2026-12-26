@@ -222,7 +222,8 @@ strong {
   margin-right: 8px;
   white-space: nowrap;
 }
-strong i {
+strong i,
+#mainMenu i {
   width: 22px;
   height: 19px;
   transform: skew(-23deg);
@@ -1343,6 +1344,92 @@ dialog::backdrop {
 .worldCard b {
   font-size: 20px;
 }
+#mainMenu {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.dialogHead button {
+  width: auto;
+}
+/* The main menu fills the page. */
+#browser.full {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 34px max(28px, calc(50vw - 590px)) 0;
+  background: radial-gradient(circle at 50% 0, #223448, #131922 55%, #0d1219);
+}
+#browser.full::backdrop {
+  backdrop-filter: none;
+}
+#browser.full .dialogHead {
+  margin-bottom: 24px;
+}
+#menuLogo {
+  margin-right: auto;
+  font-size: 27px;
+}
+#menuLogo[hidden] {
+  display: none;
+}
+#menuLogo i {
+  width: 34px;
+  height: 27px;
+}
+#browser {
+  flex-direction: column;
+}
+#browser[open] {
+  display: flex;
+}
+#browser > * {
+  flex: none;
+}
+#browser #newForm[hidden] {
+  display: none;
+}
+#browser #catalogue {
+  flex: 1;
+  min-height: 0;
+}
+#browser.full #catalogue {
+  max-height: none;
+  padding-bottom: 40px;
+}
+#browser.full #catalogue section {
+  gap: 14px;
+  padding-bottom: 22px;
+}
+.menuTop {
+  display: grid;
+  grid-template-columns: 3fr 1fr;
+  gap: 0 14px;
+}
+#catalogue .menuTop section {
+  align-content: start;
+}
+#catalogue .menuTop .test {
+  grid-template-columns: 1fr;
+}
+.menuTop .recent:only-child,
+.menuTop .test:only-child {
+  grid-column: 1/-1;
+}
+#catalogue .menuTop .test:only-child {
+  grid-template-columns: repeat(3, 1fr);
+}
+.menuTop .recent .openScene {
+  min-height: 128px;
+}
+.menuTop .test .openScene {
+  min-height: 128px;
+  border: 1px dashed #83e7b199;
+}
 @media (max-width: 1240px) {
   #work {
     --l: 248px;
@@ -1350,8 +1437,7 @@ dialog::backdrop {
   #work.selected {
     --r: 256px;
   }
-  #dirty,
-  strong em {
+  #dirty {
     display: none;
   }
   #browse {
@@ -1377,9 +1463,8 @@ dialog::backdrop {
   #work.selected #left {
     display: none;
   }
-  strong {
-    font-size: 0;
-    margin: 0;
+  #mainMenu span {
+    display: none;
   }
   #prevScene,
   #nextScene {
@@ -1403,4 +1488,28 @@ dialog::backdrop {
   #hint {
     display: none;
   }
+}
+
+.scatterBox {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  margin: 0 -4px 6px;
+  padding: 4px;
+  background: var(--bg);
+}
+.scatterBox .segmented {
+  margin: 0;
+}
+#scatterMore {
+  padding: 8px 4px 0;
+}
+#scatterRange {
+  width: 100%;
+}
+#objects .groupRow {
+  font-weight: 700;
+}
+#objects .inGroup {
+  padding-left: 26px;
 }

@@ -135,8 +135,8 @@ export function panel(kit) {
   ui.innerHTML = `<style>${css}</style>
  <div id="work">
  <div id="viewport"></div>
- <header id="bar"><strong><i></i>Skybound <em>Studio</em></strong>
- <div class="cluster"><button id="prevScene" title="Previous scene" aria-label="Previous scene">‹</button><button id="browse" title="Scene library (Cmd/Ctrl + K)"><span><small id="sceneType">World</small><b id="sceneTitle">Highland Park</b></span>⌄</button><button id="nextScene" title="Next scene" aria-label="Next scene">›</button><button id="worldOrder" title="World order, unlocks and rewards">World order</button></div>
+ <header id="bar"><button id="mainMenu" title="Main menu"><i></i><span>Main menu</span></button>
+ <div class="cluster"><button id="prevScene" title="Previous scene" aria-label="Previous scene">‹</button><button id="browse" title="Switch world or level (Cmd/Ctrl + K)"><span><small id="sceneType">World</small><b id="sceneTitle">Highland Park</b></span>⌄</button><button id="nextScene" title="Next scene" aria-label="Next scene">›</button><button id="worldOrder" title="World order, unlocks and rewards">World order</button></div>
  <select hidden aria-label="World or level" id="level"><optgroup label="Standard worlds">${options(['Highland Park', 'Saffron Rift'])}</optgroup><optgroup label="Checkpoint worlds"><option>Solara Isles</option></optgroup><optgroup label="Timed levels">${options(names)}</optgroup></select>
  <div class="cluster"><button id="undo" title="Undo (Cmd/Ctrl + Z)" aria-label="Undo">↶</button><button id="redo" title="Redo (Shift + Cmd/Ctrl + Z)" aria-label="Redo">↷</button></div>
  <span class="spacer"></span><small id="dirty">Saved</small><button id="save">Save</button>
@@ -148,13 +148,17 @@ export function panel(kit) {
  <aside id="left">
  <div id="worldPages" class="segmented" hidden>${worldPages.map(([key, name]) => `<button data-page="${key}">${name}</button>`).join('')}</div>
  <section id="palette"><h2>Assets</h2>
+ <div class="scatterBox"><div class="segmented" id="placeMode"><button id="placeOne">Place one</button><button id="placeMany">Scatter many</button></div></div>
+ <div id="scatterMore"><label>Copies<input type="number" id="scatter" value="40" min="2" max="2000"></label>
+ <input type="range" id="scatterRange" min="0" max="100" aria-label="Copies">
+ ${slider('radius', 'Spread', 2, 200, 24)}${slider('apart', 'Space between', 0, 20, 2, 0.5)}${slider('vary', 'Size variety', 0, 80, 15, 5)}
+ <label class="check">Turn at random<input id="scatterTurn" type="checkbox" checked></label>
+ <label class="check">Keep out of water<input id="scatterDry" type="checkbox" checked></label>
+ <p class="note" id="scatterNote"></p></div>
  <div class="segmented" id="assetTabs"><button class="on" id="kitTab">Library</button><button id="nativeTab">In scene</button><button id="savedTab">Saved</button></div>
  <input type="search" id="search" placeholder="Search assets" aria-label="Search assets">
  <div class="chips" id="category"></div>
- <div id="tiles"></div><p class="note" id="assetHelp"></p>
- <details class="fold"><summary>Scatter several at once</summary>
- <label>Copies<input type="number" id="scatter" value="1" min="1" max="30"></label>
- <label>Spread (m)<input id="radius" type="number" value="12" min="2" max="60"></label></details></section>
+ <div id="tiles"></div><p class="note" id="assetHelp"></p></section>
 
  <section id="land"><h2>Terrain</h2>
  ${segmented('landMode', [
@@ -223,7 +227,7 @@ export function panel(kit) {
  <button id="puzzleAdd" class="accent wide">Add piece</button></section>
 
  <section id="sceneList"><h2>Scene</h2>
- <h3>Placed pieces</h3><div id="objects" class="list"></div>
+ <h3>Placed pieces</h3><input id="findPlaced" type="search" placeholder="Search placed pieces" aria-label="Search placed pieces"><div id="objects" class="list"></div>
  <h3>Original pieces</h3><input id="findOriginal" type="search" placeholder="Search by name or place" aria-label="Search original pieces">
  <div id="originals" class="list"></div><div class="row"><button id="prevPage">Previous</button><button id="nextPage">Next</button></div>
  <h3>Saved views</h3><div id="marks" class="list"></div><button id="bookmark" class="wide">Save this view</button></section>
@@ -294,6 +298,11 @@ export function panel(kit) {
  <div class="head"><small id="objectName"></small><button id="deselect" title="Close (Esc)" aria-label="Close">×</button></div>
  <input id="rename" aria-label="Name" maxlength="52">
  <div id="areaDetails"><div id="areaLook"><label>Colour<input type="color" id="areaColor"></label><div class="chips swatches" id="areaColors"></div></div><p class="note" id="areaInfo"></p></div>
+ <div id="groupConfig"><p class="note" id="groupInfo"></p>
+ <div id="groupSizeField">${slider('groupSize', 'Resize the pieces', 25, 300, 100)}</div>
+ <label class="check">Follow the ground<input id="groupFollow" type="checkbox" checked></label>
+ <div class="row"><button id="groupShuffle">Vary them again</button><button id="ungroup">Ungroup</button></div></div>
+ <div id="memberConfig"><p class="note">One piece of a group.</p><div class="row"><button id="wholeGroup">Select the group</button><button id="leaveGroup">Take it out</button></div></div>
  <div id="lookConfig">
  <div id="colourField" class="pick"><span id="colourName">Colour</span><button id="colourReset" title="Use the original colour">Reset</button><input id="color" type="color" aria-label="Colour"></div>
  <div id="sideField" class="pick"><span>Side colour</span><button id="sideReset" title="Use the original colour">Reset</button><input id="sideColor" type="color" aria-label="Side colour"></div>
@@ -383,14 +392,14 @@ export function panel(kit) {
  <button id="hidePanels" class="wide" title="Tab">Hide panels</button></div></div></div>
  <footer><span id="status" role="status"></span><span class="spacer"></span><span id="landReadout"></span><span id="stats"></span></footer>
 
- <dialog id="browser"><div class="dialogHead"><h2>Scene library</h2><button id="newScene" class="accent">New scene</button><button id="closeBrowser" aria-label="Close">×</button></div>
+ <dialog id="browser"><div class="dialogHead"><h2 id="menuTitle">Worlds and levels</h2><strong id="menuLogo"><i></i>Skybound <em>Studio</em></strong><button id="newWorld" class="accent">New world</button><button id="newLevel">New level</button><button id="menuOrder" title="Which worlds players see, and what opens them">World order</button><button id="fullMenu">Main menu</button><button id="closeBrowser" aria-label="Close">×</button></div>
  <div hidden id="newForm">
- <input id="newName" maxlength="48" placeholder="Name your scene" aria-label="Scene name">
+ <input id="newName" maxlength="48" placeholder="Name" aria-label="Name">
  <label>Create<select id="newMode"><option>World</option><option>Level</option></select></label>
  <label>Rules<select id="newType"><option>Regular</option><option>Checkpoint</option></select></label>
  <label>Environment<select id="newEnv"><option>Highland</option><option>Desert</option><option>Tropical</option></select></label>
  <label id="newStart">Start with<select id="newLayout"><option>Blank</option><option>Starter</option></select></label>
- <span id="createStatus"></span><button id="cancelNew">Cancel</button><button id="createScene" class="accent">Create scene</button></div>
+ <span id="createStatus"></span><button id="cancelNew">Cancel</button><button id="createScene" class="accent">Create</button></div>
  <input type="search" id="sceneSearch" placeholder="Search worlds, levels and techniques" aria-label="Search scenes">
  <div class="chips" id="filters"><button class="on">All</button><button>Worlds</button><button>Levels</button><button>Drafts</button><button>Pinned</button></div>
  <div id="catalogue"></div></dialog>

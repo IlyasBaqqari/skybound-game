@@ -20,9 +20,10 @@ import { bumpsOf, controls, seedOf, shapes, strokeModes } from '../worlds/format
 import { finish, own } from '../worlds/format/materials.js'
 import { effects, groundOf, surfaces } from '../worlds/format/surfaces.js'
 import { sculpt } from '../worlds/format/sculpt.js'
-import { climates, markers, newId, plainTint, rules } from '../worlds/format/format.js'
+import { climates, markers, newId, objectLimit, plainTint, rules } from '../worlds/format/format.js'
 import { forget } from '../worlds/format/progress.js'
 import { createFiles, fileId } from './files.js'
+import { createGroups, scatterSpots } from './groups.js'
 import { createHub } from './hub.js'
 import { createLevelHub } from './level-hub.js'
 import { createOrder } from './order.js'
@@ -40,6 +41,7 @@ import { extrusion } from './extrude.js'
 import { setupTemplate } from './templates.js'
 import { volumes } from '../worlds/format/volume.js'
 import { playtest } from './play.js'
+import { createProps } from './props.js'
 import { fromEdits, publish, worldFiles } from './publish.js'
 import { trainingRoute, jumpGuide } from './routes.js'
 import { sources } from './sources.js'
@@ -101,6 +103,7 @@ export async function createStudio(game) {
   const outline = new T.BoxHelper(new T.Group(), 0x72ffda)
   helpers.add(gizmo.getHelper(), boxes, outline)
   scene.add(layer, helpers)
+  const props = createProps(layer)
   const notify = (text) => {
     $('status').textContent = text
   }
@@ -122,6 +125,8 @@ export async function createStudio(game) {
     original,
     dirty = false,
     loading = false,
+    // Highland loads first, behind the main menu.
+    ready = false,
     measuring = null,
     dragging = false
   let sourceObject = null,
@@ -130,33 +135,48 @@ export async function createStudio(game) {
     relocate = null
   // Pickups and markers keep one size in a world file.
   // These only turn level.
-  const upright = (o) => o?.kind === 'Area' || o?.kind === 'Terrain' || !!markers[o?.kind]
+  const upright = (o) => ['Area', 'Terrain', 'Group'].includes(o?.kind) || !!markers[o?.kind]
   const fixedSize = (o) => !!markers[o?.kind] || (!!draft.world && gameplay.includes(o?.kind))
   const current = () => sourceObject ?? draft.objects.find((o) => o.id === selected)
   const mask = brushMask()
   // World files get short readable ids. Older drafts keep the long ones.
-  function uid(kind) {
+  function uid(kind, used = names()) {
     if (!draft.world) return crypto.randomUUID()
+    const id = newId(kind, used)
+    used.add(id)
+    return id
+  }
+  // Every id in the file. Ask once when adding many pieces.
+  function names() {
+    if (!draft.world) return null
     const used = new Set(
       ['objects', 'routes', 'brushes', 'volumes', 'pools', 'paths', 'pois', 'bookmarks'].flatMap(
         (key) => draft[key].map((o) => o.id),
       ),
     )
-    for (const o of draft.objects) for (const stroke of o.strokes ?? []) used.add(stroke.id)
-    return newId(kind, used)
+    for (const o of draft.objects) {
+      if (o.group) used.add(o.group)
+      for (const stroke of o.strokes ?? []) used.add(stroke.id)
+    }
+    return used
   }
   // A few lists only need ids in the file, so they are named as it is written.
   function nameParts() {
+    const used = names()
     for (const [key, kind] of [
       ['brushes', (o) => o.mode],
       ['volumes', (o) => o.mode],
       ['pools', (o) => o.kind],
       ['bookmarks', () => 'View'],
     ])
-      for (const o of draft[key]) o.id ??= uid(kind(o))
+      for (const o of draft[key]) o.id ??= uid(kind(o), used)
     for (const land of draft.objects)
-      for (const stroke of land.strokes ?? []) stroke.id ??= uid(stroke.mode)
+      for (const stroke of land.strokes ?? []) stroke.id ??= uid(stroke.mode, used)
   }
+  const groups = createGroups({
+    getDraft: () => draft,
+    height: (x, z) => surface.height(x, z),
+  })
   const files = createFiles()
   const paths = pathEditor(game, $, () => draft, change, focus, notify, landTool, uid)
   const areas = createAreas(game, helpers, {
@@ -251,7 +271,14 @@ export async function createStudio(game) {
           : 'Click inside a hollow to fill it up to the chosen depth, or to its lowest rim.'
     }
   $('carve').click()
-  const sceneTitle = scenes($, storage, load, () => level, files)
+  const sceneTitle = scenes(
+    $,
+    storage,
+    load,
+    () => level,
+    files,
+    () => dirty,
+  )
   const volume = volumes(game, () => draft)
   // Tell a land shape what it stands on and what it touches. The key changes
   // only when it needs drawing again.
@@ -369,8 +396,10 @@ export async function createStudio(game) {
     else zones[i] = zone
   }
   const isArea = () => sourceObject?.kind === 'Area'
+  const isGroup = () => sourceObject?.kind === 'Group'
+  const everyone = () => (isGroup() ? groups.members(selected) : [current()])
   function commitSource() {
-    if (!sourceObject) return
+    if (!sourceObject || isGroup()) return
     if (isArea()) return commitArea()
     draft.edits[sourceObject.id] = sourceObject
     native.apply(sourceObject)
@@ -385,6 +414,34 @@ export async function createStudio(game) {
     $('redo').disabled = !future.length
     if (value) minimap.refresh()
   }
+  const copyOf = (o) => (o.arrows ? { ...o, arrows: o.arrows.map((a) => ({ ...a })) } : { ...o })
+  // Undo steps share the copy of every piece that didn't change between them.
+  const copies = new WeakMap()
+  function unchanged(o, copy) {
+    const keys = Object.keys(o)
+    return (
+      keys.length === Object.keys(copy).length &&
+      keys.every((k) =>
+        k === 'arrows' ? JSON.stringify(o[k]) === JSON.stringify(copy[k]) : o[k] === copy[k],
+      )
+    )
+  }
+  function keep(o) {
+    const last = copies.get(o)
+    if (last && unchanged(o, last)) return last
+    const copy = copyOf(o)
+    copies.set(o, copy)
+    return copy
+  }
+  // Bring a step back as pieces that can be edited without changing the step.
+  function revive(entry) {
+    const objects = entry.draft.objects.map((copy) => {
+      const o = copyOf(copy)
+      copies.set(o, copy)
+      return o
+    })
+    return { ...entry, draft: { ...entry.draft, objects } }
+  }
   function snapshot(soil = false) {
     if (soil)
       return {
@@ -395,9 +452,7 @@ export async function createStudio(game) {
       }
     // Replica geometry is immutable; keep a single copy throughout undo history.
     const copy = structuredClone({ ...draft, objects: [] })
-    copy.objects = draft.objects.map((o) =>
-      o.arrows ? { ...o, arrows: o.arrows.map((a) => ({ ...a })) } : { ...o },
-    )
+    copy.objects = draft.objects.map(keep)
     return { draft: copy, music, selected }
   }
   function change(soil = false) {
@@ -408,7 +463,7 @@ export async function createStudio(game) {
   }
   // Back out of an edit that turned out to be impossible, leaving no undo step.
   function cancelChange() {
-    const entry = past.pop()
+    const entry = revive(past.pop())
     draft = entry.draft
     music = entry.music
     setDirty(past.length > 0)
@@ -431,7 +486,7 @@ export async function createStudio(game) {
     } else {
       const activeTool = brush || liquid
       const before = JSON.stringify(draft.world)
-      ;({ draft, music, selected } = entry)
+      ;({ draft, music, selected } = revive(entry))
       // Settings such as the sea or climate need the world built again.
       if (JSON.stringify(draft.world) !== before)
         return load(level, true, { draft, music, dirty: true, history: true })
@@ -646,18 +701,47 @@ export async function createStudio(game) {
   }
   // Several pieces in a file can share a name, so show the id as well.
   const titleOf = (o) => (draft.world ? o.name + ' · ' + o.id : o.name)
+  // Groups take one row. Opening one lists its pieces under it.
+  const PAGE = 60
+  let rows = PAGE
   function hierarchy() {
+    const q = $('findPlaced').value.trim().toLowerCase(),
+      open = isGroup() ? selected : current()?.group,
+      seen = new Map(),
+      list = []
+    for (const o of draft.objects) {
+      if (q && !titleOf(o).toLowerCase().includes(q)) continue
+      if (!o.group || q) list.push({ id: o.id, name: titleOf(o) })
+      else if (!seen.has(o.group)) {
+        const row = { id: o.group, group: true, pieces: [] }
+        seen.set(o.group, row)
+        list.push(row)
+      }
+      seen.get(o.group)?.pieces.push(o)
+    }
+    list.sort((a, b) => !!b.group - !!a.group)
     $('objects').replaceChildren()
-    for (const o of draft.objects)
-      button(
-        'objects',
-        titleOf(o),
-        () => {
-          select(o.id)
-          $('focus').click()
-        },
-        selected === o.id,
-      )
+    const go = (id) => () => {
+      select(id)
+      $('focus').click()
+    }
+    for (const row of list.slice(0, rows)) {
+      const name = row.group ? groups.titleOf(row.pieces) : row.name
+      button('objects', name, go(row.id), selected === row.id)
+      if (row.group) $('objects').lastChild.classList.add('groupRow')
+      if (row.id !== open) continue
+      for (const o of row.pieces.slice(0, rows)) {
+        button('objects', titleOf(o), go(o.id), selected === o.id)
+        $('objects').lastChild.classList.add('inGroup')
+      }
+    }
+    const most = Math.max(list.length, seen.get(open)?.pieces.length ?? 0)
+    if (most > rows)
+      button('objects', 'Show more', () => {
+        rows += PAGE * 3
+        hierarchy()
+      })
+    if (!list.length) $('objects').textContent = q ? 'Nothing matches that search.' : ''
     originalList()
     $('marks').replaceChildren()
     draft.bookmarks.forEach((b, i) =>
@@ -691,6 +775,10 @@ export async function createStudio(game) {
     }
     $('prevPage').disabled = !sourcePage
     $('nextPage').disabled = start + 24 >= list.length
+  }
+  $('findPlaced').oninput = () => {
+    rows = PAGE
+    hierarchy()
   }
   $('findOriginal').oninput = () => {
     sourcePage = 0
@@ -732,19 +820,22 @@ export async function createStudio(game) {
     const area = isArea(),
       source = native.entries.get(o.id),
       style = o.kind === 'Platform' ? platformStyles[o.style] : null
-    $('objectName').textContent = area
-      ? session.mode
-        ? 'Out of bounds'
-        : 'Area'
-      : style
-        ? style.group
-        : o.native
-          ? 'Original piece'
-          : catalog[o.kind]?.group === 'Earlier draft'
-            ? o.kind + ' · Earlier draft'
-            : gameplay.includes(o.kind) || markers[o.kind]
-              ? o.kind
-              : 'Placed piece'
+    const group = isGroup()
+    $('objectName').textContent = group
+      ? 'Group'
+      : area
+        ? session.mode
+          ? 'Out of bounds'
+          : 'Area'
+        : style
+          ? style.group
+          : o.native
+            ? 'Original piece'
+            : catalog[o.kind]?.group === 'Earlier draft'
+              ? o.kind + ' · Earlier draft'
+              : gameplay.includes(o.kind) || markers[o.kind]
+                ? o.kind
+                : 'Placed piece'
     const show = (id, value) => ($(id).hidden = !value)
     show('areaDetails', area)
     show('platformConfig', style)
@@ -763,6 +854,12 @@ export async function createStudio(game) {
     )
     show('dimensions', !fixed)
     show('sizeTitle', !fixed)
+    $('sizeTitle').textContent = group ? 'Spread (m)' : 'Size (m)'
+    show('groupConfig', group)
+    show('memberConfig', !group && o.group)
+    $('rename').disabled = group
+    $('h').parentElement.hidden = group
+    if (group) groupFields()
     show('materialField', style && draft.world)
     show('repeatField', o.kind === 'Prop' && draft.world)
     $('repeat').checked = !!o.repeat
@@ -787,9 +884,16 @@ export async function createStudio(game) {
     show('markField', source?.parts)
     show(
       'solidField',
-      !area && !o.native && !style && !fixed && o.kind !== 'Terrain' && !gameplay.includes(o.kind),
+      !area &&
+        !group &&
+        !o.native &&
+        !style &&
+        !fixed &&
+        o.kind !== 'Terrain' &&
+        !gameplay.includes(o.kind),
     )
-    lookFields(o, area || o.native || fixed || gameplay.includes(o.kind))
+    const [first = o] = group ? bunch.list.map((item) => item.o) : []
+    lookFields(first, area || o.native || fixedSize(first) || gameplay.includes(first.kind))
     $('marksOn').checked = !o.hideMarks
     $('delete').disabled = !!o.removed
     if (area) {
@@ -820,6 +924,65 @@ export async function createStudio(game) {
     $('solid').checked = o.solid
     $('boxWarning').hidden = area || !(o.solid && (o.pitch || o.roll || o.yaw % 90))
     gizmo.setRotationSnap(T.MathUtils.degToRad(Number($('angle').value)) || null)
+  }
+  function groupFields() {
+    const kinds = new Set(bunch.list.map(({ o }) => o.kind))
+    $('groupInfo').textContent =
+      bunch.list.length +
+      (bunch.list.length === 1 ? ' piece. ' : ' pieces. ') +
+      'Click any of them to edit just that one. Escape comes back to the group.'
+    $('groupSizeField').hidden = [...kinds].every((kind) => fixedSize({ kind }))
+    $('groupSize').value = 100
+    $('groupSizeOut').textContent = 'As placed'
+  }
+  let resizing = false
+  $('groupSize').oninput = () => {
+    if (!isGroup()) return
+    if (!resizing) {
+      change()
+      dim()
+    }
+    resizing = true
+    const by = $('groupSize').value / 100
+    $('groupSizeOut').textContent = Math.round(by * 100) + '%'
+    for (const { o, w, h, d } of bunch.list) {
+      if (fixedSize(o)) continue
+      const most = o.kind === 'Terrain' ? 400 : 150
+      Object.assign(o, {
+        w: clamp(w * by, 0.1, most),
+        h: clamp(h * by, 0.1, most),
+        d: clamp(d * by, 0.1, most),
+      })
+      if (o.kind === 'Prop') props.move(o)
+      else if (o.kind !== 'Terrain') positionAsset(models.get(o.id), o)
+    }
+  }
+  $('groupSize').onchange = () => {
+    if (resizing) redraw()
+    resizing = false
+  }
+  $('groupShuffle').onclick = () => {
+    if (!isGroup()) return
+    change()
+    for (const { o } of bunch.list)
+      if (o.kind === 'Terrain') o.seed = randomSeed()
+      else o.yaw = Math.random() * 360
+    redraw()
+  }
+  $('ungroup').onclick = () => {
+    if (!isGroup()) return
+    change()
+    for (const { o } of bunch.list) delete o.group
+    selected = null
+    redraw()
+    notify('Ungrouped. Each piece is on its own now')
+  }
+  $('wholeGroup').onclick = () => select(current()?.group)
+  $('leaveGroup').onclick = () => {
+    if (!current()?.group) return
+    change()
+    delete current().group
+    redraw()
   }
   const styled = (o) => ['Platform', 'Prop', 'Terrain'].includes(o.kind)
   // The colours a piece shows until you choose others.
@@ -857,10 +1020,15 @@ export async function createStudio(game) {
   const chosen = (value) => (value === '#ffffff' ? '#fefefe' : value)
   function lookEdit(id, event, apply) {
     $(id)[event] = () => {
-      const o = current()
-      if (!o || o.native) return
+      const some = everyone().filter((o) => o && !o.native && (!isGroup() || styled(o))),
+        { value } = $(id)
+      if (!some.length) return
       change()
-      apply(o, $(id).value)
+      for (const o of some) {
+        // Glass needs a piece of its own, so land in a mixed group keeps its look.
+        if (id === 'effect' && o.kind === 'Terrain' && effects[value]?.pieces) continue
+        apply(o, value)
+      }
       redraw()
     }
   }
@@ -1035,6 +1203,7 @@ export async function createStudio(game) {
     asset = brush = ''
     flat = null
     if (fixedSize(current()) && ['scale', 'extrude'].includes(mode)) mode = 'translate'
+    if (isGroup() && mode === 'extrude') mode = 'scale'
     variants.clear()
     for (const b of $('brushes').children) b.classList.remove('on')
     for (const k of ['select', 'translate', 'rotate', 'scale', 'extrude'])
@@ -1045,6 +1214,7 @@ export async function createStudio(game) {
       gizmo.attach(models.get(selected))
       // Areas stay upright, so they only turn.
       gizmo.showX = gizmo.showZ = !(upright(current()) && mode === 'rotate')
+      gizmo.showY = !(isGroup() && mode === 'scale')
       fields()
     }
     $('hint').textContent =
@@ -1052,11 +1222,73 @@ export async function createStudio(game) {
         ? 'Drag a coloured face handle · Opposite face stays fixed'
         : mode === 'rotate'
           ? 'Drag a ring · X pitch · Y yaw · Z roll'
-          : chrome.tool === 'areasTab' && !current()
-            ? 'Click a box to edit it, or draw a new one'
-            : 'Click to select · Drag to orbit · Right-drag to look around'
+          : isGroup()
+            ? mode === 'scale'
+              ? 'Drag to spread the group out or bring it closer together'
+              : 'Whole group · Click one of its pieces to edit just that one'
+            : chrome.tool === 'areasTab' && !current()
+              ? 'Click a box to edit it, or draw a new one'
+              : 'Click to select · Drag to orbit · Right-drag to look around'
+  }
+  // A prop edited on its own steps out of its batch and gets a model.
+  let lifted = null
+  function lift(id) {
+    const o = draft.objects.find((item) => item.id === id)
+    if (o?.kind !== 'Prop') return
+    const m = makeAsset(o, kit)
+    models.set(id, m)
+    layer.add(m)
+    props.hide(id)
+    lifted = id
+  }
+  function lower() {
+    if (!lifted) return
+    if (models.has(lifted)) dispose(models.get(lifted))
+    models.delete(lifted)
+    const o = draft.objects.find((item) => item.id === lifted)
+    if (o) props.move(o)
+    lifted = null
+  }
+  // Pieces in a group come as one. Once the group is held, a click picks one out.
+  function picked(id) {
+    const group = draft.objects.find((o) => o.id === id)?.group
+    if (!group || selected === group) return id
+    return draft.objects.find((o) => o.id === selected)?.group === group ? id : group
+  }
+  const glowMaterial = new T.MeshBasicMaterial({
+    color: 0x83ffed,
+    opacity: 0.2,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  })
+  let glow = null,
+    bunch = null
+  function dim() {
+    if (!glow) return
+    for (const copy of glow.children) {
+      copy.geometry.dispose()
+      copy.dispose()
+    }
+    glow.removeFromParent()
+    glow = null
+  }
+  function moveGroup() {
+    groups.carry(bunch, sourceObject, $('groupFollow').checked)
+    for (const { o } of bunch.list)
+      if (o.kind === 'Prop') props.move(o)
+      else if (o.kind === 'Terrain') {
+        // Land is drawn again once it lands.
+        models.get(o.id).position.copy(o)
+        models.get(o.id).rotation.y = T.MathUtils.degToRad(o.yaw)
+      } else positionAsset(models.get(o.id), o)
   }
   function select(id) {
+    dim()
+    lower()
+    bunch = null
     if (sourceProxy) {
       models.delete(sourceObject.id)
       dispose(sourceProxy)
@@ -1082,7 +1314,18 @@ export async function createStudio(game) {
       sourceProxy = native.proxy(sourceObject)
       helpers.add(sourceProxy)
       models.set(id, sourceProxy)
-    } else if (!draft.objects.some((o) => o.id === id)) selected = null
+    } else if ((sourceObject = groups.get(id))) {
+      bunch = groups.grab(sourceObject)
+      sourceProxy = native.proxy(sourceObject)
+      helpers.add(sourceProxy)
+      models.set(id, sourceProxy)
+      glow = props.glow(
+        bunch.list.map(({ o }) => o.id),
+        glowMaterial,
+      )
+      helpers.add(glow)
+    } else if (draft.objects.some((o) => o.id === id)) lift(id)
+    else selected = null
     areas.show(
       chrome.tool === 'areasTab' || isArea() || (!!session.mode && $('boundsShow').checked),
     )
@@ -1123,7 +1366,9 @@ export async function createStudio(game) {
       models.delete(sourceObject.id)
     }
     sourceProxy = sourceObject = null
+    lower()
     syncLand()
+    props.sync(draft.objects.filter((o) => o.kind === 'Prop'))
     const keep = new Set(draft.objects.map((o) => o.id))
     for (const [id, m] of models)
       if (!keep.has(id)) {
@@ -1135,6 +1380,7 @@ export async function createStudio(game) {
     kit.sync(draft.style, native.entries, areas.placeFor)
     kit.general($, draft)
     for (const o of draft.objects) {
+      if (o.kind === 'Prop') continue
       const old = models.get(o.id)
       const signature = JSON.stringify({ ...o, model: undefined }, brief)
       if (
@@ -1156,9 +1402,9 @@ export async function createStudio(game) {
     }
     renderer.shadowMap.needsUpdate = true
     // Keep the tool in hand, such as Extrude, while the piece is drawn again.
-    const held = mode
+    const last = mode
     select(selected)
-    if (current() && held !== 'select') tool(held)
+    if (current() && last !== 'select') tool(last)
     colliders()
   }
   function refresh(soil = false) {
@@ -1268,6 +1514,7 @@ export async function createStudio(game) {
       minimap.refresh()
       $('report').textContent = ''
       document.title = 'Skybound Studio · ' + title
+      if (ready) sceneTitle.opened(n)
       notify(
         file
           ? 'Opened src/worlds/files/' + file + '.json'
@@ -1468,7 +1715,7 @@ export async function createStudio(game) {
     helpers.visible = true
   }
   function updateModel(o) {
-    if (isArea() || (o.kind === 'Collectible' && !session.mode)) {
+    if (isArea() || isGroup() || (o.kind === 'Collectible' && !session.mode)) {
       commitSource()
       redraw()
       return
@@ -1526,7 +1773,7 @@ export async function createStudio(game) {
   $('customise').onclick = () => {
     const old = current(),
       p = native.entries.get(selected)?.p
-    if (!old || draft.objects.length >= 1500) return
+    if (!old || draft.objects.length >= objectLimit) return
     change()
     const base = piece('Platform', matchingStyle(p?.kind ?? old.kind))
     const o = { ...base, id: uid(base.style), parts: 12, yaw: p ? 0 : old.yaw, name: old.name }
@@ -1559,12 +1806,21 @@ export async function createStudio(game) {
       else if (fixedSize(o) && 'whd'.includes(k)) return
       else
         o[k] = 'whd'.includes(k)
-          ? number(k, 0.1, isArea() ? 1200 : o.kind === 'Terrain' ? 400 : 150)
+          ? number(k, 0.1, isArea() || isGroup() ? 1200 : o.kind === 'Terrain' ? 400 : 150)
           : number(k, -1500, 1500)
+      if (isGroup()) moveGroup()
       updateModel(o)
       hierarchy()
     }
   $('ground').onclick = () => {
+    if (isGroup()) {
+      change()
+      for (const { o } of bunch.list) {
+        const y = o.kind === 'Terrain' ? surface.baseHeight(o.x, o.z) : surface.height(o.x, o.z)
+        if (Number.isFinite(y)) o.y = y
+      }
+      return redraw()
+    }
     const o = current(),
       y = o.kind === 'Terrain' ? surface.baseHeight(o.x, o.z) : surface.height(o.x, o.z)
     if (Number.isFinite(y)) {
@@ -1577,7 +1833,12 @@ export async function createStudio(game) {
     if (!current()) return
     change()
     if (isArea()) areas.remove(selected)
-    else if (sourceObject) {
+    else if (isGroup()) {
+      const gone = new Set(bunch.list.map(({ o }) => o.id))
+      for (const route of draft.routes ?? [])
+        route.steps = route.steps.filter((step) => !gone.has(step.id))
+      draft.objects = draft.objects.filter((o) => !gone.has(o.id))
+    } else if (sourceObject) {
       sourceObject.removed = true
       commitSource()
     } else {
@@ -1598,10 +1859,11 @@ export async function createStudio(game) {
   }
   $('clone').onclick = () => {
     if (isArea()) return areas.copy(selected)
+    if (isGroup()) return cloneGroup()
     if (
       sourceObject ||
       !current() ||
-      draft.objects.length >= 1500 ||
+      draft.objects.length >= objectLimit ||
       (!session.mode && current().kind === 'Collectible' && !room('Collectible'))
     )
       return notify('This world has no room for another')
@@ -1611,6 +1873,29 @@ export async function createStudio(game) {
     o.x += o.w + 1
     draft.objects.push(o)
     selected = o.id
+    redraw()
+  }
+  function cloneGroup() {
+    const list = bunch.list.map((item) => item.o),
+      rings = list.filter((o) => o.kind === 'Collectible').length
+    if (
+      draft.objects.length + list.length > objectLimit ||
+      (rings && !session.mode && rings > room('Collectible'))
+    )
+      return notify('This ' + (session.mode ? 'level' : 'world') + ' has no room for another group')
+    change()
+    const used = names(),
+      group = uid('group', used),
+      step = bunch.from.w + 2
+    for (const old of list) {
+      const o = { ...copyOf(old), group, x: old.x + step }
+      o.id = uid(o.style ?? o.shape ?? o.kind, used)
+      const from = surface.height(old.x, old.z),
+        to = surface.height(o.x, o.z)
+      if (Math.abs(old.y - from) < 0.4 && Number.isFinite(to)) o.y += to - from
+      draft.objects.push(o)
+    }
+    selected = group
     redraw()
   }
   const snap = () => Number($('snap').value) || 0
@@ -1631,17 +1916,29 @@ export async function createStudio(game) {
     () => updateModel(current()),
   )
   $('snap').onchange = () => gizmo.setTranslationSnap(snap() || null)
+  let moved = false
   gizmo.addEventListener('dragging-changed', (e) => {
     dragging = e.value
     orbit.enabled = !dragging
-    if (dragging) change()
-    else if (current()) updateModel(current())
+    if (dragging) {
+      moved = false
+      change()
+      dim()
+    } else {
+      // A click on a handle that moved nothing leaves no undo step.
+      if (!moved) {
+        past.pop()
+        setDirty(dirty)
+      }
+      if (current()) updateModel(current())
+    }
   })
   gizmo.addEventListener('objectChange', () => {
     const m = gizmo.object,
       o = current()
     if (!m || !o) return
-    const most = isArea() ? 1200 : o.kind === 'Terrain' ? 400 : 150
+    moved = true
+    const most = isArea() || isGroup() ? 1200 : o.kind === 'Terrain' ? 400 : 150
     Object.assign(o, vec(m.position), {
       w: clamp(m.scale.x, 0.1, most),
       h: clamp(m.scale.y, 0.1, most),
@@ -1653,6 +1950,7 @@ export async function createStudio(game) {
     o.roll = T.MathUtils.radToDeg(rot.z)
     if (o.native) native.apply(o)
     if (isArea()) areas.follow(o)
+    if (isGroup()) moveGroup()
     if (o.kind === 'Platform') fitPlatform(m, o)
     if (o.kind === 'Prop') fitProp(m, o)
     if (o.kind === 'Terrain') {
@@ -1801,7 +2099,7 @@ export async function createStudio(game) {
     const pieces = trainingRoute(p, yaw, number('gap', 0, 18), number('rise', -4, 4))
     if (
       pieces.some((o) => Math.max(Math.abs(o.x), Math.abs(o.z)) > region.limit - 3) ||
-      draft.objects.length + pieces.length > 1500
+      draft.objects.length + pieces.length > objectLimit
     )
       return notify('Not enough space for the route')
     change()
@@ -1813,13 +2111,61 @@ export async function createStudio(game) {
     orbit.update()
     notify('Practice route ready · Play here starts on deck 1')
   }
+  // Scatter places many at once. Props are cheap to draw, the rest less so.
+  const scattered = ['Platform', 'Prop', 'Terrain', 'Replica', ...gameplay]
+  const scatterMost = (kind) =>
+    kind === 'Prop' ? 2000 : kind === 'Terrain' ? 40 : kind === 'Replica' ? 100 : 300
+  let many = false
+  const spreading = () =>
+    many &&
+    (scattered.includes(asset) || catalog[asset]?.group === 'Earlier draft') &&
+    !(asset === 'Collectible' && !session.mode && !session.studioBlank)
+  const spread = () => ({
+    count: Math.round(number('scatter', 2, 2000)),
+    radius: number('radius', 2, 200),
+    apart: number('apart', 0, 20),
+    vary: number('vary', 0, 80) / 100,
+    turn: $('scatterTurn').checked,
+    dry: $('scatterDry').checked,
+  })
+  function snapped({ x, z }) {
+    const step = snap()
+    return step ? { x: Math.round(x / step) * step, z: Math.round(z / step) * step } : { x, z }
+  }
+  function setMany(value) {
+    many = value
+    $('placeOne').classList.toggle('on', !many)
+    $('placeMany').classList.toggle('on', many)
+    $('scatterMore').hidden = !many
+    mask.hide()
+    scatterText()
+  }
+  function scatterText() {
+    const { count, radius, apart, vary } = spread()
+    $('scatterRange').value = Math.round((100 * Math.log(count / 2)) / Math.log(1000))
+    $('radiusOut').textContent = radius + ' m'
+    $('apartOut').textContent = apart ? apart + ' m' : 'Any'
+    $('varyOut').textContent = vary ? '± ' + Math.round(vary * 100) + '%' : 'None'
+    $('scatterNote').textContent =
+      'Pick an asset, then click the ground. It lands as one group. Up to 2,000 props, 300 platforms or pickups, or 40 land shapes at once.'
+  }
+  $('placeOne').onclick = () => setMany(false)
+  $('placeMany').onclick = () => setMany(true)
+  // Fine steps for a few copies, big ones for a forest.
+  $('scatterRange').oninput = () => {
+    $('scatter').value = Math.round(2 * 1000 ** ($('scatterRange').value / 100))
+    scatterText()
+  }
+  for (const id of ['scatter', 'radius', 'apart', 'vary']) $(id).oninput = scatterText
+  $('scatter').onchange = () => ($('scatter').value = spread().count)
+  setMany(false)
   // How many more of a kind this scene can hold.
   function room(kind) {
     const have = draft.objects.filter((o) => o.kind === kind).length
     if (kind === 'Collectible' && !session.mode)
       return (draft.world ? rules[draft.world.rules] : region.isles ? 500 : 300) - have
     if (kind === 'Puzzle piece') return 12 - have
-    return 1500
+    return Infinity
   }
   function place(point, repeat) {
     if (asset === 'Out of bounds') return areas.drop(point)
@@ -1841,45 +2187,76 @@ export async function createStudio(game) {
       redraw()
       return
     }
-    const count = Math.min(
-      room(asset),
-      1500 - draft.objects.length,
-      Math.floor(number('scatter', 1, 30)),
-    )
-    if (!count) return notify('Object limit reached')
     const kind = asset,
       def = variant ?? catalog[kind],
-      spacing = snap()
+      wanted = spreading() ? spread() : { count: 1, vary: 0 },
+      free = Math.min(room(kind), objectLimit - draft.objects.length),
+      count = Math.min(free, scatterMost(kind), wanted.count)
+    if (count < 1) return notify('No room for more of these here')
+    const wet = (x, z) => terrain.water.waterAt(x, z) > surface.height(x, z) + 0.1
+    const spots =
+      count > 1
+        ? scatterSpots(
+            {
+              ...wanted,
+              count,
+              snap: snap(),
+              allowed: (x, z) =>
+                Math.max(Math.abs(x), Math.abs(z)) <= region.limit && !(wanted.dry && wet(x, z)),
+            },
+            point,
+          )
+        : [snapped(point)]
+    if (!spots.length) return notify('Nothing fits there. Try more spread, or allow water')
     change()
-    for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2,
-        r = i ? Math.sqrt(Math.random()) * number('radius', 2, 60) : 0
-      let x = point.x + Math.cos(angle) * r,
-        z = point.z + Math.sin(angle) * r
-      if (spacing) {
-        x = Math.round(x / spacing) * spacing
-        z = Math.round(z / spacing) * spacing
-      }
-      if (Math.max(Math.abs(x), Math.abs(z)) > region.limit) continue
-      const y = i ? surface.height(x, z) : point.y
-      const title = def.name ?? kind,
-        same = draft.objects.filter((o) => o.name.startsWith(title)).length
+    const used = names(),
+      group = spots.length > 1 ? uid('group', used) : undefined,
+      title = def.name ?? kind
+    let same = draft.world ? 0 : draft.objects.filter((o) => o.name.startsWith(title)).length
+    spots.forEach(({ x, z }, i) => {
+      const on = surface.height(x, z),
+        size = fixedSize({ kind }) ? 1 : 1 + wanted.vary * (Math.random() * 2 - 1),
+        most = kind === 'Terrain' ? 400 : 150
       const o = {
         ...def,
         ...(def.arrows && { arrows: def.arrows.map((a) => ({ ...a })) }),
         x,
-        y,
+        // The first lands exactly where you clicked, such as on a deck.
+        y: i || !Number.isFinite(point.y) ? on : point.y,
         z,
+        w: clamp(def.w * size, 0.1, most),
+        h: clamp(def.h * size, 0.1, most),
+        d: clamp(def.d * size, 0.1, most),
         kind,
-        name: draft.world ? title : title + ' ' + (same + 1),
-        id: uid(def.style ?? def.shape ?? kind),
-        yaw: i && !def.solid && kind !== 'Terrain' ? Math.round(Math.random() * 24) * 15 : 0,
+        group,
+        name: draft.world ? title : title + ' ' + ++same,
+        id: uid(def.style ?? def.shape ?? kind, used),
+        yaw: 0,
         parts: def.parts ?? 12,
       }
-      if (kind === 'Terrain') o.seed ??= randomSeed()
+      // Collision boxes stay level with the map, so solid pieces take quarter turns.
+      if (group && wanted.turn)
+        o.yaw = def.solid ? Math.floor(Math.random() * 4) * 90 : Math.round(Math.random() * 72) * 5
+      if (group === undefined) delete o.group
+      if (kind === 'Terrain') {
+        if (group) o.seed = randomSeed()
+        else o.seed ??= randomSeed()
+      }
       draft.objects.push(o)
-      selected = o.id
-    }
+      selected = group ?? o.id
+    })
+    if (group)
+      notify(
+        spots.length < wanted.count
+          ? 'Placed ' +
+              spots.length +
+              ' of ' +
+              wanted.count +
+              (spots.length < count
+                ? '. More spread or less space between them fits the rest'
+                : '. That is the most at once here')
+          : 'Placed ' + spots.length + ' as one group',
+      )
     redraw()
     if (repeat) {
       if (def !== catalog[kind]) chooseVariant(def, kind)
@@ -1926,6 +2303,8 @@ export async function createStudio(game) {
     const placed = ray.intersectObject(layer, true)[0],
       stock = native.pick(ray)
     if (placed && (!stock || placed.distance < stock.distance)) {
+      const prop = props.owner(placed)
+      if (prop) return prop
       let obj = placed.object
       while (obj.parent && obj.parent !== layer) obj = obj.parent
       return obj.userData.id
@@ -1947,7 +2326,12 @@ export async function createStudio(game) {
       return
     }
     const r = native.entries.get(id)
-    const o = r ? (draft.edits[id] ?? native.describe(r)) : draft.objects.find((m) => m.id === id)
+    const together = r ? [] : groups.members(id)
+    const o = r
+      ? (draft.edits[id] ?? native.describe(r))
+      : together.length
+        ? { name: groups.titleOf(together) }
+        : draft.objects.find((m) => m.id === id)
     if (!o || o.removed) return
     hoverId = id
     hover = new T.Group()
@@ -1974,10 +2358,15 @@ export async function createStudio(game) {
       const matrix = new T.Matrix4()
       r.mesh.getMatrixAt(r.index, matrix)
       highlight(r.mesh.geometry.clone(), matrix)
-    } else
-      (r?.root ?? models.get(id)).traverse((n) => {
-        if (n.isMesh) highlight(n.geometry.clone(), n.matrixWorld)
-      })
+    } else if (r) r.root.traverse(outlineMesh)
+    else {
+      const ids = together.length ? together.map((p) => p.id) : [id]
+      hover.add(props.glow(ids, mat))
+      for (const one of ids.slice(0, 150)) models.get(one)?.traverse(outlineMesh)
+    }
+    function outlineMesh(n) {
+      if (n.isMesh) highlight(n.geometry.clone(), n.matrixWorld)
+    }
     helpers.add(hover)
     $('hint').textContent = o.name + ' · Click to select'
     viewport.style.cursor = 'pointer'
@@ -2094,7 +2483,13 @@ export async function createStudio(game) {
         held = e
         paint(p, shape)
       }
-    } else if (!asset || (asset === 'Collectible' && !relocate && !session.mode)) preview(pick())
+    } else if (!asset || (asset === 'Collectible' && !relocate && !session.mode))
+      preview(picked(pick()))
+    else if (spreading()) {
+      const p = volume.hit(ray)
+      if (p) mask.show(p, spread().radius, false, 0x76ffe1)
+      else mask.hide()
+    }
   }
   viewport.addEventListener('pointermove', (e) => {
     if (!e.buttons || painting) pointer = e
@@ -2184,7 +2579,7 @@ export async function createStudio(game) {
       if (p) place(p, e.shiftKey)
       else notify('Aim at terrain or a structure')
     } else {
-      select(pick())
+      select(picked(pick()))
     }
   })
   // Play a world file exactly as the game would, then come back to the draft.
@@ -2295,13 +2690,19 @@ export async function createStudio(game) {
       if (e.code === 'Escape') {
         measuring = null
         chrome.close()
-        const active = brush || liquid
-        select(null)
+        const active = brush || liquid,
+          back = !active && !asset && !sourceObject && current()?.group
+        select(back || null)
+        if (back) return
         if (active && chrome.tool !== 'library') chrome.open('library')
       }
       if (e.code === 'Tab') {
         e.preventDefault()
         $('hidePanels').click()
+      }
+      if (spreading() && ['BracketLeft', 'BracketRight'].includes(e.code)) {
+        $('radius').value = spread().radius + (e.code === 'BracketLeft' ? -2 : 2)
+        scatterText()
       }
       if (brush && ['BracketLeft', 'BracketRight'].includes(e.code)) {
         $('worldRadius').value =
@@ -2375,6 +2776,7 @@ export async function createStudio(game) {
     game.blocks.parent.visible = !value
     for (const [id, m] of models)
       if (m.parent === layer) m.visible = !value || !!volume.terrain.find(id)
+    props.root.visible = !value
     game.grove.visible = !value && !session.studioBlank
     renderer.shadowMap.needsUpdate = true
   }
@@ -2483,6 +2885,7 @@ export async function createStudio(game) {
   $('devOpen').onclick = () => dev?.open()
   const kept = await storage?.('recover').catch(() => null)
   await load(0)
+  ready = true
   // The developer tools note Highland's rings as they load, so open it first.
   const dev = await game.devTools({
     playing: () => test.active,
@@ -2511,6 +2914,7 @@ export async function createStudio(game) {
       play(true, kept.at)
       dev.arrive()
     }
-  }
+    sceneTitle.opened(kept.level)
+  } else await sceneTitle.menu()
   return { frame }
 }

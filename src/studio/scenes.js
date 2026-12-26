@@ -1,7 +1,8 @@
 import { sets, courseInfo, names } from '../levels/campaign.js'
 import { climates } from '../worlds/format/format.js'
 import { legacyCount, order, worlds } from '../worlds/registry.js'
-import { fileId, fileKey } from './files.js'
+import { fileId, fileKey, testWorld } from './files.js'
+import { node } from './hub.js'
 import { blank } from './project.js'
 
 function landscape(i) {
@@ -28,8 +29,10 @@ function landscape(i) {
   return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")'
 }
 
+const RECENT = 'studio-recent'
+
 // Course order is editorial. Persist using the same IDs as the existing drafts.
-export function scenes($, storage, load, getLevel, files) {
+export function scenes($, storage, load, getLevel, files, unsaved) {
   const dialog = $('browser'),
     grid = $('catalogue'),
     search = $('sceneSearch')
@@ -43,10 +46,34 @@ export function scenes($, storage, load, getLevel, files) {
         if (item) custom.set(item.id, item)
       }
   }
-  $('newScene').onclick = () => {
+  // Until something is opened there is no editor to go back to.
+  let started = false
+  let recent = []
+  try {
+    recent = JSON.parse(localStorage.getItem(RECENT) || '[]')
+  } catch {}
+  function note(id) {
+    recent = [id, ...recent.filter((other) => other !== id)].slice(0, 6)
+    try {
+      localStorage.setItem(RECENT, JSON.stringify(recent))
+    } catch {}
+  }
+  function choose(id) {
+    // Studio starts with Highland ready behind the menu, so it opens at once.
+    const same = id === getLevel()
+    started = true
+    dialog.close()
+    if (same) note(id)
+    else load(id)
+  }
+  function create(mode) {
+    $('newMode').value = mode
+    $('newMode').onchange()
     $('newForm').hidden = false
     $('newName').focus()
   }
+  $('newWorld').onclick = () => create('World')
+  $('newLevel').onclick = () => create('Level')
   $('cancelNew').onclick = () => ($('newForm').hidden = true)
   $('createScene').onclick = async () => {
     const name = $('newName').value.trim()
@@ -65,8 +92,7 @@ export function scenes($, storage, load, getLevel, files) {
         })
         $('newForm').hidden = true
         $('newName').value = $('createStatus').textContent = ''
-        dialog.close()
-        load(id)
+        choose(id)
       } catch (e) {
         $('createStatus').textContent = e.message
       }
@@ -87,8 +113,7 @@ export function scenes($, storage, load, getLevel, files) {
       custom.set(id, item)
       $('newForm').hidden = true
       $('newName').value = ''
-      dialog.close()
-      load(id)
+      choose(id)
     } catch {
       $('createStatus').textContent = 'Could not save. Check available storage.'
     }
@@ -106,141 +131,179 @@ export function scenes($, storage, load, getLevel, files) {
   try {
     pins = JSON.parse(sessionStorage.getItem('studio-pins') || '[]')
   } catch {}
+  const climateNames = ['Highland', 'Desert', 'Tropical'],
+    tones = ['#90efad', '#ffc088', '#80d8ff']
+  function pinned(id) {
+    const on = pins.includes(id),
+      b = node('button', { className: 'pin', textContent: on ? '★' : '☆' })
+    b.title = on ? 'Unpin' : 'Pin'
+    b.onclick = () => {
+      pins = on ? pins.filter((n) => n !== id) : [...pins, id]
+      try {
+        sessionStorage.setItem('studio-pins', JSON.stringify(pins))
+      } catch {}
+      render()
+    }
+    return b
+  }
+  // What a card says about a scene. Nothing for one that no longer exists.
+  function describe(id) {
+    const own = show.info(id)
+    if (own?.file) {
+      const at = order.indexOf(own.source)
+      return {
+        world: true,
+        env: own.env,
+        title: own.name,
+        tag:
+          id === testWorld ? 'TEST WORLD' : at < 0 ? 'NOT IN THE GAME YET' : 'WORLD 0' + (at + 1),
+        text:
+          worlds[own.source].total +
+          (worlds[own.source].total === 1 ? ' collectible · ' : ' collectibles · ') +
+          climateNames[own.env],
+      }
+    }
+    if (own)
+      return {
+        world: own.world,
+        env: own.env,
+        title: own.name,
+        tag: own.world ? 'OLDER WORLD DRAFT' : 'YOUR LEVEL',
+        text: (own.empty ? 'Blank' : 'Starter') + ' · ' + climateNames[own.env],
+      }
+    if (!titles[id]) return null
+    if (id < 3)
+      return {
+        world: true,
+        env: id,
+        title: titles[id],
+        tag: 'WORLD 0' + (order.indexOf(id) + 1),
+        text: worlds[id].total + ' collectibles · ' + (id === 2 ? 'Checkpoint' : 'Standard'),
+      }
+    const course = courseInfo(id - 2)
+    return {
+      title: titles[id],
+      tone: course.color,
+      tag: 'LEVEL ' + String(id - 2).padStart(2, '0'),
+      text: course.skill,
+      set: sets[course.set].title,
+    }
+  }
+  function card(id, info = describe(id)) {
+    const open = node(
+        'button',
+        { className: 'openScene', onclick: () => choose(id) },
+        node('small', { textContent: info.tag + (saved.has(id) ? ' · SAVED' : '') }),
+        node('b', { textContent: info.title }),
+        node('span', { textContent: info.text }),
+      ),
+      tile = node('div', { className: info.world ? 'worldCard' : 'courseCard' }, open, pinned(id))
+    tile.dataset.scene = id
+    if (info.world) tile.style.setProperty('--landscape', landscape(info.env))
+    tile.style.setProperty('--tone', info.tone ?? tones[info.env])
+    if (started && id === getLevel()) {
+      open.classList.add('current')
+      open.firstChild.append(unsaved() ? ' · OPEN, UNSAVED' : ' · OPEN')
+    }
+    return tile
+  }
   function render() {
     grid.replaceChildren()
     const query = search.value.trim().toLowerCase()
-    const mine = document.createElement('section')
-    mine.innerHTML = '<h3>Older drafts and levels</h3>'
-    for (const item of custom.values()) {
-      if (
-        (scope === 'Pinned' && !pins.includes(item.id)) ||
-        (scope === 'Levels' && item.world) ||
-        (scope === 'Worlds' && !item.world) ||
-        !item.name.toLowerCase().includes(query)
-      )
-        continue
-      const tile = document.createElement('div'),
-        open = document.createElement('button')
-      open.className = 'openScene'
-      open.innerHTML = '<small></small><b></b><span></span>'
-      open.children[0].textContent = item.world
-        ? item.checkpoint
-          ? 'Checkpoint world'
-          : 'Regular world'
-        : 'Level'
-      open.children[1].textContent = item.name
-      open.children[2].textContent =
-        (item.empty ? 'Blank' : 'Starter') + ' · ' + ['Highland', 'Desert', 'Tropical'][item.env]
-      open.classList.toggle('current', item.id === getLevel())
-      open.onclick = () => {
-        dialog.close()
-        if (item.id !== getLevel()) load(item.id)
-      }
-      const pin = document.createElement('button')
-      pin.className = 'pin'
-      pin.textContent = pins.includes(item.id) ? '★' : '☆'
-      pin.onclick = () => {
-        pins = pins.includes(item.id) ? pins.filter((i) => i !== item.id) : [...pins, item.id]
-        sessionStorage.setItem('studio-pins', JSON.stringify(pins))
-        render()
-      }
-      tile.append(open, pin)
-      mine.append(tile)
+    const wanted = (id) => {
+      const info = describe(id)
+      if (!info) return false
+      if (scope === 'Pinned' && !pins.includes(id)) return false
+      if (scope === 'Drafts' && !saved.has(id) && !custom.has(id)) return false
+      if ((scope === 'Worlds' && !info.world) || (scope === 'Levels' && info.world)) return false
+      return [info.title, info.tag, info.text, info.set].join(' ').toLowerCase().includes(query)
     }
-    function group(groupName, ids) {
-      const section = document.createElement('section')
-      const heading = document.createElement('h3')
-      heading.textContent = groupName
-      section.append(heading)
-      for (const id of ids) {
-        const course = id >= 3 ? courseInfo(id - 2) : null,
-          file = show.info(id),
-          title = file?.name ?? titles[id]
-        if ((scope === 'Pinned' && !pins.includes(id)) || (scope === 'Drafts' && !saved.has(id)))
-          continue
-        if ((scope === 'Worlds' && course) || (scope === 'Levels' && !course)) continue
-        const subtitle = course
-          ? course.skill
-          : file
-            ? worlds[file.source].total +
-              ' collectibles · ' +
-              (order.includes(file.source) ? 'In the game' : 'Not in the game yet')
-            : worlds[id].total + ' collectibles · ' + (id === 2 ? 'Checkpoint' : 'Standard')
-        if (!(title + ' ' + groupName + ' ' + subtitle).toLowerCase().includes(query)) continue
-        const tile = document.createElement('div')
-        tile.className = course ? 'courseCard' : 'worldCard'
-        tile.dataset.scene = id
-        if (!course) tile.style.setProperty('--landscape', landscape(file?.env ?? id))
-        tile.style.setProperty(
-          '--tone',
-          course?.color ?? ['#90efad', '#ffc088', '#80d8ff'][file?.env ?? id],
+    function group(title, ids, className = '') {
+      const cards = ids.filter(wanted).map((id) => card(id))
+      if (!cards.length) return
+      grid.append(node('section', { className }, node('h3', { textContent: title }), ...cards))
+      return true
+    }
+    // The first screen offers the way back in, with the test world beside it.
+    if (scope === 'All' && !query) {
+      const back = recent.filter((id) => id !== testWorld && describe(id)).slice(0, 3),
+        top = node('div', { className: 'menuTop' })
+      if (back.length)
+        top.append(
+          node(
+            'section',
+            { className: 'recent' },
+            node('h3', { textContent: 'Pick up where you left off' }),
+            ...back.map((id) => card(id)),
+          ),
         )
-        const open = document.createElement('button')
-        open.className = 'openScene'
-        open.innerHTML =
-          '<small>' +
-          (course
-            ? 'LEVEL ' + String(id - 2).padStart(2, '0')
-            : file
-              ? 'WORLD FILE'
-              : 'WORLD 0' + (id + 1)) +
-          (saved.has(id) ? ' · SAVED' : '') +
-          '</small><b></b><span>' +
-          subtitle +
-          '</span>'
-        open.querySelector('b').textContent = title
-        if (id === getLevel()) {
-          open.classList.add('current')
-          open.querySelector('small').append(' · OPEN')
-        }
-        open.onclick = () => {
-          dialog.close()
-          if (id !== getLevel()) load(id)
-        }
-        const pin = document.createElement('button')
-        pin.textContent = pins.includes(id) ? '★' : '☆'
-        pin.title = (pins.includes(id) ? 'Unpin ' : 'Pin ') + title
-        pin.className = 'pin'
-        pin.onclick = () => {
-          pins = pins.includes(id) ? pins.filter((n) => n !== id) : [...pins, id]
-          try {
-            sessionStorage.setItem('studio-pins', JSON.stringify(pins))
-          } catch {}
-          render()
-        }
-        tile.append(open, pin)
-        section.append(tile)
-      }
-      if (section.children.length > 1) grid.append(section)
+      if (describe(testWorld))
+        top.append(
+          node(
+            'section',
+            { className: 'test' },
+            node('h3', { textContent: 'Test world' }),
+            card(testWorld, {
+              ...describe(testWorld),
+              text: 'Try any tool here. Players never see it.',
+            }),
+          ),
+        )
+      grid.append(top)
     }
+    const key = (i) => (i < legacyCount ? i : fileKey(worlds[i].id)),
+      all = worlds.map((_, i) => i)
+    group('Worlds in the game', order.map(key))
     group(
-      'World files',
-      worlds.slice(legacyCount).map((w) => fileKey(w.id)),
+      'Your worlds, not in the game yet',
+      all
+        .filter((i) => !order.includes(i))
+        .map(key)
+        .filter((id) => id !== testWorld),
     )
-    group('Legacy worlds', [0, 1, 2])
-    if (mine.childElementCount > 1) grid.append(mine)
+    if (scope !== 'All' || query) group('Test world', [testWorld])
+    group('Your levels and older drafts', [...custom.keys()])
     for (const set of sets)
       group(
-        set.title,
+        'Levels · ' + set.title,
         set.ids.map((id) => id + 2),
       )
     if (!grid.childElementCount)
       grid.textContent = 'No matching scenes. Try All or clear the search.'
   }
-  $('browse').onclick = async () => {
+  // The same menu fills the page at the start, or pops up over the editor.
+  async function menu(full) {
+    dialog.classList.toggle('full', full)
+    $('fullMenu').hidden = full
+    $('closeBrowser').hidden = !started
+    $('closeBrowser').textContent = full ? 'Back to the editor' : '×'
+    $('menuTitle').hidden = full
+    $('menuLogo').hidden = !full
+    if (dialog.open) dialog.close()
     search.value = ''
+    $('newForm').hidden = true
     dialog.showModal()
-    search.focus()
+    if (!full) search.focus()
+    dialog.scrollTop = grid.scrollTop = 0
     try {
       await readCustom()
       saved = new Set(
         ((await storage?.keys()) ?? [])
           .filter((k) => String(k).startsWith('scene:'))
-          .map((k) => Number(k.split(':')[1])),
+          .map((k) => k.slice(6))
+          .map((k) => (/^\d+$/.test(k) ? Number(k) : k))
+          // World files keep their music here, which isn't a draft.
+          .filter((k) => !fileId(k)),
       )
     } catch {}
     render()
   }
+  dialog.addEventListener('cancel', (e) => {
+    if (!started) e.preventDefault()
+  })
+  $('browse').onclick = () => menu(false)
+  $('mainMenu').onclick = $('fullMenu').onclick = () => menu(true)
+  $('menuOrder').onclick = () => $('worldOrder').click()
   $('closeBrowser').onclick = () => dialog.close()
   search.oninput = render
   $('filters').onclick = (e) => {
@@ -256,7 +319,7 @@ export function scenes($, storage, load, getLevel, files) {
       2,
       ...worlds.slice(legacyCount).map((w) => fileKey(w.id)),
       ...sets.flatMap((s) => s.ids.map((id) => id + 2)),
-    ]
+    ].filter((id) => id !== testWorld)
     load(sequence[(sequence.indexOf(getLevel()) + d + sequence.length) % sequence.length])
   }
   $('prevScene').onclick = () => step(-1)
@@ -267,7 +330,9 @@ export function scenes($, storage, load, getLevel, files) {
       $('sceneTitle').textContent = file.name
       $('sceneType').textContent = order.includes(file.source)
         ? 'World 0' + (order.indexOf(file.source) + 1)
-        : 'Unlisted world'
+        : id === testWorld
+          ? 'Test world'
+          : 'Unlisted world'
       return
     }
     if (custom.has(id)) {
@@ -301,6 +366,12 @@ export function scenes($, storage, load, getLevel, files) {
     }
   }
   show.ready = readCustom
+  show.menu = () => menu(true)
+  show.opened = (id) => {
+    started = true
+    if (dialog.open) dialog.close()
+    note(id)
+  }
   show.restore = async ({ template, draft, music }) => {
     if (!storage) throw Error('Browser storage is unavailable')
     const { world, source, env, empty, checkpoint, name } = template

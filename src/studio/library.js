@@ -305,13 +305,13 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
         : 'Nothing matches that search.'
   }
   $('search').oninput = filter
-  for (const b of $('assetTabs').children)
-    b.onclick = () => {
-      tab = b.id
-      for (const other of $('assetTabs').children) other.classList.toggle('on', b === other)
-      $('search').value = ''
-      filter()
-    }
+  function openTab(id) {
+    tab = id
+    for (const b of $('assetTabs').children) b.classList.toggle('on', b.id === id)
+    $('search').value = ''
+    return filter()
+  }
+  for (const b of $('assetTabs').children) b.onclick = () => openTab(b.id)
   async function save(o) {
     const value = o.native ? native.replica(native.entries.get(o.id)) : o
     if (!storage || !value) return notify('Cannot save this piece')
@@ -330,8 +330,6 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
       if (!$('shapeCards').childElementCount) $('shapeCards').append(...landItems().map(card))
     },
     clear: () => mark(null),
-    reset() {
-      $('kitTab').click()
-    },
+    reset: () => openTab('kitTab'),
   }
 }

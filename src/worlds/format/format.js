@@ -9,6 +9,8 @@ export const FORMAT = 1
 export const climates = ['highland', 'rift', 'isles']
 export const rules = { regular: 300, checkpoint: 500 }
 export const sizes = { standard: 320, large: 480 }
+// How many pieces one world or level can hold.
+export const objectLimit = 10000
 export const pieceCounts = [4, 8, 12]
 export const powers = ['jump', 'dash', 'surf']
 export const tokens = { ring: 'Ring', coin: 'Coin', slice: 'Slice' }
@@ -108,6 +110,12 @@ export function read(file) {
           Object.keys(effects).filter((id) => glass || !effects[id].pieces),
           where + ' "effect"',
         )
+  // Pieces with the same group are picked up and edited together.
+  const groupOf = (item, where) => {
+    if (item.group == null) return undefined
+    if (typeof item.group === 'string' && item.group) return item.group
+    bad(where + ' "group"', 'must be text, shared by every piece in the group')
+  }
   const looks = (item, where, usual = '#ffffff') => ({
     color: colour(item.color, where + ' "color"', usual),
     effect: effectOf(item, where),
@@ -226,6 +234,7 @@ export function read(file) {
       id: item.id,
       name: named(item, style?.name),
       style: item.style,
+      group: groupOf(item, where),
       ...body(item, where),
       solid: true,
       ...looks(item, where, style?.tint ? plainTint(item.material) : '#ffffff'),
@@ -258,6 +267,7 @@ export function read(file) {
       id: item.id,
       name: named(item, style?.name),
       style: item.style,
+      group: groupOf(item, where),
       ...body(item, where),
       solid: item.solid ?? !!style?.solid,
       repeat: item.repeat === true,
@@ -268,6 +278,7 @@ export function read(file) {
     add(one(item.kind, pickups, where + ' "kind"'), {
       id: item.id,
       name: named(item, item.kind),
+      group: groupOf(item, where),
       ...place(item, where),
       ...unit,
       solid: false,
@@ -278,6 +289,7 @@ export function read(file) {
     add('Collectible', {
       id: item.id,
       name: named(item, 'Collectible'),
+      group: groupOf(item, where),
       ...place(item, where),
       ...unit,
       solid: false,
@@ -300,11 +312,13 @@ export function read(file) {
     puzzle.pieces,
   )
   const terrain = each('terrain', (item, where) =>
-    readTerrain(item, where, { bad, body, one, amount, point, claim, colour, effectOf }),
+    readTerrain(item, where, { bad, body, one, amount, point, claim, colour, effectOf, groupOf }),
   )
   objects.push(...terrain)
 
   const known = new Map(objects.map((o) => [o.id, o]))
+  for (const group of new Set(objects.map((o) => o.group)))
+    if (known.has(group)) bad('group ' + group, 'has the same name as a piece')
   const routes = each('routes', (item, where) => {
     if (!Array.isArray(item.steps)) bad(where, 'needs a list of steps')
     return {
@@ -426,7 +440,8 @@ export function read(file) {
   return draft
 }
 
-function readTerrain(item, where, { body, one, amount, bad, point, claim, colour, effectOf }) {
+function readTerrain(item, where, tools) {
+  const { body, one, amount, bad, point, claim, colour, effectOf, groupOf } = tools
   const shape = one(item.shape, Object.keys(shapes), where + ' "shape"', 'hill'),
     { name, size, options } = shapes[shape]
   if (item.turn) bad(where, 'can only turn level. Use "yaw", in degrees')
@@ -434,6 +449,7 @@ function readTerrain(item, where, { body, one, amount, bad, point, claim, colour
     kind: 'Terrain',
     id: item.id,
     name: typeof item.name === 'string' ? item.name : name,
+    group: groupOf(item, where),
     shape,
     ...body({ size, ...item, turn: undefined }, where, 400),
     yaw: amount(item.yaw, where + ' "yaw"', 0),
@@ -551,14 +567,15 @@ export function write(draft) {
             pieces: pieces.map((o) => ({ id: o.id, at: xyz(o), hint: o.hint || undefined })),
           }
         : undefined,
-    collectibles: of('Collectible').map((o) => ({ id: o.id, at: xyz(o) })),
-    pickups: of(...pickups).map((o) => ({ id: o.id, kind: o.kind, at: xyz(o) })),
+    collectibles: of('Collectible').map((o) => ({ id: o.id, group: o.group, at: xyz(o) })),
+    pickups: of(...pickups).map((o) => ({ id: o.id, kind: o.kind, group: o.group, at: xyz(o) })),
     platforms: of('Platform').map((o) => {
       const style = platformStyles[o.style]
       return {
         id: o.id,
         style: o.style,
         name: o.name === style.name ? undefined : o.name,
+        group: o.group,
         at: xyz(o),
         size: size(o),
         turn: turn(o),
@@ -584,6 +601,7 @@ export function write(draft) {
       id: o.id,
       style: o.style,
       name: o.name === propStyles[o.style].name ? undefined : o.name,
+      group: o.group,
       at: xyz(o),
       size: size(o),
       turn: turn(o),
@@ -628,6 +646,7 @@ function writeTerrain(o, { xyz, size }) {
       id: o.id,
       shape: o.shape,
       name: o.name === name ? undefined : o.name,
+      group: o.group,
       at: xyz(o),
       size: size(o),
       yaw: num(o.yaw) || undefined,
