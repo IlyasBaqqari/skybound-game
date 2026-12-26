@@ -1,4 +1,3 @@
-import { firmFooting } from './collision.js'
 import { RUN } from './speeds.js'
 import { mechanics } from '../core/mechanics.js'
 import * as T from 'three'
@@ -20,6 +19,7 @@ export function createSurf({
   water,
   park,
   collectRings,
+  collision,
 }) {
   const { body, runner, limbs } = avatar
   const { waterAt } = water
@@ -62,7 +62,7 @@ export function createSurf({
 
   function markRunStart() {
     const floor = player.ground
-    const place = firmFooting(player)
+    const place = collision.canRespawnHere()
       ? { x: pos.x, y: pos.y, z: pos.z, surface: floor }
       : player.safe
     powerState.runStart = place && { ...place, heading: player.yaw }

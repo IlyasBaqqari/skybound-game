@@ -36,7 +36,8 @@ export const mechanics = {
     slideGrade: 1.2,
     fallGrade: 2.75,
     // A slide carries on until the ground is gentler than settleGrade, and a drop
-    // until it is gentler than catchGrade. The gaps stop them flickering.
+    // until it is gentler than catchGrade. The gaps stop them flickering. Respawn
+    // points have to be gentler than settleGrade too.
     settleGrade: 1,
     catchGrade: 2.5,
     // Seconds of footing kept when running from firm ground onto a steep bank.

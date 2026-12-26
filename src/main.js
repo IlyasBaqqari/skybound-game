@@ -421,6 +421,7 @@ const surf = createSurf({
   water,
   park,
   collectRings,
+  collision,
 })
 const { startSurf, collectRun, endSurf, runIncline } = surf
 const charging = createCharging({

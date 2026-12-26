@@ -46,6 +46,7 @@ export function createLocomotion({
     inside,
     canStep,
     below,
+    canRespawnHere,
   } = collision
   const { height } = surface
   const { wet, waterAt, deepWater } = water
@@ -95,15 +96,7 @@ export function createLocomotion({
   function updateSafeGround() {
     if (player.ground) {
       player.apex = pos.y
-      if (
-        !session.mode &&
-        // Never respawn on a hill that slides.
-        (!player.loose || powerState.surfTime > 0) &&
-        player.ground.kind !== 'ramp' &&
-        player.ground !== seaFloor &&
-        player.ground.kind !== 'tree' &&
-        player.ground.kind !== 'pad'
-      ) {
+      if (!session.mode && canRespawnHere()) {
         const p = player.ground
         if (
           p === fieldFloor ||

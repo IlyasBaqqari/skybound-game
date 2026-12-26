@@ -8,7 +8,7 @@ export function createSliding({ actor, terrain, collision, feedback, surf }) {
   const { avatar, player, pos, powerState } = actor
   const { surface, fieldFloor } = terrain
   const { height } = surface
-  const { move, STEP_HEIGHT } = collision
+  const { move, gradient, STEP_HEIGHT } = collision
   const { body, limbs } = avatar
   const { fall } = player
   // Where the runner was a moment ago, to notice when something is holding them.
@@ -16,12 +16,6 @@ export function createSliding({ actor, terrain, collision, feedback, surf }) {
   // How fast the runner was dropping down a face, to carry into a slide.
   let dropSpeed = 0
 
-  function gradient(reach, x = pos.x, z = pos.z) {
-    return [
-      (height(x + reach, z) - height(x - reach, z)) / (2 * reach),
-      (height(x, z + reach) - height(x, z - reach)) / (2 * reach),
-    ]
-  }
   // Both the hillside and the ground underfoot have to be steep. That leaves
   // narrow ledges on a cliff safe, and ignores a single tilted patch. Someone
   // already on their way down needs a wider ledge to stop on. At the foot of a
