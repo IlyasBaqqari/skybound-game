@@ -1,5 +1,5 @@
 *{box-sizing:border-box;touch-action:none;user-select:none}
-body{margin:0;background:#96d1ea;color:white;font:600 16px Barlow,sans-serif;overflow:hidden;--pad:clamp(16px,3vw,44px);--dark:#14292fe0;--deep:#14292f;--cream:#fbf3e2;--soft:#c9d2c4;--line:#fff2dc24;--accent:#f0764a}
+body{margin:0;background:#96d1ea;color:white;font:600 16px Barlow,sans-serif;overflow:hidden;--pad:clamp(16px,3vw,44px);--dark:#14292fe0;--deep:#14292f;--cream:#fbf3e2;--soft:#c9d2c4;--line:#fff2dc24;--accent:#ff7631}
 canvas{display:block}
 header,.right,.panel,#brand,#route div{display:flex;align-items:center}
 header{position:absolute;top:var(--pad);left:var(--pad);right:var(--pad);justify-content:space-between}
@@ -353,28 +353,17 @@ button:active{transform:scale(.97)}
 svg:not(#brand svg,#lesson svg,.actionMark,.flightMark){stroke-width:1.9}
 #clock,#score{font-size:22px;letter-spacing:-.01em}
 .panel,button{height:48px}
-#score{border-radius:24px;padding:0 20px 0 16px}
 small{color:var(--soft);font-size:15px}
-header .right :is(#outfits,#pause){width:48px;height:48px;border-radius:50%}
+header .right :is(#outfits,#pause){width:48px}
 #pause svg{width:20px;height:20px}
-#map:not(.large){border-radius:20px;padding:5px 5px 7px}
-#radar{border-radius:15px}
-#help{background:none;box-shadow:none;height:auto;padding:0;gap:8px;font-size:13px;text-shadow:0 1px 3px #0f2a33cc,0 0 12px #0f2a3399}
-kbd{border:0;background:#14292fd9;color:var(--cream);border-radius:7px;font-size:12px;padding:5px 8px;text-shadow:none;box-shadow:0 0 0 1px var(--line)}
+kbd{color:var(--cream)}
 #meter{height:42px}
-#cells{transform:none;gap:4px}
-#cells i{width:8px;height:8px;border-radius:50%}
-#points{border-radius:20px;padding:8px 15px}
-#gauge{border-radius:18px}
-#ready{border-radius:16px}
-#stack i{border-radius:50%}
-#stack i:first-child:not([data-power=empty]){border-radius:50%;box-shadow:0 0 0 2px #14292f,0 0 0 3px var(--tint)}
 strong{letter-spacing:.02em}
 section,#lesson,#wardrobe,#milestones,#worlds,#puzzle,#puzzleProgress,#resetPrompt,#guideCard{border:1px solid #fff2dc26;box-shadow:0 30px 90px #0a1f27a6}
 #overlay{background:#10272f73}
 #resume,.finished #resume{background:var(--accent);color:#2a130a;font-weight:700}
-#resume:hover,.selected{background:#ff8d61;color:#2a130a}
+#resume:hover,.selected{background:#ff8b4d;color:#2a130a}
 #modes{background:#0c1d22}
 @media(pointer:coarse),(max-width:650px){#stick,#jump{border-color:#fff2dc66}#jump{color:#2a130a}}
-@media(max-width:650px){.panel,button{height:40px}#clock,#score{font-size:16px}#score{padding:0 12px}small{font-size:12px}header .right :is(#outfits,#pause){width:40px;height:40px}}
-@media(max-width:650px),(pointer:coarse){#points{padding:5px 9px;gap:7px}#cells{gap:2px}#cells i{width:7px;height:7px}}
+@media(max-width:650px){.panel,button{height:40px}#clock,#score{font-size:16px}small{font-size:12px}header .right :is(#outfits,#pause){width:40px}}
+@media(max-width:650px),(pointer:coarse){#points{padding:5px 9px;gap:7px}}
