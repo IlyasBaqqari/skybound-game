@@ -4,9 +4,10 @@ import { gravityFor } from './flight-limits.js'
 
 // Open ground that is too steep to stand on. Hills slide, and faces close to
 // vertical drop the runner. Platforms and Super Runs keep their footing.
-export function createSliding({ actor, terrain, collision, feedback, surf }) {
+export function createSliding({ actor, progress, terrain, collision, feedback, surf }) {
   const { avatar, player, pos, powerState } = actor
-  const { surface, fieldFloor } = terrain
+  const { mountain, region, surface, fieldFloor } = terrain
+  const { session } = progress
   const { height } = surface
   const { move, gradient, STEP_HEIGHT } = collision
   const { body, limbs } = avatar
@@ -31,7 +32,14 @@ export function createSliding({ actor, terrain, collision, feedback, surf }) {
     fall.z = -z / length
     const drop = height(pos.x, pos.z) - wayDown(0.5).y
     if (drop < 0.25) fall.grade = Math.min(fall.grade, drop / 0.5)
+    if (fall.grade >= mechanics.slope.settleGrade && onTrail()) fall.grade = 0
     return fall.grade
+  }
+  function onTrail() {
+    if (session.mode || region.worldIndex) return false
+    const { trailReach, trailDepth } = mechanics.slope
+    const trail = mountain.highlandDetail(pos.x, pos.z)
+    return trail.distance <= trailReach && height(pos.x, pos.z) > trail.y - trailDepth
   }
   // The lowest ground this far away, or here if it all rises.
   function wayDown(reach) {
@@ -301,8 +309,14 @@ export function createSliding({ actor, terrain, collision, feedback, surf }) {
   // No turning back to the hill until the kick has lost height or met a wall.
   function holdKick() {
     const kick = player.slopeKick
-    if (!kick || kick.free || player.ground) return
-    const { kickAway, kickDrop } = mechanics.slope
+    if (!kick || player.ground) return
+    const { kickAway, kickDrop, kickLift } = mechanics.slope
+    // A power has taken over, so the kick is done.
+    if (powerState.boostJump || powerState.surfTime > 0 || player.vy > kickLift) {
+      player.slopeKick = null
+      return
+    }
+    if (kick.free) return
     if (pos.y < kick.y - kickDrop) {
       kick.free = true
       return
@@ -314,8 +328,12 @@ export function createSliding({ actor, terrain, collision, feedback, surf }) {
   }
   // A kick that comes down on the same steep hill carries on sliding. The height
   // it drops through isn't a fall, unless it met a face too steep to slide down.
-  const softLanding = () =>
-    !!player.slopeKick && !player.slopeKick.fell && readSlope() >= mechanics.slope.slideGrade
+  function softLanding() {
+    const kick = player.slopeKick
+    const { kickFall, slideGrade } = mechanics.slope
+    if (!kick || kick.fell || kick.y - pos.y > kickFall) return false
+    return [1, 0.3].every((reach) => Math.hypot(...gradient(reach)) >= slideGrade)
+  }
 
   // Leaning back with the feet out in front and the arms wide for balance.
   function poseSlide(dt) {

@@ -466,7 +466,7 @@ const landing = createLanding({
   gates,
 })
 
-const sliding = createSliding({ actor, terrain, collision, feedback, surf })
+const sliding = createSliding({ actor, progress, terrain, collision, feedback, surf })
 const { splash, swim } = createSwimming({
   sliding,
   spray,

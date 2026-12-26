@@ -300,6 +300,8 @@ export function createLocomotion({
     if (stepSpecial(dt, x, z, dx, dz)) {
       player.flail = 0
       player.sliding = player.slipping = false
+      player.slopeKick = null
+      player.slidePose = T.MathUtils.damp(player.slidePose, 0, 12, dt)
       return
     }
     checkFooting(dt)
@@ -393,8 +395,9 @@ export function createLocomotion({
     if (player.crash) return
     if (curves.length) slideCurve(pos, lastX, lastZ)
     // Don't run back up a bank only to slide off it again, over and over. Jumping
-    // onto one is fine, and slides back down.
-    if (player.ground && !powerState.surfTime && (player.repelled || wet(lastX, lastZ)))
+    // onto one is fine, and slides back down. Decks above a bank are no part of it.
+    if (player.ground && player.ground !== fieldFloor) player.repelled = false
+    else if (player.ground && !powerState.surfTime && (player.repelled || wet(lastX, lastZ)))
       player.repelled = holdAtBank(lastX, lastZ) && player.repelled
     player.vy -= gravityFor(powerState) * dt
     pos.y += player.vy * dt
@@ -423,7 +426,9 @@ export function createLocomotion({
       !powerState.leap &&
       (!session.mode || session.mode > 3) &&
       fieldFloor.y > Math.max(lastY, pos.y) + 1.15 * strideDistance + 0.001 &&
-      (session.mode || region.worldIndex || highlandDetail(pos.x, pos.z).distance > 3.2)
+      (session.mode ||
+        region.worldIndex ||
+        highlandDetail(pos.x, pos.z).distance > mechanics.slope.trailReach)
     ) {
       stopAtCliff(lastX, lastY, lastZ)
       if (player.crash) return

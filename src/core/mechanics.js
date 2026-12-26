@@ -58,10 +58,16 @@ export const mechanics = {
     kickAway: 7,
     kickLift: 7.5,
     kickDrop: 1.5,
+    // The furthest a kick can drop and still land in a slide. Longer is a fall.
+    kickFall: 30,
     // Speed away from a face while dropping down it.
     dropAway: 1.5,
     // How much of their speed swimmers get back when a steep bank turns them.
     bankGlide: 1.4,
+    // The High Peak trail keeps its footing this far to either side and down, so
+    // jumps across its gaps can land on the edge.
+    trailReach: 3.2,
+    trailDepth: 5,
   },
   // Drops that cause a crash, and the longer one allowed under light gravity.
   falling: { hardLanding: 16, lightLanding: 25, canCrash: true },
