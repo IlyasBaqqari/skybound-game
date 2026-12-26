@@ -3,8 +3,8 @@ import { husk } from '../cosmetics/robot.js'
 import { sculptor } from '../cosmetics/sculpt.js'
 import { lit, noiseBlock } from './energy.js'
 
-const GHOSTS = 5
-const LIFE = 0.26
+const GHOSTS = 11
+const LIFE = 0.62
 
 const skinned = (pars, move) => `#include <common>
 #include <skinning_pars_vertex>
@@ -115,35 +115,50 @@ void main(){
     )
 
   const figure = outline(false),
-    solid = new T.MeshBasicMaterial({ colorWrite: false, transparent: true })
+    // The back of each ghost blurs along the way they came, joining it to the next.
+    blurred = skinned(
+      'uniform vec3 wash;\nuniform float smear;',
+      'at+=wash*smear*smoothstep(-.1,1.,dot(way,wash));',
+    )
   const ghosts = Array.from({ length: GHOSTS }, () => {
-    const uniforms = { fade: { value: 0 } },
+    const uniforms = { fade: { value: 0 }, smear: { value: 0 }, wash },
       bones = frozen()
     const parts = [
       // Fill in depth first, so the limbs don't show through each other.
-      make(figure, solid, bones, 1),
+      make(
+        figure,
+        new T.ShaderMaterial({
+          uniforms,
+          vertexShader: blurred,
+          fragmentShader: 'void main(){gl_FragColor=vec4(0.);}',
+          colorWrite: false,
+          transparent: true,
+        }),
+        bones,
+        1,
+      ),
       make(
         figure,
         new T.ShaderMaterial({
           ...lit,
           uniforms,
-          vertexShader: skinned('', ''),
+          vertexShader: blurred,
           fragmentShader: `uniform float fade;
 varying vec3 n,v;
 void main(){
  float rim=pow(1.-abs(dot(normalize(n),normalize(v))),1.6);
  // They thin out close to the camera, so the way ahead stays clear.
- float a=(.3+.7*rim)*fade*smoothstep(1.2,5.,v.z);
- gl_FragColor=vec4(mix(vec3(1.,.66,.015),vec3(1.,.93,.5),rim),1.);
+ float a=(.5+.5*rim)*fade*smoothstep(.9,3.4,v.z);
+ gl_FragColor=vec4(mix(vec3(1.,.52,.004),vec3(1.,.8,.12),rim),1.);
  #include <colorspace_fragment>
- gl_FragColor=vec4(gl_FragColor.rgb*a,a*.75);
+ gl_FragColor=vec4(gl_FragColor.rgb*a,a*.96);
 }`,
         }),
         bones,
         1.5,
       ),
     ]
-    return { parts, bones, fade: uniforms.fade, age: 1 }
+    return { parts, bones, fade: uniforms.fade, smear: uniforms.smear, age: 1 }
   })
   let clock = 0,
     index = 0
@@ -177,7 +192,9 @@ void main(){
         part.renderOrder = 6 + ghost.age + i * 0.001
       })
       // Each one waits until the runner has left it behind.
-      ghost.fade.value = 0.62 * (1 - ghost.age) * T.MathUtils.smoothstep(ghost.age, 0.06, 0.24)
+      ghost.fade.value =
+        0.8 * (1 - ghost.age) ** 1.15 * T.MathUtils.smoothstep(ghost.age, 0.03, 0.1)
+      ghost.smear.value = 0.25 + 1.5 * ghost.age
     }
   }
 }
