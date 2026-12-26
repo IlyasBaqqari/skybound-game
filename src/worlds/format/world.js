@@ -8,11 +8,9 @@ import { createPools } from './pools.js'
 import { recordKey, worldProgress } from './progress.js'
 import { createScenery } from './scenery.js'
 import { sculpt } from './sculpt.js'
-import { surfaces } from './surfaces.js'
+import { groundOf, surfaces } from './surfaces.js'
 import { createTokens } from './tokens.js'
 import { volumes } from './volume.js'
-
-const land = { highland: 0x83b85a, rift: 0xe2a35b, isles: 0x72c49a }
 
 // Builds a world straight from its file. Studio edits the same draft with the
 // same parts, so a world looks and plays alike in both.
@@ -74,7 +72,7 @@ export function createFileWorlds(game) {
   const tone = new T.Color()
   function color(x, y, z) {
     return tone
-      .set(surfaces[draft.world.ground.surface]?.color ?? land[draft.world.climate])
+      .set(surfaces[groundOf(draft.world)].color)
       .multiplyScalar(0.96 + 0.045 * Math.sin(x * 1.86 + z * 3.1))
   }
 
@@ -130,6 +128,7 @@ export function createFileWorlds(game) {
       terrain: volume.terrain,
       ground: surface.baseHeight,
       span: region.wide ? 1080 : 800,
+      base: groundOf(draft.world),
     })
     for (const o of of('Collectible')) {
       const area = navigation.areaAt(o),

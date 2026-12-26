@@ -82,7 +82,8 @@ function patch(surface, mesh, cells, ops) {
         o.z + o.radius > Z[j] &&
         o.z - o.radius < Z[j + 1],
     )
-    let lo = Math.min(...ids.map((n) => heights[n])),
+    const low = Math.min(...ids.map((n) => heights[n]))
+    let lo = low,
       hi = Math.max(...ids.map((n) => heights[n]))
     for (const op of local) {
       lo = Math.min(lo, op.y - op.radius)
@@ -104,7 +105,8 @@ function patch(surface, mesh, cells, ops) {
       }
       if (!negative || negative === 8) continue
       color.fromBufferAttribute(mesh.geometry.attributes.color, k)
-      if (y < heights[k] - 1) color.lerp(new T.Color(0x786253), 0.85)
+      // Bare earth inside the cut, but not on a slope's own surface.
+      if (y < low - 1) color.lerp(new T.Color(0x786253), 0.85)
       for (const tet of tets) {
         const a = [],
           b = []

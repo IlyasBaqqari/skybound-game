@@ -2,7 +2,8 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { angles } from '../shared/pieces.js'
 import { seeThrough } from '../shared/vegetation.js'
-import { buildPlatform, propModel, propStyles } from './styles.js'
+import { finish } from './materials.js'
+import { buildPlatform, copies, propModel, propStyles } from './styles.js'
 import { buildTerrain, terrainMatrix } from './terrain.js'
 
 // Large worlds stay in few draw calls: platforms merge into square chunks, and
@@ -48,15 +49,20 @@ export function createScenery(scene, runner) {
       show(
         new T.Mesh(
           mergeGeometries(parts),
-          new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }),
+          finish(new T.MeshStandardMaterial({ vertexColors: true, flatShading: true })),
         ),
       )
       for (const part of parts) part.dispose()
     }
     for (const [style, list] of props) {
       const model = propModel(style),
-        mesh = new T.InstancedMesh(model.geometry.clone(), model.material.clone(), list.length)
-      list.forEach((o, i) => mesh.setMatrixAt(i, place(o, new T.Vector3(o.w, o.h, o.d))))
+        spots = list.flatMap((o) => copies(o).map((copy) => [o, copy])),
+        mesh = new T.InstancedMesh(model.geometry.clone(), model.material.clone(), spots.length)
+      spots.forEach(([o, { x, z, w, d }], i) => {
+        const whole = place(o, new T.Vector3(o.w, o.h, o.d)),
+          part = new T.Matrix4().makeScale(w, 1, d).setPosition(x, 0, z)
+        mesh.setMatrixAt(i, whole.multiply(part))
+      })
       if (propStyles[style].plant) seeThrough(mesh.material, runner)
       show(mesh)
     }

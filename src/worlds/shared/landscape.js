@@ -1,4 +1,6 @@
 import { foothillHeight } from '../../levels/foothills.js'
+import { finish } from '../format/materials.js'
+import { groundOf } from '../format/surfaces.js'
 import { hasLagoon, tidalHeight } from '../solara-isles/wave-park.js'
 import { islandFloor, islandColor, shadeBrasa } from '../solara-isles/isles.js'
 import { basin, sandColor } from '../saffron-rift/rift.js'
@@ -218,7 +220,7 @@ export function createLandscape({
 
   function field() {
     landscape()
-    const lavaRock = region.isles
+    const lavaRock = region.isles && !region.file
     terrain.material.customProgramCacheKey = () => (lavaRock ? 'solara' : 'highlands')
     terrain.material.onBeforeCompile = (shader) => {
       shader.uniforms.paths = { value: paving }
@@ -236,6 +238,7 @@ export function createLandscape({
         )
       if (lavaRock) shadeBrasa(shader, waterMaterial.uniforms.time)
     }
+    if (region.file) finish(terrain.material, groundOf(region.file))
   }
   return {
     field,

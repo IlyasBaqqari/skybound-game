@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { angles } from '../shared/pieces.js'
-import { buildPlatform, platformStyles, propModel, propStyles } from './styles.js'
-import { markers } from './format.js'
+import { buildPlatform, copies, platformStyles, propModel, propStyles } from './styles.js'
+import { markers, plainTint } from './format.js'
+import { surfaces } from './surfaces.js'
 import { buildTerrain, shapes } from './terrain.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -50,19 +51,20 @@ old('Finish', '#ff773c', 5, 4, 0.6)
 export const guideStyles = ['None', 'Sides', 'Border', 'Launch', 'Wall run']
 export const newArrow = () => ({ x: 0, z: 0, angle: 0, size: 1, count: 1, color: '#ffba34' })
 // A ready-to-place piece in one of the game's own styles.
-export function variant(kind, id) {
+export function variant(kind, id, material = null) {
   if (kind === 'Platform') {
     const { name, w, h, d, paint, tint } = platformStyles[id]
     return {
       ...catalog.Platform,
       kind,
       style: id,
-      name,
+      material,
+      name: material ? surfaces[material].name + ' ' + name.toLowerCase() : name,
       w,
       h,
       d,
       paint,
-      color: tint ? '#d5a578' : '#ffffff',
+      color: tint ? plainTint(material) : '#ffffff',
       guides: 'None',
       ink: '#fff3cd',
       arrows: [],
@@ -287,7 +289,18 @@ export function makeAsset(o, kit) {
 // them in metres and cancel the scale that the move and resize handles use.
 export function fitPlatform(root, o, scale = root.scale) {
   const { x: w, y: h, z: d } = scale,
-    key = JSON.stringify([o.style, w, h, d, o.paint, o.color, o.guides, o.ink, o.arrows])
+    key = JSON.stringify([
+      o.style,
+      o.material,
+      w,
+      h,
+      d,
+      o.paint,
+      o.color,
+      o.guides,
+      o.ink,
+      o.arrows,
+    ])
   const [old] = root.children
   if (root.userData.built !== key) {
     const next = buildPlatform({ ...o, w, h, d })
@@ -299,6 +312,20 @@ export function fitPlatform(root, o, scale = root.scale) {
     root.userData.built = key
   }
   root.children[0].scale.set(1 / w, 1 / h, 1 / d)
+}
+// Draw as many copies of a repeated prop as its size has room for.
+export function fitProp(root, o, { x: w, z: d } = root.scale) {
+  const list = copies({ ...o, w, d }),
+    [mesh] = root.children
+  if ((root.userData.copies ?? 1) === list.length) return
+  root.userData.copies = list.length
+  const { geometry } = propModel(o.style)
+  mesh.geometry.dispose()
+  mesh.geometry = mergeGeometries(
+    list.map(({ x, z, w, d }) =>
+      geometry.clone().applyMatrix4(new T.Matrix4().makeScale(w, 1, d).setPosition(x, 0, z)),
+    ),
+  )
 }
 // Land depends on the ground and on its neighbours, so it is drawn again when
 // either changes. Studio says how through kit.land.
@@ -321,6 +348,7 @@ export function positionAsset(root, o) {
   root.rotation.copy(angles(o))
   if (o.kind === 'Platform' && platformStyles[o.style]) fitPlatform(root, o)
   if (o.kind === 'Terrain') fitTerrain(root, o)
+  if (o.kind === 'Prop') fitProp(root, o)
 }
 export function dispose(root) {
   root.traverse((n) => {

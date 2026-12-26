@@ -11,6 +11,7 @@ import { riftPlant } from '../saffron-rift/models.js'
 import { createIslandKit } from '../solara-isles/construction.js'
 import { plantIsles } from '../solara-isles/models.js'
 import { hue } from '../solara-isles/palette.js'
+import { coat, finish } from './materials.js'
 
 // Every style calls the builder that made it in the game. A stand-in site at
 // the origin with level ground replaces the world, so new pieces and originals
@@ -301,10 +302,13 @@ export function buildPlatform(o) {
   const s = site()
   platformStyles[o.style].build(s, o)
   const body = bake(s.blocks)
+  coat(body.geometry, o, platformStyles[o.style].tint)
+  finish(body.material)
   if (!o.arrows?.length && (o.guides ?? 'None') === 'None') return body
   const g = new T.Group()
   markings(o, g)
   const marks = bake(g)
+  coat(marks.geometry, {})
   const merged = mergeGeometries([body.geometry, marks.geometry])
   for (const m of [body, marks]) m.geometry.dispose()
   marks.material.dispose()
@@ -458,4 +462,24 @@ export function propModel(id) {
     baked.set(id, { geometry: g, material, size })
   }
   return baked.get(id)
+}
+
+// A repeated prop fills its size with whole copies, instead of stretching one.
+// Each copy is a share of the piece, from its middle.
+export function copies(o) {
+  if (!o.repeat) return [{ x: 0, z: 0, w: 1, d: 1 }]
+  const { size } = propModel(o.style),
+    fit = (space, own) => T.MathUtils.clamp(Math.round(space / own), 1, 20),
+    across = fit(o.w, size.x),
+    along = fit(o.d, size.z),
+    list = []
+  for (let i = 0; i < across; i++)
+    for (let j = 0; j < along; j++)
+      list.push({
+        x: (i + 0.5) / across - 0.5,
+        z: (j + 0.5) / along - 0.5,
+        w: 1 / across,
+        d: 1 / along,
+      })
+  return list
 }

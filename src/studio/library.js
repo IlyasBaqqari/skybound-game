@@ -1,5 +1,6 @@
 import { catalog, gameplay, variant } from '../worlds/format/assets.js'
 import { platformStyles, propStyles } from '../worlds/format/styles.js'
+import { surfaces } from '../worlds/format/surfaces.js'
 import { shapes } from '../worlds/format/terrain.js'
 
 const nature = ['Trees', 'Shrubs and flowers', 'Cacti', 'Boulders and crystals']
@@ -127,7 +128,18 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
         load: () => variant(kind),
       })
     }
-    if (terrain.region.file) items.push(...landItems())
+    if (terrain.region.file) {
+      items.push(...landItems())
+      for (const [id, { name }] of Object.entries(surfaces))
+        items.push({
+          category: 'Materials',
+          type: 'Blocks',
+          name,
+          note: 'Any platform can use it',
+          asset: 'material-' + id,
+          load: () => variant('Platform', 'block', id),
+        })
+    }
     if (terrain.region.file)
       for (const [kind, note] of [
         ['Puzzle piece', 'Up to 12'],

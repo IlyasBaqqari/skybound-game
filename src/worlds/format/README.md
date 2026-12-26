@@ -35,8 +35,8 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `routes` | `name`, `skill` and `steps`. A step is `{ "object": "deck-1" }` for a platform, or has its own `id` and `at` on open ground. Add `"checkpoint": true` to save progress there |
 | `puzzle` | `name`, `reward` (`jump`, `dash`, `surf` or `null`) and 4, 8 or 12 `pieces` with an optional `hint` |
 | `collectibles`, `pickups` | `id` and `at`. Pickups also have a `kind`: `Jump`, `Dash`, `Run` or `Flow bolt` |
-| `platforms`, `props` | `style` is a key in [styles.js](styles.js). Platforms can have `guides`, `ink`, `arrows`, `color` and `paint` |
-| `terrain` | Land shapes. See [terrain](#terrain) |
+| `platforms`, `props` | `style` is a key in [styles.js](styles.js). Platforms can have a `material`, `guides`, `ink`, `arrows`, `color` and `paint`. Props can have `"repeat": true`, which fills their size with whole copies |
+| `terrain` | Land shapes. See [terrain](#terrain) and [materials](#materials) |
 | `strokes`, `dug` | Brush strokes on the ground, applied in order, and hollows or overhangs |
 | `pools` | Water or lava. Each fills the hollow around it up to `at[1]` |
 | `paths` | Ground paths: `style`, `width` and `[x, z]` `points` |
@@ -53,7 +53,7 @@ A land shape is described by a few numbers, so it stays sharp at any size and th
 | Key | What it does |
 | --- | --- |
 | `shape` | `hill`, `ridge`, `plateau`, `ramp`, `steps`, `peak`, `boulder`, `crater`, `arch` or `island` |
-| `surface`, `sides` | Keys in [surfaces.js](surfaces.js). `sides` is `auto` unless set, which suits the surface |
+| `surface`, `sides` | Keys in [surfaces.js](surfaces.js). `surface` is `ground` unless set, which matches the world. `sides` is `auto`, which suits the surface |
 | `edge` | How much of the shape its sides take up. `0` is a sheer drop, `1` slopes all the way to the middle |
 | `round` | `0` for straight sides, `1` for sides that curve in and out |
 | `corner` | `0` for a square outline, `1` for a round one |
@@ -66,3 +66,11 @@ A land shape is described by a few numbers, so it stays sharp at any size and th
 - Shapes turn level, with `yaw`. They can't tip over.
 - Runners can climb a slope of about 1.1 metres up for each metre along, and step up 0.8 metres. Steeper land slides them back down.
 - `dug` cuts the ground, not land shapes. Use an `arch`, or an `island` with room beneath it, to go under land.
+
+## Materials
+
+`ground.surface`, a shape's `surface` and `sides`, and a platform's `material` all use the keys in [surfaces.js](surfaces.js), such as `grass`, `brick` or `ice`. Their patterns are drawn in metres by [materials.js](materials.js), so bricks stay brick sized however far a piece is stretched.
+
+To add one, give it a name, colour and pattern in `surfaces.js`. For a new pattern, name it there and draw it in `materials.js`. Studio's lists pick both up. Materials change how a piece looks, not how it plays.
+
+[test-world.json](../files/test-world.json) has every platform, prop, material and land shape laid out by type, with steps, gaps, slopes and walls to try moves on.

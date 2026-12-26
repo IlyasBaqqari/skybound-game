@@ -61,6 +61,9 @@ export function emptyWorld({ id, name, climate = 'highland', rules = 'regular', 
 }
 export const tokenOf = (file) => file.look?.shape ?? nativeToken[file.climate]
 
+// A plain shape takes its material's colour unless it has its own.
+export const plainTint = (material) => surfaces[material]?.color ?? '#d5a578'
+
 const num = (n) => +(+n).toFixed(3) || 0
 const xyz = (o) => [num(o.x), num(o.y), num(o.z)]
 const hex = /^#[\da-f]{6}$/i
@@ -181,9 +184,16 @@ export function read(file) {
       style: item.style,
       ...body(item, where),
       solid: true,
-      color: colour(item.color, where + ' "color"', style?.tint ? '#d5a578' : '#ffffff'),
+      color: colour(
+        item.color,
+        where + ' "color"',
+        style?.tint ? plainTint(item.material) : '#ffffff',
+      ),
       paint: item.paint ?? style?.paint,
-      material: item.material,
+      material:
+        item.material == null
+          ? null
+          : one(item.material, Object.keys(surfaces), where + ' "material"'),
       guides: one(item.guides, guides, where + ' "guides"', 'None'),
       ink: colour(item.ink, where + ' "ink"', '#fff3cd'),
       arrows: (item.arrows ?? []).map((a, i) => {
@@ -209,7 +219,7 @@ export function read(file) {
       style: item.style,
       ...body(item, where),
       solid: item.solid ?? !!style?.solid,
-      repeat: item.repeat,
+      repeat: item.repeat === true,
       color: '#ffffff',
     })
   })
@@ -388,7 +398,12 @@ function readTerrain(item, where, { body, one, amount, bad }) {
     parts: 12,
     color: '#ffffff',
     solid: false,
-    surface: one(item.surface, Object.keys(surfaces), where + ' "surface"', options.surface),
+    surface: one(
+      item.surface,
+      ['ground', ...Object.keys(surfaces)],
+      where + ' "surface"',
+      options.surface,
+    ),
     sides: one(item.sides, ['auto', ...Object.keys(surfaces)], where + ' "sides"', 'auto'),
     float: item.float ?? options.float,
   }
@@ -476,7 +491,7 @@ export function write(draft) {
         turn: turn(o),
         material: o.material || undefined,
         paint: o.paint === style.paint ? undefined : o.paint,
-        color: style.tint ? o.color : undefined,
+        color: style.tint && o.color !== plainTint(o.material) ? o.color : undefined,
         guides: o.guides === 'None' ? undefined : o.guides,
         ink: o.guides === 'None' ? undefined : o.ink,
         arrows: o.arrows?.length

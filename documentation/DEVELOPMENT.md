@@ -23,7 +23,7 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 | Jigsaws, clues, Flow Charges and rewards | [Progression](../src/progression/) |
 | Wardrobe, runner models and flight gear | [Wardrobe](../src/ui/wardrobe.js), [cosmetics](../src/cosmetics/) and [gear patterns](../src/cosmetics/patterns/) |
 | Dash ghost, charging, water spray and finish celebration | [Effects](../src/effects/) |
-| Local world editor | [Studio](../src/studio/), with [platform and prop styles](../src/studio/styles.js), [liquids](../src/studio/liquids.js) and [areas](../src/studio/areas.js) |
+| Local world editor | [Studio](../src/studio/), with [platform and prop styles](../src/worlds/format/styles.js), [liquids](../src/worlds/format/liquids.js) and [areas](../src/studio/areas.js) |
 | Studio's changes to original pieces | [World edits](#world-edits) |
 | Presets, warps, save editing and sliders for testing | [Developer tools](#developer-tools) |
 

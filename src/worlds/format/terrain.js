@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { angles } from '../shared/pieces.js'
-import { grain, surfaces } from './surfaces.js'
+import { code, flatten, STEEP } from './materials.js'
+import { surfaces } from './surfaces.js'
 
 // Land shapes. Each is a set of simple formulas rather than a sculpted mesh, so
 // it stays sharp at any size and the runner collides with exactly what is drawn.
@@ -16,7 +17,7 @@ const base = { edge: 0.5, round: 1, corner: 1, join: 3, merge: 4, rough: 0, floa
 const shape = (name, size, options) => ({
   name,
   size,
-  options: { ...base, surface: 'grass', sides: 'auto', ...options },
+  options: { ...base, surface: 'ground', sides: 'auto', ...options },
 })
 export const shapes = {
   hill: shape('Hill', [36, 9, 36], { edge: 1, join: 6, merge: 8 }),
@@ -315,8 +316,8 @@ function meshParts() {
   const position = [],
     color = [],
     uv = [],
-    grains = []
-  return { position, color, uv, grains }
+    finish = []
+  return { position, color, uv, finish }
 }
 const A = new T.Vector3(),
   B = new T.Vector3(),
@@ -327,20 +328,26 @@ const A = new T.Vector3(),
 
 // Draw one shape in its own space, in metres, with its base at the origin.
 // Ground gives the land beneath it. Without a terrain it is drawn on its own.
-export function buildTerrain(o, material, { terrain, ground = () => o.y, span = 800 } = {}) {
+export function buildTerrain(
+  o,
+  material,
+  { terrain, ground = () => o.y, span = 800, base = 'grass' } = {},
+) {
   const p = terrain?.find(o.id) ?? compile(o),
     solo = !terrain,
     parts = meshParts()
-  const surface = surfaces[o.surface] ?? surfaces.grass,
-    side = surfaces[o.sides] ?? surfaces[surface.sides] ?? surface
+  const topOf = (o) => surfaces[o.surface] ?? surfaces[base],
+    sideOf = (o) => surfaces[o.sides] ?? surfaces[topOf(o).sides] ?? topOf(o)
+  const surface = topOf(o),
+    side = sideOf(o),
+    facing = new T.Vector3()
   const world = (lx, lz) => [o.x + lx * p.c + lz * p.s, o.z - lx * p.s + lz * p.c]
 
   // Neighbours fade into each other's colours over the distance they blend.
   function paint(kind, flat, { mix, rival }) {
     tone.set(kind.color)
     if (!mix) return
-    const top = surfaces[rival.o.surface] ?? surfaces.grass
-    other.set((flat ? top : (surfaces[rival.o.sides] ?? surfaces[top.sides] ?? top)).color)
+    other.set((flat ? topOf(rival.o) : sideOf(rival.o)).color)
     tone.lerp(other, mix)
   }
   function face(a, b, c, flip) {
@@ -351,7 +358,9 @@ export function buildTerrain(o, material, { terrain, ground = () => o.y, span = 
     N.copy(B).sub(A).cross(C.clone().sub(A))
     if (N.lengthSq() < 1e-9) return
     N.normalize()
-    const flat = N.y > 0.72,
+    // Patterns follow the world, so they carry on from one shape to the next.
+    facing.set(N.x * p.c + N.z * p.s, N.y, N.z * p.c - N.x * p.s)
+    const flat = N.y > STEEP,
       kind = flat ? surface : side,
       shade = 0.95 + 0.09 * p.noise((A.x + B.x + C.x) * 3.1, (A.z + B.z + C.z) * 3.7 + A.y)
     for (const [v, from] of [
@@ -365,7 +374,7 @@ export function buildTerrain(o, material, { terrain, ground = () => o.y, span = 
       parts.position.push(v.x, v.y - o.y, v.z)
       parts.color.push(tone.r, tone.g, tone.b)
       parts.uv.push(0.5 + x / span, 0.5 - z / span)
-      parts.grains.push(grain(flat ? (surfaces[o.surface] ? o.surface : 'grass') : side.id))
+      parts.finish.push(...flatten(facing, { x, y: v.y, z }, kind.pattern === 'planks'), code(kind))
     }
   }
   if (p.arch) drawArch()
@@ -528,7 +537,7 @@ export function buildTerrain(o, material, { terrain, ground = () => o.y, span = 
   geometry.setAttribute('position', new T.Float32BufferAttribute(parts.position, 3))
   geometry.setAttribute('color', new T.Float32BufferAttribute(parts.color, 3))
   geometry.setAttribute('uv', new T.Float32BufferAttribute(parts.uv, 2))
-  geometry.setAttribute('grain', new T.Float32BufferAttribute(parts.grains, 1))
+  geometry.setAttribute('finish', new T.Float32BufferAttribute(parts.finish, 3))
   geometry.computeVertexNormals()
   const mesh = new T.Mesh(geometry, material)
   mesh.castShadow = mesh.receiveShadow = true

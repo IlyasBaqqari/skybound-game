@@ -4,6 +4,7 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import {
   catalog,
   makeAsset,
+  fitProp,
   fitTerrain,
   positionAsset,
   fitPlatform,
@@ -16,8 +17,10 @@ import { platformStyles, paints } from '../worlds/format/styles.js'
 import { landControls, panel } from './panel.js'
 import { blank, database, readAudio, validate } from './project.js'
 import { controls, shapes } from '../worlds/format/terrain.js'
+import { finish } from '../worlds/format/materials.js'
+import { groundOf } from '../worlds/format/surfaces.js'
 import { sculpt } from '../worlds/format/sculpt.js'
-import { climates, markers, newId, rules } from '../worlds/format/format.js'
+import { climates, markers, newId, plainTint, rules } from '../worlds/format/format.js'
 import { forget } from '../worlds/format/progress.js'
 import { createFiles, fileId } from './files.js'
 import { createHub } from './hub.js'
@@ -233,21 +236,23 @@ export async function createStudio(game) {
   // Tell a land shape what it stands on and what it touches. The key changes
   // only when it needs drawing again.
   let soil = 0
-  const plainLand = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true })
+  const plainLand = finish(new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }))
   kit.land = (o) => {
-    const own = o.id && volume.terrain.find(o.id)
-    if (!own) return { material: plainLand, key: JSON.stringify(o) }
+    const own = o.id && volume.terrain.find(o.id),
+      base = draft.world ? groundOf(draft.world) : 'grass'
+    if (!own) return { material: plainLand, key: base + JSON.stringify(o), options: { base } }
     const { material } = landscapeSource.mesh,
       around = volume.terrain.list
         .filter((p) => Math.hypot(p.o.x - o.x, p.o.z - o.z) < p.reach + own.reach)
         .map((p) => p.o)
     return {
       material,
-      key: soil + material.uuid + JSON.stringify([o, around]),
+      key: soil + base + material.uuid + JSON.stringify([o, around]),
       options: {
         terrain: volume.terrain,
         ground: surface.baseHeight,
         span: region.wide ? 1080 : 800,
+        base,
       },
     }
   }
@@ -694,6 +699,9 @@ export async function createStudio(game) {
     )
     show('dimensions', !fixed)
     show('sizeTitle', !fixed)
+    show('materialField', style && draft.world)
+    show('repeatField', o.kind === 'Prop' && draft.world)
+    $('repeat').checked = !!o.repeat
     show('hintField', o.kind === 'Puzzle piece')
     $('pieceHint').value = o.hint ?? ''
     show('measure', !area && o.solid)
@@ -742,6 +750,7 @@ export async function createStudio(game) {
       $('style').value = o.style
       $('ink').value = o.ink
       $('guides').value = o.guides
+      $('material').value = o.material ?? ''
       paintSwatches(o, style)
       plan.render()
     }
@@ -820,6 +829,22 @@ export async function createStudio(game) {
     for (const key of ['steps', 'hollow']) delete o[key]
     Object.assign(o, options, { shape: value, surface: o.surface, sides: o.sides })
   })
+  $('material').onchange = () => {
+    const o = current(),
+      material = $('material').value || null
+    if (o?.kind !== 'Platform') return
+    change()
+    if (platformStyles[o.style].tint) o.color = plainTint(material)
+    o.material = material
+    redraw()
+  }
+  $('repeat').onchange = () => {
+    const o = current()
+    if (o?.kind !== 'Prop') return
+    change()
+    o.repeat = $('repeat').checked
+    redraw()
+  }
   function swatches(parent, colours, active, pick) {
     $(parent).replaceChildren(
       ...colours.map((color, i) => {
@@ -1487,6 +1512,7 @@ export async function createStudio(game) {
     if (o.native) native.apply(o)
     if (isArea()) areas.follow(o)
     if (o.kind === 'Platform') fitPlatform(m, o)
+    if (o.kind === 'Prop') fitProp(m, o)
     if (o.kind === 'Terrain') {
       volume.land()
       fitTerrain(m, o)

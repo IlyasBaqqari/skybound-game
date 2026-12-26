@@ -221,6 +221,7 @@ export function panel(kit) {
  <div id="areaDetails"><label>Colour<input type="color" id="areaColor"></label><div class="chips swatches" id="areaColors"></div><p class="note" id="areaInfo"></p></div>
  <div id="platformConfig">
  <label>Style<select id="style">${styleOptions()}</select></label>
+ <label id="materialField">Material<select id="material"><option value="">From the style</option>${choices(surfaces)}</select></label>
  <div id="paintField"><span>Paint</span><div class="chips swatches" id="paint"></div></div>
  <h3>Arrows</h3>
  <div class="planBox"><div id="plan"></div></div>
@@ -247,7 +248,7 @@ export function panel(kit) {
  <label>Colour<input id="ink" type="color"></label></div>
  <div id="landConfig">
  <label>Shape<select id="landShape">${choices(shapes)}</select></label>
- <label>Surface<select id="landSurface">${choices(surfaces)}</select></label>
+ <label>Surface<select id="landSurface"><option value="ground">Match the ground</option>${choices(surfaces)}</select></label>
  <label>Sides<select id="landSides"><option value="auto">Match the surface</option>${choices(surfaces)}</select></label>
  <h3>Shape</h3>${Object.entries(landControls)
    .map(([key, name]) => {
@@ -262,6 +263,7 @@ export function panel(kit) {
  <h3>Rotation (°)</h3><div class="triple"><label id="pitchField">Pitch<input id="pitch" type="number" step="5"></label><label>Yaw<input id="yaw" type="number" step="5"></label><label id="rollField">Roll<input id="roll" type="number" step="5"></label></div>
  <p class="note" id="boxWarning" hidden>Collision uses an upright box around the tilted piece.</p>
  <label id="colourField">Tint<input id="color" type="color"></label>
+ <label id="repeatField" class="check">Add copies instead of stretching<input id="repeat" type="checkbox"></label>
  <label id="hintField">Hint<input id="pieceHint" maxlength="120" placeholder="Where to look"></label>
  <label id="solidField" class="check">Solid<input type="checkbox" id="solid"></label>
  <div class="actions"><button id="ground">Drop to ground</button><button id="clone">Duplicate</button><button id="saveVariant">Save to library</button><button id="measure">Measure to next</button><button id="customise">Replace with editable platform</button><button id="revert">Restore original</button><button id="delete" class="danger">Delete</button></div>
