@@ -22,6 +22,8 @@ export function createPlayer(avatar, abilities) {
     safe: null,
     crash: null,
     swimming: false,
+    // How far they've levelled out in the water, from 0 to 1.
+    afloat: 0,
     cutAway: false,
     prepared: false,
     dome: false,
@@ -29,6 +31,10 @@ export function createPlayer(avatar, abilities) {
     edgeTime: 0,
     wall: null,
     runTime: 0,
+    // Which side the wall is on during a wall run, 1 for the right, and how far the
+    // runner has leaned into it.
+    wallSide: 0,
+    wallLean: 0,
     kickLock: 0,
     climb: null,
     pivot: null,

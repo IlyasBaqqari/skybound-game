@@ -243,7 +243,7 @@ function sprite(t, color, size) {
   s.scale.setScalar(size)
   return s
 }
-export function createTide(scene, pause, capacity, onComplete, dull, light) {
+export function createTide(scene, pause, capacity, onComplete, dull, light, speedAura) {
   const group = new T.Group()
   scene.add(group)
   const stats = puzzles.map((p) => {
@@ -440,7 +440,7 @@ export function createTide(scene, pause, capacity, onComplete, dull, light) {
     }
     return { root, icon, halo, beam, i, piece: puzzle, rest: 0 }
   })
-  const fx = effects(scene, glow, light)
+  const fx = effects(scene, glow, light, speedAura)
   return {
     items,
     runToken,
@@ -572,14 +572,11 @@ export function createTide(scene, pause, capacity, onComplete, dull, light) {
 
 // Pool trail and splash particles. Their ages follow simulation time so
 // opening a menu cannot advance a run or an impact.
-function effects(scene, glow, light) {
-  const halo = sprite(glow, 0xff8a1a, 5)
+function effects(scene, glow, light, speedAura) {
+  const halo = sprite(glow, 0xffc021, 4.4)
   scene.add(halo)
   halo.material.blending = T.AdditiveBlending
-  // Super Run wears its fire like a comet, blown back by its own speed.
-  const comet = createFlame(scene, 2),
-    blaze = createFlame(scene, 2)
-  comet.dye(0xffb414, 0xff3600)
+  const blaze = createFlame(scene, 2)
   blaze.dye(0xff9a12, 0xe02400)
   const streams = createTrail(scene, 4, 16)
   const heads = Array.from({ length: 4 }, () => new T.Vector3()),
@@ -596,17 +593,18 @@ function effects(scene, glow, light) {
   const prev = new T.Vector3(),
     dir = new T.Vector3(0, 0, -1)
   const streamLook = {
-    tints: [0xff8a1a, 0xffb52a],
-    width: 0.09,
-    life: 0.34,
-    alpha: 0.6,
+    tints: [0xffb81f, 0xffd84a],
+    width: 0.07,
+    life: 0.36,
+    alpha: 0.5,
   }
   return {
     reset() {
       particles = []
       trail = step = heat = 0
-      comet.mesh.visible = blaze.mesh.visible = halo.visible = false
+      blaze.mesh.visible = halo.visible = false
       streams.reset()
+      speedAura(0)
     },
     step(dt, pos, wet, running) {
       for (const p of particles) p.age += dt
@@ -644,25 +642,17 @@ function effects(scene, glow, light) {
       const dt = Math.min(0.1, Math.max(0, time - clock))
       clock = time
       const running = surf > 0
-      // The last second of a run gutters like a fire about to go out.
+      // The last second of a run flickers as a warning.
       const weak = running && surf < 1.2 ? 0.62 + 0.3 * sin(time * 26) : 1
       heat = T.MathUtils.damp(heat, running ? weak : 0, running ? 10 : 5, dt)
       halo.visible = heat > 0.02
-      if (halo.visible) light(0xff7a12, 0.8 * heat, time)
+      if (halo.visible) light(0xffc42e, 0.85 * heat, time)
       halo.position.copy(pos)
-      halo.position.y += 0.9
-      halo.material.opacity = heat * (0.3 + 0.04 * sin(time * 31))
-      wash.set(-dir.x, 0.52 + 0.05 * sin(time * 9), -dir.z)
-      comet.burn(dt, {
-        base: base.set(pos.x + 0.5 * dir.x, pos.y + 0.35, pos.z + 0.5 * dir.z),
-        axis: wash,
-        length: 3.6,
-        radius: 1.15,
-        front: 0.12,
-        heat: 0.7 * heat,
-        fade: heat,
-        speed: 9,
-      })
+      halo.position.y += 1
+      halo.material.opacity = heat * (0.5 + 0.06 * sin(time * 10))
+      // The aura streams up off the runner when they're slow and back when they're fast.
+      wash.set(-dir.x, 0.42 + 0.06 * sin(time * 5), -dir.z).normalize()
+      speedAura(dt, { level: heat, time, wash, running })
       // Light peels off the heels and shoulders and hangs in the air behind.
       heads.forEach((head, i) => {
         const side_ = i % 2 ? 1 : -1,
@@ -677,9 +667,9 @@ function effects(scene, glow, light) {
       streams.draw(dt, running ? heads : null, streamLook)
       pool.begin()
       if (heat > 0.02) {
-        pool.put(kinds.pool, pos.x, pos.y + 0.08, pos.z, 2.5, 0xff7410, 0.5 * heat, 0, 0, 1)
-        // Embers tear off the comet and tumble away.
-        for (let i = 0; i < 26; i++) {
+        pool.put(kinds.pool, pos.x, pos.y + 0.08, pos.z, 2.7, 0xffb81f, 0.55 * heat, 0, 0, 1)
+        // Motes of light are left hanging in the slipstream.
+        for (let i = 0; i < 18; i++) {
           const t = (time * (1.5 + (i % 4) * 0.22) + i * 0.618) % 1,
             a = i * 2.4 + Math.floor(time * 1.5 + i * 0.618) * 1.7,
             back = 0.4 + 5.4 * t,
@@ -692,8 +682,8 @@ function effects(scene, glow, light) {
             pos.x - back * dir.x + x * dir.z,
             pos.y + y,
             pos.z - back * dir.z - x * dir.x,
-            0.055 * (1 - t) * heat,
-            i % 3 ? 0xffa21f : 0xffe27a,
+            0.045 * (1 - t) * heat,
+            i % 3 ? 0xffc934 : 0xfff0a8,
             1,
             0,
             0,
@@ -740,27 +730,10 @@ function effects(scene, glow, light) {
               p.dz * 0.03,
             )
         } else {
-          // Every footfall leaves the ground burning for a moment.
+          // Footfalls leave light on the ground that sinks away.
           const seed = p.seed
-          const x = p.x + 0.26 * sin(seed * 2.4),
-            z = p.z + 0.26 * cos(seed * 2.4)
-          if (!p.wet && seed % 2)
-            pool.put(kinds.pool, x, p.y - 0.1, z, 0.8 * k, 0xff7a10, 0.3 * k, 0, 0, 1)
-          if (!p.wet)
-            pool.put(
-              kinds.flame,
-              x,
-              p.y + 0.12 + 0.3 * k,
-              z,
-              0.2 * k,
-              seed % 2 ? 0xffb21c : 0xff8a1f,
-              0.7,
-              1 - k,
-              seed,
-              0,
-              0.2 * k,
-              0,
-            )
+          if (!p.wet && seed % 3 === 0)
+            pool.put(kinds.pool, p.x, p.y - 0.1, p.z, 1.05 * k, 0xffbf28, 0.32 * k, 0, 0, 1)
           if (p.wet)
             for (const s of [-1, 1]) {
               const offset = s * (0.22 + t * 4.5)

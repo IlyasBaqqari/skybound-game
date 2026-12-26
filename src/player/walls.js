@@ -20,6 +20,10 @@ export function createWalls({ actor, signals }) {
     player.vy = player.buffer = player.grace = player.edgeTime = 0
     feedback('Vault', 0.25)
   }
+  // `nx` and `nz` point from the wall to the runner.
+  function lean(nx, nz) {
+    player.wallSide = Math.sign(player.vz * nx - player.vx * nz) || 1
+  }
   function runBend(dt, bend, sprint, speed, dx, dz) {
     player.wall = bend
     player.wallTime = 0.16
@@ -40,6 +44,7 @@ export function createWalls({ actor, signals }) {
       player.vz = carry * tz
       player.runTime += dt
       player.vy = Math.max(player.vy, 2.4 - 3.4 * player.runTime)
+      lean(bend.nx, bend.nz)
       feedback('Wall run', 0.14)
     }
   }
@@ -71,6 +76,7 @@ export function createWalls({ actor, signals }) {
         player.vz = pull
         player.vx = Math.sign(along) * Math.max(9, Math.abs(tangent))
       }
+      lean(hit.axis === 'x' ? hit.n : 0, hit.axis === 'z' ? hit.n : 0)
       feedback('Wall run', 0.14)
     } else if (player.vy < 0 && player.apex - pos.y < 3) player.vy = Math.max(player.vy, -6)
   }
@@ -82,6 +88,7 @@ export function createWalls({ actor, signals }) {
     else player.vz = player.wall.n * 9
     player.vy = mechanics.jump.wallKick
     player.kicked = true
+    player.takeoff = { kick: true, chain: player.chain }
     player.kickLock = 0.19
     player.wallTime = player.buffer = 0
     feedback(player.runTime ? 'Wall leap' : 'Wall kick')

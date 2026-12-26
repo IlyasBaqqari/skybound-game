@@ -1,40 +1,54 @@
 import * as T from 'three'
 import { kinds, particlePool } from './particles.js'
+import { createSheets } from './splash.js'
 
-const LIMIT = 260
+const LIMIT = 520
 
-// One persistent pool for everything underfoot: water crowns, foam rings, and
+// One persistent pool for everything underfoot: fine spray, mist, foam rings, and
 // the dust kicked up by landings and quick steps.
 export function waterSpray(scene) {
-  const pool = particlePool(scene, LIMIT)
+  const pool = particlePool(scene, LIMIT),
+    sheets = createSheets(scene)
   const teal = new T.Color(0x2fbcc8),
-    white = new T.Color(0xf6ffff),
-    shade = new T.Color()
+    white = new T.Color(0xf6ffff)
   const drops = [],
     ripples = [],
     puffs = []
-  let delay = 0,
+  let rebound = null,
+    delay = 0,
     side = 1,
     stride = 0
-  function emit(x, y, z, size, n) {
-    const seed = Math.random() * 6
-    for (let i = 0; i < n; i++) {
-      const a = seed + i * 2.4,
-        t = 0.45 + Math.random() * 0.55
-      const speed = Math.sqrt(size) * (1.4 + Math.random() * 2.4)
-      drops.push({
-        x,
-        y,
-        z,
-        vx: speed * Math.sin(a),
-        vz: speed * Math.cos(a),
-        vy: Math.sqrt(18 * size) * t,
-        r: Math.sqrt(size) * (0.034 + Math.random() * 0.05),
-        age: 0,
-      })
+  // Spray leaves in jets of many fine beads. Each has its own speed, so a jet strings out
+  // as it flies. `lift` and `wide` are how fast it goes up and out.
+  function burst(
+    x,
+    y,
+    z,
+    { jets, beads, lift, wide, size, radius = 0.1, toward = 0, wrap = 6.28 },
+  ) {
+    for (let i = 0; i < jets; i++) {
+      const a = toward + ((i + Math.random()) / jets - 0.5) * wrap,
+        power = 0.55 + 0.6 * Math.random()
+      for (let j = 0; j < beads; j++) {
+        if (drops.length > 380) return
+        const v = power * (0.62 + (0.48 * (j + Math.random())) / beads),
+          turn = a + (Math.random() - 0.5) * 0.16
+        drops.push({
+          x: x + radius * Math.sin(a),
+          y,
+          z: z + radius * Math.cos(a),
+          vx: wide * v * Math.sin(turn),
+          vz: wide * v * Math.cos(turn),
+          vy: lift * v,
+          // Mostly fine droplets with the odd heavier one.
+          r: size * (0.35 + 0.9 * Math.random() ** 3),
+          age: 0,
+        })
+      }
     }
-    const life = 0.5 + Math.sqrt(size) * 0.55
-    ripples.push({ x, y, z, age: 0, life, size: 0.34 + size * 1.3, turn: seed })
+  }
+  function ripple(x, y, z, size, life) {
+    ripples.push({ x, y, z, age: 0, life, size, turn: Math.random() * 6 })
   }
   function puff(x, y, z, vx, vy, vz, size, life, tint, alpha = 0.85) {
     if (puffs.length > 60) puffs.shift()
@@ -54,26 +68,45 @@ export function waterSpray(scene) {
     })
   }
   function impact(p, y, height) {
-    const size = 0.93 + Math.min(6.8, Math.sqrt(Math.max(0, height)) * 0.51)
-    emit(p.x, y, p.z, size, Math.round(24 + size * 10))
-    emit(p.x, y, p.z, size * 0.49, 27)
-    // A burst of white water at the foot of the crown.
-    for (let i = 0; i < 9; i++) {
-      const a = i * 2.4,
-        r = Math.sqrt(size)
+    // Wading in deep only stirs the surface.
+    if (height < 0.3) return ripple(p.x, y, p.z, 1.3, 1)
+    const force = Math.min(1, Math.sqrt(Math.max(0, height)) / 5.5),
+      radius = 0.5 + 0.75 * force,
+      tall = 0.75 + 2.1 * force
+    // A crown opens round the runner, then the hole closes and throws a jet up the middle.
+    sheets.raise(p.x, y, p.z, radius, tall, 0.62 + 0.4 * force)
+    sheets.raise(p.x, y, p.z, radius * 0.62, tall * 0.62, 0.5 + 0.3 * force)
+    burst(p.x, y + 0.1, p.z, {
+      jets: Math.round(13 + 13 * force),
+      beads: 7,
+      lift: 4.6 + 5.4 * force,
+      wide: 2 + 2.3 * force,
+      size: 0.026 + 0.014 * force,
+      radius: radius * 0.6,
+    })
+    rebound = { x: p.x, y, z: p.z, force, wait: 0.2 + 0.14 * force }
+    ripple(p.x, y, p.z, 1.5 + 2.4 * force, 1 + 0.6 * force)
+    ripple(p.x, y, p.z, 0.8 + 1.3 * force, 0.7 + 0.4 * force)
+    mist(p.x, y + 0.15, p.z, 8, radius, 0.5 + 0.9 * force)
+    delay = 0.24
+  }
+  // Water torn too fine to see as drops hangs for a moment as mist.
+  function mist(x, y, z, n, radius, lift) {
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4 + Math.random()
       puff(
-        p.x + 0.2 * r * Math.sin(a),
-        y + 0.12,
-        p.z + 0.2 * r * Math.cos(a),
-        r * 1.5 * Math.sin(a),
-        r * (0.9 + 0.3 * (i % 3)),
-        r * 1.5 * Math.cos(a),
-        0.3 * r,
-        0.55 + 0.05 * (i % 4),
+        x + radius * 0.7 * Math.sin(a),
+        y,
+        z + radius * 0.7 * Math.cos(a),
+        radius * 1.3 * Math.sin(a),
+        lift * (0.6 + Math.random()),
+        radius * 1.3 * Math.cos(a),
+        0.34 * radius + 0.12,
+        0.45 + 0.3 * Math.random(),
         white,
+        0.16,
       )
     }
-    delay = 0.24
   }
   // Landings throw a low ring of dust. Quick steps leave a small puff behind.
   function land(p, force, tint) {
@@ -121,16 +154,42 @@ export function waterSpray(scene) {
     delay -= dt
     if (delay <= 0 && (wading || swimming) && speed > 0.5) {
       side = -side
-      const offset = side * (swimming ? 0.46 : 0.18)
-      emit(
-        p.x - (vz / speed) * offset,
-        y,
-        p.z + (vx / speed) * offset,
-        swimming ? 0.61 : 0.27,
-        swimming ? 9 : 5,
-      )
-      delay = swimming ? 0.16 : 0.21
+      const offset = side * (swimming ? 0.42 : 0.18),
+        wx = vx / speed,
+        wz = vz / speed,
+        x = p.x - wz * offset + wx * 0.16,
+        z = p.z + wx * offset + wz * 0.16,
+        hard = Math.min(1, speed / 9)
+      // Each step or stroke pushes a low bow of water ahead and flicks spray off it.
+      const bow = swimming ? 0.36 : 0.22 + 0.2 * hard,
+        tall = swimming ? 0.34 : 0.2 + 0.5 * hard
+      sheets.raise(x, y, z, bow, tall, 0.34 + 0.14 * hard, 3.6, wx, wz)
+      burst(x, y + 0.03, z, {
+        jets: Math.round(3 + 5 * hard),
+        beads: 4,
+        lift: swimming ? 2.4 : 1.7 + 2.6 * hard,
+        wide: 0.9 + 2 * hard,
+        size: 0.017 + 0.006 * hard,
+        toward: Math.atan2(wx, wz),
+        wrap: 3.8,
+        radius: bow * 0.6,
+      })
+      ripple(x, y, z, 0.55 + 0.5 * hard, 0.75)
+      delay = swimming ? 0.24 : Math.max(0.13, 0.3 - 0.018 * speed)
     }
+    if (rebound && (rebound.wait -= dt) <= 0) {
+      const { x, y: at, z, force } = rebound
+      rebound = null
+      sheets.raise(x, at, z, 0.16 + 0.16 * force, 0.9 + 2.2 * force, 0.6 + 0.3 * force)
+      burst(x, at + 0.2, z, {
+        jets: 6,
+        beads: 7,
+        lift: 5 + 5.5 * force,
+        wide: 0.5 + 0.5 * force,
+        size: 0.03 + 0.012 * force,
+      })
+    }
+    sheets.step(dt)
     if (!drops.length && !ripples.length && !puffs.length) {
       if (pool.count) {
         pool.begin()
@@ -147,8 +206,7 @@ export function waterSpray(scene) {
         continue
       }
       const r = q.size * (0.12 + 0.88 * Math.sqrt(t))
-      shade.copy(white).lerp(teal, t * 0.7)
-      pool.put(kinds.ring, q.x, q.y + 0.046, q.z, r, shade, 0.85, t, q.turn, 1)
+      pool.put(kinds.ripple, q.x, q.y + 0.046, q.z, r, teal, 0.9, t, q.turn, 1)
     }
     for (let i = puffs.length - 1; i >= 0; i--) {
       const q = puffs[i],
@@ -179,26 +237,29 @@ export function waterSpray(scene) {
         drops.splice(i, 1)
         continue
       }
-      const r = q.r * (1 - (0.55 * t * 9) / q.vy),
-        rise = q.vy - 18 * t
+      const rise = q.vy - 18 * t,
+        life = (t * 9) / q.vy
+      // Beads this small read as short bright threads, longer the faster they go.
       pool.put(
         kinds.drop,
         q.x + q.vx * t,
         q.y + h,
         q.z + q.vz * t,
-        r,
-        i % 3 ? 0xeafdff : 0x7fe3f2,
-        0.95,
+        q.r * (1 - 0.45 * life),
+        i % 3 ? white : 0xbfe6ee,
+        0.8 * (1 - 0.5 * life * life),
         0,
         0,
-        q.vx * 0.022,
-        rise * 0.022,
-        q.vz * 0.022,
+        q.vx * 0.013,
+        rise * 0.013,
+        q.vz * 0.013,
       )
     }
     pool.end()
   }
   return {
+    // What the water here looks like in the body of a splash.
+    tint: sheets.tint,
     // Water droplets in the air, for tests.
     get airborne() {
       return drops.length
@@ -209,6 +270,8 @@ export function waterSpray(scene) {
     run,
     clear() {
       drops.length = ripples.length = puffs.length = delay = stride = 0
+      rebound = null
+      sheets.clear()
       pool.begin()
       pool.end()
     },

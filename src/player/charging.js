@@ -80,7 +80,7 @@ export function createCharging({
     player.apex = Math.max(player.apex, pos.y)
     runner.rotation.y = player.yaw
     body.rotation.set(dashTilt(), 0, 0)
-    body.position.y = 0
+    body.position.set(0, 0, 0)
     player.leap = null
     player.camY = T.MathUtils.damp(player.camY, pos.y, 9, dt)
     chargeTime += dt

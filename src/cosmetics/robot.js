@@ -141,8 +141,8 @@ const midsole = slice(0.022, 0.07, 0.011),
 
 // How each joint shares the cloth over it.
 const shoulder = (k) => (x, y) => {
-  const reach = mix(0.003, 0.075, ease(y, 1.1, 1.22)),
-    arm = ease(abs(x), 0.32 - reach, 0.32 + reach),
+  const reach = mix(0.003, 0.075, ease(y, 1.18, 1.27)),
+    arm = ease(abs(x), 0.312 - reach, 0.312 + reach),
     fore = ease(y, 1.05, 0.93)
   const side = k ?? (x < 0 ? -1 : 1)
   return [
@@ -171,6 +171,49 @@ function hip(x, y) {
     ['leg-1', down * (1 - right)],
     ['leg1', down * right],
   ]
+}
+
+// The runner in outline, for light that follows their shape. `whole` melts everything into
+// one soft envelope. Otherwise the limbs stay apart. It's light enough to draw many times.
+export function husk(s, whole) {
+  const head = (x, y, z) => brick(x, y - 1.6, z, 0.345, 0.33, 0.325, 0.17)
+  const foot = (x, y, z) => brick(abs(x) - 0.165, y - 0.1, z + 0.05, 0.125, 0.1, 0.24, 0.08)
+  const lower = (x, y, z) => join(slacks(x, y, z), foot(x, y, z), 0.08)
+  const arm = (x, y, z) =>
+    join(sleeve(x, y, z), rod(x, y, z, [0.45, 0.78, 0, 0.1], [0.44, 0.64, 0, 0.095]), 0.08)
+  const upper = shoulder()
+  const stance = (x, y) => {
+    if (y > 1.32) return [['head', 1]]
+    if (y < 0.22) return [['foot' + (x < 0 ? -1 : 1), 1]]
+    return y < 0.62 || (y < 0.75 && abs(x) < 0.3) ? hip(x, y) : upper(x, y)
+  }
+  const cell = 0.052,
+    low = [-0.66, -0.06, -0.44],
+    high = [0.66, 2.02, 0.44]
+  if (whole) {
+    s.on('torso')
+    const all = shape('envelope', low, high, cell, (x, y, z) =>
+      join(
+        join(join(coat(x, y, z), head(x, y, z), 0.16), lower(x, y, z), 0.14),
+        arm(abs(x), y, z),
+        0.1,
+      ),
+    )
+    return s.patch('shell', all.points, all.faces, { ...all, smooth: true, bend: stance })
+  }
+  const part = (name, field, bend) => {
+    const made = shape(name, low, high, cell, field)
+    s.on('torso')
+    s.patch('shell', made.points, made.faces, { ...made, smooth: true, bend })
+  }
+  part('huskHead', head, () => [['head', 1]])
+  part(
+    'huskBody',
+    (x, y, z) => join(coat(x, y, z), lower(x, y, z), 0.05),
+    (x, y) => (y > 0.75 ? [['torso', 1]] : stance(x, y)),
+  )
+  const limb_ = shape('huskArm', [0.2, 0.45, -0.3], high, cell, arm)
+  pair(s, 'shell', limb_, (k) => ['arm' + k, elbow(k)], { smooth: true })
 }
 
 // A point on the front or back of the chest, `lift` metres off the cloth.
@@ -218,8 +261,10 @@ export function arms(s, o = {}) {
   const end = lower === top ? 0.852 : 1.035
   const cloth = (x, y, z) => {
     const arm = max(sleeve(abs(x), y, z), end - y)
-    const d = join(coat(x, y, z), arm, mix(0.004, 0.075, ease(y, 1.1, 1.24)))
-    return max(d, 0.695 - y) - (quilt ? pads(y, quilt, rows) : creases(x, y, z))
+    const d = join(coat(x, y, z), arm, mix(0.004, 0.075, ease(y, 1.16, 1.27)))
+    // The armpit is cut right through, or the sleeve would drag the ribs up with it.
+    const gap = meet(abs(abs(x) - 0.312) - 0.017, y - 1.185, 0.02)
+    return max(d, 0.695 - y, -gap) - (quilt ? pads(y, quilt, rows) : creases(x, y, z))
   }
   s.on('torso')
   const jacket = shape(

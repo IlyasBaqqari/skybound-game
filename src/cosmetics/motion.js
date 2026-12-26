@@ -103,7 +103,13 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     idle = damp(idle, grounded && speed < 0.4 && !charge ? 1 : 0, 5, dt)
 
     // Limbs swing to each new pose, then track the stride closely.
-    const rate = still ? 1e3 : lerp(11, wide ? 16 : mode === 'surf' ? 90 : 46, settled ** 2),
+    const rate = still
+        ? 1e3
+        : lerp(
+            mode === 'air' ? 8 : 11,
+            wide ? 16 : mode === 'surf' ? 90 : mode === 'air' ? 15 : 46,
+            settled ** 2,
+          ),
       share = 1 - Math.exp(-rate * dt)
     // Only follow the finer pose while it belongs to what's being shown.
     const held = pose?.kind === mode && !still ? pose : null
@@ -119,7 +125,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
       const at = leg.rotation.x,
         swinging = clamp((at - limb.last) / dt, -16, 16)
       limb.last = at
-      split += k * Math.asin(clamp(2 * (legNow.x * legNow.w), -1, 1)) * 2
+      split += k * Math.asin(clamp(2 * (legNow.x * legNow.w), -1, 1))
       // The knee folds as the leg swings through, then straightens to land. In the air
       // the leading knee tucks and both legs reach down for the ground.
       const run = 0.1 + 0.085 * max(0, swinging) + (at > 0 ? at * 0.5 : -at * 0.28)
@@ -170,12 +176,13 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
 
     // Squash and stretch, keeping the volume. Fast rises and falls stretch, and every
     // stride has a small bounce with the low point as the feet pass.
+    const stretch = held?.stretch ?? 0
     const fall = mode === 'air' ? clamp(abs(rise) * 0.0055, 0, 0.09) : 0
-    const bounce = grounded || mode === 'surf' ? (abs(split) - 0.45) * 0.075 * min(1, pace) : 0
+    const bounce = grounded || mode === 'surf' ? (abs(split) - 0.4) * 0.085 * min(1, pace) : 0
     const breath = sin(clock * 2.1) * 0.0085 * idle
-    const s = squash.step(fall + bounce - charge * 0.045, dt)
+    const s = squash.step(fall + bounce + stretch - charge * 0.045, dt)
     rise0 = mode === 'air' ? rise : 0
-    const tall = clamp(1 + s + breath, 0.76, 1.2),
+    const tall = clamp(1 + s + breath, 0.76, 1.27),
       thin = 1 / Math.sqrt(tall)
     rig.scale.set(thin, tall, thin)
 
@@ -185,9 +192,9 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     // Crouching drops the hips over bent knees.
     const drop = grounded ? min(...limbs.map(({ bend }) => bend)) : 0
     if (grounded && !still) rig.position.y -= (1 - cos(drop * 0.5)) * 0.17
-    rig.rotation.set(push + (held?.spin ?? 0), hips * 0.5 + (held?.twist ?? 0), lean + hips * 0.35)
+    rig.rotation.set(push, hips * 0.6 + (held?.twist ?? 0), lean + hips * 0.2)
     // Off the ground everything turns about the waist rather than the feet.
-    if (mode === 'air' || mode === 'charge') {
+    if (mode === 'air') {
       middle.set(0, 0.9 * tall, 0).applyEuler(rig.rotation)
       rig.position.x -= middle.x
       rig.position.y += 0.9 - middle.y
@@ -197,8 +204,8 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     // The chest turns against the hips and settles a beat behind them.
     chest.rotation.set(
       -0.05 * moving * pace + breath * 1.4,
-      -split * (0.3 + 0.12 * pace) * min(1, pace) + shift * 0.03 - coil,
-      -hips * 0.5 + shift * 0.018 - lean * 0.25,
+      -split * 0.13 * min(1, pace) + shift * 0.03 - coil,
+      -hips * 0.3 + shift * 0.018 - lean * 0.25,
     )
 
     // Eyes stay near the horizon when the body leans, and lead every turn.
@@ -211,19 +218,15 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     } else glanceTo = 0
     glance = damp(glance, glanceTo, 7, dt)
     const turning = look.step(clamp(yawRate * 0.075, -0.5, 0.5) + glance, dt)
-    // Tucked into a somersault, the chin goes down.
-    const flip = held ? clamp(abs(sin(held.spin / 2)) * 1.3, 0, 1) : 0
-    const nod = lerp(clamp(-body.rotation.x * 0.7 - push * 0.8, -0.45, 0.95), -0.35, flip)
+    // At full tilt the wind forces the chin up.
+    const nod =
+      clamp(-body.rotation.x * 0.7 - push * 0.8, -0.45, 0.95) + (mode === 'surf' ? 0.24 : 0)
     const watch = mode === 'air' && !wide ? clamp(rise * 0.022, -0.3, 0.14) : 0
-    head.rotation.x = damp(
-      head.rotation.x,
-      nod + watch + (mode === 'charge' && coil < 0 ? charge * 0.34 : 0),
-      13,
-      dt,
-    )
+    head.rotation.x = damp(head.rotation.x, nod + watch + (held?.gaze ?? 0), 13, dt)
     // Eyes stay on the target however far the shoulders are wound.
-    head.rotation.y = turning + split * 0.24 * min(1, pace) + coil * 0.92
-    head.rotation.z = -lean * 0.55 - hips * 0.3 - shift * 0.03 + glance * 0.07
+    head.rotation.y = turning + split * 0.1 * min(1, pace) + coil * 0.92
+    head.rotation.z =
+      -body.rotation.z * 0.55 - lean * 0.55 - hips * 0.3 - shift * 0.03 + glance * 0.07
 
     // Blinks are quick, sometimes doubled. A long drop opens the eyes wide.
     blink -= dt

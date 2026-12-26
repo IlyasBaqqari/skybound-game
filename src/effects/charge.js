@@ -78,7 +78,7 @@ const PULSE_TIME = 2
 const fires = {
   jump: [0x25a5ff, 0x0b2bff],
   dash: [0xb84dff, 0x5a08ff],
-  surf: [0xffb81a, 0xff3d00],
+  surf: [0xffd23a, 0xff9200],
 }
 const RELEASE = 0.46
 
@@ -251,7 +251,7 @@ export function chargeEffect(runner, light) {
 
 // Skinned copies of the runner made of light. `lit` colours them from how edge-on each
 // point is, and `far` fades the copy.
-const lightSuit = (lit, uniforms) =>
+export const lightSuit = (lit, uniforms) =>
   new T.ShaderMaterial({
     uniforms,
     transparent: true,

@@ -237,19 +237,44 @@ export function createLocomotion({
       pull = gravityFor(powerState),
       span = (2 * Math.max(0, vy)) / pull,
       height = (vy * vy) / (2 * pull)
-    const { edge = false, chain = 0 } = player.takeoff ?? {}
+    const { edge = false, kick = false, chain = 0 } = player.takeoff ?? {}
     player.takeoff = null
-    const light = powerState.flowTime > 0 || powerState.floating
-    let kind = 'hop'
-    if (vy > 0 && player.kickLock <= 0 && !player.wall) {
-      if (powerState.boostJump || height > 7) kind = 'launch'
+    const { smoothstep } = T.MathUtils,
+      speed = Math.hypot(player.vx, player.vz),
+      light = powerState.flowTime > 0 || powerState.floating
+    let kind = 'free'
+    if (vy > 0) {
+      if (kick) kind = 'kick'
+      else if (powerState.boostJump || height > 7) kind = 'launch'
       else if (light && height > 1.8) kind = 'float'
-      else if (edge) kind = 'twist'
-      else if (chain > 2) kind = 'tuck'
-      else if (chain > 1) kind = 'star'
-      else if (chain > 0 || Math.hypot(player.vx, player.vz) > 13) kind = 'bound'
+      else if (edge) kind = 'leap'
     }
-    player.leap = { kind, span, time: 0, lead: player.lead ?? 1 }
+    // Speed counts most towards how big a jump looks, then the height it reaches. A chain
+    // adds the last of it.
+    const power = Math.min(
+      1,
+      0.55 * smoothstep(speed, 4, 15) +
+        0.3 * smoothstep(height, 0.8, 4) +
+        0.1 * Math.min(3, chain) * smoothstep(speed, 4, 9),
+    )
+    player.leap = {
+      kind,
+      span,
+      power: vy > 0 ? power : 0.2 * power,
+      running: smoothstep(speed, 1.5, 6),
+      time: 0,
+      lead: player.lead ?? 1,
+    }
+  }
+  // `wallSide` is set afresh by every step along a wall.
+  function poseWall(dt) {
+    const { wallSide } = player
+    player.wallSide = 0
+    player.wallLean = T.MathUtils.damp(player.wallLean, wallSide, 14, dt)
+    if (!wallSide) return
+    poses.wallRun(player.phase, wallSide, Math.abs(player.wallLean))
+    // Leaving the wall starts a fresh pose.
+    if (player.leap) player.leap.kind = 'free'
   }
   function poseRunner(dt) {
     const velocity = Math.hypot(player.vx, player.vz)
@@ -265,7 +290,7 @@ export function createLocomotion({
     player.phase += (surfing ? 25 : poses.cadence(velocity)) * dt
     const grounded = !!player.ground
     if (grounded) player.lead = Math.cos(player.phase) > 0 ? 1 : -1
-    body.position.y = 0
+    body.position.set(0, 0, 0)
     body.scale.y = 1 - 0.16 * player.impact
     body.rotation.x = Math.atan(powerState.grade) * 0.81 - velocity * 0.007
     body.rotation.z = player.pivot?.angle
@@ -278,14 +303,17 @@ export function createLocomotion({
     else {
       const { leap } = player
       leap.time += dt
-      // Touching a wall ends a somersault.
-      if (player.wallTime > 0 && leap.kind !== 'hop') leap.kind = 'hop'
       poses.jump({
         ...leap,
         up: T.MathUtils.smoothstep(player.vy, -9, 7),
         t: leap.span ? leap.time / leap.span : 1,
       })
+      poseWall(dt)
     }
+    // Coming out of the water, they rise back to upright.
+    player.afloat = T.MathUtils.damp(player.afloat, 0, 9, dt)
+    body.rotation.x -= 0.58 * player.afloat
+    body.position.y += 0.17 * player.afloat
     poseSlide(dt)
     flail(dt)
   }

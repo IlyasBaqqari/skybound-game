@@ -5,17 +5,20 @@ const { sin, cos, abs, max, min, PI } = Math
 
 // How the runner holds themselves in every kind of movement. Each pose sets the body, legs
 // and arms. `pose` carries the rest for motion.js: how far each knee and elbow folds, and
-// how the whole figure spins and twists. Pairs are listed left then right.
+// how the figure twists. Pairs are listed left then right.
 export function createPoses({ body, limbs, pose }) {
   // Angles forward are positive. `z` lifts a limb away from the body.
-  function hold(kind, { legs, arms, knees = null, elbows = null, spin = 0, twist = 0, coil = 0 }) {
+  function hold(
+    kind,
+    { legs, arms, knees = null, elbows = null, twist = 0, coil = 0, stretch = 0, gaze = 0 },
+  ) {
     limbs.forEach(({ leg, arm, k }, i) => {
       const [lx, lz = 0.05, ly = 0] = legs[i],
         [ax, az = 0.15, ay = 0] = arms[i]
       leg.rotation.set(lx, k * ly, k * lz)
       arm.rotation.set(ax, k * ay, k * az)
     })
-    Object.assign(pose, { kind, knees, elbows, spin, twist, coil })
+    Object.assign(pose, { kind, knees, elbows, twist, coil, stretch, gaze })
   }
   const blend = (a, b, t) =>
     Object.fromEntries(
@@ -40,27 +43,36 @@ export function createPoses({ body, limbs, pose }) {
       run = smoothstep(speed, 4, 11),
       sprint = smoothstep(speed, 11, 15)
     const swing = sin(phase),
-      reach = go * (0.42 + 0.44 * run + 0.2 * sprint)
-    const side = [-1, 1]
+      side = [-1, 1]
+    const reach = go * (0.4 + 0.34 * run + 0.26 * sprint)
     // The body is highest between footfalls and drops as each foot takes the weight.
-    body.position.y = go * (0.02 + 0.075 * run + 0.045 * sprint) * abs(swing) ** 1.4
-    body.rotation.x -= 0.05 * run + 0.13 * sprint
-    body.rotation.z += 0.035 * run * swing
+    body.position.y = go * (0.02 + 0.06 * run + 0.06 * sprint) * abs(swing) ** 1.4
+    body.rotation.x -= go * 0.03 + 0.09 * run + 0.17 * sprint
+    // Everything stays square to the way they're going. The drive is all fore and aft.
     hold('ground', {
-      // Legs swing further forward than back as the knees drive up.
-      legs: side.map((k) => [reach * (swing * k + 0.14 * run + 0.1 * sprint), 0.035]),
-      // Arms trail the legs a touch. Elbows flare out and hands cross in front.
+      // Knees lift higher in front as the pace builds, and each foot pushes off behind.
+      legs: side.map((k) => [reach * swing * k + 0.16 * run + 0.16 * sprint, 0.03]),
+      // Heels kick up on the way through, then the leg opens out to land.
+      knees: side.map((k) => {
+        const through = max(0, cos(phase + 0.4) * k)
+        return (
+          0.12 +
+          go * (0.42 + 0.62 * run + 0.5 * sprint) * through +
+          (0.1 + 0.3 * run + 0.25 * sprint) * max(0, swing * k)
+        )
+      }),
+      // Arms swing against the legs, loose at a walk and pumping hard in a sprint.
       arms: side.map((k) => {
-        const a = -sin(phase - 0.32) * k
+        const a = -sin(phase - 0.22) * k
         return [
-          go * (a * (0.4 + 0.62 * run + 0.3 * sprint) - 0.22 * run),
-          0.05 + go * (0.09 + 0.24 * run + 0.12 * sprint) + 0.1 * run * max(0, -a),
-          run * (0.16 + 0.34 * max(0, a)),
+          go * a * (0.36 + 0.4 * run + 0.34 * sprint) - 0.14 * run,
+          0.07 + go * 0.05 + 0.13 * run + 0.05 * sprint,
+          0.12 * run,
         ]
       }),
       elbows: side.map((k) => {
-        const a = -sin(phase - 0.32) * k
-        return 0.16 + go * (0.2 + 1.05 * run + 0.1 * sprint) + 0.32 * run * a
+        const a = -sin(phase - 0.22) * k
+        return 0.16 + go * 0.18 + 0.95 * run + 0.2 * sprint + (0.12 + 0.18 * run) * a
       }),
     })
   }
@@ -68,7 +80,9 @@ export function createPoses({ body, limbs, pose }) {
   // What each jump looks like. `up` runs from 1 rising to 0 falling, `t` from 0 to 1 over
   // the time in the air, and `lead` is the leg that was coming forward.
   const mirror = (lead, [near, far]) => (lead < 0 ? [near, far] : [far, near])
-  function jump({ kind, lead, up, t, time }) {
+  // `power` is how big the jump is, from a hop to a flying leap, and `running` is 0 for one
+  // made from standing.
+  function jump({ kind, lead, up, t, time, power = 0, running = 1 }) {
     const order = (pair) => mirror(lead, pair)
     const land = {
       legs: order([
@@ -76,13 +90,12 @@ export function createPoses({ body, limbs, pose }) {
         [0.06, 0.07],
       ]),
       arms: order([
-        [0.35, 1.05],
-        [0.1, 1.2],
+        [0.12, 0.72],
+        [-0.12, 0.8],
       ]),
       knees: order([0.42, 0.3]),
       elbows: [0.35, 0.35],
       twist: 0,
-      spin: 0,
     }
     const poses = {
       // A quick hop.
@@ -92,88 +105,137 @@ export function createPoses({ body, limbs, pose }) {
           [-0.55, 0.05],
         ]),
         arms: order([
-          [-0.85, 0.42],
-          [1.15, 0.38],
+          [-0.6, 0.38],
+          [0.38, 0.4],
         ]),
         knees: order([1.25, 0.55]),
-        elbows: [0.9, 0.9],
+        elbows: [0.75, 0.75],
         twist: 0,
-        spin: 0,
       }),
-      // A long bound, legs split and arms reaching.
+      // A long bound, legs split and arms out for balance.
       bound: () => ({
         legs: order([
           [1.38, 0.05],
           [-1.02, 0.08],
         ]),
         arms: order([
-          [-1.25, 0.55],
-          [1.95, 0.3],
+          [-0.85, 0.58],
+          [0.55, 0.62],
         ]),
         knees: order([0.75, 0.5]),
         elbows: order([0.5, 0.35]),
         twist: 0,
-        spin: 0,
       }),
-      // Chest thrown open and both arms up.
-      star: () => ({
-        legs: order([
-          [-0.55, 0.3],
-          [-0.15, 0.34],
-        ]),
-        arms: [
-          [2.65, 0.62],
-          [2.65, 0.62],
-        ],
-        knees: order([1.25, 0.75]),
-        elbows: [0.25, 0.25],
-        twist: 0,
-        spin: 0,
-      }),
-      // Knees to the chest for a somersault.
-      tuck: () => ({
+      // Straight up from standing: knees drawn up a little and arms floating out.
+      spring: () => ({
         legs: [
-          [1.75, 0.08],
-          [1.75, 0.08],
+          [0.42, 0.1],
+          [0.24, 0.1],
         ],
         arms: [
-          [1.05, 0.3, 0.2],
-          [1.05, 0.3, 0.2],
+          [-0.18, 0.62],
+          [-0.18, 0.62],
         ],
-        knees: [1.95, 1.95],
-        elbows: [1.2, 1.2],
+        knees: [0.8, 0.62],
+        elbows: [0.45, 0.45],
         twist: 0,
-        spin: 0,
       }),
-      // A twisting leap off the very edge.
-      twist: () => ({
+      // Shoved off a wall, with the pushing leg still long behind.
+      kick: () => ({
         legs: order([
-          [0.55, 0.05],
-          [-0.35, 0.05],
+          [1.2, 0.08],
+          [-1, 0.1],
+        ]),
+        arms: order([
+          [-0.75, 0.8],
+          [-0.2, 0.95],
+        ]),
+        knees: order([1.45, 0.08]),
+        elbows: [0.4, 0.4],
+        twist: 0.12 * lead,
+      }),
+      // The biggest, at full pace: one knee driven high, arms spread wide on the air.
+      soar: () => ({
+        legs: order([
+          [1.62, 0.06],
+          [-0.78, 0.1],
+        ]),
+        arms: order([
+          [-0.55, 1.12],
+          [-0.2, 1.22],
+        ]),
+        knees: order([1.75, 0.95]),
+        elbows: [0.3, 0.3],
+        twist: 0.16 * lead,
+      }),
+      // A long jump off the very edge. It drives off the back foot with both arms thrown
+      // behind, then hangs, then swings everything forward to reach for the landing.
+      drive: () => ({
+        legs: order([
+          [1.35, 0.05],
+          [-0.95, 0.06],
         ]),
         arms: [
-          [0.75, 0.5, 0.9],
-          [0.75, 0.5, 0.9],
+          [-1.45, 0.42],
+          [-1.45, 0.42],
         ],
-        knees: order([1.3, 0.85]),
-        elbows: [1.55, 1.55],
+        knees: order([1.5, 0.12]),
+        elbows: [0.12, 0.12],
         twist: 0,
-        spin: 0,
       }),
-      // One fist to the sky.
+      hang: () => ({
+        legs: order([
+          [0.3, 0.09],
+          [-0.55, 0.1],
+        ]),
+        arms: [
+          [-2.1, 0.75],
+          [-2.1, 0.75],
+        ],
+        knees: order([0.95, 1.05]),
+        elbows: [0.3, 0.3],
+        twist: 0,
+      }),
+      reach: () => ({
+        legs: order([
+          [1.32, 0.1],
+          [1.12, 0.12],
+        ]),
+        arms: [
+          [1.5, 0.22],
+          [1.5, 0.22],
+        ],
+        knees: order([0.42, 0.5]),
+        elbows: [0.18, 0.18],
+        twist: 0,
+      }),
+      // Shot out of a cannon: arms pinned to the sides, legs together, toes pointed.
       launch: () => ({
         legs: [
-          [-0.22, 0.03],
-          [0.95, 0.05],
+          [-0.06, -0.03],
+          [-0.02, -0.03],
         ],
         arms: [
-          [-0.5, 0.28],
-          [2.95, 0.05],
+          [-0.16, 0.02],
+          [-0.16, 0.02],
         ],
-        knees: [0.12, 1.55],
-        elbows: [0.45, 0.04],
+        knees: [0.03, 0.03],
+        elbows: [0.03, 0.03],
         twist: 0,
-        spin: 0,
+      }),
+      // Weightless at the top: knees gather and the arms drift out.
+      crest: () => ({
+        legs: order([
+          [0.95, 0.1],
+          [0.3, 0.12],
+        ]),
+        arms: [
+          [-0.1, 1.1],
+          [-0.1, 1.1],
+        ],
+        knees: order([1.25, 0.95]),
+        elbows: [0.5, 0.5],
+        twist: 0,
       }),
     }
     // Light gravity: a slow walk on air with the arms out like wings.
@@ -184,26 +246,45 @@ export function createPoses({ body, limbs, pose }) {
       knees: [-1, 1].map((k) => 0.62 + 0.42 * sin(wave - 0.9) * k),
       elbows: [0.3, 0.3],
       twist: 0,
-      spin: 0,
     }
     let now
     if (kind === 'float') {
       now = blend(poses.bound(), float, smoothstep(t, 0.06, 0.26))
       now = blend(now, land, smoothstep(t, 0.84, 1))
-      // A lazy full turn at the top.
-      now.twist = lead * PI * 2 * smoothstep(t, 0.3, 0.74)
-    } else if (kind === 'tuck') {
-      now = blend(poses.star(), poses.tuck(), smoothstep(t, 0.04, 0.2))
-      now = blend(now, land, smoothstep(t, 0.66, 0.86))
-      now.spin = -PI * 2 * smoothstep(t, 0.1, 0.8)
-    } else if (kind === 'twist') {
-      now = blend(poses.star(), poses.twist(), smoothstep(t, 0.06, 0.22))
-      now = blend(now, land, smoothstep(t, 0.62, 0.86))
-      now.twist = lead * PI * 2 * smoothstep(t, 0.06, 0.76)
+    } else if (kind === 'leap') {
+      now = blend(poses.drive(), poses.hang(), smoothstep(t, 0.18, 0.46))
+      now = blend(now, poses.reach(), smoothstep(t, 0.48, 0.74))
+      now = blend(now, land, smoothstep(t, 0.9, 1.06))
+      // The chest leads off the edge, then folds forward over the legs.
+      const fast = lerp(0.5, 1, power)
+      now = blend(blend(land, poses.hop(), smoothstep(up, 0.1, 0.9)), now, fast)
+      body.rotation.x += fast * (0.16 * smoothstep(t, 0.1, 0.4) - 0.42 * smoothstep(t, 0.46, 0.78))
     } else if (kind === 'launch') {
-      now = blend(poses.launch(), float, smoothstep(up, 0.62, 0.3))
-      now = blend(now, land, smoothstep(up, 0.24, 0))
-    } else now = blend(land, poses[kind](), smoothstep(up, 0.1, 0.9))
+      // `up` holds at 1 until the speed is nearly spent, then falls through the crest.
+      const shot = smoothstep(up, 0.72, 0.98)
+      now = blend(poses.crest(), poses.launch(), shot)
+      now = blend(now, land, 1 - smoothstep(up, 0.08, 0.42))
+      now.stretch = 0.17 * shot - 0.07 * sin(PI * smoothstep(up, 0.35, 0.8)) * (1 - shot)
+      now.gaze = 0.5 * shot
+    } else {
+      let shape = poses.kick()
+      if (kind !== 'kick') {
+        shape =
+          power < 0.5
+            ? blend(poses.hop(), poses.bound(), power * 2)
+            : blend(poses.bound(), poses.soar(), power * 2 - 1)
+        shape = blend(poses.spring(), shape, running)
+      }
+      now = blend(land, shape, smoothstep(up, 0.1, 0.9))
+    }
+    // Arms ride the air: they lift as the runner drops and never quite hold still.
+    if (kind !== 'leap' && kind !== 'float')
+      now.arms = now.arms.map(([x, z], i) => [
+        x + 0.05 * sin(time * 5.2 + i * 1.7),
+        z +
+          (0.14 + 0.2 * power) * sin(PI * smoothstep(up, 0.05, 0.75)) +
+          0.04 * sin(time * 6.1 + i),
+      ])
     hold('air', now)
   }
 
@@ -229,54 +310,79 @@ export function createPoses({ body, limbs, pose }) {
         coil: 0.62 * grow,
       })
     } else if (kind === 'surf') {
-      // Running flat out and going nowhere yet, arms winding up faster and faster.
+      // Running on the spot, leaning in and winding up faster and faster.
       const step = time * (15 + 9 * f)
-      body.rotation.x += 0.2 - 0.12 * f
+      body.rotation.x -= 0.1 + 0.2 * f
       hold('charge', {
         legs: [-1, 1].map((k) => [0.35 + 1.15 * sin(step) * k, 0.06]),
-        arms: [-1, 1].map((k) => [
-          0.6 + 1.5 * sin(step * 0.5 + k * 1.57),
-          0.55 + 0.35 * cos(step * 0.5 + k * 1.57),
-        ]),
+        arms: [-1, 1].map((k) => [-0.1 - (0.75 + 0.35 * f) * sin(step) * k, 0.3]),
         knees: [-1, 1].map((k) => 1.05 + 0.75 * cos(step) * k),
-        elbows: [0.75, 0.75],
-        coil: 0,
+        elbows: [1.35, 1.35],
       })
-      body.rotation.z += 0.07 * sin(step * 0.5)
     } else {
-      // An uppercut about to happen: standing tall on one leg, fist cocked at the hip.
+      // Coiled in a lunge with the arms swept back, sinking lower as the power builds.
+      const lean = 0.3 + 0.16 * f,
+        low = 0.55 + 0.45 * f
+      body.rotation.x -= lean * grow
+      const front = lerp(0.35, 1.28, low) * grow,
+        back = lerp(0.1, -0.12, low) * grow
       hold('charge', {
         legs: [
-          [-0.12, 0.05],
-          [0.5 + 0.6 * f, 0.08],
+          [front + lean, 0.12],
+          [back + lean, 0.14],
         ],
+        knees: [1.62 * low * grow + 0.1, 1.42 * low * grow + 0.1],
         arms: [
-          [2.35 + 0.35 * f, 0.22],
-          [-0.75 - 0.4 * f + shake, 0.34],
+          [-0.65 - 0.5 * f + shake, 0.42],
+          [-0.65 - 0.5 * f - shake, 0.42],
         ],
-        knees: [0.14, 0.85 + 0.85 * f],
-        elbows: [0.28, 1.45 + 0.4 * f],
-        coil: -0.42 * grow,
+        elbows: [0.5 - 0.2 * f, 0.5 - 0.2 * f],
       })
+      // The hips come down by however much the front leg has folded.
+      const reach = 0.3 * cos(front) + 0.23 * cos(front - 1.62 * low * grow)
+      body.position.y = 0.17 + reach - 0.7 * cos(lean * grow)
     }
   }
 
-  // Legs a whirl and arms flung everywhere: the body can barely keep up with itself.
+  // A flat-out sprint into a gale of their own making. The body drives forward while the
+  // head and arms are dragged back by the speed.
   function superRun(phase, lean = 0) {
     const swing = sin(phase),
-      flap = phase * 0.5
-    body.position.y = 0.1 * abs(swing) + 0.03 * sin(flap)
-    body.rotation.x = lean - 0.3 + 0.07 * sin(flap)
-    body.rotation.z = 0.13 * sin(flap + 0.6)
+      flap = phase * 0.62
+    body.position.y = 0.075 * abs(swing)
+    body.rotation.x = lean - 0.4 + 0.02 * sin(flap)
     hold('surf', {
-      legs: [-1, 1].map((k) => [0.22 + 1.32 * swing * k, 0.07 + 0.05 * sin(flap * k)]),
-      knees: [-1, 1].map((k) => 0.95 + 0.9 * cos(phase) * k),
+      legs: [-1, 1].map((k) => [0.42 + 1.15 * swing * k, 0.05]),
+      knees: [-1, 1].map((k) => 0.92 + 0.82 * cos(phase) * k),
       arms: [-1, 1].map((k) => [
-        1.05 + 1.75 * sin(flap + k * 1.35),
-        0.85 + 0.5 * cos(flap + k * 1.35),
-        0.25 * sin(phase * 0.8),
+        -1.12 + 0.13 * swing * k + 0.05 * sin(flap * 1.7 + k),
+        0.34 + 0.07 * sin(flap + k * 1.2),
+        -0.15,
       ]),
-      elbows: [-1, 1].map((k) => 0.42 + 0.4 * sin(flap * 2 + k)),
+      elbows: [-1, 1].map((k) => 0.2 + 0.1 * sin(flap * 1.4 + k)),
+    })
+  }
+
+  // Sprinting along a wall. The feet are on it and the body leans out over the drop, with
+  // one hand skimming the bricks and the other out for balance. `side` is 1 when the wall
+  // is on the right, and `amount` eases the lean in and out.
+  function wallRun(phase, side, amount) {
+    const swing = sin(phase),
+      on = side > 0 ? 1 : 0
+    body.position.y = 0.09 * abs(swing) ** 1.4
+    body.position.x = 0.16 * side * amount
+    body.rotation.x -= 0.2
+    body.rotation.z = (0.52 + 0.03 * swing) * side * amount
+    const pair = (wall, free) => (on ? [free, wall] : [wall, free])
+    hold('air', {
+      legs: [-1, 1].map((k) => [0.32 + 1.02 * swing * k, 0.05 + 0.16 * side * k * amount]),
+      knees: [-1, 1].map((k) => 0.85 + 0.75 * cos(phase) * k),
+      arms: pair(
+        [0.75 + 0.22 * sin(phase - 0.4), 0.72],
+        [0.15 + 0.75 * swing * side, 1.22 + 0.12 * sin(phase * 2)],
+      ),
+      elbows: pair(0.35, 0.45),
+      twist: 0.14 * side * amount,
     })
   }
 
@@ -302,7 +408,6 @@ export function createPoses({ body, limbs, pose }) {
       if (pose.knees) pose.knees[i] = lerp(pose.knees[i], 0.95 + 0.75 * k * cos(kick), amount)
       if (pose.elbows) pose.elbows[i] = lerp(pose.elbows[i], 0.35 + 0.3 * sin(turn * 2), amount)
     })
-    pose.spin *= 1 - all
     pose.twist *= 1 - all
   }
 
@@ -339,7 +444,7 @@ export function createPoses({ body, limbs, pose }) {
     })
   }
 
-  return { cadence, stride, jump, charge, superRun, flail, dash, wingsuit }
+  return { cadence, stride, jump, charge, superRun, wallRun, flail, dash, wingsuit }
 }
 
 // How far the arms lift to hold the wingsuit open.

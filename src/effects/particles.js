@@ -14,6 +14,8 @@ export const kinds = {
   // Light thrown on the ground.
   pool: 7,
   glow: 8,
+  // Ripples running out over water.
+  ripple: 9,
 }
 
 const vertexShader = `attribute vec4 spot,look,form;
@@ -32,7 +34,7 @@ void main(){
  kind=int(form.x+.5);
  vec3 at=spot.xyz;
  float size=spot.w;
- if(kind==4||kind==5||kind==7){
+ if(kind==4||kind==5||kind==7||kind==9){
   // These lie on the surface, stretched along a heading.
   float s=sin(way.y),k=cos(way.y);
   vec2 q=c*size*vec2(1.,way.x);
@@ -44,7 +46,7 @@ void main(){
   float l=length(d);
   vec2 up=l>1e-4?d/l:vec2(0.,1.);
   p.xy+=up*c.y*(l+size)+vec2(up.y,-up.x)*c.x*size;
- }else if(kind!=4&&kind!=5&&kind!=7){
+ }else if(kind!=4&&kind!=5&&kind!=7&&kind!=9){
   float s=sin(form.z),k=cos(form.z);
   p.xy+=mat2(k,s,-s,k)*c*size;
  }
@@ -121,6 +123,17 @@ void main(){
   tint=mix(tint,vec3(1.1,1.,.62),smoothstep(.36,.6,heat));
   tint=mix(tint,vec3(1.3),smoothstep(.6,.85,heat));
   add=.4;
+ }else if(kind==9){
+  // Rounded crests close together, brighter where they face the sun, with a little foam
+  // left broken on the first.
+  float n=noise(c*2.6+o),f=.55*noise(c*9.+o)+.45*noise(c*21.+o);
+  float q=(.9-d+.05*(n-.5))*mix(15.,30.,wear);
+  float crest=sin(q*2.2)*exp(-max(0.,q)*.42)*smoothstep(-.6,.6,q);
+  float side=.55+.45*dot(c/max(d,.01),normalize(vec2(.6,-.8)));
+  float foam=smoothstep(.5,.75,f)*exp(-pow((q-.7)*.9,2.))*(1.-wear)*.8;
+  float up=max(0.,crest);
+  a=max(foam,up*(.12+.42*side*side)*(.5+n)+max(0.,-crest)*.22)*smoothstep(1.,.96,d)*(1.-wear);
+  tint=mix(tint*.35,vec3(.9,.97,1.),smoothstep(-.1,.25,crest+foam));
  }else if(kind==7){
   a=pow(max(0.,1.-d),1.6);
   add=.75;

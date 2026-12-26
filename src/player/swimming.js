@@ -22,7 +22,7 @@ export function createSwimming({
   landing,
   park,
 }) {
-  const { waterAt, deepWater } = water
+  const { waterAt, deepWater, wet } = water
   const { clearFlight } = recovery
   const { body, runner, limbs } = avatar
   const { move } = collision
@@ -49,7 +49,10 @@ export function createSwimming({
     player.pace = player.chain = 0
     hideFlow()
     player.vy = -Math.min(17, Math.sqrt(Math.max(0, drop)) * 1.9)
-    pos.y = player.apex = waterAt(pos.x, pos.z)
+    // Wading in starts from where they stand. A fall goes under from the surface.
+    const level = waterAt(pos.x, pos.z)
+    pos.y = T.MathUtils.clamp(pos.y, level - SWIM_DEPTH, level)
+    player.apex = level
     effects.actionTime = 0
   }
 
@@ -59,12 +62,12 @@ export function createSwimming({
       player.buffer = 0
       player.vy = mechanics.jump.swimExit
       player.apex = pos.y
-      body.position.y = body.rotation.x = 0
       return
     }
     player.buffer = 0
-    player.vx = dx * WALK
-    player.vz = dz * WALK
+    // Water takes the pace off a run over a few strokes.
+    player.vx = T.MathUtils.damp(player.vx, dx * WALK, 7, dt)
+    player.vz = T.MathUtils.damp(player.vz, dz * WALK, 7, dt)
     const lastX = pos.x,
       lastZ = pos.z
     move('x', player.vx * dt)
@@ -74,17 +77,22 @@ export function createSwimming({
       !deepWater(pos.x, pos.z) &&
       sliding.holdAtBank(lastX, lastZ, waterAt(lastX, lastZ) - SWIM_DEPTH)
     const bed = height(pos.x, pos.z)
-    if (!held && !deepWater(pos.x, pos.z)) {
+    // They stand up a little shallower than they start swimming, so an uneven bed can't
+    // flick them between the two.
+    const shallow =
+      !deepWater(pos.x, pos.z) &&
+      (!wet(pos.x, pos.z) || waterAt(pos.x, pos.z) - bed < SWIM_DEPTH - 0.14)
+    if (!held && shallow) {
       player.swimming = false
       player.loose = 0
       fieldFloor.y = bed
       finishLanding(fieldFloor)
       player.apex = bed
-      body.rotation.x = body.position.y = 0
       return
     }
     const surface = waterline - 0.92
-    player.vy = Math.min(3.8, player.vy + dt * 22)
+    // Buoyancy eases off near the surface so they settle instead of stopping dead.
+    player.vy = Math.min(3.8, player.vy + dt * 22, Math.max(0.05, (surface - pos.y) * 7))
     pos.y = Math.max(bed, pos.y + player.vy * dt)
     if (pos.y <= bed) player.vy = Math.max(0, player.vy)
     if (player.vy >= 0 && pos.y >= surface) {
@@ -101,8 +109,10 @@ export function createSwimming({
     }
     player.slidePose = T.MathUtils.damp(player.slidePose, 0, 12, dt)
     player.phase += dt * 5
-    body.rotation.x = -0.58
-    body.position.y = 0.17 + 0.07 * Math.sin(player.phase)
+    player.afloat = T.MathUtils.damp(player.afloat, 1, 7, dt)
+    body.rotation.x = -0.58 * player.afloat
+    body.rotation.z = 0
+    body.position.y = (0.17 + 0.07 * Math.sin(player.phase)) * player.afloat
     for (const { leg, arm, k } of limbs) {
       leg.rotation.x = k * 0.38 * Math.sin(player.phase)
       arm.rotation.z = k * (0.98 + 0.42 * Math.sin(player.phase))

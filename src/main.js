@@ -197,6 +197,7 @@ const tide = createTide(
   () => spares.refresh(),
   (item, distance) => abilities.fade(item, distance),
   avatar.light,
+  avatar.speedAura,
 )
 const spares = createSpares({ region: terrain.region, session, abilities, tide })
 const chargeFX = chargeEffect(runner, avatar.light)
