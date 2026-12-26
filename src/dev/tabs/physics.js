@@ -1,7 +1,7 @@
 import { inSection } from '../controls.js'
 import { el, sectionBar, settingsCard } from '../elements.js'
 
-const SECTIONS = ['Movement', 'Flight', 'World']
+const SECTIONS = ['Movement', 'Sliding', 'Flight', 'World']
 
 export function renderPhysics(ui) {
   ui.body.replaceChildren(

@@ -94,6 +94,8 @@ Steer in the air to curve your trajectory. Pressing back brakes gradually. Line 
 
 Jump again within 180 ms of landing to chain jumps. Above 11 m/s the window extends to 320 ms. A small popup changes colour with each link. Jump near the edge of a platform or a downhill lip for extra height and distance. Grounded movement steps over rises up to 0.8 m. Keep pushing toward a ledge at head height to vault automatically. A reachable ledge takes priority over a wall kick, even if you press Space. Sprint and jump alongside a tall wall to run for up to 1.3 seconds. Follow the mint markings and keep pressing forward to follow an inside bend. Press jump near the wall to launch away once per flight.
 
+Open ground steeper than about 50° gives way, and steeper hills slide faster. Steer to drift across the slide, or jump to kick away from the hill. Past about 70° there is nothing to slide on, so you fall. Steep banks can't be climbed from the water, and jumping onto one slides you back in. Platforms, narrow ledges and Super Runs keep their grip. A Super Run that climbs onto a face too steep even for it ends there, and you slide or fall instead of crashing.
+
 ## The world portal
 
 Collect **200 Highland Park rings** to activate the metal disc in the clearing west of Basecamp. Press M to locate it. When you’re nearby and facing the locked pad, the marker shows how many rings you have and how many are left. On your 200th ring the camera cuts to the portal, then restores your position and momentum. Saves that already have at least 200 rings start with the portal open.

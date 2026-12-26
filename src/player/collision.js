@@ -1,3 +1,4 @@
+import { mechanics } from '../core/mechanics.js'
 import { inCurve } from '../core/curves.js'
 import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
 import { hardFall } from './flight-limits.js'
@@ -5,6 +6,7 @@ import * as T from 'three'
 
 // Steady enough to charge a Super Jump or change gear on.
 export const firmFloor = (floor) => !!floor && !['ramp', 'tree', 'pad', 'surf'].includes(floor.kind)
+export const firmFooting = (player) => firmFloor(player.ground) && !player.sliding
 
 export function createCollision({
   region,
@@ -20,6 +22,23 @@ export function createCollision({
 }) {
   const { wet, waterAt } = water
   const { height } = surface
+
+  // How much open ground rises per metre along x and z.
+  function gradient(reach, x = pos.x, z = pos.z) {
+    return [
+      (height(x + reach, z) - height(x - reach, z)) / (2 * reach),
+      (height(x, z + reach) - height(x, z - reach)) / (2 * reach),
+    ]
+  }
+  // Somewhere to come back to after a crash. Open ground has to be gentle all
+  // around, so neither a slope nor a narrow ledge on a cliff will do, even when
+  // a Super Run could cross it.
+  function canRespawnHere() {
+    if (!firmFooting(player)) return false
+    const { slides, settleGrade } = mechanics.slope
+    if (!slides || player.ground !== fieldFloor) return true
+    return [1, 0.3].every((reach) => Math.hypot(...gradient(reach)) < settleGrade)
+  }
 
   // Static island colliders are shared by the runner, camera and dash preview.
   // Preserve insertion order when several decks overlap the same cell.
@@ -170,6 +189,8 @@ export function createCollision({
   }
   return {
     hooks,
+    gradient,
+    canRespawnHere,
     indexIsles,
     localPlatforms,
     below,

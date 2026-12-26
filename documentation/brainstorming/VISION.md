@@ -227,6 +227,10 @@ Leave the entire cave world, including the ginkgo grove, the abandoned mall and 
 
 Review where each route starts, what makes the destination worthwhile and how a fall leads back to play. Keep open areas and scenic pauses. Design intentional routes for the earliest equipment available and opportunities to revisit later with different gear.
 
+**Water edges.** Decide which banks can be climbed. Give those a flat, shallow shelf leading out. Steep banks act as walls to a swimmer, so make them look like it. Every body of water needs at least one obvious way out. Keep steep shorelines smooth, because swimmers glide along them and catch in tight notches.
+
+**Gradients.** Use sliding deliberately. Walkable ground, slides and drops should be easy to tell apart, with clear changes in gradient between them. The current limits are about 50° for sliding and 70° for falling. Smooth ground that steepens into a slide is fine where that is the intention. Avoid long stretches close to either limit. Make ledges meant for standing at least two metres wide.
+
 ### 1. Highland Park
 
 Target roughly 40–60 minutes of natural first exploration, with more in larger worlds. Keep onboarding approachable. Observe time spent discovering routes separately from time lost to confusion.
@@ -238,7 +242,7 @@ Target roughly 40–60 minutes of natural first exploration, with more in larger
 
 ### 2. Saffron Rift
 
-Preserve the desert, existing lower landmarks and tall mesas. Widen selected dips, improve canyon-floor destinations and connect them to the plateaus. Provide routes back up without advanced equipment, such as winding paths and technical parkour alternatives. Leave opportunities for later climbing or swinging. Recheck all major faces after sliding changes. Reward the Sunspire climb with the wingsuit and a clear first flight opportunity.
+Preserve the desert, existing lower landmarks and tall mesas. Widen selected dips, improve canyon-floor destinations and connect them to the plateaus. Provide routes back up without advanced equipment, such as winding paths and technical parkour alternatives. Leave opportunities for later climbing or swinging. Recheck all major faces after sliding changes. Several canyon pools now have only steep banks, so a swimmer has to respawn to leave. Give each one a flat exit. They are near (-173, -308), (129, -308), (308, -173), (-280, -167), (-139, 82), (284, 147), (216, 221) and (159, 299). Reward the Sunspire climb with the wingsuit and a clear first flight opportunity.
 
 ### 3. Solara Isles
 

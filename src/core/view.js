@@ -43,6 +43,12 @@ export function createView({
     speedEffects(speed, session.paused || portal.cinematic ? 0 : dt)
   }
 
+  // Looking down a slide, the camera rises with the hill so it isn't buried in it.
+  function slideIncline() {
+    const { x, z, grade } = player.fall
+    const ahead = -x * Math.sin(player.yaw) - z * Math.cos(player.yaw)
+    return -Math.atan(grade * Math.max(0, ahead)) * player.slidePose
+  }
   function followPlayer(dt) {
     updateSpeed(dt)
     const normalFov = camera.fov
@@ -56,7 +62,11 @@ export function createView({
       tilt: dashTilt(),
       pull: portal.pull,
       blast: player.crash?.burst ? T.MathUtils.smoothstep(player.crash.time, 0, 0.4) : 0,
-      incline: powerState.surfTime ? (park.riding ? park.tilt : Math.atan(powerState.grade)) : 0,
+      incline: powerState.surfTime
+        ? park.riding
+          ? park.tilt
+          : Math.atan(powerState.grade)
+        : slideIncline(),
     })
     runner.visible = camera.position.distanceTo(aim) > 1.18
     portal.draw(session.paused ? 0 : dt, runner, shadow, camera)

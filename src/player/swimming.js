@@ -3,8 +3,10 @@ import { mechanics } from '../core/mechanics.js'
 import { hideFlow } from '../ui/hud.js'
 import { waterline } from '../worlds/highland-park/valley.js'
 import * as T from 'three'
+import { SWIM_DEPTH } from '../worlds/shared/water.js'
 
 export function createSwimming({
+  sliding,
   spray,
   pos,
   water,
@@ -40,6 +42,7 @@ export function createSwimming({
     park.reset()
     powerState.floating = powerState.coasting = powerState.dashCarry = false
     player.swimming = true
+    player.sliding = player.slipping = false
     player.cutAway = false
     player.ground = player.climb = player.pivot = null
     player.buffer = player.grace = player.edgeTime = player.wallTime = player.runTime = 0
@@ -62,11 +65,18 @@ export function createSwimming({
     player.buffer = 0
     player.vx = dx * WALK
     player.vz = dz * WALK
+    const lastX = pos.x,
+      lastZ = pos.z
     move('x', player.vx * dt)
     move('z', player.vz * dt)
+    // A bank too steep to stand on can't be climbed out onto.
+    const held =
+      !deepWater(pos.x, pos.z) &&
+      sliding.holdAtBank(lastX, lastZ, waterAt(lastX, lastZ) - SWIM_DEPTH)
     const bed = height(pos.x, pos.z)
-    if (!deepWater(pos.x, pos.z)) {
+    if (!held && !deepWater(pos.x, pos.z)) {
       player.swimming = false
+      player.loose = 0
       fieldFloor.y = bed
       finishLanding(fieldFloor)
       player.apex = bed
@@ -82,7 +92,14 @@ export function createSwimming({
       player.vy = 0
     }
     player.camY = T.MathUtils.damp(player.camY, Math.max(pos.y, waterline - 1.6), 7, dt)
-    if (dx || dz) runner.rotation.y = Math.atan2(-dx, -dz)
+    if (dx || dz) {
+      // Beside a bank, turn partly along it.
+      const x = dx * WALK * dt + pos.x - lastX,
+        z = dz * WALK * dt + pos.z - lastZ
+      const angle = Math.atan2(-x, -z) - runner.rotation.y
+      runner.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 18)
+    }
+    player.slidePose = T.MathUtils.damp(player.slidePose, 0, 12, dt)
     player.phase += dt * 5
     body.rotation.x = -0.58
     body.position.y = 0.17 + 0.07 * Math.sin(player.phase)

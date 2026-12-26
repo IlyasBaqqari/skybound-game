@@ -55,6 +55,7 @@ import { createDash } from './player/dash.js'
 import { createSurf } from './player/surf.js'
 import { createCharging } from './player/charging.js'
 import { createLanding } from './player/landing.js'
+import { createSliding } from './player/sliding.js'
 import { createSwimming } from './player/swimming.js'
 import { createFlight } from './player/flight.js'
 import { createEdges } from './player/edges.js'
@@ -420,6 +421,7 @@ const surf = createSurf({
   water,
   park,
   collectRings,
+  collision,
 })
 const { startSurf, collectRun, endSurf, runIncline } = surf
 const charging = createCharging({
@@ -464,7 +466,9 @@ const landing = createLanding({
   gates,
 })
 
+const sliding = createSliding({ actor, progress, terrain, collision, feedback, surf })
 const { splash, swim } = createSwimming({
+  sliding,
   spray,
   pos,
   water,
@@ -549,6 +553,7 @@ const { movePlayer } = createLocomotion({
   pickupSystem,
   stepSpecial,
   surf,
+  sliding,
   landing,
   turn,
   collision,

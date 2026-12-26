@@ -27,6 +27,48 @@ export const mechanics = {
     fastChainContact: 0.32,
     chainEnds: 0.34,
   },
+  // Open ground too steep to stand on. A grade is metres climbed per metre
+  // forward, so 1.2 is about 50 degrees and 2.75 about 70.
+  slope: {
+    slides: true,
+    // Running stops at 1.15. Ground slides from slideGrade and drops the runner
+    // from fallGrade.
+    slideGrade: 1.2,
+    fallGrade: 2.75,
+    // A slide carries on until the ground is gentler than settleGrade, and a drop
+    // until it is gentler than catchGrade. The gaps stop them flickering. Respawn
+    // points have to be gentler than settleGrade too.
+    settleGrade: 1,
+    catchGrade: 2.5,
+    // Seconds of footing kept when running from firm ground onto a steep bank.
+    foothold: 0.12,
+    // Speed along the hill at slideGrade, rising evenly to the one at fallGrade.
+    slowest: 9,
+    fastest: 26,
+    // Holding downhill or uphill changes that speed by this share.
+    lean: 0.2,
+    // Fastest sideways drift, and how quickly steering reaches it.
+    drift: 5,
+    driftRate: 4,
+    // How hard a slide stops an uphill run, and how fast it sheds extra speed.
+    uphillBrake: 70,
+    speedFade: 5,
+    // Jumping off a slide, and the height to lose before steering back or
+    // jumping again.
+    kickAway: 7,
+    kickLift: 7.5,
+    kickDrop: 1.5,
+    // The furthest a kick can drop and still land in a slide. Longer is a fall.
+    kickFall: 30,
+    // Speed away from a face while dropping down it.
+    dropAway: 1.5,
+    // How much of their speed swimmers get back when a steep bank turns them.
+    bankGlide: 1.4,
+    // The High Peak trail keeps its footing this far to either side and down, so
+    // jumps across its gaps can land on the edge.
+    trailReach: 3.2,
+    trailDepth: 5,
+  },
   // Drops that cause a crash, and the longer one allowed under light gravity.
   falling: { hardLanding: 16, lightLanding: 25, canCrash: true },
   lava: { burns: true },
@@ -97,6 +139,11 @@ export const mechanics = {
     // Jumping off a hill steeper than this throws the player clear and spends some
     // of the run. Level III turns that jump into a long leap.
     steepGrade: 1.15,
+    // The steepest rise per metre a run can follow. Meeting anything steeper head-on
+    // is a crash, unless the runner was on ground too steep to stand on within
+    // climbMemory seconds. Then the run ends and they slide or fall.
+    climbLimit: 9,
+    climbMemory: 0.5,
     slopeJumpCost: 3,
     hopLift: 9,
     hopAway: 4,

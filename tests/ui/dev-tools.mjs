@@ -30,7 +30,7 @@ const manualFrames=()=>{
  window.frames_=(n=1,ms=1000/60)=>{while(n--){const now=queue;queue=[];clock+=ms;for(const f of now)f(performance.now()+clock)}}
 }
 const probe=`
-window.game={camera,scene,canvas:renderer.domElement,runner:avatar.runner,player,pos,powerState,session,region,race,rings,bolts,platforms,abilities,keys,controls,surface,collision,water,tide,closet,journey,tour,recovery,charging,surf,flightGearControls,mechanics,equipment,build,step,resume}
+window.game={camera,scene,fieldFloor,canvas:renderer.domElement,runner:avatar.runner,player,pos,powerState,session,region,race,rings,bolts,platforms,abilities,keys,controls,surface,collision,water,tide,closet,journey,tour,recovery,charging,surf,flightGearControls,mechanics,equipment,build,step,resume}
 if(window.skipDrawing)renderer.render=()=>{}
 window.ticks=n=>{while(n--)step(1/120)}
 `
@@ -150,6 +150,22 @@ const parts={
    both('cameraThroughWalls',true,()=>{const wall={x:spot.x,z:spot.z+6,w:20,d:2,y:spot.y+20};platforms.push(wall);const z=look().z;platforms.splice(platforms.indexOf(wall),1);return z})
    both('lookSpeed',2,()=>{at();controls.drag=1;const from=player.yaw;canvas.onpointermove({pointerId:1,movementX:-100,movementY:0});controls.drag=null;return player.yaw-from})
    both('haze',0,()=>{look();return scene.fog.density})
+   // Sliding, on one even hill at each end of the range.
+   const {height}=surface,{fieldFloor}=game
+   const slopeAt=(x,z,r)=>[(height(x+r,z)-height(x-r,z))/2/r,(height(x,z+r)-height(x,z-r))/2/r]
+   const hill=(lo,hi,size=3)=>{for(let i=1;i<150000;i++){const x=(i*.754877%1*2-1)*300,z=(i*.569841%1*2-1)*300;if(!water.wet(x,z)&&[.3,1,2,size].every(r=>{const g=Math.hypot(...slopeAt(x,z,r));return g>lo&&g<hi})&&!platforms.some(p=>p.y<300&&Math.abs(p.x-x)<p.w/2+5&&Math.abs(p.z-z)<p.d/2+5))return [x,z]}throw Error('no hill')}
+   const easy=hill(1.3,1.6),steep=hill(1.7,2.7,7)
+   // The third argument steers straight across the hill.
+   const slide=([x,z],n,across)=>{keys.clear();player.crash=null;const [a,b]=slopeAt(x,z,1);fieldFloor.y=height(x,z);warp.place(x,fieldFloor.y,z,Math.atan2(-b,a),fieldFloor);player.slopeKick=null;player.loose=0;if(across)keys.add('KeyW');for(let i=0;i<n;i++)step(dt);keys.clear()}
+   const pace=spot=>{let top=0;slide(spot,0);for(let n=0;n<150;n++){step(dt);if(player.sliding)top=Math.max(top,Math.hypot(player.vx,player.vz)*Math.hypot(1,player.fall.grade))}return top}
+   both('noSliding',true,()=>{slide(easy,40);return player.sliding})
+   both('slideGrade',2,()=>{slide(easy,40);return player.sliding})
+   both('fallGrade',1.3,()=>{slide(easy,5);return player.slipping})
+   both('slideSlowest',18,()=>pace(easy))
+   both('slideFastest',52,()=>pace(steep))
+   both('slideDrift',10,()=>{slide(easy,40,true);const {fall}=player;return Math.abs(player.vz*fall.x-player.vx*fall.z)})
+   both('slideFoothold',.4,()=>{let n=1;for(;n<100;n++){slide(easy,n);if(player.sliding)break}return n*dt})
+   both('slideKickScale',1.5,()=>{slide(easy,30);player.buffer=.15;step(dt);return player.vy})
    out.restored=JSON.stringify(mechanics)===original
    out.names=Object.keys(out).filter(k=>k!=='restored').length
    return out
@@ -180,13 +196,17 @@ const parts={
   near('cameraHeight',result.cameraHeight[0],result.cameraHeight[0]+2.27);near('cameraSide',0,2);near('lookSpeed',.6,1.2)
   assert(result.cameraThroughWalls[0]<5.1&&result.cameraThroughWalls[1]>6,'camera walls '+result.cameraThroughWalls)
   assert(result.haze[0]>0&&result.haze[1]===0)
+  for(const key of ['noSliding','slideGrade'])assert.deepEqual(result[key],[true,false],key)
+  assert.deepEqual(result.fallGrade,[false,true])
+  for(const key of ['slideSlowest','slideFastest','slideDrift'])assert(result[key][0]>1&&result[key][1]>result[key][0]*1.15,key+' '+result[key])
+  near('slideFoothold',.125,.4);near('slideKickScale',7.2,10.95)
   assert(result.restored,'reset returns every value')
   // Lava needs the volcano.
   const lava=await page.evaluate(()=>{const {warp,switches}=skyboundDev;warp.toWorld(2);const dip=on=>{switches.set('noLavaBurn',on);game.player.crash=null;warp.place(-276,6,-278);for(let i=0;i<600&&!game.player.crash;i++)game.step(1/120);return !!game.player.crash?.burning};const r=[dip(false),dip(true)];switches.reset();return r})
   assert.deepEqual(lava,[true,false],'lava')
   const total=await page.evaluate(()=>{const bad=[];for(const [k,v] of [['nope',1],['gravityScale','2'],['gravityScale',NaN]])try{skyboundDev.switches.set(k,v);bad.push(k)}catch{}return bad})
   assert.deepEqual(total,[],'invalid switches are refused')
-  assert.equal(result.names+1,40,'every switch is covered')
+  assert.equal(result.names+1,48,'every switch is covered')
   await page.context().close()
  },
 
