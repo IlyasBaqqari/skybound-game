@@ -5,7 +5,7 @@ import { basin, sandColor } from '../saffron-rift/rift.js'
 import { approachTerrain } from '../highland-park/speedways.js'
 import { bankDistance, lakeRadius, relief, valleyFloor } from '../highland-park/valley.js'
 import * as T from 'three'
-import { tileSurface } from '../../core/tiles.js'
+import { joinCells, tileSurface } from '../../core/tiles.js'
 
 export function createLandscape({
   session,
@@ -25,7 +25,7 @@ export function createLandscape({
   const { rand } = geometry
   const { regions } = collections
   const { peakX, peakZ, alpineHeight } = mountain
-  const { fillWater, waterMaterial } = water
+  const { fillWater, seabed, slip, waterMaterial } = water
 
   const terrain = new T.Group()
   scene.add(terrain)
@@ -206,6 +206,7 @@ export function createLandscape({
       defines: { STANDARD: '', ART_GROUND: '', ART_TRACK: '' },
     })
     ground = { colors: geo.attributes.color, material }
+    geo.setIndex(joinCells(geo.index.array, grid.stride, seabed, slip))
     tileSurface(terrain, geo, material)
     for (const tile of terrain.children) {
       tile.receiveShadow = true

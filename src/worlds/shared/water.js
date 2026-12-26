@@ -2,7 +2,7 @@ import { inTarn, lakeLevel } from '../solara-isles/wave-park.js'
 import { waterline } from '../highland-park/valley.js'
 import * as T from 'three'
 import { climates } from '../../core/climate.js'
-import { tileSurface } from '../../core/tiles.js'
+import { joinCells, tileSurface } from '../../core/tiles.js'
 
 // Water at least this deep is swum in rather than waded through.
 export const SWIM_DEPTH = 0.93
@@ -132,6 +132,21 @@ export function createWater({ scene, session, region, surface }) {
     return session.mode === 16 && inTarn(x, z) ? lakeLevel : waterline
   }
 
+  // How deep the bed lies at a point of the grid, or nothing where it is dry.
+  const bedDepth = (k) =>
+    flooded[k]
+      ? waterAt(grid.xGrid[k % grid.stride], grid.zGrid[Math.floor(k / grid.stride)]) - heights[k]
+      : undefined
+
+  // Colour hardly follows the bed once the water is deep.
+  const slip = (depth) => 0.1 + 0.06 * Math.max(0, depth - 5.6)
+
+  // A bed this deep is lost under the tint, so only a diver sees it, and dimly.
+  function seabed(k) {
+    const depth = bedDepth(k)
+    return depth > 8 ? depth : undefined
+  }
+
   function fillWater(geo) {
     const air = climates[session.mode ? 2 : region.worldIndex],
       { ocean, sky, horizon, sun, glow } = waterMaterial.uniforms
@@ -173,7 +188,12 @@ export function createWater({ scene, session, region, surface }) {
       depth = [],
       index = [],
       shared = new Map(),
-      indices = geo.index.array,
+      // The sea stops changing colour with depth long before 20 m.
+      open = (k) => {
+        const deep = bedDepth(k)
+        return deep > 0.5 ? Math.min(deep, 20) : undefined
+      },
+      indices = joinCells(geo.index.array, grid.stride, open, slip),
       coords = geo.attributes.position
     // Neighbouring triangles share a point where they meet at one level.
     function put(key, x, y, z, d) {
@@ -276,5 +296,5 @@ export function createWater({ scene, session, region, surface }) {
   function deepWater(x, z) {
     return wet(x, z) && waterAt(x, z) - height(x, z) >= SWIM_DEPTH
   }
-  return { waterMaterial, waterMesh, waterAt, fillWater, wet, deepWater }
+  return { waterMaterial, waterMesh, waterAt, fillWater, seabed, slip, wet, deepWater }
 }
