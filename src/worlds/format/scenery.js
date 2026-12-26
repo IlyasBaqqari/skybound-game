@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { angles } from '../shared/pieces.js'
 import { seeThrough } from '../shared/vegetation.js'
 import { buildPlatform, propModel, propStyles } from './styles.js'
+import { buildTerrain, terrainMatrix } from './terrain.js'
 
 // Large worlds stay in few draw calls: platforms merge into square chunks, and
 // each prop style is one instanced mesh.
@@ -21,7 +22,8 @@ export function createScenery(scene, runner) {
   function clear() {
     for (const mesh of root.children) {
       mesh.geometry.dispose()
-      mesh.material.dispose()
+      // Land shares the ground's material, which outlives it.
+      if (!mesh.userData.land) mesh.material.dispose()
       mesh.dispose?.()
     }
     root.clear()
@@ -59,5 +61,21 @@ export function createScenery(scene, runner) {
       show(mesh)
     }
   }
-  return { build, clear, root }
+  // Land shapes use the ground's own material, so paths run over them.
+  function shape(objects, material, options) {
+    const chunks = new Map()
+    for (const o of objects) {
+      const { geometry } = buildTerrain(o, material, options),
+        key = Math.floor(o.x / CHUNK) + ':' + Math.floor(o.z / CHUNK)
+      if (!chunks.has(key)) chunks.set(key, [])
+      chunks.get(key).push(geometry.applyMatrix4(terrainMatrix(o)))
+    }
+    for (const parts of chunks.values()) {
+      const mesh = new T.Mesh(mergeGeometries(parts), material)
+      mesh.userData.land = true
+      show(mesh)
+      for (const part of parts) part.dispose()
+    }
+  }
+  return { build, shape, clear, root }
 }

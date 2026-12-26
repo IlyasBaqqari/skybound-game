@@ -90,6 +90,7 @@ export function createPools(game, volume, getDraft) {
   function rebuild(redrawSea = false) {
     if (!seeds) return
     clearDrawing()
+    const restore = volume.stamp()
     solved = solver.solve(getDraft().pools, seeds, levelAt)
     const { sea, bodies } = solved,
       { flooded } = surface
@@ -109,6 +110,7 @@ export function createPools(game, volume, getDraft) {
       body.volume = mesh.volume
       draw(body.kind, mesh)
     }
+    restore()
   }
   return {
     capture,

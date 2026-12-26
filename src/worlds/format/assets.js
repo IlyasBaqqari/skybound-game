@@ -2,6 +2,7 @@ import * as T from 'three'
 import { angles } from '../shared/pieces.js'
 import { buildPlatform, platformStyles, propModel, propStyles } from './styles.js'
 import { markers } from './format.js'
+import { buildTerrain, shapes } from './terrain.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Asset origins are on the ground. Dimensions double as the collision contract.
@@ -16,6 +17,7 @@ asset('Gameplay', 'Jump', '#51caff', 1, 1, 1)
 asset('Gameplay', 'Dash', '#c899ff', 1, 1, 1)
 asset('Gameplay', 'Run', '#ffd457', 1, 1, 1)
 asset('Gameplay', 'Flow bolt', '#9dff45', 1, 1, 1)
+asset('Terrain', 'Terrain', '#ffffff', 20, 6, 20)
 asset('Terrain', 'Replica', '#ffffff', 1, 1, 1)
 for (const [name, { w, h, d }] of Object.entries(markers)) asset('World', name, '#ffffff', w, h, d)
 export const gameplay = ['Collectible', 'Jump', 'Dash', 'Run', 'Flow bolt']
@@ -72,6 +74,11 @@ export function variant(kind, id) {
     const [w, h, d] = size.toArray().map((n) => Math.max(0.1, Math.round(n * 100) / 100))
     return { ...catalog.Prop, kind, style: id, name, w, h, d, solid }
   }
+  if (kind === 'Terrain') {
+    const { name, size, options } = shapes[id],
+      [w, h, d] = size
+    return { ...catalog.Terrain, kind, shape: id, name, w, h, d, ...options }
+  }
   return { ...catalog[kind], kind, name: kind }
 }
 // What a piece does during a playtest.
@@ -107,6 +114,10 @@ export function makeAsset(o, kit) {
       part(geo, c, 0, 0, 0, 1, 1, 1).material.vertexColors = true
       break
     }
+    case 'Terrain':
+      root.userData.land = kit.land
+      root.add(new T.Mesh())
+      break
     case 'Platform':
       root.add(new T.Mesh())
       break
@@ -289,16 +300,33 @@ export function fitPlatform(root, o, scale = root.scale) {
   }
   root.children[0].scale.set(1 / w, 1 / h, 1 / d)
 }
+// Land depends on the ground and on its neighbours, so it is drawn again when
+// either changes. Studio says how through kit.land.
+export function fitTerrain(root, o, scale = root.scale) {
+  const { material, key, options } = root.userData.land(o),
+    [old] = root.children
+  if (root.userData.built !== key) {
+    const next = buildTerrain(o, material, options)
+    next.userData.land = true
+    old.geometry.dispose()
+    root.remove(old)
+    root.add(next)
+    root.userData.built = key
+  }
+  root.children[0].scale.set(1 / scale.x, 1 / scale.y, 1 / scale.z)
+}
 export function positionAsset(root, o) {
   root.position.set(o.x, o.y, o.z)
   root.scale.set(o.w, o.h, o.d)
   root.rotation.copy(angles(o))
   if (o.kind === 'Platform' && platformStyles[o.style]) fitPlatform(root, o)
+  if (o.kind === 'Terrain') fitTerrain(root, o)
 }
 export function dispose(root) {
   root.traverse((n) => {
     n.geometry?.dispose()
-    n.material?.dispose()
+    // Land borrows the ground's material.
+    if (!n.userData.land) n.material?.dispose()
   })
   root.removeFromParent()
 }

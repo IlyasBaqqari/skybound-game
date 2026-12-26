@@ -41,3 +41,28 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `pools` | Water or lava. Each fills the hollow around it up to `at[1]` |
 | `paths` | Ground paths: `style`, `width` and `[x, z]` `points` |
 | `views` | Camera views. The first five become the arrival tour |
+
+## Terrain
+
+A land shape is described by a few numbers, so it stays sharp at any size and the runner collides with what is drawn. `at` is the middle of its base. Leave out `size` or any option to use the shape's own default, listed in [terrain.js](terrain.js).
+
+```json
+{ "id": "lookout", "shape": "plateau", "at": [40, 14, -20], "size": [30, 8, 24], "yaw": 25, "surface": "sand", "edge": 0.3 }
+```
+
+| Key | What it does |
+| --- | --- |
+| `shape` | `hill`, `ridge`, `plateau`, `ramp`, `steps`, `peak`, `boulder`, `crater`, `arch` or `island` |
+| `surface`, `sides` | Keys in [surfaces.js](surfaces.js). `sides` is `auto` unless set, which suits the surface |
+| `edge` | How much of the shape its sides take up. `0` is a sheer drop, `1` slopes all the way to the middle |
+| `round` | `0` for straight sides, `1` for sides that curve in and out |
+| `corner` | `0` for a square outline, `1` for a round one |
+| `rough` | `0` is smooth, `1` is very uneven |
+| `join` | Metres over which it blends into the ground. `0` is a hard line |
+| `merge` | Metres over which it blends into shapes it touches. The smaller of the two counts |
+| `steps`, `hollow` | How many terraces, and how deep a crater is from `0` to `1` |
+| `float` | `true` leaves it in the air instead of growing it from the ground |
+
+- Shapes turn level, with `yaw`. They can't tip over.
+- Runners can climb a slope of about 1.1 metres up for each metre along, and step up 0.8 metres. Steeper land slides them back down.
+- `dug` cuts the ground, not land shapes. Use an `arch`, or an `island` with room beneath it, to go under land.

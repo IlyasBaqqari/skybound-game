@@ -1,5 +1,6 @@
 import { catalog, gameplay, variant } from '../worlds/format/assets.js'
 import { platformStyles, propStyles } from '../worlds/format/styles.js'
+import { shapes } from '../worlds/format/terrain.js'
 
 const nature = ['Trees', 'Shrubs and flowers', 'Cacti', 'Boulders and crystals']
 const kindNames = {
@@ -53,6 +54,15 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
     },
     { root: $('left'), rootMargin: '160px' },
   )
+  const landItems = () =>
+    Object.entries(shapes).map(([id, { name, size }]) => ({
+      category: 'Terrain',
+      type: 'Land shapes',
+      name,
+      note: size[0] + ' × ' + size[2] + ' m',
+      asset: 'land-' + id,
+      load: () => variant('Terrain', id),
+    }))
   function card(item) {
     const b = document.createElement('button')
     b.className = 'card'
@@ -76,7 +86,7 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
     return b
   }
   function mark(b) {
-    for (const other of $('tiles').querySelectorAll('.card'))
+    for (const other of $('left').querySelectorAll('.card'))
       other.classList.toggle('on', other === b)
   }
   function allowed(only) {
@@ -117,6 +127,7 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
         load: () => variant(kind),
       })
     }
+    if (terrain.region.file) items.push(...landItems())
     if (terrain.region.file)
       for (const [kind, note] of [
         ['Puzzle piece', 'Up to 12'],
@@ -180,7 +191,9 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
     // World files are built from kit pieces only, not copied meshes.
     const fits = async (k) => {
       if (!k.startsWith(prefix)) return false
-      return !terrain.region.file || ['Platform', 'Prop'].includes((await storage(k))?.kind)
+      return (
+        !terrain.region.file || ['Platform', 'Prop', 'Terrain'].includes((await storage(k))?.kind)
+      )
     }
     const usable = await Promise.all(keys.map(async (k) => (await fits(k)) && k))
     return usable.filter(Boolean).map((k) => ({
@@ -283,6 +296,9 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
   return {
     filter,
     save,
+    fillShapes() {
+      if (!$('shapeCards').childElementCount) $('shapeCards').append(...landItems().map(card))
+    },
     clear: () => mark(null),
     reset() {
       $('kitTab').click()

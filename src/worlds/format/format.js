@@ -1,4 +1,6 @@
 import { platformStyles, propStyles } from './styles.js'
+import { surfaces } from './surfaces.js'
+import { limits, shapes } from './terrain.js'
 
 // The world file. Studio and the game both read it through this module, and it
 // is the only place that knows the layout on disk. See README.md beside it.
@@ -145,7 +147,10 @@ export function read(file) {
     ground: {
       height: amount(ground.height, 'ground.height', 14, -50, 200),
       sea: ground.sea == null ? null : amount(ground.sea, 'ground.sea', 5, -50, 200),
-      surface: ground.surface ?? null,
+      surface:
+        ground.surface == null
+          ? null
+          : one(ground.surface, Object.keys(surfaces), 'ground.surface'),
     },
   }
 
@@ -369,15 +374,28 @@ export function read(file) {
   return draft
 }
 
-function readTerrain(item, where, { body }) {
-  return {
+function readTerrain(item, where, { body, one, amount, bad }) {
+  const shape = one(item.shape, Object.keys(shapes), where + ' "shape"', 'hill'),
+    { name, size, options } = shapes[shape]
+  if (item.turn) bad(where, 'can only turn level. Use "yaw", in degrees')
+  const o = {
     kind: 'Terrain',
+    id: item.id,
+    name: typeof item.name === 'string' ? item.name : name,
+    shape,
+    ...body({ size, ...item, turn: undefined }, where, 400),
+    yaw: amount(item.yaw, where + ' "yaw"', 0),
     parts: 12,
     color: '#ffffff',
-    solid: true,
-    ...item,
-    ...body(item, where, 400),
+    solid: false,
+    surface: one(item.surface, Object.keys(surfaces), where + ' "surface"', options.surface),
+    sides: one(item.sides, ['auto', ...Object.keys(surfaces)], where + ' "sides"', 'auto'),
+    float: item.float ?? options.float,
   }
+  for (const [key, [min, max]] of Object.entries(limits))
+    if (options[key] !== undefined)
+      o[key] = amount(item[key], where + ' "' + key + '"', options[key], min, max)
+  return o
 }
 
 // The same draft, back in file order. Defaults are left out to keep it short.
@@ -512,8 +530,21 @@ export function write(draft) {
   }
 }
 
-function writeTerrain(o, { xyz, size, turn }) {
-  return { id: o.id, at: xyz(o), size: size(o), turn: turn(o) }
+function writeTerrain(o, { xyz, size }) {
+  const { name, options } = shapes[o.shape],
+    item = {
+      id: o.id,
+      shape: o.shape,
+      name: o.name === name ? undefined : o.name,
+      at: xyz(o),
+      size: size(o),
+      yaw: num(o.yaw) || undefined,
+    }
+  for (const [key, usual] of Object.entries(options)) {
+    const value = typeof o[key] === 'number' ? num(o[key]) : o[key]
+    item[key] = value === usual ? undefined : value
+  }
+  return item
 }
 
 // One item on each line, so a change to one object is a change to one line.

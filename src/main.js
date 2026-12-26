@@ -309,7 +309,12 @@ const finds = createFinds({
 })
 
 // Simulation and recovery share the same platform and floor objects.
-const chase = new FollowCamera(camera, { height, localPlatforms, inside })
+const chase = new FollowCamera(camera, {
+  height,
+  solid: () => terrain.surface.grid.volumeSolid,
+  localPlatforms,
+  inside,
+})
 const recovery = createRecovery({
   player,
   suit,

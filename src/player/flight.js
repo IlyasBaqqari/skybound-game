@@ -36,7 +36,7 @@ export function createFlight({
   const { below, move, localPlatforms, inside } = collision
   const { clearFlight, wreck } = recovery
   const { gateAt, gateLanding } = gates
-  const { height } = surface
+  const { height, grid } = surface
   const { runner, body, limbs } = avatar
   const { waterAt, deepWater } = water
   const { finishLanding } = landing
@@ -266,10 +266,11 @@ export function createFlight({
       : player.flight === 'opening'
         ? player.vy - mechanics.gravity.wingsuitOpening * dt
         : T.MathUtils.damp(player.vy, sink, 5, dt)
-    const from = pos.y
+    const { x: lastX, y: from, z: lastZ } = pos
     move('x', player.vx * dt)
     move('z', player.vz * dt)
     pos.y += player.vy * dt
+    grid.volumeContact?.(pos, player, lastX, from, lastZ, dt)
     fieldFloor.y = height(pos.x, pos.z)
     let surface = fieldFloor
     for (const p of localPlatforms()) if (inside(p) && from >= p.y && p.y > surface.y) surface = p

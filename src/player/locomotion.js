@@ -366,7 +366,7 @@ export function createLocomotion({
     if (curves.length) slideCurve(pos, lastX, lastZ)
     player.vy -= gravityFor(powerState) * dt
     pos.y += player.vy * dt
-    surface.grid.volumeContact?.(pos, player, lastX, lastY, lastZ)
+    surface.grid.volumeContact?.(pos, player, lastX, lastY, lastZ, dt, powerState.surfTime > 0)
     fieldFloor.y = height(pos.x, pos.z)
     const strideDistance = Math.hypot(pos.x - lastX, pos.z - lastZ)
     const level = waterAt(pos.x, pos.z)

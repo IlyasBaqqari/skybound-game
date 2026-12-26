@@ -22,7 +22,7 @@ export function brushMask() {
         'varying vec3 soil;\n' +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nsoil=position;',
+          '#include <begin_vertex>\nsoil=(modelMatrix*vec4(position,1.)).xyz;',
         )
       shader.fragmentShader =
         'varying vec3 soil; uniform vec3 brushPoint,brushTint; uniform float brushRadius; uniform bool brush3D;\n' +

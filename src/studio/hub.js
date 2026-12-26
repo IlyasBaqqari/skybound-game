@@ -83,6 +83,7 @@ export function createHub($, tools) {
     $('worldRules').value = world.rules
     $('worldSize').value = world.size
     $('groundHeight').value = world.ground.height
+    $('groundSurface').value = world.ground.surface ?? ''
     $('hasSea').checked = world.ground.sea !== null
     $('seaLevel').value = world.ground.sea ?? 5
     $('seaField').hidden = world.ground.sea === null
@@ -108,6 +109,7 @@ export function createHub($, tools) {
   })
   setting('worldSize', (w, { value }) => (w.size = value), true)
   setting('groundHeight', (w, { value }) => (w.ground.height = clamp(value, -50, 200)), true)
+  setting('groundSurface', (w, { value }) => (w.ground.surface = value || null), true)
   setting('hasSea', (w, { checked }) => (w.ground.sea = checked ? w.ground.height - 9 : null), true)
   setting('seaLevel', (w, { value }) => (w.ground.sea = clamp(value, -50, 200)), true)
 

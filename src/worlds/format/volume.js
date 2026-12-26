@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { terrainHit } from './sculpt.js'
+import { createTerrain } from './terrain.js'
 
 // Constructive brushes are evaluated in order. A column can have several
 // disjoint solid intervals, unlike the fast landscape height field.
@@ -142,12 +143,14 @@ export function volumes(game, getDraft) {
     actor,
   } = game
   const { grid, axisIndex } = surface
+  const terrain = createTerrain()
   const group = new T.Group(),
     regions = new Map(),
     hidden = new Set()
 
   display.scene.add(group)
   function clear() {
+    terrain.set([])
     for (const g of group.children) g.geometry.dispose()
     group.clear()
     regions.clear()
@@ -205,6 +208,7 @@ export function volumes(game, getDraft) {
   }
   function rebuild() {
     reset()
+    land()
     for (const op of getDraft().volumes) update(op, true)
     for (const tile of regions.values()) render(tile)
   }
@@ -213,7 +217,19 @@ export function volumes(game, getDraft) {
     const carved = ray.intersectObject(group, true)[0]
     return carved && (!p || carved.distance < ray.ray.origin.distanceTo(p)) ? carved.point : p
   }
+  // Land shapes sit on the ground as it is now.
+  function land() {
+    terrain.set(getDraft().objects.filter((o) => o.kind === 'Terrain'))
+    if (!playing) hold()
+  }
   function spans(x, z, y) {
+    const dug = cut(x, z, y)
+    if (!terrain.near(x, z).length) return dug
+    const all = dug ?? [[-Infinity, y]],
+      joined = terrain.add(x, z, y, all)
+    return joined === all ? dug : joined
+  }
+  function cut(x, z, y) {
     const tile = regions.get(
       (Math.floor(axisIndex(z, -320, -92)) >> 3) * 1024 + (Math.floor(axisIndex(x, -164, 76)) >> 3),
     )
@@ -226,14 +242,104 @@ export function volumes(game, getDraft) {
     for (const k of hidden)
       for (const n of [k, k + 1, k + s, k + s + 1])
         if (!result.has(n)) {
-          const layers = spans(X[n % s], Z[Math.floor(n / s)], surface.heights[n])
+          const layers = cut(X[n % s], Z[Math.floor(n / s)], surface.heights[n])
           result.set(n, layers ? gaps(layers) : [[surface.heights[n], Infinity]])
         }
     return result
   }
+  // Liquids only know one height per grid vertex. Lend them the shapes while
+  // they settle, pulled in a little so water still reaches the visible edge.
+  function stamp() {
+    const { xGrid: X, zGrid: Z, stride: s } = grid,
+      saved = new Map()
+    for (const p of terrain.list) {
+      if (p.floating || p.arch) continue
+      const inset = Math.min(2.4, p.half * 0.25)
+      for (let j = 0; j < Z.length; j++) {
+        if (Math.abs(Z[j] - p.o.z) > p.reach) continue
+        for (let i = 0; i < s; i++) {
+          if (Math.abs(X[i] - p.o.x) > p.reach) continue
+          const k = j * s + i,
+            ground = saved.get(k) ?? surface.heights[k]
+          if (p.depthAt(...p.local(X[i], Z[j])) < inset) continue
+          if (!saved.has(k)) saved.set(k, ground)
+          surface.heights[k] = Math.max(surface.heights[k], terrain.height(X[i], Z[j], ground))
+        }
+      }
+    }
+    return () => {
+      for (const [k, y] of saved) surface.heights[k] = y
+    }
+  }
+  // While editing, the top of the land counts as the ground.
+  function hold() {
+    grid.volumeContact = grid.volumeSolid = undefined
+    grid.volumeFloor = terrain.size ? (x, z, y) => terrain.height(x, z, y) : undefined
+  }
+  const blocks = (rise, distance) => rise > 1.15 * distance + 0.001
+  // Turn a step into a cliff into a step along it, so the runner slides past
+  // instead of sticking. Head on, there is nothing left and they stop.
+  function slide(pos, player, lastX, lastY, lastZ) {
+    const floor = (x, z) => surface.height(x, z),
+      feet = Math.max(lastY, pos.y),
+      dx = pos.x - lastX,
+      dz = pos.z - lastZ,
+      distance = Math.hypot(dx, dz)
+    if (distance < 1e-6 || !blocks(floor(pos.x, pos.z) - feet, distance)) return
+    const low = player.ground && player.vy <= 0 && floor(pos.x, pos.z) - lastY <= 0.8
+    if (low && floor(pos.x + (dx * 0.85) / distance, pos.z + (dz * 0.85) / distance) <= lastY + 0.8)
+      return
+    const e = 0.16,
+      gx = floor(pos.x + e, pos.z) - floor(pos.x - e, pos.z),
+      gz = floor(pos.x, pos.z + e) - floor(pos.x, pos.z - e),
+      grade = Math.hypot(gx, gz)
+    if (grade < 1e-6) return
+    const nx = gx / grade,
+      nz = gz / grade,
+      into = dx * nx + dz * nz,
+      push = player.vx * nx + player.vz * nz
+    if (push > 0) {
+      player.vx -= nx * push
+      player.vz -= nz * push
+    }
+    pos.x = lastX + dx - nx * Math.max(0, into)
+    pos.z = lastZ + dz - nz * Math.max(0, into)
+    if (blocks(floor(pos.x, pos.z) - feet, Math.hypot(pos.x - lastX, pos.z - lastZ))) {
+      pos.x = lastX
+      pos.z = lastZ
+    }
+  }
+  // Land too steep to climb carries the runner down. An edge has a slope on one
+  // side only, so standing at the top of a cliff is safe.
+  function slip(pos, player, dt) {
+    if (player.ground?.kind !== 'field' || !terrain.near(pos.x, pos.z).length) return
+    const e = 0.2,
+      y = surface.height(pos.x, pos.z),
+      slope = (x, z) => {
+        const up = surface.height(pos.x + x * e, pos.z + z * e) - y,
+          down = y - surface.height(pos.x - x * e, pos.z - z * e)
+        return up * down > 0 ? (Math.sign(up) * Math.min(Math.abs(up), Math.abs(down))) / e : 0
+      }
+    const sx = slope(1, 0),
+      sz = slope(0, 1),
+      grade = Math.hypot(sx, sz)
+    if (grade < 1.25 || grade > 12) return
+    const speed = Math.min(8, 0.16 / (dt * grade))
+    pos.x -= (sx / grade) * speed * dt
+    pos.z -= (sz / grade) * speed * dt
+  }
+  let playing = false
   function play(active) {
-    grid.volumeFloor = grid.volumeContact = undefined
-    if (!active || !hidden.size) return
+    playing = active
+    hold()
+    if (!active || !(hidden.size || terrain.size)) return
+    // The camera asks about its own spot, not the runner's.
+    grid.volumeSolid = (x, y, z) => {
+      const ground = surface.baseHeight(x, z),
+        layers = spans(x, z, ground)
+      if (!layers) return y < ground + 0.25
+      return layers.some(([a, b]) => y > a - 0.25 && y < b + 0.25)
+    }
     grid.volumeFloor = (x, z, y) => {
       const layers = spans(x, z, y)
       if (!layers) return y
@@ -241,7 +347,12 @@ export function volumes(game, getDraft) {
       for (const [a, b] of layers) if (a < actor.pos.y + 1.3) ground = b
       return ground
     }
-    grid.volumeContact = (pos, player, lastX, lastY, lastZ) => {
+    grid.volumeContact = (pos, player, lastX, lastY, lastZ, dt, surfing) => {
+      // A Super Run climbs almost anything and wrecks on the rest, as elsewhere.
+      if (terrain.size && !surfing) {
+        slip(pos, player, dt)
+        slide(pos, player, lastX, lastY, lastZ)
+      }
       const levels = spans(pos.x, pos.z, surface.baseHeight(pos.x, pos.z))
       if (!levels) return
       for (const [a, b] of levels) {
@@ -256,5 +367,5 @@ export function volumes(game, getDraft) {
       }
     }
   }
-  return { reset, clear, update, rebuild, hit, play, spans, openings }
+  return { reset, clear, update, rebuild, land, stamp, terrain, hit, play, spans, openings }
 }

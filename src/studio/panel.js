@@ -2,6 +2,8 @@ import css from './studio.css?inline'
 import { names } from '../levels/campaign.js'
 import { guideStyles, makeAsset, dispose } from '../worlds/format/assets.js'
 import { platformStyles } from '../worlds/format/styles.js'
+import { surfaces } from '../worlds/format/surfaces.js'
+import { limits, shapes } from '../worlds/format/terrain.js'
 import * as T from 'three'
 
 const options = (items) => items.map((t) => '<option>' + t + '</option>').join('')
@@ -10,6 +12,21 @@ const segmented = (id, items) =>
 const slider = (id, name, min, max, value, step = 1) =>
   `<label class="slide"><span>${name}<output id="${id}Out"></output></span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`
 
+const choices = (table) =>
+  Object.entries(table)
+    .map(([id, { name }]) => `<option value="${id}">${name}</option>`)
+    .join('')
+// How a land shape is built. Studio shows the ones its shape uses.
+export const landControls = {
+  edge: 'Side slope',
+  round: 'Side curve',
+  corner: 'Outline roundness',
+  rough: 'Unevenness',
+  steps: 'Terraces',
+  hollow: 'Hollow depth',
+  join: 'Blend into ground',
+  merge: 'Blend into neighbours',
+}
 // The parts of a whole world, shown as one panel with four pages.
 const worldPages = [
   ['worldTab', 'Overview'],
@@ -83,11 +100,17 @@ export function panel(kit) {
  <label>Spread (m)<input id="radius" type="number" value="12" min="2" max="60"></label></details></section>
 
  <section id="land"><h2>Terrain</h2>
+ ${segmented('landMode', [
+   ['landShapes', 'Shapes'],
+   ['landBrushes', 'Brushes'],
+ ])}
+ <div id="shapePage"><p class="note">Place a shape, then move, turn and resize it like anything else. Shapes that touch can blend together.</p><div id="shapeCards" class="cards"></div></div>
+ <div id="brushPage">
  <div id="brushes" class="tiles">${['Raise', 'Lower', 'Dig', 'Grow', 'Smooth', 'Flatten', 'Plateau', 'Restore'].map((k) => '<button>' + k + '</button>').join('')}</div>
  <p id="brushInfo" class="note"></p>
  ${slider('worldRadius', 'Radius', 2, 60, 12)}${slider('strength', 'Strength', 0.1, 12, 2, 0.1)}${slider('hardness', 'Edge hardness', 0, 0.95, 0.25, 0.05)}
  <h3>Presets</h3><div class="row" id="presets"><button>Detail</button><button>Hills</button><button>Basin</button></div>
- <label class="check">Hide everything but the ground<input id="isolate" type="checkbox"></label></section>
+ <label class="check">Hide everything but the ground<input id="isolate" type="checkbox"></label></div></section>
 
  <section id="liquids"><h2>Water and lava</h2>
  ${segmented('liquidKind', [
@@ -155,6 +178,7 @@ export function panel(kit) {
  <label>Rules<select id="worldRules"><option value="regular">Regular · 300</option><option value="checkpoint">Checkpoint · 500</option></select></label>
  <label>Size<select id="worldSize"><option value="standard">Standard · 640 m</option><option value="large">Large · 960 m</option></select></label>
  <label>Ground height (m)<input id="groundHeight" type="number" step="1"></label>
+ <label>Ground surface<select id="groundSurface"><option value="">Match the environment</option>${choices(surfaces)}</select></label>
  <label class="check">Surrounded by sea<input id="hasSea" type="checkbox"></label>
  <label id="seaField">Sea level (m)<input id="seaLevel" type="number" step="0.5"></label></div>
  <div id="worldStat" class="stat"><b id="kind"></b><span id="quota"></span></div>
@@ -221,6 +245,17 @@ export function panel(kit) {
  <h3>Edge markings</h3>
  <label>Pattern<select id="guides">${options(guideStyles)}</select></label>
  <label>Colour<input id="ink" type="color"></label></div>
+ <div id="landConfig">
+ <label>Shape<select id="landShape">${choices(shapes)}</select></label>
+ <label>Surface<select id="landSurface">${choices(surfaces)}</select></label>
+ <label>Sides<select id="landSides"><option value="auto">Match the surface</option>${choices(surfaces)}</select></label>
+ <h3>Shape</h3>${Object.entries(landControls)
+   .map(([key, name]) => {
+     const [min, max] = limits[key]
+     return slider('land-' + key, name, min, max, min, max === 1 ? 0.01 : key === 'steps' ? 1 : 0.5)
+   })
+   .join('')}
+ <label class="check" id="floatField">Grow from the ground<input id="landGrounded" type="checkbox"></label></div>
  <label id="markField" class="check">Attached markings<input type="checkbox" id="marksOn"></label>
  <h3>Position (m)</h3><div class="triple" id="location"></div>
  <h3 id="sizeTitle">Size (m)</h3><div class="triple" id="dimensions"></div>
@@ -297,6 +332,7 @@ export function panel(kit) {
     $('routesTab').hidden = $('puzzleTab').hidden = true
     $('hub').hidden = !isFile
     $('worldStat').hidden = $('tierFold').hidden = isFile
+    $('landMode').hidden = !isFile
     $('areasTitle').textContent = isFile ? 'Places' : 'Areas'
   }
   function open(key) {

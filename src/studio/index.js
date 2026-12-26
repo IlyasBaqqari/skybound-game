@@ -4,6 +4,7 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import {
   catalog,
   makeAsset,
+  fitTerrain,
   positionAsset,
   fitPlatform,
   dispose,
@@ -12,8 +13,9 @@ import {
   variant as piece,
 } from '../worlds/format/assets.js'
 import { platformStyles, paints } from '../worlds/format/styles.js'
-import { panel } from './panel.js'
+import { landControls, panel } from './panel.js'
 import { blank, database, readAudio, validate } from './project.js'
+import { controls, shapes } from '../worlds/format/terrain.js'
 import { sculpt } from '../worlds/format/sculpt.js'
 import { climates, markers, newId, rules } from '../worlds/format/format.js'
 import { forget } from '../worlds/format/progress.js'
@@ -122,6 +124,8 @@ export async function createStudio(game) {
     sourcePage = 0,
     relocate = null
   // Pickups and markers keep one size in a world file.
+  // These only turn level.
+  const upright = (o) => o?.kind === 'Area' || o?.kind === 'Terrain' || !!markers[o?.kind]
   const fixedSize = (o) => !!markers[o?.kind] || (!!draft.world && gameplay.includes(o?.kind))
   const current = () => sourceObject ?? draft.objects.find((o) => o.id === selected)
   const mask = brushMask()
@@ -226,6 +230,37 @@ export async function createStudio(game) {
   $('carve').click()
   const sceneTitle = scenes($, storage, load, () => level, files)
   const volume = volumes(game, () => draft)
+  // Tell a land shape what it stands on and what it touches. The key changes
+  // only when it needs drawing again.
+  let soil = 0
+  const plainLand = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true })
+  kit.land = (o) => {
+    const own = o.id && volume.terrain.find(o.id)
+    if (!own) return { material: plainLand, key: JSON.stringify(o) }
+    const { material } = landscapeSource.mesh,
+      around = volume.terrain.list
+        .filter((p) => Math.hypot(p.o.x - o.x, p.o.z - o.z) < p.reach + own.reach)
+        .map((p) => p.o)
+    return {
+      material,
+      key: soil + material.uuid + JSON.stringify([o, around]),
+      options: {
+        terrain: volume.terrain,
+        ground: surface.baseHeight,
+        span: region.wide ? 1080 : 800,
+      },
+    }
+  }
+  const lands = () => draft.objects.filter((o) => o.kind === 'Terrain')
+  // Only redraw what changed, then let water settle around it.
+  let landText = ''
+  function syncLand() {
+    const text = soil + JSON.stringify(lands())
+    if (text === landText) return
+    landText = text
+    volume.land()
+    if (draft.pools.length || draft.world?.ground.sea != null) basins.rebuild(true)
+  }
   const minimap = createMinimap(game, {
     $,
     getDraft: () => draft,
@@ -646,8 +681,10 @@ export async function createStudio(game) {
     const show = (id, value) => ($(id).hidden = !value)
     show('areaDetails', area)
     show('platformConfig', style)
-    show('pitchField', !area && !fixedSize(o))
-    show('rollField', !area && !fixedSize(o))
+    show('landConfig', o.kind === 'Terrain')
+    if (o.kind === 'Terrain') landFields(o)
+    show('pitchField', !upright(o) && !fixedSize(o))
+    show('rollField', !upright(o) && !fixedSize(o))
     show('ground', !area)
     const fixed = fixedSize(o),
       single = o.kind === 'Start' || o.kind === 'Portal'
@@ -662,7 +699,9 @@ export async function createStudio(game) {
     show('measure', !area && o.solid)
     show(
       'saveVariant',
-      !area && !source?.root && (o.native || ['Platform', 'Prop', 'Replica'].includes(o.kind)),
+      !area &&
+        !source?.root &&
+        (o.native || ['Platform', 'Prop', 'Replica', 'Terrain'].includes(o.kind)),
     )
     show(
       'customise',
@@ -674,12 +713,19 @@ export async function createStudio(game) {
     $('partOf').textContent = draft.world ? routes.describe(o.id) : ''
     show('revert', area ? areas.isNative(o.id) && areas.edited(o.id) : o.native)
     show('markField', source?.parts)
-    show('solidField', !area && !o.native && !style && !fixed && !gameplay.includes(o.kind))
+    show(
+      'solidField',
+      !area && !o.native && !style && !fixed && o.kind !== 'Terrain' && !gameplay.includes(o.kind),
+    )
     show(
       'colourField',
       style
         ? style.tint
-        : !area && !o.native && !fixed && o.kind !== 'Prop' && !gameplay.includes(o.kind),
+        : !area &&
+            !o.native &&
+            !fixed &&
+            !['Prop', 'Terrain'].includes(o.kind) &&
+            !gameplay.includes(o.kind),
     )
     $('marksOn').checked = !o.hideMarks
     $('delete').disabled = !!o.removed
@@ -707,6 +753,73 @@ export async function createStudio(game) {
     $('boxWarning').hidden = area || !(o.solid && (o.pitch || o.roll || o.yaw % 90))
     gizmo.setRotationSnap(T.MathUtils.degToRad(Number($('angle').value)) || null)
   }
+  function landFields(o) {
+    const used = controls(o)
+    $('landShape').value = o.shape
+    $('landSurface').value = o.surface
+    $('landSides').value = o.sides
+    $('landGrounded').checked = !o.float
+    $('floatField').hidden = o.shape === 'island'
+    for (const key of Object.keys(landControls)) {
+      const input = $('land-' + key)
+      input.parentElement.hidden = !used.includes(key)
+      input.value = o[key] ?? 0
+      landLabel(key)
+    }
+  }
+  const landLabel = (key) => {
+    const { value } = $('land-' + key)
+    $('land-' + key + 'Out').textContent =
+      key === 'steps'
+        ? value
+        : key === 'join' || key === 'merge'
+          ? +value
+            ? value + ' m'
+            : 'Off'
+          : Math.round(value * 100) + '%'
+  }
+  function redrawLand() {
+    volume.land()
+    fitTerrain(models.get(selected), current())
+    renderer.shadowMap.needsUpdate = true
+    invalidate()
+  }
+  // Sliders show the change as you drag, and undo as one step.
+  for (const key of Object.keys(landControls)) {
+    let sliding = false
+    $('land-' + key).oninput = () => {
+      const o = current()
+      if (o?.kind !== 'Terrain') return
+      if (!sliding) change()
+      sliding = true
+      o[key] = Number($('land-' + key).value)
+      landLabel(key)
+      redrawLand()
+    }
+    $('land-' + key).onchange = () => {
+      sliding = false
+      redraw()
+    }
+  }
+  const landChoice = (id, apply) =>
+    ($(id).onchange = () => {
+      const o = current()
+      if (o?.kind !== 'Terrain') return
+      change()
+      apply(o, $(id))
+      redraw()
+    })
+  landChoice('landSurface', (o, { value }) => (o.surface = value))
+  landChoice('landSides', (o, { value }) => (o.sides = value))
+  landChoice('landGrounded', (o, { checked }) => (o.float = !checked))
+  // Keep the size, place and surface, and take the new shape's usual sides.
+  landChoice('landShape', (o, { value }) => {
+    const from = shapes[o.shape],
+      { name, options } = shapes[value]
+    if (o.name === from.name) o.name = name
+    for (const key of ['steps', 'hollow']) delete o[key]
+    Object.assign(o, options, { shape: value, surface: o.surface, sides: o.sides })
+  })
   function swatches(parent, colours, active, pick) {
     $(parent).replaceChildren(
       ...colours.map((color, i) => {
@@ -763,7 +876,7 @@ export async function createStudio(game) {
       gizmo.setMode(mode)
       gizmo.attach(models.get(selected))
       // Areas stay upright, so they only turn.
-      gizmo.showX = gizmo.showZ = !((isArea() || markers[current().kind]) && mode === 'rotate')
+      gizmo.showX = gizmo.showZ = !(upright(current()) && mode === 'rotate')
       fields()
     }
     $('hint').textContent =
@@ -839,6 +952,7 @@ export async function createStudio(game) {
       models.delete(sourceObject.id)
     }
     sourceProxy = sourceObject = null
+    syncLand()
     const keep = new Set(draft.objects.map((o) => o.id))
     for (const [id, m] of models)
       if (!keep.has(id)) {
@@ -885,6 +999,7 @@ export async function createStudio(game) {
   function rebuildTerrain() {
     volume.reset()
     sculpt(surface, landscapeSource.mesh, original, draft.brushes)
+    soil++
     volume.rebuild()
     basins.rebuild(true)
   }
@@ -933,6 +1048,7 @@ export async function createStudio(game) {
       level = n
       basins.clear()
       volume.clear()
+      landText = ''
       isolate(false)
       sceneTitle(n)
       region.studioBlank = session.studioBlank = false
@@ -1273,7 +1389,10 @@ export async function createStudio(game) {
       else if (k === 'solid') o.solid = $(k).checked
       else if (k === 'color') o.color = $(k).value
       else if (fixedSize(o) && 'whd'.includes(k)) return
-      else o[k] = 'whd'.includes(k) ? number(k, 0.1, isArea() ? 1200 : 150) : number(k, -1500, 1500)
+      else
+        o[k] = 'whd'.includes(k)
+          ? number(k, 0.1, isArea() ? 1200 : o.kind === 'Terrain' ? 400 : 150)
+          : number(k, -1500, 1500)
       if (k === 'color') redraw()
       else {
         updateModel(o)
@@ -1282,7 +1401,7 @@ export async function createStudio(game) {
     }
   $('ground').onclick = () => {
     const o = current(),
-      y = surface.height(o.x, o.z)
+      y = o.kind === 'Terrain' ? surface.baseHeight(o.x, o.z) : surface.height(o.x, o.z)
     if (Number.isFinite(y)) {
       change()
       o.y = y
@@ -1321,7 +1440,7 @@ export async function createStudio(game) {
     )
       return notify('This world has no room for another')
     change()
-    const o = { ...current(), id: uid(current().style ?? current().kind) }
+    const o = { ...current(), id: uid(current().style ?? current().shape ?? current().kind) }
     if (o.arrows) o.arrows = o.arrows.map((a) => ({ ...a }))
     o.x += o.w + 1
     draft.objects.push(o)
@@ -1355,7 +1474,7 @@ export async function createStudio(game) {
     const m = gizmo.object,
       o = current()
     if (!m || !o) return
-    const most = isArea() ? 1200 : 150
+    const most = isArea() ? 1200 : o.kind === 'Terrain' ? 400 : 150
     Object.assign(o, vec(m.position), {
       w: clamp(m.scale.x, 0.1, most),
       h: clamp(m.scale.y, 0.1, most),
@@ -1368,6 +1487,10 @@ export async function createStudio(game) {
     if (o.native) native.apply(o)
     if (isArea()) areas.follow(o)
     if (o.kind === 'Platform') fitPlatform(m, o)
+    if (o.kind === 'Terrain') {
+      volume.land()
+      fitTerrain(m, o)
+    }
     fields()
   })
   function chooseGameplay(kind) {
@@ -1422,9 +1545,28 @@ export async function createStudio(game) {
     for (const b of $('brushes').children) b.classList.toggle('on', b.textContent === id)
     $('hint').textContent = id + ' · Hold to repeat · [ ] radius · Alt-drag to orbit'
   }
+  let shapeMode = true
+  // World files start with shapes. Other scenes only have the brushes.
+  function landPage(brushes) {
+    $('shapePage').hidden = brushes
+    $('brushPage').hidden = !brushes
+    $('landShapes').classList.toggle('on', !brushes)
+    $('landBrushes').classList.toggle('on', brushes)
+    if (brushes) return landTool(lastBrush)
+    variants.fillShapes()
+    if (brush || liquid) select(null)
+  }
+  $('landShapes').onclick = () => {
+    shapeMode = true
+    landPage(false)
+  }
+  $('landBrushes').onclick = () => {
+    shapeMode = false
+    landPage(true)
+  }
   function openTool(key) {
     routes.draw()
-    if (key === 'terrainTab') landTool(lastBrush)
+    if (key === 'terrainTab') landPage(!draft.world || !shapeMode)
     else if (key === 'waterTab') landTool(lastLiquid)
     else if (key === 'pathsTab') paths.open()
     else if (key === 'areasTab') select(isArea() ? selected : null)
@@ -1545,8 +1687,8 @@ export async function createStudio(game) {
         z,
         kind,
         name: draft.world ? title : title + ' ' + (same + 1),
-        id: uid(def.style ?? kind),
-        yaw: i && !def.solid ? Math.round(Math.random() * 24) * 15 : 0,
+        id: uid(def.style ?? def.shape ?? kind),
+        yaw: i && !def.solid && kind !== 'Terrain' ? Math.round(Math.random() * 24) * 15 : 0,
         parts: def.parts ?? 12,
       }
       draft.objects.push(o)
@@ -1776,6 +1918,8 @@ export async function createStudio(game) {
       renderer.shadowMap.needsUpdate = true
       // Skip regenerating the entire ocean for edits safely above water.
       if (!ball() && draft.volumes.length) volume.rebuild()
+      soil++
+      for (const o of lands()) fitTerrain(models.get(o.id), o)
       basins.rebuild(shorelineDirty)
       shorelineDirty = false
       minimap.refresh()

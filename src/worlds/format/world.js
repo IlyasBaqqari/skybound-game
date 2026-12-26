@@ -8,6 +8,7 @@ import { createPools } from './pools.js'
 import { recordKey, worldProgress } from './progress.js'
 import { createScenery } from './scenery.js'
 import { sculpt } from './sculpt.js'
+import { surfaces } from './surfaces.js'
 import { createTokens } from './tokens.js'
 import { volumes } from './volume.js'
 
@@ -73,7 +74,7 @@ export function createFileWorlds(game) {
   const tone = new T.Color()
   function color(x, y, z) {
     return tone
-      .set(land[draft.world.climate])
+      .set(surfaces[draft.world.ground.surface]?.color ?? land[draft.world.climate])
       .multiplyScalar(0.96 + 0.045 * Math.sin(x * 1.86 + z * 3.1))
   }
 
@@ -125,6 +126,11 @@ export function createFileWorlds(game) {
       decks.set(o.id, p)
     }
     scenery.build(of('Platform', 'Prop'))
+    scenery.shape(of('Terrain'), landscapeSource.mesh.material, {
+      terrain: volume.terrain,
+      ground: surface.baseHeight,
+      span: region.wide ? 1080 : 800,
+    })
     for (const o of of('Collectible')) {
       const area = navigation.areaAt(o),
         r = new T.Mesh(area.geometry, area.material)

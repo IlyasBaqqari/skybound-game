@@ -189,5 +189,5 @@ export function createKit(game) {
       $('nativeLabel').textContent = 'Original: ' + native()
     }
   }
-  return { model, marker, sync, general }
+  return { model, marker, sync, general, land: null }
 }

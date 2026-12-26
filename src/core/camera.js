@@ -8,9 +8,10 @@ export const baseFov = (aspect) =>
 // The game loop advances the lens and follow pose separately. Portal cinematics
 // can hold the lens while the bank still settles towards the ground slope.
 export class FollowCamera {
-  constructor(camera, { height, localPlatforms, inside }) {
+  constructor(camera, { height, solid, localPlatforms, inside }) {
     this.camera = camera
     this.height = height
+    this.solid = solid
     this.localPlatforms = localPlatforms
     this.inside = inside
     this.zoomPose = 0
@@ -77,7 +78,11 @@ export class FollowCamera {
   }
 
   obstructed(point) {
-    if (point.y < this.height(point.x, point.z) + 0.25) return true
+    // World files can have land overhead, so ask about the point itself.
+    const solid = this.solid()
+    if (solid) {
+      if (solid(point.x, point.y, point.z)) return true
+    } else if (point.y < this.height(point.x, point.z) + 0.25) return true
     for (const p of this.localPlatforms(point)) {
       if (p.kind === 'tree') continue
       if (p.bottom !== undefined ? point.y < p.bottom : p.kind === 'bridge' && point.y < p.y - 1)
