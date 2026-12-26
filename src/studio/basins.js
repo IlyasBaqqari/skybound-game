@@ -151,7 +151,7 @@ export function createBasins(game, volume, tools) {
   function dig(kind, point) {
     const draft = getDraft(),
       radius = Number($('poolRadius').value),
-      depth = T.MathUtils.clamp(Number($('depth').value), 0.25, 40)
+      depth = T.MathUtils.clamp(Number($('depth').value), 0.1, 100)
     if (draft.brushes.length >= 4000) return notify('Terrain stroke limit reached')
     const meets = touching(point, radius, depth)
     const y = meets?.level ?? point.y - 0.35
@@ -229,7 +229,7 @@ export function createBasins(game, volume, tools) {
     const p = {
       x: point.x,
       z: point.z,
-      y: point.y + T.MathUtils.clamp(Number($('depth').value), 0.1, 40),
+      y: point.y + T.MathUtils.clamp(Number($('depth').value), 0.1, 100),
       bed: point.y,
       kind,
     }

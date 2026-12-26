@@ -12,7 +12,7 @@ export function pullFace(base, axis, sign, amount) {
     size = T.MathUtils.clamp(
       base[dim] + amount,
       0.1,
-      base.kind === 'Area' ? 1200 : base.kind === 'Terrain' ? 400 : 150,
+      base.kind === 'Area' ? 1200 : base.kind === 'Terrain' ? 900 : 400,
     )
   const shift = (size - base[dim]) * (axis === 1 ? (sign === 1 ? 0 : -1) : sign / 2)
   const v = new T.Vector3().setComponent(axis, shift).applyEuler(angles(base))

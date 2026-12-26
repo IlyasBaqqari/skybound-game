@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { brushLimits, tipOf } from '../worlds/format/brush.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import {
@@ -16,7 +17,7 @@ import {
 import { platformStyles, paints } from '../worlds/format/styles.js'
 import { landControls, landValue, panel } from './panel.js'
 import { blank, database, readAudio, validate } from './project.js'
-import { bumpsOf, controls, seedOf, shapes, strokeModes } from '../worlds/format/terrain.js'
+import { bumpsOf, controls, seedOf, shapes } from '../worlds/format/terrain.js'
 import { finish, own } from '../worlds/format/materials.js'
 import { effects, groundOf, surfaces } from '../worlds/format/surfaces.js'
 import { sculpt } from '../worlds/format/sculpt.js'
@@ -469,6 +470,8 @@ export async function createStudio(game) {
     return { draft: copy, music, selected }
   }
   function change(soil = false) {
+    // Scrolling a number through many values is one step back.
+    if (chrome.scrub.joins()) return setDirty(true)
     past.push(snapshot(soil))
     if (past.length > 50) past.shift()
     future.length = 0
@@ -960,7 +963,7 @@ export async function createStudio(game) {
     $('groupSizeOut').textContent = Math.round(by * 100) + '%'
     for (const { o, w, h, d } of bunch.list) {
       if (fixedSize(o)) continue
-      const most = o.kind === 'Terrain' ? 400 : 150
+      const most = o.kind === 'Terrain' ? 900 : 400
       Object.assign(o, {
         w: clamp(w * by, 0.1, most),
         h: clamp(h * by, 0.1, most),
@@ -1791,8 +1794,8 @@ export async function createStudio(game) {
     if (p) {
       const top = p.y,
         bottom = Math.min(top - 0.5, Math.max(old.y, surface.height(p.x, p.z) || old.y))
-      Object.assign(o, { x: p.x, y: bottom, z: p.z, h: clamp(top - bottom, 0.5, 150) })
-      Object.assign(o, { w: clamp(p.w, 0.1, 150), d: clamp(p.d, 0.1, 150) })
+      Object.assign(o, { x: p.x, y: bottom, z: p.z, h: clamp(top - bottom, 0.5, 400) })
+      Object.assign(o, { w: clamp(p.w, 0.1, 400), d: clamp(p.d, 0.1, 400) })
       sourceObject.removed = true
       commitSource()
     } else {
@@ -1817,7 +1820,7 @@ export async function createStudio(game) {
       else if (fixedSize(o) && 'whd'.includes(k)) return
       else
         o[k] = 'whd'.includes(k)
-          ? number(k, 0.1, isArea() || isGroup() ? 1200 : o.kind === 'Terrain' ? 400 : 150)
+          ? number(k, 0.1, isArea() || isGroup() ? 1200 : o.kind === 'Terrain' ? 900 : 400)
           : number(k, -1500, 1500)
       if (isGroup()) moveGroup()
       updateModel(o)
@@ -1949,7 +1952,7 @@ export async function createStudio(game) {
       o = current()
     if (!m || !o) return
     moved = true
-    const most = isArea() || isGroup() ? 1200 : o.kind === 'Terrain' ? 400 : 150
+    const most = isArea() || isGroup() ? 1200 : o.kind === 'Terrain' ? 900 : 400
     Object.assign(o, vec(m.position), {
       w: clamp(m.scale.x, 0.1, most),
       h: clamp(m.scale.y, 0.1, most),
@@ -2014,13 +2017,59 @@ export async function createStudio(game) {
       return
     }
     const ball = ['Dig', 'Grow'].includes(id)
-    $('worldRadius').max = ball ? 16 : 60
+    $('worldRadius').limit(...(ball ? brushLimits.dig : brushLimits.radius))
     $('worldRadius').oninput()
-    $('strength').parentElement.hidden = $('hardness').parentElement.hidden = ball
+    $('strength').parentElement.hidden = ['Smooth', 'Flatten', 'Restore'].includes(id) || ball
+    $('hardness').parentElement.hidden = ball
+    $('brushTall').parentElement.hidden = !ball
     brush = lastBrush = id
     $('brushInfo').textContent = brushHelp[id]
+    tipButtons()
     for (const b of $('brushes').children) b.classList.toggle('on', b.textContent === id)
-    $('hint').textContent = id + ' · Hold to repeat · [ ] radius · Alt-drag to orbit'
+    $('hint').textContent = id + ' · Hold to repeat · [ ] size · Shift [ ] turn · Alt-drag to orbit'
+  }
+  // The brush's outline, and whether it works on the ground, on shapes or both.
+  let tip = 'round',
+    target = 'both'
+  const targetHelp = {
+    both: 'Everything under the brush, so hills and the ground change together.',
+    ground: 'Only the base ground. Shapes stay as they are, even where they overlap.',
+    shapes: 'Only the shapes you placed. The ground around them stays as it is.',
+  }
+  function tipButtons() {
+    for (const b of $('brushTips').children) {
+      b.classList.toggle('on', b.dataset.tip === tip)
+      // Nothing holds up the middle of a ring once it is dug.
+      b.hidden = ball() && b.dataset.tip === 'ring'
+    }
+    $('brushTarget').hidden = brush === 'Grow'
+    for (const id of ['Both', 'Ground', 'Shapes'])
+      $('target' + id).classList.toggle('on', id.toLowerCase() === target)
+    $('targetInfo').textContent =
+      brush === 'Grow' ? 'Growing adds new land, so it works anywhere.' : targetHelp[target]
+  }
+  $('brushTips').onclick = (e) => {
+    const b = e.target.closest('button')
+    if (!b) return
+    tip = b.dataset.tip
+    tipButtons()
+  }
+  for (const id of ['Both', 'Ground', 'Shapes'])
+    $('target' + id).onclick = () => {
+      target = id.toLowerCase()
+      tipButtons()
+    }
+  // Only what differs from a plain round brush.
+  function tipSettings() {
+    const turn = number('brushTurn', 0, 360) % 360,
+      stretch = number('stretch', 0.1, 10),
+      tall = number('brushTall', 0.1, 10),
+      op = {}
+    if (tip !== 'round' && !(ball() && tip === 'ring')) op.tip = tip
+    if (turn && (op.tip || stretch !== 1)) op.turn = turn
+    if (stretch !== 1) op.stretch = stretch
+    if (ball() && tall !== 1) op.tall = tall
+    return op
   }
   let shapeMode = true
   // World files start with shapes. Other scenes only have the brushes.
@@ -2080,13 +2129,14 @@ export async function createStudio(game) {
   }
   // The ground or a land shape, whichever the pointer meets first.
   function landHit() {
-    const ground = volume.hit(ray),
-      [shape] = ray.intersectObjects(
-        lands()
-          .map((o) => models.get(o.id))
-          .filter(Boolean),
-        true,
-      )
+    const ground = volume.hit(ray)
+    if (target === 'ground' && brush !== 'Grow') return { point: ground, shape: null }
+    const [shape] = ray.intersectObjects(
+      lands()
+        .map((o) => models.get(o.id))
+        .filter(Boolean),
+      true,
+    )
     if (!shape || (ground && ray.ray.origin.distanceTo(ground) <= shape.distance + 0.02))
       return { point: ground, shape: null }
     let root = shape.object
@@ -2133,8 +2183,8 @@ export async function createStudio(game) {
     !(asset === 'Collectible' && !session.mode && !session.studioBlank)
   const spread = () => ({
     count: Math.round(number('scatter', 2, 2000)),
-    radius: number('radius', 2, 200),
-    apart: number('apart', 0, 20),
+    radius: number('radius', 1, 450),
+    apart: number('apart', 0, 60),
     vary: number('vary', 0, 80) / 100,
     turn: $('scatterTurn').checked,
     dry: $('scatterDry').checked,
@@ -2227,7 +2277,7 @@ export async function createStudio(game) {
     spots.forEach(({ x, z }, i) => {
       const on = surface.height(x, z),
         size = fixedSize({ kind }) ? 1 : 1 + wanted.vary * (Math.random() * 2 - 1),
-        most = kind === 'Terrain' ? 400 : 150
+        most = kind === 'Terrain' ? 900 : 400
       const o = {
         ...def,
         ...(def.arrows && { arrows: def.arrows.map((a) => ({ ...a })) }),
@@ -2282,7 +2332,7 @@ export async function createStudio(game) {
     painting = false,
     lastStamp
   const ring = new T.Mesh(
-    new T.RingGeometry(0.96, 1, 72).rotateX(-Math.PI / 2),
+    new T.RingGeometry(0.96, 1, 144).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({
       color: 0x76ffe1,
       depthTest: false,
@@ -2385,8 +2435,29 @@ export async function createStudio(game) {
   const ball = () => brush === 'Dig' || brush === 'Grow'
   let held,
     nextStamp = 0
+  // The shapes this brush reaches. One in the air only counts when it is the
+  // one you point at, and then the ground below it is left alone.
+  function under(p, shape, op) {
+    if (target === 'ground') return []
+    const { reach } = tipOf(op),
+      own = shape && volume.terrain.find(shape)
+    if (own?.floating) return [own]
+    return volume.terrain.list.filter((part) => {
+      if (part.floating || Math.hypot(part.o.x - p.x, part.o.z - p.z) > part.reach + reach)
+        return false
+      if (part.o.id === shape || part.depthAt(...part.local(p.x, p.z)) > 0) return true
+      for (let i = 0; i < 32; i++) {
+        const a = (i * Math.PI) / 8,
+          r = reach * (i < 16 ? 0.5 : 0.92)
+        if (part.depthAt(...part.local(p.x + r * Math.cos(a), p.z + r * Math.sin(a))) > 0)
+          return true
+      }
+      return false
+    })
+  }
   function paint(p, shape) {
-    const radius = number('worldRadius', 2, 60)
+    const radius = number('worldRadius', ...(ball() ? brushLimits.dig : brushLimits.radius)),
+      settings = tipSettings()
     const now = performance.now()
     if (
       !p ||
@@ -2396,54 +2467,62 @@ export async function createStudio(game) {
         (ball() || Math.hypot(p.x - lastStamp.x, p.z - lastStamp.z) < radius * 0.32))
     )
       return
+    const parts = ball() ? [] : under(p, shape, { ...settings, radius })
+    if (target === 'shapes' && !parts.length && !ball()) return
     if (!lastStamp) change(true)
-    nextStamp = now + (ball() ? 230 : 115)
     lastStamp = p
     if (ball()) {
-      const op = { ...vec(p), radius, mode: brush }
+      const op = { ...vec(p), radius, mode: brush, ...settings }
+      if (brush === 'Dig' && target !== 'both') op.target = target
       draft.volumes.push(op)
       volume.update(op)
       volume.land()
       refitLand(lands().filter((o) => volume.terrain.holes(volume.terrain.find(o.id)).includes(op)))
       motion()
+      // Big holes take longer to draw, so leave the page room to breathe.
+      const spent = performance.now() - now
+      nextStamp = now + Math.max(230, spent * 2.5)
       return
     }
     flat ??= p.y
-    if (shape) return paintShape(p, shape, radius)
     const stamp = {
       ...vec(p),
       y: flat,
       radius,
-      strength: number('strength', 0.1, 12),
+      strength: number('strength', ...brushLimits.strength),
       mode: brush,
       hardness: number('hardness', 0, 0.95),
+      ...settings,
     }
-    draft.brushes.push(stamp)
-    const touched = sculpt(surface, landscapeSource.mesh, original, [stamp], true)
-    shorelineDirty ||= touched
+    if (target !== 'shapes' && !parts[0]?.floating) {
+      draft.brushes.push(stamp)
+      shorelineDirty =
+        sculpt(surface, landscapeSource.mesh, original, [stamp], true) || shorelineDirty
+    }
+    paintShapes(p, parts, stamp)
+    nextStamp = now + Math.max(115, (performance.now() - now) * 2)
     motion()
   }
   // Brush edits on a shape belong to it, so they follow it around.
-  function paintShape(p, id, radius) {
-    const o = draft.objects.find((item) => item.id === id),
-      [x, z] = volume.terrain.find(id).local(p.x, p.z)
-    if (!strokeModes.includes(brush)) return
-    if ((o.strokes?.length ?? 0) >= 600)
-      return notify('This shape has as many strokes as it can hold')
-    const stroke = {
-      mode: brush,
-      x: x / o.w,
-      z: z / o.d,
-      y: flat - o.y,
-      radius,
-      strength: number('strength', 0.1, 12),
-      hardness: number('hardness', 0, 0.95),
+  function paintShapes(p, parts, stamp) {
+    const touched = []
+    for (const part of parts) {
+      const o = draft.objects.find((item) => item.id === part.o.id),
+        [x, z] = part.local(p.x, p.z)
+      if ((o.strokes?.length ?? 0) >= 600) {
+        notify(o.name + ' has as many strokes as it can hold')
+        continue
+      }
+      const stroke = { ...stamp, x: x / o.w, z: z / o.d, y: flat - o.y }
+      if (stroke.tip || stroke.stretch)
+        stroke.turn = ((((stroke.turn ?? 0) - o.yaw) % 360) + 360) % 360 || undefined
+      o.strokes = [...(o.strokes ?? []), stroke]
+      touched.push(o)
     }
-    o.strokes = [...(o.strokes ?? []), stroke]
+    if (!touched.length) return
     volume.land()
-    fitTerrain(models.get(id), o)
+    for (const o of touched) fitTerrain(models.get(o.id), o)
     shorelineDirty = true
-    motion()
   }
   function cursor(e) {
     cast(e.clientX, e.clientY)
@@ -2465,19 +2544,26 @@ export async function createStudio(game) {
       if (p) {
         ring.position.copy(p)
         const size = liquid
-          ? $('hollow').classList.contains('on')
-            ? 1
-            : +$('poolRadius').value
-          : number('worldRadius', 2, 60)
+            ? $('hollow').classList.contains('on')
+              ? 1
+              : +$('poolRadius').value
+            : +$('worldRadius').value,
+          settings = liquid ? {} : tipSettings(),
+          edge = tipOf({ radius: 1, ...settings }).at
         mask.show(
           p,
           size,
           ball(),
           liquid === 'Lava' || brush === 'Dig' ? 0xff7640 : liquid ? 0x45baff : 0x76ffe1,
+          settings,
         )
         ring.scale.set(size, 1, size)
         const vertices = ring.geometry.attributes.position
         for (let i = 0; i < vertices.count; i++) {
+          const a = ((i % 145) / 144) * Math.PI * 2,
+            far = (i < 145 ? 0.96 : 1) / edge(Math.cos(a), Math.sin(a))
+          vertices.setX(i, Math.cos(a) * far)
+          vertices.setZ(i, Math.sin(a) * far)
           const x = p.x + vertices.getX(i) * size,
             z = p.z + vertices.getZ(i) * size,
             depth = own?.floating ? own.depthAt(...own.local(x, z)) : 0,
@@ -2711,13 +2797,14 @@ export async function createStudio(game) {
         $('hidePanels').click()
       }
       if (spreading() && ['BracketLeft', 'BracketRight'].includes(e.code)) {
-        $('radius').value = spread().radius + (e.code === 'BracketLeft' ? -2 : 2)
+        $('radius').value = spread().radius * (e.code === 'BracketLeft' ? 0.87 : 1.15)
         scatterText()
       }
       if (brush && ['BracketLeft', 'BracketRight'].includes(e.code)) {
-        $('worldRadius').value =
-          Number($('worldRadius').value) + (e.code === 'BracketLeft' ? -1 : 1)
-        $('worldRadius').oninput()
+        const down = e.code === 'BracketLeft'
+        if (e.shiftKey) $('brushTurn').value = (+$('brushTurn').value + (down ? 345 : 15)) % 360
+        else $('worldRadius').value *= down ? 0.87 : 1.15
+        $(e.shiftKey ? 'brushTurn' : 'worldRadius').oninput()
       }
       const id = { KeyG: 'translate', KeyR: 'rotate', KeyT: 'scale', KeyX: 'extrude' }[e.code]
       if (current() && id) tool(id)

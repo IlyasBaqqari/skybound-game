@@ -1,11 +1,13 @@
 import css from './studio.css?inline'
 import { names } from '../levels/campaign.js'
 import { guideStyles, makeAsset, dispose } from '../worlds/format/assets.js'
+import { tips } from '../worlds/format/brush.js'
 import { gateStyles } from '../worlds/format/gates.js'
 import { platformStyles } from '../worlds/format/styles.js'
 import { discs, edges, skies, skyLimits } from '../worlds/format/sky.js'
 import { effects, surfaces } from '../worlds/format/surfaces.js'
 import { bumpy, limits, seeds, shapes } from '../worlds/format/terrain.js'
+import { createScrub } from './scrub.js'
 import * as T from 'three'
 
 const options = (items) => items.map((t) => '<option>' + t + '</option>').join('')
@@ -13,6 +15,24 @@ const segmented = (id, items) =>
   `<div class="segmented" id="${id}">${items.map(([key, text]) => `<button id="${key}">${text}</button>`).join('')}</div>`
 const slider = (id, name, min, max, value, step = 1) =>
   `<label class="slide"><span>${name}<output id="${id}Out"></output></span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`
+// Covers a huge range, with as much of the handle's travel for small sizes.
+const wideSlider = (id, name, min, max, value) =>
+  `<label class="slide"><span>${name}<output id="${id}Out"></output></span><input type="range" id="${id}" data-log data-min="${min}" data-max="${max}" data-value="${value}"></label>`
+const tipIcon = (id) =>
+  `<svg viewBox="0 0 24 24"><path d="${
+    {
+      round: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0',
+      square: 'M4 4h16v16H4z',
+      soft: 'M9 4h6q5 0 5 5v6q0 5-5 5H9q-5 0-5-5V9q0-5 5-5z',
+      diamond: 'M12 3l9 9-9 9-9-9z',
+      triangle: 'M12 4l9 16H3z',
+      hexagon: 'M12 3l8 4.5v9L12 21l-8-4.5v-9z',
+      star: 'M12 3l2.6 6 6.4.6-4.8 4.3 1.4 6.3L12 17l-5.6 3.2 1.4-6.3L3 9.6 9.4 9z',
+      cross: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',
+      ring: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+      rough: 'M13 3q5 0 6 4t2 6-4 5-6 3-6-3-2-6 3-5 7-4',
+    }[id]
+  }"/></svg>`
 
 const choices = (table) =>
   Object.entries(table)
@@ -152,7 +172,7 @@ export function panel(kit) {
  <div class="scatterBox"><div class="segmented" id="placeMode"><button id="placeOne">Place one</button><button id="placeMany">Scatter many</button></div></div>
  <div id="scatterMore"><label>Copies<input type="number" id="scatter" value="40" min="2" max="2000"></label>
  <input type="range" id="scatterRange" min="0" max="100" aria-label="Copies">
- ${slider('radius', 'Spread', 2, 200, 24)}${slider('apart', 'Space between', 0, 20, 2, 0.5)}${slider('vary', 'Size variety', 0, 80, 15, 5)}
+ ${wideSlider('radius', 'Spread', 1, 450, 24)}${slider('apart', 'Space between', 0, 60, 2, 0.5)}${slider('vary', 'Size variety', 0, 80, 15, 5)}
  <label class="check">Turn at random<input id="scatterTurn" type="checkbox" checked></label>
  <label class="check">Keep out of water<input id="scatterDry" type="checkbox" checked></label>
  <p class="note" id="scatterNote"></p></div>
@@ -170,7 +190,22 @@ export function panel(kit) {
  <div id="brushPage">
  <div id="brushes" class="tiles">${['Raise', 'Lower', 'Dig', 'Grow', 'Smooth', 'Flatten', 'Plateau', 'Restore'].map((k) => '<button>' + k + '</button>').join('')}</div>
  <p id="brushInfo" class="note"></p>
- ${slider('worldRadius', 'Radius', 2, 60, 12)}${slider('strength', 'Strength', 0.1, 12, 2, 0.1)}${slider('hardness', 'Edge hardness', 0, 0.95, 0.25, 0.05)}
+ <h3>What it changes</h3>
+ ${segmented('brushTarget', [
+   ['targetBoth', 'Both'],
+   ['targetGround', 'Ground'],
+   ['targetShapes', 'Shapes'],
+ ])}
+ <p id="targetInfo" class="note"></p>
+ <h3>Brush</h3>
+ <div id="brushTips" class="tips">${Object.entries(tips)
+   .map(
+     ([id, name]) =>
+       `<button data-tip="${id}" title="${name}" aria-label="${name}">${tipIcon(id)}</button>`,
+   )
+   .join('')}</div>
+ ${wideSlider('worldRadius', 'Radius', 0.5, 200, 12)}${wideSlider('strength', 'Strength', 0.05, 60, 2)}${slider('hardness', 'Edge hardness', 0, 0.95, 0.25, 0.05)}
+ ${slider('brushTurn', 'Turn', 0, 360, 0, 1)}${wideSlider('stretch', 'Stretch', 0.1, 10, 1)}${wideSlider('brushTall', 'Height', 0.1, 10, 1)}
  <h3>Presets</h3><div class="row" id="presets"><button>Detail</button><button>Hills</button><button>Basin</button></div>
  <label class="check">Hide everything but the ground<input id="isolate" type="checkbox"></label></div></section>
 
@@ -184,7 +219,7 @@ export function panel(kit) {
    ['hollow', 'Fill a hollow'],
  ])}
  <p class="note" id="liquidInfo"></p>
- ${slider('poolRadius', 'Radius', 5, 50, 12)}${slider('depth', 'Depth', 0.25, 40, 3, 0.25)}
+ ${wideSlider('poolRadius', 'Radius', 2, 150, 12)}${wideSlider('depth', 'Depth', 0.1, 100, 3)}
  <h3>In this scene</h3><div id="pools"></div>
  <div id="seaBox"><h3>Sea around the edge</h3><p class="note" id="seaInfo"></p><button id="seaSwitch" class="wide"></button></div></section>
 
@@ -198,7 +233,7 @@ export function panel(kit) {
  <label>Path<select id="pathList" aria-label="Path"></select></label>
  <label>Name<input id="pathName" maxlength="45" placeholder="Path name"></label>
  <label>Surface<select id="pathStyle">${options(['Gravel', 'Road', 'Dirt', 'Stone', 'Sand', 'Trail'])}</select></label>
- <label class="slide"><span>Width<output id="pathValue">4 m</output></span><input id="pathWidth" type="range" min=".2" max="40" step=".1" value="4"></label>
+ <label class="slide"><span>Width<output id="pathValue">4 m</output></span><input id="pathWidth" type="range" data-log data-min=".2" data-max="120" data-value="4"></label>
  <div class="row"><button id="pathFocus">Go to</button><button id="pathDelete" class="danger">Remove</button></div></section>
 
  <section id="areaTools"><h2 id="areasTitle">Areas</h2>
@@ -257,7 +292,7 @@ export function panel(kit) {
  <label>Environment<select id="worldClimate"><option value="highland">Highland</option><option value="rift">Desert</option><option value="isles">Tropical</option></select></label>
  <label id="rulesField">Rules<select id="worldRules"><option value="regular">Regular · 300</option><option value="checkpoint">Checkpoint · 500</option></select></label>
  <label>Size<select id="worldSize"><option value="standard">Standard · 640 m</option><option value="large">Large · 960 m</option></select></label>
- <label>Ground height (m)<input id="groundHeight" type="number" step="1"></label>
+ <label>Ground height (m)<input id="groundHeight" type="number" step="1" min="-50" max="200" data-slow="1"></label>
  <label>Ground surface<select id="groundSurface"><option value="">Match the environment</option>${choices(surfaces)}</select></label>
  <div class="pick"><span>Ground colour</span><button id="groundReset" title="Use the surface's own colour">Reset</button><input id="groundColor" type="color" aria-label="Ground colour"></div>
  <label>Ground effect<select id="groundEffect">${choices(Object.fromEntries(Object.entries(effects).filter(([, e]) => !e.pieces)))}</select></label>
@@ -512,10 +547,28 @@ export function panel(kit) {
     const hidden = $('work').classList.toggle('minimal')
     $('hidePanels').textContent = hidden ? 'Show panels' : 'Hide panels'
   }
-  for (const id of ['worldRadius', 'hardness', 'strength', 'depth', 'poolRadius']) {
+  const scrub = createScrub(ui)
+  $('seaLevel').dataset.slow = 1
+  for (const id of ['yaw', 'arrowAngle', 'brushTurn']) $(id).dataset.round = 1
+  for (const id of ['x', 'y', 'z']) $(id).dataset.step = 0.5
+  for (const id of ['w', 'h', 'd']) $(id).dataset.step = 0.5
+  for (const id of ['pitch', 'yaw', 'roll']) $(id).dataset.step = 5
+  for (const id of [
+    'worldRadius',
+    'hardness',
+    'strength',
+    'depth',
+    'poolRadius',
+    'brushTurn',
+    'stretch',
+    'brushTall',
+  ]) {
     $(id).oninput = () =>
       ($(id + 'Out').textContent =
-        id === 'hardness' ? Math.round($(id).value * 100) + '%' : $(id).value + ' m')
+        { hardness: Math.round($(id).value * 100) + '%', brushTurn: $(id).value + '°' }[id] ??
+        (['stretch', 'brushTall'].includes(id)
+          ? Math.round($(id).value * 100) + '%'
+          : $(id).value + ' m'))
     $(id).oninput()
   }
   const preview = new T.WebGLRenderer({ alpha: true, antialias: true })
@@ -547,6 +600,7 @@ export function panel(kit) {
     ui,
     host,
     thumbnail,
+    scrub,
     open,
     setKind,
     close,

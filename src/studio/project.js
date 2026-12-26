@@ -1,6 +1,7 @@
 import { catalog, guideStyles, newArrow } from '../worlds/format/assets.js'
 import { platformStyles, propStyles } from '../worlds/format/styles.js'
 import { objectLimit } from '../worlds/format/format.js'
+import { brushLimits, tipNames } from '../worlds/format/brush.js'
 import { effects } from '../worlds/format/surfaces.js'
 import * as T from 'three'
 export function blank() {
@@ -105,6 +106,11 @@ export function validate({ draft, music }) {
     if (!ok) throw Error('Invalid Skybound Studio file.')
   }
   const num = (v, max = 1500) => Number.isFinite(v) && Math.abs(v) <= max
+  const tipped = (o) =>
+    (o.tip === undefined || tipNames.includes(o.tip)) &&
+    num(o.turn ?? 0, 3600) &&
+    [o.stretch ?? 1, o.tall ?? 1].every((n) => num(n, 10) && n >= 0.1) &&
+    [undefined, 'both', 'ground', 'shapes'].includes(o.target)
   const xyz = (o) => num(o.x) && num(o.y) && num(o.z)
   check(draft.version === 1 && Array.isArray(draft.objects) && draft.objects.length <= objectLimit)
   draft.edits ??= {}
@@ -116,7 +122,12 @@ export function validate({ draft, music }) {
     Array.isArray(draft.volumes) &&
       draft.volumes.length <= 800 &&
       draft.volumes.every(
-        (o) => xyz(o) && ['Dig', 'Grow'].includes(o.mode) && num(o.radius, 16) && o.radius >= 1,
+        (o) =>
+          xyz(o) &&
+          ['Dig', 'Grow'].includes(o.mode) &&
+          num(o.radius, brushLimits.dig[1]) &&
+          o.radius >= 0.5 &&
+          tipped(o),
       ),
   )
   for (const zones of [draft.pois, draft.oob]) check(Array.isArray(zones) && zones.length <= 150)
@@ -153,7 +164,7 @@ export function validate({ draft, music }) {
           o.points.length >= 2 &&
           o.points.length <= 2000 &&
           o.points.every((p) => num(p.x) && num(p.z)) &&
-          num(o.width, 40) &&
+          num(o.width, 120) &&
           o.width > 0 &&
           typeof o.name === 'string',
       ),
@@ -203,7 +214,7 @@ export function validate({ draft, music }) {
     check(Object.hasOwn(catalog, o.kind) && typeof o.id === 'string' && !ids.has(o.id) && xyz(o))
     ids.add(o.id)
     check(
-      [o.w, o.h, o.d].every((n) => num(n, 150) && n >= 0.1) &&
+      [o.w, o.h, o.d].every((n) => num(n, o.kind === 'Terrain' ? 900 : 400) && n >= 0.1) &&
         num(o.yaw, 3600) &&
         num(o.pitch ?? 0, 3600) &&
         num(o.roll ?? 0, 3600),
@@ -253,9 +264,10 @@ export function validate({ draft, music }) {
   for (const b of draft.brushes)
     check(
       xyz(b) &&
-        num(b.radius, 60) &&
-        b.radius >= 1 &&
-        num(b.strength, 12) &&
+        num(b.radius, 200) &&
+        b.radius >= 0.5 &&
+        num(b.strength, 60) &&
+        tipped(b) &&
         (b.hardness === undefined || (num(b.hardness, 0.95) && b.hardness >= 0)) &&
         ['Raise', 'Lower', 'Flatten', 'Smooth', 'Restore', 'Plateau', 'Excavate'].includes(b.mode),
     )

@@ -233,9 +233,9 @@ export function sources(game, placeName = () => '') {
       for (const part of parts) for (let i = part.start; i < part.end; i++) append(i)
     }
     return {
-      w: Math.min(b.w, 150),
-      h: Math.min(b.h, 150),
-      d: Math.min(b.d, 150),
+      w: Math.min(b.w, 400),
+      h: Math.min(b.h, 400),
+      d: Math.min(b.d, 400),
       solid: b.solid,
       color: '#ffffff',
       model: { position, color },

@@ -1513,3 +1513,42 @@ dialog::backdrop {
 #objects .inGroup {
   padding-left: 26px;
 }
+
+.tips {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.tips button {
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  padding: 4px;
+}
+.tips svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+/* Numbers change by scrolling over them or dragging their label. */
+label:has(> input[type='number']) {
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+}
+.slide output {
+  cursor: text;
+}
+.slide output:hover {
+  text-decoration: underline dotted;
+}
+.exact {
+  width: 76px;
+  min-height: 22px;
+  padding: 0 6px;
+  text-align: right;
+}

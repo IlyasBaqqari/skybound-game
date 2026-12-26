@@ -1,3 +1,4 @@
+import { brushLimits, readTip, writeTip } from './brush.js'
 import { gateStyles } from './gates.js'
 import { platformStyles, propStyles } from './styles.js'
 import { discs, edges, skies, skyLimits } from './sky.js'
@@ -159,7 +160,7 @@ export function read(file) {
     return { x, y, z }
   }
   // Shared by everything with a size and a direction.
-  const body = (item, where, most = 150) => {
+  const body = (item, where, most = 400) => {
     const [w, h, d] = point(item.size, where + ' "size"')
     if (Math.min(w, h, d) < 0.1 || Math.max(w, h, d) > most)
       bad(where, 'size must be from 0.1 to ' + most)
@@ -408,15 +409,17 @@ export function read(file) {
       id: item.id,
       mode: one(item.mode, strokes, where + ' "mode"'),
       ...place(item, where),
-      radius: amount(item.radius, where + ' "radius"', undefined, 1, 60),
-      strength: amount(item.strength, where + ' "strength"', 1, -12, 12),
+      ...readTip(item, where, { one, amount }),
+      radius: amount(item.radius, where + ' "radius"', undefined, ...brushLimits.radius),
+      strength: amount(item.strength, where + ' "strength"', 1, -60, 60),
       hardness: amount(item.hardness, where + ' "hardness"', 0, 0, 0.95),
     })),
     volumes: each('dug', (item, where) => ({
       id: item.id,
       mode: one(item.mode, ['Dig', 'Grow'], where + ' "mode"'),
       ...place(item, where),
-      radius: amount(item.radius, where + ' "radius"', undefined, 1, 16),
+      ...readTip(item, where, { one, amount }),
+      radius: amount(item.radius, where + ' "radius"', undefined, ...brushLimits.dig),
     })),
     pools: each('pools', (item, where) => {
       const pool = { id: item.id, kind: one(item.kind, ['Water', 'Lava'], where + ' "kind"') }
@@ -429,7 +432,7 @@ export function read(file) {
       id: item.id,
       name: named(item, 'Path'),
       style: one(item.style, pathStyles, where + ' "style"'),
-      width: amount(item.width, where + ' "width"', 4, 0.2, 40),
+      width: amount(item.width, where + ' "width"', 4, 0.2, 120),
       points: (item.points ?? []).map((p, i) => {
         const [x, z] = point(p, where + ' points[' + i + ']', 2)
         return { x, z }
@@ -485,7 +488,7 @@ function readTerrain(item, where, tools) {
     name: typeof item.name === 'string' ? item.name : name,
     group: groupOf(item, where),
     shape,
-    ...body({ size, ...item, turn: undefined }, where, 400),
+    ...body({ size, ...item, turn: undefined }, where, 900),
     yaw: amount(item.yaw, where + ' "yaw"', 0),
     parts: 12,
     color: colour(item.color, where + ' "color"', '#ffffff'),
@@ -525,8 +528,9 @@ function readTerrain(item, where, tools) {
         x,
         z,
         y: amount(b.level, at + ' "level"', 0),
-        radius: amount(b.radius, at + ' "radius"', undefined, 0.5, 60),
-        strength: amount(b.strength, at + ' "strength"', 1, -12, 12),
+        ...readTip(b, at, { one, amount }),
+        radius: amount(b.radius, at + ' "radius"', undefined, 0.1, 200),
+        strength: amount(b.strength, at + ' "strength"', 1, -60, 60),
         hardness: amount(b.hardness, at + ' "hardness"', 0, 0, 0.95),
       }
     })
@@ -669,8 +673,15 @@ export function write(draft) {
       radius: num(b.radius),
       strength: num(b.strength),
       hardness: num(b.hardness) || undefined,
+      ...writeTip(b, num),
     })),
-    dug: draft.volumes.map((o) => ({ id: o.id, mode: o.mode, at: xyz(o), radius: num(o.radius) })),
+    dug: draft.volumes.map((o) => ({
+      id: o.id,
+      mode: o.mode,
+      at: xyz(o),
+      radius: num(o.radius),
+      ...writeTip(o, num),
+    })),
     pools: draft.pools.map((p) => ({
       id: p.id,
       kind: p.kind,
@@ -721,6 +732,7 @@ function writeTerrain(o, { xyz, size }) {
       radius: num(b.radius),
       strength: num(b.strength),
       hardness: num(b.hardness) || undefined,
+      ...writeTip(b, num),
     }))
   return item
 }

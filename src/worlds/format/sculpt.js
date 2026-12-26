@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { tipOf } from './brush.js'
 
 // Traverse the non-uniform grid in ray order, testing the two real triangles
 // in each cell. Unlike a fixed-step height march, this won't skip a ridge.
@@ -71,18 +72,20 @@ export function sculpt(surface, mesh, original, brushes, incremental = false) {
   let shoreline = false
   if (!incremental) heights.set(original)
   for (const b of brushes) {
-    const i0 = Math.max(1, cell(xGrid, b.x - b.radius)),
-      i1 = Math.min(stride - 2, cell(xGrid, b.x + b.radius) + 1)
-    const j0 = Math.max(1, cell(zGrid, b.z - b.radius)),
-      j1 = Math.min(zGrid.length - 2, cell(zGrid, b.z + b.radius) + 1)
+    if (b.target === 'shapes') continue
+    const { at, reach } = tipOf(b)
+    const i0 = Math.max(1, cell(xGrid, b.x - reach)),
+      i1 = Math.min(stride - 2, cell(xGrid, b.x + reach) + 1)
+    const j0 = Math.max(1, cell(zGrid, b.z - reach)),
+      j1 = Math.min(zGrid.length - 2, cell(zGrid, b.z + reach) + 1)
     const start = (j0 - 1) * stride
     const prior = b.mode === 'Smooth' ? heights.subarray(start, (j1 + 2) * stride) : null
     const smoothed = prior ? [] : null
     for (let j = j0; j <= j1; j++) {
       const dz = zGrid[j] - b.z
-      if (Math.abs(dz) > b.radius) continue
+      if (Math.abs(dz) > reach) continue
       for (let i = i0; i <= i1; i++) {
-        const r = Math.hypot(xGrid[i] - b.x, dz) / b.radius
+        const r = at(xGrid[i] - b.x, dz)
         if (r >= 1) continue
         const idx = i + j * stride
         if (incremental && heights[idx] <= surface.waterCeiling + Math.abs(b.strength) + 2)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { tipOf } from './brush.js'
 import { terrainHit } from './sculpt.js'
 import { createTerrain } from './terrain.js'
 
@@ -6,10 +7,9 @@ import { createTerrain } from './terrain.js'
 // disjoint solid intervals, unlike the fast landscape height field.
 export function column(x, z, ground, ops, spans = [[-Infinity, ground]]) {
   for (const op of ops) {
-    const d = op.radius ** 2 - (op.x - x) ** 2 - (op.z - z) ** 2
-    if (d <= 0) continue
-    const h = Math.sqrt(d),
-      lo = op.y - h,
+    const h = tipOf(op).half(x - op.x, z - op.z)
+    if (h <= 0) continue
+    const lo = op.y - h,
       hi = op.y + h
     if (op.mode === 'Dig') {
       spans = spans.flatMap(([a, b]) =>
@@ -30,6 +30,16 @@ export function column(x, z, ground, ops, spans = [[-Infinity, ground]]) {
     }
   }
   return spans
+}
+const onGround = (ops) => ops.filter((op) => op.target !== 'shapes')
+// Two sets of solid spans as one.
+function join(a, b) {
+  const merged = []
+  for (const s of [...a, ...b].sort((p, q) => p[0] - q[0]))
+    if (merged.length && merged.at(-1)[1] >= s[0])
+      merged.at(-1)[1] = Math.max(s[1], merged.at(-1)[1])
+    else merged.push([...s])
+  return merged
 }
 // The bottom/top faces use the same diagonal as the underlying plane.
 const tets = [
@@ -74,19 +84,22 @@ function patch(surface, mesh, cells, ops) {
     const i = k % s,
       j = Math.floor(k / s),
       ids = [k, k + 1, k + s, k + s + 1]
-    const local = ops.filter(
-      (o) =>
-        o.x + o.radius > X[i] &&
-        o.x - o.radius < X[i + 1] &&
-        o.z + o.radius > Z[j] &&
-        o.z - o.radius < Z[j + 1],
-    )
+    const local = ops
+      .map((o) => ({ ...o, ...tipOf(o) }))
+      .filter(
+        (o) =>
+          o.target !== 'shapes' &&
+          o.x + o.reach > X[i] &&
+          o.x - o.reach < X[i + 1] &&
+          o.z + o.reach > Z[j] &&
+          o.z - o.reach < Z[j + 1],
+      )
     const low = Math.min(...ids.map((n) => heights[n]))
     let lo = low,
       hi = Math.max(...ids.map((n) => heights[n]))
     for (const op of local) {
-      lo = Math.min(lo, op.y - op.radius)
-      hi = Math.max(hi, op.y + op.radius)
+      lo = Math.min(lo, op.y - op.rise)
+      hi = Math.max(hi, op.y + op.rise)
     }
     const bottom = Math.floor(lo) - 1,
       top = Math.ceil(hi) + 1
@@ -96,7 +109,7 @@ function patch(surface, mesh, cells, ops) {
         const v = vertices[n].set(X[i + (n & 1)], y + (n >> 2) + 0.001, Z[j + ((n >> 1) & 1)])
         let value = v.y - heights[ids[n & 3]]
         for (const op of local) {
-          const r = Math.sqrt((v.x - op.x) ** 2 + (v.y - op.y) ** 2 + (v.z - op.z) ** 2) - op.radius
+          const r = op.away(v.x - op.x, v.y - op.y, v.z - op.z)
           value = op.mode === 'Dig' ? Math.max(value, -r) : Math.min(value, r)
         }
         f[n] = value
@@ -170,11 +183,12 @@ export function volumes(game, getDraft) {
   }
   function update(op, defer = false) {
     const { xGrid: X, zGrid: Z, stride: s } = grid
-    const index = landscapeSource.mesh.geometry.index
-    const i0 = Math.max(0, Math.floor(axisIndex(op.x - op.radius, -164, 76)) - 1)
-    const i1 = Math.min(X.length - 2, Math.ceil(axisIndex(op.x + op.radius, -164, 76)))
-    const j0 = Math.max(0, Math.floor(axisIndex(op.z - op.radius, -320, -92)) - 1)
-    const j1 = Math.min(Z.length - 2, Math.ceil(axisIndex(op.z + op.radius, -320, -92)))
+    const index = landscapeSource.mesh.geometry.index,
+      { reach, rise } = tipOf(op)
+    const i0 = Math.max(0, Math.floor(axisIndex(op.x - reach, -164, 76)) - 1)
+    const i1 = Math.min(X.length - 2, Math.ceil(axisIndex(op.x + reach, -164, 76)))
+    const j0 = Math.max(0, Math.floor(axisIndex(op.z - reach, -320, -92)) - 1)
+    const j1 = Math.min(Z.length - 2, Math.ceil(axisIndex(op.z + reach, -320, -92)))
     const touched = new Set()
     for (let j = j0; j <= j1; j++)
       for (let i = i0; i <= i1; i++) {
@@ -186,11 +200,11 @@ export function volumes(game, getDraft) {
           touched.add(tile)
         }
         const k = j * s + i
-        if (hidden.has(k)) continue
+        if (hidden.has(k) || op.target === 'shapes') continue
         // A hole through a shape above can leave the ground alone.
         if (
           op.mode === 'Dig' &&
-          op.y - op.radius >
+          op.y - rise >
             Math.max(...[k, k + 1, k + s, k + s + 1].map((n) => surface.heights[n])) + 0.2
         )
           continue
@@ -236,11 +250,23 @@ export function volumes(game, getDraft) {
   }
   function spans(x, z, y) {
     const tile = tileAt(x, z)
-    if (!terrain.near(x, z).length) return tile ? column(x, z, y, tile.ops) : null
+    if (!terrain.near(x, z).length) return tile ? column(x, z, y, onGround(tile.ops)) : null
     const plain = [[-Infinity, y]],
       joined = terrain.add(x, z, y, plain)
-    // Digging and growing work on the shapes as well as the ground.
-    if (tile) return column(x, z, y, tile.ops, joined)
+    // Digging and growing work on the shapes as well as the ground, unless a
+    // hole was made for only one of them.
+    if (tile) {
+      if (!tile.ops.some((op) => op.target)) return column(x, z, y, tile.ops, joined)
+      const land = column(x, z, y, onGround(tile.ops), plain),
+        shapes = column(
+          x,
+          z,
+          y,
+          tile.ops.filter((op) => op.target !== 'ground'),
+          terrain.add(x, z, y, []),
+        )
+      return join(land, shapes)
+    }
     return joined === plain ? null : joined
   }
   const tileAt = (x, z) =>
@@ -249,7 +275,7 @@ export function volumes(game, getDraft) {
     )
   function cut(x, z, y) {
     const tile = tileAt(x, z)
-    return tile ? column(x, z, y, tile.ops) : null
+    return tile ? column(x, z, y, onGround(tile.ops)) : null
   }
   // Every cut vertex with its open gaps, so liquids can follow tunnels.
   function openings() {

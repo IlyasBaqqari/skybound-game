@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { tipOf } from './brush.js'
 import { angles } from '../shared/pieces.js'
 import { code, flatten, own, STEEP } from './materials.js'
 import { surfaces } from './surfaces.js'
@@ -354,7 +355,8 @@ function compile(item) {
 // Plain shapes need few triangles. Brushed and rugged ones need more.
 function detailOf(o, half) {
   let step = 4
-  for (const b of o.strokes ?? []) step = min(step, max(0.9, b.radius * 0.4))
+  for (const b of o.strokes ?? [])
+    step = min(step, max(0.9, b.radius * min(1, b.stretch ?? 1) * 0.4))
   if (o.crag) step = min(step, 2.2, half * 0.14)
   if (o.scale < 1 && (o.rough || bumpsOf(o))) step = min(step, max(1.1, 4 * o.scale))
   if (o.dome || o.leanX || o.leanZ) step = min(step, 2.6)
@@ -393,14 +395,14 @@ function carve(o, { ex, hd, half }, topAt) {
   for (const b of strokes.slice(grid.done.length)) {
     const cx = b.x * o.w,
       cz = b.z * o.d,
-      r = b.radius,
+      { at, reach: r } = tipOf(b),
       hard = b.hardness || 0,
       i0 = clamp(floor((cx - r + ex) / sx), 0, nx - 1),
       i1 = clamp(ceil((cx + r + ex) / sx), 0, nx - 1),
       j0 = clamp(floor((cz - r + hd) / sz), 0, nz - 1),
       j1 = clamp(ceil((cz + r + hd) / sz), 0, nz - 1),
       // Smoothing looks further out than one cell, so it works at any size.
-      gap = max(1, round((r * 0.18) / sx)),
+      gap = max(1, round((b.radius * 0.18) / sx)),
       was = b.mode === 'Smooth' ? offset.slice() : null,
       height = (i, j) => {
         const k = clamp(j, 0, nz - 1) * nx + clamp(i, 0, nx - 1)
@@ -408,7 +410,7 @@ function carve(o, { ex, hd, half }, topAt) {
       }
     for (let j = j0; j <= j1; j++)
       for (let i = i0; i <= i1; i++) {
-        const u = hypot(i * sx - ex - cx, j * sz - hd - cz) / r
+        const u = at(i * sx - ex - cx, j * sz - hd - cz)
         if (u >= 1) continue
         const edge = max(0, (u - hard) / (1 - hard)),
           weight = 1 - edge * edge * (3 - 2 * edge),
@@ -450,7 +452,7 @@ export function createTerrain() {
   const cells = new Map(),
     none = []
   function set(objects, dug = []) {
-    digs = dug.filter((op) => op.mode === 'Dig')
+    digs = dug.filter((op) => op.mode === 'Dig' && op.target !== 'ground')
     list = objects.map(compile)
     cells.clear()
     for (const p of list)
@@ -528,7 +530,8 @@ export function createTerrain() {
     return merged
   }
   // The holes that reach one shape.
-  const holes = (p) => digs.filter((op) => hypot(op.x - p.o.x, op.z - p.o.z) < p.reach + op.radius)
+  const holes = (p) =>
+    digs.filter((op) => hypot(op.x - p.o.x, op.z - p.o.z) < p.reach + tipOf(op).reach)
   return {
     set,
     holes,
@@ -683,13 +686,14 @@ export function buildTerrain(
       return [x, v[1], z]
     })
     const far = max(...at.map((q, i) => dist(q, at[(i + 1) % 3])))
-    near = near.filter((op) => dist(at[0], [op.x, op.y, op.z]) < op.radius + far)
+    near = near.filter((op) => away(op, at[0]) < far)
     if (!near.length) return draw(a, b, c)
-    const within = near.some((op) =>
-      at.every((q) => dist(q, [op.x, op.y, op.z]) < op.radius - far * 0.6),
-    )
+    const within = near.some((op) => at.every((q) => away(op, q) < -far * 0.6))
     if (within) return
-    if (far > min(1, near[0].radius * 0.22) && depth < 6) {
+    if (
+      far > min(1, near[0].radius * min(1, near[0].stretch ?? 1, near[0].tall ?? 1) * 0.22) &&
+      depth < 6
+    ) {
       const [ab, bc, ca] = [between(a, b), between(b, c), between(c, a)]
       cut(a, ab, ca, near, depth + 1)
       cut(ab, b, bc, near, depth + 1)
@@ -699,9 +703,10 @@ export function buildTerrain(
     }
     trim(
       [a, b, c],
-      at.map((q) => min(...near.map((op) => dist(q, [op.x, op.y, op.z]) - op.radius))),
+      at.map((q) => min(...near.map((op) => away(op, q)))),
     )
   }
+  const away = (op, [x, y, z]) => tipOf(op).away(x - op.x, y - op.y, z - op.z)
   const dist = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
   const between = (a, b, t = 0.5) => ({
     ...(t < 0.5 ? a : b),
@@ -722,16 +727,23 @@ export function buildTerrain(
   // The walls of a hole: the parts of its ball that lie inside this shape.
   function drawHoles() {
     for (const op of holes) {
-      const ball = new T.IcosahedronGeometry(op.radius, clamp(ceil(op.radius * 1.5), 5, 15)),
+      const { flat, reach, rise, wall } = tipOf(op),
+        size = max(reach, rise),
+        ball = new T.IcosahedronGeometry(1, clamp(ceil(size * (flat ? 2.4 : 1.5)), 5, 26)),
         { position } = ball.attributes,
         others = holes.filter(
-          (h) => h !== op && dist([h.x, h.y, h.z], [op.x, op.y, op.z]) < h.radius + op.radius,
+          (h) =>
+            h !== op &&
+            dist([h.x, h.y, h.z], [op.x, op.y, op.z]) <
+              size * 1.5 + max(tipOf(h).reach, tipOf(h).rise) * 1.5,
         )
       const spots = []
       for (let i = 0; i < position.count; i++) {
-        const x = op.x + position.getX(i),
-          y = op.y + position.getY(i),
-          z = op.z + position.getZ(i),
+        const dir = [position.getX(i), position.getY(i), position.getZ(i)],
+          far = wall(...dir),
+          x = op.x + dir[0] * far,
+          y = op.y + dir[1] * far,
+          z = op.z + dir[2] * far,
           [lx, lz] = p.local(x, z)
         spots.push([{ v: [lx, y, lz] }, solidAt(x, y, z, lx, lz, others)])
       }
@@ -759,8 +771,7 @@ export function buildTerrain(
         if (d > 0 && y < q.top(d, u, v) && y > (q.under(d, u, v) ?? -Infinity)) return -1
       }
     }
-    for (const op of others)
-      inside = min(inside, dist([x, y, z], [op.x, op.y, op.z]) - op.radius + 0.05)
+    for (const op of others) inside = min(inside, away(op, [x, y, z]) + 0.05)
     return inside
   }
   if (p.arch) drawArch()
