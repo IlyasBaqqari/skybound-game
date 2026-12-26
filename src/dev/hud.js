@@ -35,6 +35,7 @@ const OVERRIDE_LABELS = {
   flowGainScale: (v) => 'FlowGain ' + v + 'x',
   flowBoltGain: (v) => 'Bolt +' + v,
   chainWindowScale: (v) => 'ChainWin ' + v + 'x',
+  chainAirTime: (v) => 'ChainAir ' + v + 's',
   extraSlots: (v) => '+' + v + ' Slots',
   timeScale: (v) => 'Time ' + v + 'x',
   noCrash: () => 'No Crash',

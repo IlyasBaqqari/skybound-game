@@ -64,7 +64,7 @@ The puzzle panel gives a clue for a missing piece. Look for the glowing columns 
 
 Before you finish the matching puzzle, Highland's blue pickups launch you 13 m immediately, the Rift's purple pads aim and fire a dash across their gap, and yellow pickups start an eight-second run. Each jigsaw has its own save. Finishing one also adds extra pickups for that power around every world.
 
-**Flow Charge:** chains and green bolts fill the nine-point gauge. Reach ×3 to bank the chain's first points. With a full gauge, press E for four seconds of lighter gravity. If it runs out in the air, it lasts until you land. This works on every jump, and a Super Jump rises about 40% higher.
+**Flow Charge:** chains and green bolts fill the nine-point gauge. Reach ×3 to bank the chain's first points. Quick hops up a hill don't add to a chain. With a full gauge, press E for four seconds of lighter gravity. If it runs out in the air, it lasts until you land. This works on every jump, and a Super Jump rises about 40% higher.
 
 **Falls:** a drop of 16 m or more is fatal. The lighter gravity of a Flow Charge or Super Run raises that to 25 m. Your arms start to stir just before that point, and flail once you've fallen too far to land safely.
 

@@ -14,8 +14,9 @@ export function createJumps({ actor, progress, practiceRuns, feedback, terrain }
       player.vx *= gain
       player.vz *= gain
     }
-    player.chain = fast ? player.chain + 1 : 0
-    if (player.chain) {
+    if (!fast) player.chain = 0
+    else if (player.airTime >= mechanics.jump.chainAirTime) {
+      player.chain++
       showFlow(player.chain)
       abilities.link(player.chain)
     }
@@ -78,6 +79,7 @@ export function createJumps({ actor, progress, practiceRuns, feedback, terrain }
     aimFastJump(alignment, speed, dx, dz)
     if (edge) feedback('Edge jump')
     player.ground = null
+    player.airTime = 0
     player.grace = player.buffer = player.edgeTime = 0
   }
 
