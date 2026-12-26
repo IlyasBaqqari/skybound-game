@@ -19,7 +19,7 @@ export function createSky({ geometry, scene, getFocus }) {
   // the distance, so they stay readable at any fog density.
   function range(radius, base, peak, seed) {
     const across = 420,
-      up = 9,
+      up = 14,
       position = [],
       level = [],
       index = []
@@ -27,7 +27,7 @@ export function createSky({ geometry, scene, getFocus }) {
     for (let i = 0; i <= across; i++) {
       const a = (i / across) * Math.PI * 2
       // Folding a wave at zero gives sharp crests with rounded valleys between.
-      const ridge = (f, s) => 1 - Math.abs(at(a, f, s))
+      const ridge = (f, s, lean = 0) => 1 - Math.abs(at(a + lean, f, s))
       const big = 0.46 + 0.2 * at(a, 5, 1) + 0.12 * at(a, 11, 2.3)
       const crest =
         Math.max(
@@ -41,11 +41,17 @@ export function createSky({ geometry, scene, getFocus }) {
       for (let j = 0; j <= up; j++) {
         const t = j / up
         // Spurs run down from the crest and fork as they reach the foothills.
-        const spur = ridge(19.5, 1.9) * 26 + ridge(43.5, 3.1 + t * 0.4) * 17
-        const fold = -(spur - 21) * Math.sin(t * Math.PI) ** 0.8
+        // They lean one way and then the other, so none of them drop straight down.
+        const down = 1 - t,
+          lean = down * (0.07 * at(a, 7, 1.4) + 0.03 * Math.sin(t * 7 + a * 13)),
+          fork = down * (0.05 * at(a, 23, 2.2) - 0.03 * Math.cos(t * 9 + a * 31))
+        const spur =
+          ridge(19.5, 1.9, lean) * 34 + ridge(43.5, 3.1, lean + fork) * (6 + 9 * down * down)
+        const fold = -(spur - 23) * Math.sin(t * Math.PI) ** 0.8
         const r = radius - (1 - t) * 115 + fold
         position.push(Math.sin(a) * r, base + crest * t ** 1.25, Math.cos(a) * r)
-        level.push(t * Math.min(1, crest / peak + 0.25))
+        // Haze and snow keep to one height all along the range.
+        level.push((crest * t ** 1.25) / peak)
         if (i < across && j < up) {
           const k = i * (up + 1) + j
           index.push(k, k + 1, k + up + 1, k + 1, k + up + 2, k + up + 1)
@@ -70,14 +76,17 @@ export function createSky({ geometry, scene, getFocus }) {
  void main(){l=level;n=normal;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `uniform vec3 horizon,body,toLight,lit;uniform sampler2D noise;varying float l;varying vec3 n,p;
  void main(){
- vec2 q=vec2(atan(p.x,p.z)*3.2,p.y*.006);
+ float turn=atan(p.x,p.z);
+ // Rock beds tilt across each face.
+ vec2 q=vec2(turn*3.2+p.y*.0035,p.y*.009-turn*1.2);
  float rough=texture2D(noise,q).r,chips=texture2D(noise,q*2.3).r;
- vec3 m=normalize(n);if(dot(m,p)>0.)m=-m;
- float sun=smoothstep(-.12,.3,dot(m,toLight)+.4*(rough-.5));
- vec3 c=body*mix(.86,1.12,sun)*(.94+.1*chips);
- float snow=smoothstep(.6,.68,l+.3*(rough-.5));
+ // Distance evens out the folds, so spurs don't turn into stripes.
+ vec3 m=normalize(normalize(n)+vec3(-p.x,240.,-p.z)*.0022);
+ float sun=smoothstep(-.2,.5,dot(m,toLight)+.5*(rough-.5)+.2*(chips-.5));
+ vec3 c=body*mix(.9,1.08,sun)*(.94+.1*chips);
+ float snow=smoothstep(.52,.57,l+.26*(rough-.5)+.1*(chips-.5));
  c=mix(c,mix(body*1.12,lit,.2+.42*sun),snow*.8);
- c=mix(horizon,c,smoothstep(.02,.62,l)*.92);
+ c=mix(horizon,c,smoothstep(.08,.5,l)*.92);
  gl_FragColor=vec4(c,1.);
  }`,
     })
