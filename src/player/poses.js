@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { gaits, beat, bounce, weights } from './gait.js'
 
 const { lerp, smoothstep } = T.MathUtils
 const { sin, cos, abs, max, min, PI } = Math
@@ -20,6 +21,8 @@ export function createPoses({ body, limbs, pose }) {
       fold = 0,
       stretch = 0,
       gaze = 0,
+      soles = null,
+      hips = 0,
     },
   ) {
     limbs.forEach(({ leg, arm, k }, i) => {
@@ -28,8 +31,26 @@ export function createPoses({ body, limbs, pose }) {
       leg.rotation.set(lx, k * ly, k * lz)
       arm.rotation.set(ax, k * ay, k * az)
     })
-    Object.assign(pose, { kind, knees, elbows, twist, coil, fold, stretch, gaze, grips: null })
+    Object.assign(pose, { kind, knees, elbows, twist, coil, fold, stretch, gaze })
+    Object.assign(pose, { soles, hips, grips: null })
   }
+  // Add up several poses, each counting for its share.
+  const sum = (poses, shares) =>
+    Object.fromEntries(
+      Object.keys(poses[0]).map((name) => {
+        const add = (read) => poses.reduce((all, one, i) => all + shares[i] * read(one[name]), 0)
+        const first = poses[0][name]
+        if (!Array.isArray(first)) return [name, add((v) => v)]
+        return [
+          name,
+          first.map((v, i) =>
+            Array.isArray(v) ? [0, 1, 2].map((j) => add((p) => p[i][j] ?? 0)) : add((p) => p[i]),
+          ),
+        ]
+      }),
+    )
+  // Pass through a list of poses in one movement, without stopping at any of them.
+  const flow = ({ times, poses }, t) => sum(poses, weights(times, t))
   const blend = (a, b, t) =>
     Object.fromEntries(
       Object.keys(a).map((name) => [
@@ -45,256 +66,382 @@ export function createPoses({ body, limbs, pose }) {
     )
 
   // Steps lengthen with speed, so a sprint covers more ground without a blur of feet.
-  const cadence = (speed) => min(25, speed * lerp(1.65, 1.22, smoothstep(speed, 3, 15)))
+  const cadence = (speed) => min(25, speed * lerp(1.65, 1.04, smoothstep(speed, 3, 15)))
+
+  // One leg or arm at its place in the stride, between the gaits either side of its speed.
+  function limb(part, at, run, sprint) {
+    const slow = run < 1 ? gaits.stroll[part](at) : null,
+      mid = sprint < 1 ? gaits.jog[part](at) : null,
+      fast = sprint > 0 ? gaits.sprint[part](at) : null
+    return (slow ?? mid ?? fast).map((v, i) =>
+      lerp(lerp(v, mid ? mid[i] : v, run), fast ? fast[i] : 0, sprint),
+    )
+  }
+  const between = (read, run, sprint) =>
+    lerp(lerp(read(gaits.stroll), read(gaits.jog), run), read(gaits.sprint), sprint)
 
   // From a stroll, to a run with pumping arms, to a flat-out sprint.
   function stride(phase, speed) {
-    const go = smoothstep(speed, 0, 4),
-      run = smoothstep(speed, 4, 11),
-      sprint = smoothstep(speed, 11, 15)
-    const swing = sin(phase),
-      side = [-1, 1]
-    const reach = go * (0.4 + 0.34 * run + 0.26 * sprint)
-    // The body is highest between footfalls and drops as each foot takes the weight.
-    body.position.y = go * (0.02 + 0.06 * run + 0.06 * sprint) * abs(swing) ** 1.4
-    body.rotation.x -= go * 0.03 + 0.09 * run + 0.17 * sprint
-    // Everything stays square to the way they're going. The drive is all fore and aft.
+    const go = smoothstep(speed, 0, 3),
+      run = smoothstep(speed, 2.5, 8),
+      sprint = smoothstep(speed, 10, 15),
+      sides = [-1, 1]
+    // Limbs have weight and take a moment to follow, so they're asked a little early.
+    const late = cadence(speed) / (2 * PI),
+      legs = sides.map((k) => limb('leg', beat(phase, k) + 0.024 * late, run, sprint)),
+      arms = sides.map((k) => limb('arm', beat(phase, -k) + 0.034 * late, run, sprint)),
+      { wave, air } = bounce(phase)
+    body.position.y = 0
+    body.rotation.x -= go * between((gait) => gait.lean, run, sprint)
     hold('ground', {
-      // Knees lift higher in front as the pace builds, and each foot pushes off behind.
-      legs: side.map((k) => [reach * swing * k + 0.16 * run + 0.16 * sprint, 0.03]),
-      // Heels kick up on the way through, then the leg opens out to land.
-      knees: side.map((k) => {
-        const through = max(0, cos(phase + 0.4) * k)
-        return (
-          0.12 +
-          go * (0.42 + 0.62 * run + 0.5 * sprint) * through +
-          (0.1 + 0.3 * run + 0.25 * sprint) * max(0, swing * k)
-        )
-      }),
-      // Arms swing against the legs, loose at a walk and pumping hard in a sprint.
-      arms: side.map((k) => {
-        const a = -sin(phase - 0.22) * k
-        return [
-          go * a * (0.36 + 0.4 * run + 0.34 * sprint) - 0.14 * run,
-          0.07 + go * 0.05 + 0.13 * run + 0.05 * sprint,
-          0.12 * run,
-        ]
-      }),
-      elbows: side.map((k) => {
-        const a = -sin(phase - 0.22) * k
-        return 0.16 + go * 0.18 + 0.95 * run + 0.2 * sprint + (0.12 + 0.18 * run) * a
-      }),
+      legs: legs.map(([thigh]) => [go * thigh, 0.03]),
+      knees: legs.map(([, knee]) => lerp(0.1, knee, go)),
+      soles: legs.map(([, , sole]) => go * sole),
+      arms: arms.map(([swing, out, cross]) => [go * swing, lerp(0.08, out, go), go * cross]),
+      elbows: arms.map(([, , , elbow]) => lerp(0.22, elbow, go)),
+      // The chest dips a touch as each foot takes the weight.
+      fold: 0.028 * go * run * wave,
+      hips:
+        go * between(({ hips: [base, sway, hop] }) => base + sway * wave + hop * air, run, sprint),
     })
   }
 
-  // What each jump looks like. `up` runs from 1 rising to 0 falling, `t` from 0 to 1 over
-  // the time in the air, and `lead` is the leg that was coming forward.
   const mirror = (lead, [near, far]) => (lead < 0 ? [near, far] : [far, near])
-  // `power` is how big the jump is, from a hop to a flying leap, and `running` is 0 for one
-  // made from standing.
-  function jump({ kind, lead, up, t, time, power = 0, running = 1 }) {
-    const order = (pair) => mirror(lead, pair)
-    const land = {
-      legs: order([
-        [0.42, 0.07],
-        [0.06, 0.07],
-      ]),
-      arms: order([
-        [0.12, 0.72],
-        [-0.12, 0.8],
-      ]),
-      knees: order([0.42, 0.3]),
-      elbows: [0.35, 0.35],
-      twist: 0,
-    }
-    const poses = {
-      // A quick hop.
-      hop: () => ({
-        legs: order([
-          [0.95, 0.05],
-          [-0.55, 0.05],
-        ]),
-        arms: order([
-          [-0.6, 0.38],
-          [0.38, 0.4],
-        ]),
-        knees: order([1.25, 0.55]),
-        elbows: [0.75, 0.75],
-        twist: 0,
-      }),
-      // A long bound, legs split and arms out for balance.
-      bound: () => ({
-        legs: order([
-          [1.38, 0.05],
-          [-1.02, 0.08],
-        ]),
-        arms: order([
-          [-0.85, 0.58],
-          [0.55, 0.62],
-        ]),
-        knees: order([0.75, 0.5]),
-        elbows: order([0.5, 0.35]),
-        twist: 0,
-      }),
-      // Straight up from standing: knees drawn up a little and arms floating out.
-      spring: () => ({
-        legs: [
-          [0.42, 0.1],
-          [0.24, 0.1],
-        ],
-        arms: [
-          [-0.18, 0.62],
-          [-0.18, 0.62],
-        ],
-        knees: [0.8, 0.62],
-        elbows: [0.45, 0.45],
-        twist: 0,
-      }),
-      // Shoved off a wall, with the pushing leg still long behind.
-      kick: () => ({
-        legs: order([
-          [1.2, 0.08],
-          [-1, 0.1],
-        ]),
-        arms: order([
-          [-0.75, 0.8],
-          [-0.2, 0.95],
-        ]),
-        knees: order([1.45, 0.08]),
-        elbows: [0.4, 0.4],
-        twist: 0.12 * lead,
-      }),
-      // The biggest, at full pace: one knee driven high, arms spread wide on the air.
-      soar: () => ({
-        legs: order([
-          [1.62, 0.06],
-          [-0.78, 0.1],
-        ]),
-        arms: order([
-          [-0.55, 1.12],
-          [-0.2, 1.22],
-        ]),
-        knees: order([1.75, 0.95]),
-        elbows: [0.3, 0.3],
-        twist: 0.16 * lead,
-      }),
-      // A long jump off the very edge. It drives off the back foot with both arms thrown
-      // behind, then hangs, then swings everything forward to reach for the landing.
-      drive: () => ({
-        legs: order([
-          [1.35, 0.05],
-          [-0.95, 0.06],
-        ]),
-        arms: [
-          [-1.45, 0.42],
-          [-1.45, 0.42],
-        ],
-        knees: order([1.5, 0.12]),
-        elbows: [0.12, 0.12],
-        twist: 0,
-      }),
-      hang: () => ({
-        legs: order([
-          [0.3, 0.09],
-          [-0.55, 0.1],
-        ]),
-        arms: [
-          [-2.1, 0.75],
-          [-2.1, 0.75],
-        ],
-        knees: order([0.95, 1.05]),
-        elbows: [0.3, 0.3],
-        twist: 0,
-      }),
-      reach: () => ({
-        legs: order([
-          [1.32, 0.1],
-          [1.12, 0.12],
-        ]),
-        arms: [
-          [1.5, 0.22],
-          [1.5, 0.22],
-        ],
-        knees: order([0.42, 0.5]),
-        elbows: [0.18, 0.18],
-        twist: 0,
-      }),
+
+  // Jumps are lists of poses to pass through, from take-off at 0 to landing at 1. Pairs are
+  // the leading side then the trailing one. The leading leg is the one that was coming
+  // forward, and it's also the one that lands, so its arm goes back as the other goes ahead.
+  const still = { twist: 0, fold: 0, stretch: 0, gaze: 0, pitch: 0 }
+  const track = (...keys) => ({
+    times: keys.map(([at]) => at),
+    poses: keys.map(([, legs, knees, arms, elbows, rest]) => ({
+      legs,
+      knees,
+      arms,
+      elbows,
+      ...still,
+      ...rest,
+    })),
+  })
+  const pair = (a, b = a) => [a, b]
+  // Each touches down as the next step of the run, with the arms already swinging into it.
+  const touch = [
+    pair([0.56, 0.05], [-0.3, 0.05]),
+    [0.3, 0.85],
+    pair([-0.3, 0.42], [0.22, 0.36, 0.2]),
+    [0.7, 0.85],
+  ]
+  const jumps = {
+    // Straight up from standing. The arms swing up with the legs, float out, and settle.
+    spring: track(
+      [
+        0,
+        pair([0.02, 0.05], [-0.06, 0.05]),
+        [0.12, 0.08],
+        pair([0.35, 0.22, 0.1]),
+        pair(0.35),
+        { pitch: 0.03 },
+      ],
+      [
+        0.3,
+        pair([0.24, 0.08], [0.02, 0.09]),
+        [0.5, 0.32],
+        pair([0.42, 0.5, 0.1], [0.34, 0.54, 0.1]),
+        pair(0.62),
+      ],
+      [
+        0.58,
+        pair([0.5, 0.1], [0.26, 0.11]),
+        [0.92, 0.72],
+        pair([0.05, 0.86], [-0.02, 0.92]),
+        pair(0.55),
+        { pitch: -0.05 },
+      ],
+      [
+        0.84,
+        pair([0.34, 0.09], [0.16, 0.1]),
+        [0.5, 0.42],
+        pair([-0.12, 0.86], [-0.16, 0.9]),
+        pair(0.38),
+        { pitch: -0.04 },
+      ],
+      [1, pair([0.16, 0.07], [0.08, 0.08]), [0.24, 0.22], pair([-0.05, 0.5]), pair(0.35)],
+    ),
+    // A hop on the run is one light, unhurried step.
+    hop: track(
+      [
+        0,
+        pair([0.8, 0.04], [-0.6, 0.04]),
+        [1.15, 0.18],
+        pair([-0.55, 0.24], [0.42, 0.18, 0.35]),
+        [0.95, 1.25],
+        { pitch: 0.05 },
+      ],
+      [
+        0.3,
+        pair([0.96, 0.05], [-0.62, 0.05]),
+        [1.2, 0.62],
+        pair([-0.42, 0.4], [0.4, 0.34, 0.25]),
+        [0.75, 1.05],
+        { pitch: 0.05 },
+      ],
+      [
+        0.6,
+        pair([0.82, 0.06], [-0.42, 0.06]),
+        [0.8, 1.05],
+        pair([-0.24, 0.56], [0.16, 0.54, 0.15]),
+        [0.62, 0.8],
+      ],
+      [
+        0.86,
+        pair([0.7, 0.05], [-0.32, 0.06]),
+        [0.42, 1],
+        pair([-0.24, 0.54], [0.1, 0.5, 0.15]),
+        [0.6, 0.75],
+        { pitch: -0.05 },
+      ],
+      [1, ...touch, { pitch: -0.05 }],
+    ),
+    // A long bound. The back leg drives off straight, trails, folds, and comes through.
+    bound: track(
+      [
+        0,
+        pair([1.1, 0.05], [-0.82, 0.05]),
+        [1.5, 0.1],
+        pair([-0.72, 0.3], [0.66, 0.2, 0.4]),
+        [1, 1.35],
+        { pitch: 0.07 },
+      ],
+      [
+        0.26,
+        pair([1.36, 0.05], [-0.96, 0.07]),
+        [1.35, 0.42],
+        pair([-0.66, 0.54], [0.62, 0.46, 0.25]),
+        [0.62, 0.95],
+        { pitch: 0.09, stretch: 0.02 },
+      ],
+      [
+        0.55,
+        pair([1.24, 0.06], [-0.74, 0.09]),
+        [0.78, 1.02],
+        pair([-0.36, 0.86], [0.26, 0.82, 0.1]),
+        [0.42, 0.55],
+        { pitch: 0.02 },
+      ],
+      [
+        0.82,
+        pair([0.94, 0.06], [-0.44, 0.08]),
+        [0.36, 1.12],
+        pair([-0.26, 0.86], [0.04, 0.8, 0.1]),
+        [0.45, 0.55],
+        { pitch: -0.08 },
+      ],
+      [1, ...touch, { pitch: -0.09 }],
+    ),
+    // The biggest, at full pace: a knee driven high and the arms opening wide on the air.
+    soar: track(
+      [
+        0,
+        pair([1.35, 0.05], [-0.95, 0.06]),
+        [1.75, 0.08],
+        pair([-0.85, 0.34], [0.85, 0.24, 0.4]),
+        [1.05, 1.4],
+        { pitch: 0.1 },
+      ],
+      [
+        0.24,
+        pair([1.62, 0.06], [-1.02, 0.09]),
+        [1.72, 0.45],
+        pair([-0.7, 0.8], [0.74, 0.72, 0.2]),
+        [0.5, 0.75],
+        { pitch: 0.14, stretch: 0.03, twist: 0.06 },
+      ],
+      [
+        0.54,
+        pair([1.42, 0.07], [-0.86, 0.12]),
+        [1.18, 1.2],
+        pair([-0.4, 1.2], [0.2, 1.16]),
+        [0.24, 0.32],
+        { pitch: 0.04, twist: 0.1 },
+      ],
+      [
+        0.82,
+        pair([1.04, 0.07], [-0.5, 0.1]),
+        [0.4, 1.3],
+        pair([-0.3, 1.12], [-0.02, 1.06]),
+        [0.35, 0.42],
+        { pitch: -0.1, twist: 0.03 },
+      ],
+      [1, ...touch, { pitch: -0.12 }],
+    ),
+    // Shoved off a wall, with the pushing leg still long behind.
+    kick: track(
+      [
+        0,
+        pair([0.95, 0.07], [-0.85, 0.08]),
+        [1.6, 0.06],
+        pair([-0.8, 0.4], [0.5, 0.5, 0.3]),
+        [0.8, 0.9],
+        { pitch: 0.06, stretch: 0.04 },
+      ],
+      [
+        0.28,
+        pair([1.25, 0.08], [-1.02, 0.1]),
+        [1.5, 0.3],
+        pair([-0.7, 0.84], [0.3, 0.95]),
+        [0.4, 0.5],
+        { pitch: 0.06, twist: 0.1 },
+      ],
+      [
+        0.6,
+        pair([1.05, 0.08], [-0.72, 0.1]),
+        [0.95, 1.1],
+        pair([-0.36, 1.05], [0.06, 1.08]),
+        [0.34, 0.4],
+        { twist: 0.08 },
+      ],
+      [
+        0.84,
+        pair([0.82, 0.07], [-0.42, 0.09]),
+        [0.4, 1.1],
+        pair([-0.26, 0.92], [0.02, 0.86]),
+        [0.45, 0.5],
+        { pitch: -0.07 },
+      ],
+      [1, ...touch, { pitch: -0.07 }],
+    ),
+    // A long jump off the very edge. It drives off the back foot with both arms thrown
+    // behind, then hangs, then swings everything forward to reach for the landing.
+    leap: track(
+      [
+        0,
+        pair([1.3, 0.05], [-0.95, 0.06]),
+        [1.55, 0.08],
+        pair([-1.05, 0.34]),
+        pair(0.35),
+        { pitch: 0.05, stretch: 0.03 },
+      ],
+      [
+        0.2,
+        pair([1.22, 0.06], [-1, 0.08]),
+        [1.4, 0.35],
+        pair([-1.5, 0.52], [-1.42, 0.56]),
+        pair(0.16),
+        { pitch: 0.16, stretch: 0.05 },
+      ],
+      [
+        0.44,
+        pair([0.5, 0.09], [-0.52, 0.1]),
+        [1, 1.05],
+        pair([-1.2, 1.15], [-1.08, 1.2]),
+        pair(0.24),
+        { pitch: 0.16 },
+      ],
+      [
+        0.66,
+        pair([1.02, 0.1], [0.7, 0.12]),
+        [0.85, 1],
+        pair([0.35, 1], [0.48, 0.96]),
+        pair(0.28),
+        { pitch: -0.08 },
+      ],
+      [
+        0.86,
+        pair([1.24, 0.09], [1, 0.11]),
+        [0.4, 0.62],
+        pair([1.2, 0.36], [1.26, 0.34]),
+        pair(0.24),
+        { pitch: -0.24, stretch: -0.02 },
+      ],
+      [
+        1,
+        pair([0.72, 0.07], [0.2, 0.08]),
+        [0.42, 0.7],
+        pair([0.5, 0.42], [0.62, 0.38]),
+        pair(0.42),
+        { pitch: -0.16 },
+      ],
+    ),
+  }
+  // Still going down long after the jump: arms riding high and legs trailing.
+  const drop = {
+    ...still,
+    legs: pair([0.4, 0.09], [-0.12, 0.1]),
+    knees: [0.62, 0.8],
+    arms: pair([-0.12, 1.3], [0.04, 1.22]),
+    elbows: [0.42, 0.5],
+    pitch: -0.06,
+  }
+
+  // `t` runs from 0 at take-off to 1 where a level jump would land, and `up` from 1 rising
+  // to 0 falling. `power` is how big the jump is, from a hop to a flying leap, and `running`
+  // is 0 for one made from standing.
+  function jump({ kind, lead, up, t, time, span = 0, power = 0, running = 1 }) {
+    const launch = {
       // Shot out of a cannon: arms pinned to the sides, legs together, toes pointed.
-      launch: () => ({
-        legs: [
-          [-0.06, -0.03],
-          [-0.02, -0.03],
-        ],
-        arms: [
-          [-0.16, 0.02],
-          [-0.16, 0.02],
-        ],
+      shot: {
+        ...still,
+        legs: pair([-0.06, -0.03], [-0.02, -0.03]),
+        arms: pair([-0.16, 0.02]),
         knees: [0.03, 0.03],
         elbows: [0.03, 0.03],
-        twist: 0,
-      }),
+      },
       // Weightless at the top: knees gather and the arms drift out.
-      crest: () => ({
-        legs: order([
-          [0.95, 0.1],
-          [0.3, 0.12],
-        ]),
-        arms: [
-          [-0.1, 1.1],
-          [-0.1, 1.1],
-        ],
-        knees: order([1.25, 0.95]),
+      crest: {
+        ...still,
+        legs: pair([0.95, 0.1], [0.3, 0.12]),
+        arms: pair([-0.1, 1.1]),
+        knees: [1.25, 0.95],
         elbows: [0.5, 0.5],
-        twist: 0,
-      }),
-    }
-    // Light gravity: a slow walk on air with the arms out like wings.
-    const wave = time * 4.2
-    const float = {
-      legs: [-1, 1].map((k) => [0.25 + 0.62 * sin(wave) * k, 0.12]),
-      arms: [-1, 1].map((k) => [0.35 * sin(wave * 0.7 + k), 1.32 + 0.24 * sin(wave)]),
-      knees: [-1, 1].map((k) => 0.62 + 0.42 * sin(wave - 0.9) * k),
-      elbows: [0.3, 0.3],
-      twist: 0,
+      },
     }
     let now
     if (kind === 'float') {
-      now = blend(poses.bound(), float, smoothstep(t, 0.06, 0.26))
-      now = blend(now, land, smoothstep(t, 0.84, 1))
-    } else if (kind === 'leap') {
-      now = blend(poses.drive(), poses.hang(), smoothstep(t, 0.18, 0.46))
-      now = blend(now, poses.reach(), smoothstep(t, 0.48, 0.74))
-      now = blend(now, land, smoothstep(t, 0.9, 1.06))
-      // The chest leads off the edge, then folds forward over the legs.
-      const fast = lerp(0.5, 1, power)
-      now = blend(blend(land, poses.hop(), smoothstep(up, 0.1, 0.9)), now, fast)
-      body.rotation.x += fast * (0.16 * smoothstep(t, 0.1, 0.4) - 0.42 * smoothstep(t, 0.46, 0.78))
+      // Light gravity: a slow walk on air with the arms out like wings.
+      const wave = time * 4.2,
+        side = [1, -1]
+      const float = {
+        ...still,
+        legs: side.map((k) => [0.25 + 0.62 * cos(wave) * k, 0.12]),
+        arms: side.map((k) => [0.3 * sin(wave * 0.7 + k) - 0.1, 1.24 + 0.24 * sin(wave + 0.5 * k)]),
+        knees: side.map((k) => 0.62 - 0.42 * sin(wave - 0.4) * k),
+        elbows: side.map((k) => 0.32 + 0.14 * sin(wave - 0.9 + 0.5 * k)),
+      }
+      now = blend(
+        flow(jumps.bound, t),
+        float,
+        smoothstep(t, 0.06, 0.34) * (1 - smoothstep(t, 0.74, 1)),
+      )
     } else if (kind === 'launch') {
       // `up` holds at 1 until the speed is nearly spent, then falls through the crest.
       const shot = smoothstep(up, 0.72, 0.98)
-      now = blend(poses.crest(), poses.launch(), shot)
-      now = blend(now, land, 1 - smoothstep(up, 0.08, 0.42))
+      now = blend(launch.crest, launch.shot, shot)
+      now = blend(now, drop, 1 - smoothstep(up, 0.08, 0.5))
       now.stretch = 0.17 * shot - 0.07 * sin(PI * smoothstep(up, 0.35, 0.8)) * (1 - shot)
       now.gaze = 0.5 * shot
     } else {
-      let shape = poses.kick()
-      if (kind !== 'kick') {
-        shape =
+      if (kind === 'kick') now = flow(jumps.kick, t)
+      else if (kind === 'leap')
+        now = blend(flow(jumps.hop, t), flow(jumps.leap, t), lerp(0.55, 1, power))
+      else {
+        now =
           power < 0.5
-            ? blend(poses.hop(), poses.bound(), power * 2)
-            : blend(poses.bound(), poses.soar(), power * 2 - 1)
-        shape = blend(poses.spring(), shape, running)
+            ? blend(flow(jumps.hop, t), flow(jumps.bound, t), power * 2)
+            : blend(flow(jumps.bound, t), flow(jumps.soar, t), power * 2 - 1)
+        if (running < 1) now = blend(flow(jumps.spring, t), now, running)
       }
-      now = blend(land, shape, smoothstep(up, 0.1, 0.9))
+      now = blend(now, drop, smoothstep(time - span, 0.06, 0.42))
     }
-    // Arms ride the air: they lift as the runner drops and never quite hold still.
-    if (kind !== 'leap' && kind !== 'float')
-      now.arms = now.arms.map(([x, z], i) => [
-        x + 0.05 * sin(time * 5.2 + i * 1.7),
-        z +
-          (0.14 + 0.2 * power) * sin(PI * smoothstep(up, 0.05, 0.75)) +
-          0.04 * sin(time * 6.1 + i),
-      ])
+    // Nothing ever holds quite still in moving air.
+    const airy = kind === 'launch' ? 1 - smoothstep(up, 0.6, 0.9) : 1
+    now.arms = now.arms.map(([x, z, y], i) => [
+      x + 0.06 * airy * sin(time * 5.2 + i * 1.9),
+      z + 0.06 * airy * sin(time * 6.1 + i * 1.3),
+      y,
+    ])
+    for (const name of ['legs', 'arms', 'knees', 'elbows']) now[name] = mirror(lead, now[name])
+    now.twist *= lead
+    body.rotation.x += now.pitch
     hold('air', now)
   }
 
@@ -358,12 +505,15 @@ export function createPoses({ body, limbs, pose }) {
   // head and arms are dragged back by the speed.
   function superRun(phase, lean = 0) {
     const swing = sin(phase),
-      flap = phase * 0.62
+      flap = phase * 0.62,
+      steps = [-1, 1].map((k) => gaits.sprint.leg(beat(phase, k)))
     body.position.y = 0.075 * abs(swing)
     body.rotation.x = lean - 0.4 + 0.02 * sin(flap)
     hold('surf', {
-      legs: [-1, 1].map((k) => [0.42 + 1.15 * swing * k, 0.05]),
-      knees: [-1, 1].map((k) => 0.92 + 0.82 * cos(phase) * k),
+      // The sprint's own stride, opened out further.
+      legs: steps.map(([thigh]) => [0.06 + 1.22 * thigh, 0.05]),
+      knees: steps.map(([, knee]) => knee),
+      soles: steps.map(([, , sole]) => sole),
       arms: [-1, 1].map((k) => [
         -1.12 + 0.13 * swing * k + 0.05 * sin(flap * 1.7 + k),
         0.34 + 0.07 * sin(flap + k * 1.2),
@@ -417,15 +567,16 @@ export function createPoses({ body, limbs, pose }) {
   // is on the right, and `amount` eases the lean in and out.
   function wallRun(phase, side, amount) {
     const swing = sin(phase),
-      on = side > 0 ? 1 : 0
+      on = side > 0 ? 1 : 0,
+      steps = [-1, 1].map((k) => gaits.sprint.leg(beat(phase, k)))
     body.position.y = 0.09 * abs(swing) ** 1.4
     body.position.x = 0.16 * side * amount
     body.rotation.x -= 0.2
     body.rotation.z = (0.52 + 0.03 * swing) * side * amount
     const pair = (wall, free) => (on ? [free, wall] : [wall, free])
     hold('air', {
-      legs: [-1, 1].map((k) => [0.32 + 1.02 * swing * k, 0.05 + 0.16 * side * k * amount]),
-      knees: [-1, 1].map((k) => 0.85 + 0.75 * cos(phase) * k),
+      legs: steps.map(([thigh], i) => [thigh, 0.05 + 0.16 * side * (i ? 1 : -1) * amount]),
+      knees: steps.map(([, knee]) => knee),
       arms: pair(
         [0.75 + 0.22 * sin(phase - 0.4), 0.72],
         [0.15 + 0.75 * swing * side, 1.22 + 0.12 * sin(phase * 2)],

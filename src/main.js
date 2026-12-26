@@ -930,10 +930,13 @@ function frame(now) {
     advanceTour(dt)
   } else if (!session.paused) {
     acc += dt * mechanics.time.scale
-    while (acc >= 1 / 120 && !session.paused) {
-      step(1 / 120)
-      acc -= 1 / 120
-    }
+    // Frame times wobble a little, more so where the clock is rounded. Take the same number
+    // of steps every frame unless time has really slipped, or everything shudders.
+    const due = acc * 120,
+      usual = Math.round(dt * mechanics.time.scale * 120)
+    let steps = Math.abs(due - usual - 0.5) < 1 ? usual : Math.max(0, Math.floor(due))
+    acc -= steps / 120
+    while (steps-- > 0 && !session.paused) step(1 / 120)
     animate(now)
     finds.draw(now * 0.001)
   }

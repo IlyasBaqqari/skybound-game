@@ -34,6 +34,38 @@ function spring(pull, drag) {
   }
 }
 
+// The same for a whole limb. It gathers speed into a pose and carries a little past it, so
+// one move runs into the next instead of stopping at each.
+const apart = new T.Quaternion(),
+  turn = new T.Quaternion()
+function follow(now, speed, target, pull, loose, dt) {
+  const drag = 2 * loose * pull,
+    steps = Math.ceil(min(dt, 0.1) * 120),
+    h = min(dt, 0.1) / steps
+  for (let i = 0; i < steps; i++) {
+    apart.copy(now).conjugate().premultiply(target)
+    const way = apart.w < 0 ? -2 : 2
+    speed.x += apart.x * way * pull * pull * h
+    speed.y += apart.y * way * pull * pull * h
+    speed.z += apart.z * way * pull * pull * h
+    speed.multiplyScalar(Math.exp(-drag * h))
+    turn.set((speed.x * h) / 2, (speed.y * h) / 2, (speed.z * h) / 2, 1).normalize()
+    now.premultiply(turn).normalize()
+  }
+}
+
+// How quickly arms, legs, elbows and knees answer in each kind of movement, and how much
+// they're damped. Low numbers are loose and swing past.
+const feel = {
+  ground: { arm: [36, 0.72], leg: [75, 0.95], elbow: [30, 0.62], knee: [80, 0.95] },
+  air: { arm: [15, 0.62], leg: [21, 0.76], elbow: [15, 0.52], knee: [21, 0.72] },
+  surf: { arm: [30, 0.75], leg: [100, 1], elbow: [28, 0.6], knee: [100, 1] },
+  charge: { arm: [34, 0.8], leg: [48, 0.9], elbow: [32, 0.75], knee: [48, 0.9] },
+  climb: { arm: [44, 0.9], leg: [34, 0.85], elbow: [40, 0.85], knee: [38, 0.85] },
+  dash: { arm: [30, 0.75], leg: [28, 0.8], elbow: [28, 0.65], knee: [28, 0.8] },
+  other: { arm: [17, 0.8], leg: [17, 0.85], elbow: [17, 0.7], knee: [20, 0.85] },
+}
+
 // Play sets a target pose on the body, legs and arms. This turns it into movement:
 // limbs swing through to it, the chest counters the hips, landings squash, jumps
 // stretch, and the head and eyes keep watching where the runner is going.
@@ -42,6 +74,8 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     sway = spring(90, 13),
     pitch = spring(120, 15),
     turnLean = spring(70, 12),
+    dip = spring(210, 19),
+    trunk = spring(150, 15),
     look = spring(110, 16)
   let clock = 0,
     lift = 0.1,
@@ -74,7 +108,8 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     drift = new T.Vector3()
   for (const limb of limbs) {
     Object.assign(limb, { legNow: new T.Quaternion(), armNow: new T.Quaternion() })
-    Object.assign(limb, { last: 0, bend: 0.1, elbow: 0.2, toe: 0 })
+    Object.assign(limb, { legSpeed: new T.Vector3(), armSpeed: new T.Vector3() })
+    Object.assign(limb, { last: 0, bend: 0.1, elbow: 0.2, toe: 0, bending: 0, folding: 0 })
   }
 
   // Bend an arm so its hand lands on a point in the world.
@@ -87,9 +122,49 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
       PI - Math.acos(clamp((UPPER ** 2 + FORE ** 2 - far ** 2) / (2 * UPPER * FORE), -1, 1))
     palm.set(0, -UPPER - FORE * cos(fold), -FORE * sin(fold)).normalize()
     armNow.slerp(turned.setFromUnitVectors(palm, goal.normalize()), grip.hold)
+    upper.position.multiplyScalar(1 - grip.hold)
     upper.quaternion.copy(undo.copy(arm.quaternion).invert()).multiply(armNow)
     fore.rotation.x = lerp(fore.rotation.x, fold, grip.hold)
     fore.rotation.z *= 1 - grip.hold
+  }
+
+  // How high a sole is with the body tipped by `tip` and the hips `up` from where they rest,
+  // if the leg folded by `more`.
+  function clearance({ legNow, bend, toe }, tip, up, tall, more) {
+    const thigh = tip + 2 * Math.atan2(legNow.x, legNow.w) + more * 0.55,
+      shin = thigh - bend - more,
+      sole = tip + 2 * Math.atan2(legNow.x, legNow.w) - bend + toe,
+      ankle = 0.7 * cos(tip) - 0.3 * cos(thigh) - 0.23 * cos(shin)
+    return up + tall * (ankle - 0.17 * cos(sole) + min(-0.15 * sin(sole), 0.24 * sin(sole)))
+  }
+  // Fold a leg just enough to keep its foot out of the ground. The hips never have to give
+  // way for it, so they ride on one smooth line.
+  function plant(limb, tip, up, tall) {
+    let more = 0
+    const low = clearance(limb, tip, up, tall, 0)
+    if (low < 0) {
+      let under = 0,
+        over = 1.5
+      for (let i = 0; i < 9; i++) {
+        more = (under + over) / 2
+        if (clearance(limb, tip, up, tall, more) < 0) under = more
+        else over = more
+      }
+    }
+    if (!more) return
+    limb.thigh.rotateX(more * 0.55)
+    limb.shin.rotation.x -= more
+    limb.foot.rotation.x += more * 0.45
+  }
+  // Move a joint on its spring.
+  function swing(limb, at, speed, goal, [pull, loose], dt) {
+    const steps = Math.ceil(min(dt, 0.1) * 120),
+      h = min(dt, 0.1) / steps
+    for (let i = 0; i < steps; i++) {
+      limb[speed] += (goal - limb[at]) * pull * pull * h
+      limb[speed] *= Math.exp(-2 * loose * pull * h)
+      limb[at] += limb[speed] * h
+    }
   }
 
   // A ragdoll already has its own weight, so only the pose shows.
@@ -100,14 +175,19 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     chest.rotation.set(0, 0, 0)
     head.rotation.set(0.12, 0, 0)
     eyes.scale.set(1, 0.35, 1)
-    for (const { thigh, upper, foot, leg, arm, legNow, armNow } of limbs) {
+    for (const limb of limbs) {
+      const { thigh, upper, foot, leg, arm, legNow, armNow } = limb
+      limb.legSpeed.set(0, 0, 0)
+      limb.armSpeed.set(0, 0, 0)
+      limb.bending = limb.folding = 0
+      upper.position.set(0, 0, 0)
       thigh.quaternion.identity()
       upper.quaternion.identity()
       legNow.copy(leg.quaternion)
       armNow.copy(arm.quaternion)
       foot.rotation.x = -0.3
     }
-    for (const s of [squash, sway, pitch, turnLean, look]) s.set()
+    for (const s of [squash, sway, pitch, turnLean, look, dip, trunk]) s.set()
     settled = 0
     shown = false
   }
@@ -123,7 +203,12 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     const changed = mode !== mode0
     if (changed) {
       settled = mode0 ? 0 : 1
-      if (mode0 === 'air' && mode === 'ground') squash.kick(-clamp(-rise0 * 0.115, 0.4, 2.1))
+      if (mode0 === 'air' && mode === 'ground') {
+        squash.kick(-clamp(-rise0 * 0.08, 0.3, 1.5))
+        // Knees and chest take the landing, harder from higher.
+        dip.kick(clamp(-rise0 * 0.62, 1, 11))
+        trunk.kick(-clamp(-rise0 * 0.07, 0.1, 1.3))
+      }
       if (mode0 === 'ground' && mode === 'air' && rise > 2) squash.kick(1.5)
       if (mode0 === 'charge') squash.kick(2.3)
       if (mode0 === 'climb' && mode === 'ground') squash.kick(-0.9)
@@ -141,25 +226,29 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
       moving = smoothstep(speed, 0.3, 3)
     idle = damp(idle, grounded && speed < 0.4 && !charge ? 1 : 0, 5, dt)
 
-    // Limbs swing to each new pose, then track the stride closely.
-    const rate = still
-        ? 1e3
-        : mode === 'climb'
-          ? lerp(18, 32, settled)
-          : lerp(
-              mode === 'air' ? 8 : 11,
-              wide ? 16 : mode === 'surf' ? 90 : mode === 'air' ? 15 : 46,
-              settled ** 2,
-            ),
-      share = 1 - Math.exp(-rate * dt)
+    // A new move takes over gradually, so what the limbs were doing carries into it.
+    const loose = feel.air,
+      firm = feel[mode] ?? feel.other,
+      ease = mode === 'air' ? 1 : lerp(0.35, 1, smoothstep(settled, 0, 0.75)),
+      give = (part) => [lerp(loose[part][0], firm[part][0], ease), firm[part][1]]
+    const feelArm = give('arm'),
+      feelLeg = give('leg'),
+      feelElbow = give('elbow'),
+      feelKnee = give('knee'),
+      sink = max(0, dip.step(0, dt))
     // Only follow the finer pose while it belongs to what's being shown.
     const held = pose?.kind === mode && !still ? pose : null
     coil = damp(coil, held?.coil ?? 0, 10, dt)
     let split = 0
     for (const [i, limb] of limbs.entries()) {
       const { leg, arm, thigh, upper, shin, fore, foot, legNow, armNow, k } = limb
-      limb.legNow.slerp(leg.quaternion, share)
-      limb.armNow.slerp(arm.quaternion, share)
+      if (still) {
+        legNow.copy(leg.quaternion)
+        armNow.copy(arm.quaternion)
+      } else {
+        follow(legNow, limb.legSpeed, leg.quaternion, ...feelLeg, dt)
+        follow(armNow, limb.armSpeed, arm.quaternion, ...feelArm, dt)
+      }
       thigh.quaternion.copy(undo.copy(leg.quaternion).invert()).multiply(legNow)
       upper.quaternion.copy(undo.copy(arm.quaternion).invert()).multiply(armNow)
 
@@ -182,26 +271,41 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
               : grounded || mode === 'surf'
                 ? run
                 : 0.25 + abs(at) * 0.4)
-      limb.bend = damp(limb.bend, still ? 0.1 + max(0, at) * 0.5 : min(2.1, knee), 26, dt)
+      if (still) limb.bend = 0.1 + max(0, at) * 0.5
+      else
+        swing(limb, 'bend', 'bending', min(2.1, knee + (grounded ? sink * 0.9 : 0)), feelKnee, dt)
+      limb.bend = clamp(limb.bend, 0.02, 2.15)
       shin.rotation.x = -limb.bend
       // Toes push off behind and lift in front. They point in the air.
       const toe = wide
         ? -0.75
         : mode === 'air'
           ? -0.42 + clamp(-rise * 0.03, 0, 0.5)
-          : limb.bend - at - body.rotation.x * 0.7 - (swinging < 0 && at < 0 ? 0.5 * pace : 0)
-      limb.toe = damp(limb.toe, clamp(still ? limb.bend - at : toe, -0.8, 0.75), 18, dt)
+          : limb.bend -
+            2 * Math.atan2(legNow.x, legNow.w) -
+            body.rotation.x * (held?.soles ? 1 : 0.7) +
+            (held?.soles?.[i] ?? 0)
+      limb.toe = damp(
+        limb.toe,
+        clamp(still ? limb.bend - at : toe, -0.85, 0.8),
+        held?.soles ? 60 : 18,
+        dt,
+      )
       foot.rotation.x = limb.toe
 
       const spread = abs(arm.rotation.z)
       const pumping = grounded ? 0.25 + 1.15 * min(1, pace) + 0.3 * arm.rotation.x * pace : 0.42
       const elbow = wide || spread > 1.3 ? 0.05 : max(0.12, pumping * (1 - spread * 0.35))
-      limb.elbow = damp(
-        limb.elbow,
-        still ? 0.3 + max(0, arm.rotation.x) * 0.3 : (held?.elbows?.[i] ?? elbow),
-        18,
-        dt,
-      )
+      if (still) limb.elbow = 0.3 + max(0, arm.rotation.x) * 0.3
+      else {
+        // The forearm drags behind the upper arm and swings on when it stops.
+        const trail = clamp(limb.armSpeed.x * 0.022, -0.3, 0.3)
+        swing(limb, 'elbow', 'folding', (held?.elbows?.[i] ?? elbow) - trail, feelElbow, dt)
+        limb.elbow = clamp(limb.elbow, 0.03, 2.2)
+      }
+      // The shoulder rolls with the swing instead of turning on a fixed pin.
+      const reachOut = still ? 0 : sin(2 * Math.atan2(armNow.x, armNow.w))
+      upper.position.set(0, 0.016 * abs(reachOut), -0.034 * reachOut)
       fore.rotation.x = limb.elbow
       fore.rotation.z = -k * 0.12 * (1 - idle)
     }
@@ -219,7 +323,11 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     // stride has a small bounce with the low point as the feet pass.
     const stretch = held?.stretch ?? 0
     const fall = mode === 'air' ? clamp(abs(rise) * 0.0055, 0, 0.09) : 0
-    const bounce = grounded || mode === 'surf' ? (abs(split) - 0.4) * 0.085 * min(1, pace) : 0
+    const bounce = grounded
+      ? (held?.hips ?? 0) * 0.35
+      : mode === 'surf'
+        ? (abs(split) - 0.4) * 0.085 * min(1, pace)
+        : 0
     const breath = sin(clock * 2.1) * 0.0085 * idle
     const s = squash.step(fall + bounce + stretch - charge * 0.045, dt)
     rise0 = mode === 'air' || mode === 'surf' ? rise : 0
@@ -230,10 +338,14 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     const hips = sway.step(grounded || mode === 'surf' ? split * 0.1 * min(1, pace) : 0, dt)
     const shift = sin(clock * 0.85) * idle
     rig.position.set(hips * 0.16 + shift * 0.014, -0.012 * idle * (1 + sin(clock * 2.1)) * 0.5, 0)
-    // Crouching drops the hips over bent knees.
-    const drop = grounded ? min(...limbs.map(({ bend }) => bend)) : 0
-    if (grounded && !still) rig.position.y -= (1 - cos(drop * 0.5)) * 0.17
+    const bow = trunk.step(0, dt)
     rig.rotation.set(push, hips * 0.6 + (held?.twist ?? 0), lean + hips * 0.2)
+    // The hips rise and fall on one arc, and the legs find the ground beneath them.
+    if (grounded && !still) {
+      const tip = body.rotation.x + push
+      rig.position.y += (held?.hips ?? 0) - sink * 0.12
+      for (const limb of limbs) plant(limb, tip, rig.position.y, tall)
+    }
     // Off the ground everything turns about the waist rather than the feet.
     if (mode === 'air') {
       middle.set(0, 0.9 * tall, 0).applyEuler(rig.rotation)
@@ -271,7 +383,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     // The chest turns against the hips and settles a beat behind them.
     fold = damp(fold, held?.fold ?? 0, 20, dt)
     chest.rotation.set(
-      fold - 0.05 * moving * pace + breath * 1.4,
+      fold + bow - 0.05 * moving * pace + breath * 1.4,
       -split * 0.13 * min(1, pace) + shift * 0.03 - coil,
       -hips * 0.3 + shift * 0.018 - lean * 0.25,
     )

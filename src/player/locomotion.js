@@ -6,6 +6,7 @@ import { curves, contactCurve, slideCurve } from '../core/curves.js'
 import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
 import { gravityFor, hardFall } from './flight-limits.js'
 import { toast } from '../ui/hud.js'
+import { footfall } from './gait.js'
 import * as T from 'three'
 
 export function createLocomotion({
@@ -319,13 +320,17 @@ export function createLocomotion({
     const grounded = !!player.ground
     if (grounded) player.lead = Math.cos(player.phase) > 0 ? 1 : -1
     body.position.set(0, 0, 0)
-    body.scale.y = 1 - 0.16 * player.impact
+    body.scale.y = 1
     body.rotation.x = Math.atan(powerState.grade) * 0.81 - velocity * 0.007
     body.rotation.z = player.pivot?.angle
       ? Math.sign(player.pivot.angle) * Math.sin(player.pivot.t * Math.PI) * 0.27
       : 0
-    if (grounded) player.leap = null
-    else if (!player.leap || player.takeoff) takeOff()
+    if (grounded) {
+      // The leg that reached for the ground takes the first step of the run.
+      const { leap } = player
+      if (leap?.time > 0.12 && !surfing) player.phase = footfall(leap.lead)
+      player.leap = null
+    } else if (!player.leap || player.takeoff) takeOff()
     if (surfing && velocity > 4) poseSuperRun(dt)
     else if (grounded) poses.stride(player.phase, velocity)
     else {
