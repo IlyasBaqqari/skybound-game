@@ -6,14 +6,43 @@ const port=Number(process.env.SKYBOUND_PORT??3000)
 if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid SKYBOUND_PORT')
 export const baseURL='http://localhost:'+port
 
-export function launchBrowser({webgl=true}={}){
+// The game waits for its loading screen to paint, but tests expect a built game at the page's
+// load event. An open document holds that event back until the game is built or has failed.
+const holdLoad=()=>addEventListener('DOMContentLoaded',()=>{
+ const screen=document.getElementById('loading')
+ const ready=()=>screen.matches('[popover],.failed')
+ if(!screen||ready())return
+ const frame=document.createElement('iframe')
+ frame.hidden=true
+ document.body.append(frame)
+ frame.contentDocument.open()
+ new MutationObserver((_,observer)=>{
+  if(!ready())return
+  observer.disconnect()
+  frame.remove()
+ }).observe(screen,{attributes:true})
+})
+
+// Tests start with the loading screen gone, so it never covers a screenshot.
+// Pass loading to keep it.
+export async function launchBrowser({webgl=true,loading=false}={}){
  // Leave executablePath unset to use Playwright's installed headless shell.
  const system='/usr/bin/chromium'
  const executablePath=process.env.SKYBOUND_CHROMIUM||(existsSync(system)?system:undefined)
  const args=['--no-sandbox']
  if(webgl)args.push('--enable-unsafe-swiftshader')
- if(process.env.SKYBOUND_IN_PROCESS_GPU==='1')args.push('--in-process-gpu')
- return chromium.launch({executablePath,args})
+ // On macOS a separate GPU process can stall while the game loads.
+ if((process.env.SKYBOUND_IN_PROCESS_GPU??(process.platform==='darwin'?'1':'0'))==='1')args.push('--in-process-gpu')
+ const browser=await chromium.launch({executablePath,args})
+ // Playwright's browser.newPage() calls newContext() too.
+ const newContext=browser.newContext.bind(browser)
+ browser.newContext=async options=>{
+  const context=await newContext(options)
+  await context.addInitScript(holdLoad)
+  if(!loading)await context.addInitScript(()=>addEventListener('load',()=>document.getElementById('loading')?.remove()))
+  return context
+ }
+ return browser
 }
 
 // Append inside the served module so probes share its lexical scope.
@@ -34,9 +63,13 @@ const {collectible}=decks
 const {below,edgeReady}=collision
 const {clearFlight,requestRespawn,spawn}=recovery
 const {gateAt,gateLanding,checkProgress}=gates
-const {choose,pressJump,pressPower,releasePower}=charging
+const {pressJump,pressPower,releasePower,pressFlow}=charging
 const {finishLanding,land}=landing
-const {toggleSuit,toggleGlider,fly}=flightGearControls
+const {useEquipment,fly}=flightGearControls
+// Equip an item for a probe. The suit opens by itself once it is readied and falling.
+const wear=id=>{equipment.find(id);equipment.select(id)}
+const readySuit=()=>{wear('wingsuit');player.prepared=true}
+const openGlider=()=>{wear('glider');if(!player.flight)useEquipment()}
 `
 export async function injectMain(page,script){
  await page.route('**/src/main.js*',async route=>{

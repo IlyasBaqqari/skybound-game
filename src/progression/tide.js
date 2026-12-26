@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 const $ = (id) => document.getElementById(id)
 const { sin, cos, PI, hypot } = Math
 const puzzles = [
@@ -239,7 +240,7 @@ function sprite(t, color, size) {
   s.scale.setScalar(size)
   return s
 }
-export function createTide(scene, pause, capacity) {
+export function createTide(scene, pause, capacity, onComplete, dull) {
   const group = new T.Group()
   scene.add(group)
   const stats = puzzles.map((p) => {
@@ -292,21 +293,21 @@ export function createTide(scene, pause, capacity) {
     return { canvas, piece }
   }
   function showHint(id, finished, celebrate) {
-    const { bits, power } = theme
+    const { bits } = theme
     const touch = matchMedia('(pointer:coarse),(max-width:650px)').matches
     const count = stats.filter(complete).length
     const key = touch ? 'Power' : 'Shift'
     const controls = [
-      'Hold ' + key + ' to leap up to 35 m.',
-      'Hold ' + key + ' to aim and release to dash up to 30 m.',
-      'Yellow pickups now store a full run. Tap ' + key + ' to run for 20 seconds.',
+      'Blue pickups now store a Super Jump. Hold ' +
+        key +
+        ' on solid ground until stage I, then let go.',
+      'Purple pickups now store a Super Dash. Hold ' +
+        key +
+        ' to aim, on the ground or in the air.',
+      'Yellow pickups now store a full run. Tap ' + key + ' to run for 20 seconds. Avoid walls.',
     ]
-    const bank =
-      count === 1
-        ? 'Chain jumps to fill Flow and store ' + power + ' automatically.'
-        : (touch ? 'Select ' + power : 'Press ' + (id + 1)) + ' at full Flow to store it.'
     $('puzzleHint').textContent = finished
-      ? bank + ' ' + controls[id]
+      ? controls[id] + ' The oldest stored power always goes first.'
       : theme.sites.find((p, i) => !(bits & (1 << i))).hint
     $('puzzleTip').hidden = finished
     $('puzzlePrize').hidden = !finished
@@ -314,7 +315,7 @@ export function createTide(scene, pause, capacity) {
       const slots = capacity()
       const bonus = celebrate
         ? count === 1
-          ? 'Flow unlocked  ·  '
+          ? 'Power storage unlocked  ·  '
           : count === 3
             ? 'Extra slot  ·  '
             : ''
@@ -369,6 +370,7 @@ export function createTide(scene, pause, capacity) {
     if (last < 0) return
     clearTimeout(timer)
     if (celebrate) {
+      onComplete?.(theme.kind)
       celebratePiece(piece, last, total)
       return
     }
@@ -404,18 +406,23 @@ export function createTide(scene, pause, capacity) {
     emissiveIntensity: 0.47,
   })
   const pearl = new T.MeshBasicMaterial({ color: 0xfffffb })
+  // The rim and both wakes share a material, so they draw as one mesh.
+  const waves = [band]
+  for (const side of [-1, 1])
+    forEachWake((x, y, angle) =>
+      waves.push(
+        stripe
+          .clone()
+          .rotateZ(angle)
+          .translate(x, y, 0.18 * side),
+      ),
+    )
+  const trim = mergeGeometries(waves)
   function runToken() {
     const root = new T.Group()
     const coin = new T.Mesh(disc, lemon)
     coin.rotation.x = PI / 2
-    root.add(coin, new T.Mesh(band, pearl))
-    for (const side of [-1, 1])
-      forEachWake((x, y, angle) => {
-        const wave = new T.Mesh(stripe, pearl)
-        wave.position.set(x, y, 0.18 * side)
-        wave.rotation.z = angle
-        root.add(wave)
-      })
+    root.add(coin, new T.Mesh(trim, pearl))
     return root
   }
   // Open, vertical columns in world space. Keep occlusion from terrain,
@@ -479,7 +486,7 @@ export function createTide(scene, pause, capacity) {
   })
   const face = new T.MeshBasicMaterial({ color: 0xfff2a7 })
   const plate = new T.ShapeGeometry(outline)
-  const items = Array.from({ length: 33 }, (_, i) => {
+  const items = Array.from({ length: 37 }, (_, i) => {
     const root = new T.Group(),
       piece = i < 12
     group.add(root)
@@ -594,7 +601,7 @@ export function createTide(scene, pause, capacity) {
           refresh(o.i)
         } else {
           if (running && !o.charger && !complete()) continue
-          start(8)
+          if (!start(8)) continue
           o.rest = o.charger ? 9 : 38
         }
         o.root.visible = false
@@ -606,6 +613,7 @@ export function createTide(scene, pause, capacity) {
       for (const o of items) {
         if (!o.root.visible) continue
         const dist = pos.distanceTo(o.root.position)
+        if (!o.piece) dull(o, dist)
         o.icon.position.y = 0.19 * sin(time * 2.7 + o.i)
         o.halo.material.opacity = 0.76 + 0.16 * sin(time * 3 + o.i)
         o.icon.rotation.y = yaw + (o.piece ? 0.42 : 0.89) * sin(time * 2 + o.i)

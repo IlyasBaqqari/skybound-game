@@ -29,6 +29,11 @@ for(const aspect of [1.6,.48]){
  chase.updateLens(1,{...charge,armed:'jump'})
  chase.follow(0,pose)
  assert.equal(camera.position.x,0,'centre a jump chained from a dash')
+ // A mid-air charge narrows the view less than one on the ground, and keeps the look angle.
+ const lens=(options)=>{for(let i=0;i<4;i++)chase.updateLens(1,{...charge,armed:'jump',...options});return camera.fov}
+ const open=lens({hover:false,fraction:0}),start=lens({hover:false,airCharge:true,fraction:0}),full=lens({hover:false,airCharge:true})
+ assert.ok(open-start>8&&start-full>4&&full>tight+8,'mid-air charge '+[open,start,full])
+ assert.ok(chase.zoomPose<.01,'free to look around')
  chase.updateLens(1,{...charge,hover:false,armed:null,fraction:0,running:true})
  chase.follow(.1,{...pose,incline:1})
  assert.ok(camera.rotation.x>0,'bank uphill')

@@ -23,6 +23,8 @@ export function createPlayer(avatar, abilities) {
     crash: null,
     swimming: false,
     cutAway: false,
+    prepared: false,
+    dome: false,
     pace: 0,
     edgeTime: 0,
     wall: null,
@@ -30,18 +32,37 @@ export function createPlayer(avatar, abilities) {
     kickLock: 0,
     climb: null,
     pivot: null,
+    // How wildly the limbs flail, from 0 to 1, and how long they have.
+    flail: 0,
+    flailTime: 0,
   }
   const powerState = {
     surfTime: 0,
     surfYaw: 0,
     surfSpan: 20,
+    // Where the current run began, or the last safe ground before it.
+    runStart: null,
     grade: 0,
-    superKicked: false,
     hover: null,
+    // A charge was dropped in the air, so the next one waits for a landing.
+    hoverSpent: false,
+    // Seconds left to use a banked Super Jump, and whether one is charging in the
+    // air. Both need badge level III.
+    banked: 0,
+    airCharge: false,
+    // Jumping off a steep hill during a Super Run, until landing.
+    leap: false,
     dash: null,
     powerHold: null,
+    // In a Super Jump.
     boostJump: false,
     autoChute: false,
+    // Flow Charge time left, and whether its gravity lasts until landing.
+    flowTime: 0,
+    floating: false,
+    // The same for a Super Run that ran out in the air.
+    coasting: false,
+    dashCarry: false,
     deferredRelease: false,
   }
   return { avatar, abilities, player, powerState, pos: avatar.runner.position }

@@ -5,25 +5,25 @@ const lessons = {
     'glider',
     '#6efab9',
     'Jump and press Q once clear of the ledge.',
-    'Jump off the ledge and tap Glider.',
+    'Jump off the ledge and tap Paraglider.',
     'Steer through the hoops. Push forward for range or pull back to slow down. Land on the striped terrace.',
   ],
   28: [
     'Dive into the bay',
     'dive',
     '#64d6ff',
-    'Jump, then press E to spread your wings.',
-    'Jump, then tap Wingsuit.',
-    'Bank through the hoops and fly into the water target. Deep water is safe at speed.',
+    'Press Q on the ledge to ready the wingsuit, then jump.',
+    'Tap Wingsuit on the ledge, then jump.',
+    'The suit opens as you fall. Bank through the hoops and fly into the water target. Deep water is safe at speed.',
   ],
 
   24: [
     'Two jumps, one climb',
     'summit',
     '#55cbff',
-    'Store both blue pickups. Hold and release Shift twice.',
-    'Store both blue pickups. Hold and release Power twice.',
-    'On the high climb, launch from the stripe. Start the second charge as you rise. Use full power for both.',
+    'Store both blue pickups. Hold and release Shift for each climb.',
+    'Store both blue pickups. Hold and release Power for each climb.',
+    'On the high climb, launch from the stripe to the ledge, then again to the top. Use a full charge for both.',
   ],
   25: [
     'Across the divide',
@@ -31,7 +31,7 @@ const lessons = {
     '#cb8cff',
     'Charge each Dash with Shift.',
     'Charge each Dash with Power.',
-    'Near the end, save both pickups. Dash through the first hoop, then charge again in midair. The newest pickup fires first.',
+    'Near the end, save both pickups. Dash through the first hoop, then charge again in midair. The oldest pickup fires first.',
   ],
   13: [
     'From ramp to pier',
@@ -39,7 +39,7 @@ const lessons = {
     '#ffdb42',
     'Tap Shift to run. Hold Shift in the air to aim Dash.',
     'Tap Power to run. Hold it in the air to aim Dash.',
-    'On the final dock, collect purple then gold. Ride the ramp and dash through the violet hoop to the pier.',
+    'On the final dock, collect gold then purple. Ride the ramp and dash through the violet hoop to the pier.',
   ],
   26: [
     'Three in reserve',
@@ -47,7 +47,7 @@ const lessons = {
     '#c995ff',
     'Hold Shift to charge each move.',
     'Hold Power to charge each move.',
-    'Near the finish, bank two Dashes and a Jump. Launch up, then use both Dashes across the gap. The left slot fires first.',
+    'Near the finish, bank a Jump and two Dashes. Launch up, then use both Dashes across the gap. The left slot fires first.',
   ],
   1: [
     'Find your rhythm',
@@ -77,49 +77,49 @@ const lessons = {
     'Switch before landing',
     'transfer',
     '#88efff',
-    'Jump, then press E for the suit. Press Q to open the glider.',
-    'Jump, tap Wingsuit, then tap Glider as you approach the target.',
-    'Fly towards the pad. Open the glider above 10 m. Allow 0.4 s for the canopy to fill before touching down.',
+    'Press Q to ready the suit, then jump. Press Q again for the parachute.',
+    'Tap Wingsuit, then jump. Tap again for the parachute.',
+    'Fly towards the pad. The parachute drops almost straight down, so open it just before the target. It takes 0.4 s to fill.',
   ],
   4: [
     'Bank through turns',
     'hoop',
     '#48f3de',
-    'Use A and D to turn. Open the glider with Q.',
-    'Use the stick to turn. Tap Glider to slow down.',
-    'Follow the hoops in order. Passing through collects the gold ring. Switch to the glider after the final hoop.',
+    'Press Q before each launch, then turn with A and D.',
+    'Tap Wingsuit before each launch, then turn with the stick.',
+    'Follow the hoops in order. Passing through collects the gold ring. Open the parachute over the landing pad.',
   ],
   11: [
     'Thread the hoops',
     'hoop',
     '#ffae70',
-    'Press E to deploy, then steer with A and D.',
-    'Deploy Wingsuit and steer with the stick.',
-    'Pass through each hoop in the suit or glider. Mint hoops save your flight. Open the glider before landing.',
+    'Press Q on the edge, jump, then steer with A and D.',
+    'Tap Wingsuit on the edge, jump, then steer with the stick.',
+    'Pass through each hoop. Mint hoops save your flight. Open the parachute as you reach the landing.',
   ],
   6: [
     'Super Jump',
     'rise',
     '#53caff',
-    'Hold Shift and release to launch. Space cancels the charge.',
-    'Hold Power and release to launch. Tap Jump to cancel.',
-    'Collect the blue pickup. A short tap works for a low ledge. A full charge lifts you 35 m.',
+    'Hold Shift on solid ground and release at stage I or II. Space cancels.',
+    'Hold Power on solid ground and release at stage I or II. Tap Jump to cancel.',
+    'Collect the blue pickup. Stage I lifts you 15 m and stage II lifts you 30 m. Letting go early keeps the power.',
   ],
   10: [
-    'Stack your height',
-    'double',
+    'Pick your charge',
+    'rise',
     '#64caff',
-    'Jump with Space, then hold Shift near the apex.',
-    'Jump, then hold Power near the top of your jump.',
-    'Charging holds you in the air. Release to add a second jump and clear the tallest cliff.',
+    'Hold Shift to stage I for low ledges and stage II for tall ones.',
+    'Hold Power to stage I for low ledges and stage II for tall ones.',
+    'Read the height on each stripe. Stage I is quicker and reaches 15 m. Wait for the second pulse to reach 30 m.',
   ],
   7: [
     'Super Dash',
     'dash',
     '#c089ff',
-    'Hold Shift to aim. Release to dash or press Space to cancel.',
-    'Hold Power and drag to aim. Release to dash or tap Jump to cancel.',
-    'Start near the purple stripe. When the ghost is above the far landing, release. A full charge covers 30 m.',
+    'Hold Shift to aim. Release at stage I or II. Space cancels.',
+    'Hold Power and drag to aim. Release at stage I or II. Tap Jump to cancel.',
+    'Start near the purple stripe. A full charge covers 27 m. Hold forward as you land to keep some speed.',
   ],
   20: [
     'Super Run',
@@ -127,7 +127,7 @@ const lessons = {
     '#ffdb42',
     'Collect the gold pickup and tap Shift.',
     'Collect the gold pickup and tap the wave button.',
-    'You keep moving until the bar empties. Steer through the flags. Stay on the water as you enter the ramp and let it launch you.',
+    'You keep moving until the bar empties. Steer through the flags and up the ramp. Touching any solid wall ends the run in flames.',
   ],
   21: [
     'Clear the booms',
@@ -138,12 +138,12 @@ const lessons = {
     'Aim between the flags. Turn early to bank through the bends and land on the water before the next ramp.',
   ],
   16: [
-    'Climb and kick',
-    'kick',
+    'Climb and leap',
+    'run',
     '#ffac32',
-    'Press Space on the yellow wall.',
-    'Tap Jump on the yellow wall.',
-    'Climbing burns charge faster. Take both yellow refills on the mountain. At the lake, kick back from the wall onto the bridge.',
+    'Ride the last ramp straight on.',
+    'Ride the last ramp straight on.',
+    'Climbing burns charge faster. Take both yellow refills on the mountain. At the lake, let the ramp throw you onto the bridge.',
   ],
 }
 function diagram(type) {
@@ -403,7 +403,8 @@ export function teach(id, title, done, autoRun = false) {
   )
 }
 export function introduction(stage, done) {
-  const pause = matchMedia('(pointer:coarse)').matches ? 'Tap Pause' : 'Press Esc or click Pause'
+  const coarse = matchMedia('(pointer:coarse)').matches
+  const pause = coarse ? 'Tap Pause' : 'Press Esc or click Pause'
   const cards = {
     welcome: [
       'Footwork',
@@ -426,7 +427,7 @@ export function introduction(stage, done) {
       'Switch modes',
       '#88e8ff',
       pause + ', then choose Levels for timed courses or Playground to explore.',
-      'Try Frostline Pass in Levels to earn Street Rebel and four flight sets.',
+      'Try Frostline Pass in Levels to earn Street Rebel and four wraps.',
       'Start exploring',
     ],
   }

@@ -10,14 +10,14 @@ function run(){
  const tick=(n=1)=>{for(let i=0;i<n;i++)step(1/120)}
  const assert=(condition,name)=>{if(!condition)throw Error(name+' '+JSON.stringify({pos,vx:player.vx,vy:player.vy,vz:player.vz,contact:player.contact,ground:player.ground,climb:player.climb,wallTime:player.wallTime}))}
  for(const id of [27,28]){
- build(id)
+ build(id);wear(id===27?'glider':'wingsuit')
  let jumped=false
  for(let n=0;n<8000&&!race.won;n++){
  const p=gateAt(),d=Math.hypot(pos.x-p.x,pos.z-p.z)
  player.yaw=Math.atan2(pos.x-p.x,pos.z-p.z)
  controls.stickZ=!player.flight?-1:id===27&&player.flight==='land'?T.MathUtils.clamp((7-3*d/Math.max(1,pos.y-p.y))/5,-1,1):0
  if(!jumped&&pos.z< -5){player.buffer=.16;jumped=true}
- if(!player.flight&&jumped&&pos.y-below()>10)(id===27?toggleGlider:toggleSuit)()
+ if(!player.flight&&jumped&&pos.y-below()>10){if(id===27)openGlider();else readySuit()}
  tick()
  assert(!transition.wipe&&!player.crash,'course '+id+' target '+race.nextGate+' flight '+player.flight)
  }
@@ -25,7 +25,7 @@ function run(){
  results.push([id,race.elapsed,race.passed,race.score])
  }
  build(11)
- for(const test of ['glide','respawn','chute','keyboard','late']){
+ for(const test of ['glide','respawn','keyboard','late']){
  if(test!=='glide')build(11)
  let jumped=false,restored=false,delay=0
  for(let n=0;n<12000&&!race.won;n++){
@@ -40,9 +40,9 @@ function run(){
  }
  controls.stickZ=player.flight?keyboard&&p.hoop?-1:0:-1
  if(!jumped&&pos.z< -5){player.buffer=.15;jumped=true}
- if(!player.flight&&jumped&&pos.y-below()>10&&(test!=='late'||++delay>50))toggleSuit()
- if(player.flight==='glide'&&(!p.hoop&&d<drop*2.15+14||test==='chute'&&race.passed>0))toggleGlider()
- if(player.flight==='land')controls.stickZ=T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
+ if(!player.flight&&jumped&&pos.y-below()>10&&(test!=='late'||++delay>50))readySuit()
+ if(player.flight==='glide'&&!p.hoop&&d<16)useEquipment()
+ if(player.flight==='land')controls.stickZ=-Math.min(1,d/4)
  tick()
  assert(!player.crash&&!transition.wipe,'lost '+test+' '+race.nextGate+' '+player.flight+' '+drop)
  if(test==='respawn'&&race.passed===2&&!restored){

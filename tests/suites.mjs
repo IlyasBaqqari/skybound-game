@@ -1,4 +1,4 @@
-// Commands behind the npm test scripts. The full check reads the same lists.
+// Commands behind the npm test scripts. The full check runs every command here once.
 const isles = [
   'node tests/progression/milestones-test.mjs',
   'node tests/worlds/isle-traversal.mjs',
@@ -17,6 +17,7 @@ export const suites = {
     'npm run format:check',
     'npm run build',
     'node tests/bundle/first-run-bundle.mjs',
+    'node tests/ui/loading.mjs dist/index.html',
   ],
   game: [
     'node tests/progression/onboarding-test.mjs',
@@ -59,6 +60,7 @@ export const suites = {
     'node tests/gameplay/camera.mjs',
     'node tests/ui/refinements.mjs',
     'node tests/ui/mobile-hud.mjs',
+    'node tests/ui/loading.mjs',
     'node tests/gameplay/wings.mjs',
   ],
   views: ['node tests/worlds/world-views.mjs'],
@@ -66,5 +68,13 @@ export const suites = {
     'node tests/bundle/first-run-bundle.mjs',
     'node tests/bundle/campaign-bundle.mjs',
     'node tests/bundle/portal-bundle.mjs',
+  ],
+  // Only the full check runs these.
+  extra: [
+    'node tests/worlds/drive.mjs',
+    'node tests/bundle/offline.mjs',
+    'node tests/bundle/smoke.mjs dist/index.html',
+    'node tests/verify/docs.mjs',
+    'node --test tests/verify/verify.test.mjs',
   ],
 }

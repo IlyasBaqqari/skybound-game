@@ -70,10 +70,7 @@ export function renderCosmetics(ui, snap) {
       ]),
       el('div', { class: 'dtTwoCol' }, [
         el('div', { class: 'dtField' }, [el('label', { text: 'Outfit' }), outfitSelect]),
-        el('div', { class: 'dtField' }, [
-          el('label', { text: 'Wingsuit & Glider Pattern' }),
-          gearSelect,
-        ]),
+        el('div', { class: 'dtField' }, [el('label', { text: 'Wrap' }), gearSelect]),
       ]),
       el('div', { class: 'dtBtnRow' }, [
         el('button', {

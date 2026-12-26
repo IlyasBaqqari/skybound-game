@@ -3,23 +3,32 @@
 // Read values when they are used, so the developer tools can change them mid-game.
 // Two limits: flight-limits.js and speeds.js copy a few values when the game
 // loads, and fast jumps between level decks (fitJump in jumps.js) set their own
-// launch speed for normal gravity.
+// launch speed to suit the gravity at takeoff.
 // Units are metres, seconds and metres per second.
 export const mechanics = {
   time: { scale: 1 },
-  gravity: { normal: 24, wingsuitOpening: 22 },
+  // Super Run and its ramps keep the lighter gravity they were built around.
+  // Flow Charge takes three tenths off, close to how the game first felt.
+  gravity: { normal: 36, flowCharge: 25.2, superRun: 24, wingsuitOpening: 22 },
   movement: { walk: 9, jog: 11, run: 15, paceTime: 1.65, wallRunTime: 1.3 },
   jump: {
     // Launch speeds. A faster run gives a flatter jump.
     walking: 10.3,
     running: 8.65,
-    edgeBonus: 2.3,
+    // An edge jump adds this much launch speed upwards, and this much forwards.
+    edgeBonus: 1.4,
+    edgeSpeed: 1.2,
+    wallKick: 13.2,
+    // Launch speeds that don't come from a run: spring pads and leaving water.
+    pad: 18.4,
+    swimExit: 9.8,
     // Longest ground contact that still links a Flow chain, and the one that ends it.
     chainContact: 0.18,
     fastChainContact: 0.32,
     chainEnds: 0.34,
   },
-  falling: { hardLanding: 16, canCrash: true },
+  // Drops that cause a crash, and the longer one allowed under light gravity.
+  falling: { hardLanding: 16, lightLanding: 25, canCrash: true },
   lava: { burns: true },
   flight: {
     minHeight: 10,
@@ -32,19 +41,49 @@ export const mechanics = {
     wingsuitSink: 7,
     gliderSink: 3,
     sinkLean: 2,
+    // The wingsuit's emergency parachute drops almost straight down.
+    domeSpeed: 2.2,
+    domeSink: 4.2,
   },
   flow: {
-    gaugeSize: 12,
+    gaugeSize: 9,
     chainStart: 3,
     chainNext: 1,
-    boltPoints: 6,
-    needsPuzzle: true,
+    boltPoints: 4,
+    // Seconds of light gravity from a full gauge.
+    chargeTime: 4,
+    // Super Jumps get the light gravity too.
+    liftsSuperJump: true,
+    // Extra jump height at chains of one, two, and three or more.
+    firstLift: 1.056,
+    secondLift: 1.128,
+    fullLift: 1.2,
   },
-  storage: { extraSlots: 0, maxSlots: 4, powersAreSpent: true },
-  // The launch factor turns height into launch speed. It is separate from
-  // gravity on purpose, so heavier gravity gives a lower Super Jump.
-  superJump: { chargeTime: 1.25, minHeight: (2 * 10.3 ** 2) / 48, maxHeight: 35, launchFactor: 48 },
-  superDash: { chargeTime: 0.75, minDistance: 8, maxDistance: 30 },
+  storage: { extraSlots: 0, maxSlots: 3, powersAreSpent: true, needsPuzzle: true },
+  // Charges have two stages, reached at stageOneTime and at the full chargeTime.
+  // Letting go before the first cancels. The launch factor turns height into
+  // launch speed. It is twice normal gravity, and separate on purpose: a jump
+  // during a Flow Charge then rises higher.
+  superJump: {
+    stageOneTime: 0.625,
+    chargeTime: 1.25,
+    stageOneHeight: 15,
+    stageTwoHeight: 30,
+    // Badge level III keeps a full charge for this long once the player moves.
+    bankTime: 5,
+    launchFactor: 72,
+  },
+  superDash: {
+    stageOneTime: 0.375,
+    chargeTime: 0.9,
+    stageOneDistance: 15,
+    stageTwoDistance: 27,
+    // Holding forward keeps this speed on exit, fading to a sprint.
+    exitSpeed: 30,
+    exitFade: 6,
+    // Badge level III aims up and down, in degrees from level.
+    maxTilt: 45,
+  },
   superRun: {
     speed: 22.5,
     duration: 20,
@@ -53,6 +92,16 @@ export const mechanics = {
     drain: 1,
     climbDrain: 0.085,
     rampDrain: 1.65,
+    // Climbing a hill at badge level I burns through the run at up to this rate.
+    hillDrain: 0.8,
+    // Jumping off a hill steeper than this throws the player clear and spends some
+    // of the run. Level III turns that jump into a long leap.
+    steepGrade: 1.15,
+    slopeJumpCost: 3,
+    hopLift: 9,
+    hopAway: 4,
+    leapLift: 17,
+    leapAway: 16,
   },
   pickups: { reach: 2.25, landedReach: 2.85, superJumpReach: 4 },
   // Angles in degrees, distances in metres.

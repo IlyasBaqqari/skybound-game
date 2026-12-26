@@ -8,7 +8,7 @@ page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.log(m
 await page.addInitScript(()=>window.requestAnimationFrame=f=>window.frame=f)
 await page.addInitScript(campaignSave,{levels:28,time:'65',allLessons:true})
 try{
- await page.goto(process.argv[2]||baseURL)
+ await page.goto(new URL(process.argv[2]||'/',baseURL).href)
  for(const i of [0,...Array.from({length:28},(_,i)=>i+1),0]){
  await page.evaluate(i=>{
  const switching=i!==0||!document.body.classList.contains('free')

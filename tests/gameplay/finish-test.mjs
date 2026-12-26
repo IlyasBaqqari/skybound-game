@@ -91,7 +91,7 @@ function harness(){
  if(order===40){controls.stickZ=-1;player.buffer=.16}
  for(let i=0;i<3400&&!race.won;i++){
  const t=gateAt()
- if(!player.flight&&pos.y-below()>10)toggleSuit()
+ if(!player.flight)readySuit()
  if(player.flight){
  controls.stickZ=0
  if(i%13===0){

@@ -29,6 +29,9 @@ export function createSession({
   controls,
   transition,
   camera,
+  equipment,
+  badges,
+  kit,
 }) {
   const { runner, wear, guide } = avatar
   const { areas, trails, coinAreas, sliceAreas } = collections
@@ -67,14 +70,17 @@ export function createSession({
         $('saveWarning').hidden = false
       }
       tide.reset()
+      equipment.reset()
+      badges.reset()
       region.selectedWorld = 0
       journey.reset()
       updateAccess()
       changeMode(1)
     },
     (index) => journey.seen(index),
+    kit,
   )
-  const journey = onboarding(closet.counts, tide.stats)
+  const journey = onboarding()
   const tour = worldTour()
 
   function updateAccess() {

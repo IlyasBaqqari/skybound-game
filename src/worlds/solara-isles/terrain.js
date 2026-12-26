@@ -144,7 +144,7 @@ for (const i of [...outerDashes, ...outerWalls]) {
     q.y = p.y
     // The landing shelf and its far edge need a clear cut on steep rock.
     const after = exterior[i + 2]
-    if (after.y - p.y < 5) after.y = p.y + (i === 53 ? 2.02 : 1.35)
+    if (after.y - p.y < 5) after.y = p.y + (i === 53 ? 2.02 : i === 12 ? 2.08 : 1.35)
   }
   cuts.push({ x, z, y: p.y, dx, dz })
 }

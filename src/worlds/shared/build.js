@@ -19,6 +19,8 @@ export function createWorldBuilder({
   recovery,
   resume,
   edits,
+  finds,
+  spares,
 }) {
   const { region, surface } = terrain
   const { race, session, route, update } = progress
@@ -83,6 +85,7 @@ export function createWorldBuilder({
     $('map').classList.remove('large')
     $('map').setAttribute('aria-expanded', 'false')
     landscape.populate(level)
+    if (!level) spares.refresh()
     navigation.refreshAtlas(level)
     worldScene.finishScene()
     edits?.apply(level)
@@ -91,12 +94,15 @@ export function createWorldBuilder({
       ? 'Level rings'
       : 'View ' + worlds[region.worldIndex].name + ' rewards'
     document.querySelector('#score small').textContent = '/ ' + rings.length
+    if (transition.toPortal && !level) race.start = navigation.besidePortal()
+    transition.toPortal = false
     race.checkpoint = race.start
     race.elapsed = race.passed = 0
     race.score = session.mode ? 0 : closet.restore(rings, region.worldIndex)
     portal.place(!session.mode, region.worldIndex, closet.counts)
     race.started = race.won = false
     update()
+    finds.place()
     spawn()
     resume()
   }

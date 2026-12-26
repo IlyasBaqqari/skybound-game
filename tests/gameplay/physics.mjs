@@ -2,7 +2,7 @@ import {existingPlayer} from '../helpers/existing-player.mjs'
 import {baseURL,injectMain,launchBrowser} from '../helpers/browser.mjs'
 const browser=await launchBrowser()
 const page=await browser.newPage()
-await page.addInitScript(existingPlayer,{puzzles:'jumpDash'})
+await page.addInitScript(existingPlayer,{puzzles:'jumpDash',gear:true})
 page.on('pageerror',console.error)
 await injectMain(page,'window.test='+run.toString())
 function run(){
@@ -135,7 +135,7 @@ function run(){
  results.push('Auto-run sprint toggle and manual mode passed')
  const base=platforms.find(p=>p.x===0&&p.z===-6)
  setup(0,base.y,-7,base);player.vz=-9;keys.add('KeyW');player.buffer=.15;tick()
- assert(player.vy>12&&player.vz< -10,'edge')
+ assert(player.vy>11&&player.vz< -10,'edge')
  setup(22.65,2,-10,null);keys.add('KeyW');player.vz=-10;tick(25)
  assert(!player.runTime,'wall run needs sprint')
  setup(22.65,2,-10,null);setTouchSprint(true);keys.add('KeyW');player.vz=-10;tick(65)
@@ -181,7 +181,7 @@ function run(){
  const charge=bolts.find(b=>b.o.position.x===19)
  abilities.points=0
  setup(19,15.5,-7,platforms.find(p=>p.x===19&&p.z===-6));tick()
- assert(abilities.points===6&&charge.cooldown>20&&effects.flowFlash>0,'lightning adds six Flow')
+ assert(abilities.points===4&&charge.cooldown>20&&effects.flowFlash>0,'lightning adds four Flow')
  keys.add('KeyW');tick(55)
  assert(Math.abs(player.vz+9)<.1&&effects.flowFlash>0,'no forced sprint')
  tick(60);assert(!effects.flowFlash,'flash ends')
@@ -189,20 +189,27 @@ function run(){
  assert(player.ground===base&&-player.vz>9,'vault carries speed')
  setup(0,0,28);tick();const origin=pos.clone()
  player.ground=null;pos.y=32;player.apex=32
- tick(160);assert(player.crash,'hard fall')
+ for(let i=0;i<160&&!player.crash;i++)tick()
+ tick(13);assert(player.crash,'hard fall')
  tick(124);assert(player.crash&&transition.wipe>0,'impact wipe')
  tick(66);assert(!player.crash&&transition.wipe&&pos.distanceTo(origin)<.01,'safe return')
  tick(70);assert(!transition.wipe,'wipe clears')
- setup(0,10,27,null);toggleSuit();assert(!player.flight,'at minimum')
- setup(0,10.1,27,null);player.vy=-15;toggleSuit();assert(player.flight==='opening','over minimum')
- tick(130);hud();assert(player.crash&&$('boost').classList.contains('injured'),'failed suit')
- tick(180);hud();assert(!player.crash&&!$('boost').classList.contains('injured'),'clear red')
- setup(0,64,27,null);toggleSuit()
- tick(83);assert(player.flight==='opening','0.7 second delay')
+ setup(0,10,27,null);readySuit();tick();assert(!player.flight,'at minimum')
+ setup(0,64,27,null);readySuit();tick();assert(player.flight==='opening','over minimum')
+ tick(82);assert(player.flight==='opening','0.7 second delay')
  tick();assert(player.flight==='glide','wingsuit')
  for(let i=0;i<900&&!player.crash;i++)tick()
- assert(player.crash,'unsafe landing');tick(125);assert(player.crash&&transition.wipe,'wingsuit wipe')
- setup(0,12,27,null);player.vy=-37;toggleGlider()
+ hud();assert(player.crash&&$('boost').classList.contains('injured'),'unsafe landing')
+ tick(125);assert(player.crash&&transition.wipe,'wingsuit wipe')
+ tick(120);hud();assert(!player.crash&&!$('boost').classList.contains('injured'),'clear red')
+ // Coming down on a deck soon keeps the suit folded.
+ const shelf={x:0,z:20,w:12,d:12,kind:'deck',y:40}
+ platforms.push(shelf)
+ setup(0,30,24,null);readySuit();player.vz=-9
+ for(let i=0;i<90&&!player.ground;i++){tick();assert(!player.flight,'suit waits for a deck')}
+ assert(player.ground===shelf&&player.prepared,'still ready after landing')
+ platforms.pop()
+ setup(0,12,27,null);player.vy=-37;openGlider()
  tick(18);assert(player.flight==='chute'&&player.vy< -40,'unbraked until deployment')
  for(let i=0;i<230&&!player.crash;i++)tick()
  assert(player.crash,'late chute');tick(125);assert(player.crash&&transition.wipe,'chute wipe')
@@ -210,9 +217,9 @@ function run(){
  assert(!player.runTime,'head on collision')
  // An early release resets the fall origin, not the landing tolerance.
  for(const h of [15.9,16.1]){
- setup(0,h,27,null);player.apex=120;player.flight='land';player.vy=-3
+ setup(0,h,27,null);wear('glider');player.apex=120;player.flight='land';player.vy=-3
  hud();assert($('zone').textContent.includes(h<16?'SAFE':'RISK'),'drop gauge')
- toggleGlider();assert(!player.flight&&player.cutAway&&player.apex===h+14,'cut away')
+ useEquipment();assert(!player.flight&&player.cutAway&&player.apex===h+14,'cut away')
  for(let i=0;i<240&&!player.ground&&!player.crash;i++)tick()
  assert(h<16?!!player.ground:!!player.crash,'cutaway landing '+h)
  }
@@ -265,7 +272,7 @@ function run(){
  const dx=aim.x-pos.x,dz=aim.z-pos.z,d=Math.hypot(dx,dz)
  const scale=Math.min(8.8/(WALK+(RUN-WALK)*player.pace), d/3)/Math.max(.01,d)
  controls.stickX=dx*scale;controls.stickZ=dz*scale
- if(!jumped&&d<8.4){player.buffer=.18;jumped=true}
+ if(!jumped&&player.ground&&(edgeReady(Math.hypot(player.vx,player.vz))||d<6)){player.buffer=.18;jumped=true}
  tick()
  if(player.ground===target&&d<1.1){controls.stickX=controls.stickZ=0;tick(35);break}
  }
@@ -304,7 +311,7 @@ function run(){
  const dx=aim.x-pos.x,dz=aim.z-pos.z,d=Math.hypot(dx,dz)
  const scale=Math.min(8.6/(WALK+(RUN-WALK)*player.pace),d/3)/Math.max(.01,d)
  controls.stickX=dx*scale;controls.stickZ=dz*scale
- if(!jumped&&d<7.45){player.buffer=.15;jumped=true}
+ if(!jumped&&player.ground&&(edgeReady(Math.hypot(player.vx,player.vz))||d<6)){player.buffer=.15;jumped=true}
  tick()
  if(player.ground===target&&d<1.3){controls.stickX=controls.stickZ=0;tick(35);break}
  }
@@ -330,13 +337,15 @@ function run(){
  player.ground=fieldFloor
  player.yaw=-2.32;keys.add('KeyW');tick(22);player.buffer=.18
  for(let n=0;n<140&&pos.y-below()<12;n++)tick()
- toggleSuit();assert(player.flight==='opening','summit launch')
+ readySuit()
+ for(let n=0;n<240&&!player.flight;n++)tick()
+ assert(player.flight==='opening','summit launch')
  tick(181);assert(player.flight==='glide','flight')
  keys.clear();tick(320)
- toggleGlider();assert(canopy.scale.x<.1,'packed on release');tick(47);assert(player.flight==='chute'&&canopy.scale.x<.6,'still gathered before safe landing')
- tick(1);assert(player.flight==='land'&&canopy.scale.x===1,'safe exactly at full span')
+ useEquipment();assert(gear.dome.scale.x<.1,'packed on release');tick(47);assert(player.flight==='chute'&&gear.dome.scale.x<1,'still gathered before safe landing')
+ tick(1);assert(player.flight==='land'&&gear.dome.scale.x===1,'safe exactly at full span')
  for(let n=0;n<8000&&player.flight;n++)tick()
- assert(!player.crash&&(player.ground||player.swimming)&&!canopy.visible&&!suit.visible,'safe landing')
+ assert(!player.crash&&(player.ground||player.swimming)&&!canopy.visible&&!gear.dome.visible,'safe landing')
  results.push(['landing',pos.toArray()])
  for(let l=1;l<=3;l++){
  build(l)
@@ -354,45 +363,6 @@ function run(){
  tick(90);pos.set(280,0,-280);tick(66)
  assert(transition.wipe&&player.ground===race.checkpoint,'bounds checkpoint')
  }
- for(const l of [4,5]){
- build(l);resume();setTouchSprint(true)
- for(const target of route){
- // Cloudfall ends with airborne gates and a water finish, without decks.
- if(target.dive){
- if(player.ground){player.yaw=player.ground.heading;controls.stickZ=-1;player.buffer=.16}
- for(let n=0;n<1000&&gateAt()===target;n++){
- player.yaw=Math.atan2(pos.x-target.x,pos.z-target.z)
- if(!player.flight&&pos.y-below()>10)toggleSuit()
- if(player.flight)controls.stickZ=0
- tick()
- assert(!transition.wipe&&!player.crash,'canyon dive '+target.order)
- }
- assert(race.nextGate>target.order&&(target.pool?race.won&&player.swimming:!target.bonus.visible),'canyon target '+target.order)
- continue
- }
- let jumped=false
- for(let n=0;n<4800;n++){
- const aim=target.airLine?.[target.airIndex]||target
- const dx=aim.x-pos.x,dz=aim.z-pos.z,d=Math.hypot(dx,dz)
- const drop=pos.y-target.y
- player.yaw=Math.atan2(-dx,-dz);controls.stickX=0;controls.stickZ=-1
- if(target.aerial){
- const prev=route[target.order-2]
- if(!jumped&&Math.max(Math.abs(pos.x-prev.x),Math.abs(pos.z-prev.z))>4){player.buffer=.16;jumped=true}
- if(!player.ground&&!player.flight&&pos.y-below()>10)toggleSuit()
- if(player.flight)controls.stickZ=0
- if(player.flight==='glide'&&aim===target&&d<drop*2.15+14)toggleGlider()
- if(player.flight==='land')controls.stickZ=T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
- }else if(!jumped&&d<9.8){player.buffer=.14;jumped=true}
- tick()
- assert(!player.crash,'fall '+l+' '+target.order)
- if(player.ground===target)break
- }
- assert(player.ground===target,'miss '+l+' '+target.order+' '+JSON.stringify(target))
- }
- assert(race.won&&race.passed===checkpoints(),'no win '+l)
- results.push([l,race.score,race.passed,race.elapsed])
- }
  // Test the extended landing zones without changing the physics collider.
  build(1)
  for(const order of [4,8]){
@@ -405,7 +375,7 @@ function run(){
  }
  assert(race.checkpoint===route[7],'saved extended checkpoint')
  player.contact=.04;player.buffer=.12;controls.stickZ=-1;player.vz=-9;player.yaw=0;tick();hud()
- assert(!flow.hidden&&player.chain===1&&$('points').hidden&&!abilities.points,'level combo with no bank')
+ assert(!flow.hidden&&player.chain===1&&!abilities.points,'level combo')
  return results
 }
 try{

@@ -15,6 +15,14 @@ export const worlds = [
 ]
 export const accessible = (i, counts) =>
   i === 0 || (accessible(i - 1, counts) && counts[i - 1] >= worlds[i - 1].goal)
+// Worlds stay unnamed until their portal opens.
+export const worldName = (i, counts) =>
+  accessible(i, counts) ? worlds[i].name : 'Undiscovered world'
+// The unlock moment, in seconds. Wipes cover each cut between the two cameras.
+const reveal = { cut: 1.18, charge: 1.5, ignite: 2.75, title: 3.2, titleEnds: 7.1, back: 7.3 }
+const wipeLead = 0.47,
+  wipeLength = 0.95
+const revealEnds = reveal.back - wipeLead + wipeLength
 export function makePortal(scene, travel) {
   const root = new T.Group()
   scene.add(root)
@@ -99,6 +107,13 @@ export function makePortal(scene, travel) {
   flare.material.transparent = true
   flare.material.depthWrite = false
   flare.visible = false
+  const echoes = [0.22, 0.5].map((delay) => {
+    const ring = circle(0.95, 1, 0.42, aqua, true)
+    ring.material.transparent = true
+    ring.material.depthWrite = false
+    ring.visible = false
+    return { ring, delay }
+  })
   const smooth = T.MathUtils.smoothstep
   const title = $('portalTitle'),
     readout = $('portalCount')
@@ -120,6 +135,7 @@ export function makePortal(scene, travel) {
     block = false
     title.hidden = true
     flare.visible = false
+    for (const { ring } of echoes) ring.visible = false
     document.body.classList.remove('reveal')
     beam.scale.y = 1
     beam.position.y = 2.78
@@ -143,10 +159,10 @@ export function makePortal(scene, travel) {
     exit(current)
   }
   $('stay').onclick = () => exit(current)
-  const cards = worlds.map(({ name }, i) => {
+  const cards = worlds.map((_, i) => {
     const card = document.createElement('button')
     card.dataset.world = i
-    card.innerHTML = '<span>' + name + '</span><small></small>'
+    card.innerHTML = '<span></span><small></small>'
     card.onclick = () => exit(i)
     $('worldCards').append(card)
     return card
@@ -159,6 +175,8 @@ export function makePortal(scene, travel) {
       const open = accessible(i, counts),
         place = worlds[i]
       card.disabled = !open
+      card.classList.toggle('undiscovered', !open)
+      card.querySelector('span').textContent = worldName(i, counts)
       card.setAttribute('aria-current', String(current === i))
       card.id = i === 2 ? 'islandCard' : i === (current === 1 ? 0 : 1) ? 'travel' : 'homeCard'
       card.querySelector('small').textContent = open
@@ -169,17 +187,19 @@ export function makePortal(scene, travel) {
           ' ' +
           place.token +
           's'
-        : 'Requires ' +
-          worlds[i - 1].goal +
-          ' ' +
-          worlds[i - 1].token +
-          's in ' +
-          worlds[i - 1].name
+        : accessible(i - 1, counts)
+          ? 'Requires ' +
+            worlds[i - 1].goal +
+            ' ' +
+            worlds[i - 1].token +
+            's in ' +
+            worlds[i - 1].name
+          : 'Open the previous portal first'
     })
     menu.showModal()
   }
   function update(counts) {
-    ready = counts[0] >= threshold && (phase !== 'reveal' || time >= 2.08)
+    ready = counts[0] >= threshold && (phase !== 'reveal' || time >= reveal.ignite)
     if (ready) readout.hidden = true
     else {
       $('gateRings').textContent = counts[0] + ' / ' + threshold + ' rings'
@@ -202,8 +222,10 @@ export function makePortal(scene, travel) {
     root,
     update,
     reveal() {
-      title.querySelector('span').textContent =
-        worlds[current].goal + ' ' + worlds[current].token + 's · ' + worlds[current + 1].name
+      const { goal, token } = worlds[current]
+      title.querySelector('span').textContent = 'New world discovered'
+      title.querySelector('b').textContent = worlds[current + 1].name
+      title.querySelector('em').textContent = goal + ' ' + token + 's · Portal now open'
       phase = 'reveal'
       time = 0
       charge = 0
@@ -214,22 +236,24 @@ export function makePortal(scene, travel) {
       return phase === 'reveal'
     },
     get cutaway() {
-      return this.cinematic && time >= 1.18 && time < 4.12
+      return this.cinematic && time >= reveal.cut && time < reveal.back
     },
     get pull() {
-      return this.cinematic && time < 1.18 ? smooth(time, 0, 1.13) : 0
+      return this.cinematic && time < reveal.cut ? smooth(time, 0, 1.13) : 0
     },
     get wipe() {
       if (!this.cinematic) return 0
-      if (time >= 0.71 && time < 1.66) return time - 0.71
-      if (time >= 3.65 && time < 4.6) return time - 3.65
+      for (const cut of [reveal.cut, reveal.back]) {
+        const t = time - cut + wipeLead
+        if (t >= 0 && t < wipeLength) return t
+      }
       return 0
     },
     // Look back towards the Highland peaks as the beam ignites.
     frameCamera(camera) {
-      const t = smooth(time, 1.18, 4.12),
-        a = -0.67 + 0.88 * t
-      const dist = (camera.aspect < 1 ? 22 : 16) - 2 * t
+      const t = smooth(time, reveal.cut, reveal.back),
+        a = -0.9 + 1.35 * t
+      const dist = (camera.aspect < 1 ? 23 : 17) - 3 * t
       camera.position.set(dist * Math.sin(a), 10.5 - 4 * t, dist * Math.cos(a)).add(root.position)
       camera.lookAt(root.position.x, root.position.y + 0.3 + 1.26 * t, root.position.z)
       camera.fov = 51
@@ -260,16 +284,29 @@ export function makePortal(scene, travel) {
       if (!root.visible) return
       if (phase === 'reveal') {
         time += dt
-        if (!ready && time >= 2.08) update(counts)
-        const rise = smooth(time, 2.08, 2.72)
+        if (!ready && time >= reveal.ignite) update(counts)
+        const rise = smooth(time, reveal.ignite, reveal.ignite + 0.8)
         beam.scale.y = Math.max(0.001, rise)
         beam.position.y = 0.28 + 2.5 * rise
-        const pulse = smooth(time, 2.08, 2.96)
+        // The goal ring sweeps shut first, then the beam and three shockwaves fire.
+        const lap = current ? outer : progress
+        const wound = smooth(time, reveal.charge, reveal.ignite)
+        lap.geometry.setDrawRange(0, 6 * Math.floor(200 * wound))
+        marks.forEach((m, i) => m.scale.setScalar(time > reveal.ignite || i / 8 < wound ? 1.7 : 1))
+        for (const { ring, delay } of echoes) {
+          const spread = smooth(time, reveal.ignite + delay, reveal.ignite + delay + 1.3)
+          ring.visible = spread > 0 && spread < 1
+          ring.scale.setScalar(0.4 + 13 * spread)
+          ring.material.opacity = 0.8 * (1 - spread)
+        }
+        const pulse = smooth(time, reveal.ignite, reveal.ignite + 0.9)
         flare.visible = pulse > 0 && pulse < 1
         flare.scale.setScalar(0.33 + 7 * pulse)
         flare.material.opacity = 1 - pulse
-        title.hidden = time < 2.43 || time > 3.94
-        if (time >= 4.6) {
+        title.hidden = time < reveal.title || time > reveal.titleEnds
+        if (time >= revealEnds) {
+          for (const m of marks) m.scale.setScalar(1)
+          update(counts)
           phase = ''
           time = 0
           document.body.classList.remove('reveal')
@@ -338,7 +375,7 @@ export function makePortal(scene, travel) {
         shadow.visible = false
       }
       glow.style.opacity = charge
-      const flash = this.cinematic ? Math.max(0, 1 - Math.abs(time - 2.22) * 6) : 0
+      const flash = this.cinematic ? Math.max(0, 1 - Math.abs(time - reveal.ignite - 0.14) * 5) : 0
       if (flash) glow.style.opacity = flash * 0.81
       glow.style.setProperty('--flash', flash || Math.sin(zap * Math.PI) * 0.92)
       beam.material.uniforms.fade.value = this.cutaway
@@ -360,7 +397,11 @@ export function makePortal(scene, travel) {
         s.visible = ready
         const a = i * 2.4 + clock * 0.52,
           t = (i * 0.627 + clock * 0.43) % 1
-        const r = 3.77 - 2.9 * charge + 0.21 * Math.sin(i)
+        // Sparks fly outwards as the beam ignites, then settle around it.
+        const thrown = this.cinematic
+          ? 4.5 * Math.sin(Math.PI * smooth(time, reveal.ignite, reveal.ignite + 2.2))
+          : 0
+        const r = 3.77 + thrown - 2.9 * charge + 0.21 * Math.sin(i)
         s.position.set(r * Math.cos(a), 0.3 + t * 5 * beam.scale.y, r * Math.sin(a))
         s.scale.set(0.76, 1.5 + 12 * charge, 0.76).multiplyScalar(1 - t * t)
       })

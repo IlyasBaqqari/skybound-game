@@ -11,6 +11,7 @@ export const DEFAULTS = Object.freeze({
   surfDrainScale: 1,
   jumpChargeScale: 1,
   jumpHeightScale: 1,
+  flowLiftsJump: mechanics.flow.liftsSuperJump,
   dashChargeScale: 1,
   dashDistanceScale: 1,
   // Flow gauge
@@ -26,7 +27,11 @@ export const DEFAULTS = Object.freeze({
   noCrash: false,
   noLavaBurn: false,
   speedScale: 1,
+  oldGravity: false,
   gravityScale: 1,
+  flowGravityScale: 1,
+  surfGravityScale: 1,
+  lightFall: mechanics.falling.lightLanding,
   jumpPowerScale: 1,
   wallRunDurationScale: 1,
   pickupRadiusScale: 1,
@@ -48,6 +53,12 @@ const KEY = 'skybound-dev-switches'
 // A charge shorter than this leaves no time to aim between minimum and full power.
 const SHORTEST_CHARGE = 0.12
 export const original = structuredClone(mechanics)
+// How the game fell before gravity rose by half. Launch speeds go back with it.
+const OLD_GRAVITY = {
+  gravity: { normal: 24, flowCharge: 18 },
+  jump: { wallKick: 11.4, pad: 15, swimExit: 8, edgeBonus: 2.3, edgeSpeed: 1.9 },
+  superJump: { launchFactor: 48 },
+}
 const values = { ...DEFAULTS }
 
 // While comparing, the game runs on its own values and yours wait here.
@@ -57,7 +68,7 @@ const inUse = () => (comparing ? DEFAULTS : values)
 function fill(m, s) {
   for (const group of Object.keys(original)) Object.assign(m[group], original[group])
   const scale = (group, amount, names) => {
-    for (const name of names) m[group][name] = original[group][name] * amount
+    for (const name of names) m[group][name] *= amount
   }
 
   m.storage.powersAreSpent = !s.infinitePowers
@@ -65,15 +76,26 @@ function fill(m, s) {
   m.superRun.duration = s.surfDuration
   m.superRun.tidalLiftDuration *= s.surfDuration / original.superRun.duration
   scale('superRun', s.surfSpeedScale, ['speed'])
-  scale('superRun', s.infiniteSurf ? 0 : s.surfDrainScale, ['drain', 'climbDrain', 'rampDrain'])
-  scale('superJump', s.jumpHeightScale, ['minHeight', 'maxHeight'])
-  scale('superDash', s.dashDistanceScale, ['minDistance', 'maxDistance'])
-  scale('superJump', s.jumpChargeScale, ['chargeTime'])
-  scale('superDash', s.dashChargeScale, ['chargeTime'])
-  for (const power of [m.superJump, m.superDash])
-    power.chargeTime = Math.max(SHORTEST_CHARGE, power.chargeTime)
+  scale('superRun', s.infiniteSurf ? 0 : s.surfDrainScale, [
+    'drain',
+    'climbDrain',
+    'hillDrain',
+    'rampDrain',
+    'slopeJumpCost',
+  ])
+  scale('superJump', s.jumpHeightScale, ['stageOneHeight', 'stageTwoHeight'])
+  scale('superDash', s.dashDistanceScale, ['stageOneDistance', 'stageTwoDistance'])
+  for (const [name, amount] of [
+    ['superJump', s.jumpChargeScale],
+    ['superDash', s.dashChargeScale],
+  ]) {
+    const { chargeTime, stageOneTime } = original[name]
+    m[name].chargeTime = Math.max(SHORTEST_CHARGE, chargeTime * amount)
+    m[name].stageOneTime = (m[name].chargeTime * stageOneTime) / chargeTime
+  }
 
-  m.flow.needsPuzzle = !s.flowAlwaysEnabled
+  m.storage.needsPuzzle = !s.flowAlwaysEnabled
+  m.flow.liftsSuperJump = s.flowLiftsJump
   m.flow.gaugeSize = s.flowMax
   m.flow.boltPoints = s.flowBoltGain * s.flowGainScale
   scale('flow', s.flowGainScale, ['chainStart', 'chainNext'])
@@ -81,16 +103,21 @@ function fill(m, s) {
 
   m.time.scale = s.timeScale
   m.falling.canCrash = !s.noCrash
+  m.falling.lightLanding = s.lightFall
   m.lava.burns = !s.noLavaBurn
   scale('movement', s.speedScale, ['walk', 'jog', 'run'])
   scale('movement', s.wallRunDurationScale, ['wallRunTime'])
-  scale('gravity', s.gravityScale, ['normal', 'wingsuitOpening'])
+  if (s.oldGravity)
+    for (const [group, numbers] of Object.entries(OLD_GRAVITY)) Object.assign(m[group], numbers)
+  for (const name of Object.keys(m.gravity)) m.gravity[name] *= s.gravityScale
+  scale('gravity', s.flowGravityScale, ['flowCharge'])
+  scale('gravity', s.surfGravityScale, ['superRun'])
   scale('jump', s.jumpPowerScale, ['walking', 'running', 'edgeBonus'])
   scale('pickups', s.pickupRadiusScale, ['reach', 'landedReach', 'superJumpReach'])
 
   if (s.anyAltitudeFlight) m.flight.minHeight = 0.01
-  scale('flight', s.flightSpeedScale, ['wingsuitSpeed', 'gliderSpeed', 'speedLean'])
-  scale('flight', s.flightSinkScale, ['wingsuitSink', 'gliderSink', 'sinkLean'])
+  scale('flight', s.flightSpeedScale, ['wingsuitSpeed', 'gliderSpeed', 'speedLean', 'domeSpeed'])
+  scale('flight', s.flightSinkScale, ['wingsuitSink', 'gliderSink', 'sinkLean', 'domeSink'])
 
   m.camera.fov += s.cameraFov
   m.camera.portraitFov += s.cameraFov
@@ -102,7 +129,11 @@ function fill(m, s) {
   scale('camera', s.lookSpeed, ['turnSpeed', 'tiltSpeed'])
   m.camera.haze = s.haze
 }
-const apply = () => fill(mechanics, inUse())
+let afterApply = () => {}
+const apply = () => {
+  fill(mechanics, inUse())
+  afterApply()
+}
 
 // What your settings change in mechanics.js, as [name, normal, yours].
 export function realChanges() {
@@ -155,10 +186,16 @@ export const switches = {
 }
 
 // Keeping the gauge full is a cheat, not a game rule, so it stays out here.
-export function connectSwitches(abilities) {
+export function connectSwitches(abilities, spares) {
+  // Unlocking or locking the powers changes which pickups belong in the world.
+  let locked = mechanics.storage.needsPuzzle
+  afterApply = () => {
+    if (locked !== mechanics.storage.needsPuzzle) spares.refresh()
+    locked = mechanics.storage.needsPuzzle
+  }
   const tick = abilities.tick
   abilities.tick = function (...args) {
-    if (inUse().alwaysFullFlow && this.flowEnabled) this.points = mechanics.flow.gaugeSize
+    if (inUse().alwaysFullFlow) this.points = mechanics.flow.gaugeSize
     // A smaller gauge can't hold what a bigger one did.
     this.points = Math.min(this.points, mechanics.flow.gaugeSize)
     return tick.apply(this, args)

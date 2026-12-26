@@ -36,7 +36,8 @@ try{
  await advance(8)
  assert.equal(await page.textContent('#count'),'0')
  assert.equal(await page.title(),'Skybound — Saffron Rift')
- await page.click('#outfits')
+ // The button opens the menu on what is worn. The Outfits tab goes to the new arrival.
+ await page.click('#outfits');await page.click('#lookTab')
  assert.equal(await page.textContent('#lookName'),'Dune Scout')
  assert.deepEqual(errors,[])
  console.log('Standalone game loaded an old save, walked from spawn, timed travel and entered Saffron Rift.')

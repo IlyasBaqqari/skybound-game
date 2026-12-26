@@ -791,6 +791,14 @@
   flex-wrap: wrap;
 }
 
+.dtBadgeRow {
+  align-items: center;
+  margin-bottom: 6px;
+}
+.dtBadgeRow b {
+  width: 100px;
+}
+
 .dtSlotBar {
   display: flex;
   align-items: center;

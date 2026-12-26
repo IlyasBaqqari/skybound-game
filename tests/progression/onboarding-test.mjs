@@ -74,17 +74,18 @@ try{
  assert(await page.isVisible('#outfits'))
  await click('#pause')
  await click('#progress')
- assert.match(await page.textContent('#progressView'),/0 \/ 28 flight sets/)
+ assert.match(await page.textContent('#progressView'),/0 \/ 28 wraps/)
  await click('#resume')
  await click('#levels')
  assert(await page.isEnabled('[data-level="3"]'))
  await click('[data-level="3"]')
  await run('frames',12)
  await run('finish')
- assert.match(await page.textContent('#levelLoot'),/Street Rebel.*4 Stripe sets/s)
+ assert.match(await page.textContent('#levelLoot'),/Street Rebel.*4 Stripe wraps/s)
  await shot('rewards')
  await click('#free')
  await run('frames',12)
+ assert(await page.isVisible('#outfits'),'gear button')
  const watched=[]
  for(const i of [1,2,0,2,1]){
  const fresh=i>0&&!watched.includes(i)
@@ -92,11 +93,11 @@ try{
  if(fresh){
  await run('earn')
  assert(!await page.isVisible('#unlocked'))
- await click('#outfits')
+ await click('#outfits');await click('#lookTab')
  await page.selectOption('#collection',String(i))
- assert.equal(await page.textContent('#lookName'),outfit)
- assert(await page.isDisabled('#equip'))
- assert.match(await page.textContent('#equip'),/Visit/)
+ assert.equal(await page.textContent('#lookName'),'Locked outfit')
+ assert(await page.textContent('#lookNote'),'says what is missing')
+ assert.match(await page.textContent('#lookNote'),/Visit/)
  await click('#closeLooks')
  await page.waitForFunction(()=>!window.qa.state()[1],null,{polling:30})
  }
@@ -108,8 +109,8 @@ try{
  assert.equal(await page.textContent('#reward b'),outfit)
  await click('#unlocked')
  assert.equal(await page.textContent('#lookName'),outfit)
- assert(await page.isEnabled('#equip'))
- await click('#equip')
+ assert(!await page.textContent('#lookNote'))
+ await click('#wardrobe :is(#looks,#patterns) button[aria-pressed=true]:visible')
  await click('#closeLooks')
  await page.waitForFunction(()=>!window.qa.state()[1],null,{polling:30})
  }else{
@@ -155,7 +156,7 @@ function harness(){
  if(race.score===200)break
  }
  if(!portal.cinematic)throw Error('No portal reveal')
- for(let j=0;j<560;j++)step(1/120)
+ for(let j=0;j<950;j++)step(1/120)
  },
  travel(i){
  const counts=closet.counts

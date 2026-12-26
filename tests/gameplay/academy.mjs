@@ -51,7 +51,7 @@ try{
  await page.setViewportSize({width,height})
  await qa('enter',id)
  const dialog=page.locator('#lesson')
- assert.match(await dialog.innerText(),/Sprint|Tap Jump/)
+ assert.match(await dialog.innerText(),/Sprint|Tap |ramp/)
  assert.ok(await dialog.evaluate(e=>e.scrollWidth===e.clientWidth&&e.getBoundingClientRect().height<=innerHeight))
  await portrait()
  await shot(width)

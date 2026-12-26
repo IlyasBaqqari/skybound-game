@@ -1,23 +1,11 @@
 import {baseURL,injectMain,launchBrowser} from '../helpers/browser.mjs'
 import {existingPlayer} from '../helpers/existing-player.mjs'
-import {mkdir,readFile,writeFile} from 'node:fs/promises'
+import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
-const root=process.env.SKYBOUND_ARTIFACTS||'test-artifacts/3b'
-const [label='candidate',only]=process.argv.slice(2)
-const dir=root+'/'+label
+// Record fixed inputs and poses. The full check compares them with another version.
+const dir=process.env.SKYBOUND_ARTIFACTS||'test-artifacts/replay'
 await mkdir(dir,{recursive:true})
-async function compare(name,data){
- await writeFile(dir+'/'+name,data,{flag:label==='reference'?'wx':'w'})
- if(label==='reference')return
- const expected=await readFile((process.env.SKYBOUND_REFERENCE||root+'/reference')+'/'+name)
- if(name.endsWith('.png'))assert.ok(expected.equals(data),name+' pixels changed')
- else{
-  const rows=expected.toString().split('\n')
-  data.split('\n').forEach((row,i)=>assert.equal(row,rows[i],name+' tick '+i))
-  assert.equal(data.split('\n').length,rows.length)
- }
-}
 
 function replay(name,changed){
  build(0)
@@ -38,12 +26,14 @@ function replay(name,changed){
   if(name==='jump'&&i===(changed?61:60)||name==='kick'&&i===65)pressJump()
   if(name==='dash'&&i===0)pressPower()
   if(name==='dash'&&i===92)releasePower()
-  if(name==='flight'&&i===0)toggleSuit()
-  if(name==='flight'&&i===120)toggleGlider()
+  if(name==='flight'&&i===0)readySuit()
+  if(name==='flight'&&i===120)useEquipment()
   step(1/120)
-  rows.push(JSON.stringify([pos.toArray(),player.vx,player.vy,player.vz,player.yaw,player.ground?.kind,platforms.indexOf(player.ground),
-   player.contact,player.grace,player.buffer,player.pace,player.kicked,player.runTime,player.wallTime,player.chain,player.climb?.time,abilities.stack,
-   abilities.charge,powerState.hover?.time,powerState.dash?.index,player.flight,player.deploy,player.swimming,!!player.crash,transition.wipe,effects.actionTime,race.score]))
+  const {vx,vy,vz,yaw,contact,grace,buffer,pace,kicked,runTime,wallTime,chain,climb,flight,deploy,swimming,crash}=player
+  rows.push({pos:pos.toArray(),vx,vy,vz,yaw,ground:player.ground?.kind,platform:platforms.indexOf(player.ground),
+   contact,grace,buffer,pace,kicked,runTime,wallTime,chain,climb:climb?.time,stack:[...abilities.stack],
+   charge:abilities.charge,hover:powerState.hover?.time,dash:powerState.dash?.index,flight,deploy,swimming,crash:!!crash,
+   wipe:transition.wipe,action:effects.actionTime,score:race.score})
   if(player.crash||transition.wipe)throw Error(name+' failed at '+i)
  }
  return rows
@@ -82,29 +72,32 @@ try{
   })
   await injectMain(page,'window.replay='+replay.toString()+';window.pose='+pose.toString()+';window.verifyWrite='+verifyWrite.toString())
   await page.goto(baseURL)
-  if(name==='flight'&&only!=='views'){
+  if(name==='flight'){
    for(const test of ['jump','kick','dash','flight']){
     const rows=await page.evaluate(t=>window.replay(t,false),test)
-    const states=rows.map(r=>JSON.parse(r))
-    if(test==='jump'||test==='flight')assert.ok(states.some(s=>!s[5])&&states.at(-1)[5],test+' landing')
-    if(test==='kick')assert.ok(states.some(s=>s[11]))
-    if(test==='dash')assert.ok(states.some(s=>s[19]))
-    if(test==='flight')for(const stage of ['glide','chute','land'])assert.ok(states.some(s=>s[20]===stage))
-    await compare(test+'.jsonl',rows.join('\n'))
+    if(test==='jump'||test==='flight')assert.ok(rows.some(s=>!s.ground)&&rows.at(-1).ground,test+' landing')
+    if(test==='kick')assert.ok(rows.some(s=>s.kicked),'kick')
+    if(test==='dash')assert.ok(rows.some(s=>s.dash),'dash')
+    if(test==='flight')for(const stage of ['glide','chute','land'])assert.ok(rows.some(s=>s.flight===stage),stage)
+    await writeFile(dir+'/'+test+'.jsonl',rows.map(row=>JSON.stringify(row)).join('\n'))
     if(test==='jump'){
      const changed=await page.evaluate(()=>window.replay('jump',true))
-     assert.equal(rows.findIndex((r,i)=>r!==changed[i]),60)
+     assert.equal(rows.findIndex((r,i)=>JSON.stringify(r)!==JSON.stringify(changed[i])),60)
     }
     console.log(test,rows.length,'ticks')
    }
    await page.evaluate(()=>window.verifyWrite())
-   if(only==='ticks')break
    await page.reload()
   }
   await page.evaluate(()=>document.fonts.ready)
   await page.evaluate(n=>window.pose(n),name)
   await page.evaluate(()=>document.fonts.ready)
-  await compare(name+'.png',await page.screenshot({animations:'disabled'}))
+  // An earlier paint can leave slightly different edges on a rounded corner. Paint it all again.
+  const show=value=>page.evaluate(v=>{for(const e of document.body.children)if(!e.querySelector('canvas')&&e.tagName!=='CANVAS')e.style.visibility=v},value)
+  await show('hidden')
+  await page.screenshot()
+  await show('')
+  await page.screenshot({path:dir+'/'+name+'.png',animations:'disabled'})
   console.log(name,width,height)
   await page.close()
  }

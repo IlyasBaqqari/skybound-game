@@ -8,6 +8,7 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 
 | Area | Where to look |
 | --- | --- |
+| Loading screen and its tips | [Markup and tips](../index.html), [styles](../styles/loading.css) and [start-up](../src/ui/loading.js) |
 | Speeds, jumps, gravity, power, Flow and camera numbers | [Mechanics](../src/core/mechanics.js) |
 | Input, pause, onboarding and travel | [Bindings](../src/core/input.js), [control state](../src/core/controls.js), [menu](../src/ui/menu.js) and [session](../src/progression/session.js) |
 | Running, jumping, landing and retries | [Locomotion](../src/player/locomotion.js), [steering](../src/player/steering.js), [jumps](../src/player/jumps.js), [walls](../src/player/walls.js), [collision](../src/player/collision.js), [landing](../src/player/landing.js) and [recovery](../src/player/recovery.js) |
@@ -30,14 +31,14 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 
 - **Worlds:** check collision, traversal at speed, map markers and collectible totals together. See [world registration](#register-a-world).
 - **Levels:** keep saved level IDs stable when reordering. Test fresh and returning profiles.
-- **Powers and unlocks:** keep level inventory separate from Playground progression. Preserve collectible IDs and save keys or migrate them. Use isolated profiles for resets.
+- **Powers and unlocks:** keep level inventory separate from Playground progression. If collectible IDs or save keys change, raise `SAVE_VERSION` in [save.js](../src/core/save.js) instead of migrating. Use isolated profiles for resets.
 - **Player state:** it is shared by reference. See [live references](#follow-the-live-references).
 
 ## Trace a frame
 
 Start at the module script in [index.html](../index.html). In [main.js](../src/main.js), read the factory calls from the top and then find `startGame()` and `frame(now)` at the bottom.
 
-1. **Construct once.** The entry creates the renderer, sizes its canvas and camera, then connects scene objects, player, controls, session, movement, courses and display. It binds input once. After the world builder exists, [session.js](../src/progression/session.js) chooses training, a pending result or Playground from saved progress. `build(level)` constructs that scene. Zero means Playground. A positive value is a saved course ID.
+1. **Construct once.** The entry waits for the [loading screen](../src/ui/loading.js) to paint. It stays up for at least two seconds, then the travel wipe takes it away. It creates the renderer, sizes its canvas and camera, then connects scene objects, player, controls, session, movement, courses and display. It binds input once. After the world builder exists, [session.js](../src/progression/session.js) chooses training, a pending result or Playground from saved progress. `build(level)` constructs that scene. Zero means Playground. A positive value is a saved course ID.
 2. **Follow an input.** [input.js](../src/core/input.js) connects keyboard and pointer events to actions and the live keys and stick in [controls.js](../src/core/controls.js). Space and the touch jump arrow both call [pressJump](../src/player/charging.js). A manual charge can be cancelled here. An eligible jump sets `player.buffer` to 0.19 seconds for movement to consume.
 3. **Advance time.** The single animation loop caps elapsed time at 0.1 seconds. A pending transition paints the wipe before rebuilding and clears the accumulator on completion. Tours advance separately. During normal play each accumulated 1/120 second runs one `step`, stopping if play pauses. A display frame can contain zero or several ticks.
 4. **Run a tick.** [simulation.js](../src/core/simulation.js) checks portal cinematics and boundaries first. If the tick continues, it handles victory and the Playground portal, then calls [movePlayer](../src/player/locomotion.js). Movement handles crash recovery, runs, pickups and abilities before [special moves](../src/player/special-moves.js) can consume the movement update. Ordinary movement steers, resolves vaults, walls and jumps, integrates the stride and checks contacts. Back in `step`, spray and lava precede flight trials and course or practice gate checks. A crash or wipe suppresses those checks.
@@ -61,14 +62,14 @@ The sky similarly waits for the runner, Tide for input reset, and session for th
 
 Follow **Saffron Rift**, world index **1**, from its travel card to the first saved Amber Gate coin. Registration spans several owners. When extending the list, preserve existing indices and check every place that assumes three destinations.
 
-1. **Declare the destination.** Match `worlds[1]` with `portals[1]` in [portal.js](../src/worlds/shared/portal.js). The preceding world's goal opens this card at 200 rings. Rift's own goal opens the Isles at 200 coins. Check card IDs, the reveal and outer ring, the [travel and wardrobe markup](../index.html) and [portal styles](../styles/portal.css). The travel callback in [session.js](../src/progression/session.js) sets `selectedWorld`, calls `build(0)`, places the runner on the new pad and sets the safe surface and facing. Add a [tour](../src/worlds/shared/tour.js) and account for legacy visits in [campaign.js](../src/levels/campaign.js).
+1. **Declare the destination.** Match `worlds[1]` with `portals[1]` in [portal.js](../src/worlds/shared/portal.js). The preceding world's goal opens this card at 200 rings. Rift's own goal opens the Isles at 200 coins. Check card IDs, the reveal and outer ring, the [travel and wardrobe markup](../index.html) and [portal styles](../styles/portal.css). The travel callback in [session.js](../src/progression/session.js) sets `selectedWorld`, calls `build(0)`, places the runner on the new pad and sets the safe surface and facing. Add a [tour](../src/worlds/shared/tour.js).
 2. **Select and clear.** In [build.js](../src/worlds/shared/build.js), follow `selectWorld`, `resetRoutes` and `build`. The region created in [main.js](../src/main.js) distinguishes the selected Playground from the active index, which resets to zero in levels. Rift uses the 320 m limit and local [grid](../src/worlds/shared/grid.js). Check the trial selector, body class and [climate](../src/worlds/shared/world-scene.js). Clear old geometry, arrays, attempts and counters in place. [Geometry](../src/core/geometry.js) starts at seed 11 and resets to 233 per build. Pass `rand` through and preserve call order, including decorations.
 3. **Build the ground and routes in order.** Playground builds the [field](../src/worlds/shared/landscape.js) before routes so builders can sample height. Levels build routes, water routes and markings before the field. Rift supplies `basin`, `sandColor`, paths and `riftSites` in [terrain.js](../src/worlds/saffron-rift/terrain.js). Check [water](../src/worlds/shared/water.js), [paving](../src/worlds/shared/paving.js) and [vegetation](../src/worlds/shared/vegetation.js) against the same terrain.
 4. **Register playable surfaces.** [Shared layout](../src/worlds/shared/layout.js) passes the live platforms, height sampler, practice, abilities and coin callback into [buildRift](../src/worlds/saffron-rift/rift.js). Follow `amberGate(site(0))` into [settlements](../src/worlds/saffron-rift/settlements.js). [createRiftSite](../src/worlds/saffron-rift/construction.js) binds the site number and creates pads. A visible mesh alone provides no collision. Preserve collider dimensions, insertion order and references used by [recovery](../src/player/recovery.js). Rift collision scans platforms directly. Only the Isles use the cell index. Wire [flight routes](../src/worlds/saffron-rift/flights.js) through `trials.forWorld` in the entry and keep the `skybound-rift-run-` record prefix, names and reverse suffix stable.
 5. **Place the portal and map.** [Navigation](../src/worlds/shared/navigation.js) adds the portal collider and makes it Rift's start. The [landscape pass](../src/worlds/shared/landscape-pass.js) adds roads and plants, updates the collision index, then loads [discoveries](../src/progression/discoveries.js) and puzzles. `refreshAtlas` supplies paths, summit platforms, runs, pad and labels to [map.js](../src/ui/map.js). [Areas](../src/worlds/shared/areas.js) gives each one a 3D zone, drawn on the map and used by the Studio. The last two fields of the Amber Gate site row position its label. Check the area radius and Caravan trails fallback in [radar.js](../src/ui/radar.js), the map palette, title and live markers.
 6. **Restore progress before spawning.** [Collections](../src/worlds/shared/collections.js) derives coin areas from site rows. The layout callback sets `region.area` before [collectible](../src/worlds/shared/platforms.js) attaches it to the mesh. After batching, `closet.restore` assigns IDs, hides saved pickups and restores the score. The builder places the portal display, updates the race, spawns and resumes. [takeRing](../src/progression/collectibles.js) updates counts, reveals the next destination and saves Playground pickups. Level rings reset per attempt.
 
-**Save compatibility.** Amber Gate owns 14 coins, `0:0` through `0:13`, within the Rift's 300. Rift and Isles IDs use area index and placement order within that area. Highland uses coordinates rounded to two decimals. Preserve both schemes or migrate old IDs before filtering saves, as [wardrobe.js](../src/ui/wardrobe.js) does for sea lanes. Keep the `rings`, `coins` and `slices` fields under `skybound-highland-outfits-v1`. Check read, write, restore, reset and old profiles together.
+**Save compatibility.** Amber Gate owns 14 coins, `0:0` through `0:13`, within the Rift's 300. Rift and Isles IDs use area index and placement order within that area. Highland uses coordinates rounded to two decimals. If an ID changes, raise `SAVE_VERSION` in [save.js](../src/core/save.js), which starts a new game on the next load. Don't add migrations. Keep the `rings`, `coins` and `slices` fields under `skybound-highland-outfits-v1`. Check read, write, restore and reset together.
 
 For another destination, review wardrobe groups, currency selection, outfit offsets and the existing level rewards option at index 3. Check [rewards](../src/progression/rewards.js), [outfits](../src/cosmetics/outfits.js), [gear patterns](../src/cosmetics/flight-gear.js), [wardrobe styles](../styles/wardrobe.css), puzzle keys, power unlocks and reset. Keep timed course inventory independent of world unlocks.
 
@@ -100,7 +101,7 @@ With Vite running, use `node tests/gameplay/physics.mjs`. It prints measurements
 
 Run `npm run dev:tools` and press **`` ` ``** to open the tools, and again to go back. You can also pause and choose **Dev Tools**. Search finds any setting, preset, place or level. The block at the end of [main.js](../src/main.js) loads them in that mode only. `npm run dev` and builds contain none of it.
 
-- **Instant:** warps, sliders, cheats and the HUD. Sliders last until you reset them or close the browser tab.
+- **Instant:** warps, sliders, cheats, gear, badge levels and the HUD. Sliders last until you reset them or close the browser tab.
 - **Needs Apply:** collectibles, jigsaws, levels, lessons and cosmetics. Apply writes the save, refreshes the page and puts you back where you were. Presets and raw saves do this in one click.
 - **Your save is safe:** it is copied, with your latest progress, before the first warp, slider or save change. After that you're on a test save, even across refreshes, for as long as any setting is changed. **Restore My Save** brings the real one back exactly. **Keep This Save** makes the test save the real one.
 
@@ -178,7 +179,7 @@ Check changes with `npm run test:dev-tools`, which takes about a minute and star
 
 [AGENTS.md](../AGENTS.md#check) says which checks to run. This section covers how.
 
-Install Chromium once with `npm run test:install`. Start `npm run dev -- --port 3000 --strictPort` in a second terminal, then run the tests from the repository root. For another port, start Vite on it and set `SKYBOUND_PORT` for the tests. If Chromium stalls on macOS, set `SKYBOUND_IN_PROCESS_GPU=1`. Tests use `SKYBOUND_CHROMIUM` if set, then `/usr/bin/chromium`, then the local install.
+Install Chromium once with `npm run test:install`. Start `npm run dev -- --port 3000 --strictPort` in a second terminal, then run the tests from the repository root. For another port, start Vite on it and set `SKYBOUND_PORT` for the tests. On macOS tests keep Chromium's GPU work in its main process, because it stalls otherwise. Set `SKYBOUND_IN_PROCESS_GPU=0` to turn that off. Tests use `SKYBOUND_CHROMIUM` if set, then `/usr/bin/chromium`, then the local install.
 
 `npm run check` needs no server. `npm run test:bundle` builds first, because the bundle tests read `dist/index.html`.
 
@@ -195,26 +196,36 @@ Each suite stops at the first failure and names it. After 30 minutes it stops ev
 
 ### Compare movement
 
-Replay runs fixed inputs and compares every tick, plus three images, with the published `main` branch. It takes about a minute, starts its own server and needs no preparation.
+Replay runs fixed inputs and compares every tick, plus three images, with the published `main` branch. It takes under a minute, starts its own servers and needs no preparation.
 
 ```sh
 npm run verify:full -- --only replay
 ```
 
-A difference is expected if you meant to change movement. Otherwise find the first tick that differs and trace it back through the jump buffer and ground contact. Use `--only fabrics` the same way for flight gear textures.
+Differences are listed and don't fail. If you didn't mean to change movement, add `--same`, find the first tick that differs and trace it back through the jump buffer and ground contact. Use `--only fabrics` the same way for flight gear textures.
 
 ### Full check
 
-Run this once before pushing game changes. It compares your work with the published `main` branch across every suite, the offline build, movement, images and performance. It takes about 16 minutes and starts its own server. Keep other browser tests idle and don't edit files while it runs.
+Run this once before pushing game changes. It takes about 9 minutes and starts its own servers. Keep other browser tests idle and don't edit files while it runs.
 
 ```sh
 npm run verify:full
 ```
 
-It stops at the first failure and prints a command that reruns only that check. `npm run verify:report` shows the latest result. A stale, failed, blocked or inconclusive result is not a pass. It refuses to run if nothing differs. Use `--base COMMIT` to compare with another version.
+| Part | Result |
+| --- | --- |
+| Every suite and the offline build | Must pass. It carries on after a failure and lists them all at the end |
+| Movement, images, draw calls and counts, compared with `main` | Listed. Read them and check that you meant each one |
+| Frame times, compared with `main` | Fails on a clear slowdown that shows up twice |
+| Test lines changed or removed | Listed for the reviewer |
 
-If you change `tests/helpers/`, `tests/parity/`, dependencies or the Vite config, the old and new measurements aren't comparable and the check says so. Keep the game unchanged, run `npm run baseline -- --phase NAME`, then use `npm run verify:full -- --phase NAME`.
+- `--same` makes any difference from `main` fail. Use it when the game shouldn't change.
+- `--only replay,outfits` runs just those checks. An unknown name prints the full list.
+- `--base COMMIT` compares with another version. Both versions run your current tests. If a comparison can't run on the old one, it says "not compared".
+- `npm run verify:report` shows the latest result again and says if files have changed since.
 
-Frame timings need a fairly quiet machine. If a run is inconclusive, close heavy apps and rerun that check. Don't loosen its limits.
+`PASSED, REVIEW 3 DIFFERENCES` is a pass, but something differs from `main` or couldn't be compared. Say in the PR whether each difference was intended. Changed test lines don't count towards it.
 
-If you change the runner in `tests/verify/`, capture a named baseline and run `node tests/verify/controls.mjs`. It plants five bugs in disposable copies and fails unless each one is caught.
+Inconclusive is not a pass. It means frame times varied too much to judge, so close heavy apps and run `npm run verify:full -- --only frames`. Don't loosen its limits.
+
+If you change `tests/verify/`, run `node tests/verify/controls.mjs`. It plants faults and harmless test edits in a throwaway copy, and fails unless each gets the right result.

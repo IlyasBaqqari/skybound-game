@@ -1,11 +1,16 @@
 import { OPEN_SUIT, OPEN_CHUTE } from './flight-limits.js'
 import { hideFlow } from '../ui/hud.js'
+import { mechanics } from '../core/mechanics.js'
+import { chime } from '../effects/sound.js'
 import * as T from 'three'
 
 export function createRecovery({
   player,
   suit,
   canopy,
+  dome,
+  ready,
+  spread,
   avatar,
   region,
   mountain,
@@ -31,10 +36,15 @@ export function createRecovery({
   const { body, limbs, runner } = avatar
   const { peakX, peakZ } = mountain
 
-  function clearFlight() {
+  // A landing keeps the wingsuit readied. Crashes and respawns pack it away.
+  function clearFlight(keepReady = false) {
     player.flight = ''
     player.deploy = 0
-    suit.visible = canopy.visible = false
+    player.dome = false
+    player.prepared = keepReady && player.prepared
+    ready.visible = player.prepared
+    suit.visible = canopy.visible = dome.visible = false
+    body.visible = true
     body.position.set(0, 0, 0)
     body.rotation.set(0, 0, 0)
     body.scale.setScalar(1)
@@ -53,10 +63,18 @@ export function createRecovery({
   }
   // Verlet particles for pelvis, head, hands and feet, constrained to the torso.
 
-  function wreck(burning = false) {
+  // Falls tumble, lava sinks, and a Super Run into a wall goes up in flames.
+  function wreck(cause = 'fall') {
     if (race.won) return
-    player.chain = 0
+    const burning = cause === 'lava',
+      burst = cause === 'wall'
+    player.chain = abilities.points = 0
+    calmFlow()
+    park.reset()
     powerState.hover = powerState.powerHold = null
+    powerState.hoverSpent = abilities.lent = false
+    powerState.airCharge = powerState.leap = false
+    powerState.banked = 0
     powerState.dash = null
     powerState.boostJump = powerState.autoChute = false
     hideFlow()
@@ -76,19 +94,32 @@ export function createRecovery({
       const v = new T.Vector3((i % 2 ? 1 : -1) * 1.5, 1.5 + i * 0.3, -(speed * 0.14 + y * 2))
       return { p, old: p.clone().addScaledVector(v, -1 / 120) }
     })
-    player.crash = { nodes, time: 0, burning }
+    player.crash = { nodes, time: 0, burning, burst }
+    if (burst) {
+      body.visible = false
+      chargeFX.fire('surf', 1)
+      chime(196, 131, 98)
+    }
     player.vx = player.vy = player.vz = 0
     effects.flowFlash = powerState.surfTime = 0
-    feedback(burning ? 'Lava' : 'Hard landing', 1.45)
+    feedback(burning ? 'Lava' : burst ? 'Wall hit' : 'Hard landing', 1.45)
   }
+
+  // Long enough to see the wall, the blast and where it happened.
+  const BLAST = 1.35
 
   function tumble(dt) {
     const { nodes } = player.crash
+    if (player.crash.burst) {
+      player.crash.time += dt
+      if (player.crash.time > BLAST) transition.wipe = dt
+      return
+    }
     for (const { p, old } of nodes) {
       const delta = p.clone().sub(old).multiplyScalar(0.99)
       old.copy(p)
       p.add(delta)
-      p.y -= 24 * dt * dt
+      p.y -= mechanics.gravity.normal * dt * dt
     }
     for (let i = 0; i < 6; i++) {
       for (const [a, b, length] of [
@@ -143,20 +174,31 @@ export function createRecovery({
     if (player.crash.time > (player.crash.burning ? 2.02 : 0.95)) transition.wipe = dt
   }
 
-  function requestRespawn() {
-    if (!transition.wipe && !player.crash && !race.won) transition.wipe = 1 / 120
+  function calmFlow() {
+    powerState.flowTime = 0
+    powerState.floating = powerState.coasting = powerState.dashCarry = abilities.flowing = false
+  }
+
+  // Pass true when the player failed, rather than asked. Failing empties Flow.
+  function requestRespawn(failed) {
+    if (transition.wipe || player.crash || race.won) return
+    if (failed === true) abilities.points = 0
+    transition.wipe = 1 / 120
   }
 
   function spawn(afterCrash = false) {
     effects.victoryLeft = 0
     spray.clear()
-    powerState.superKicked = false
+    calmFlow()
     chase.bankPitch = 0
     park.reset()
     powerState.grade = 0
     abilities.flash = 0
     chargeFX.reset()
     powerState.hover = powerState.powerHold = null
+    powerState.hoverSpent = abilities.lent = false
+    powerState.airCharge = powerState.leap = false
+    powerState.banked = 0
     powerState.deferredRelease = false
     powerState.dash = null
     powerState.boostJump = powerState.autoChute = false
@@ -177,6 +219,9 @@ export function createRecovery({
     trials.attempt = trials.practiceGate = null
     player.swimming = player.cutAway = false
     clearFlight()
+    // A run that ends in a wall goes back to where it began.
+    const rerun = player.crash?.burst && !session.mode ? powerState.runStart : null
+    powerState.runStart = null
     player.crash = null
     effects.flowFlash = effects.approach = powerState.surfTime = 0
     tide.clearTrail()
@@ -188,8 +233,9 @@ export function createRecovery({
     player.chain = player.impact = player.wallTime = 0
     player.contact = 1
     player.kicked = false
-    const p =
-      afterCrash && !session.mode && race.summitSave && nearSummit(pos.x, pos.z)
+    const p = rerun
+      ? rerun
+      : afterCrash && !session.mode && race.summitSave && nearSummit(pos.x, pos.z)
         ? race.summitSave
         : afterCrash && !session.mode && player.safe
           ? player.safe
@@ -201,8 +247,12 @@ export function createRecovery({
     if (p.kind === 'portal' || p.surface?.kind === 'portal') portal.suppressUntilExit()
     for (const item of abilities.items) item.receive = false
     const heading =
-      session.mode || p.kind === 'portal' ? p.heading || 0 : p === race.start ? 0 : player.yaw
-    pos.set(p.x, p.y, p.z + (p === race.start && !region.worldIndex ? 1.25 : 0))
+      session.mode || p.kind === 'portal' || p.facing || rerun
+        ? p.heading || 0
+        : p === race.start
+          ? 0
+          : player.yaw
+    pos.set(p.x, p.y, p.z + (p === race.start && !p.facing && !region.worldIndex ? 1.25 : 0))
     player.camY = p.y
     player.apex = pos.y
     player.ground = p.surface || p
@@ -226,8 +276,8 @@ export function createRecovery({
       }
       player.flight = 'glide'
       player.deploy = OPEN_SUIT
-      suit.visible = true
-      suit.scale.setScalar(1)
+      player.prepared = suit.visible = true
+      spread(1)
       player.vx = -25 * Math.sin(player.yaw)
       player.vz = -25 * Math.cos(player.yaw)
       player.vy = -7

@@ -24,6 +24,7 @@ export function createPickups({
   portal,
   controls,
   closet,
+  finds,
 }) {
   const { requestRespawn } = recovery
 
@@ -33,9 +34,12 @@ export function createPickups({
       const downhill = Math.max(0, -runIncline())
       powerState.surfTime -= dt * (1 - 0.2 * downhill) * mechanics.superRun.drain
       if (powerState.surfTime <= 1e-8) {
-        if (session.mode === 16 && race.nextGate > 24 && !park.flying && !powerState.superKicked)
-          requestRespawn()
+        if (session.mode === 16 && race.nextGate > 24 && !park.flying) requestRespawn(true)
         endSurf()
+        // Running out in the air keeps the run's gravity until landing.
+        // A charge held on the ground doesn't count as the air.
+        powerState.coasting =
+          !player.ground && !powerState.hover?.from && !player.swimming && !player.flight
       }
     }
     tide.step(
@@ -46,6 +50,7 @@ export function createPickups({
       !session.mode && !player.flight && !powerState.dash && !powerState.hover,
       collectRun,
     )
+    finds.step(pos, player.ground)
     for (const b of bolts) {
       b.cooldown -= dt
       if (

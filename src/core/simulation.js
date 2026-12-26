@@ -92,7 +92,7 @@ export function createSimulation({
     if (mechanics.lava.burns && pos.y <= heat && !transition.wipe && !player.crash) {
       pos.y = heat
       player.camY = pos.y
-      wreck(true)
+      wreck('lava')
     }
     if (!session.studioBlank && !transition.wipe && !player.crash && !race.won) {
       if (region.worldIndex)

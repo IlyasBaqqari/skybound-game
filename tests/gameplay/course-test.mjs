@@ -41,7 +41,10 @@ function harness(){
  const item=abilities.items.find(i=>i.kind==='surf'&&Math.hypot(i.x-pos.x,i.z-pos.z)<8)
  const r=park.ramps[origin.relayLaunch?1:initial/8]
  const pts=route.slice(initial,initial+7),t=route[initial+7]
- approach(item.x,item.z);player.yaw=player.ground.heading
+ approach(item.x,item.z)
+ // Violet waits just past gold on the relay deck.
+ if(origin.relayLaunch){const violet=abilities.items.find(i=>i.after==='surf');approach(violet.x,violet.z)}
+ player.yaw=player.ground.heading
  tap('ShiftLeft')
  let j=0,hopped=false,kick=false
  for(let n=0;n<1600&&player.ground!==t&&!race.won;n++){
@@ -52,7 +55,7 @@ function harness(){
  if(boom&&!hopped&&(boom.x-pos.x)*r.dx+(boom.z-pos.z)*r.dz<8.8){tap('Space');hopped=true}
  if(origin.relayLaunch&&park.flying&&player.vy<(early?16:late?-6:6)){
  assert(abilities.armed==='dash','stored launch dash')
- key('ShiftLeft');tick(90);key('ShiftLeft',true)
+ key('ShiftLeft');tick(112);key('ShiftLeft',true)
  while(powerState.dash)tick()
  }
  if(r.bank&&park.tilt>1.13&&!kick){tap('Space');kick=true}
@@ -65,10 +68,10 @@ function harness(){
  for(const t of route.slice(initial)){
  if(player.ground?.waterStart){initial=player.ground.order;waterLeg();if(race.won)break}
  if(t.dive){
- if(player.ground){player.yaw=player.ground.heading;controls.stickZ=-1;tap('Space')}
+ if(player.ground){if(!player.prepared)useEquipment();player.yaw=player.ground.heading;controls.stickZ=-1;tap('Space')}
  for(let n=0;n<1000&&!race.won&&gateAt()===t;n++){
  player.yaw=Math.atan2(pos.x-t.x,pos.z-t.z)
- if(!player.flight&&pos.y-below()>10)toggleSuit()
+ if(player.ground&&!player.prepared)useEquipment()
  if(player.flight)controls.stickZ=0
  tick()
  assert(!transition.wipe&&!player.crash,'canyon dive '+t.order)
@@ -94,10 +97,21 @@ function harness(){
  for(const [index,kind] of t.sequence.entries()){
  assert(abilities.armed===kind,'chain order '+t.order)
  key('ShiftLeft')
- tick(kind==='jump'?150:90)
+ tick(kind==='jump'?154:112)
  key('ShiftLeft',true)
  if(kind==='dash')while(powerState.dash&&!transition.wipe)tick()
- if(index<t.sequence.length-1)tick(kind==='jump'?(early?68:late?239:118):(early?6:late?52:24))
+ if(kind==='jump'&&t.sequence[index+1]==='jump'){
+ // Super Jump needs firm footing, so rest on the ledge halfway up.
+ const y=pos.y,rest=platforms.filter(p=>p!==prev&&p!==t&&p.y>prev.y+20&&p.y<t.y-20).sort((a,b)=>Math.hypot(a.x-pos.x,a.z-pos.z)-Math.hypot(b.x-pos.x,b.z-pos.z))[0]
+ for(let n=0;n<500&&player.ground!==rest;n++){
+ const dx=rest.x-pos.x,dz=rest.z-pos.z
+ player.yaw=Math.atan2(-dx,-dz);controls.stickZ=pos.y>rest.y?-Math.min(1,Math.hypot(dx,dz)/3):0
+ tick()
+ }
+ controls.stickZ=0;tick(30)
+ assert(player.ground===rest,'halfway ledge '+t.order+' '+[rest.x,rest.y,rest.z])
+ player.yaw=prev.heading
+ }else if(index<t.sequence.length-1)tick(kind==='jump'?(early?68:late?150:118):(early?6:late?52:24))
  }
  assert(!abilities.armed,'charge consumption')
  jumped=true
@@ -109,11 +123,12 @@ function harness(){
  assert(player.ground===prev&&abilities.armed===t.required,'takeoff '+t.order)
  const range=Math.hypot(t.x-prev.x,t.z-prev.z)-reach
  key('ShiftLeft')
- if(t.required==='dash')tick(Math.min(90,Math.round(12+78*(range-8)/22)))
- else tick(Math.min(150,Math.max(20,Math.ceil(12+(t.y-prev.y-4)*138/30.58))))
+ if(t.required==='dash')tick(range>19?112:60)
+ else tick(t.y-prev.y>12.5?154:90)
  key('ShiftLeft',true);jumped=true
  while(powerState.dash&&!transition.wipe&&!race.won)tick()
  }
+ if(t.aerial&&player.ground&&equipment.current==='wingsuit'&&!player.prepared)useEquipment()
  let ran=0
  for(let n=0;n<4400;n++){
  const guide=t.airLine?.[t.airIndex]||t
@@ -123,14 +138,13 @@ function harness(){
  if(t.aerial){
  const drop=pos.y-t.y
  if(!jumped&&Math.hypot(pos.x-prev.x,pos.z-prev.z)>4){tap('Space');jumped=true}
- if(jumped&&!player.flight&&(!t.liftOff||player.vy<=1)&&pos.y-below()>10)toggleSuit()
  if(player.flight)controls.stickZ=0
- if(player.flight==='glide'&&guide===t&&d<drop*2.15+14)toggleGlider()
- if(player.flight==='land')controls.stickZ=T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
+ if(player.flight==='glide'&&guide===t&&d<16)useEquipment()
+ if(player.flight==='land')controls.stickZ=player.dome?-Math.min(1,d/4):T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
  }else if(rail){
  if(!jumped&&Math.hypot(pos.x-prev.x,pos.z-prev.z)>3.42){tap('Space');jumped=true}
  if(d<6)player.yaw=Math.atan2(-dx,-dz)
- }else if(!jumped&&d<(session.mode===2&&[5,17].includes(t.order)?14.35:Math.hypot(player.vx,player.vz)>12?12:10)&&dx*player.vx+dz*player.vz>d*Math.hypot(player.vx,player.vz)*.88){tap('Space');jumped=true}
+ }else if(!jumped&&d<(session.mode===2&&[5,17].includes(t.order)?14.35:Math.hypot(player.vx,player.vz)>12?12:10)&&(prev.radius||Math.min(prev.w/2-Math.abs(pos.x-prev.x),prev.d/2-Math.abs(pos.z-prev.z))<1.5)&&dx*player.vx+dz*player.vz>d*Math.hypot(player.vx,player.vz)*.88){tap('Space');jumped=true}
  tick()
  ran=Math.max(ran,player.runTime)
  if(player.ground===t||player.crash||transition.wipe||race.won)break

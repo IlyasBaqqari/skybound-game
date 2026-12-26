@@ -1,12 +1,8 @@
 import { mechanics } from '../core/mechanics.js'
 
-export function createWalls({ actor, terrain, signals, collision, surf }) {
-  const { pos, player, powerState } = actor
-  const { surface, fieldFloor } = terrain
-  const { height } = surface
+export function createWalls({ actor, signals }) {
+  const { pos, player } = actor
   const { effects, feedback } = signals
-  const { nearbyWall } = collision
-  const { superWallKick } = surf
   function beginVault(hit, speed, dx, dz, rise) {
     const carry = Math.max(speed, effects.approach, 5) * 0.97
     const duration = 0.09 + 0.038 * rise
@@ -84,36 +80,12 @@ export function createWalls({ actor, terrain, signals, collision, surf }) {
       player.vz += player.wall.nz * 9
     } else if (player.wall.axis === 'x') player.vx = player.wall.n * 9
     else player.vz = player.wall.n * 9
-    player.vy = 11.4
+    player.vy = mechanics.jump.wallKick
     player.kicked = true
     player.kickLock = 0.19
     player.wallTime = player.buffer = 0
     feedback(player.runTime ? 'Wall leap' : 'Wall kick')
   }
-  function kickOffSlope() {
-    const nx = height(pos.x - 0.26, pos.z) - height(pos.x + 0.26, pos.z)
-    const nz = height(pos.x, pos.z - 0.26) - height(pos.x, pos.z + 0.26)
-    const n = Math.hypot(nx, nz)
-    if (n > 0.65) superWallKick(nx / n, nz / n)
-  }
-
-  function canKick(face) {
-    return (
-      face &&
-      !face.reachable &&
-      face.p.kind !== 'ramp' &&
-      (player.ground || player.runTime > 0 || face.inward > 0.35)
-    )
-  }
-  function trySuperKick(speed, hit) {
-    const face = player.ground ? nearbyWall(player.vx / speed, player.vz / speed) : hit
-    if (canKick(face)) {
-      superWallKick(face.axis === 'x' ? face.n : 0, face.axis === 'z' ? face.n : 0)
-    } else if (player.ground === fieldFloor && powerState.grade > 1.5) {
-      kickOffSlope()
-    }
-  }
-
   function tryVault(hit, input, speed, dx, dz) {
     player.wallTime = 0
     const into = -hit.n * (hit.axis === 'x' ? player.vx : player.vz)
@@ -126,5 +98,5 @@ export function createWalls({ actor, terrain, signals, collision, surf }) {
     return false
   }
 
-  return { tryVault, runBend, runWall, trySuperKick, wallKick }
+  return { tryVault, runBend, runWall, wallKick }
 }

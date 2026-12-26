@@ -12,6 +12,8 @@ export function createWorldScene({
   platforms,
   bolts,
   avatar,
+  session,
+  showFountains,
 }) {
   const { scene, renderer } = display
   const { scenery, clouds, tradeClouds } = skyLayers
@@ -45,6 +47,7 @@ export function createWorldScene({
 
   function finishScene() {
     batch(blocks)
+    showFountains(session.mode, region.worldIndex)
     blocks.children[0].castShadow = blocks.children[0].receiveShadow = true
     shadowCenter.set(999, 999, 999)
     renderer.shadowMap.needsUpdate = true

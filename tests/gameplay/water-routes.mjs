@@ -79,9 +79,11 @@ function harness(){
  peak=Math.max(peak,pos.y)
  if(park.flying)launch=true
  if(launch&&park.riding)caught=true
- if(launch&&player.ground===seaFloor)break
+ if(launch&&player.swimming)break
  }
- ok(caught&&peak>31&&player.ground===seaFloor&&!player.crash,'vertical return '+[peak,caught])
+ // Leaving the lip spends the run, so the way back down ends in the water.
+ ok(caught&&peak>31&&player.swimming&&!powerState.surfTime&&!player.crash,'vertical return '+[peak,caught])
+ ok(!powerState.coasting,'the landing ends the light gravity')
  console.log('Vertical return',peak)
  }
 }

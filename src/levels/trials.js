@@ -4,14 +4,15 @@ import { addBend } from '../core/curves.js'
 // turns, the first and second transfer, then the local architecture.
 // Positive numbers are climbs in metres, negatives are dash gaps.
 // Only these marked transfers use stored powers. The sequence is written
-// in firing order. Pickups on the approach are placed in reverse order.
-const pair = { moves: ['jump', 'jump'], rise: 61, gap: 2.6 }
-const crossing = { moves: ['dash', 'dash'], rise: 1.6, gap: 48 }
-const vault = { moves: ['jump', 'dash'], rise: 30, gap: 19 }
-const finale = { moves: ['jump', 'dash', 'dash'], rise: 32, gap: 48 }
+// in firing order, which is also the order of the pickups on the approach.
+// Two jumps in a row meet on a ledge halfway up.
+const pair = { moves: ['jump', 'jump'], rise: 56, gap: 11.6 }
+const crossing = { moves: ['dash', 'dash'], rise: 1.6, gap: 44 }
+const vault = { moves: ['jump', 'dash'], rise: 27, gap: 19 }
+const finale = { moves: ['jump', 'dash', 'dash'], rise: 27, gap: 44 }
 const plans = {
-  17: [28, [0, 14, 'wall'], [1, 22, 9], [2, 28, 'edge'], [1, 33, 'wall']],
-  18: [44, [0, 18, 'edge'], [-1, 'wall', 24], [0, 32, 'wall'], [1, 35, 16], [1, 'flight', 25]],
+  17: [28, [0, 14, 'wall'], [1, 22, 9], [2, 25, 'edge'], [1, 28, 'wall']],
+  18: [44, [0, 18, 'edge'], [-1, 'wall', 24], [0, 27, 'wall'], [1, 28, 16], [1, 'flight', 25]],
   19: [39, [0, -20, 'edge'], [1, -21, -20], [2, 'wall', -23], [1, -24, 'wall']],
   22: [
     44,
@@ -35,11 +36,11 @@ const plans = {
     74,
     [0, 20, 'wall'],
     [-1, 'flight', 22],
-    [0, 28, 'wall'],
-    [1, 31, 'edge'],
+    [0, 25, 'wall'],
+    [1, 26, 'edge'],
     [2, 'flight', 14],
     [2, 'wall', pair],
-    [1, 'flight', 30],
+    [1, 'flight', 26],
   ],
   25: [
     104,
@@ -55,23 +56,23 @@ const plans = {
   13: [
     22,
     [0, 26, 'wall'],
-    [1, -22, 32],
+    [1, -22, 27],
     [2, 'flight', 'wall'],
-    [1, 30, -23],
+    [1, 26, -23],
     [0, vault, 'edge'],
     [0, 'flight', -22],
     [-1, 'wall', 'edge'],
   ],
   26: [
     22,
-    [0, 30, 'wall'],
-    [0, -22, 35],
+    [0, 26, 'wall'],
+    [0, -22, 28],
     [1, 'flight', -23],
-    [2, 'curve', 30],
+    [2, 'curve', 26],
     [3, 'wall', crossing],
     [2, vault, -23],
     [2, 'flight', 'wall'],
-    [1, finale, 35],
+    [1, finale, 28],
   ],
 }
 export function trial(level, kit) {
@@ -214,11 +215,13 @@ export function trial(level, kit) {
         p.required = power
         const title = combo.map((k) => (k === 'jump' ? 'Jump' : 'Dash')).join(' → ')
         for (const [index, kind] of combo.entries()) {
-          const source = route.at(-2 - index)
+          const source = route.at(-1 - combo.length + index)
           source.relay = p
-          source.launch = index
-            ? 'Store ' + (kind === 'jump' ? 'Jump' : 'Dash') + ' · Keep it'
-            : title
+          source.firstPower = !index
+          source.launch =
+            index < combo.length - 1
+              ? 'Store ' + (kind === 'jump' ? 'Jump' : 'Dash') + ' · Keep it'
+              : title
           const color = kind === 'jump' ? blue : violet
           abilities.place(kind, source.x, source.y, source.z, source)
           for (const k of [-1, 1]) {
@@ -246,13 +249,29 @@ export function trial(level, kit) {
         }
         // A trail of rings rises above the launch stripe, then spans the gap.
         const jumps = combo.filter((k) => k === 'jump').length
-        if (jumps)
-          for (let h = 4; h < 35 * jumps; h += 5)
-            collectible(prev.x + dx * 4, prev.y + h, prev.z + dz * 4)
+        for (let step = 0; step < jumps; step++) {
+          const out = step ? half + 8 : 4
+          for (let h = 4; h < 28; h += 5)
+            collectible(prev.x + dx * out, prev.y + 28 * step + h, prev.z + dz * out)
+        }
+        if (jumps > 1) {
+          const out = half + 5.8
+          const ledge = platform(
+            prev.x + dx * out,
+            prev.y + move.rise / 2,
+            prev.z + dz * out,
+            7,
+            7,
+            style,
+            false,
+          )
+          ledge.heading = prev.heading
+          ledge.launch = 'Second Jump · Full charge'
+        }
         for (const [index, kind] of combo.entries()) {
-          const h = combo.slice(0, index + 1).filter((k) => k === 'jump').length * 35
-          const dist = (index - jumps + 1) * 30
-          const u = kind === 'jump' ? 4 : dist - 6
+          const h = combo.slice(0, index + 1).filter((k) => k === 'jump').length * 29
+          const dist = (index - jumps + 1) * 27
+          const u = kind === 'jump' ? (index ? half + 8 : 4) : dist - 6
           const v = h + (kind === 'jump' ? 0 : 4)
           const hoop = mesh(
             g,
@@ -300,10 +319,10 @@ export function trial(level, kit) {
         prev.takeoff = p.aerial = true
         if (liftOff) {
           p.liftOff = true
-          prev.launch = 'Super Jump → Wingsuit'
+          prev.launch = 'Ready suit → Super Jump'
           abilities.place('jump', prev.x, prev.y, prev.z, prev)
           for (const k of [-1, 1]) box(g, blue, k * 4.45, 0, 0, 0.45, 0.06, 10)
-          for (let h = 5; h <= 30; h += 5) collectible(prev.x, prev.y + h, prev.z)
+          for (let h = 5; h <= 26; h += 5) collectible(prev.x, prev.y + h, prev.z)
         }
         kit.slalom(prev, p, j % 2 ? 1 : -1)
         for (let k = 1; k < 4; k++)

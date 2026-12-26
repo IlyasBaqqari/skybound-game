@@ -74,7 +74,7 @@ function harness(){
  },
  storage(n){
  abilities.has=k=>['jump','dash','surf'].indexOf(k)<n
- abilities.points=n===3?12:0
+ abilities.points=n===3?9:0
  abilities.sliceCount=()=>n===3?450:0
  abilities.stack=n===3?['jump','surf','dash']:n>1?['dash']:[]
  hud()
@@ -82,12 +82,10 @@ function harness(){
  check(n?visible===[0,1,1,3][n]:$('ready').hidden,'slots '+n)
  if(n===3){
  const top=$('stack').firstElementChild
- check(!$('ready').textContent.trim()&&top.dataset.power==='dash'&&top.querySelector('svg'),'icon only')
- check(getComputedStyle(top).backgroundColor==='rgb(184, 117, 255)','filled next icon')
+ check(!$('ready').textContent.trim()&&top.dataset.power==='jump'&&top.querySelector('svg'),'icon only')
+ check(getComputedStyle(top).backgroundColor==='rgb(61, 186, 255)','filled next icon')
  check(getComputedStyle(top.nextElementSibling).color==='rgb(255, 218, 31)','queued icon')
  const rect=id=>$(id).getBoundingClientRect()
- check(rect('pick').bottom<=rect('ready').top,'selection overlap '+innerWidth)
- check(rect('pick').left>=0&&rect('pick').right<=innerWidth,'selection bounds')
  abilities.charge=.45;hud()
  check(rect('charge').bottom<=rect('stack').top,'charge overlap')
  abilities.charge=null;hud()

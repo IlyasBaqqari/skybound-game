@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 const browser=await launchBrowser()
 try{
  const page=await browser.newPage({viewport:{width:1150,height:750}})
- await page.addInitScript(existingPlayer)
+ await page.addInitScript(existingPlayer,{gear:true})
  const errors=[]
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,140))})
@@ -16,9 +16,10 @@ try{
  while(portal.cinematic)step(1/120)
  }
  window.change=level=>build(level)
+ window.places=()=>[...new Set(rings.map(r=>r.area.name))]
  window.applied=()=>{
- const wing=suit.children[0].material
- return [wing.map?.uuid||null,canopy.children.at(-1).material===wing,paint.shell.color.getHex()]
+ const wing=suit.children[0].material,dome=gear.dome.children[0].material
+ return [wing.map?.uuid||null,canopy.children.at(-1).material===wing&&(!wing.map||dome===wing),paint.shell.color.getHex()]
  }
  window.air=state=>{
  pos.set(0,223,-57);player.camY=pos.y;player.ground=null
@@ -38,17 +39,19 @@ try{
  await open()
  assert.equal(await patterns.count(),16)
  await patterns.nth(3).click()
- assert(await page.isDisabled('#equip'))
- assert.match(await page.textContent('#equip'),/1 more Pine Ridge ring/)
+ assert(await page.textContent('#lookNote'),'says what is missing')
+ assert.match(await page.textContent('#lookNote'),/1 more Pine Ridge ring/)
  await close()
  await page.evaluate(()=>window.complete('Pine Ridge'))
  assert.match(await page.textContent('#reward'),/Pine Ridge/)
  await page.click('#unlocked')
  assert.equal(await patterns.nth(3).getAttribute('aria-pressed'),'true')
- await shot('wing')
- await page.click('#canopyView')
- await shot('canopy')
- await page.click('#equip')
+ // The wrap comes on its roll first, then the icons try it on the gear.
+ const models=page.locator('#gearViews button')
+ assert.equal(await models.count(),3)
+ assert.equal(await models.first().getAttribute('data-model'),'roll')
+ for(const id of ['wingsuit','glider']){await page.click('#gearViews [data-model='+id+']');await shot(id)}
+ await page.click('#wardrobe :is(#looks,#patterns) button[aria-pressed=true]:visible')
  const [texture,both]=await applied()
  assert(texture&&both)
  await close()
@@ -63,17 +66,16 @@ try{
  await shot('chute')
  await open()
  assert(await patterns.nth(3).getAttribute('data-worn')!==null)
- await patterns.nth(0).click();await page.click('#equip')
+ await patterns.nth(0).click()
  assert.equal((await applied())[0],null)
  await close()
  await page.evaluate(()=>{window.change(0);for(const name of ['Basecamp','Trails'])window.complete(name)})
  await open()
- await patterns.last().click();await page.click('#equip')
+ await patterns.last().click()
  const gold=(await applied())[0]
  assert(gold&&gold!==restored)
  await page.click('#lookTab')
  await page.locator('#looks button').nth(1).click()
- await page.click('#equip')
  assert.deepEqual(await applied(),[gold,true,0x00baa7])
  await page.click('#gearTab')
  for(const [width,height] of [[390,844],[812,375],[360,640]]){
@@ -101,14 +103,32 @@ try{
  await page.reload();await open()
  assert.equal((await applied())[0],null)
  await patterns.last().click()
- assert(!await page.isDisabled('#equip'))
+ assert(!await page.textContent('#lookNote'))
  await close()
- await page.evaluate(()=>{for(const name of [...document.querySelectorAll('#patterns button>span:first-of-type')].map(el=>el.firstChild.textContent))window.complete(name)})
+ await page.evaluate(()=>{for(const name of window.places())window.complete(name)})
  assert.deepEqual(await page.evaluate(()=>window.progress()),[300,11,11])
  await open()
  const designs=await page.evaluate(()=>[...document.querySelectorAll('#patterns canvas')].map(canvas=>canvas.toDataURL()))
  assert.equal(new Set(designs).size,16)
  assert.equal(await page.locator('#patterns button:not([data-worn]) .lock svg').count(),0)
+ // Escape during a crate's reveal shows the instructions. The game stays paused behind them.
+ const finder=await browser.newPage({viewport:{width:900,height:600}})
+ await finder.addInitScript(existingPlayer)
+ await injectMain(finder,`window.openCrate=()=>{pos.copy(mountain.mountainPath.at(-1));finds.step(pos,true)};window.isPaused=()=>session.paused`)
+ await finder.goto(baseURL)
+ // Browsers only let a page keep a dialog open once the player has done something.
+ await finder.keyboard.press('KeyW');await finder.evaluate(()=>window.openCrate())
+ // Hold the reveal still, so a slow machine can't finish it before Escape.
+ await finder.evaluate(()=>{window.frames=window.requestAnimationFrame;window.requestAnimationFrame=()=>0})
+ assert.equal(await finder.locator('#guideCard.revealing[open]').count(),1,'reveal starts')
+ await finder.keyboard.press('Escape')
+ assert.equal(await finder.locator('#guideCard.revealing').count(),0,'Escape skips the reveal')
+ assert.deepEqual(await finder.evaluate(()=>[document.querySelector('#guideCard').open,window.isPaused()]),[true,true],'paused behind the card')
+ await finder.evaluate(()=>{window.requestAnimationFrame=window.frames})
+ await finder.click('#guideCard button')
+ // Closing the card resumes.
+ await finder.waitForFunction(()=>!window.isPaused(),null,{timeout:10000})
+ await finder.close()
  assert.deepEqual(errors,[])
  console.log('Flight gear pairing, locks, saves, level carryover, Trails, mobile OK')
 }finally{await browser.close()}
