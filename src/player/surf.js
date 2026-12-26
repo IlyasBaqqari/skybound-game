@@ -75,7 +75,8 @@ export function createSurf({
       Math.hypot(player.vx, player.vz) > 2 ? Math.atan2(-player.vx, -player.vz) : player.yaw
     if (player.swimming) {
       player.swimming = false
-      body.rotation.x = body.position.y = 0
+      body.rotation.x = 0
+      body.position.set(0, 0, 0)
       pos.y = player.apex = seaFloor.y = waterAt(pos.x, pos.z)
       player.vy = 0
       player.ground = seaFloor

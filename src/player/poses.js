@@ -363,6 +363,42 @@ export function createPoses({ body, limbs, pose }) {
       ],
     ),
   }
+  // Bursting up out of water: arms thrown high and legs streaming, then a tuck to land.
+  jumps.breach = track(
+    [
+      0,
+      pair([-0.1, 0.03], [-0.3, 0.03]),
+      [0.15, 0.3],
+      pair([1.5, 0.35], [1.2, 0.4]),
+      pair(0.3),
+      { pitch: -0.12, stretch: 0.06, gaze: 0.2 },
+    ],
+    [
+      0.25,
+      pair([0.1, 0.04], [-0.42, 0.05]),
+      [0.35, 0.4],
+      pair([2.55, 0.42], [2.3, 0.5]),
+      pair(0.18),
+      { pitch: 0.12, stretch: 0.09, gaze: 0.25 },
+    ],
+    [
+      0.55,
+      pair([0.95, 0.08], [0.1, 0.1]),
+      [1.25, 1.1],
+      pair([1.1, 1.05], [0.9, 1.1]),
+      pair(0.4),
+      { pitch: 0.02 },
+    ],
+    [
+      0.82,
+      pair([0.85, 0.07], [-0.2, 0.09]),
+      [0.55, 1.1],
+      pair([0.05, 0.95], [0.12, 0.9]),
+      pair(0.5),
+      { pitch: -0.08 },
+    ],
+    [1, ...touch, { pitch: -0.08 }],
+  )
   // Still going down long after the jump: arms riding high and legs trailing.
   const drop = {
     ...still,
@@ -420,7 +456,8 @@ export function createPoses({ body, limbs, pose }) {
       now.stretch = 0.17 * shot - 0.07 * sin(PI * smoothstep(up, 0.35, 0.8)) * (1 - shot)
       now.gaze = 0.5 * shot
     } else {
-      if (kind === 'kick') now = flow(jumps.kick, t)
+      if (kind === 'breach') now = flow(jumps.breach, t)
+      else if (kind === 'kick') now = flow(jumps.kick, t)
       else if (kind === 'leap')
         now = blend(flow(jumps.hop, t), flow(jumps.leap, t), lerp(0.55, 1, power))
       else {
@@ -586,80 +623,165 @@ export function createPoses({ body, limbs, pose }) {
     })
   }
 
+  // Swimming. `stroke` runs from treading water at 0 to a front crawl at 1, and `under` is
+  // how far they've plunged below the surface. `rising` turns a sink into a push back up.
+  const tread = { legs: [], knees: [], arms: [], elbows: [] },
+    crawl = new T.Quaternion(),
+    angle = new T.Euler()
+  function swim({ phase, stroke, under, tilt, rising, fast }) {
+    const sides = [-1, 1],
+      calm = 1 - under
+    // Legs circle one after the other, and the hands scull out and in on the water.
+    sides.forEach((k, i) => {
+      const turn = phase + (k > 0 ? PI : 0),
+        scull = phase * 0.8 + 0.4 * k
+      tread.legs[i] = [0.55 + 0.32 * sin(turn), 0.26 + 0.12 * cos(turn), 0.15].map((v, j) =>
+        lerp(v, [0.04, 0.05, 0][j], fast),
+      )
+      tread.knees[i] = lerp(0.95 + 0.5 * cos(turn - 0.3), 0.2, fast)
+      tread.arms[i] = [0.62 + 0.2 * cos(scull), 0.72 + 0.34 * sin(scull), 0.35 * cos(scull)]
+      tread.elbows[i] = 0.6 + 0.26 * sin(scull - 0.9)
+      // Going under, the arms float up. On the spot they then sweep down to drive for the
+      // surface, and on the move they stay ahead for a glide into the first stroke.
+      const kick = phase * 3 + (k > 0 ? PI : 0),
+        sunk = {
+          leg: [lerp(0.05 + 0.08 * k, 0.3 * sin(kick), rising), 0.05],
+          knee: lerp(0.16, 0.34 + 0.24 * cos(kick), rising),
+          arm: [
+            lerp(lerp(1.5, 0.12, rising), 1.6 + 0.8 * rising, fast),
+            lerp(lerp(0.95, 0.42, rising), 0.75 - 0.4 * rising, fast),
+          ],
+          elbow: lerp(0.35, 0.2, rising),
+        }
+      tread.legs[i] = tread.legs[i].map((v, j) => lerp(v, sunk.leg[j] ?? 0, under))
+      tread.arms[i] = tread.arms[i].map((v, j) => lerp(v, sunk.arm[j] ?? 0, under))
+      tread.knees[i] = lerp(tread.knees[i], sunk.knee, under)
+      tread.elbows[i] = lerp(tread.elbows[i], sunk.elbow, under)
+    })
+    const go = stroke * calm,
+      reach = phase + 0.3 * sin(phase)
+    hold('swim', {
+      ...tread,
+      soles: [lerp(-0.2, -0.75, max(stroke, under)), lerp(-0.2, -0.75, max(stroke, under))],
+      // The body rolls towards whichever arm is reaching ahead, and lengthens with it.
+      twist: -0.34 * cos(phase) * go,
+      stretch: 0.03 * cos(2 * phase) * go + 0.06 * under + 0.012 * sin(phase * 2) * (1 - go) * calm,
+      gaze: 0.12 * go,
+      fold: 0.06 * go,
+    })
+    limbs.forEach(({ leg, arm, k }, i) => {
+      // One arm pulls back beneath the body while the other comes over, out of the water.
+      const at = reach + (k > 0 ? PI : 0),
+        pull = max(0, sin(at)),
+        over = max(0, -sin(at)),
+        kick = phase * 3 + (k > 0 ? PI : 0)
+      arm.quaternion.slerp(
+        crawl.setFromEuler(angle.set(2.75 - at, 0, k * (0.26 + 0.5 * over + 0.06 * pull))),
+        go,
+      )
+      leg.quaternion.slerp(crawl.setFromEuler(angle.set(0.02 + 0.3 * sin(kick), 0, k * 0.05)), go)
+      pose.elbows[i] = lerp(pose.elbows[i], 0.16 + 0.55 * pull + 0.5 * over, go)
+      pose.knees[i] = lerp(pose.knees[i], 0.3 + 0.24 * cos(kick), go)
+    })
+    // Turn about the waist, held just under the surface when flat and lower when upright.
+    const bob = (0.035 * sin(phase * 0.8) * (1 - go) + 0.03 * cos(2 * phase) * go) * calm,
+      waist = 0.9 + lerp(-0.27, -0.08, go) * calm + bob
+    body.rotation.set(tilt, 0, 0)
+    body.position.set(0, waist - 0.9 * cos(tilt), -0.9 * sin(tilt))
+  }
+
+  const climbs = {
+    // The front foot steps straight up while the far hand takes some weight, then both push.
+    vault: track(
+      [
+        0,
+        pair([1.1, 0.05], [-0.62, 0.05]),
+        [1.1, 0.4],
+        pair([-0.6, 0.26], [1.15, 0.22]),
+        [0.8, 0.6],
+        { pitch: -0.08, stretch: 0.04, gaze: 0.05 },
+      ],
+      [
+        0.26,
+        pair([1.78, 0.07], [-0.66, 0.06]),
+        [1.85, 0.3],
+        pair([-0.85, 0.42], [0.95, 0.24]),
+        [0.75, 0.6],
+        { pitch: -0.26, stretch: -0.05, fold: -0.16 },
+      ],
+      [
+        0.5,
+        pair([1.42, 0.06], [-0.6, 0.06]),
+        [1.42, 0.55],
+        pair([-0.6, 0.55], [0.4, 0.34]),
+        [0.6, 0.6],
+        { pitch: -0.3, stretch: -0.02, fold: -0.12 },
+      ],
+      [
+        0.75,
+        pair([1, 0.05], [-0.45, 0.05]),
+        [0.8, 0.95],
+        pair([-0.4, 0.4], [0.4, 0.26]),
+        [0.8, 0.9],
+        { pitch: -0.22, stretch: 0.05 },
+      ],
+    ),
+    // Caught with both hands at full stretch, drawn up to the chest, then stepped onto.
+    haul: track(
+      [
+        0,
+        pair([0.8, 0.07], [-0.4, 0.05]),
+        [0.9, 0.6],
+        pair([2.3, 0.14]),
+        pair(0.4),
+        { pitch: 0.04, stretch: 0.05, gaze: 0.3 },
+      ],
+      [
+        0.17,
+        pair([0.62, 0.08], [-0.2, 0.06]),
+        [0.85, 0.7],
+        pair([2.5, 0.1]),
+        pair(0.3),
+        { pitch: 0.1, stretch: 0.1, fold: 0.1, gaze: 0.35 },
+      ],
+      [
+        0.42,
+        pair([1.45, 0.12], [0.02, 0.06]),
+        [1.75, 0.65],
+        pair([1.35, 0.2]),
+        pair(0.75),
+        { pitch: -0.08, stretch: 0.02, fold: -0.25, gaze: 0.2 },
+      ],
+      [
+        0.6,
+        pair([1.85, 0.12], [-0.12, 0.05]),
+        [1.95, 0.35],
+        pair([0.5, 0.26]),
+        pair(0.5),
+        { pitch: -0.26, stretch: -0.06, fold: -0.42, gaze: 0.1 },
+      ],
+      [
+        0.82,
+        pair([1.1, 0.06], [-0.42, 0.05]),
+        [0.95, 0.9],
+        pair([-0.4, 0.34], [0.45, 0.28]),
+        [0.8, 0.85],
+        { pitch: -0.27, stretch: 0.04, fold: -0.1 },
+      ],
+    ),
+  }
+
   // Up onto a ledge. A low one is a big step with a hand down for balance. A high one is
   // caught with both hands, pulled up to the chest, then stepped onto. Either way the front
   // foot plants on top and the run carries on from it. `grip` finds where each hand goes.
   function climb(t, high, lead, grip) {
-    const order = (pair) => mirror(lead, pair)
-    const hang = {
-      legs: order([
-        [0.7, 0.08],
-        [-0.3, 0.05],
-      ]),
-      knees: order([0.95, 0.75]),
-      arms: [
-        [2.5, 0.1],
-        [2.5, 0.1],
-      ],
-      elbows: [0.35, 0.35],
-      fold: 0.1,
-      lean: 0.08,
-      stretch: 0.09,
-      gaze: 0.35,
-    }
-    const press = {
-      legs: order([
-        [1.95, 0.14],
-        [0.05, 0.05],
-      ]),
-      knees: order([2, 0.3]),
-      arms: [
-        [0.6, 0.22],
-        [0.6, 0.22],
-      ],
-      elbows: [0.5, 0.5],
-      fold: -0.5,
-      lean: -0.24,
-      stretch: -0.05,
-      gaze: 0.12,
-    }
-    const step = {
-      legs: order([
-        [1.5, 0.06],
-        [-0.62, 0.05],
-      ]),
-      knees: order([1.5, 0.45]),
-      arms: order([
-        [-0.75, 0.24],
-        [0.75, 0.2],
-      ]),
-      elbows: order([0.9, 0.7]),
-      fold: -0.16,
-      lean: -0.24,
-      stretch: 0.03,
-      gaze: 0,
-    }
-    // The hips come through over the planted foot.
-    const rise = {
-      ...step,
-      legs: order([
-        [1.05, 0.05],
-        [-0.4, 0.05],
-      ]),
-      knees: order([0.95, 0.95]),
-      lean: -0.3,
-    }
-    const pulled = blend(hang, press, smoothstep(t, 0.16, 0.5))
-    const now = blend(
-      blend(step, pulled, high),
-      rise,
-      smoothstep(t, lerp(0.3, 0.5, high), lerp(0.62, 0.76, high)),
-    )
+    const now = blend(flow(climbs.vault, t), flow(climbs.haul, t), high)
+    for (const name of ['legs', 'arms', 'knees', 'elbows']) now[name] = mirror(lead, now[name])
     hold('climb', now)
     body.position.set(0, 0, 0)
-    body.rotation.x = now.lean
-    body.rotation.z = -lead * 0.1 * (1 - high) * sin(PI * min(1, t * 1.4))
-    const grasp = smoothstep(t, 0, 0.14) * (1 - smoothstep(t, 0.54, 0.76))
+    body.rotation.x = now.pitch
+    body.rotation.z = -lead * 0.13 * (1 - high) * sin(PI * min(1, t * 1.5)) ** 2
+    const grasp = smoothstep(t, 0, 0.2) * (1 - smoothstep(t, 0.42, 0.7))
     pose.grips = limbs.map(({ k }) => ({ ...grip(k), hold: k === -lead ? grasp : grasp * high }))
   }
 
@@ -730,6 +852,7 @@ export function createPoses({ body, limbs, pose }) {
     superLeap,
     wallRun,
     climb,
+    swim,
     flail,
     dash,
     wingsuit,

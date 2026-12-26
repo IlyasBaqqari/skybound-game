@@ -61,8 +61,9 @@ const feel = {
   air: { arm: [15, 0.62], leg: [21, 0.76], elbow: [15, 0.52], knee: [21, 0.72] },
   surf: { arm: [30, 0.75], leg: [100, 1], elbow: [28, 0.6], knee: [100, 1] },
   charge: { arm: [34, 0.8], leg: [48, 0.9], elbow: [32, 0.75], knee: [48, 0.9] },
-  climb: { arm: [44, 0.9], leg: [34, 0.85], elbow: [40, 0.85], knee: [38, 0.85] },
+  climb: { arm: [32, 0.85], leg: [30, 0.85], elbow: [30, 0.8], knee: [32, 0.85] },
   dash: { arm: [30, 0.75], leg: [28, 0.8], elbow: [28, 0.65], knee: [28, 0.8] },
+  swim: { arm: [21, 0.82], leg: [26, 0.8], elbow: [18, 0.65], knee: [25, 0.75] },
   other: { arm: [17, 0.8], leg: [17, 0.85], elbow: [17, 0.7], knee: [20, 0.85] },
 }
 
@@ -97,7 +98,8 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     glance = 0,
     glanceTo = 0,
     nextGlance = 3,
-    wideEyes = 0
+    wideEyes = 0,
+    hurry = 12
   const goal = new T.Vector3(),
     palm = new T.Vector3(),
     turned = new T.Quaternion(),
@@ -202,6 +204,8 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     clock += dt
     const changed = mode !== mode0
     if (changed) {
+      // Water slows every change of posture.
+      hurry = mode === 'swim' || mode0 === 'swim' ? 5.5 : mode === 'climb' ? 14 : 12
       settled = mode0 ? 0 : 1
       if (mode0 === 'air' && mode === 'ground') {
         squash.kick(-clamp(-rise0 * 0.08, 0.3, 1.5))
@@ -210,8 +214,14 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
         trunk.kick(-clamp(-rise0 * 0.07, 0.1, 1.3))
       }
       if (mode0 === 'ground' && mode === 'air' && rise > 2) squash.kick(1.5)
+      if (mode0 === 'swim' && mode === 'air') squash.kick(2)
+      if (mode0 === 'swim' && mode === 'ground') dip.kick(2.5)
+      if (mode === 'swim' && rise < -4) squash.kick(clamp(rise * 0.13, -1.8, -0.5))
       if (mode0 === 'charge') squash.kick(2.3)
-      if (mode0 === 'climb' && mode === 'ground') squash.kick(-0.9)
+      if (mode0 === 'climb' && mode === 'ground') {
+        squash.kick(-0.7)
+        dip.kick(3)
+      }
       mode0 = mode
     }
     // A Super Run leaves and meets the ground without changing pose.
@@ -279,16 +289,18 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
       // Toes push off behind and lift in front. They point in the air.
       const toe = wide
         ? -0.75
-        : mode === 'air'
-          ? -0.42 + clamp(-rise * 0.03, 0, 0.5)
-          : limb.bend -
-            2 * Math.atan2(legNow.x, legNow.w) -
-            body.rotation.x * (held?.soles ? 1 : 0.7) +
-            (held?.soles?.[i] ?? 0)
+        : mode === 'swim'
+          ? (held?.soles?.[i] ?? -0.5)
+          : mode === 'air'
+            ? -0.42 + clamp(-rise * 0.03, 0, 0.5)
+            : limb.bend -
+              2 * Math.atan2(legNow.x, legNow.w) -
+              body.rotation.x * (held?.soles ? 1 : 0.7) +
+              (held?.soles?.[i] ?? 0)
       limb.toe = damp(
         limb.toe,
         clamp(still ? limb.bend - at : toe, -0.85, 0.8),
-        held?.soles ? 60 : 18,
+        held?.soles && grounded ? 60 : 18,
         dt,
       )
       foot.rotation.x = limb.toe
@@ -374,7 +386,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     rollWas = body.rotation.z + rig.rotation.z
     middle.copy(drift).applyQuaternion(undo.copy(body.quaternion).invert())
     rig.position.add(middle)
-    const letGo = Math.exp(-dt * (mode === 'climb' ? 20 : 13))
+    const letGo = Math.exp(-dt * hurry)
     pitchLeft *= letGo
     rollLeft *= letGo
     drift.multiplyScalar(letGo)
@@ -404,7 +416,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     const watch = mode === 'air' && !wide ? clamp(rise * 0.022, -0.3, 0.14) : 0
     head.rotation.x = damp(head.rotation.x, nod + watch + (held?.gaze ?? 0), 13, dt)
     // Eyes stay on the target however far the shoulders are wound.
-    head.rotation.y = turning + split * 0.1 * min(1, pace) + coil * 0.92
+    head.rotation.y = turning + split * 0.1 * min(1, pace) + coil * 0.92 - 0.8 * (held?.twist ?? 0)
     head.rotation.z =
       -body.rotation.z * 0.55 - lean * 0.55 - hips * 0.3 - shift * 0.03 + glance * 0.07
 

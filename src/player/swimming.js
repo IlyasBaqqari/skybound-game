@@ -24,7 +24,7 @@ export function createSwimming({
 }) {
   const { waterAt, deepWater, wet } = water
   const { clearFlight } = recovery
-  const { body, runner, limbs } = avatar
+  const { body, runner, poses } = avatar
   const { move } = collision
   const { height } = surface
   const { finishLanding } = landing
@@ -42,29 +42,39 @@ export function createSwimming({
     park.reset()
     powerState.floating = powerState.coasting = powerState.dashCarry = false
     player.swimming = true
+    player.leap = player.takeoff = null
     player.sliding = player.slipping = false
     player.cutAway = false
     player.ground = player.climb = player.pivot = null
     player.buffer = player.grace = player.edgeTime = player.wallTime = player.runTime = 0
     player.pace = player.chain = 0
     hideFlow()
-    player.vy = -Math.min(17, Math.sqrt(Math.max(0, drop)) * 1.9)
+    // Even a small hop has the weight to take them under for a moment.
+    player.vy = drop > 0.1 ? -Math.min(17, 3.6 + Math.sqrt(drop) * 4.6) : 0
     // Wading in starts from where they stand. A fall goes under from the surface.
     const level = waterAt(pos.x, pos.z)
     pos.y = T.MathUtils.clamp(pos.y, level - SWIM_DEPTH, level)
     player.apex = level
     effects.actionTime = 0
+    // Carry on from however they were held in the air.
+    player.stroke = player.under = 0
+    player.tilt = T.MathUtils.clamp(body.rotation.x, -1.2, 0.3)
+    player.entry = T.MathUtils.smoothstep(drop, 0, 0.3)
+    player.phase = 0
   }
 
   function swim(dt, dx, dz) {
-    if (player.buffer > 0 && pos.y >= waterline - 1) {
+    if (player.buffer > 0 && pos.y >= waterline - 1.4) {
       player.swimming = false
       player.buffer = 0
       player.vy = mechanics.jump.swimExit
       player.apex = pos.y
+      player.takeoff = { breach: true }
+      spray.impact(pos, waterAt(pos.x, pos.z), 1.1)
       return
     }
-    player.buffer = 0
+    // A jump pressed on the way back up waits for the surface.
+    player.buffer = Math.max(0, player.buffer - dt)
     // Water takes the pace off a run over a few strokes.
     player.vx = T.MathUtils.damp(player.vx, dx * WALK, 7, dt)
     player.vz = T.MathUtils.damp(player.vz, dz * WALK, 7, dt)
@@ -91,33 +101,37 @@ export function createSwimming({
       return
     }
     const surface = waterline - 0.92
-    // Buoyancy eases off near the surface so they settle instead of stopping dead.
-    player.vy = Math.min(3.8, player.vy + dt * 22, Math.max(0.05, (surface - pos.y) * 7))
+    // Water carries them like a soft spring: they sink, slow, float up and settle.
+    player.vy = Math.min(3.8, player.vy + ((surface - pos.y) * 17 - player.vy * 3.5) * dt)
     pos.y = Math.max(bed, pos.y + player.vy * dt)
     if (pos.y <= bed) player.vy = Math.max(0, player.vy)
-    if (player.vy >= 0 && pos.y >= surface) {
-      pos.y = Math.max(surface, bed)
-      player.vy = 0
-    }
     player.camY = T.MathUtils.damp(player.camY, Math.max(pos.y, waterline - 1.6), 7, dt)
     if (dx || dz) {
       // Beside a bank, turn partly along it.
       const x = dx * WALK * dt + pos.x - lastX,
         z = dz * WALK * dt + pos.z - lastZ
       const angle = Math.atan2(-x, -z) - runner.rotation.y
-      runner.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 18)
+      runner.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 10)
     }
     player.slidePose = T.MathUtils.damp(player.slidePose, 0, 12, dt)
-    player.phase += dt * 5
-    player.afloat = T.MathUtils.damp(player.afloat, 1, 7, dt)
-    body.rotation.x = -0.58 * player.afloat
-    body.rotation.z = 0
-    body.position.y = (0.17 + 0.07 * Math.sin(player.phase)) * player.afloat
-    for (const { leg, arm, k } of limbs) {
-      leg.rotation.x = k * 0.38 * Math.sin(player.phase)
-      arm.rotation.z = k * (0.98 + 0.42 * Math.sin(player.phase))
-      arm.rotation.x = 0.9 * Math.cos(player.phase)
-    }
+    pose(dt, surface)
+  }
+
+  // Upright while treading water, stretched out along the surface on the move. Each eases into
+  // the next.
+  function pose(dt, surface) {
+    const { damp, lerp, smoothstep } = T.MathUtils,
+      speed = Math.hypot(player.vx, player.vz),
+      fast = smoothstep(speed, 1.2, 6)
+    player.entry = Math.max(0, player.entry - dt / 0.85)
+    // A landing glides on under its own weight before the first stroke.
+    const held = smoothstep(player.entry, 0, 0.75),
+      deep = Math.max(smoothstep(surface - pos.y, 0.15, 0.8), held)
+    player.stroke = damp(player.stroke, fast * (1 - held), 4.5, dt)
+    player.under = damp(player.under, deep, deep > player.under ? 15 : 5, dt)
+    player.tilt = damp(player.tilt, lerp(-0.1, -1.2, fast) * (1 - 0.6 * held), 5, dt)
+    player.phase += dt * lerp(3.3, 6.6, player.stroke) * (1 - 0.75 * held)
+    poses.swim({ ...player, fast, rising: smoothstep(player.vy, -3, 1.5) })
   }
   return { splash, swim }
 }

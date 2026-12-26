@@ -72,14 +72,13 @@ export function createLanding({
     const c = player.climb
     c.t = Math.min(1, c.t + dt / c.duration)
     const { smoothstep, lerp } = T.MathUtils
-    // Up the face first, then over the top, so the body never passes through the edge.
+    // Up the face first, then over the top, so the body never passes through the edge. The
+    // climb picks up whatever speed they arrived with and eases out at the top.
     const high = smoothstep(c.rise, 0.85, 1.25),
-      up = lerp(
-        Math.sin((Math.min(1, c.t / 0.62) * Math.PI) / 2),
-        // A beat to hang from the ledge before the pull.
-        smoothstep(c.t, 0.02, 0.76),
-        high,
-      ),
+      rising = lerp(0.54, 0.8, high),
+      at = Math.min(1, c.t / rising),
+      push = T.MathUtils.clamp((c.lift * c.duration * rising) / c.rise, 0.5, 2.2),
+      up = at * at * (3 - 2 * at) + push * at * (1 - at) ** 2,
       // Forward pace joins the run's on both sides, so nothing lurches as they stand up.
       wait = 0.25 * high,
       along = Math.max(0, (c.t - wait) / (1 - wait)),
@@ -87,17 +86,17 @@ export function createLanding({
       over =
         along * along * (3 - 2 * along) +
         pace * (along ** 3 - along * along) +
-        pace * (1 - high) * (along ** 3 - 2 * along * along + along)
-    pos.y = lerp(c.y, c.p.y, up) + 0.14 * (1 - high) * Math.sin(Math.PI * c.t)
+        0.55 * pace * (1 - high) * (along ** 3 - 2 * along * along + along)
+    pos.y = lerp(c.y, c.p.y, up) + 0.1 * (1 - high) * Math.sin(Math.PI * c.t) ** 2
     pos[c.axis] = c.from - c.n * c.travel * Math.min(1, over)
-    player.camY = T.MathUtils.damp(player.camY, pos.y, 14, dt)
+    player.camY = T.MathUtils.damp(player.camY, pos.y, 10, dt)
     // Turn part of the way to the ledge. They keep heading wherever they were going.
     const across = c.axis === 'x' ? 'z' : 'x',
       side = c.axis === 'x' ? player.vz : player.vx,
       ahead = Math.max(0.1, Math.hypot(player.vx, player.vz)),
       way = { [c.axis]: -c.n, [across]: (side / ahead) * lerp(1, 0.7, high) }
     const angle = Math.atan2(-way.x, -way.z) - runner.rotation.y
-    runner.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 16)
+    runner.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 12)
     // Hands plant on the platform just inside its lip, either side of the runner.
     const lip = c.p[c.axis] + (c.n * (c.axis === 'x' ? c.p.w : c.p.d)) / 2,
       yaw = runner.rotation.y,

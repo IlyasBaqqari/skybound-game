@@ -238,14 +238,15 @@ export function createLocomotion({
       pull = gravityFor(powerState),
       span = (2 * Math.max(0, vy)) / pull,
       height = (vy * vy) / (2 * pull)
-    const { edge = false, kick = false, chain = 0 } = player.takeoff ?? {}
+    const { edge = false, kick = false, breach = false, chain = 0 } = player.takeoff ?? {}
     player.takeoff = null
     const { smoothstep } = T.MathUtils,
       speed = Math.hypot(player.vx, player.vz),
       light = powerState.flowTime > 0 || powerState.floating
     let kind = 'free'
     if (vy > 0) {
-      if (kick) kind = 'kick'
+      if (breach) kind = 'breach'
+      else if (kick) kind = 'kick'
       else if (powerState.boostJump || height > 7) kind = 'launch'
       else if (light && height > 1.8) kind = 'float'
       else if (edge) kind = 'leap'
@@ -343,10 +344,6 @@ export function createLocomotion({
       })
       poseWall(dt)
     }
-    // Coming out of the water, they rise back to upright.
-    player.afloat = T.MathUtils.damp(player.afloat, 0, 9, dt)
-    body.rotation.x -= 0.58 * player.afloat
-    body.position.y += 0.17 * player.afloat
     poseSlide(dt)
     flail(dt)
   }

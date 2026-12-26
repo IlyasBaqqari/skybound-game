@@ -23,7 +23,12 @@ export function createPlayer(avatar, abilities) {
     crash: null,
     swimming: false,
     // How far they've levelled out in the water, from 0 to 1.
-    afloat: 0,
+    // How stretched out a swimmer is, how far tipped forward, and how deep under.
+    stroke: 0,
+    tilt: 0,
+    under: 0,
+    // Counts down from 1 as a landing in water turns into swimming.
+    entry: 0,
     cutAway: false,
     prepared: false,
     dome: false,
