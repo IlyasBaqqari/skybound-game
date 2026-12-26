@@ -20,6 +20,7 @@ export function setupTemplate(game, item) {
   } = game
   region.studioBlank = session.studioBlank = !!item?.empty
   blocks.visible = grove.visible = !session.studioBlank
+  if (item?.empty) game.balloons.visible = false
   // World files start from an empty world, so there is nothing to clear.
   if (!item || item.file) return
   const geo = landscapeSource.mesh.geometry

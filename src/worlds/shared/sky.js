@@ -1,7 +1,8 @@
 import * as T from 'three'
+import { makeBalloon } from './balloon.js'
 
 export function createSky({ geometry, scene, getFocus }) {
-  const { group, rand, mesh, white, rock, box, navy, orange, batch } = geometry
+  const { group, rand, mesh, white, rock, orange, batch } = geometry
 
   const scenery = group(scene)
   for (let i = 0; i < 85; i++) {
@@ -36,30 +37,12 @@ export function createSky({ geometry, scene, getFocus }) {
       )
   }
 
+  // Highland Park's own balloons. Other worlds can place them as props.
+  const balloons = group(scene)
   function balloon(x, y, z, s, c) {
-    const g = group(scenery, x, y, z)
+    const g = group(balloons, x, y, z)
     g.scale.setScalar(s)
-    for (let i = 0; i < 12; i++) {
-      const points = [
-        [0.46, -2.2],
-        [0.65, -1.66],
-        [1.52, -0.46],
-        [1.72, 0.4],
-        [1.54, 1.19],
-        [0.98, 1.78],
-        [0, 2],
-      ].map((p) => new T.Vector2(...p))
-      mesh(
-        g,
-        new T.LatheGeometry(points, 2, (i * Math.PI) / 6, Math.PI / 6),
-        i % 2 ? 0xfff7d7 : c,
-        0,
-        0,
-        0,
-      )
-    }
-    for (let k of [-1, 1]) box(g, navy, k * 0.36, -2.6, 0, 0.05, 1, 0.05)
-    box(g, 0xb8672e, 0, -3.2, 0, 0.87, 0.65, 0.87)
+    makeBalloon(geometry, g, c)
   }
   balloon(-25, 14, -52, 1.6, orange)
   balloon(23, 15, -65, 2, 0xff4e42)
@@ -68,6 +51,7 @@ export function createSky({ geometry, scene, getFocus }) {
   balloon(132, 69, -123, 4, 0xf53b42)
   balloon(172, 90, 184, 5, orange)
   batch(scenery)
+  batch(balloons)
 
   function cloudBatch(g) {
     batch(g)
@@ -116,5 +100,5 @@ export function createSky({ geometry, scene, getFocus }) {
       )
   }
   cloudBatch(tradeClouds)
-  return { scenery, clouds, cloudBatch, tradeClouds }
+  return { scenery, balloons, clouds, cloudBatch, tradeClouds }
 }

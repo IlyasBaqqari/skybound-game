@@ -1027,6 +1027,7 @@ if (inStudio) {
   import('./studio/index.js').then(async ({ createStudio }) => {
     studio = await createStudio({
       clouds: [lowClouds, skyLayers.clouds, skyLayers.tradeClouds],
+      balloons: skyLayers.balloons,
       display,
       lighting,
       terrain,

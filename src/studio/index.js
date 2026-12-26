@@ -1009,7 +1009,10 @@ export async function createStudio(game) {
       layer.add(m)
     }
     renderer.shadowMap.needsUpdate = true
+    // Keep the tool in hand, such as Extrude, while the piece is drawn again.
+    const held = mode
     select(selected)
+    if (current() && held !== 'select') tool(held)
     colliders()
   }
   function refresh(soil = false) {
@@ -1321,7 +1324,11 @@ export async function createStudio(game) {
       return
     }
     commitSource()
-    positionAsset(models.get(o.id), o)
+    // Neighbours and water settle around a land shape once it has moved.
+    if (o.kind === 'Terrain') {
+      syncLand()
+      for (const land of lands()) positionAsset(models.get(land.id), land)
+    } else positionAsset(models.get(o.id), o)
     fields()
     colliders()
     renderer.shadowMap.needsUpdate = true
@@ -1479,6 +1486,7 @@ export async function createStudio(game) {
     current,
     change,
     (s) => {
+      if (s.kind === 'Terrain') volume.land()
       positionAsset(models.get(s.id), s)
       if (isArea()) areas.follow(s)
       else commitSource()

@@ -16,7 +16,7 @@ export function createWorldScene({
   showFountains,
 }) {
   const { scene, renderer } = display
-  const { scenery, clouds, tradeClouds } = skyLayers
+  const { scenery, balloons, clouds, tradeClouds } = skyLayers
   const { sky, sun } = lighting
   const { shadowCenter } = avatar
   const { batch } = geometry
@@ -27,6 +27,7 @@ export function createWorldScene({
       rift = region.climate === 'rift'
     // The distant peaks ring a standard map. They would stand inside a large one.
     scenery.visible = region.climate === 'highland' && !region.wide
+    balloons.visible = scenery.visible && !region.file
     clouds.position.y = rift ? 21 : 0
     clouds.visible = !isles
     tradeClouds.visible = isles

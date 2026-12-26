@@ -366,11 +366,11 @@ aside {
   color: var(--mint);
   background: #1f3a34;
 }
-#sceneTab {
+#library {
   position: relative;
   margin-top: 17px;
 }
-#sceneTab::before {
+#library::before {
   content: '';
   position: absolute;
   top: -9px;
@@ -598,6 +598,7 @@ output {
 
 /* The World panel for world files: one checklist, then a page per part. */
 #worldPages {
+  flex-wrap: wrap;
   position: sticky;
   top: 0;
   z-index: 2;
@@ -608,6 +609,7 @@ output {
   border-bottom: 1px solid var(--line);
 }
 #worldPages button {
+  flex: 1 1 30%;
   font-size: 13px;
 }
 #worldPages:not([hidden]) ~ section > h2 {
@@ -616,9 +618,6 @@ output {
 #rail {
   display: flex;
   flex-direction: column;
-}
-.fileWorld #worldTab {
-  order: -1;
 }
 .fileWorld #areasTab {
   display: none;

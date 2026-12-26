@@ -2,6 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createGeometry } from '../../core/geometry.js'
 import { createPlatforms } from '../shared/platforms.js'
+import { makeBalloon } from '../shared/balloon.js'
 import { highlandPlant } from '../shared/vegetation.js'
 import { createRoads } from '../highland-park/roads.js'
 import { createLandmarks } from '../highland-park/landmarks.js'
@@ -416,6 +417,16 @@ prop(
   'Red dinghy',
   landmark((k) => k.dinghy(0, 0, 0, 0xd14640)),
 )
+for (const [id, name, color] of [
+  ['balloon', 'Orange balloon', geometry.orange],
+  ['balloon-red', 'Red balloon', 0xf53b42],
+  ['balloon-teal', 'Teal balloon', 0x2fa7a5],
+])
+  prop('Balloons', H, id, name, (s) => {
+    const g = geometry.group(s.blocks)
+    g.scale.setScalar(4)
+    makeBalloon(geometry, g, color)
+  })
 prop('Boats and sails', S, 'ship', 'Galleon', (s) => s.isles().ship(0, 1.8, 0, 1))
 prop('Boats and sails', R, 'sail', 'Ember sail', (s) => s.rift().sail(0, 0, 0, 12, 0, 0xe84032))
 prop('Boats and sails', R, 'sail-teal', 'Teal sail', (s) => s.rift().sail(0, 0, 0, 12, 0, 0x118e97))

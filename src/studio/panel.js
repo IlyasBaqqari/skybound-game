@@ -27,36 +27,33 @@ export const landControls = {
   join: 'Blend into ground',
   merge: 'Blend into neighbours',
 }
-// The parts of a whole world, shown as one panel with four pages.
+// Everything about the whole scene shares one panel. Only world files have the
+// pages marked true.
 const worldPages = [
   ['worldTab', 'Overview'],
-  ['routesTab', 'Routes'],
-  ['puzzleTab', 'Puzzle'],
-  ['areasTab', 'Places'],
+  ['routesTab', 'Routes', true],
+  ['puzzleTab', 'Puzzle', true],
+  ['areasTab', 'Places', true],
+  ['audioTab', 'Music'],
 ]
 // One entry per tool. Each opens one panel with the same heading and spacing.
 const tools = [
-  ['library', 'palette', 'Assets', 'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5M12 12v10'],
-  ['terrainTab', 'land', 'Terrain', 'M2 20L10 4l5 10 3-6 5 12z M7 10l3 2 2-3'],
-  ['waterTab', 'liquids', 'Water', 'M12 3q7 8 7 12a7 7 0 0 1-14 0q0-4 7-12M9 16a3 3 0 0 0 3 3'],
-  ['pathsTab', 'pathTools', 'Paths', 'M5 21c0-7 14-5 14-11 0-5-9-3-9-7M5 21h.1M10 3h.1'],
-  ['areasTab', 'areaTools', 'Areas', 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M12 8v8M8 12h8'],
-  // World files show these two inside World.
-  ['routesTab', 'routeTools', 'Routes', 'M4 20L10 8l5 7 5-11M4 20h.1M20 4h.1'],
-  ['puzzleTab', 'puzzleTools', 'Puzzle', 'M4 8h5a3 3 0 1 1 6 0h5v12H4z'],
-  ['sceneTab', 'sceneList', 'Scene', 'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5'],
   [
     'worldTab',
     'world',
     'World',
     'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20',
   ],
-  [
-    'audioTab',
-    'sound',
-    'Music',
-    'M9 17V5l12-3v14M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 16a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
-  ],
+  ['sceneTab', 'sceneList', 'Scene', 'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5'],
+  ['library', 'palette', 'Assets', 'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5M12 12v10'],
+  ['terrainTab', 'land', 'Terrain', 'M2 20L10 4l5 10 3-6 5 12z M7 10l3 2 2-3'],
+  ['waterTab', 'liquids', 'Water', 'M12 3q7 8 7 12a7 7 0 0 1-14 0q0-4 7-12M9 16a3 3 0 0 0 3 3'],
+  ['pathsTab', 'pathTools', 'Paths', 'M5 21c0-7 14-5 14-11 0-5-9-3-9-7M5 21h.1M10 3h.1'],
+  ['areasTab', 'areaTools', 'Areas', 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M12 8v8M8 12h8'],
+  // These have no button of their own. They are pages of World.
+  ['routesTab', 'routeTools', 'Routes', ''],
+  ['puzzleTab', 'puzzleTools', 'Puzzle', ''],
+  ['audioTab', 'sound', 'Music', ''],
 ]
 function styleOptions() {
   const groups = new Map()
@@ -331,7 +328,9 @@ export function panel(kit) {
   function setKind(isFile) {
     fileWorld = isFile
     $('work').classList.toggle('fileWorld', isFile)
-    $('routesTab').hidden = $('puzzleTab').hidden = true
+    $('routesTab').hidden = $('puzzleTab').hidden = $('audioTab').hidden = true
+    for (const b of $('worldPages').children)
+      b.hidden = !isFile && worldPages.find(([k]) => k === b.dataset.page)[2]
     $('hub').hidden = !isFile
     $('worldStat').hidden = $('tierFold').hidden = isFile
     $('landMode').hidden = !isFile
@@ -342,10 +341,10 @@ export function panel(kit) {
       $(id).hidden = key !== k
       $(k).classList.toggle('on', key === k)
     }
-    const world = fileWorld && worldPages.some(([k]) => k === key)
+    const world = worldPages.some(([k, , fileOnly]) => k === key && (fileWorld || !fileOnly))
     $('worldPages').hidden = !world
     for (const b of $('worldPages').children) b.classList.toggle('on', b.dataset.page === key)
-    if (world) $('worldTab').classList.add('on')
+    $('worldTab').classList.toggle('on', world)
     $('work').classList.remove('minimal')
     $('left').scrollTop = 0
     tool = key
