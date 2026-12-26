@@ -455,7 +455,7 @@ export function mountDevTools(game) {
   function drawNav() {
     const badges = {
       powerups: switches.changed(keysIn('Powers', 'Flow')),
-      physics: switches.changed(keysIn('Movement', 'Flight', 'World')),
+      physics: switches.changed(keysIn('Movement', 'Sliding', 'Flight', 'World')),
       camera:
         switches.changed(keysIn('Camera')) + Number(view.view !== 'normal') + Number(view.clean),
       hud: devHud.config.enabled || shapes.on ? 'ON' : 0,

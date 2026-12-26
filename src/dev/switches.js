@@ -34,9 +34,15 @@ export const DEFAULTS = Object.freeze({
   lightFall: mechanics.falling.lightLanding,
   jumpPowerScale: 1,
   wallRunDurationScale: 1,
+  // Sliding
   noSliding: false,
   slideGrade: mechanics.slope.slideGrade,
-  slideSpeedScale: 1,
+  fallGrade: mechanics.slope.fallGrade,
+  slideSlowest: mechanics.slope.slowest,
+  slideFastest: mechanics.slope.fastest,
+  slideDrift: mechanics.slope.drift,
+  slideFoothold: mechanics.slope.foothold,
+  slideKickScale: 1,
   pickupRadiusScale: 1,
   // Wingsuit and glider
   anyAltitudeFlight: false,
@@ -112,9 +118,16 @@ function fill(m, s) {
   scale('movement', s.wallRunDurationScale, ['wallRunTime'])
   m.slope.slides = !s.noSliding
   m.slope.slideGrade = s.slideGrade
-  // Settling stays gentler than sliding, so a slide can't flicker on and off.
-  m.slope.settleGrade *= s.slideGrade / original.slope.slideGrade
-  scale('slope', s.slideSpeedScale, ['slowest', 'fastest'])
+  // Falling always starts steeper than sliding. The gentler grades that end each
+  // one keep their distance, so neither can flicker on and off.
+  m.slope.fallGrade = Math.max(s.fallGrade, s.slideGrade + 0.1)
+  m.slope.settleGrade *= m.slope.slideGrade / original.slope.slideGrade
+  m.slope.catchGrade *= m.slope.fallGrade / original.slope.fallGrade
+  m.slope.slowest = s.slideSlowest
+  m.slope.fastest = s.slideFastest
+  m.slope.drift = s.slideDrift
+  m.slope.foothold = s.slideFoothold
+  scale('slope', s.slideKickScale, ['kickAway', 'kickLift'])
   if (s.oldGravity)
     for (const [group, numbers] of Object.entries(OLD_GRAVITY)) Object.assign(m[group], numbers)
   for (const name of Object.keys(m.gravity)) m.gravity[name] *= s.gravityScale

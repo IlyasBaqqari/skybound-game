@@ -51,7 +51,7 @@ export function renderSearch(ui, query) {
       button(action, 'sm primary', go, { 'aria-label': action + ' ' + title }),
     ])
 
-  const settings = CONTROLS.filter((c) => matches(c.label, c.hint, c.section))
+  const settings = CONTROLS.filter((c) => matches(c.label, c.hint, c.section, c.words || ''))
   const gear = gearIds.filter((id) => matches(gearWords(id)))
   const badges = badgeKinds.filter((kind) => matches(badgeWords(kind)))
   const presets = PRESETS.filter((p) => matches(p.name, p.summary, ...p.tags))

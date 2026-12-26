@@ -1,7 +1,6 @@
 import { createSteering } from './steering.js'
 import { createJumps } from './jumps.js'
 import { createWalls } from './walls.js'
-import { createSliding } from './sliding.js'
 import { mechanics } from '../core/mechanics.js'
 import { curves, contactCurve, slideCurve } from '../core/curves.js'
 import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
@@ -20,6 +19,7 @@ export function createLocomotion({
   pickupSystem,
   stepSpecial,
   surf,
+  sliding,
   landing,
   turn,
   collision,
@@ -64,11 +64,8 @@ export function createLocomotion({
     terrain,
   })
   const { tryVault, runBend, runWall, wallKick } = createWalls({ actor, signals })
-  const { checkFooting, slide, kickOff, holdKick, softLanding, poseSlide } = createSliding({
-    actor,
-    terrain,
-    feedback,
-  })
+  const { checkFooting, slide, slipDown, holdAtBank, kickOff, holdKick, softLanding, poseSlide } =
+    sliding
 
   function updateRuns(dt) {
     if (!session.mode && race.summitStage < mountainPath.length) {
@@ -384,6 +381,9 @@ export function createLocomotion({
     if (!player.crash) move('z', player.vz * stride)
     if (player.crash) return
     if (curves.length) slideCurve(pos, lastX, lastZ)
+    // Don't run back up a bank only to slide off it again, over and over.
+    if (!powerState.surfTime && (player.repelled || wet(lastX, lastZ)))
+      player.repelled = holdAtBank(lastX, lastZ) && player.repelled
     player.vy -= gravityFor(powerState) * dt
     pos.y += player.vy * dt
     fieldFloor.y = height(pos.x, pos.z)
@@ -425,7 +425,10 @@ export function createLocomotion({
         return
       }
     }
-    if (
+    // A face too steep to slide down can't be landed on either.
+    if (!floor && !player.ground && !powerState.surfTime && pos.y <= fieldFloor.y && slipDown()) {
+      fieldFloor.y = height(pos.x, pos.z)
+    } else if (
       !floor &&
       (grip ||
         pos.y <= fieldFloor.y ||

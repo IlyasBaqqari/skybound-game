@@ -5,6 +5,7 @@ import { waterline } from '../worlds/highland-park/valley.js'
 import * as T from 'three'
 
 export function createSwimming({
+  sliding,
   spray,
   pos,
   water,
@@ -40,6 +41,7 @@ export function createSwimming({
     park.reset()
     powerState.floating = powerState.coasting = powerState.dashCarry = false
     player.swimming = true
+    player.sliding = player.slipping = false
     player.cutAway = false
     player.ground = player.climb = player.pivot = null
     player.buffer = player.grace = player.edgeTime = player.wallTime = player.runTime = 0
@@ -62,11 +64,16 @@ export function createSwimming({
     player.buffer = 0
     player.vx = dx * WALK
     player.vz = dz * WALK
+    const lastX = pos.x,
+      lastZ = pos.z
     move('x', player.vx * dt)
     move('z', player.vz * dt)
+    // A bank too steep to stand on can't be climbed out onto.
+    const held = !deepWater(pos.x, pos.z) && sliding.holdAtBank(lastX, lastZ)
     const bed = height(pos.x, pos.z)
-    if (!deepWater(pos.x, pos.z)) {
+    if (!held && !deepWater(pos.x, pos.z)) {
       player.swimming = false
+      player.loose = 0
       fieldFloor.y = bed
       finishLanding(fieldFloor)
       player.apex = bed

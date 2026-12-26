@@ -232,7 +232,7 @@ export function createRecovery({
     player.runTime = player.edgeTime = player.kickLock = effects.actionTime = 0
     player.chain = player.impact = player.wallTime = 0
     player.contact = 1
-    player.kicked = player.sliding = false
+    player.kicked = player.sliding = player.slipping = player.repelled = false
     player.wedge = player.slopeKick = null
     player.loose = player.slidePose = 0
     const p = rerun

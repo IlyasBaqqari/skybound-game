@@ -28,22 +28,30 @@ export const mechanics = {
     chainEnds: 0.34,
   },
   // Open ground too steep to stand on. A grade is metres climbed per metre
-  // forward, so 1.2 is about 50 degrees. Running stops at 1.15.
+  // forward, so 1.2 is about 50 degrees and 2.75 about 70.
   slope: {
     slides: true,
+    // Running stops at 1.15. Ground slides from slideGrade and drops the runner
+    // from fallGrade.
     slideGrade: 1.2,
-    // A slide carries on until the ground is gentler than this.
+    fallGrade: 2.75,
+    // A slide carries on until the ground is gentler than settleGrade, and a drop
+    // until it is gentler than catchGrade. The gaps stop them flickering.
     settleGrade: 1,
+    catchGrade: 2.5,
     // Seconds of footing kept when running from firm ground onto a steep bank.
     foothold: 0.12,
-    // Speed along the hill, from the gentlest slide to a cliff.
-    slowest: 11,
-    fastest: 18,
+    // Speed along the hill at slideGrade, rising evenly to the one at fallGrade.
+    slowest: 9,
+    fastest: 26,
     // Holding downhill or uphill changes that speed by this share.
     lean: 0.2,
-    // Fastest sideways drift, and how quickly a slide stops an uphill run.
+    // Fastest sideways drift, and how quickly steering reaches it.
     drift: 5,
+    driftRate: 4,
+    // How hard a slide stops an uphill run, and how fast it sheds extra speed.
     uphillBrake: 70,
+    speedFade: 5,
     // Jumping off a slide, and the height to lose before steering back or
     // jumping again.
     kickAway: 7,
