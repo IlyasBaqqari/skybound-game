@@ -1,8 +1,7 @@
 import * as T from 'three'
-import { createGeometry } from '../../core/geometry.js'
-import { rounded } from '../../core/shapes.js'
-import { cushion } from './tokens.js'
 import { kinds, particlePool } from '../../effects/particles.js'
+import { createLightning, createRibbons } from '../../effects/energy.js'
+import { portalLight } from './portal-light.js'
 import '../../../styles/portal.css'
 
 const $ = (id) => document.getElementById(id)
@@ -36,7 +35,7 @@ export function makePortal(scene, travel) {
   function add(geometry, color, y, lit = false) {
     const mat = lit
       ? new T.MeshBasicMaterial({ color })
-      : new T.MeshStandardMaterial({ color, roughness: 0.55 })
+      : new T.MeshStandardMaterial({ color, metalness: 0.28, roughness: 0.32 })
     const obj = new T.Mesh(geometry, mat)
     obj.position.y = y
     root.add(obj)
@@ -53,32 +52,52 @@ export function makePortal(scene, travel) {
     obj.material.side = T.DoubleSide
     return obj
   }
-  add(new T.CylinderGeometry(4.98, 4.98, 0.48, 48), metal, 0.01)
-  // A ring of fitted kerb stones, no two quite alike, laid around the dial.
-  const kit = createGeometry(),
-    kerb = kit.group(root)
-  const stones = 22
-  for (let i = 0; i < stones; i++) {
-    const span = (2 * Math.PI) / stones,
-      a = i * span + 0.012,
-      b = (i + 1) * span - 0.012,
-      reach = 5.66 + 0.16 * kit.rand()
-    const shape = new T.Shape()
-    shape.absarc(0, 0, reach, a, b, false)
-    shape.absarc(0, 0, 4.93, b, a, true)
-    shape.closePath()
-    const stone = new T.ExtrudeGeometry(shape, {
-      depth: 0.5,
-      curveSegments: 4,
-      bevelSegments: 2,
-      bevelSize: 0.05,
-      bevelOffset: -0.05,
-      bevelThickness: 0.05,
-    }).rotateX(-Math.PI / 2)
-    const tone = [0xcbbfa9, 0xbcb09c, 0xd6c9b0][Math.floor(kit.rand() * 3)]
-    kit.of('stone', kit.mesh(kerb, stone, tone, 0, -0.3 + 0.012 * kit.rand(), 0))
+  // A machined base: a flat deck, a bevelled shoulder and a lit groove round the side.
+  const turned = (points) =>
+    new T.LatheGeometry(
+      // Each corner is doubled, which keeps the edges crisp.
+      points.flatMap(([x, y], i) => {
+        const p = new T.Vector2(x, y)
+        return i && i < points.length - 1 ? [p, p.clone()] : [p]
+      }),
+      96,
+    )
+  add(
+    turned([
+      [5.82, -0.6],
+      [5.82, -0.04],
+      [5.72, 0.02],
+      [5.72, 0.09],
+      [5.78, 0.13],
+      [5.52, 0.25],
+      [0, 0.25],
+    ]),
+    metal,
+    0,
+  )
+  const groove = add(new T.CylinderGeometry(5.735, 5.735, 0.06, 96, 1, true), gold, 0.055, true)
+  // Eight clamps grip the rim, each with its own lamp.
+  const lamps = []
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) * Math.PI) / 4
+    const clamp = add(
+      turned([
+        [0.3, 0],
+        [0.3, 0.09],
+        [0.22, 0.15],
+        [0, 0.15],
+      ]).scale(1.25, 1, 0.8),
+      0x55668a,
+      0.17,
+    )
+    const lamp = add(new T.BoxGeometry(0.3, 0.05, 0.09), gold, 0.325, true)
+    for (const part of [clamp, lamp]) {
+      part.position.x = 5.58 * Math.sin(a)
+      part.position.z = 5.58 * Math.cos(a)
+      part.rotation.y = a
+    }
+    lamps.push(lamp)
   }
-  kit.batch(kerb)
   const hub = add(new T.CylinderGeometry(3.91, 3.91, 0.11, 64), 0x8496af, 0.235)
   circle(3.94, 4.06, 0.28, 0xdce4f4)
   circle(4.2, 4.86, 0.28, 0x0c172b)
@@ -104,49 +123,60 @@ export function makePortal(scene, travel) {
       marks.push(mark)
     }
   }
-  // A raised compass rose at the centre, inside two inlaid rings.
-  const rose = (r, waist, turn) =>
-    rounded(
-      Array.from({ length: 8 }, (_, i) => {
-        const a = turn + (i * Math.PI) / 4,
-          reach = i % 2 ? waist : r
-        return [reach * Math.sin(a), reach * Math.cos(a)]
-      }),
-      0.05,
-    )
-  for (const [r, waist, turn, color, y] of [
-    [1.75, 0.5, Math.PI / 4, 0xe08a2c, 0.27],
-    [2.3, 0.46, 0, 0xfff1cf, 0.3],
-  ])
-    add(cushion(rose(r, waist, turn), 0.12, 0.05).rotateX(-Math.PI / 2), color, y)
-  for (const r of [2.55, 2.78]) circle(r, r + 0.07, 0.3, 0x9a5b1e)
+  for (let i = 0; i < 3; i++) circle(1.24 + i * 0.53, 1.32 + i * 0.53, 0.315, metal)
+  const light = portalLight(root)
   const beam = new T.Mesh(
     new T.CylinderGeometry(3.98, 3.98, 5, 64, 1, true),
     new T.ShaderMaterial({
       transparent: true,
       side: T.DoubleSide,
       depthWrite: false,
+      blending: T.CustomBlending,
+      blendSrc: T.OneFactor,
+      blendDst: T.OneMinusSrcAlphaFactor,
       uniforms: { time: { value: 0 }, charge: { value: 0 }, fade: { value: 1 } },
       vertexShader:
-        'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec2 v;uniform float time,charge,fade;
- void main(){
- // Ribbons of light wind up the shaft and thin out towards the top.
- float a=sin(v.x*25.13+v.y*5.-time*1.2),b=sin(v.x*43.98-v.y*7.-time*1.9);
- float ribbon=smoothstep(.15,.45,a)*.5+smoothstep(.5,.75,b)*.4;
- float wave=pow(max(0.,cos(v.y*10.-time*3.)),10.);
- float rim=1.-smoothstep(.02,.06,v.y);
- float up=pow(1.-v.y,1.4);
- float alpha=fade*(up*(.3+.5*ribbon+.2*wave)+.5*rim+.25*charge*(1.-v.y));
- vec3 c=mix(vec3(1.,.5,.06),vec3(1.,.86,.42),clamp(ribbon+rim,0.,1.));
- gl_FragColor=vec4(c,min(.9,alpha));
+        'varying vec2 v;varying vec3 n,eye;void main(){v=uv;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;eye=-p.xyz;gl_Position=projectionMatrix*p;}',
+      fragmentShader: `varying vec2 v;varying vec3 n,eye;uniform float time,charge,fade;
+void main(){
+ // A tube of light: thin face on, dense where the wall turns away.
+ float rim=1.-abs(dot(normalize(n),normalize(eye)));
+ float up=1.-v.y;
+ float cell=v.x*48.,id=floor(cell),x=fract(cell)-.5;
+ float seed=fract(sin(id*91.7)*4373.5);
+ float line=exp(-x*x*70.);
+ // Packets of light race up fine wires in the wall.
+ float run=fract(v.y*(.7+.5*seed)-time*(.35+.5*seed)-seed*7.);
+ float packet=line*pow(run,9.)*1.6;
+ float wire=line*(.16+.2*seed);
+ float wave=pow(max(0.,cos(v.y*10.-time*3.)),16.);
+ float foot=exp(-v.y*13.);
+ float a=up*up*(.16+.5*pow(rim,1.6)+wire+.2*wave)+up*packet+.62*foot+.3*charge*up;
+ a*=smoothstep(0.,.25,up)*fade;
+ if(a<.004)discard;
+ float hot=clamp(packet*.9+foot*.8+.35*wave*up,0.,1.);
+ a=min(a,1.);
+ gl_FragColor=vec4(mix(vec3(1.,.42,.035),vec3(1.,.9,.6),hot),1.);
  #include <colorspace_fragment>
- }`,
+ gl_FragColor=vec4(gl_FragColor.rgb*a,a*.42);
+}`,
     }),
   )
   beam.position.y = 2.78
   root.add(beam)
-  const sparks = particlePool(root, 60, 3)
+  const sparks = particlePool(root, 72, 3)
+  // Hoops of light climb the beam, and arcs jump to the runner as it charges.
+  const HOOPS = 4,
+    STEPS = 49
+  const hoops = createRibbons(root, HOOPS, STEPS)
+  const loop = Array.from({ length: STEPS }, () => new T.Vector3())
+  const arcs = createLightning(root, 7)
+  function arc(from, to) {
+    const a = Math.random() * 2 * Math.PI,
+      b = a + 1.4 * (Math.random() - 0.5)
+    from.set(4.53 * Math.sin(a), 0.36, 4.53 * Math.cos(a))
+    to.set(0.45 * Math.sin(b), 0.5 + 1.5 * Math.random(), 0.45 * Math.cos(b))
+  }
   // The shockwaves that follow ignition: a warm flare, then two cool echoes.
   const waves = [
     { delay: 0, length: 0.9, reach: 7.6, color: 0xffd98a },
@@ -253,7 +283,14 @@ export function makePortal(scene, travel) {
     hub.material.color.set(ready ? 0xffdc75 : 0x8496af)
     hub.material.emissive.set(ready ? 0xff7516 : 0x000000)
     beam.visible = ready
-    for (const m of marks) m.material.color.set(ready ? 0xffffff : 0xffac38)
+    for (const m of [...marks, ...lamps]) m.material.color.set(ready ? 0xffffff : 0xffac38)
+    groove.material.color.set(ready ? 0xffc04d : 0x8a5a1c)
+    light.set({
+      ready,
+      inner: Math.min(1, counts[0] / threshold),
+      outer: current ? Math.min(1, counts[current] / worlds[current].goal) : 0,
+      tint: outer.material.color,
+    })
   }
   return {
     root,
@@ -329,6 +366,7 @@ export function makePortal(scene, travel) {
         const lap = current ? outer : progress
         const wound = smooth(time, reveal.charge, reveal.ignite)
         lap.geometry.setDrawRange(0, 6 * Math.floor(200 * wound))
+        light.wind(current > 0, wound)
         marks.forEach((m, i) => m.scale.setScalar(time > reveal.ignite || i / 8 < wound ? 1.7 : 1))
         title.hidden = time < reveal.title || time > reveal.titleEnds
         if (time >= revealEnds) {
@@ -420,12 +458,38 @@ export function makePortal(scene, travel) {
         )
       beam.material.uniforms.time.value = clock
       beam.material.uniforms.charge.value = charge
+      const seen = Math.exp(-((scene.fog.density * root.position.distanceTo(camera.position)) ** 2))
+      light.draw(clock, charge, seen, flash)
+      hoops.mesh.visible = ready
+      if (ready) {
+        for (let l = 0; l < HOOPS; l++) {
+          const u = (l / HOOPS + clock * (0.16 + 0.05 * charge)) % 1,
+            r = 3.98 - 2.7 * charge * u,
+            y = 0.34 + u * 4.6 * beam.scale.y
+          loop.forEach((p, i) => {
+            const a = (i / (STEPS - 1)) * 2 * Math.PI
+            p.set(r * Math.sin(a), y, r * Math.cos(a))
+          })
+          const alpha = Math.min(1, u * 12) * (1 - u) ** 1.5 * beam.material.uniforms.fade.value
+          hoops.line(
+            l,
+            loop,
+            0xff9a24,
+            () => 0.09 + 0.05 * charge,
+            () => alpha,
+          )
+        }
+        hoops.send()
+      }
+      arcs.strike(dt, Math.max(charge, flash), 0xffb03a, arc, { jag: 0.7, width: 0.1, gap: 0.07 })
       sparks.begin()
+      if (ready)
+        sparks.put(kinds.pool, 0, 0.4, 0, 9.5, 0xff8a1e, (0.26 + 0.3 * charge) * seen, 0, 0, 1)
       if (this.cinematic)
         waves.forEach(({ delay, length, reach, color }, i) => {
           const start = reveal.ignite + delay,
             t = smooth(time, start, start + length)
-          if (t > 0 && t < 1) sparks.put(kinds.ring, 0, 0.42, 0, 0.4 + reach * t, color, 1, t, i, 1)
+          if (t > 0 && t < 1) sparks.put(kinds.wave, 0, 0.42, 0, 0.4 + reach * t, color, 1, t, i, 1)
         })
       for (let i = 0; ready && i < 40; i++) {
         const a = i * 2.4 + clock * 0.52,

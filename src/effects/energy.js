@@ -7,7 +7,7 @@ import * as T from 'three'
 const SIZE = 32
 let smoke
 // Tiling 3D noise, made once and shared by every flame.
-function noiseBlock() {
+export function noiseBlock() {
   if (smoke) return smoke
   const data = new Uint8Array(SIZE ** 3)
   let seed = 7
@@ -52,7 +52,7 @@ function noiseBlock() {
 }
 
 // Colours arrive multiplied by their cover, so one draw can both glow and hide.
-const lit = {
+export const lit = {
   transparent: true,
   depthWrite: false,
   blending: T.CustomBlending,
