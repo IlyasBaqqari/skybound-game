@@ -105,8 +105,17 @@ export function createView({
     const focus = tour.active ? camera.position : portal.cutaway ? portal.root.position : pos
     if (shadowCenter.distanceTo(focus) > 24) {
       shadowCenter.copy(focus)
+      // Move in whole texels so shadow edges hold still.
+      const { from } = sun.userData,
+        texel = 256 / sun.shadow.mapSize.x
+      const across = new T.Vector3(from.z, 0, -from.x).normalize(),
+        along = new T.Vector3().crossVectors(from, across).normalize()
       sun.target.position.copy(focus)
-      sun.position.copy(focus).add(sun.userData.from)
+      for (const axis of [across, along]) {
+        const at = focus.dot(axis)
+        sun.target.position.addScaledVector(axis, Math.round(at / texel) * texel - at)
+      }
+      sun.position.copy(sun.target.position).addScaledVector(from, 1.7)
       renderer.shadowMap.needsUpdate = true
     }
   }

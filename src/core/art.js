@@ -165,7 +165,7 @@ function createDetail() {
   texture.magFilter = T.LinearFilter
   texture.minFilter = T.LinearMipmapLinearFilter
   texture.generateMipmaps = true
-  texture.anisotropy = 2
+  texture.anisotropy = 4
   texture.needsUpdate = true
   // Three copies uniforms for every material. All of them should share this one.
   texture.clone = () => texture
@@ -256,7 +256,7 @@ float artFar=length(vViewPosition);
   vec3 q=vFacing.xyz*.42,w=pow(abs(normalize(vFacing.xyz+artNormal*.001)),vec3(1.));
   w=pow(abs(artNormal),vec3(3.));w/=w.x+w.y+w.z;
   float leaf=texture2D(artDetail,q.zy).g*w.x+texture2D(artDetail,q.xz).g*w.y+texture2D(artDetail,q.xy).g*w.z;
-  float near=1.-smoothstep(45.,130.,artFar);
+  float near=1.-smoothstep(90.,260.,artFar);
   float facingEye=abs(dot(normal,normalize(vViewPosition)));
   if(facingEye<(.62-leaf)*.62*near)discard;
   float tone=mix(.5,leaf,near);
@@ -285,7 +285,7 @@ float artFar=length(vViewPosition);
    float r=(q.y+s.y)/(2.*s.y)*rows;
    id+=floor(r)*3.7;
    float edge=min(fract(r),1.-fract(r))*2.*s.y/rows;
-   float show=1.-smoothstep(.02,.09,pixel);
+   float show=1.-smoothstep(.035,.15,pixel);
    seam=(1.-smoothstep(.012,.03,edge))*show;
    push.y+=(1.-smoothstep(.0,.05,edge))*(fract(r)<.5?-1.:1.)*.5*show;
   }
@@ -296,7 +296,7 @@ float artFar=length(vViewPosition);
   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.08,.95,.82),broad);
  }else if(kind>1.5&&kind<2.5){
   // Dressed stone on walls, chipped faces on anything small or natural.
-  float show=1.-smoothstep(.03,.14,pixel);
+  float show=1.-smoothstep(.05,.22,pixel);
   float chips=texture2D(artDetail,p*.31).a,soft=texture2D(artDetail,p*.085).r;
   shade=.8+.24*soft+.14*chips*show;
   if(boxed&&min(halfSize.x,halfSize.y)>.62){
@@ -315,7 +315,7 @@ float artFar=length(vViewPosition);
   // Limewash with faint patches, and brick showing where it has worn away.
   float soft=texture2D(artDetail,p*.07).r,fine=texture2D(artDetail,p*.33+.37).r;
   shade=.88+.12*soft+.08*fine;
-  float show=1.-smoothstep(.02,.08,pixel);
+  float show=1.-smoothstep(.03,.12,pixel);
   if(boxed&&min(halfSize.x,halfSize.y)>1.4){
    float low=smoothstep(.4,-1.,p.y/halfSize.y);
    float worn=smoothstep(.735,.76,soft*.8+fine*.2+.07*low);
@@ -331,7 +331,7 @@ float artFar=length(vViewPosition);
   // Curved clay tiles in overlapping rows.
   float r=p.y/.42,c=p.x/.34;
   float row=fract(r),bow=fract(c)-.5;
-  float show=1.-smoothstep(.04,.16,pixel);
+  float show=1.-smoothstep(.07,.24,pixel);
   float tone=fract(sin(dot(vec2(floor(c),floor(r)),vec2(12.9,78.2)))*437.5);
   shade=mix(.92,(.72+.34*smoothstep(0.,.3,row))*(1.06-.9*bow*bow)*(.86+.24*tone),show);
   push.x+=bow*1.5*show;
@@ -347,7 +347,7 @@ float artFar=length(vViewPosition);
   vec2 e=halfSize-abs(p);
   float b=min(.085,.42*min(halfSize.x,halfSize.y));
   vec2 k=1.-smoothstep(vec2(0.),vec2(b),e);
-  float show=1.-smoothstep(.35,1.3,pixel/b);
+  float show=1.-smoothstep(.6,2.,pixel/b);
   push+=sign(p)*k*show;
   shade*=1.+.16*max(k.x,k.y)*show;
   // Contact shade towards the foot of a wall.
@@ -365,8 +365,8 @@ float artFar=length(vViewPosition);
  vec3 wx=dFdx(artWorld),wy=dFdy(artWorld);
  float macro=texture2D(artDetail,artWorld.xz*.011).r;
  float mid=texture2D(artDetail,artWorld.xz*.073).r;
- float near=1.-smoothstep(16.,70.,artFar);
- float middle=1.-smoothstep(90.,320.,artFar);
+ float near=1.-smoothstep(38.,150.,artFar);
+ float middle=1.-smoothstep(160.,480.,artFar);
  float steep=1.-smoothstep(.66,.84,artNormal.y+.1*(mid-.5));
  float paved=0.;
  #ifdef ART_TRACK
@@ -394,7 +394,7 @@ float artFar=length(vViewPosition);
   vec3 rock=base*(.82+.26*beds)*(.92+.1*chips*middle+.1*fine*middle);
   rock=mix(rock,rock*vec3(1.16,1.04,.9),smoothstep(.55,.8,beds));
   flatTone=mix(flatTone,rock,steep*(1.-paved));
-  bump+=(chips*.16+fine*.05+beds*.13)*steep*.8*(1.-smoothstep(30.,130.,artFar));
+  bump+=(chips*.16+fine*.05+beds*.13)*steep*.8*(1.-smoothstep(70.,260.,artFar));
  }
  diffuseColor.rgb=flatTone;
  vec3 dx=dFdx(artView),dy=dFdy(artView);
@@ -488,6 +488,14 @@ export function paintWorld() {
   ShaderChunk.color_pars_fragment += fragmentSetup
   ShaderChunk.normal_fragment_maps += surface
   ShaderChunk.lights_physical_pars_fragment += lightModel
+  // Shadows ease away with distance instead of ending at the edge of their map.
+  ShaderChunk.shadowmap_pars_fragment = ShaderChunk.shadowmap_pars_fragment.replaceAll(
+    'return mix( 1.0, shadow, shadowIntensity );',
+    `#ifdef STANDARD
+ shadow=mix(shadow,1.,smoothstep(72.,100.,length(vViewPosition)));
+ #endif
+ return mix(1.,shadow,shadowIntensity);`,
+  )
   ShaderChunk.tonemapping_fragment = grade
   ShaderChunk.fog_fragment = air
 }

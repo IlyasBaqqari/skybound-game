@@ -68,8 +68,8 @@ export function createLighting({ scene, renderer }) {
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
   sun.castShadow = true
-  Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, far: 190 })
-  sun.shadow.mapSize.set(2048, 2048)
+  Object.assign(sun.shadow.camera, { left: -128, right: 128, top: 128, bottom: -128, far: 330 })
+  sun.shadow.mapSize.set(3072, 3072)
   sun.shadow.normalBias = 0.07
   sun.shadow.bias = -0.0004
   sun.shadow.radius = 2.2

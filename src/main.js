@@ -876,7 +876,7 @@ const landscape = createLandscapePass({
   lightning,
   tide,
 })
-const { build } = createWorldBuilder({
+const { build: buildWorld } = createWorldBuilder({
   closet,
   practiceRuns,
   abilities,
@@ -895,6 +895,15 @@ const { build } = createWorldBuilder({
   finds,
   spares,
 })
+
+// Compile every shader while the screen is covered, including those of effects
+// that are still hidden. Otherwise each one stalls the run it first appears in.
+function build(value) {
+  buildWorld(value)
+  renderer.compileAsync(scene, camera).then(() => {
+    for (const program of renderer.info.programs) program.getUniforms()
+  })
+}
 
 let previous = performance.now(),
   acc = 0

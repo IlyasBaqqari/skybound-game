@@ -1,30 +1,32 @@
 import * as T from 'three'
 import { matter, randomFrom, sceneryMaterial } from '../../core/art.js'
 
-const cell = 6
-
-// One tuft of five curved blades. Every normal points up so grass takes the
-// same light as the ground it grows from.
-function tuft() {
+// A clump of curved blades. Every normal points up so grass takes the same light
+// as the ground it grows from. The distant kind has a few broad blades instead.
+function tuft(coarse) {
   const random = randomFrom(5)
   const position = [],
     color = [],
     index = []
-  for (let i = 0; i < 6; i++) {
-    const a = i * 1.05 + random() * 0.5,
+  for (let i = 0; i < (coarse ? 4 : 6); i++) {
+    const a = i * (coarse ? 1.6 : 1.05) + random() * 0.5,
       c = Math.cos(a),
       s = Math.sin(a),
       out = 0.12 + random() * 0.5,
       tall = 0.62 + random() * 0.42,
-      w = 0.075,
-      base = i * 5
+      w = coarse ? 0.13 : 0.075,
+      base = position.length / 3
     const px = (random() - 0.5) * 0.6,
       pz = (random() - 0.5) * 0.6
     for (const [t, k] of [
       [0, -1],
       [0, 1],
-      [0.55, -0.8],
-      [0.55, 0.8],
+      ...(coarse
+        ? []
+        : [
+            [0.55, -0.8],
+            [0.55, 0.8],
+          ]),
       [1, 0],
     ]) {
       position.push(
@@ -35,7 +37,19 @@ function tuft() {
       const tone = 0.86 + 0.5 * t
       color.push(tone, tone * 1.02, tone * (1 - 0.12 * t))
     }
-    index.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4)
+    if (coarse) index.push(base, base + 1, base + 2)
+    else
+      index.push(
+        base,
+        base + 1,
+        base + 2,
+        base + 1,
+        base + 3,
+        base + 2,
+        base + 2,
+        base + 3,
+        base + 4,
+      )
   }
   const g = new T.BufferGeometry(),
     count = position.length / 3
@@ -57,32 +71,52 @@ function tuft() {
 export function createGrass({ scene, surface, water, region, session, platforms, paving, tint }) {
   const { height } = surface
   const light = matchMedia('(pointer:coarse)').matches
-  const reach = light ? 4 : 6,
-    side = reach * 2 + 1,
-    each = light ? 26 : 44
-  const count = side * side * each
-  const material = sceneryMaterial({ side: T.DoubleSide, roughness: 1 })
   const eye = { value: new T.Vector3() }
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.grassEye = eye
-    shader.uniforms.grassReach = { value: reach * cell }
-    shader.vertexShader =
-      'uniform vec3 grassEye;uniform float grassReach;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
- transformed*=1.-smoothstep(.66,1.,distance(instanceMatrix[3].xz,grassEye.xz)/grassReach);`,
-      )
-  }
-  const field = new T.InstancedMesh(tuft(), material, count)
-  field.instanceColor = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3)
-  field.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  field.instanceColor.setUsage(T.DynamicDrawUsage)
-  field.frustumCulled = false
-  field.receiveShadow = true
-  scene.add(field)
 
-  const slots = Array.from({ length: side * side }, () => ({ x: NaN, z: NaN }))
+  // Two rings follow the runner: dense tufts nearby and sparse broad ones far
+  // out. Every tuft starts and stops at its own distance, so neither ring has
+  // an edge to notice.
+  function ring({ cell, reach, each, from, coarse }) {
+    const side = reach * 2 + 1,
+      count = side * side * each
+    const material = sceneryMaterial({ side: T.DoubleSide, roughness: 1 })
+    const range = { value: new T.Vector2(from, reach * cell) }
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.grassEye = eye
+      shader.uniforms.grassRange = range
+      shader.vertexShader =
+        'uniform vec3 grassEye;uniform vec2 grassRange;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+ {
+  vec3 root=instanceMatrix[3].xyz;
+  float own=fract(sin(dot(root.xz,vec2(41.3,289.1)))*9137.7),away=distance(root,grassEye);
+  float stop=grassRange.y*(.45+.5*own),start=grassRange.x*(.6+.5*own);
+  transformed*=(1.-smoothstep(stop*.82,stop,away))*(grassRange.x>0.?smoothstep(start*.8,start,away):1.);
+ }`,
+        )
+    }
+    const field = new T.InstancedMesh(tuft(coarse), material, count)
+    field.instanceColor = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3)
+    field.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    field.instanceColor.setUsage(T.DynamicDrawUsage)
+    field.frustumCulled = false
+    field.receiveShadow = true
+    scene.add(field)
+    const slots = Array.from({ length: side * side }, () => ({ x: NaN, z: NaN }))
+    return { cell, reach, each, side, field, slots, wide: coarse ? 1.9 : 1, fresh: true }
+  }
+  const rings = light
+    ? [
+        ring({ cell: 6, reach: 5, each: 24, from: 0 }),
+        ring({ cell: 14, reach: 5, each: 26, from: 18, coarse: true }),
+      ]
+    : [
+        ring({ cell: 6, reach: 9, each: 44, from: 0 }),
+        ring({ cell: 14, reach: 10, each: 56, from: 34, coarse: true }),
+      ]
+
   const span = 1080
   const blocked = new Uint8Array(span * span)
   const mask = document.createElement('canvas')
@@ -110,11 +144,14 @@ export function createGrass({ scene, surface, water, region, session, platforms,
       for (let z = Math.max(0, z0); z < Math.min(span, z1); z++)
         for (let x = Math.max(0, x0); x < Math.min(span, x1); x++) blocked[z * span + x] = 1
     }
-    for (const s of slots) s.x = NaN
+    for (const ring of rings) {
+      ring.fresh = true
+      for (const s of ring.slots) s.x = NaN
+    }
   }
 
-  function sow(slot, cx, cz) {
-    const random = randomFrom((cx * 73856093) ^ (cz * 19349663))
+  function sow({ cell, each, field, wide }, slot, cx, cz) {
+    const random = randomFrom((cx * 73856093) ^ (cz * 19349663) ^ (cell * 7919))
     for (let i = 0; i < each; i++) {
       const k = slot * each + i
       const x = (cx + random()) * cell,
@@ -142,7 +179,9 @@ export function createGrass({ scene, surface, water, region, session, platforms,
             h = (0.24 + 0.34 * grow) * (0.7 + 0.75 * drift)
             place
               .makeRotationY(turn)
-              .scale(size.set(0.62 + h * 0.3, h, 0.62 + h * 0.3))
+              .scale(
+                size.set((0.62 + h * 0.3) * wide, h * (0.8 + 0.2 * wide), (0.62 + h * 0.3) * wide),
+              )
               .setPosition(x, y, z)
             const vary = 0.94 + 0.2 * random()
             field.setColorAt(k, shade.multiplyScalar(vary))
@@ -156,30 +195,39 @@ export function createGrass({ scene, surface, water, region, session, platforms,
     field.instanceColor.addUpdateRange(slot * each * 3, each * 3)
   }
 
+  // New cells sit past the point where their tufts have shrunk away, so a few
+  // can be sown each frame without anything showing.
   function follow(at) {
     eye.value.copy(at)
-    const mx = Math.floor(at.x / cell),
-      mz = Math.floor(at.z / cell)
-    field.visible = session.mode !== 3 && at.y - height(at.x, at.z) < 32
-    if (!field.visible) return
-    let changed = false
-    for (let j = -reach; j <= reach; j++)
-      for (let i = -reach; i <= reach; i++) {
-        const cx = mx + i,
-          cz = mz + j
-        const slot = (((cz % side) + side) % side) * side + (((cx % side) + side) % side),
-          s = slots[slot]
-        if (s.x === cx && s.z === cz) continue
-        if (!changed) {
-          field.instanceMatrix.clearUpdateRanges()
-          field.instanceColor.clearUpdateRanges()
+    const drop = at.y - height(at.x, at.z)
+    for (const ring of rings) {
+      const { cell, reach, side, field, slots } = ring
+      field.visible = session.mode !== 3 && drop < reach * cell
+      if (!field.visible) continue
+      const mx = Math.floor(at.x / cell),
+        mz = Math.floor(at.z / cell)
+      let left = ring.fresh ? Infinity : 7
+      let changed = false
+      for (let j = -reach; j <= reach && left; j++)
+        for (let i = -reach; i <= reach && left; i++) {
+          const cx = mx + i,
+            cz = mz + j
+          const slot = (((cz % side) + side) % side) * side + (((cx % side) + side) % side),
+            s = slots[slot]
+          if (s.x === cx && s.z === cz) continue
+          if (!changed) {
+            field.instanceMatrix.clearUpdateRanges()
+            field.instanceColor.clearUpdateRanges()
+          }
+          changed = true
+          left--
+          s.x = cx
+          s.z = cz
+          sow(ring, slot, cx, cz)
         }
-        changed = true
-        s.x = cx
-        s.z = cz
-        sow(slot, cx, cz)
-      }
-    if (changed) field.instanceMatrix.needsUpdate = field.instanceColor.needsUpdate = true
+      ring.fresh = false
+      if (changed) field.instanceMatrix.needsUpdate = field.instanceColor.needsUpdate = true
+    }
   }
   return { plant, follow }
 }

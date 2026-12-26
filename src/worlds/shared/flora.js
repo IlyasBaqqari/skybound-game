@@ -1,8 +1,10 @@
 import * as T from 'three'
-import { crownFar, crownBlock, bead, boulder, limb } from '../../core/shapes.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { matter as kinds, randomFrom } from '../../core/art.js'
+import { crown as crownFull, crownFar, crownBlock, bead, boulder, limb } from '../../core/shapes.js'
 
-// Plant models, one unit tall. Each has a full version for close up and a light
-// one for the distance with the same outline and tones.
+// Plant models, one unit tall. Level 0 is the full plant, level 1 drops what
+// can't be seen across a field and level 2 keeps only the outline and tones.
 
 const { sin, cos, PI } = Math
 
@@ -31,6 +33,96 @@ function soften(geometry, [x, y, z], from, blend = 0.6) {
     color.setXYZ(i, color.getX(i) * tone, color.getY(i) * tone, color.getZ(i) * (tone * 0.9 + 0.1))
   }
   return geometry
+}
+
+// Loose leaves standing proud of a canopy, so its outline is ragged from every
+// side. Points buried inside another clump are skipped.
+function fringe(geometry, clumps, count, size) {
+  if (!count) return geometry
+  const random = randomFrom(count + clumps.length * 7)
+  const { position, normal, color, matter } = geometry.attributes,
+    { index } = geometry
+  const corners = index ? index.count : position.count,
+    at = (i) => (index ? index.getX(i) : i)
+  const faces = [],
+    sums = []
+  const a = new T.Vector3(),
+    b = new T.Vector3(),
+    c = new T.Vector3()
+  let total = 0
+  for (let i = 0; i < corners; i += 3) {
+    if (matter.getX(at(i)) !== kinds.leaf) continue
+    a.fromBufferAttribute(position, at(i))
+    b.fromBufferAttribute(position, at(i + 1)).sub(a)
+    c.fromBufferAttribute(position, at(i + 2)).sub(a)
+    total += b.cross(c).length()
+    faces.push(i)
+    sums.push(total)
+  }
+  const points = [],
+    normals = [],
+    colors = []
+  const n = new T.Vector3(),
+    out = new T.Vector3(),
+    side = new T.Vector3(),
+    tip = new T.Vector3()
+  const blend = (attribute, i, u, v, target) =>
+    target
+      .fromBufferAttribute(attribute, at(i))
+      .multiplyScalar(1 - u - v)
+      .addScaledVector(a.fromBufferAttribute(attribute, at(i + 1)), u)
+      .addScaledVector(a.fromBufferAttribute(attribute, at(i + 2)), v)
+  for (let made = 0, tries = 0; made < count && tries < count * 6; tries++) {
+    const pick = random() * total
+    const i = faces[sums.findIndex((sum) => sum >= pick)]
+    let u = random(),
+      v = random()
+    if (u + v > 1) {
+      u = 1 - u
+      v = 1 - v
+    }
+    blend(position, i, u, v, b)
+    if (
+      clumps.some(
+        ([x, y, z, w, h, d]) =>
+          ((b.x - x) / w) ** 2 + ((b.y - y) / h) ** 2 + ((b.z - z) / d) ** 2 < 0.72,
+      )
+    )
+      continue
+    made++
+    blend(normal, i, u, v, n).normalize()
+    blend(color, i, u, v, c)
+    // Lie along the canopy and lift at the tip.
+    out.set(random() - 0.5, random() - 0.62, random() - 0.5)
+    out.addScaledVector(n, -out.dot(n)).normalize()
+    side.crossVectors(out, n).normalize()
+    out.addScaledVector(n, 0.35 + random() * 0.75).normalize()
+    const long = size * (0.75 + random() * 0.6),
+      wide = long * (0.26 + random() * 0.1),
+      shade = 0.86 + random() * 0.42
+    b.addScaledVector(n, -size * 0.12)
+    tip.copy(b).addScaledVector(out, long)
+    const middle = b.clone().addScaledVector(out, long * 0.45)
+    const left = middle.clone().addScaledVector(side, wide),
+      right = middle.clone().addScaledVector(side, -wide)
+    for (const p of [b, left, tip, b, tip, right]) {
+      points.push(p.x, p.y, p.z)
+      normals.push(n.x, n.y, n.z)
+      colors.push(c.x * shade, c.y * shade, c.z * shade * 0.94)
+    }
+  }
+  const length = points.length / 3
+  const leaves = new T.BufferGeometry()
+  const base = index ? geometry.toNonIndexed() : geometry
+  for (const [name, attribute] of Object.entries(base.attributes)) {
+    const each = attribute.itemSize
+    const data = { position: points, normal: normals, color: colors }[name]
+    const array = data
+      ? new Float32Array(data)
+      : new Float32Array(length * each).fill(name === 'matter' ? kinds.blade : 0)
+    leaves.setAttribute(name, new T.BufferAttribute(array, each))
+  }
+  return mergeGeometries([base, leaves])
 }
 
 // A long leaf that arcs up and out, folded along its middle.
@@ -107,21 +199,21 @@ function crystal(sides = 6) {
 }
 
 export function createFlora({ mesh, group, leaves, of, shape }) {
-  const crown = (g, far, c, x, y, z, w, h, d) => {
+  const crown = (g, level, c, x, y, z, w, h, d) => {
     const o = leaves(g, c, x, y, z, w, h, d)
-    o.geometry = far ? crownBlock() : crownFar()
+    o.geometry = [crownFull, crownFar, crownBlock][level]()
     o.rotation.y = x * 9 + z * 4
     return o
   }
-  const trunk = (g, far, c, points, radii) =>
-    of('wood', mesh(g, limb(points, radii, far ? 4 : 7, far ? 2 : 7), c, 0, 0, 0))
+  const trunk = (g, level, c, points, radii) =>
+    of('wood', mesh(g, limb(points, radii, level > 1 ? 4 : 7, level > 1 ? 2 : 7), c, 0, 0, 0))
 
-  function broadleaf(far, bark, tones, o = {}) {
+  function broadleaf(level, bark, tones, o = {}) {
     const g = group(new T.Group())
     const { wide = 1, tall = 1, lift = 0, fruit } = o
     trunk(
       g,
-      far,
+      level,
       bark,
       [
         [0, -0.06, 0],
@@ -131,7 +223,7 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
       ],
       [0.062, 0.04, 0.031, 0.02],
     )
-    if (!far)
+    if (level < 2)
       for (const [x, z] of [
         [0.19, 0.06],
         [-0.17, -0.09],
@@ -139,7 +231,7 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
       ])
         trunk(
           g,
-          false,
+          level,
           bark,
           [
             [0, 0.33 + lift * 0.6, 0],
@@ -157,37 +249,37 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
       [0.1, 0.9, 0.03, 0.17, 0.13],
       [-0.12, 0.86, 0.09, 0.16, 0.13],
     ]
-    clumps
-      .slice(0, far ? 5 : 7)
-      .forEach(([x, y, z, r, h], i) =>
-        crown(
-          g,
-          far,
-          tones[i % tones.length],
-          x * wide,
-          lift + 0.7 + (y - 0.7) * tall,
-          z * wide,
-          r * wide,
-          h * tall,
-          r * wide,
-        ),
-      )
-    if (fruit && !far)
+      .slice(0, level > 1 ? 5 : 7)
+      .map(([x, y, z, r, h]) => [
+        x * wide,
+        lift + 0.7 + (y - 0.7) * tall,
+        z * wide,
+        r * wide,
+        h * tall,
+        r * wide,
+      ])
+    clumps.forEach((clump, i) => crown(g, level, tones[i % tones.length], ...clump))
+    if (fruit && level < 2)
       for (let i = 0; i < 9; i++) {
         const a = i * 2.4,
           r = 0.33 * wide
         const o = mesh(g, bead(), fruit, sin(a) * r, 0.6 + lift + 0.05 * (i % 4), cos(a) * r)
         o.scale.setScalar(0.034)
       }
-    return soften(shape(g), [0, 0.66 + lift, 0], 0.4)
+    return fringe(
+      soften(shape(g), [0, 0.66 + lift, 0], 0.4),
+      clumps,
+      [420, 110, 0][level],
+      [0.05, 0.085, 0][level],
+    )
   }
 
   // Ragged skirts of needles, longest at the bottom and drooping at the tips.
-  function pine(far, bark, tones, slim) {
+  function pine(level, bark, tones, slim) {
     const g = group(new T.Group())
     trunk(
       g,
-      far,
+      level,
       bark,
       [
         [0, -0.05, 0],
@@ -196,13 +288,13 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
       ],
       [0.045, 0.03, 0.008],
     )
-    const tiers = far ? 4 : 7,
-      sides = far ? 7 : 11
+    const tiers = [9, 7, 4][level],
+      sides = [15, 11, 7][level]
     for (let j = 0; j < tiers; j++) {
       const t = j / (tiers - 1),
         r = (0.275 * (1 - t) ** 0.85 + 0.045) * slim,
         y = 0.2 + 0.64 * t,
-        h = (far ? 0.3 : 0.235) * (1 - 0.35 * t)
+        h = [0.2, 0.235, 0.3][level] * (1 - 0.35 * t)
       const skirt = new T.LatheGeometry(
         [
           [r * 0.12, y + h * 0.12],
@@ -231,12 +323,12 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
     return soften(shape(g), [0, 0.35, 0], 0.4, 0.35)
   }
 
-  function palm(far, bark, tones, h, nut) {
+  function palm(level, bark, tones, h, nut) {
     const g = group(new T.Group())
     const lean = 0.085
     trunk(
       g,
-      far,
+      level,
       bark,
       [
         [0, -0.05, 0],
@@ -246,7 +338,7 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
       ],
       [0.042, 0.027, 0.022, 0.02],
     )
-    const count = far ? 7 : 11
+    const count = level > 1 ? 7 : 11
     for (let j = 0; j < count; j++) {
       const a = (j / count) * PI * 2 + 0.3 * sin(j * 5),
         up = j % 3
@@ -254,7 +346,7 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
         'blade',
         mesh(
           g,
-          frond(a, 0.35 - 0.03 * up, 0.075 + 0.055 * up, 0.21 - 0.055 * up, far ? 4 : 10),
+          frond(a, 0.35 - 0.03 * up, 0.075 + 0.055 * up, 0.21 - 0.055 * up, level > 1 ? 4 : 10),
           tones[j % tones.length],
           lean,
           h,
@@ -262,7 +354,7 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
         ),
       )
     }
-    if (!far)
+    if (level < 2)
       for (let j = 0; j < 4; j++) {
         const o = mesh(
           g,
@@ -277,7 +369,7 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
     return shape(g)
   }
 
-  function acacia(far, bark, tones) {
+  function acacia(level, bark, tones) {
     const g = group(new T.Group())
     for (const [x, z] of [
       [0.26, 0.08],
@@ -286,7 +378,7 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
     ])
       trunk(
         g,
-        far,
+        level,
         bark,
         [
           [0, -0.05, 0],
@@ -296,21 +388,26 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
         ],
         [0.05, 0.036, 0.024, 0.012],
       )
-    for (const [x, y, z, r] of [
+    const clumps = [
       [0.26, 0.76, 0.08, 0.27],
       [-0.25, 0.71, 0.1, 0.26],
       [0.02, 0.8, -0.22, 0.27],
       [0, 0.86, 0.02, 0.25],
-    ])
-      crown(g, far, tones[(x > 0) + (z > 0)], x, y, z, r, 0.085, r)
-    return soften(shape(g), [0, 0.6, 0], 0.4)
+    ].map(([x, y, z, r]) => [x, y, z, r, 0.085, r])
+    for (const clump of clumps) crown(g, level, tones[(clump[0] > 0) + (clump[2] > 0)], ...clump)
+    return fringe(
+      soften(shape(g), [0, 0.6, 0], 0.4),
+      clumps,
+      [300, 90, 0][level],
+      [0.045, 0.075, 0][level],
+    )
   }
 
-  function cactus(far, tone, bloom) {
+  function cactus(level, tone, bloom) {
     const g = group(new T.Group())
-    const sides = far ? 5 : 9
+    const sides = level > 1 ? 5 : 9
     const stem = (points, radii) =>
-      of('paint', mesh(g, limb(points, radii, sides, far ? 3 : 8), tone, 0, 0, 0))
+      of('paint', mesh(g, limb(points, radii, sides, level > 1 ? 3 : 8), tone, 0, 0, 0))
     stem(
       [
         [0, -0.05, 0],
@@ -334,7 +431,7 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
         ],
         [0.055, 0.058, 0.06, 0.055, 0.012],
       )
-    if (!far)
+    if (level < 2)
       for (const [x, y] of [
         [0, 0.91],
         [-0.245, 0.64],
@@ -344,23 +441,24 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
     return shape(g)
   }
 
-  function shrub(far, tones) {
+  function shrub(level, tones) {
     const g = group(new T.Group())
-    crown(g, far, tones[0], 0, 0.24, 0, 0.46, 0.34, 0.42)
-    crown(g, far, tones[1], 0.34, 0.17, 0.1, 0.3, 0.24, 0.3)
-    if (!far) {
-      crown(g, far, tones[1], -0.3, 0.19, -0.12, 0.33, 0.25, 0.3)
-      crown(g, far, tones[0], -0.05, 0.16, 0.33, 0.31, 0.22, 0.27)
-    }
-    return soften(shape(g), [0, 0.02, 0], 0.5)
+    const clumps = [
+      [0, 0.24, 0, 0.46, 0.34, 0.42],
+      [0.34, 0.17, 0.1, 0.3, 0.24, 0.3],
+      [-0.3, 0.19, -0.12, 0.33, 0.25, 0.3],
+      [-0.05, 0.16, 0.33, 0.31, 0.22, 0.27],
+    ].slice(0, level > 1 ? 2 : 4)
+    clumps.forEach((clump, i) => crown(g, Math.max(1, level), tones[(i + (i > 1)) % 2], ...clump))
+    return fringe(soften(shape(g), [0, 0.02, 0], 0.5), clumps, level > 1 ? 14 : 170, 0.15)
   }
 
-  function flowers(far, green, petal, heart) {
+  function flowers(level, green, petal, heart) {
     const g = group(new T.Group())
-    const stems = far ? 3 : 7
-    for (let i = 0; i < (far ? 4 : 9); i++) {
+    const stems = level > 1 ? 3 : 7
+    for (let i = 0; i < (level > 1 ? 4 : 9); i++) {
       const a = i * 2.4 + 0.4
-      of('blade', mesh(g, blade(a, 0.34, 0.034, 0.32, 0.04, far ? 2 : 3), green, 0, 0, 0))
+      of('blade', mesh(g, blade(a, 0.34, 0.034, 0.32, 0.04, level > 1 ? 2 : 3), green, 0, 0, 0))
     }
     for (let i = 0; i < stems; i++) {
       const a = i * 2.4,
@@ -374,16 +472,16 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
       }
       const o = of('blade', mesh(g, bloom, petal, cos(a) * r, y, sin(a) * r))
       o.rotation.set(-1.05 + 0.5 * sin(i * 3), a, 0)
-      if (far) continue
+      if (level > 1) continue
       const eye = of('blade', mesh(g, bead(), heart, cos(a) * r, y + 0.02, sin(a) * r))
       eye.scale.setScalar(0.034)
     }
     return shape(g)
   }
 
-  function agave(far, tones, bloom) {
+  function agave(level, tones, bloom) {
     const g = group(new T.Group())
-    const count = far ? 6 : 13
+    const count = level > 1 ? 6 : 13
     for (let i = 0; i < count; i++) {
       const a = i * 2.4,
         k = i / count
@@ -391,7 +489,7 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
         'blade',
         mesh(
           g,
-          blade(a, 0.52 - 0.22 * k, 0.075, 0.18 + 0.42 * k, 0.05, far ? 2 : 4),
+          blade(a, 0.52 - 0.22 * k, 0.075, 0.18 + 0.42 * k, 0.05, level > 1 ? 2 : 4),
           tones[i % tones.length],
           0,
           0,
@@ -400,7 +498,7 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
       )
     }
     if (bloom)
-      for (let i = 0; i < (far ? 2 : 4); i++) {
+      for (let i = 0; i < (level > 1 ? 2 : 4); i++) {
         const a = i * 2.4 + 1
         const o = mesh(g, bead(), bloom, 0.2 * cos(a), 0.52 + 0.06 * (i % 2), 0.2 * sin(a))
         o.scale.set(0.09, 0.075, 0.09)
@@ -408,32 +506,32 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
     return shape(g)
   }
 
-  function stones(far, tone) {
+  function stones(level, tone) {
     const g = group(new T.Group())
-    for (const [x, y, z, r] of far
+    for (const [x, y, z, r] of level > 1
       ? [[0, 0.16, 0, 0.55]]
       : [
           [0, 0.17, 0, 0.55],
           [0.5, 0.08, 0.2, 0.26],
           [-0.42, 0.06, 0.32, 0.2],
         ]) {
-      const o = of('stone', mesh(g, far ? crownBlock() : boulder(), tone, x, y, z))
+      const o = of('stone', mesh(g, level > 1 ? crownBlock() : boulder(), tone, x, y, z))
       o.scale.set(r, r * 0.72, r * 0.86)
       o.rotation.y = x * 7
     }
     return shape(g)
   }
 
-  function shards(far, tones) {
+  function shards(level, tones) {
     const g = group(new T.Group())
-    for (let j = 0; j < (far ? 3 : 6); j++) {
+    for (let j = 0; j < (level > 1 ? 3 : 6); j++) {
       const a = j * 2.4,
         k = j ? 0.62 - 0.05 * j : 1
       const o = of(
         'metal',
         mesh(
           g,
-          crystal(far ? 4 : 6),
+          crystal(level > 1 ? 4 : 6),
           tones[j % tones.length],
           0.13 * cos(a) * !!j,
           -0.03,
@@ -486,12 +584,12 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
     (f) => agave(f, [0x55a552, 0x8cc04e], 0xffbe37),
   ]
   const made = new Map()
-  // Both versions of one species, built on first use and kept.
+  // Every level of one species, built on first use and kept.
   return function plantModel(world, t) {
     const key = world * 10 + t
     if (!made.has(key)) {
       const make = [highlands, rift, isles][world][t]
-      made.set(key, [make(false), make(true)])
+      made.set(key, [make(0), make(1), make(2)])
     }
     return made.get(key)
   }
