@@ -387,9 +387,9 @@ artSun=1.-.2*smoothstep(.5,.78,texture2D(artDetail,artWorld.xz*.0021-artMood.x*v
   flatTone*=mix(1.,.93+.14*tuft,near*(1.-.75*paved));
   bump=tuft*.007*near*(1.-paved);
  }
+ bool side=abs(artNormal.x)>abs(artNormal.z);
  // Cliffs: tilted beds, cracks and a paler crust on every ledge.
  if(steep>0.){
-  bool side=abs(artNormal.x)>abs(artNormal.z);
   vec2 wall=side?artWorld.zy:artWorld.xy,gx=side?wx.zy:wx.xy,gy=side?wy.zy:wy.xy;
   float warp=(mid-.5)*2.2;
   const vec2 bedScale=vec2(.012,.028),chipScale=vec2(.021,.013),fineScale=vec2(.047,.083);
@@ -405,7 +405,9 @@ artSun=1.-.2*smoothstep(.5,.78,texture2D(artDetail,artWorld.xz*.0021-artMood.x*v
  vec3 dx=dFdx(artView),dy=dFdy(artView);
  vec3 r1=cross(dy,normal),r2=cross(normal,dx);
  float det=dot(dx,r1);
- vec3 grad=sign(det)*(dFdx(bump)*r1+dFdy(bump)*r2);
+ // The rock swaps direction where a face turns, which is a join and not a bump.
+ float join=min(1.,fwidth(side?1.:0.));
+ vec3 grad=sign(det)*(1.-join)*(dFdx(bump)*r1+dFdy(bump)*r2);
  normal=normalize(abs(det)*normal-grad*min(1.,60./artFar));
 }
 #endif
