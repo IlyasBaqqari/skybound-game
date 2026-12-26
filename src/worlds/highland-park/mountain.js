@@ -1,3 +1,4 @@
+import { cloud } from '../../core/shapes.js'
 import { riverX, waterline } from './valley.js'
 
 export function createMountain({
@@ -15,7 +16,7 @@ export function createMountain({
   const { height } = surface
   const { peakX, peakZ, mountainPath, stations, highland, stationDistances, breaks, pathLength } =
     mountain
-  const { group, box, navy, mint, orange, rand, rock, white } = geometry
+  const { group, box, navy, mint, orange, rand, mesh, white } = geometry
 
   function canyon() {
     for (let i = 0; i < 32; i++) {
@@ -122,8 +123,11 @@ export function createMountain({
       if (Math.cos(a) > 0.02 && Math.sin(a) > -0.39) continue
       const x = cx + Math.sin(a) * r,
         z = cz + Math.cos(a) * r
-      for (let j = -1; j <= 1; j++)
-        rock(lowClouds, white, x + j * 10, 128 + rand() * 9, z, 15, 4 + rand() * 5, 13)
+      for (let j = -1; j <= 1; j++) {
+        const puff = mesh(lowClouds, cloud(), white, x + j * 10, 128 + rand() * 9, z)
+        puff.scale.set(15, 5 + rand() * 6, 13)
+        puff.rotation.y = i + j * 2
+      }
     }
   }
   return { canyon, summit }

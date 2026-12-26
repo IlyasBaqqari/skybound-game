@@ -149,29 +149,29 @@ export function createLandscape({
       }
       heights[i] = y
       coords.setY(i, y)
-      const c = new T.Color(0x92c957).lerp(new T.Color(0x479b68), Math.min(1, y / 48))
-      if (y > 46) c.lerp(new T.Color(0x72845b), T.MathUtils.smoothstep(y, 46, 70))
-      if (y > 65) c.lerp(new T.Color(0x79889c), T.MathUtils.smoothstep(y, 65, 98))
+      const c = new T.Color(0x9cb650).lerp(new T.Color(0x568f4c), Math.min(1, y / 48))
+      if (y > 46) c.lerp(new T.Color(0x7f8a5c), T.MathUtils.smoothstep(y, 46, 70))
+      if (y > 65) c.lerp(new T.Color(0x8f8794), T.MathUtils.smoothstep(y, 65, 98))
       if (y > 96)
         c.lerp(
           new T.Color(0xf3f9ff),
           T.MathUtils.smoothstep(y + 5 * Math.sin(x * 0.31 + z * 0.16), 98, 138),
         )
-      if (!session.mode && Math.hypot(x + 128, z + 115) < 90) c.lerp(new T.Color(0x277542), 0.46)
-      if (!session.mode && Math.hypot(x + 216, z - 135) < 65) c.set(0xe3ae70)
+      if (!session.mode && Math.hypot(x + 128, z + 115) < 90) c.lerp(new T.Color(0x3c7a48), 0.46)
+      if (!session.mode && Math.hypot(x + 216, z - 135) < 65) c.set(0xe0b57a)
       if (session.mode > 3 && y < 8)
-        c.lerp(new T.Color(0xe6c780), 1 - T.MathUtils.smoothstep(y, 5, 8))
+        c.lerp(new T.Color(0xe8d19a), 1 - T.MathUtils.smoothstep(y, 5, 8))
       if (
         !session.mode &&
         (Math.hypot((x - 62) * 0.82, z - 120) < 54 ||
           lakeRadius(x, z) < 1.16 ||
           bankDistance(x, z) < 3)
       )
-        c.lerp(new T.Color(0xe6c780), 1 - T.MathUtils.smoothstep(y, 5, 7.6))
+        c.lerp(new T.Color(0xe8d19a), 1 - T.MathUtils.smoothstep(y, 5, 7.6))
       if (session.mode === 2)
         c.set(0xd69b5e).lerp(new T.Color(0xb65a37), T.MathUtils.smoothstep(y, 6, 24))
       if (session.mode === 3)
-        c.set(0x97b9c6).lerp(new T.Color(0xf2f7ff), T.MathUtils.smoothstep(y, 1, 16))
+        c.set(0xa3bccb).lerp(new T.Color(0xf2f7ff), T.MathUtils.smoothstep(y, 1, 16))
       c.multiplyScalar(0.94 + rand() * 0.1).toArray(colors, i * 3)
     }
     fillWater(geo)
@@ -189,7 +189,7 @@ export function createLandscape({
         continue
       }
       if (ny < 0.69) {
-        const c = new T.Color(0x556077).lerp(new T.Color(0x938b80), ny)
+        const c = new T.Color(0x6f6678).lerp(new T.Color(0xa0917f), ny)
         if (session.mode === 2) c.set(0xa54a2a)
         if (
           !session.mode &&
@@ -197,13 +197,27 @@ export function createLandscape({
           Math.abs(coords.getZ(i) - 135) < 90
         )
           c.set(0xb15d3a)
-        c.multiplyScalar(0.84 + 0.15 * Math.sin(coords.getY(i) * 0.85)).toArray(colors, i * 3)
+        c.multiplyScalar(0.94 + 0.08 * Math.sin(coords.getY(i) * 0.85)).toArray(colors, i * 3)
       }
     }
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-    terrain = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }))
+    terrain = new T.Mesh(
+      geo,
+      new T.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 1,
+        defines: { STANDARD: '', ART_GROUND: '', ART_TRACK: '' },
+      }),
+    )
     terrain.receiveShadow = true
     scene.add(terrain)
+  }
+
+  // Colour of the ground at a point, for anything that grows from it.
+  function tint(x, z, out) {
+    const i = Math.round(surface.axisIndex(x, -164, 76)) || 0,
+      j = Math.round(surface.axisIndex(z, -320, -92)) || 0
+    return out.fromBufferAttribute(terrain.geometry.attributes.color, i + grid.stride * j)
   }
 
   function field() {
@@ -222,10 +236,16 @@ export function createLandscape({
         'uniform sampler2D paths; varying vec2 trailUV;\n' +
         shader.fragmentShader.replace(
           '#include <color_fragment>',
-          '#include <color_fragment>\n vec4 track=texture2D(paths,trailUV); diffuseColor.rgb=mix(diffuseColor.rgb,track.rgb,track.a);',
+          `#include <color_fragment>
+ // Trodden edges wander, and the surface breaks into gravel up close.
+ vec2 fray=vec2(texture2D(artDetail,trailUV*61.).r,texture2D(artDetail,trailUV.yx*61.+.5).r)-.5;
+ vec4 track=texture2D(paths,trailUV+fray*.0011);
+ float grit=texture2D(artDetail,trailUV*173.).r;
+ float artPaved=smoothstep(.28,.72,track.a+.35*(grit-.5));
+ diffuseColor.rgb=mix(diffuseColor.rgb,track.rgb/max(track.a,.4)*(.84+.3*grit),artPaved);`,
         )
       if (lavaRock) shadeBrasa(shader, waterMaterial.uniforms.time)
     }
   }
-  return { field }
+  return { field, tint }
 }

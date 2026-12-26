@@ -1,7 +1,9 @@
-import { streets, islandPaths, plantIsles, atLava } from '../solara-isles/isles.js'
-import { byPath, riftPlant } from '../saffron-rift/rift.js'
+import { streets, islandPaths, atLava } from '../solara-isles/isles.js'
+import { byPath } from '../saffron-rift/rift.js'
 import { nearRoad } from '../highland-park/valley.js'
 import * as T from 'three'
+import { sceneryMaterial } from '../../core/art.js'
+import { createFlora } from './flora.js'
 
 export function createVegetation({
   geometry,
@@ -16,21 +18,96 @@ export function createVegetation({
   airSchool,
   avatar,
 }) {
-  const { group, box, rand, mesh, rock, batch } = geometry
+  const { group, rand } = geometry
   const { height } = surface
   const { wet } = water
   const { highlandDetail } = mountain
   const { runner } = avatar
 
   const grove = group(scene)
+  const plantModel = createFlora(geometry)
+  const focus = { value: runner.position }
+
+  // Stipple only vegetation along the line of sight. Solid collision meshes keep their depth.
+  const foliage = sceneryMaterial({ side: T.DoubleSide, roughness: 0.9 })
+  foliage.onBeforeCompile = (shader) => {
+    shader.uniforms.runnerFocus = focus
+    shader.vertexShader =
+      'varying vec3 plantWorld;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n plantWorld=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;',
+      )
+    shader.fragmentShader =
+      'uniform vec3 runnerFocus; varying vec3 plantWorld;\n' +
+      shader.fragmentShader.replace(
+        '#include <clipping_planes_fragment>',
+        [
+          '#include <clipping_planes_fragment>',
+          'vec3 eyeLine=runnerFocus+vec3(0.,1.,0.)-cameraPosition;',
+          'float t=clamp(dot(plantWorld-cameraPosition,eyeLine)/max(dot(eyeLine,eyeLine),.001),0.,1.);',
+          'float fade=smoothstep(.62,1.95,length(plantWorld-cameraPosition-eyeLine*t));',
+          'float hash=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));',
+          'if(hash>mix(.035,1.,fade))discard;',
+        ].join('\n'),
+      )
+  }
+
+  // Plants near the eye use the full model and the rest a light one. Anything
+  // out of view is left out, apart from trees close enough to cast a shadow.
+  let stands = []
+  const seen = { x: 1e9, y: 0, z: 0, dx: 0, dy: 0, dz: 0, fov: 0 }
+  const forward = new T.Vector3()
+  function sort(camera, force) {
+    camera.getWorldDirection(forward)
+    const { x, y, z } = camera.position
+    const moved = Math.hypot(x - seen.x, y - seen.y, z - seen.z)
+    const turned = forward.x * seen.dx + forward.y * seen.dy + forward.z * seen.dz
+    if (!force && moved < 4 && turned > 0.9962 && Math.abs(camera.fov - seen.fov) < 3) return
+    Object.assign(seen, { x, y, z, dx: forward.x, dy: forward.y, dz: forward.z, fov: camera.fov })
+    const slope = Math.tan((camera.fov * Math.PI) / 360) * Math.hypot(1, camera.aspect) + 0.12
+    for (const stand of stands) {
+      const { data, count, near, far, tree } = stand
+      const a = near.instanceMatrix.array,
+        b = far.instanceMatrix.array
+      const close = tree ? 52 : 30,
+        reach = tree ? 760 : 210
+      let i = 0,
+        j = 0
+      for (let k = 0; k < count; k++) {
+        const o = k * 16,
+          dx = data[o + 12] - x,
+          dy = data[o + 13] - y,
+          dz = data[o + 14] - z
+        const square = dx * dx + dy * dy + dz * dz
+        if (square > reach * reach) continue
+        const along = dx * forward.x + dy * forward.y + dz * forward.z
+        const side = Math.sqrt(Math.max(0, square - along * along))
+        const visible = along > -9 && side < Math.max(0, along) * slope + 17
+        if (!visible && !(tree && square < 6900)) continue
+        const full = square < close * close && visible
+        const target = full ? a : b,
+          at = (full ? i++ : j++) * 16
+        for (let n = 0; n < 16; n++) target[at + n] = data[o + n]
+      }
+      for (const [m, n] of [
+        [near, i],
+        [far, j],
+      ]) {
+        m.count = n
+        m.visible = n > 0
+        m.instanceMatrix.clearUpdateRanges()
+        m.instanceMatrix.addUpdateRange(0, n * 16)
+        m.instanceMatrix.needsUpdate = true
+      }
+    }
+  }
 
   function vegetation() {
-    for (const m of grove.children) {
-      m.dispose()
-      m.geometry.dispose()
-      m.material.dispose()
-    }
+    for (const m of grove.children) m.dispose()
     grove.clear()
+    stands = []
+    seen.x = 1e9
     const solids = platforms.slice()
     const near = (x, z, r) =>
       solids.some((p) => Math.abs(p.x - x) < p.w / 2 + r && Math.abs(p.z - z) < p.d / 2 + r)
@@ -247,93 +324,31 @@ export function createVegetation({
           plant(x, z, 7 + rand() * 13, i % 2)
         }
     }
+    const place = new T.Matrix4(),
+      size = new T.Vector3()
     for (let t = 0; t < 10; t++) {
-      const g = new T.Group()
-      if (region.isles) plantIsles(t, g, { mesh, box, rock }, riftPlant)
-      else if (region.rift) riftPlant(t, g, { mesh, box, rock })
-      else if (t < 6) {
-        box(g, t === 4 ? 0xffefd6 : 0x654534, 0, 0.29, 0, 0.078, 0.66, 0.078)
-        if (t < 2) {
-          for (let j = 0; j < 4; j++)
-            mesh(
-              g,
-              new T.ConeGeometry((0.27 - j * 0.04) * (t ? 0.73 : 1), 0.39, 7),
-              [0x175143, 0x1d7654, 0x2d975e, 0x62b753][j],
-              0,
-              0.42 + j * 0.15,
-              0,
-            )
-        } else {
-          const palette = [
-            [0x468f30, 0x79bf46],
-            [0xd96629, 0xfba637],
-            [0x9ab839, 0xcce654],
-            [0x228450, 0x44ac68],
-          ][t - 2]
-          rock(g, palette[0], 0, 0.68, 0, 0.36, 0.31, 0.35)
-          rock(g, palette[1], 0.08, 0.83, 0.04, 0.25, 0.24, 0.27)
-          rock(g, palette[1], -0.22, 0.69, -0.11, 0.23, 0.19, 0.2)
-        }
-      } else if (t === 9) {
-        for (let j = -1; j < 2; j++)
-          mesh(
-            g,
-            new T.CylinderGeometry(0.11, 0.14, 0.7 - Math.abs(j) * 0.26, 6),
-            0x397d51,
-            j * 0.17,
-            0.36,
-            0,
-          )
-      } else if (t === 6) rock(g, 0x59a237, 0, 0.24, 0, 0.66, 0.38, 0.51)
-      else {
-        for (let i = -1; i <= 1; i++) {
-          mesh(g, new T.ConeGeometry(0.12, 0.56, 4), 0x499337, i * 0.19, 0.26, 0).rotation.z =
-            -i * 0.38
-          rock(g, t === 7 ? 0xffcd30 : 0xffe3ea, i * 0.26, 0.54, i * 0.1, 0.124, 0.104, 0.124)
-        }
-      }
-      if (!species[t].length) continue
-      batch(g)
-      const o = g.children[0],
-        m = new T.InstancedMesh(o.geometry, o.material, species[t].length)
-      // Stipple only vegetation along the line of sight. Solid collision meshes keep their depth.
-      if (t < 10) {
-        const focus = { value: runner.position }
-        m.material.onBeforeCompile = (shader) => {
-          shader.uniforms.runnerFocus = focus
-          shader.vertexShader =
-            'varying vec3 plantWorld;\n' +
-            shader.vertexShader.replace(
-              '#include <begin_vertex>',
-              '#include <begin_vertex>\n plantWorld=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;',
-            )
-          shader.fragmentShader =
-            'uniform vec3 runnerFocus; varying vec3 plantWorld;\n' +
-            shader.fragmentShader.replace(
-              '#include <clipping_planes_fragment>',
-              [
-                '#include <clipping_planes_fragment>',
-                'vec3 eyeLine=runnerFocus+vec3(0.,1.,0.)-cameraPosition;',
-                'float t=clamp(dot(plantWorld-cameraPosition,eyeLine)/max(dot(eyeLine,eyeLine),.001),0.,1.);',
-                'float fade=smoothstep(.62,1.95,length(plantWorld-cameraPosition-eyeLine*t));',
-                'float hash=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));',
-                'if(hash>mix(.035,1.,fade))discard;',
-              ].join('\n'),
-            )
-        }
-      }
-
-      species[t].forEach(([x, y, z, h], i) => {
-        const mat = new T.Matrix4()
+      const count = species[t].length
+      if (!count) continue
+      const data = new Float32Array(count * 16)
+      species[t].forEach(([x, y, z, h], i) =>
+        place
           .makeRotationY(rand() * 6.28)
-          .scale(new T.Vector3(h, h, h))
+          .scale(size.set(h, h, h))
           .setPosition(x, y, z)
-        m.setMatrixAt(i, mat)
+          .toArray(data, i * 16),
+      )
+      const [near, far] = plantModel(region.worldIndex, t).map((model) => {
+        const m = new T.InstancedMesh(model, foliage, count)
+        m.instanceMatrix.setUsage(T.DynamicDrawUsage)
+        m.count = 0
+        m.frustumCulled = false
+        m.castShadow = t < 6
+        m.receiveShadow = true
+        grove.add(m)
+        return m
       })
-      m.castShadow = t < 6
-      m.receiveShadow = true
-      grove.add(m)
+      stands.push({ data, count, near, far, tree: t < 6 })
     }
   }
-  return { vegetation }
+  return { vegetation, sort }
 }

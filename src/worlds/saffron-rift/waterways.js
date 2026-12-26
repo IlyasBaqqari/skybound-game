@@ -1,8 +1,10 @@
+import { matter } from '../../core/art.js'
+import { hull, turned } from '../../core/shapes.js'
 const { cos, sin, PI, hypot, abs, max } = Math
 import { teal, bronze, indigo, gilt, ivory, ember, umber } from './palette.js'
 
 export function sandVault(kit) {
-  const { stone, cyl, power, solid, arch, line, wall } = kit
+  const { g, mesh, stone, cyl, power, solid, arch, line, wall } = kit
   // Sand Vault: a broken hypostyle hall, then a vault through the inner nave.
   const tomb = []
   for (let k of [-1, 1])
@@ -13,9 +15,33 @@ export function sandVault(kit) {
       const u = x + k * 11
       solid(u, 58.325, z, 3.8, 3.8).radius = 1.9
       solid(u, 59.675, z, 5, 10, 'bridge', 58.325)
-      cyl(ivory, u, 50, z, 1.48, 1.85, 16)
-      for (const y of [43, 55, 58]) cyl(y === 55 ? teal : gilt, u, y, z, 1.92, 1.92, 0.65)
-      stone(0xd58850, u, 59, z, 5, 1.35, 10)
+      const column = mesh(
+        g,
+        turned(
+          [
+            [2.3, 16.4],
+            [2.3, 15.8],
+            [1.5, 14.4],
+            [1.62, 14],
+            [1.62, 13.4],
+            [1.42, 13.1],
+            [1.62, 6],
+            [1.66, 1.7],
+            [2, 1.3],
+            [2.1, 0.7],
+            [2.3, 0.6],
+            [2.3, -1],
+          ],
+          20,
+        ),
+        ivory,
+        u,
+        42,
+        z,
+      )
+      column.userData.matter = matter.stone
+      cyl(teal, u, 55.7, z, 1.7, 1.7, 0.36, 20)
+      stone(0xcf9468, u, 59, z, 5, 1.35, 10)
     }
   const vault = line(null, tomb, 'masonry', false)
   wall(-82, -274, 61, 23, 2)
@@ -122,7 +148,7 @@ export function prismBeds(kit) {
       for (let j = 0; j < 3; j++) {
         const h = 2 + rand() * 10
         const crystal = gem(
-          [0x40d7e5, 0x975bcb, 0xf0b8e6][j],
+          [0x7fd3d6, 0x9a78c4, 0xf0c4d8][j],
           x + j,
           height(x, z) + h * 0.34,
           z,
@@ -136,7 +162,24 @@ export function prismBeds(kit) {
 }
 
 export function sailport(kit) {
-  const { stone, pad, sail, dome, line, jetty } = kit
+  const { g, mesh, pad, sail, dome, line, jetty } = kit
+  function boat(x, y, z, w, l, c, turn) {
+    for (const [tone, drop, k] of [
+      [c, 0, 1],
+      [ivory, 0.06, 1.035],
+    ]) {
+      const o = mesh(
+        g,
+        hull(w * k, k > 1 ? 0.3 : 2.6, l * (k > 1 ? 1.02 : 1)),
+        tone,
+        x,
+        y + drop,
+        z,
+      )
+      o.rotation.y = turn
+      o.userData.matter = matter.wood
+    }
+  }
   // Sailport: hop along hulls and loading jetties across the lagoon.
   const harbor = []
   for (let i = 0; i < 16; i++) {
@@ -146,13 +189,13 @@ export function sailport(kit) {
     harbor.push([x, z, 9 + 1.66 * sin(n * 1.25), 8, 'timber', 7])
     if (i % 3 === 1) {
       sail(x + 2.9, harbor[i][2], z, 12, i * 0.45, i % 2 ? ember : teal)
-      for (const k of [-1, 1]) stone(bronze, x, harbor[i][2] - 0.83, z + 3.5 * k, 9, 1.8, 0.54)
+      boat(x, harbor[i][2] - 0.34, z, 7.8, 12.5, i % 2 ? bronze : 0x3f6f78, PI / 2)
     }
   }
   // A moored ferry in the centre of the harbour, reachable from the piers.
   const ferry = pad(238, -76, 8.2, 8, 'timber', 11, false)
   sail(241, ferry.y, -74, 12, 0, teal)
-  for (const side of [-1, 1]) stone(ember, 238 + 3.8 * side, ferry.y, -76, 0.35, 0.56, 11)
+  boat(238, ferry.y - 0.34, -76, 9, 18, ember, 0)
   const port = line('Corsair', harbor.slice(0, 8), 'timber')
   jetty(195, -47, port[0], 3)
   const starboard = line('Port Return', harbor.slice(8), 'timber')

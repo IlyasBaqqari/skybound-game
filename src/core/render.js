@@ -19,6 +19,8 @@ export function createRender({
   effects,
   transition,
   drawSuit,
+  sortPlants,
+  grass,
 }) {
   const { player, powerState, pos, avatar } = actor
   const { session, race } = progress
@@ -60,6 +62,8 @@ export function createRender({
           : null,
     )
     updateLight()
+    sortPlants(camera, renderer.shadowMap.needsUpdate)
+    grass.follow(tour.active ? camera.position : pos)
     hud()
     if (portal.cutaway) dashTrail.visible = guide.visible = false
     drawCelebration(effects.victoryLeft)

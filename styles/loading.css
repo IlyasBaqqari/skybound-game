@@ -1,9 +1,9 @@
 /* Linked from index.html, not main.js, so it applies before any game code runs.
    The tip's font is here for the same reason. */
-@import '@fontsource/barlow/latin-600.css';
+@import '@fontsource/instrument-sans/latin-600.css';
 
 html {
-  background: #86d8fa;
+  background: #96d1ea;
   overflow: hidden;
 }
 
@@ -25,12 +25,12 @@ html {
   overflow: hidden;
   color: white;
   font:
-    600 18px/1.4 Barlow,
+    600 18px/1.4 'Instrument Sans',
     sans-serif;
   background:
     radial-gradient(circle at 90% 9%, #fff6d8 0 3.2vmax, #fff6d800 3.4vmax),
     radial-gradient(circle at 90% 9%, #ffffff8c, #ffffff38 12vmax, #fff0 30vmax),
-    linear-gradient(#2c97e6, #86d8fa 52%, #dff5fb 78%);
+    linear-gradient(#46a4cc, #96d1ea 52%, #e4f3f6 78%);
 }
 /* The wipe is solid black by now, so take the scene away behind it. */
 #loading.covered {
@@ -85,7 +85,7 @@ html {
   position: relative;
   width: clamp(270px, 66vw, 860px);
   height: auto;
-  filter: drop-shadow(0 0.4vmin 0 #24385966) drop-shadow(0 0.6vmin 0.8vmin #1a477444);
+  filter: drop-shadow(0 0.4vmin 0 #28434b66) drop-shadow(0 0.6vmin 0.8vmin #24525f44);
 }
 
 #loading .tip {
@@ -97,10 +97,10 @@ html {
   min-height: 64px;
   padding: 14px 24px 14px 18px;
   border-radius: 16px;
-  background: #102039ed;
+  background: #14292fed;
   box-shadow:
-    0 6px 18px #14335944,
-    inset 0 1px 0 #ffffff24;
+    0 6px 18px #1b3f4944,
+    inset 0 0 0 1px #fff2dc1c;
   text-wrap: balance;
 }
 #loading .spinner {
@@ -108,8 +108,8 @@ html {
   width: 32px;
   height: 32px;
   border: 5px solid #ffffff2b;
-  border-top-color: #ff7628;
-  border-right-color: #ffce26;
+  border-top-color: #ec6336;
+  border-right-color: #f0bc35;
   border-radius: 50%;
   /* Transforms keep turning while the game builds and blocks the page. */
   animation: loading-turn 0.9s linear infinite;

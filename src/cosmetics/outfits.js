@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { limb, turned } from '../core/shapes.js'
+import { pillow, sew } from './tailor.js'
 
 // Each runner owns its materials. No tint changes reach the scenery.
 export const outfits = [
@@ -7,10 +8,10 @@ export const outfits = [
     name: 'Trailblazer',
     cost: 0,
     accent: '#ff833d',
-    shell: 0xff570d,
-    trim: 0xff7217,
-    base: 0x172942,
-    plate: 0xf6f7fc,
+    shell: 0xf0592b,
+    trim: 0xf7b23b,
+    base: 0x21394a,
+    plate: 0xf7ecd6,
     light: 0x28ffd2,
   },
   {
@@ -284,13 +285,10 @@ export function makeRunner() {
     limbs = []
   const paint = {}
   for (const role of ['shell', 'trim', 'base', 'plate', 'light', 'glass', 'pack', 'ear']) {
-    paint[role] = new T.MeshStandardMaterial({ flatShading: true, roughness: 0.55 })
+    paint[role] = new T.MeshStandardMaterial({ roughness: 0.55 })
   }
   function box(parent, role, x, y, z, w, h, d, r = 0) {
-    const obj = new T.Mesh(
-      r ? new RoundedBoxGeometry(w, h, d, 1, r) : new T.BoxGeometry(w, h, d),
-      paint[role],
-    )
+    const obj = new T.Mesh(pillow(w, h, d, r), paint[role])
     obj.position.set(x, y, z)
     parent.add(obj)
     return obj
@@ -301,18 +299,103 @@ export function makeRunner() {
     parent.add(part)
     return part
   }
+  function add(parent, role, geometry, x = 0, y = 0, z = 0) {
+    const obj = new T.Mesh(geometry, paint[role])
+    obj.position.set(x, y, z)
+    parent.add(obj)
+    return obj
+  }
   const classic = group(body, 'classic'),
     wing = group(body, 'wing'),
     royal = group(body, 'royal')
-  box(body, 'shell', 0, 1, 0, 0.63, 0.77, 0.44, 0.14)
-  box(body, 'base', 0, 0.68, 0, 0.58, 0.22, 0.42, 0.065)
-  box(classic, 'shell', 0, 1.6, 0, 0.71, 0.68, 0.67, 0.21)
-  box(classic, 'glass', 0, 1.58, -0.235, 0.59, 0.43, 0.28, 0.12)
-  box(classic, 'trim', 0, 1.35, 0.1, 0.76, 0.29, 0.62, 0.14)
-  box(classic, 'base', 0, 1.69, 0, 0.79, 0.58, 0.22, 0.1)
-  box(classic, 'base', 0, 1, 0.29, 0.5, 0.55, 0.22, 0.085)
-  box(classic, 'pack', 0, 0.95, 0.416, 0.39, 0.26, 0.064, 0.032)
-  box(classic, 'plate', 0, 1.13, 0.41, 0.19, 0.052, 0.03)
+  // A cropped flying jacket over the hips, cut wide at the shoulder.
+  add(
+    body,
+    'shell',
+    turned(
+      [
+        [0.22, 0.69],
+        [0.285, 0.7],
+        [0.292, 0.76],
+        [0.262, 0.86],
+        [0.262, 0.98],
+        [0.298, 1.13],
+        [0.312, 1.22],
+        [0.284, 1.31],
+        [0.2, 1.38],
+        [0.1, 1.41],
+      ],
+      24,
+    ),
+  ).scale.z = 0.76
+  add(body, 'trim', new T.TorusGeometry(0.283, 0.028, 8, 28), 0, 0.735, 0).rotation.x = Math.PI / 2
+  body.children.at(-1).scale.y = 0.77
+  box(body, 'base', 0, 0.66, 0, 0.5, 0.25, 0.37, 0.12)
+  add(
+    body,
+    'plate',
+    limb(
+      [
+        [0, 1.31, -0.215],
+        [0, 1.2, -0.238],
+        [0, 1.07, -0.216],
+        [0, 0.92, -0.2],
+        [0, 0.78, -0.221],
+      ],
+      [0.011, 0.011],
+      5,
+      12,
+    ),
+  )
+  // Helmet, visor and headphones.
+  box(classic, 'shell', 0, 1.64, 0.01, 0.72, 0.7, 0.71, 0.3)
+  box(classic, 'trim', 0, 1.6, -0.2, 0.655, 0.47, 0.36, 0.2)
+  box(classic, 'glass', 0, 1.6, -0.235, 0.6, 0.4, 0.36, 0.17)
+  add(classic, 'base', new T.TorusGeometry(0.372, 0.045, 10, 30, Math.PI), 0, 1.62, 0.02)
+  box(classic, 'plate', 0, 1.86, 0.27, 0.1, 0.2, 0.06, 0.02).rotation.x = -0.62
+  // A scarf wound once round the neck, with both ends loose over one shoulder.
+  add(classic, 'trim', new T.TorusGeometry(0.215, 0.092, 10, 26), 0, 1.355, 0).rotation.x = 1.5
+  add(classic, 'trim', new T.TorusGeometry(0.2, 0.07, 9, 24), 0, 1.3, -0.025).rotation.x = 1.68
+  for (const [x, turn, long] of [
+    [0.17, 0.28, 0.36],
+    [0.25, 0.62, 0.29],
+  ]) {
+    const end = box(classic, 'trim', x, 1.24, 0.3, 0.125, long, 0.045, 0.018)
+    end.rotation.set(-0.35, 0, turn)
+  }
+  // Rolltop pack with a pocket, two straps and a blanket tied underneath.
+  box(classic, 'base', 0, 1.02, 0.29, 0.46, 0.5, 0.25, 0.09)
+  box(classic, 'base', 0, 1.255, 0.285, 0.42, 0.13, 0.25, 0.06)
+  box(classic, 'pack', 0, 0.95, 0.418, 0.33, 0.25, 0.09, 0.035)
+  box(classic, 'pack', 0, 1.055, 0.432, 0.35, 0.075, 0.085, 0.03)
+  box(classic, 'plate', 0, 1.02, 0.482, 0.05, 0.06, 0.02, 0.008)
+  const blanket = add(classic, 'plate', new T.CapsuleGeometry(0.083, 0.34, 5, 14), 0, 0.715, 0.32)
+  blanket.rotation.z = Math.PI / 2
+  for (const k of [-1, 1]) {
+    add(
+      classic,
+      'pack',
+      new T.TorusGeometry(0.087, 0.014, 6, 18),
+      k * 0.13,
+      0.715,
+      0.32,
+    ).rotation.y = Math.PI / 2
+    add(
+      classic,
+      'base',
+      limb(
+        [
+          [k * 0.17, 1.2, 0.2],
+          [k * 0.185, 1.385, 0.02],
+          [k * 0.19, 1.18, -0.225],
+          [k * 0.215, 0.88, -0.19],
+        ],
+        [0.034, 0.036, 0.034, 0.028],
+        7,
+        12,
+      ),
+    )
+  }
   // The flight suit has a wraparound visor, swept helmet fins and a split jet pack.
   box(wing, 'base', 0, 1.62, 0, 0.81, 0.61, 0.71, 0.15)
   box(wing, 'shell', 0, 1.825, 0.02, 0.79, 0.31, 0.74, 0.11)
@@ -325,20 +408,96 @@ export function makeRunner() {
   box(wing, 'light', 0, 1.04, 0.46, 0.16, 0.16, 0.05, 0.02).rotation.z = Math.PI / 4
   box(wing, 'light', 0, 0.71, -0.22, 0.16, 0.075, 0.04, 0.015)
   for (const k of [-1, 1]) {
-    box(classic, 'base', k * 0.37, 1.59, 0, 0.15, 0.32, 0.32, 0.07)
-    box(classic, 'ear', k * 0.45, 1.59, 0, 0.03, 0.18, 0.18, 0.01)
-    box(classic, 'light', k * 0.13, 1.6, -0.38, 0.065, 0.095, 0.02)
+    const cup = add(
+      classic,
+      'base',
+      turned(
+        [
+          [0, 0.075],
+          [0.1, 0.07],
+          [0.15, 0.035],
+          [0.155, -0.03],
+          [0.11, -0.06],
+        ],
+        20,
+      ),
+      k * 0.385,
+      1.6,
+      0.01,
+    )
+    cup.rotation.z = -k * 1.571
+    const disc = add(
+      classic,
+      'ear',
+      new T.CylinderGeometry(0.08, 0.09, 0.03, 20),
+      k * 0.462,
+      1.6,
+      0.01,
+    )
+    disc.rotation.z = -k * 1.571
+    box(classic, 'light', k * 0.12, 1.61, -0.418, 0.062, 0.12, 0.03, 0.012)
     const leg = group(body),
       arm = group(body)
-    leg.position.set(k * 0.165, 0.7, 0)
-    arm.position.set(k * 0.415, 1.24, 0)
+    leg.userData.limb = arm.userData.limb = true
+    leg.position.set(k * 0.155, 0.7, 0)
+    arm.position.set(k * 0.36, 1.24, 0)
     limbs.push({ leg, arm, k })
-    box(leg, 'base', 0, -0.29, 0, 0.255, 0.59, 0.3, 0.06)
-    box(leg, 'plate', 0, -0.595, -0.05, 0.29, 0.21, 0.46, 0.06)
-    box(leg, 'shell', 0, -0.56, 0.135, 0.29, 0.085, 0.12, 0.025)
-    box(arm, 'shell', 0, -0.21, 0, 0.24, 0.55, 0.34, 0.095)
-    box(arm, 'plate', 0, -0.39, 0, 0.242, 0.085, 0.34, 0.025)
-    box(arm, 'base', 0, -0.54, 0, 0.22, 0.24, 0.29, 0.06)
+    // Tapered trousers tucked into padded boots.
+    add(
+      leg,
+      'base',
+      limb(
+        [
+          [0, 0.05, 0],
+          [0, -0.24, -0.018],
+          [0, -0.52, 0.01],
+        ],
+        [0.142, 0.122, 0.098],
+        12,
+        8,
+      ),
+    )
+    box(leg, 'trim', 0, -0.265, -0.11, 0.17, 0.16, 0.11, 0.045)
+    add(
+      leg,
+      'shell',
+      turned(
+        [
+          [0.09, -0.35],
+          [0.137, -0.36],
+          [0.145, -0.4],
+          [0.122, -0.45],
+          [0.12, -0.6],
+        ],
+        16,
+      ),
+      0,
+      0,
+      0.012,
+    )
+    box(leg, 'shell', 0, -0.585, -0.05, 0.245, 0.17, 0.42, 0.075)
+    box(leg, 'plate', 0, -0.665, -0.055, 0.265, 0.07, 0.46, 0.028)
+    box(leg, 'plate', 0, -0.55, -0.16, 0.16, 0.05, 0.12, 0.02).rotation.x = 0.42
+    // Sleeves gather into a cuff above the glove.
+    add(arm, 'shell', new T.SphereGeometry(0.137, 16, 12), 0, 0, 0).scale.set(0.95, 1.05, 1.08)
+    add(
+      arm,
+      'shell',
+      limb(
+        [
+          [0, 0, 0],
+          [k * 0.025, -0.22, 0.018],
+          [k * 0.02, -0.43, -0.015],
+        ],
+        [0.125, 0.108, 0.095],
+        12,
+        8,
+      ),
+    )
+    add(arm, 'plate', new T.TorusGeometry(0.087, 0.03, 8, 18), k * 0.02, -0.4, -0.012).rotation.x =
+      Math.PI / 2
+    box(arm, 'base', k * 0.012, -0.525, -0.02, 0.15, 0.225, 0.185, 0.07)
+    box(arm, 'base', -k * 0.05, -0.5, -0.115, 0.07, 0.14, 0.075, 0.03).rotation.x = 0.5
     const boot = group(leg, 'wing'),
       sleeve = group(arm, 'wing')
     box(boot, 'shell', 0, -0.411, -0.02, 0.27, 0.24, 0.35, 0.04)
@@ -835,25 +994,68 @@ export function makeRunner() {
   riftOutfits()
   islandOutfits()
   campaignOutfits()
+  // Heads sit a little smaller on the shoulders than the parts were drawn.
+  const scale = 0.9,
+    neck = 1.33
+  for (const part of body.children) {
+    if (part.userData.limb) continue
+    for (const piece of part.isMesh ? [] : [...part.children]) {
+      const middle = piece.geometry
+        ? piece.geometry.boundingBox ||
+          (piece.geometry.computeBoundingBox(), piece.geometry.boundingBox)
+        : null
+      const y = piece.position.y + (middle ? (middle.min.y + middle.max.y) / 2 : 0)
+      if (y < 1.42) continue
+      piece.position.set(
+        piece.position.x * scale,
+        neck + (piece.position.y - neck) * scale,
+        piece.position.z * scale,
+      )
+      piece.scale.multiplyScalar(scale)
+    }
+  }
+  const parts = []
+  body.traverse((part) => {
+    if (part === body || part.userData.form || part.userData.limb) parts.push(part)
+  })
+  for (const part of parts) sew(part)
+  // Cloth, rubber, lacquer and glass each catch the light differently.
+  const gloss = {
+    shell: 0.78,
+    trim: 0.82,
+    base: 0.86,
+    plate: 0.5,
+    light: 0.4,
+    glass: 0.1,
+    pack: 0.8,
+    ear: 0.5,
+  }
+  // Dyed fabric holds a little less colour than a bright plastic.
+  const dye = new T.Color(),
+    tone = {}
+  function dyed(hex, amount) {
+    dye.set(hex).getHSL(tone, T.SRGBColorSpace)
+    return dye.setHSL(tone.h, tone.s * amount, tone.l, T.SRGBColorSpace)
+  }
   function wear(index) {
     const look = outfits[index]
     const colors = {
       ...look,
       glass: 0x11172f,
-      pack: index ? look.trim : 0x36435b,
-      ear: index ? look.trim : 0xff8b2f,
+      pack: index ? look.trim : 0xb98352,
+      ear: index ? look.trim : 0xf2a23c,
     }
     if (!index) {
       colors.glass = 0x182336
     }
     for (const [key, mat] of Object.entries(paint)) {
-      mat.color.set(colors[key])
+      mat.color.copy(dyed(colors[key], key === 'light' ? 1 : 0.82))
       const gold =
         (index === 4 || index === 8 || index === 9 || index >= 13) &&
         (key === 'plate' || key === 'trim')
-      mat.emissive.copy(mat.color).multiplyScalar(key === 'light' ? 0.85 : gold ? 0.32 : 0)
-      mat.metalness = gold ? 0.38 : 0.04
-      mat.roughness = gold ? 0.22 : 0.55
+      mat.emissive.copy(mat.color).multiplyScalar(key === 'light' ? 0.85 : gold ? 0.12 : 0)
+      mat.metalness = gold ? 0.45 : 0
+      mat.roughness = gold ? 0.3 : gloss[key]
     }
     showDesign(body, index)
   }

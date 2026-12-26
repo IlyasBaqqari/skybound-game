@@ -1,5 +1,45 @@
 import { waterline } from './valley.js'
 import * as T from 'three'
+import { matter } from '../../core/art.js'
+import { drape, hull, limb, turned } from '../../core/shapes.js'
+
+const of = (kind, o) => {
+  o.userData.matter = matter[kind]
+  return o
+}
+
+// A clump of bending stems, some carrying a seed head.
+export function reeds(parent, mesh, x, y, z, i) {
+  for (let j = -2; j <= 2; j++) {
+    const lean = j * 0.2 + 0.1 * Math.sin(i * 3 + j),
+      tall = 1.5 + 0.5 * Math.sin(j * i + 1)
+    of(
+      'blade',
+      mesh(
+        parent,
+        limb(
+          [
+            [0, -0.2, 0],
+            [lean * 0.35, tall * 0.6, 0],
+            [lean * 1.3, tall, 0.1],
+          ],
+          [0.06, 0.05, 0.012],
+          4,
+          3,
+        ),
+        j % 2 ? 0x8ba34a : 0x5f8745,
+        x + j * 0.2,
+        y,
+        z + 0.16 * Math.cos(j * 2 + i),
+      ),
+    )
+    if ((i + j) % 4 === 0)
+      of(
+        'wood',
+        mesh(parent, new T.CapsuleGeometry(0.07, 0.3, 2, 6), 0x7a4b30, x + j * 0.2, y + 1.75, z),
+      ).rotation.z = -lean * 0.4
+  }
+}
 
 export function createSettlements({
   decks,
@@ -56,8 +96,26 @@ export function createSettlements({
     }
     // Broken gatehouse, banners and inner colonnade.
     for (const k of [-1, 1]) {
-      box(blocks, 0xa3372f, x + k * 6, h + 3, z + 19.58, 1.45, 3, 0.12)
-      box(blocks, 0xe8ba5e, x + k * 6, h + 3, z + 19.67, 0.24, 3, 0.08)
+      for (const [from, to, tone] of [
+        [0, 0.36, 0xb4483a],
+        [0.36, 0.64, 0xe9bd62],
+        [0.64, 1, 0xb4483a],
+      ])
+        mesh(
+          blocks,
+          drape(2, 5, (u, v) => {
+            const t = from + (to - from) * u
+            return [
+              (t - 0.5) * 1.6,
+              1.6 - v * (2.7 + 0.7 * Math.abs(t - 0.5) * 2),
+              0.12 * Math.sin(v * 4 + t * 3) * v,
+            ]
+          }),
+          tone,
+          x + k * 6,
+          h + 3,
+          z + 19.72,
+        )
       for (let j = 0; j < 3; j++)
         box(blocks, 0xbcb29c, x + k * (4.1 - j * 0.48), h + 4 + j * 0.53, z + 18, 1.2, 0.55, 3)
     }
@@ -109,7 +167,7 @@ export function createSettlements({
     platform(293, 8.5, 2, 10, 13, 'house', true, 5)
     const wheel = group(blocks, 287.4, 8.7, 2)
     for (const side of [-1, 1]) {
-      const rim = mesh(wheel, new T.TorusGeometry(4, 0.23, 6, 24), wood, side * 0.9, 0, 0)
+      const rim = mesh(wheel, new T.TorusGeometry(4, 0.23, 8, 36), wood, side * 0.9, 0, 0)
       rim.rotation.y = Math.PI / 2
     }
     for (let i = 0; i < 12; i++) {
@@ -129,8 +187,15 @@ export function createSettlements({
     ]) {
       const boat = group(blocks, x, waterline, z)
       boat.rotation.y = 0.12 * x
-      const hull = mesh(boat, new T.CylinderGeometry(1.5, 1.1, 0.92, 8), c, 0, 0.16, 0)
-      hull.scale.z = 2.1
+      of(
+        'wood',
+        mesh(boat, hull(3.1, 1.3, 7, { bow: 0.46, stern: 0.8, sheer: 0.24 }), c, 0, 0.56, 0),
+      )
+      of(
+        'wood',
+        mesh(boat, hull(3.26, 0.2, 7.2, { bow: 0.46, stern: 0.8, sheer: 1.5 }), cream, 0, 0.6, 0),
+      )
+      of('wood', mesh(boat, hull(2.5, 0.1, 5.9, { bow: 0.46, stern: 0.8 }), plank, 0, 0.64, 0))
       for (const t of [-1.72, 0, 1.72]) {
         const radius = t ? 1.12 : 1.48
         platforms.push({
@@ -143,17 +208,59 @@ export function createSettlements({
           kind: 'bridge',
         })
       }
-      box(boat, wood, 0, 3, 0, 0.12, 6, 0.12)
-      const sail = new T.BufferGeometry()
-      sail.setAttribute(
-        'position',
-        new T.Float32BufferAttribute(
-          [0, 1, 0, 0, 5.8, 0, 0, 1, 2.3, 0, 1, 2.3, 0, 5.8, 0, 0, 1, 0],
-          3,
+      of(
+        'wood',
+        mesh(
+          boat,
+          limb(
+            [
+              [0, 0.4, 0.5],
+              [0, 3.4, 0.5],
+              [0, 6.6, 0.4],
+            ],
+            [0.1, 0.085, 0.05],
+            7,
+            3,
+          ),
+          wood,
+          0,
+          0,
+          0,
         ),
       )
-      sail.computeVertexNormals()
-      mesh(boat, sail, cream, 0, 0, 0)
+      const boom = of(
+        'wood',
+        mesh(boat, new T.CylinderGeometry(0.05, 0.06, 3.1, 7), wood, 0, 1.4, -1),
+      )
+      boom.rotation.x = Math.PI / 2
+      for (const [from, to, tone] of [
+        [0, 0.72, cream],
+        [0.72, 1, c],
+      ])
+        mesh(
+          boat,
+          drape(6, 5, (u, v) => {
+            const t = from + (to - from) * v,
+              wide = 2.9 * (1 - t) ** 0.9
+            return [0.42 * Math.sin(u * Math.PI) * (1 - t), 1.5 + 4.8 * t, 0.42 - u * wide]
+          }),
+          tone,
+          0,
+          0,
+          0,
+        )
+      mesh(
+        boat,
+        drape(4, 4, (u, v) => [
+          0.2 * Math.sin(u * 3) * (1 - v),
+          1 + 4.5 * v,
+          0.55 + u * 2.3 * (1 - v),
+        ]),
+        cream,
+        0,
+        0,
+        0,
+      )
     }
     for (let i = 0; i < 120; i++) {
       const a = i * 2.4,
@@ -167,24 +274,58 @@ export function createSettlements({
         platforms.some((p) => Math.abs(x - p.x) < p.w / 2 + 2 && Math.abs(z - p.z) < p.d / 2 + 2)
       )
         continue
-      for (let j = -2; j <= 2; j++)
-        box(
-          blocks,
-          j % 2 ? 0x8bad39 : 0x498239,
-          x + j * 0.23,
-          y + 0.65,
-          z,
-          0.11,
-          1.7 + 0.5 * Math.sin(j * i),
-          0.12,
-        ).rotation.z = -j * 0.2
+      reeds(blocks, mesh, x, y, z, i)
     }
   }
 
   function lamp(x, y, z) {
-    box(blocks, navy, x, y + 1.8, z, 0.12, 3.6, 0.12)
-    box(blocks, 0xffeca4, x, y + 3.7, z, 0.44, 0.55, 0.44)
-    box(blocks, navy, x, y + 4, z, 0.63, 0.1, 0.63)
+    const iron = (profile, tone, at) =>
+      of('metal', mesh(blocks, turned(profile, 10), tone, x, y + at, z))
+    iron(
+      [
+        [0.05, 3.45],
+        [0.06, 2.6],
+        [0.12, 2.5],
+        [0.07, 2.4],
+        [0.08, 0.9],
+        [0.17, 0.7],
+        [0.17, 0.2],
+        [0.26, 0.1],
+        [0.26, 0],
+      ],
+      navy,
+      0,
+    )
+    of(
+      'paint',
+      mesh(
+        blocks,
+        turned(
+          [
+            [0.2, 0.55],
+            [0.29, 0.5],
+            [0.2, 0.02],
+            [0, 0],
+          ],
+          10,
+        ),
+        0xffeab0,
+        x,
+        y + 3.45,
+        z,
+      ),
+    )
+    iron(
+      [
+        [0, 0.38],
+        [0.05, 0.3],
+        [0.08, 0.2],
+        [0.36, 0.04],
+        [0.36, 0],
+      ],
+      navy,
+      3.98,
+    )
   }
 
   function village() {
@@ -218,16 +359,21 @@ export function createSettlements({
         }
         if (j !== 1 && i !== -1)
           for (let k = 0; k < 7; k++)
-            box(
+            mesh(
               blocks,
-              k % 2 ? cream : 0xd84429,
-              x - 2.4 + k * 0.8,
-              y + 3.02,
-              z + d / 2 + 0.56,
-              0.81,
-              0.12,
-              1.22,
-            ).rotation.x = 0.22
+              drape(3, 5, (u, v) => {
+                const hem = Math.max(0, v - 0.82) / 0.18
+                return [
+                  -2.8 + (k + u) * 0.8,
+                  3.25 - 0.55 * Math.min(1, v / 0.82) - hem * (0.2 + 0.12 * Math.sin(u * Math.PI)),
+                  d / 2 + 1.5 * Math.min(1, v / 0.82),
+                ]
+              }),
+              k % 2 ? cream : 0xd95b43,
+              x,
+              y,
+              z,
+            )
         lamp(x + 6.4, y, z - 6.5)
         if (j === -1) flag(x - 4, y + h, z - 3)
       }

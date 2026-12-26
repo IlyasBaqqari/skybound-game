@@ -7,7 +7,7 @@ import { levelIcon } from './gear.js'
 const guides = {
   glider: {
     name: 'Paraglider',
-    tint: '#6efab9',
+    tint: '#89dfc0',
     line: 'Turn any high place into a long, gentle flight.',
     steps: [
       ['Q', 'Paraglider', 'Open it in the air, over 10 m up'],
@@ -17,7 +17,7 @@ const guides = {
   },
   wingsuit: {
     name: 'Wingsuit',
-    tint: '#ffae70',
+    tint: '#f29e77',
     line: 'Leap from a ledge and carve through the air.',
     steps: [
       ['Q', 'Wingsuit', 'Ready it on the ground, then leave the edge'],

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { archivolt } from '../core/shapes.js'
 const { sin, cos, hypot, abs, min, max } = Math
 const { smoothstep: fade, lerp } = T.MathUtils
 // Routes are laid out as continuous sight lines. Every fourth point is a
@@ -169,20 +170,20 @@ export function foothillHeight(level, x, z) {
 export function foothills(level, kit) {
   const { start, blocks, platform, group, box, mesh, flag, gate, route, wall } = kit
   const line = routes[level - 1],
-    palette = [0x4aa870, 0xc16e38, 0x477a96]
+    palette = [0x5c9c68, 0xbf6f45, 0x4f7f93]
   const accent = palette[level - 1],
-    ink = 0x172b44,
-    mint = 0x28ffd2,
-    amber = 0xffa12d
+    ink = 0x1f3a4a,
+    mint = 0x4fe0c0,
+    amber = 0xf2a33c
   let a = start
   start.heading = 0
   // Give the entry a clear surface and a coloured line to launch from.
   box(blocks, level === 1 ? 0x95613c : level === 2 ? 0x9b603f : 0x3f617e, 0, -0.25, 0, 6, 0.5, 6)
   for (const k of [-1, 1]) {
     box(blocks, accent, k * 2.76, 0.026, 0, 0.4, 0.05, 5.98)
-    box(blocks, 0xfffcdf, k * 2.35, 0.026, 0, 0.1, 0.05, 5.98)
+    box(blocks, 0xf8f1e3, k * 2.35, 0.026, 0, 0.1, 0.05, 5.98)
   }
-  box(blocks, 0xfffcdf, 0, 0.017, -2.77, 4.84, 0.04, 0.21)
+  box(blocks, 0xf8f1e3, 0, 0.017, -2.77, 4.84, 0.04, 0.21)
   for (let i = 0; i < line.length; i++) {
     const [x, z] = line[i],
       y = profiles[level - 1][i]
@@ -250,7 +251,7 @@ export function foothills(level, kit) {
     platform(72, 13, -26, 11, 12, 'house', false)
     const wheel = group(blocks, 66, 6, -26)
     wheel.rotation.y = -Math.PI / 2
-    mesh(wheel, new T.TorusGeometry(4.7, 0.42, 5, 24), 0x70432f, 0, 0, 0)
+    mesh(wheel, new T.TorusGeometry(4.7, 0.42, 8, 40), 0x70432f, 0, 0, 0)
     for (let i = 0; i < 12; i++) {
       const spoke = group(wheel)
       spoke.rotation.z = (i * Math.PI) / 6
@@ -270,7 +271,7 @@ export function foothills(level, kit) {
       platform(x, 18, -70, 4.5, 6, 'masonry', false)
       if (i === 9 || i === 3) continue
       const g = group(blocks, x + 6.5, 12, -70)
-      mesh(g, new T.TorusGeometry(6, 1.8, 5, 18, Math.PI), 0xd49362, 0, 0, 0)
+      mesh(g, archivolt(8.4, 0, 4.2, 1.6, 5), 0xd2b98f, 0, 0, 0)
       box(g, 0xe6ac73, 0, 6, 0, 13, 1.3, 5.8)
       kit.platforms.push({
         x: x + 6.5,

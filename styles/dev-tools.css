@@ -13,7 +13,7 @@
   border: 1px solid #ff7628a6;
   color: #fff;
   font:
-    italic 800 17px/1 'Barlow Condensed',
+    italic 800 17px/1 'Bricolage Grotesque',
     sans-serif;
   letter-spacing: 0.9px;
   text-transform: uppercase;
@@ -42,7 +42,7 @@
 }
 #devToolsTrigger em {
   font:
-    700 10px/1 Barlow,
+    700 10px/1 'Instrument Sans',
     sans-serif;
   font-style: normal;
   letter-spacing: 1px;
@@ -125,7 +125,7 @@
 }
 .dhTags em {
   font:
-    700 10px/1.2 Barlow,
+    700 10px/1.2 'Instrument Sans',
     sans-serif;
   font-style: normal;
   padding: 2px 6px;
@@ -144,7 +144,7 @@
   background: #10203a;
   color: #fff;
   font:
-    italic 800 28px/1 'Barlow Condensed',
+    italic 800 28px/1 'Bricolage Grotesque',
     sans-serif;
   letter-spacing: 0.9px;
 }
@@ -166,7 +166,7 @@
   border-radius: 26px;
   margin: auto;
   font:
-    600 15px Barlow,
+    600 15px 'Instrument Sans',
     sans-serif;
   overflow: hidden;
   flex-direction: column;
@@ -198,7 +198,7 @@
 .dtHead h2 {
   margin: 0;
   font:
-    italic 800 28px/1 'Barlow Condensed',
+    italic 800 28px/1 'Bricolage Grotesque',
     sans-serif;
   text-transform: uppercase;
   letter-spacing: 0.6px;
@@ -546,7 +546,7 @@
 .dtCardHead h3 {
   margin: 0;
   font:
-    italic 800 22px/1 'Barlow Condensed',
+    italic 800 22px/1 'Bricolage Grotesque',
     sans-serif;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -669,7 +669,7 @@
   background: #0b192d;
   color: #fff;
   font:
-    700 14px Barlow,
+    700 14px 'Instrument Sans',
     sans-serif;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -925,7 +925,7 @@
   background: #091628;
   color: #60f3cb;
   font:
-    700 12px Barlow,
+    700 12px 'Instrument Sans',
     sans-serif;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -954,7 +954,7 @@
   background: #0b192d;
   color: #fff;
   font:
-    700 13px Barlow,
+    700 13px 'Instrument Sans',
     sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -967,7 +967,7 @@
   background: #0b192d;
   color: #fff;
   font:
-    600 14px Barlow,
+    600 14px 'Instrument Sans',
     sans-serif;
 }
 .dtField {
@@ -1039,7 +1039,7 @@ body.devFree :is(#stick, #pause) {
   background: #102039e6;
   color: #fff;
   font:
-    700 13px Barlow,
+    700 13px 'Instrument Sans',
     sans-serif;
   white-space: nowrap;
 }
@@ -1064,7 +1064,7 @@ body.devFree #devFreeBar {
   border: 1px solid #ffffff2a;
   color: #fff;
   font:
-    700 12px Barlow,
+    700 12px 'Instrument Sans',
     sans-serif;
 }
 
@@ -1084,7 +1084,7 @@ body.devFree #devFreeBar {
   border: 1px solid #ff7628;
   color: #ffd9c0;
   font:
-    700 13px Barlow,
+    700 13px 'Instrument Sans',
     sans-serif;
 }
 #devCompare.normal {
@@ -1097,7 +1097,7 @@ body.devFree #devFreeBar {
   border-radius: 6px;
   background: #ffffff26;
   font:
-    700 11px Barlow,
+    700 11px 'Instrument Sans',
     sans-serif;
 }
 .dtTweaks.comparing .dtTweak {
@@ -1121,7 +1121,7 @@ body.devFree #devFreeBar {
   background: #0b192d;
   color: #fff;
   font:
-    600 14px Barlow,
+    600 14px 'Instrument Sans',
     sans-serif;
 }
 .dtSearch::placeholder {
@@ -1317,7 +1317,7 @@ body.devFree #devFreeBar {
 .dtSlotBar strong {
   margin-right: auto;
   font:
-    italic 800 20px/1 'Barlow Condensed',
+    italic 800 20px/1 'Bricolage Grotesque',
     sans-serif;
   letter-spacing: 0.5px;
   text-transform: uppercase;

@@ -44,13 +44,13 @@ export function createPaving({ region, session, mountain, collections }) {
         for (const p of path) c.lineTo(p.x, p.z)
         for (const [width, color] of [0, 1, 4, 6, 7, 10, 11].includes(id)
           ? [
-              [4.9, '#ab8758'],
-              [3.9, '#e2bb80'],
+              [4.9, '#a08660'],
+              [3.9, '#d2b88a'],
             ]
           : [
-              [8.4, '#dbbf92'],
-              [6.6, '#737c83'],
-              [0.22, '#fff5c9'],
+              [8.4, '#c9b693'],
+              [6.6, '#878782'],
+              [0.22, '#efe4c8'],
             ]) {
           c.setLineDash(width < 1 ? [3, 4] : [])
           c.strokeStyle = color

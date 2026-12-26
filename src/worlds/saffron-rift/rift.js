@@ -19,7 +19,7 @@ export {
   sandColor,
   paintPaths,
 } from './terrain.js'
-export { coinShape, riftPlant } from './models.js'
+export { coinShape } from './models.js'
 export { riftFlights } from './flights.js'
 
 // Site numbers and placement order determine saved coin IDs.

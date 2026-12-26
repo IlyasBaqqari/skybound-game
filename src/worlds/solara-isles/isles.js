@@ -18,7 +18,7 @@ import { seaLanes } from './sea-lanes.js'
 
 export { isleSites, lavaY, brasaX, brasaZ, atLava, islandFloor, islandColor } from './terrain.js'
 export { islandPaths, streets, paintIsles } from './paths.js'
-export { sliceGeometry, plantIsles } from './models.js'
+export { sliceGeometry } from './models.js'
 export { shadeBrasa, islandEffects } from './eruption.js'
 export { islandFlights } from './flights.js'
 

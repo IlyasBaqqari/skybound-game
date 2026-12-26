@@ -1,5 +1,13 @@
 import { nearRoad, crossing } from './valley.js'
 import * as T from 'three'
+import { matter } from '../../core/art.js'
+import { crag, drape, limb, turned } from '../../core/shapes.js'
+import { reeds } from './settlements.js'
+
+const of = (kind, o) => {
+  o.userData.matter = matter[kind]
+  return o
+}
 
 export function createLandmarks({
   waterfront,
@@ -78,7 +86,17 @@ export function createLandmarks({
         const p = { x, y, z, w: r * 1.7, d: r * 1.7, kind: 'rock' }
         platforms.push(p)
         lake.push(p)
-        mesh(blocks, new T.CylinderGeometry(r, 4.6, y - 3, 8), 0x797977, x, (y + 3) / 2 - 0.16, z)
+        of(
+          'stone',
+          mesh(
+            blocks,
+            crag(r * 1.7, y - 3, r * 1.7, { seed: x, rough: 0.4, spread: 0.22, step: 0.9 }),
+            0x8b8780,
+            x,
+            (y + 3) / 2 - 0.2,
+            z,
+          ),
+        )
         for (let n = 0; n < 5; n++) {
           const a = x * 0.31 + n * 1.256,
             h = (y - 5) * (0.33 + 0.12 * Math.cos(n + x))
@@ -93,13 +111,16 @@ export function createLandmarks({
             1.1,
           )
         }
-        mesh(
-          blocks,
-          new T.CylinderGeometry(r * 0.97, r, 0.24, 8),
-          kind === 'isle' ? 0x97c63c : 0xc3b698,
-          x,
-          y - 0.12,
-          z,
+        of(
+          kind === 'isle' ? 'turf' : 'stone',
+          mesh(
+            blocks,
+            crag(r * 1.76, 0.42, r * 1.76, { seed: z, rough: 0.24, lip: 0.18 }),
+            kind === 'isle' ? 0x9db552 : 0xc9bda3,
+            x,
+            y - 0.21,
+            z,
+          ),
         )
         collectible(x, y, z)
         if (kind === 'isle') {
@@ -132,18 +153,7 @@ export function createLandmarks({
         y = height(x, z)
       if (y < 4.35 || y > 6.8 || Math.abs(z - 120) < 12 || nearRoad(x, z)) continue
       if (i % 3 === 0) rock(blocks, 0x928875, x, y, z, 0.83, 0.53, 0.76)
-      else
-        for (let j = -2; j <= 2; j++)
-          box(
-            blocks,
-            j % 2 ? 0x539645 : 0x96aa3a,
-            x + j * 0.16,
-            y + 0.5,
-            z,
-            0.09,
-            1.5 + 0.29 * Math.cos(i + j),
-            0.1,
-          ).rotation.z = -j * 0.18
+      else reeds(blocks, mesh, x, y - 0.1, z, i)
     }
     region.area = areas[12]
     // A high rock lip over the deep pool. Run north off the diving board.
@@ -197,7 +207,26 @@ export function createLandmarks({
       if (j % 2 === 1) {
         const treeX = x + Math.sin(a) * 3.6,
           treeZ = z + Math.cos(a) * 3.6
-        mesh(blocks, new T.CylinderGeometry(0.46, 0.92, y + 4, 7), wood, treeX, 40 + y * 0.5, treeZ)
+        of(
+          'wood',
+          mesh(
+            blocks,
+            limb(
+              [
+                [0, -y / 2 - 2, 0],
+                [0.2, 0, 0.1],
+                [0, y / 2 + 2, 0],
+              ],
+              [0.95, 0.56, 0.4],
+              9,
+              5,
+            ),
+            wood,
+            treeX,
+            40 + y * 0.5,
+            treeZ,
+          ),
+        )
       }
     }
     platform(-171, 14, -97, 10, 9, 'house', true, 38)
@@ -214,15 +243,68 @@ export function createLandmarks({
     const lampX = 265.1,
       lampZ = -236.1
     for (let j = 0; j < 3; j++)
-      mesh(
-        blocks,
-        new T.CylinderGeometry(2.2 - j * 0.4, 2.7 - j * 0.4, 3, 10),
-        j === 1 ? white : orange,
-        lampX,
-        69.5 + j * 3,
-        lampZ,
+      of(
+        'plaster',
+        mesh(
+          blocks,
+          new T.CylinderGeometry(2.18 - j * 0.32, 2.5 - j * 0.32, 3, 22),
+          j === 1 ? white : orange,
+          lampX,
+          69.5 + j * 3,
+          lampZ,
+        ),
       )
-    rock(blocks, 0xffdc76, lampX, 78, lampZ, 2, 1.8, 2)
+    mesh(
+      blocks,
+      turned(
+        [
+          [1.5, 0.3],
+          [2.1, 0.3],
+          [2.1, 0],
+          [1.5, -0.4],
+        ],
+        22,
+      ),
+      0x2c4654,
+      lampX,
+      77,
+      lampZ,
+    )
+    of(
+      'paint',
+      mesh(blocks, new T.CylinderGeometry(1.15, 1.15, 1.6, 16), 0xffe3a0, lampX, 78, lampZ),
+    )
+    for (let j = 0; j < 8; j++) {
+      const a = (j * Math.PI) / 4
+      box(
+        blocks,
+        0x2c4654,
+        lampX + 1.22 * Math.cos(a),
+        78,
+        lampZ + 1.22 * Math.sin(a),
+        0.1,
+        1.6,
+        0.1,
+      )
+    }
+    mesh(
+      blocks,
+      turned(
+        [
+          [0, 1.3],
+          [0.12, 1.1],
+          [0.2, 0.86],
+          [1.1, 0.5],
+          [1.7, 0.1],
+          [1.7, 0],
+        ],
+        22,
+      ),
+      orange,
+      lampX,
+      78.7,
+      lampZ,
+    )
     platforms.push({ x: lampX, y: 79.5, z: lampZ, w: 4.2, d: 4.2, radius: 2.1, kind: 'masonry' })
     platform(252, 10, -230, 6, 6, 'pad', true, 54)
     region.area = areas[6]
@@ -233,8 +315,27 @@ export function createLandmarks({
       for (const side of [-1, 1]) {
         const x = side * 16,
           z = 228 + j * 5
-        mesh(blocks, new T.CylinderGeometry(0.24, 0.36, 3, 7), wood, x, 11.5, z)
-        rock(blocks, 0x79a238, x, 13.4, z, 2.6, 2.1, 2.6)
+        of(
+          'wood',
+          mesh(
+            blocks,
+            limb(
+              [
+                [0, -2, 0],
+                [0.12, 0, 0],
+                [0, 1.7, 0.1],
+              ],
+              [0.4, 0.24, 0.2],
+              8,
+              4,
+            ),
+            wood,
+            x,
+            11.5,
+            z,
+          ),
+        )
+        rock(blocks, 0x7ba048, x, 13.4, z, 2.4, 1.9, 2.4)
         for (let k = -1; k <= 1; k++)
           rock(blocks, 0xe55726, x + k, 13.5, z + 1.78, 0.24, 0.28, 0.24)
       }
@@ -258,8 +359,41 @@ export function createLandmarks({
       for (let i = 0; i < 4; i++) {
         const arm = group(blades)
         arm.rotation.z = (i * Math.PI) / 2 + 0.55
-        box(arm, wood, 0, 4, 0, 0.34, 8, 0.24)
-        box(arm, cream, 0.85, 5, 0, 1.45, 5.5, 0.17)
+        of(
+          'wood',
+          mesh(
+            arm,
+            limb(
+              [
+                [0, 0, 0],
+                [0, 4, 0.12],
+                [0, 8.2, 0],
+              ],
+              [0.2, 0.15, 0.08],
+              7,
+              3,
+            ),
+            wood,
+            0,
+            0,
+            0,
+          ),
+        )
+        for (let j = 0; j < 6; j++)
+          of('wood', box(arm, wood, 0.85, 2.4 + j * 1.04, 0, 1.7, 0.07, 0.07))
+        of('wood', box(arm, wood, 1.68, 5, 0, 0.07, 5.4, 0.07))
+        mesh(
+          arm,
+          drape(3, 5, (u, v) => [
+            0.1 + u * 1.55,
+            2.3 + v * 5.3,
+            0.12 + 0.28 * Math.sin(u * 3) * Math.sin(v * 3),
+          ]),
+          cream,
+          0,
+          0,
+          0,
+        )
       }
       for (let i = -3; i <= 3; i++) platform(x + 7 * i, 1.6, z - 13, 4, 4, 'crate', i % 2 === 0, h)
     }

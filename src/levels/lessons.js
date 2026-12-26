@@ -3,7 +3,7 @@ const lessons = {
   27: [
     'Ride the breeze',
     'glider',
-    '#6efab9',
+    '#89dfc0',
     'Jump and press Q once clear of the ledge.',
     'Jump off the ledge and tap Paraglider.',
     'Steer through the hoops. Push forward for range or pull back to slow down. Land on the striped terrace.',
@@ -11,7 +11,7 @@ const lessons = {
   28: [
     'Dive into the bay',
     'dive',
-    '#64d6ff',
+    '#7ac8e9',
     'Press Q on the ledge to ready the wingsuit, then jump.',
     'Tap Wingsuit on the ledge, then jump.',
     'The suit opens as you fall. Bank through the hoops and fly into the water target. Deep water is safe at speed.',
@@ -20,7 +20,7 @@ const lessons = {
   24: [
     'Two jumps, one climb',
     'summit',
-    '#55cbff',
+    '#6dc2e7',
     'Store both blue pickups. Hold and release Shift for each climb.',
     'Store both blue pickups. Hold and release Power for each climb.',
     'On the high climb, launch from the stripe to the ledge, then again to the top. Use a full charge for both.',
@@ -36,7 +36,7 @@ const lessons = {
   13: [
     'From ramp to pier',
     'relay',
-    '#ffdb42',
+    '#f2cb4f',
     'Tap Shift to run. Hold Shift in the air to aim Dash.',
     'Tap Power to run. Hold it in the air to aim Dash.',
     'On the final dock, collect gold then purple. Ride the ramp and dash through the violet hoop to the pier.',
@@ -52,7 +52,7 @@ const lessons = {
   1: [
     'Find your rhythm',
     'jump',
-    '#76fcb7',
+    '#91e1b8',
     'Move with WASD. Press Space to jump.',
     'Move with the stick. Tap the jump arrow to jump.',
     'Follow the arrows. Jump again as you land to chain Flow. Mint gates save your progress.',
@@ -60,7 +60,7 @@ const lessons = {
   2: [
     'Jump from the edge',
     'edge',
-    '#ffbc46',
+    '#f2b053',
     'Double-tap W and hold the second press to sprint.',
     'Tap Sprint and keep the stick forward.',
     'Build speed, then jump at the orange stripe. An edge jump carries you higher and farther.',
@@ -68,7 +68,7 @@ const lessons = {
   14: [
     'Run the wall',
     'wall',
-    '#48fbd2',
+    '#6ad9b8',
     'Double-tap W, hold it and jump beside the mint stripe.',
     'Turn on Sprint and jump beside the mint stripe.',
     'Approach almost parallel. Keep moving forward to follow the curve. Jump again to kick away.',
@@ -76,7 +76,7 @@ const lessons = {
   15: [
     'Switch before landing',
     'transfer',
-    '#88efff',
+    '#8bdee4',
     'Press Q to ready the suit, then jump. Press Q again for the parachute.',
     'Tap Wingsuit, then jump. Tap again for the parachute.',
     'Fly towards the pad. The parachute drops almost straight down, so open it just before the target. It takes 0.4 s to fill.',
@@ -84,7 +84,7 @@ const lessons = {
   4: [
     'Bank through turns',
     'hoop',
-    '#48f3de',
+    '#68d3be',
     'Press Q before each launch, then turn with A and D.',
     'Tap Wingsuit before each launch, then turn with the stick.',
     'Follow the hoops in order. Passing through collects the gold ring. Open the parachute over the landing pad.',
@@ -92,7 +92,7 @@ const lessons = {
   11: [
     'Thread the hoops',
     'hoop',
-    '#ffae70',
+    '#f29e77',
     'Press Q on the edge, jump, then steer with A and D.',
     'Tap Wingsuit on the edge, jump, then steer with the stick.',
     'Pass through each hoop. Mint hoops save your flight. Open the parachute as you reach the landing.',
@@ -100,7 +100,7 @@ const lessons = {
   6: [
     'Super Jump',
     'rise',
-    '#53caff',
+    '#6bc2e7',
     'Hold Shift on solid ground and release at stage I or II. Space cancels.',
     'Hold Power on solid ground and release at stage I or II. Tap Jump to cancel.',
     'Collect the blue pickup. Stage I lifts you 15 m and stage II lifts you 30 m. Letting go early keeps the power.',
@@ -108,7 +108,7 @@ const lessons = {
   10: [
     'Pick your charge',
     'rise',
-    '#64caff',
+    '#7ac8e9',
     'Hold Shift to stage I for low ledges and stage II for tall ones.',
     'Hold Power to stage I for low ledges and stage II for tall ones.',
     'Read the height on each stripe. Stage I is quicker and reaches 15 m. Wait for the second pulse to reach 30 m.',
@@ -124,7 +124,7 @@ const lessons = {
   20: [
     'Super Run',
     'run',
-    '#ffdb42',
+    '#f2cb4f',
     'Collect the gold pickup and tap Shift.',
     'Collect the gold pickup and tap the wave button.',
     'You keep moving until the bar empties. Steer through the flags and up the ramp. Touching any solid wall ends the run in flames.',
@@ -132,7 +132,7 @@ const lessons = {
   21: [
     'Clear the booms',
     'hurdle',
-    '#ffbe47',
+    '#f2b254',
     'Press Space a few steps before each orange bar.',
     'Tap Jump a few steps before each orange bar.',
     'Aim between the flags. Turn early to bank through the bends and land on the water before the next ramp.',
@@ -140,7 +140,7 @@ const lessons = {
   16: [
     'Climb and leap',
     'run',
-    '#ffac32',
+    '#f1a040',
     'Ride the last ramp straight on.',
     'Ride the last ramp straight on.',
     'Climbing burns charge faster. Take both yellow refills on the mountain. At the lake, let the ramp throw you onto the bridge.',
@@ -148,7 +148,7 @@ const lessons = {
 }
 function diagram(type) {
   const color = 'currentColor',
-    ink = '#122746',
+    ink = '#17323a',
     cream = '#fffbea'
   const stroke = (d, c, w, extra = '') =>
     '<path d="' +
@@ -187,19 +187,19 @@ function diagram(type) {
     turn +
     ')">' +
     stroke('M-3 -17L8 -12L11 0M-1 -14L-10 -3L-20 -7', ink, 7) +
-    stroke('M-13 -18L-3 -28L6 -21L15 -27', '#e9f9ff', 5) +
-    stroke('M-3 -16L1 -30', '#ff6922', 13) +
-    path('M-5 -43Q-4 -51 5 -50Q16 -50 14 -39L9 -34H-2Z', '#ff762e') +
+    stroke('M-13 -18L-3 -28L6 -21L15 -27', '#ecf7fc', 5) +
+    stroke('M-3 -16L1 -30', '#ec5730', 13) +
+    path('M-5 -43Q-4 -51 5 -50Q16 -50 14 -39L9 -34H-2Z', '#ed643b') +
     stroke('M6 -42h7', ink, 5) +
     stroke('M-7 -27v8', ink, 7) +
     '</g>'
   const arc = (d) => stroke(d, 'white', 2.8, 'stroke-dasharray="3 7" marker-end="url(#tip)"')
   let art =
-    path('M0 120L68 70L113 88L201 44L330 110L377 54L428 89V180H0Z', '#315c79') +
-    path('M0 149L86 112L180 153L266 105L389 128L428 108V180H0Z', '#244866')
+    path('M0 120L68 70L113 88L201 44L330 110L377 54L428 89V180H0Z', '#365c66') +
+    path('M0 149L86 112L180 153L266 105L389 128L428 108V180H0Z', '#2a4c55')
   if (type === 'welcome' || type === 'explore') {
-    art = '<circle cx="320" cy="65" r="41" fill="#ffe592"/>' + art
-    art += path('M0 126L74 74L97 94L154 31L204 111L278 78L361 144L428 94V175H0Z', '#286073')
+    art = '<circle cx="320" cy="65" r="41" fill="#f7dc9a"/>' + art
+    art += path('M0 126L74 74L97 94L154 31L204 111L278 78L361 144L428 94V175H0Z', '#2e5560')
     art += path('M129 59L154 31L174 63L153 51L145 62L145 54Z', cream)
     for (const [x, y] of [
       [26, 120],
@@ -214,7 +214,7 @@ function diagram(type) {
       art += deck(0, 129, 126) + deck(310, 119, 120) + arc('M127 110Q210 5 306 94')
       art +=
         runner(211, 76, 1, 17) +
-        ring(271, 62, 13, '#ffcf39', 6) +
+        ring(271, 62, 13, '#f1bf47', 6) +
         stroke('M151 50h32M172 39h15', cream, 3)
     } else {
       art +=
@@ -223,17 +223,17 @@ function diagram(type) {
       art +=
         deck(0, 132, 87) +
         runner(61, 129) +
-        ring(121, 110, 12, '#ffcf39', 5) +
-        ring(169, 102, 10, '#ffcf39', 5)
-      art += ring(337, 106, 26, '#ff8a35', 7) + ring(337, 106, 18, cream, 2)
+        ring(121, 110, 12, '#f1bf47', 5) +
+        ring(169, 102, 10, '#f1bf47', 5)
+      art += ring(337, 106, 26, '#ed7642', 7) + ring(337, 106, 18, cream, 2)
     }
   } else if (type === 'modes') {
     art +=
       deck(0, 146, 428) +
-      '<circle cx="214" cy="38" r="24" fill="#112640"/>' +
+      '<circle cx="214" cy="38" r="24" fill="#162e35"/>' +
       stroke('M208 32v14M220 32v14', cream, 5)
     art +=
-      '<rect x="46" y="73" width="336" height="55" rx="16" fill="#112640"/><rect x="52" y="79" width="161" height="43" rx="11" fill="#f96821"/><g fill="white" text-anchor="middle" font-family="Barlow,sans-serif" font-size="19"><text x="132" y="107">Playground</text><text x="298" y="107">Levels</text></g>'
+      '<rect x="46" y="73" width="336" height="55" rx="16" fill="#162e35"/><rect x="52" y="79" width="161" height="43" rx="11" fill="#eb532a"/><g fill="white" text-anchor="middle" font-family="Instrument Sans,sans-serif" font-size="19"><text x="132" y="107">Playground</text><text x="298" y="107">Levels</text></g>'
     art += path('M328 107l35 22-16 2 6 14-7 4-7-15-10 11Z', cream)
   } else if (type === 'glider' || type === 'dive') {
     art += deck(0, 55, 64) + arc('M48 40Q182 81 343 130')
@@ -248,7 +248,7 @@ function diagram(type) {
       art +=
         path('M120 65L213 103L158 91L105 106L132 78Z', color) +
         runner(180, 102, 1, 69) +
-        path('M190 146Q224 132 246 146T302 146T358 146T428 146V175H190Z', '#24bdd4') +
+        path('M190 146Q224 132 246 146T302 146T358 146T428 146V175H190Z', '#45acb3') +
         stroke('M311 131l-10 -16M360 132l11 -16', cream, 4)
   } else if (['twin', 'triple', 'summit', 'relay'].includes(type)) {
     const purple = '#cb8cff',
@@ -273,7 +273,7 @@ function diagram(type) {
       mark(180, 88, color, false)
       mark(240, 30, color, false)
     } else if (type === 'relay') {
-      art += path('M0 144L68 136L153 142L257 128L423 142V170H0Z', '#20b5b3') + deck(339, 76, 100)
+      art += path('M0 144L68 136L153 142L257 128L423 142V170H0Z', '#3c9991') + deck(339, 76, 100)
       art += stroke('M0 138H76Q146 138 146 76', color, 8) + runner(74, 132)
       art += arc('M93 123Q181 12 228 52H348')
       mark(249, 52, purple, true)
@@ -281,7 +281,7 @@ function diagram(type) {
       art += deck(0, up ? 146 : 89, 100) + runner(63, up ? 146 : 89) + deck(350, 85, 82)
       if (up) {
         art += arc('M81 123Q95 54 130 54')
-        mark(110, 78, '#55cbff', false)
+        mark(110, 78, '#6dc2e7', false)
       }
       art += arc('M' + (up ? 139 : 88) + ' 54H363')
       for (const x of [185, 294]) mark(x, 54, purple, true)
@@ -297,7 +297,7 @@ function diagram(type) {
       path('M234 56Q284 -14 334 56Q284 33 234 56', color) +
       stroke('M234 56L284 101L334 56 M258 49L284 101L310 49', cream, 2) +
       runner(284, 123)
-    art += ring(198, 91, 13, '#ffc74d', 4) + stroke('M194 85l6 6-6 6', cream, 3)
+    art += ring(198, 91, 13, '#f3bb59', 4) + stroke('M194 85l6 6-6 6', cream, 3)
     for (let i = 0; i < 10; i++)
       art += path('M' + (329 + i * 10) + ' 144h10v10h-10Z', i % 2 ? ink : cream)
   } else if (type === 'hoop') {
@@ -327,7 +327,7 @@ function diagram(type) {
   } else if (['run', 'hurdle', 'kick'].includes(type)) {
     art += path(
       'M0 144Q22 131 42 144T84 144T126 144T168 144T210 144T252 144T294 144T336 144T378 144T428 144V180H0Z',
-      '#16c2c2',
+      '#37a19a',
     )
     art +=
       stroke('M216 141Q352 141 352 27', ink, 21) +
@@ -349,7 +349,7 @@ function diagram(type) {
         runner(345, 97, 1, 15) +
         '</g>' +
         stroke('M170 97l12 9 -12 9M189 97l12 9 -12 9', color, 5)
-    else art += ring(214, edge ? 41 : 58, 12, '#ffdc53', 5)
+    else art += ring(214, edge ? 41 : 58, 12, '#f3cd5f', 5)
     if (edge) art += stroke('M24 117h38M40 100h33M105 136h21', color, 5)
   }
   return (
@@ -409,7 +409,7 @@ export function introduction(stage, done) {
     welcome: [
       'Footwork',
       'Welcome to Skybound',
-      '#ffab56',
+      '#f09860',
       'Run, jump and find your own lines across three worlds.',
       'Start with three short courses to learn the moves. Then the playground is yours.',
       'Start training',
@@ -417,7 +417,7 @@ export function introduction(stage, done) {
     explore: [
       'Highland Park',
       'Playground',
-      '#74fbc1',
+      '#8ee1c3',
       'Explore at your own pace. Collect rings for outfits and find puzzle pieces to unlock Super Jump.',
       'Gather 200 rings to open the portal to Saffron Rift.',
       'Next',
@@ -425,7 +425,7 @@ export function introduction(stage, done) {
     modes: [
       'Pause menu',
       'Switch modes',
-      '#88e8ff',
+      '#8bd9e4',
       pause + ', then choose Levels for timed courses or Playground to explore.',
       'Try Frostline Pass in Levels to earn Street Rebel and four wraps.',
       'Start exploring',

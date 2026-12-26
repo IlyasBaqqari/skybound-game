@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mood } from './art.js'
 import { mechanics } from './mechanics.js'
 
 export function createView({
@@ -88,16 +89,18 @@ export function createView({
           T.MathUtils.smoothstep(pos.y, 40, 220),
         )
       : region.isles
-        ? T.MathUtils.lerp(0.0068, 0.00152, T.MathUtils.smoothstep(altitude, 60, 176))
+        ? T.MathUtils.lerp(0.0042, 0.00152, T.MathUtils.smoothstep(altitude, 60, 176))
         : (region.rift ? 0.00285 : 0.0034) - 0.0021 * T.MathUtils.smoothstep(altitude, 60, 150)
     scene.fog.density *= mechanics.camera.haze
     waterMaterial.uniforms.mist.value = scene.fog.density
     sky.position.copy(camera.position)
+    mood[0] = performance.now() * 0.001
+    lighting.drift(mood[0])
     const focus = tour.active ? camera.position : portal.cutaway ? portal.root.position : pos
     if (shadowCenter.distanceTo(focus) > 24) {
       shadowCenter.copy(focus)
       sun.target.position.copy(focus)
-      sun.position.copy(focus).add(new T.Vector3(-32, 65, 30))
+      sun.position.copy(focus).add(sun.userData.from)
       renderer.shadowMap.needsUpdate = true
     }
   }

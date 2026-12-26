@@ -1,9 +1,25 @@
+import { matter } from '../../core/art.js'
+import { drape, turned } from '../../core/shapes.js'
 const { PI, max } = Math
 import { navy, teal, wood, sand, foam, hot, hue } from './palette.js'
 
 export function vilaSol(kit) {
-  const { practice, height, routes, beam, cyl, solid, token, power, sign, post, bunting, deck } =
-    kit
+  const {
+    g,
+    mesh,
+    practice,
+    height,
+    routes,
+    beam,
+    cyl,
+    solid,
+    token,
+    power,
+    sign,
+    post,
+    bunting,
+    deck,
+  } = kit
   // Vila Sol. The quays turn inland past the market, cut back along the
   // hillside, then cross the gap above the plaza to the upper bairro.
   const roofs = [
@@ -44,7 +60,7 @@ export function vilaSol(kit) {
     if (i === 14 || i === 15) power(p, 'dash')
     if (i % 4 === 1) {
       for (let k = -2; k <= 2; k++)
-        beam(k % 2 ? foam : hot, x + k * 1.04, y - 1.35, z + w / 2 + 0.86, 1.02, 0.19, 1.83)
+        awning(k % 2 ? foam : hot, x + k * 1.04, y - 1.24, z + w / 2, 1.04, 1.78)
       solid(x, y - 1.255, z + w / 2 + 0.86, 5.2, 1.83)
     }
     return p
@@ -92,27 +108,75 @@ export function vilaSol(kit) {
     bunting(p.x, p.y + 6, p.z, q.x, q.y + 6, q.z)
   }
   plaza()
+  function awning(c, x, y, z, w, out) {
+    const cloth = mesh(
+      g,
+      drape(3, 5, (u, v) => {
+        const hem = Math.max(0, v - 0.82) / 0.18
+        return [
+          (u - 0.5) * w,
+          -0.4 * Math.min(1, v / 0.82) - hem * (0.2 + 0.13 * Math.sin(u * PI)),
+          out * Math.min(1, v / 0.82),
+        ]
+      }),
+      c,
+      x,
+      y,
+      z,
+    )
+    cloth.userData.matter = matter.paint
+  }
+  function bowl(profile, c, y) {
+    mesh(g, turned(profile, 28), c, -253, y, -118).userData.matter = matter.stone
+  }
   function plaza() {
     // Fountain at the pedestrian square and covered produce stands.
-    cyl(sand, -253, 18.6, -118, 4.8, 5, 3.2, 16)
-    cyl(0x1accda, -253, 20.22, -118, 4.15, 4.15, 0.12, 16)
+    bowl(
+      [
+        [4.2, 3],
+        [4.5, 3.3],
+        [4.9, 3.25],
+        [4.95, 2.95],
+        [4.6, 2.6],
+        [4.6, 1.2],
+        [5.2, 0.6],
+        [5.2, 0],
+      ],
+      sand,
+      17,
+    )
+    cyl(0x6cc9cc, -253, 20.05, -118, 4.4, 4.4, 0.12, 28)
     solid(-253, 20.28, -118, 9.6, 9.6, 'rock').radius = 4.8
-    cyl(foam, -253, 21.3, -118, 0.47, 0.65, 2.3)
-    cyl(teal, -253, 22.42, -118, 1.94, 1.05, 0.48)
+    bowl(
+      [
+        [0, 3.4],
+        [0.2, 3.2],
+        [0.3, 2.7],
+        [1.6, 2.72],
+        [1.94, 2.86],
+        [1.9, 2.6],
+        [0.9, 2.2],
+        [0.36, 1.8],
+        [0.5, 1],
+        [0.9, 0.2],
+      ],
+      foam,
+      19.9,
+    )
     solid(-253, 22.66, -118, 3.86, 3.86, 'rock').radius = 1.93
     for (const [j, x] of [-261, -254, -247].entries()) {
       const z = -105 + j * 1.1,
         y = height(x, z)
       for (const k of [-1, 1]) post(wood, x + 2 * k, z, y + 3.6, y - 1, 0.22)
       for (let k = -2; k <= 2; k++)
-        beam(k % 2 ? foam : hue(j + 1), x + k, y + 3.6, z, 0.98, 0.18, 3.8)
+        for (const s of [-1, 1]) awning(k % 2 ? foam : hue(j + 1), x + k, y + 3.74, z, 1, s * 1.95)
       solid(x, y + 3.69, z, 5, 3.8)
       beam(wood, x, y + 0.38, z, 4, 1.1, 1.7)
     }
   }
   const bell = deck(-215, 43, -151, 6.8, 'house', 4)
   for (const k of [-1, 1]) {
-    const dial = cyl(foam, bell.x, bell.y - 2.6, bell.z + k * 3.53, 1.83, 1.83, 0.18, 16)
+    const dial = cyl(foam, bell.x, bell.y - 2.6, bell.z + k * 3.53, 1.5, 1.5, 0.3, 28)
     dial.rotation.x = PI / 2
     beam(navy, bell.x, bell.y - 2.1, bell.z + k * 3.68, 0.18, 1.28, 0.1)
     beam(navy, bell.x + 0.5, bell.y - 2.58, bell.z + k * 3.69, 1.14, 0.17, 0.11)

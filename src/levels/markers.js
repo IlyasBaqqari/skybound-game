@@ -54,7 +54,7 @@ export function createMarkers({ geometry, blocks }) {
     g.rotation.y = heading
     p.nx = -Math.sin(heading)
     p.nz = -Math.cos(heading)
-    const color = save ? mint : 0xff991d
+    const color = save ? mint : 0xf2a33c
     for (const [r, t, c] of [
       [p.radius + 0.6, 0.6, navy],
       [p.radius, 0.42, color],

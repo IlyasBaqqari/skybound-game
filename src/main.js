@@ -27,13 +27,15 @@ import { Abilities } from './player/abilities.js'
 import { FollowCamera, baseFov } from './core/camera.js'
 
 import { createSession } from './progression/session.js'
-import '@fontsource/barlow/latin-700.css'
-import '@fontsource/barlow-condensed/latin-800-italic.css'
+import '@fontsource/instrument-sans/latin-700.css'
+import '@fontsource/bricolage-grotesque/latin-800.css'
 import '../styles/style.css'
 import '../styles/tide.css'
 import { createRenderer } from './core/renderer.js'
 import { createLighting } from './core/lighting.js'
 import { createGeometry } from './core/geometry.js'
+import { paintWorld } from './core/art.js'
+import { createGrass } from './worlds/shared/grass.js'
 import { createSky } from './worlds/shared/sky.js'
 import { createAvatar } from './cosmetics/avatar.js'
 import { createCollections } from './worlds/shared/collections.js'
@@ -98,6 +100,7 @@ function resize() {
 }
 window.onresize = resize
 resize()
+paintWorld()
 const lighting = createLighting({ scene, renderer })
 
 const geometry = createGeometry()
@@ -115,10 +118,10 @@ const world = group(scene),
 const collections = createCollections()
 const { trails } = collections
 
-const wood = 0x99542c,
-  plank = 0xd58944,
-  stone = 0x9c9991,
-  cream = 0xffedca
+const wood = 0x7d5539,
+  plank = 0xc29a68,
+  stone = 0xa09a90,
+  cream = 0xf7e7c8
 
 const region = {
   area: trails,
@@ -144,7 +147,7 @@ const spray = waterSpray(scene)
 
 const { paving, roads } = createPaving({ region, session, mountain, collections })
 
-const { vegetation } = createVegetation({
+const { vegetation, sort: sortPlants } = createVegetation({
   geometry,
   scene,
   platforms,
@@ -690,7 +693,7 @@ const { course } = createCourses({
   superCourse,
   skyRace,
 })
-const { field } = createLandscape({
+const { field, tint } = createLandscape({
   session,
   platforms,
   airSchool,
@@ -703,6 +706,16 @@ const { field } = createLandscape({
   canyonBed,
   water,
   paving,
+})
+const grass = createGrass({
+  scene,
+  surface,
+  water,
+  region,
+  session,
+  platforms,
+  paving,
+  tint,
 })
 
 bindInput({
@@ -813,6 +826,8 @@ const { animate, render } = createRender({
   effects,
   transition,
   drawSuit: flightGearControls.drawSuit,
+  sortPlants,
+  grass,
 })
 const worldScene = createWorldScene({
   display,
@@ -851,6 +866,7 @@ const landscape = createLandscapePass({
   field,
   roads,
   vegetation,
+  grass,
   collision,
   terrain,
   platforms,

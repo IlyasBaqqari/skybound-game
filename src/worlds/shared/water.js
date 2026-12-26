@@ -1,6 +1,7 @@
 import { inTarn, lakeLevel } from '../solara-isles/wave-park.js'
 import { waterline } from '../highland-park/valley.js'
 import * as T from 'three'
+import { climates } from '../../core/climate.js'
 
 // Water at least this deep is swum in rather than waded through.
 export const SWIM_DEPTH = 0.93
@@ -14,28 +15,60 @@ export function createWater({ scene, session, region, surface }) {
     transparent: true,
     depthWrite: false,
     side: T.DoubleSide,
-    uniforms: { time: { value: 0 }, ocean: { value: false }, mist: { value: 0.005 } },
+    uniforms: {
+      time: { value: 0 },
+      ocean: { value: false },
+      mist: { value: 0.005 },
+      sky: { value: new T.Color() },
+      horizon: { value: new T.Color() },
+      sun: { value: new T.Vector3() },
+      glow: { value: new T.Color() },
+    },
     vertexShader: `attribute float depth;varying float v;varying vec2 p;
   void main(){v=depth;p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `varying float v; varying vec2 p;uniform float time;uniform bool ocean;uniform float mist;
+ uniform vec3 sky,horizon,sun,glow;
+ vec2 wave(vec2 q,vec2 way,float size,float pace){return way*cos(dot(q,way)*size+time*pace)*size;}
+ float cell(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);
+ vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1.,0.),vec2(127.1,311.7)),dot(i+vec2(0.,1.),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.5);
+ return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}
  void main(){
- float ripple=sin(p.y*4.+time*2.+sin(p.x*.87+time))+sin(p.x*1.9-time+p.y*3.);
+ vec3 toEye=vec3(cameraPosition.x-p.x,cameraPosition.y-5.,cameraPosition.z-p.y);
+ float d=length(toEye);
+ vec3 look=toEye/d;
+ float near=1.-smoothstep(12.,110.,d);
+ // Broad swell, with finer chop that settles down before it can shimmer.
+ vec2 bend=p+1.6*vec2(sin(p.y*.21+time*.3),sin(p.x*.17-time*.24))+2.4*cell(p*.19);
+ vec2 slope=.05*mix(.25,1.,near)*(wave(bend,vec2(.8,.6),.42,.9)+wave(bend,vec2(-.45,.89),.63,-1.1))*(.35+1.3*cell(p*.06+time*.05));
+ slope+=near*.022*(wave(bend,vec2(.96,-.28),1.9,1.7)+wave(bend,vec2(.3,.95),2.7,-2.1)+wave(bend,vec2(-.7,.71),4.1,2.6));
+ vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
  // v measures depth to the bed in metres, including interpolated shores.
- float depth=smoothstep(.15,5.6,v);
- vec3 color=mix(vec3(.1,.83,.72),vec3(.006,.22,.37),depth);
- color=mix(color,vec3(.002,.088,.22),smoothstep(5.6,13.,v));
- color+=.23*smoothstep(1.77,2.,ripple)+.32*(1.-smoothstep(.05,.45,v+.13*ripple));
- gl_FragColor=vec4(color,mix(.39,.52,depth));
+ float depth=smoothstep(.1,5.6,v);
+ vec3 color=mix(vec3(.16,.62,.56),vec3(.012,.2,.3),depth);
+ color=mix(color,vec3(.006,.085,.19),smoothstep(5.,14.,v));
  if(ocean){
- float d=distance(cameraPosition.xz,p);
- float reef=.5+.5*sin(p.x*.034+sin(.1*p.y))*cos(.061*p.y);
- vec3 tropical=mix(vec3(.005,.49,.53),vec3(.006,.119,.272),smoothstep(2.,14.,v-reef*3.));
- float glint=.19*smoothstep(1.78,2.,ripple)*(1.-smoothstep(24.,136.,d));
- color=mix(color,tropical+glint,smoothstep(.1,1.6,v));
- float distanceToEye=length(vec3(cameraPosition.xz-p,cameraPosition.y-5.));
- float haze=max(1.-exp(-pow(distanceToEye*mist,2.)),smoothstep(418.,717.,d));
- gl_FragColor=vec4(mix(color,vec3(.345,.831,.855),haze),mix(mix(.36,.58,depth),1.,haze));
+ float reef=cell(p*.045)*.65+cell(p*.13+7.)*.35;
+ vec3 tropical=mix(vec3(.03,.46,.48),vec3(.008,.15,.29),smoothstep(1.,13.,v-reef*5.));
+ color=mix(color,tropical,smoothstep(.1,1.6,v));
  }
+ float fresnel=.03+.72*pow(1.-max(dot(n,look),0.),4.);
+ vec3 away=reflect(-look,n);
+ color=mix(color,mix(horizon,sky,smoothstep(0.,.55,away.y)),fresnel);
+ float spark=pow(max(dot(away,sun),0.),220.);
+ color+=glow*smoothstep(.12,.5,spark)*.8;
+ // Foam laps at the shore in two broken bands and thins with depth.
+ float lace=cell(p*2.1+time*.12)*.6+cell(p*5.3-time*.2)*.4;
+ float lap=v+.16*sin(time*.9+p.x*.31+p.y*.27)+.3*(lace-.5);
+ float foam=1.-smoothstep(.1,.2,lap);
+ foam=max(foam,.55*smoothstep(.36,.42,lap)*(1.-smoothstep(.48,.56,lap)));
+ color=mix(color,vec3(.93,.96,.92),foam*.9);
+ float body=mix(ocean?.42:.4,ocean?.62:.56,depth);
+ float alpha=max(max(body,fresnel),foam*.85);
+ if(ocean){
+ float haze=max(1.-exp(-pow(d*mist,2.)),smoothstep(418.,717.,d));
+ color=mix(color,horizon,haze);alpha=mix(alpha,1.,haze);
+ }
+ gl_FragColor=vec4(color,alpha);
  #include <colorspace_fragment>
  }`,
   })
@@ -52,7 +85,7 @@ export function createWater({ scene, session, region, surface }) {
       fragmentShader: `varying float v;uniform float level;
  void main(){
  float depth=smoothstep(level,5.6,v);
- vec3 color=mix(vec3(.022,.49,.47),vec3(.006,.22,.37),smoothstep(1.45,5.6,v));
+ vec3 color=mix(vec3(.05,.42,.41),vec3(.01,.2,.3),smoothstep(1.45,5.6,v));
  color=mix(color,vec3(.002,.088,.22),smoothstep(5.6,13.,v));
  gl_FragColor=vec4(color,depth*(level<2.?.65:1.));
  #include <colorspace_fragment>
@@ -72,7 +105,13 @@ export function createWater({ scene, session, region, surface }) {
   }
 
   function fillWater(geo) {
-    waterMaterial.uniforms.ocean.value = region.isles || !!session.mode
+    const air = climates[session.mode ? 2 : region.worldIndex],
+      { ocean, sky, horizon, sun, glow } = waterMaterial.uniforms
+    ocean.value = region.isles || !!session.mode
+    sky.value.set(air.middle)
+    horizon.value.set(air.horizon)
+    sun.value.fromArray(air.from).normalize()
+    glow.value.set(air.light)
     for (const layer of [waterMesh, ...waterLayers]) layer.visible = true
     // Flood only connected triangles from known water sources, never isolated
     // low meadows. Edges use the exact intersections with the terrain mesh.

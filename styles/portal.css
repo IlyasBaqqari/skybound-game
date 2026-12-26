@@ -1,25 +1,25 @@
-#zap{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;box-shadow:inset 0 0 24vmin 8vmin #ff6a0a;background:rgba(255,213,120,var(--flash,0))}
-#portalHint{position:fixed;left:50%;transform:translateX(-50%);top:21%;z-index:2;border:1px solid #ffba52;color:#ffdc8a;background:#101f39eb;border-radius:18px;font-weight:700;white-space:nowrap;padding:8px 16px;pointer-events:none}
-#worlds{margin:auto;border:none;border-radius:25px;color:white;background:#102039;width:min(800px,94vw);padding:24px;text-align:center;box-shadow:0 14px 80px #3116319c;max-height:96dvh;overflow:auto;touch-action:pan-y}
-#worlds::backdrop{background:#0e163588;backdrop-filter:blur(6px)}
-#worlds h2{font:italic 800 39px 'Barlow Condensed';margin:4px 0 18px;text-transform:uppercase}
-#portalStatus{color:#ffc469}
+#zap{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;box-shadow:inset 0 0 24vmin 8vmin #ea531a;background:rgba(255,213,120,var(--flash,0))}
+#portalHint{position:fixed;left:50%;transform:translateX(-50%);top:21%;z-index:2;border:1px solid #f3b05e;color:#f7d492;background:#14292feb;border-radius:18px;font-weight:700;white-space:nowrap;padding:8px 16px;pointer-events:none}
+#worlds{margin:auto;border:none;border-radius:25px;color:white;background:#14292f;width:min(800px,94vw);padding:24px;text-align:center;box-shadow:0 14px 80px #3116319c;max-height:96dvh;overflow:auto;touch-action:pan-y}
+#worlds::backdrop{background:#12262c88;backdrop-filter:blur(6px)}
+#worlds h2{font:800 31.2px 'Bricolage Grotesque';margin:4px 0 18px;}
+#portalStatus{color:#f5bb73}
 #worldCards{display:grid;grid-template-columns:1fr 1fr 1.13fr;gap:12px;align-items:center}
-#worldCards button{position:relative;isolation:isolate;overflow:hidden;height:209px;width:100%;background:#337ab7 url(../assets/icons/islands.svg) center/cover;align-content:end;justify-items:start;text-align:left;padding:14px;border:2px solid #ffffff24;gap:3px;touch-action:pan-y}
-#worldCards [data-world="0"]{background:linear-gradient(#3486f3,#c1f4ff 63%)} 
-#worldCards [data-world="1"]{background:radial-gradient(circle at 70% 30%,#fff7be 0 10%,#ffcd5a88 10.4%,transparent 25%),linear-gradient(#5352ad,#ff9566 57%,#ffcc77)}
-#worldCards #islandCard{height:237px;border-color:#ffbb53}
+#worldCards button{position:relative;isolation:isolate;overflow:hidden;height:209px;width:100%;background:#519099 url(../assets/icons/islands.svg) center/cover;align-content:end;justify-items:start;text-align:left;padding:14px;border:2px solid #ffffff24;gap:3px;touch-action:pan-y}
+#worldCards [data-world="0"]{background:linear-gradient(#4fafd8,#cdeff3 63%)} 
+#worldCards [data-world="1"]{background:radial-gradient(circle at 70% 30%,#fff7be 0 10%,#f3c16688 10.4%,transparent 25%),linear-gradient(#669299,#f2876e 57%,#f5c481)}
+#worldCards #islandCard{height:237px;border-color:#f3b15f}
 #worldCards button::before,#worldCards button::after{content:'';position:absolute;inset:0;z-index:-1}
-#worldCards button::after{background:linear-gradient(transparent 30%,#0b163442 58%,#0b1730 100%)}
-#worldCards [data-world="0"]:before{background:linear-gradient(white 18%,#6886a6 30%,#3f9668 54%,#102439);clip-path:polygon(0 57%,15% 34%,26% 49%,48% 6%,72% 56%,85% 35%,100% 55%,100% 100%,0 100%)}
-#worldCards [data-world="1"]:before{background:linear-gradient(#d0673c,#a64037 38%,#161f38 95%);clip-path:polygon(0 46%,14% 38%,15% 55%,35% 51%,36% 36%,45% 31%,47% 20%,53% 20%,56% 31%,61% 36%,64% 62%,83% 45%,84% 33%,94% 33%,95% 47%,100% 47%,100% 100%,0 100%)}
-#worldCards span{font:italic 800 clamp(20px,3.8vw,31px)/1 'Barlow Condensed';text-transform:uppercase}
-#worldCards small{font-size:14px;color:#ffdf92;margin:0}
+#worldCards button::after{background:linear-gradient(transparent 30%,#10252a42 58%,#0f2227 100%)}
+#worldCards [data-world="0"]:before{background:linear-gradient(white 18%,#769498 30%,#3f9668 54%,#14292f);clip-path:polygon(0 57%,15% 34%,26% 49%,48% 6%,72% 56%,85% 35%,100% 55%,100% 100%,0 100%)}
+#worldCards [data-world="1"]:before{background:linear-gradient(#d0673c,#a64037 38%,#192a2f 95%);clip-path:polygon(0 46%,14% 38%,15% 55%,35% 51%,36% 36%,45% 31%,47% 20%,53% 20%,56% 31%,61% 36%,64% 62%,83% 45%,84% 33%,94% 33%,95% 47%,100% 47%,100% 100%,0 100%)}
+#worldCards span{font:800 clamp(16px,3.04vw,24.8px)/1 'Bricolage Grotesque';}
+#worldCards small{font-size:14px;color:#f7d79a;margin:0}
 #worldCards button:disabled{cursor:default;filter:saturate(.54)}
-#worldCards button:enabled:hover{filter:brightness(1.18);border-color:#65ffec}
-#worldCards button[aria-current=true]{border-color:#65ffec}
-#stay{width:100%;background:#2d4564;margin-top:14px;height:44px}
-#stay:hover{background:#415d81}
+#worldCards button:enabled:hover{filter:brightness(1.18);border-color:#82e2d0}
+#worldCards button[aria-current=true]{border-color:#82e2d0}
+#stay{width:100%;background:#304d55;margin-top:14px;height:44px}
+#stay:hover{background:#4f6e73}
 @media(max-width:610px){
  #worldCards{grid-template-columns:1fr 1fr;gap:8px}
  #worldCards button{padding:9px;height:135px}
@@ -32,29 +32,29 @@
 @media(max-width:650px){
  .isles #score i,.slices .tally i,#milestones[data-region="2"] #rewardsCount i{width:24px;height:21px}
 }
-.rift #score i,#milestones[data-region="1"] #rewardsCount i{background:#f3a11e;border:3px solid #ffdf62;transform:none;width:22px;height:22px;display:grid;place-items:center}
+.rift #score i,#milestones[data-region="1"] #rewardsCount i{background:#ee9623;border:3px solid #f4d26d;transform:none;width:22px;height:22px;display:grid;place-items:center}
 .rift #score i:after,#milestones[data-region="1"] #rewardsCount i:after{content:'';background:#fff29d;width:8px;height:10px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 body.reveal>:not(canvas,#zap,#portalTitle),body.reveal #wind{visibility:hidden}
 body.reveal #game{pointer-events:none}
-#portalTitle{position:fixed;bottom:9%;width:100%;text-align:center;pointer-events:none;font:italic 800 clamp(34px,6vw,68px)/1 'Barlow Condensed';text-shadow:0 3px 8px #0d102f99,0 0 20px #12152d91;text-transform:uppercase;animation:awaken .32s ease-out}
-#portalTitle span{display:block;font:700 15px Barlow;letter-spacing:2px;color:#fff4b2;margin-bottom:5px}
+#portalTitle{position:fixed;bottom:9%;width:100%;text-align:center;pointer-events:none;font:800 clamp(27.2px,4.8vw,54.4px)/1 'Bricolage Grotesque';text-shadow:0 3px 8px #10222799,0 0 20px #14222691;animation:awaken .32s ease-out}
+#portalTitle span{display:block;font:700 15px 'Instrument Sans';letter-spacing:2px;color:#fff4b2;margin-bottom:5px}
 @keyframes awaken{from{opacity:0;transform:translateY(12px)}}
 
-#portalCount{position:fixed;z-index:1;pointer-events:none;transform:translate(-50%,-100%);background:#10223cf2;box-shadow:0 5px 16px #18294a42;border:1px solid #ffd1779c;border-radius:13px;min-width:148px;padding:10px 14px;text-align:center}
-#portalCount::after{position:absolute;content:'';bottom:-8px;left:calc(50% - 9px);border-top:9px solid #10223c;border-inline:9px solid transparent}
-#portalCount div{height:5px;border-radius:6px;margin:7px 0 5px;background:linear-gradient(to right,#ffbd47 var(--filled),#495975 var(--filled))}
+#portalCount{position:fixed;z-index:1;pointer-events:none;transform:translate(-50%,-100%);background:#142b32f2;box-shadow:0 5px 16px #1d363e42;border:1px solid #f5c8819c;border-radius:13px;min-width:148px;padding:10px 14px;text-align:center}
+#portalCount::after{position:absolute;content:'';bottom:-8px;left:calc(50% - 9px);border-top:9px solid #142b32;border-inline:9px solid transparent}
+#portalCount div{height:5px;border-radius:6px;margin:7px 0 5px;background:linear-gradient(to right,#f2b154 var(--filled),#53686b var(--filled))}
 #gateRings{font-weight:700;font-size:17px}
-#needed{font-size:13px;color:#ffdc93}
-#portalTitle span{margin:0 auto 7px;background:#16233acf;border-radius:18px;padding:7px 16px;width:max-content}
+#needed{font-size:13px;color:#f7d59b}
+#portalTitle span{margin:0 auto 7px;background:#192c31cf;border-radius:18px;padding:7px 16px;width:max-content}
 body:has(#overlay:not([hidden])) :is(#portalCount,#portalHint){visibility:hidden}
 
 /* The unlock title. The world's name is the discovery, so it gets the size. */
-#portalTitle b{display:block;height:auto;background:none;font:italic 800 clamp(46px,9.5vw,118px)/.95 'Barlow Condensed';animation:worldName .85s .18s cubic-bezier(.16,.9,.24,1) both}
-#portalTitle em{display:block;font:700 clamp(14px,2vw,19px) Barlow;letter-spacing:1px;text-transform:none;color:#ffe3a1;margin-top:10px;animation:awaken .4s .75s ease-out both}
+#portalTitle b{display:block;height:auto;background:none;font:800 clamp(36.8px,7.6vw,94.4px)/.95 'Bricolage Grotesque';animation:worldName .85s .18s cubic-bezier(.16,.9,.24,1) both}
+#portalTitle em{display:block;font:700 clamp(14px,2vw,19px) 'Instrument Sans';letter-spacing:1px;text-transform:none;color:#ffe3a1;margin-top:10px;animation:awaken .4s .75s ease-out both}
 @keyframes worldName{from{opacity:0;letter-spacing:.32em;transform:scale(1.2)}to{opacity:1;letter-spacing:0;transform:none}}
 @media(prefers-reduced-motion:reduce){#portalTitle :is(b,em){animation:none}}
 
 /* Undiscovered worlds give nothing away. */
-#worldCards button.undiscovered{background:repeating-linear-gradient(135deg,#1b2f4b 0 14px,#182a45 14px 28px)}
-#worldCards button.undiscovered::before{content:'?';clip-path:none;background:none;display:grid;place-items:center;font:italic 800 96px 'Barlow Condensed';color:#ffffff1f}
-#worldCards button.undiscovered span{color:#b9c8dc;font-size:clamp(17px,2.6vw,24px)}
+#worldCards button.undiscovered{background:repeating-linear-gradient(135deg,#1f383f 0 14px,#1c333a 14px 28px)}
+#worldCards button.undiscovered::before{content:'?';clip-path:none;background:none;display:grid;place-items:center;font:800 76.8px 'Bricolage Grotesque';color:#ffffff1f}
+#worldCards button.undiscovered span{color:#d5cfc0;font-size:clamp(17px,2.6vw,24px)}

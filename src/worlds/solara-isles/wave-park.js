@@ -1,9 +1,10 @@
 import * as T from 'three'
+import { drape, turned } from '../../core/shapes.js'
 const { sin, cos, PI } = Math
-const yellow = 0xffd32b,
-  aqua = 0x2ff3e2,
-  ink = 0x182f51,
-  cream = 0xfffde6
+const yellow = 0xf4c04c,
+  aqua = 0x7fdcd0,
+  ink = 0x27475a,
+  cream = 0xfaf0dc
 export const hasLagoon = (level) => [8, 13, 16, 20, 21, 26].includes(level)
 // An alpine tarn in its own catchment. The dry rim separates the high
 // water plane from the sea even on the coarsest part of the terrain mesh.
@@ -141,7 +142,7 @@ export function waterPark() {
     }
 
     function paintPanel(panel, j, len, w) {
-      box(panel, j % 6 < 3 ? 0x167e92 : 0x147088, 0, -0.18, 0, len + 0.009, 0.36, w)
+      box(panel, j % 6 < 3 ? 0x2f8d9b : 0x2a7f90, 0, -0.18, 0, len + 0.009, 0.36, w)
       for (const side of [-1, 1]) {
         box(panel, j % 4 > 1 ? ink : yellow, 0, 0.045, side * (w / 2 - 0.26), len, 0.11, 0.55)
         if (j % 6 === 2)
@@ -154,13 +155,48 @@ export function waterPark() {
       const c = main ? yellow : aqua
       for (const k of [-1, 1]) {
         const u = k * 5.6
-        mesh(g, new T.CylinderGeometry(0.93, 0.81, 0.86, 10), ink, u, 0.17, 0)
-        mesh(g, new T.CylinderGeometry(0.62, 0.89, 0.51, 10), c, u, 0.79, 0)
-        box(g, cream, u, 2.59, 0, 0.19, 3.44, 0.19)
-        for (let j = 0; j < 3; j++)
-          box(g, j === 1 ? cream : c, u - k * 0.88, 4.17 - j * 0.36, 0, 1.66, 0.35, 0.14)
+        mesh(
+          g,
+          turned(
+            [
+              [0.1, 4.5],
+              [0.12, 1.5],
+              [0.3, 1.3],
+              [0.62, 1.05],
+              [0.9, 0.62],
+              [1, 0.2],
+              [0.86, -0.3],
+            ],
+            16,
+          ),
+          c,
+          u,
+          0,
+          0,
+        )
+        mesh(g, new T.TorusGeometry(0.98, 0.16, 8, 20).rotateX(PI / 2), ink, u, 0.16, 0)
+        for (const [from, to, tone] of [
+          [0, 0.36, c],
+          [0.36, 0.64, cream],
+          [0.64, 1, c],
+        ])
+          mesh(
+            g,
+            drape(6, 1, (q, v) => {
+              const t = from + (to - from) * v
+              return [
+                -k * q * (1.9 - 0.5 * (1 - Math.abs(t * 2 - 1))),
+                4.45 - t * 1.05,
+                0.14 * sin(q * 5) * q,
+              ]
+            }),
+            tone,
+            u,
+            0,
+            0,
+          )
       }
-      if (main) mesh(g, new T.TorusGeometry(5.41, 0.178, 6, 34, PI), yellow, 0, 1, 0)
+      if (main) mesh(g, new T.TorusGeometry(5.41, 0.178, 8, 40, PI), yellow, 0, 1, 0)
     }
     function seaSlaloms() {
       // Two long slaloms through open sea. Keep the chargers on the racing
@@ -234,7 +270,7 @@ export function waterPark() {
       p.boom = boom
       for (let n = -4; n <= 4; n++) {
         const [a, b] = aim(68, bend + n * 1.76)
-        box(blocks, n % 2 ? cream : 0xff670e, a, 5.76, b, dx ? 0.67 : 1.76, 0.58, dz ? 0.67 : 1.76)
+        box(blocks, n % 2 ? cream : 0xea6440, a, 5.76, b, dx ? 0.67 : 1.76, 0.58, dz ? 0.67 : 1.76)
       }
     }
     function tidalAscent(last) {
@@ -299,7 +335,7 @@ export function waterPark() {
       platforms.push(finish)
       const span = group(blocks, finish.x, finish.y, shore)
       box(span, ink, 0, -1, 0, 22, 2, 24)
-      box(span, 0x238193, 0, -0.12, 0, 22.1, 0.24, 24.1)
+      box(span, 0x2f8d9b, 0, -0.12, 0, 22.1, 0.24, 24.1)
       for (const s of [-1, 1]) {
         box(span, yellow, s * 10.8, -0.22, 0, 0.49, 0.54, 24.2)
         for (const k of [-1, 1]) {
@@ -386,7 +422,7 @@ export function waterPark() {
         const [rx, rz] = aim(relay ? 95 : len - 28)
         ramp(rx, rz, dx, dz, angle, i === 2 ? 12 : 17)
         if (relay) {
-          mesh(blocks, new T.TorusGeometry(6, 0.24, 6, 36), 0xc270ff, x - 124, 26, z).rotation.y =
+          mesh(blocks, new T.TorusGeometry(6, 0.24, 8, 44), 0xb08ae0, x - 124, 26, z).rotation.y =
             heading
           for (const u of [116, 123, 130]) collectible(x - u, 26, z)
         }

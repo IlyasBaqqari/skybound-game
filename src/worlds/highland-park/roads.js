@@ -1,6 +1,13 @@
 import { courses } from './speedways.js'
 import { footbridges } from './valley.js'
 import * as T from 'three'
+import { matter } from '../../core/art.js'
+import { crag, drape, gateway, limb } from '../../core/shapes.js'
+
+const of = (kind, o) => {
+  o.userData.matter = matter[kind]
+  return o
+}
 
 export function createRoads({
   platforms,
@@ -15,7 +22,7 @@ export function createRoads({
   decks,
   practice,
 }) {
-  const { box, navy, orange, mesh, group, mint, rock } = geometry
+  const { box, orange, mesh, group, rock } = geometry
   const { areas, trails } = collections
   const { height } = surface
   const { collectible } = decks
@@ -23,26 +30,45 @@ export function createRoads({
   function roadBridge(x, z, y, w) {
     // The thin span can be swum under.
     platforms.push({ x, z, y, w, d: 8, kind: 'bridge', road: true })
-    box(blocks, 0x667280, x, y - 0.34, z, w, 0.68, 8)
+    of('stone', box(blocks, 0xb9ab93, x, y - 0.34, z, w, 0.68, 7.9))
     for (let u = -w / 2 + 2; u < w / 2; u += 6)
       box(blocks, cream, x + u, y + 0.02, z, 3, 0.04, 0.18)
     for (const k of [-1, 1]) {
-      box(blocks, 0xe5ce9f, x, y - 0.3, z + k * 3.78, w, 0.84, 0.44)
+      of('stone', box(blocks, 0xdccba8, x, y - 0.22, z + k * 3.78, w, 0.68, 0.5))
       for (let u = -w / 2 + 2; u < w / 2; u += 8) {
-        box(blocks, navy, x + u, y + 0.44, z + k * 3.78, 0.24, 1, 0.24)
-        box(blocks, orange, x + u, y + 0.84, z + k * 3.78, 0.27, 0.22, 0.27)
+        of('stone', box(blocks, 0xcdbb98, x + u, y + 0.5, z + k * 3.78, 0.5, 0.9, 0.5))
+        of('stone', box(blocks, 0xe9dcc0, x + u, y + 0.98, z + k * 3.78, 0.62, 0.14, 0.62))
       }
-      box(blocks, wood, x, y + 0.7, z + k * 3.78, w, 0.14, 0.14)
+      of('wood', box(blocks, wood, x, y + 0.7, z + k * 3.78, w, 0.16, 0.14))
+      // Low arches carry the deck from pier to pier.
+      for (let u = -w / 2; u < w / 2 - 1; u += 20) {
+        const long = Math.min(20, w / 2 - u)
+        if (long > 5)
+          of(
+            'stone',
+            mesh(
+              blocks,
+              gateway(long, 2.9, long - 2.2, 0, 2.3, 0.7),
+              0xc6b595,
+              x + u + long / 2,
+              y - 3.3,
+              z + k * 3.2,
+            ),
+          )
+      }
       for (let u = -w / 2 + 10; u < w / 2; u += 20) {
-        mesh(
-          blocks,
-          new T.CylinderGeometry(0.71, 1.1, 20, 8),
-          0x908885,
-          x + u,
-          y - 10,
-          z + k * 2.75,
+        of(
+          'stone',
+          mesh(
+            blocks,
+            crag(1.7, 18, 2.1, { rough: 0.1, spread: 0.02 }),
+            0xb0a189,
+            x + u,
+            y - 10.4,
+            z + k * 2.75,
+          ),
         )
-        box(blocks, 0x494a50, x + u, y - 1, z + k * 2.75, 2, 1, 2.5)
+        of('stone', box(blocks, 0xdccba8, x + u, y - 1.2, z + k * 2.75, 2.3, 0.5, 2.6))
       }
     }
   }
@@ -58,11 +84,49 @@ export function createRoads({
         box(g, i % 2 ? wood : plank, i + 0.5 - span / 2, -0.14, 0, 0.97, 0.28, width)
       for (const k of [-1, 1]) {
         const edge = k * (width / 2 - 0.3)
-        box(g, wood, 0, -0.6, edge, span, 1, 0.46)
-        box(g, plank, 0, 0.84, edge, span, 0.15, 0.18)
+        const beam = of(
+          'wood',
+          mesh(g, new T.CylinderGeometry(0.3, 0.3, span, 9), wood, 0, -0.56, edge),
+        )
+        beam.rotation.z = Math.PI / 2
+        // Rope rail, slack between its posts.
+        const posts = Math.max(1, Math.round(span / 5))
+        for (let i = 0; i <= posts; i++) {
+          const u = (i / posts - 0.5) * (span - 0.5)
+          of('wood', mesh(g, new T.CylinderGeometry(0.09, 0.12, 1.3, 8), wood, u, 0.5, edge))
+          if (i === posts) continue
+          const step = (span - 0.5) / posts
+          for (const h of [1.02, 0.6])
+            mesh(
+              g,
+              limb(
+                [
+                  [u, h, edge],
+                  [u + step / 2, h - 0.2, edge],
+                  [u + step, h, edge],
+                ],
+                [0.04, 0.04],
+                5,
+                6,
+              ),
+              0xd9bd8c,
+              0,
+              0,
+              0,
+            )
+        }
         for (const a of [-1, 1]) {
-          box(g, wood, a * (span / 2 - 2), -5, edge, 0.61, 12, 0.61)
-          box(g, cream, a * (span / 2 - 2), 1.1, edge, 0.7, 0.2, 0.7)
+          of(
+            'wood',
+            mesh(
+              g,
+              new T.CylinderGeometry(0.26, 0.34, 11, 9),
+              wood,
+              a * (span / 2 - 2),
+              -5.8,
+              edge,
+            ),
+          )
         }
       }
     }
@@ -111,13 +175,53 @@ export function createRoads({
             for (const side of [-1, 1]) {
               const u = side * (length / 2 - 1),
                 v = k * (width / 2 - 0.6)
-              box(g, wood, u, -drop / 2 - 0.22, v, 0.55, drop - 0.44, 0.55)
-              box(g, cream, u, -0.5, v, 0.59, 0.19, 0.59)
+              of(
+                'wood',
+                mesh(
+                  g,
+                  new T.CylinderGeometry(0.25, 0.32, drop - 0.44, 9),
+                  wood,
+                  u,
+                  -drop / 2 - 0.22,
+                  v,
+                ),
+              )
+              mesh(g, new T.CylinderGeometry(0.31, 0.31, 0.26, 9), 0xd9bd8c, u, -0.9, v)
             }
           }
           if (!logs && i % 3 === 1) {
-            box(g, navy, 0, 1.6, width * 0.5, 0.15, 4, 0.15)
-            box(g, index === 0 ? orange : mint, 0, 2.7, width * 0.5 - 1, 0.08, 1.3, 2)
+            of(
+              'wood',
+              mesh(
+                g,
+                limb(
+                  [
+                    [0, -0.4, 0],
+                    [0, 1.8, 0.03],
+                    [0, 4, 0],
+                  ],
+                  [0.1, 0.08, 0.06],
+                  7,
+                  3,
+                ),
+                wood,
+                0,
+                0,
+                width * 0.5,
+              ),
+            )
+            mesh(
+              g,
+              drape(6, 2, (u, v) => [
+                0.16 * Math.sin(u * 6) * u,
+                3.8 - v * 1.3 + (v - 0.5) * u * 0.9,
+                -u * 2.2,
+              ]),
+              index === 0 ? orange : 0x4fb3a4,
+              0,
+              0,
+              width * 0.5,
+            )
           }
         } else if (kind === 'arch') {
           // Masonry piers with a vaulted opening beneath the running surface.
@@ -132,39 +236,50 @@ export function createRoads({
               d: across ? width - 0.7 : 2.2,
               kind: 'masonry',
             })
-            box(g, 0x998979, offset, -drop / 2 - 0.55, 0, 2.2, drop, width - 0.7)
-            for (let j = 0; j < 3; j++)
-              box(
-                g,
-                j % 2 ? 0xb4a28a : 0xafa18c,
-                side * (length / 2 - 1.6 - 0.36 * j),
-                -2.75 + 0.79 * j,
-                0,
-                2.8,
-                0.83,
-                width - 0.46,
-              )
-            for (let j = 4; j < drop; j += 3)
-              box(g, 0xc0b094, side * (length / 2 - 1.1), -j, 0, 2.34, 0.22, width - 0.45)
           }
+          const tall = drop + 0.4,
+            rise = Math.min(2.4, tall * 0.5)
+          of(
+            'stone',
+            mesh(
+              g,
+              gateway(length - 0.1, tall, length - 4.4, tall - rise - 0.4, rise, width - 0.7),
+              0xb8a486,
+              0,
+              -0.6 - tall,
+              0,
+            ),
+          )
+          of('stone', box(g, 0xe3d3b0, 0, -0.6, 0, length + 0.2, 0.2, width + 0.2))
         } else {
           const r = length * 0.52
-          mesh(
-            g,
-            new T.CylinderGeometry(r, r + 3, drop, 9),
-            0x6e757b,
-            0,
-            -drop / 2 - 0.29,
-            0,
-          ).scale.z = width / length
-          mesh(
-            g,
-            new T.CylinderGeometry(r, r + 0.13, 0.38, 9),
-            i % 3 === 1 ? 0xb7a991 : 0x94bb49,
-            0,
-            -0.19,
-            0,
-          ).scale.z = width / length
+          of(
+            'stone',
+            mesh(
+              g,
+              crag(length * 0.96, drop, width * 0.96, {
+                seed: x,
+                rough: 0.5,
+                spread: 0.14,
+                step: 1.6,
+              }),
+              0x86827c,
+              0,
+              -drop / 2 - 0.3,
+              0,
+            ),
+          )
+          of(
+            i % 3 === 1 ? 'stone' : 'turf',
+            mesh(
+              g,
+              crag(length, 0.5, width, { seed: z, rough: 0.26, lip: 0.2 }),
+              i % 3 === 1 ? 0xc4b69b : 0x9db552,
+              0,
+              -0.25,
+              0,
+            ),
+          )
           for (let j = 0; j < 4; j++)
             rock(
               g,

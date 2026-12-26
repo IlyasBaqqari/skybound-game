@@ -4,6 +4,7 @@ export function createLandscapePass({
   field,
   roads,
   vegetation,
+  grass,
   collision,
   terrain,
   platforms,
@@ -17,6 +18,7 @@ export function createLandscapePass({
   function populate(level) {
     roads()
     vegetation()
+    grass.plant()
     indexIsles()
     const pieces = level ? [] : discoveries(region.worldIndex, platforms, height, lightning)
     tide.load(level ? -1 : region.worldIndex, platforms, pieces, park.buoys)

@@ -1,7 +1,28 @@
 import * as T from 'three'
 const { cos, sin, PI, abs, min, max } = Math
 const { lerp } = T.MathUtils
+import { matter, randomFrom } from '../../core/art.js'
+import {
+  arch as opening,
+  archivolt,
+  crag,
+  drape,
+  gateway,
+  hip,
+  limb,
+  turned,
+} from '../../core/shapes.js'
 import { teal, bronze, gilt, ivory, umber } from './palette.js'
+
+const of = (kind, o) => {
+  o.userData.matter = matter[kind]
+  return o
+}
+// Decoration has its own dice, so it never moves a landing.
+const dice = randomFrom(71)
+const tileGlow = 0x4fcfb8
+const indigoShade = 0x33304c
+const pick = (list) => list[Math.floor(dice() * list.length)]
 
 // Bind coin ownership to the site. Every platform and pickup still uses the shared world arrays.
 export function createRiftSite(
@@ -13,72 +34,150 @@ export function createRiftSite(
   const cyl = (color, x, y, z, a, b, h, n = 10) =>
     mesh(g, new T.CylinderGeometry(a, b, h, n), color, x, y, z)
   const gem = (color, x, y, z, r) => mesh(g, new T.OctahedronGeometry(r), color, x, y, z)
-  const hoop = (color, x, y, z, r, t) => mesh(g, new T.TorusGeometry(r, t, 6, 48), color, x, y, z)
+  const hoop = (color, x, y, z, r, t) => mesh(g, new T.TorusGeometry(r, t, 8, 48), color, x, y, z)
   function bridgeSupport(wood, u, v, y) {
     const length = max(0.46, y - height(u, v) + 1)
-    stone(
-      wood ? umber : 0xba6846,
-      u,
-      y - length / 2 - 0.3,
-      v,
-      wood ? 0.41 : 1,
-      length,
-      wood ? 0.41 : 1,
-    )
-    if (length > 8) {
-      stone(wood ? bronze : gilt, u, y - 1.12, v, wood ? 0.72 : 1.32, 0.33, wood ? 0.72 : 1.32)
+    if (wood) {
+      of('wood', cyl(umber, u, y - length / 2 - 0.3, v, 0.2, 0.27, length, 8))
+      if (length > 5) of('wood', cyl(bronze, u, y - 1.12, v, 0.3, 0.3, 0.22, 8))
+      return
     }
+    of('stone', mesh(g, hip(1.7, 1.7, 1, 1, length), 0xc98a63, u, y - length / 2 - 0.3, v))
+    of('stone', mesh(g, hip(1, 1, 1.7, 1.7, 0.7), 0xe3bd8b, u, y - 0.92, v))
   }
   function bridge(x, y, z, size, d, wood) {
-    stone(wood ? umber : bronze, x, y - 0.32, z, size, 0.56, d)
-    for (let j = -1; j <= 1; j++)
-      stone(
-        wood ? 0xc78049 : ivory,
-        x,
-        y - 0.095,
-        z + (j * d) / 3,
-        size + 0.044,
-        0.19,
-        d / 3 - 0.06,
-      )
-    for (const k of [-1, 1]) {
-      stone(wood ? gilt : teal, x + k * (size * 0.5 - 0.24), y - 0.211, z, 0.44, 0.494, d + 0.048)
+    if (wood) {
+      const n = max(3, Math.round(d / 1.05))
+      for (let j = 0; j < n; j++) {
+        const b = stone(
+          pick([0xa86f45, 0xb98052, 0x9a623d, 0xb0764a]),
+          x + (dice() - 0.5) * 0.16,
+          y - 0.13,
+          z + ((j + 0.5) / n - 0.5) * d,
+          size,
+          0.26,
+          d / n - 0.07,
+        )
+        b.rotation.y = (dice() - 0.5) * 0.02
+      }
+      for (const k of [-1, 1]) {
+        const rail = of(
+          'wood',
+          cyl(umber, x + k * (size * 0.5 - 0.42), y - 0.48, z, 0.23, 0.23, d + 0.3, 8),
+        )
+        rail.rotation.x = PI / 2
+      }
+    } else {
+      of('stone', stone(0xc98a63, x, y - 0.42, z, size, 0.6, d))
+      of('stone', stone(ivory, x, y - 0.1, z, size + 0.06, 0.2, d + 0.06))
+      for (const k of [-1, 1])
+        of('stone', stone(teal, x + k * (size * 0.5 - 0.24), y - 0.09, z, 0.4, 0.2, d + 0.1))
+    }
+    for (const k of [-1, 1])
       for (const side of [-1, 1]) {
         if (size > 24 && k === 1) continue
-        const u = x + k * (size * 0.5 - 0.6),
-          v = z + side * (d * 0.5 - 0.6)
-        bridgeSupport(wood, u, v, y)
+        bridgeSupport(wood, x + k * (size * 0.5 - 0.6), z + side * (d * 0.5 - 0.6), y)
       }
-    }
   }
+  // A wind-cut column with its colours laid down in bands.
   function pillar(x, y, z, size, d, h, salt) {
-    const r = min(size, d) * 0.59
-    const pillar = cyl(salt ? 0x9473a1 : 0xa24b37, x, y - h / 2 - 0.28, z, r, r * 1.21, h, 8)
-    pillar.scale.set(size / min(size, d), 1, d / min(size, d))
-    for (let j = 1; j < h / 3; j++)
-      cyl(
-        salt ? 0x56a1ba : 0xd67648,
-        x,
-        y - j * 3,
-        z,
-        r * (1.03 + (j * 0.63) / h),
-        r * (1.04 + (j * 0.63) / h),
-        0.42,
-        8,
+    const bands = salt ? [0x8d7ba6, 0x7fa9ba, 0xa594b8] : [0xb35c40, 0xd07f55, 0xa14e3a, 0xdc9a66]
+    const deep = h,
+      n = max(1, min(7, Math.round(deep / 3.6))),
+      cap = min(0.7, h)
+    for (let j = 0; j < n; j++) {
+      const t = (j + 0.5) / n,
+        waist = 0.9 - 0.12 * sin(min(1, t * 1.6) * PI) + 0.16 * t * t,
+        tall = deep / n + 0.24
+      of(
+        'stone',
+        mesh(
+          g,
+          crag(size * waist, d * waist, tall, {
+            seed: x + j * 1.7,
+            rough: 0.3 + 0.012 * h,
+            spread: 0.03,
+            lip: 0.2,
+            step: 4.2,
+          }),
+          bands[(j + Math.abs(Math.round(x))) % bands.length],
+          x,
+          y - cap - (j + 0.5) * (deep / n) + 0.1,
+          z,
+        ),
       )
-    stone(salt ? 0x75e8e3 : 0xec9954, x, y - 0.29, z, size, 0.58, d)
-    stone(salt ? 0xe6fbfb : 0xffce82, x, y - 0.061, z, size - 0.3, 0.196, d - 0.3)
+    }
+    of(
+      'stone',
+      mesh(
+        g,
+        crag(size, d, cap, { seed: z, rough: 0.16 }),
+        salt ? 0xdfeaea : 0xf0c48c,
+        x,
+        y - cap / 2,
+        z,
+      ),
+    )
   }
   function masonry(x, y, z, size, d, h, roof) {
-    stone(roof ? 0xffd9a3 : 0xb46346, x, y - h / 2 - 0.18, z, size - 0.32, h, d - 0.32)
-    stone(roof ? teal : bronze, x, y - 0.47, z, size, 0.4, d)
-    stone(roof ? 0xffe6b4 : ivory, x, y - 0.14, z, size, 0.28, d)
-    for (const k of [-1, 1]) {
-      stone(roof ? 0xefa661 : gilt, x + k * (size / 2 - 0.6), y - h / 2 - 0.3, z, 0.48, h, d - 0.21)
-      if (roof && h > 4) {
-        stone(0x47304b, x, y - 2.3, z + k * (d / 2 - 0.14), 2.4, 2.5, 0.16)
-        stone(0xc06538, x, y - 1, z + (k * d) / 2, 2.9, 0.28, 0.6)
-      }
+    if (!roof) {
+      of('stone', stone(0xbd7a55, x, y - h / 2 - 0.18, z, size - 0.32, h, d - 0.32))
+      of(
+        'stone',
+        mesh(g, hip(size - 0.3, d - 0.3, size + 0.1, d + 0.1, 0.5), 0xa9644a, x, y - 0.6, z),
+      )
+      of('stone', stone(ivory, x, y - 0.18, z, size + 0.06, 0.36, d + 0.06))
+      for (const k of [-1, 1])
+        for (const l of [-1, 1])
+          of(
+            'stone',
+            mesh(
+              g,
+              hip(1.3, 1.3, 0.8, 0.8, h),
+              0xd29a6b,
+              x + k * (size / 2 - 0.4),
+              y - h / 2 - 0.4,
+              z + l * (d / 2 - 0.4),
+            ),
+          )
+      return
+    }
+    // Limewashed houses: soft walls, beam ends, arched shutters and a tiled edge.
+    const wall = pick([0xf3d6a6, 0xeec394, 0xf6e2c0, 0xe9b48a]),
+      trim = pick([teal, teal, 0x3f6f8f, 0xb8553f])
+    of(
+      'plaster',
+      mesh(g, hip(size + 0.1, d + 0.1, size - 0.34, d - 0.34, h), wall, x, y - h / 2 - 0.18, z),
+    )
+    of('plaster', stone(0xf9e9c9, x, y - 0.17, z, size, 0.34, d))
+    of('tiles', mesh(g, hip(size + 0.7, d + 0.7, size - 0.1, d - 0.1, 0.3), trim, x, y - 0.47, z))
+    if (h < 3.4) return
+    for (let i = 0; i < 4; i++) {
+      const side = group(g, x, y, z)
+      side.rotation.y = (i * PI) / 2
+      const a = i % 2 ? d : size,
+        b = (i % 2 ? size : d) / 2 - 0.12
+      for (let u = -a / 2 + 1.1; u < a / 2 - 0.5; u += 1.55)
+        of(
+          'wood',
+          mesh(
+            side,
+            new T.CylinderGeometry(0.12, 0.12, 0.8, 5).rotateX(PI / 2),
+            umber,
+            u,
+            -0.98,
+            b + 0.2,
+          ),
+        )
+      for (let low = -4.1, floor = 0; low > -h + 0.6 && floor < 3; low -= 3.7, floor++)
+        for (const k of a > 9 ? [-0.3, 0, 0.3] : [-0.22, 0.22]) {
+          const u = k * a
+          of('plaster', mesh(side, opening(1.62, 2.5, 0.16), 0xfaeccd, u, low - 0.12, b - 0.06))
+          mesh(side, opening(1.2, 2.2, 0.2), indigoShade, u, low, b - 0.04)
+          of('wood', box(side, trim, u, low + 0.62, b + 0.2, 1.24, 1.05, 0.07))
+          box(side, 0xfaeccd, u, low + 0.62, b + 0.25, 0.06, 1.05, 0.05)
+          of('wood', box(side, umber, u, low - 0.14, b + 0.2, 1.7, 0.14, 0.4))
+        }
     }
   }
   function drawPad({ x, y, z, w: size, d, kind }, h, style) {
@@ -107,7 +206,7 @@ export function createRiftSite(
   function power(p, kind) {
     p.launch = kind === 'jump' ? 'Climb · Super Jump' : 'Cross · Super Dash'
     abilities.place(kind, p.x, p.y, p.z, p)
-    const color = kind === 'jump' ? 0x41adff : 0xb761ff
+    const color = kind === 'jump' ? 0x55b4e6 : 0xa678dc
     for (let r of [1.55, 1.94]) hoop(color, p.x, p.y + 0.05, p.z, r, 0.075).rotation.x = PI / 2
   }
   // Traverse over a lintel, or go through the opening between its piers.
@@ -139,42 +238,163 @@ export function createRiftSite(
     }
     const a = group(g, x, y, z)
     a.rotation.y = rot
-    const brick = (c, u, v, w, h, d) => box(a, c, u, v, 0, w, h, d)
+    const gap = width - 1.6,
+      rise = min(2.3, gap * 0.34)
+    of('plaster', mesh(a, gateway(width + 1.5, 7, gap, 4.2, rise, 1.8), 0xefc797, 0, 0, 0))
+    of('stone', mesh(a, archivolt(gap, 4.2, rise, 0.62, 2.06), color, 0, 0, 0))
+    of('stone', box(a, ivory, 0, 7.12, 0, width + 2.1, 0.3, 2.3))
+    of('tiles', mesh(a, hip(width + 3, 2.9, width + 2.2, 2.2, 0.42), color, 0, 7.45, 0))
     for (const k of [-1, 1]) {
-      brick(bronze, (k * width) / 2, 3, 1.45, 6, 1.8)
-      brick(ivory, (k * width) / 2, 3, 1.22, 5.2, 2)
-      for (let j = 0; j < 3; j++)
-        brick(color, k * (width / 2 - 0.42 * j), 5.2 + 0.6 * j, 1.7, 0.67, 2.16)
-      brick(gilt, (k * width) / 2, 1.1, 1.6, 0.41, 2.14)
+      of('stone', mesh(a, hip(2.3, 2.5, 1.7, 2, 0.9), 0xcf9468, (k * width) / 2, 0.45, 0))
+      of('stone', box(a, ivory, (k * width) / 2, 4.2, 0, 1.75, 0.26, 2.1))
+      mesh(
+        a,
+        turned(
+          [
+            [0, 1.5],
+            [0.12, 1.1],
+            [0.42, 0.75],
+            [0.5, 0.4],
+            [0.32, 0.1],
+            [0.42, 0],
+          ],
+          14,
+        ),
+        gilt,
+        (k * width) / 2,
+        7.6,
+        0,
+      )
     }
-    brick(color, 0, 7, width + 2.3, 0.8, 2.35)
-    brick(gilt, 0, 7.55, width + 2.8, 0.29, 2.5)
-    brick(gilt, 0, 6.38, 0.88, 0.88, 2.5).rotation.z = 0.785
   }
   function sail(x, y, z, h, rot, c) {
     const a = group(g, x, y, z)
     a.rotation.y = rot
-    box(a, umber, 0, h / 2, 0, 0.21, h, 0.21)
-    for (let j = 0; j < 6; j++)
-      box(
+    of(
+      'wood',
+      mesh(
         a,
-        j === 2 ? ivory : c,
-        1.55 - j * 0.17,
-        h * (0.87 - 0.095 * j),
-        0.35 * sin(j),
-        3.1 - j * 0.34,
-        h * 0.102,
-        0.12,
+        limb(
+          [
+            [0, 0, 0],
+            [0.08, h * 0.5, 0],
+            [-0.1, h, 0],
+          ],
+          [0.2, 0.16, 0.09],
+          8,
+          4,
+        ),
+        umber,
+        0,
+        0,
+        0,
+      ),
+    )
+    of(
+      'wood',
+      mesh(
+        a,
+        limb(
+          [
+            [-0.7, h * 0.99, 0],
+            [1.4, h * 0.9, 0],
+            [3.5, h * 0.7, 0],
+          ],
+          [0.06, 0.1, 0.05],
+          6,
+          5,
+        ),
+        umber,
+        0,
+        0,
+        0,
+      ),
+    )
+    // A lateen sail filled by the wind, with one pale stripe.
+    const at = (u, v) => {
+      const top = [-0.5 + u * 3.9, h * (0.98 - 0.27 * u * u - 0.02 * u), 0],
+        foot = [0.12 + u * 1.9, h * (0.3 + 0.1 * u), 0]
+      return [
+        lerp(top[0], foot[0], v),
+        lerp(top[1], foot[1], v),
+        0.95 * sin(u * PI * 0.9) * sin(v * PI * 0.85) + 0.05,
+      ]
+    }
+    const part = (from, to, color) =>
+      mesh(
+        a,
+        drape(7, 3, (u, v) => at(u, lerp(from, to, v))),
+        color,
+        0,
+        0,
+        0,
       )
+    part(0, 0.42, c)
+    part(0.42, 0.62, ivory)
+    part(0.62, 1, c)
   }
   function dome(x, y, z, r) {
     for (let i = 0; i < 4; i++) {
       const radius = r * Math.sqrt(1 - ((i + 0.5) / 4) ** 2)
       solid(x, y + (r * (i + 1)) / 4, z, 2 * radius, 2 * radius).radius = radius
     }
-    mesh(g, new T.SphereGeometry(r, 12, 6, 0, PI * 2, 0, PI / 2), teal, x, y, z)
-    cyl(gilt, x, y + r + 0.5, z, 0.12, 0.27, 1.5)
-    gem(gilt, x, y + r + 1.5, z, 0.49)
+    const curve = [
+      [0.02, 1.2],
+      [0.12, 1.1],
+      [0.34, 0.98],
+      [0.62, 0.8],
+      [0.86, 0.55],
+      [0.99, 0.28],
+      [0.98, 0.1],
+      [0.93, 0],
+    ]
+    mesh(
+      g,
+      turned(
+        curve.map(([a, b]) => [a * r, b * r]),
+        24,
+      ),
+      teal,
+      x,
+      y,
+      z,
+    )
+    for (let i = 0; i < 8; i++) {
+      const rib = group(g, x, y, z)
+      rib.rotation.y = (i * PI) / 4
+      mesh(
+        rib,
+        limb(
+          curve.slice(1, 7).map(([a, b]) => [a * r, b * r + 0.02, 0]),
+          [0.03 * r, 0.045 * r],
+          5,
+          8,
+        ),
+        0x49b3a6,
+        0,
+        0,
+        0,
+      )
+    }
+    of('plaster', cyl(ivory, x, y + r * 0.05, z, r * 1.02, r * 1.05, r * 0.14, 24))
+    mesh(
+      g,
+      turned(
+        [
+          [0, 1.5],
+          [0.07, 1],
+          [0.24, 0.72],
+          [0.24, 0.5],
+          [0.07, 0.32],
+          [0.16, 0],
+        ],
+        10,
+      ),
+      gilt,
+      x,
+      y + r * 1.14,
+      z,
+    )
   }
   function line(name, points, style, fast = true) {
     const road = points.map(([x, z, y, w = 7, skin = style, d = w]) => pad(x, z, y, w, skin, d))
@@ -201,7 +421,7 @@ export function createRiftSite(
     for (const k of [-1, 1])
       for (let i = -3; i <= 3; i++) {
         stone(
-          0x35ffd5,
+          tileGlow,
           x + (w > d ? (i * w) / 7 : (k * w) / 2),
           y - 6.4,
           z + (w > d ? (k * d) / 2 : (i * d) / 7),
@@ -232,6 +452,7 @@ export function createRiftSite(
     arch,
     sail,
     dome,
+    pillar,
     line,
     arrow,
     jetty,

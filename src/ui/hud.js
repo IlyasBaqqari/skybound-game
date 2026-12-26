@@ -335,14 +335,14 @@ export function drawFlight(context, state) {
   const value = swimming ? Math.max(0, surfaceLevel - y) : Math.max(0, y - base)
   const color =
     swimming || afloat
-      ? '#62e4ff'
+      ? '#80d7e1'
       : flight
         ? safeDrop
-          ? '#65ffd0'
-          : '#ff8757'
+          ? '#82e2bf'
+          : '#f08261'
         : value > mechanics.flight.minHeight
-          ? '#6affd9'
-          : '#ffcb65'
+          ? '#86e3c5'
+          : '#f4c170'
   gauge.style.setProperty('--tint', color)
   gauge.style.setProperty('--fill', Math.min(100, (value / goalHeight) * 100) + '%')
   $('alt').textContent = (value < 100 ? value.toFixed(1) : Math.round(value)) + ' m'

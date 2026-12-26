@@ -1,0 +1,52 @@
+import * as T from 'three'
+
+// Air, light and distance for each world. Sky tones are display values and match
+// the fog, so far hills melt into the horizon without a seam.
+export const climates = [
+  {
+    zenith: 0x2a78c9,
+    middle: 0x7fc3e8,
+    horizon: 0xd6ecec,
+    light: 0xffe6bd,
+    power: 3.05,
+    above: 0xc4d6ff,
+    below: 0xa09a78,
+    fill: 1.42,
+    from: [-46, 60, 36],
+    disc: [-0.5, 0.42, -0.76],
+    ridge: [0x6f93b4, 0x9dbccf],
+    cloud: [0xffffff, 0xa9c0de],
+  },
+  {
+    zenith: 0x39519f,
+    middle: 0xe5a18f,
+    horizon: 0xffcf9d,
+    light: 0xffd9a4,
+    power: 3.1,
+    above: 0xd9c4f2,
+    below: 0xc07a58,
+    fill: 1.36,
+    from: [48, 54, 18],
+    disc: [0.39, 0.25, -0.93],
+    ridge: [0xb0707a, 0xdc9e8c],
+    cloud: [0xfff1dd, 0xd08f96],
+  },
+  {
+    zenith: 0x1673cb,
+    middle: 0x58c1e6,
+    horizon: 0xc3efe9,
+    light: 0xffedc8,
+    power: 3.15,
+    above: 0xc2e2ff,
+    below: 0xb5a680,
+    fill: 1.46,
+    from: [-44, 64, 34],
+    disc: [-0.42, 0.55, -0.72],
+    ridge: [0x5fa3b4, 0x97cfd4],
+    cloud: [0xffffff, 0x9fc6e2],
+  },
+]
+
+// Raw channel values, for shaders that write straight to the screen.
+export const display = (hex, out = new T.Vector3()) =>
+  out.set((hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255)

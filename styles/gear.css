@@ -1,42 +1,42 @@
 /* Gear page of the wardrobe. */
 .kitMode .podium,.kitMode .tally{display:none}
 .kitMode #closeLooks{margin-left:auto}
-#kitPanel{display:flex;flex-direction:column;gap:13px;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#506784 transparent}
+#kitPanel{display:flex;flex-direction:column;gap:13px;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#5c7478 transparent}
 #kitPanel[hidden]{display:none}
-#kitEmpty{margin:auto;font-size:17px;color:#a8bed6}
+#kitEmpty{margin:auto;font-size:17px;color:#ccc4b2}
 #kitPowers,#kitGear{flex:none}
 #kitPanel [hidden]{display:none}
 #kitItems,#kitBadges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:8px}
 /* Square cards, with a question mark that opens the guide. */
 .kitCard{position:relative;aspect-ratio:1;min-width:0}
-#wardrobe .kitPick{position:absolute;inset:0;display:block;width:100%;height:100%;padding:0;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#4d7ba6,#1d355a 78%);border:2px solid transparent;border-radius:15px;box-shadow:none;color:white}
+#wardrobe .kitPick{position:absolute;inset:0;display:block;width:100%;height:100%;padding:0;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#618b92,#23424b 78%);border:2px solid transparent;border-radius:15px;box-shadow:none;color:white}
 #wardrobe .kitPick:hover{filter:brightness(1.12)}
 #wardrobe .kitPick[aria-pressed=true]{border-color:var(--accent)}
 .kitPick canvas{position:absolute;inset:9% 0 auto;width:100%;height:80%;object-fit:contain}
-.kitCard b{position:absolute;left:4px;right:4px;bottom:7px;height:auto;margin:0;background:none;text-align:center;font:700 14px/1.1 Barlow,sans-serif}
-.kitPick i{position:absolute;top:6px;left:6px;padding:2px 6px;border-radius:7px;background:#0c2c38e8;color:#6bf8ce;font:700 11px Barlow,sans-serif}
-#wardrobe .kitHelpMark{position:absolute;top:6px;right:6px;width:22px;height:22px;padding:0;border-radius:50%;background:#0c1d36d9;color:#cfe2f5;font:800 13px/1 Barlow,sans-serif;box-shadow:none}
+.kitCard b{position:absolute;left:4px;right:4px;bottom:7px;height:auto;margin:0;background:none;text-align:center;font:700 14px/1.1 'Instrument Sans',sans-serif}
+.kitPick i{position:absolute;top:6px;left:6px;padding:2px 6px;border-radius:7px;background:#11272ee8;color:#86ddbd;font:700 11px 'Instrument Sans',sans-serif}
+#wardrobe .kitHelpMark{position:absolute;top:6px;right:6px;width:22px;height:22px;padding:0;border-radius:50%;background:#10262cd9;color:#ebe5d9;font:800 13px/1 'Instrument Sans',sans-serif;box-shadow:none}
 #wardrobe .kitHelpMark::after{content:"";position:absolute;inset:-8px}
-#wardrobe .kitHelpMark:hover{background:white;color:#10203a}
+#wardrobe .kitHelpMark:hover{background:white;color:#142a30}
 .kitRow{display:flex;align-items:center;gap:9px;min-height:28px;font-size:16px;font-weight:700}
 /* The next power to fire is a little larger than the rest. */
 #kitSlots{display:flex;align-items:center;gap:5px;min-height:34px;margin-left:auto}
-#kitSlots span{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;outline:1px dashed #7794b9;outline-offset:-1px}
-#kitSlots .filled{outline:none;background:color-mix(in srgb,var(--tint) 25%,#122039);color:var(--tint);box-shadow:inset 0 0 0 1px var(--tint)}
-#kitSlots .filled:first-child{width:34px;height:34px;border-radius:10px;background:var(--tint);color:#0a1930}
+#kitSlots span{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;outline:1px dashed #86a5aa;outline-offset:-1px}
+#kitSlots .filled{outline:none;background:color-mix(in srgb,var(--tint) 25%,#162a2f);color:var(--tint);box-shadow:inset 0 0 0 1px var(--tint)}
+#kitSlots .filled:first-child{width:34px;height:34px;border-radius:10px;background:var(--tint);color:#0e2227}
 #kitSlots svg{width:74%;height:74%}
-.kitBadge{display:grid;place-items:center;border-radius:15px;background:#1c304d}
-.kitBadge.earned{padding-bottom:20px;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--tint) 24%,#1c304d),#172a47 75%)}
+.kitBadge{display:grid;place-items:center;border-radius:15px;background:#203941}
+.kitBadge.earned{padding-bottom:20px;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--tint) 24%,#203941),#1b343b 75%)}
 /* The rim fills as puzzle pieces are found. */
-.medal{position:relative;display:grid;place-items:center;width:clamp(44px,46%,66px);aspect-ratio:1;border-radius:50%;font-size:20px;background:radial-gradient(circle,#14284a 0 60%,transparent 62%),conic-gradient(var(--tint) calc(var(--part)*1turn),#3a506f 0)}
-.earned .medal{color:var(--tint);background:radial-gradient(circle,color-mix(in srgb,var(--tint) 24%,#122039) 0 60%,transparent 62%),var(--tint);box-shadow:0 0 13px color-mix(in srgb,var(--tint) 45%,transparent)}
+.medal{position:relative;display:grid;place-items:center;width:clamp(44px,46%,66px);aspect-ratio:1;border-radius:50%;font-size:20px;background:radial-gradient(circle,#19353d 0 60%,transparent 62%),conic-gradient(var(--tint) calc(var(--part)*1turn),#3c585f 0)}
+.earned .medal{color:var(--tint);background:radial-gradient(circle,color-mix(in srgb,var(--tint) 24%,#162a2f) 0 60%,transparent 62%),var(--tint);box-shadow:0 0 13px color-mix(in srgb,var(--tint) 45%,transparent)}
 #wardrobe .medal>svg{width:50%;height:50%}
 /* The level sits beside the badge. */
 .badgeLevel{position:absolute;left:calc(100% - 7px);bottom:-3px;width:25px;height:25px}
 #wardrobe .badgeLevel svg{display:block;width:100%;height:100%;color:white;stroke-width:2.2}
-.badgeLevel .shield{fill:#0c1d36;stroke:var(--tint)}
+.badgeLevel .shield{fill:#10262c;stroke:var(--tint)}
 .kitBadge:not(.earned) .medal{color:color-mix(in srgb,var(--tint) 80%,white)}
-#lookNote{margin:3px 0 0;font-size:14px;color:#dbe8f5}
+#lookNote{margin:3px 0 0;font-size:14px;color:#eeeae2}
 #lookNote:empty,#lookNote:not(:empty)+span{display:none}
 @media(max-width:610px){
  #kitPanel{height:clamp(221px,40dvh,370px);gap:10px}
@@ -47,21 +47,21 @@
 }
 
 /* What Q does right now, beside the Flow gauge. */
-#gearChip{display:flex;align-items:center;gap:7px;padding:5px 10px;border-radius:12px;background:var(--dark);color:#dff4ff;font-size:14px;font-weight:700;white-space:nowrap}
+#gearChip{display:flex;align-items:center;gap:7px;padding:5px 10px;border-radius:12px;background:var(--dark);color:#e3f4fb;font-size:14px;font-weight:700;white-space:nowrap}
 #gearChip[hidden]{display:none}
 #gearChip svg{width:20px;height:20px}
-#gearChip.on{color:#6fffe1;box-shadow:inset 0 0 0 1px #6fffe1}
+#gearChip.on{color:#8ae4cb;box-shadow:inset 0 0 0 1px #8ae4cb}
 #gearChip kbd,#flowKey{font-size:12px;padding:1px 6px;margin:0}
 #flowKey{animation:flowReady .7s ease-in-out infinite alternate}
-@keyframes flowReady{to{background:#53f6d8;color:#0a1930}}
-.flowing #points{box-shadow:0 0 18px #3dff9e;color:#c9ffe0}
-.flowing #cells .on{background:#8dffbf}
-#chargeStage{display:block;height:auto;margin:0;background:none;font:italic 800 17px 'Barlow Condensed';min-width:20px;text-align:center;color:#a9bfd6}
+@keyframes flowReady{to{background:#72d7be;color:#0e2227}}
+.flowing #points{box-shadow:0 0 18px #62daae;color:#d4f4e2}
+.flowing #cells .on{background:#a4e8c2}
+#chargeStage{display:block;height:auto;margin:0;background:none;font:800 13.6px 'Bricolage Grotesque';min-width:20px;text-align:center;color:#cdc5b2}
 #chargeStage:empty{display:none}
 #ready[data-stage='1'] #chargeStage{color:var(--ability)}
 #ready[data-stage='2']{box-shadow:0 0 0 2px var(--ability),0 0 20px var(--ability)}
 #ready[data-stage='2'] #chargeStage{color:white}
 #ready.charging::after{content:"";position:absolute;top:0;left:var(--stage-one,50%);width:2px;height:7px;background:white}
-#boost.injured.blast{background:radial-gradient(circle at center,#fff6a8 0,#ffd32f 35%,#ff7a14 90%);box-shadow:none}
-#flowCharge{color:#53f6d8}
+#boost.injured.blast{background:radial-gradient(circle at center,#fff6a8 0,#f0c23e 35%,#eb6323 90%);box-shadow:none}
+#flowCharge{color:#72d7be}
 @media(pointer:coarse),(max-width:650px){#gearChip,#flowKey{display:none}}

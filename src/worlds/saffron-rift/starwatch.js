@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { arch as opening } from '../../core/shapes.js'
 const { PI } = Math
 import { teal, bronze, indigo, gilt, ivory, ember } from './palette.js'
 
@@ -28,7 +29,7 @@ export function starwatch(kit) {
       const r = 26 - tier * 6,
         b = tier ? levels[tier - 1] : 58,
         h = y - b
-      const paint = tier % 2 ? 0xc87649 : 0xe39356
+      const paint = tier % 2 ? 0xcf8a5c : 0xe6ab72
       platforms.push({ x: tx, y, z: tz, w: 2 * r, d: 2 * r, kind: 'house' })
       stone(paint, tx, b + h / 2 - 0.38, tz, 2 * r - 0.24, h - 0.76, 2 * r - 0.24)
       for (const [drop, thick, trim, c] of [
@@ -54,14 +55,13 @@ export function starwatch(kit) {
     for (let j = 0; j < n; j++) {
       const u = -r + w * (j + 0.5)
       // Recessed arched windows, tiled insets and gold stars on all four faces.
-      box(side, bronze, u, h * 0.5, r, w * 0.68, h * 0.54, 0.18)
-      box(side, indigo, u, h * 0.5, r + 0.1, w * 0.55, h * 0.52, 0.17)
-      mesh(side, new T.CircleGeometry(0.275 * w, 12, 0, PI), indigo, u, h * 0.76, r + 0.19)
-      mesh(side, new T.TorusGeometry(0.275 * w, 0.22, 5, 12, PI), gilt, u, h * 0.76, r + 0.2)
-      for (const s of [-1, 1])
-        box(side, ivory, u + s * w * 0.29, h * 0.5, r + 0.23, 0.37, h * 0.52, 0.52)
-      box(side, j % 2 ? teal : 0x3669aa, u, h * 0.46, r + 0.205, w * 0.36, h * 0.42, 0.11)
-      box(side, gilt, u, h * 0.53, r + 0.3, 1.31, 1.31, 0.21).rotation.z = PI / 4
+      const low = h * 0.22,
+        tall = h * 0.62
+      mesh(side, opening(w * 0.7, tall + 0.7, 0.34), ivory, u, low - 0.3, r - 0.1)
+      mesh(side, opening(w * 0.54, tall, 0.4), indigo, u, low, r - 0.08)
+      mesh(side, opening(w * 0.34, tall * 0.74, 0.46), j % 2 ? teal : 0x46689a, u, low, r - 0.04)
+      box(side, gilt, u, low - 0.36, r + 0.3, w * 0.76, 0.3, 0.7)
+      box(side, gilt, u, h * 0.5, r + 0.42, 0.9, 0.9, 0.16).rotation.z = PI / 4
       box(side, gilt, u, h - 3.25, r + 0.24, 0.95, 0.95, 0.18).rotation.z = PI / 4
     }
     for (const s of [-1, 1]) {
@@ -96,7 +96,7 @@ export function starwatch(kit) {
       const r = 1.87 + 0.082 * j
       mesh(telescope, new T.CylinderGeometry(r, r, 0.56, 20), gilt, 0, j, 0)
     }
-    mesh(telescope, new T.SphereGeometry(2.36, 20, 10), 0x56ebeb, 0, 10.21, 0).scale.y = 0.23
+    mesh(telescope, new T.SphereGeometry(2.36, 20, 10), 0x9fe3e0, 0, 10.21, 0).scale.y = 0.23
     const runway = { x: 64, y: 194, z: -248, w: 22, d: 6, kind: 'bridge', sailRun: 'Starlight' }
     platforms.push(runway)
     stone(indigo, 64, 193.4, -248, 22, 1.1, 6)
@@ -105,7 +105,7 @@ export function starwatch(kit) {
       stone(gilt, 64, 194, -248 + s * 2.83, 22, 0.12, 0.34)
       for (let j = 0; j < 5; j++)
         stone(ember, 71 - 4 * j, 194.06, -248 + s * 0.66, 0.46, 0.07, 1.86).rotation.y = s * 0.69
-      stone(0x344e8e, 66, 187.2, -248 + s * 2.4, 1.23, 22, 0.77).rotation.z = -0.82
+      stone(0x3f4f80, 66, 187.2, -248 + s * 2.4, 1.23, 22, 0.77).rotation.z = -0.82
     }
   }
   tower()
@@ -146,7 +146,7 @@ export function starwatch(kit) {
     return p
   })
   for (let i = 0; i < 14; i++)
-    arrow(galleries[i], galleries[i + 1], galleries[i].launch ? 0x338cff : indigo)
+    arrow(galleries[i], galleries[i + 1], galleries[i].launch ? 0x4d9fe0 : indigo)
   arch(57, 64, -209, 8, 0, indigo)
   telescopeDeck()
 }

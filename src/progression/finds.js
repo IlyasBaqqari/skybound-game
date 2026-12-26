@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { items } from '../player/equipment.js'
 
 // Equipment waiting at the top of a climb: the paraglider on the Highland
@@ -16,17 +17,17 @@ export function createFinds({
   root.visible = false
   scene.add(root)
   const crate = new T.Mesh(
-    new T.BoxGeometry(1.1, 0.75, 0.8),
-    new T.MeshStandardMaterial({ color: 0xff7a2c, flatShading: true }),
+    new RoundedBoxGeometry(1.1, 0.75, 0.8, 3, 0.1),
+    new T.MeshStandardMaterial({ color: 0xec6438 }),
   )
   crate.position.y = 1.35
   const strap = new T.Mesh(
-    new T.BoxGeometry(0.2, 0.8, 0.86),
-    new T.MeshStandardMaterial({ color: 0x173150, flatShading: true }),
+    new RoundedBoxGeometry(0.2, 0.8, 0.86, 2, 0.05),
+    new T.MeshStandardMaterial({ color: 0x1f3a4a }),
   )
   crate.add(strap)
   const ring = new T.Mesh(
-    new T.TorusGeometry(1.35, 0.06, 6, 40),
+    new T.TorusGeometry(1.35, 0.06, 8, 56),
     new T.MeshBasicMaterial({ color: 0xffe98a }),
   )
   ring.rotation.x = Math.PI / 2

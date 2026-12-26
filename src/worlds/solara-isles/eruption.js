@@ -50,7 +50,7 @@ export function islandEffects(scene) {
  vec3 col=mix(vec3(1.,.18,.006),vec3(.24,.009,.004),smoothstep(.18,.9,a));
  col+=vec3(.73,.68,.04)*(1.-smoothstep(.0,.16,a));
  float eye=length(cameraPosition-vec3(v.x-276.,14.,-278.-v.y));
- gl_FragColor=vec4(mix(vec3(.345,.831,.855),col,exp(-pow(eye*mist,2.))),1.);
+ gl_FragColor=vec4(mix(vec3(.546,.863,.812),col,exp(-pow(eye*mist,2.))),1.);
  #include <colorspace_fragment>
  }`,
     }),
@@ -64,10 +64,9 @@ export function islandEffects(scene) {
   )
   root.add(sparks)
   const smoke = new T.InstancedMesh(
-    new T.IcosahedronGeometry(1),
+    new T.IcosahedronGeometry(1, 2),
     new T.MeshStandardMaterial({
       color: 0xa78c99,
-      flatShading: true,
       transparent: true,
       opacity: 0.47,
       depthWrite: false,

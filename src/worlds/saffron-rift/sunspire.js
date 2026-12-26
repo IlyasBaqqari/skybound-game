@@ -14,6 +14,7 @@ export function sunspire(kit) {
     cyl,
     gem,
     hoop,
+    pillar,
     pad,
     power,
     solid,
@@ -50,7 +51,7 @@ export function sunspire(kit) {
         const u = x + cos(angleAt(i)) * k * 3.6,
           v = z + sin(angleAt(i)) * k * 3.6
         cyl(teal, u, y + 1.94, v, 0.21, 0.32, 4)
-        gem(0x65ffcb, u, y + 4.4, v, 0.79)
+        gem(0x7fe0c4, u, y + 4.4, v, 0.79)
       }
     }
     if ([7, 22, 39, 52].includes(i)) sail(x + 2.32, y, z + 2.32, 6, i, ember)
@@ -61,7 +62,7 @@ export function sunspire(kit) {
     return Math.atan2(ascent[i].z, ascent[i].x)
   }
   for (let i = 0; i < 55; i++)
-    arrow(ledges[i], ledges[i + 1], ascent[i].jump ? 0x31b7ff : ascent[i].dash ? 0xab48ff : teal)
+    arrow(ledges[i], ledges[i + 1], ascent[i].jump ? 0x55b4e6 : ascent[i].dash ? 0xa678dc : teal)
   function ledgeSize(hub, jump, dash, i) {
     return hub ? 9 : jump || dash || dashes.includes(i - 1) ? 8 : 6.3 + sin(i * 1.6) * 0.9
   }
@@ -84,31 +85,7 @@ export function sunspire(kit) {
             height(x + w * cos((n * PI) / 3), z + w * sin((n * PI) / 3)),
           ),
         ) - 4
-      const b = cyl(
-        j % 2 ? 0xad4e3c : 0xb45a43,
-        x,
-        (cap + foot) / 2,
-        z,
-        w * 0.77,
-        w * 1.16,
-        cap - foot,
-        7,
-      )
-      b.rotation.y = a
-      for (let k = 0; k < 3; k++) {
-        const width = w * (0.87 + k * 0.068)
-        const layer = cyl(
-          [0xffae66, 0xc97247, 0x873d3b][k],
-          x,
-          cap - k * 2,
-          z,
-          width,
-          width + 0.3,
-          k === 1 ? 0.58 : 1.61,
-          7,
-        )
-        layer.rotation.y = a
-      }
+      pillar(x, cap + 0.805, z, w * 1.5, w * 1.5, cap + 0.8 - foot)
       platforms.push({ x, y: cap + 0.805, z, w: w * 1.42, d: w * 1.42, kind: 'rock' })
     }
   }
@@ -128,7 +105,7 @@ export function sunspire(kit) {
       band.rotation.y = -0.75 + i * 0.85
       band.rotation.x = i * 0.53
     }
-    mesh(g, new T.IcosahedronGeometry(4.6, 1), 0xffb111, 0, crown + 13, 0)
+    mesh(g, new T.SphereGeometry(4.6, 28, 18), 0xf6bd52, 0, crown + 13, 0)
     for (let i = 0; i < 16; i++) {
       const a = (i * PI) / 8
       const blade = gem(gilt, 8.5 * cos(a), crown + 13 + 11.6 * sin(a), 7.92 * cos(a), 1.28)

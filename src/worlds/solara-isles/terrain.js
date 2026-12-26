@@ -278,27 +278,27 @@ export function islandFloor(x, z) {
 export function islandColor(x, y, z, n = 1) {
   const r = hypot(x - brasaX, z - brasaZ)
   const c = new T.Color(
-    y < 8 ? 0xffd996 : y < 10 ? 0xe3d073 : y < 24 ? 0x81ca54 : y < 45 ? 0x51ac60 : 0x378e6d,
+    y < 8 ? 0xf6dfae : y < 10 ? 0xd2c67c : y < 24 ? 0x9fbb58 : y < 45 ? 0x6c9f55 : 0x4d855c,
   )
   if (n < 0.78) c.set(y < 13 ? 0xc49272 : y < 40 ? 0xa86145 : 0x78535a)
   if ((r < 120 && y > 19) || r < 51) {
     c.set(
       r < 48 && y < 31
-        ? 0xc33a27
+        ? 0xa8483a
         : y > 168
-          ? 0x493848
+          ? 0x4e4150
           : y > 122
-            ? 0x61424a
+            ? 0x66505a
             : y > 70
-              ? 0x86504a
-              : 0x9d6245,
+              ? 0x8a5f55
+              : 0xa8765a,
     )
-    if (r > 53 && y < 107 && n > 0.73) c.set(y < 62 ? 0x52a549 : 0x7ca53e)
+    if (r > 53 && y < 107 && n > 0.73) c.set(y < 62 ? 0x739c4d : 0x91a552)
     const strata = sin(y * 0.24 + x * 0.08 + z * 0.061) + 0.6 * sin(y * 0.59 - z * 0.095)
     c.multiplyScalar(0.91 + 0.125 * strata)
     if (r < 48) {
-      c.lerp(new T.Color(0xe94718), 0.72 * (1 - fade(y, 14, 60)))
-      if (strata > 1.27) c.set(0xb83c29)
+      c.lerp(new T.Color(0xd2583a), 0.72 * (1 - fade(y, 14, 60)))
+      if (strata > 1.27) c.set(0xa34a3a)
     } else if (y > 72 && n < 0.7 && sin(Math.atan2(x - brasaX, z - brasaZ) * 44 + y * 0.031) > 0.82)
       c.multiplyScalar(0.71)
   }

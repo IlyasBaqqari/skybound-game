@@ -240,7 +240,6 @@ export function dashGhost(body, limbs) {
         color: tone,
         emissive: tone,
         emissiveIntensity: 0.45,
-        flatShading: true,
         transparent: true,
         opacity: 0.86,
       })

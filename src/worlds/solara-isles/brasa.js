@@ -1,4 +1,6 @@
 const { cos, sin, hypot } = Math
+import { matter } from '../../core/art.js'
+import { crag } from '../../core/shapes.js'
 import {
   brasaX,
   brasaZ,
@@ -15,11 +17,11 @@ export function brasaClimbs(kit) {
   const {
     g,
     box,
+    mesh,
     group,
     height,
     routes,
     beam,
-    cyl,
     solid,
     token,
     power,
@@ -37,11 +39,19 @@ export function brasaClimbs(kit) {
       for (const k of [-1, 1]) {
         box(frame, basalt, k * 2.7, -1.29, vault ? 7 : 0, 0.68, 1.34, vault ? 21 : 9)
         if (vault && i !== 23)
-          box(frame, 0x833d36, k * 2.7, -4.7, 8, 0.56, 1.08, 17).rotation.x = 0.46
+          box(frame, 0x84584e, k * 2.7, -4.7, 8, 0.56, 1.08, 17).rotation.x = 0.46
       }
       if (!vault)
         for (const k of [-1, 1]) post(basalt, x + 2.7 * k, z, y - 0.3, height(x, z) - 1, 1.21)
-    } else cyl(0x724452, x, y - 3, z, 5.02, 6.3, 5.8, 8)
+    } else
+      mesh(
+        g,
+        crag(8, 5.8, 8, { seed: x, rough: 0.5, spread: 0.16, step: 1.8 }),
+        0x7a5f66,
+        x,
+        y - 3,
+        z,
+      ).userData.matter = matter.stone
   }
   function markers(p, pts, i, vault, gaps) {
     const { x, y, z } = p
@@ -57,8 +67,8 @@ export function brasaClimbs(kit) {
     for (let n = -3; n <= 3; n++) {
       const u = alongX ? x + n * 2.03 : x - side * 1.04,
         v = alongX ? z - side * 1.04 : z + n * 2.03
-      beam(0x37ffda, u, p.y + 1.61, v, alongX ? 1.84 : 0.12, 0.38, alongX ? 0.12 : 1.84)
-      beam(0xff5927, u, p.y - 1.28, v, alongX ? 1.74 : 0.09, 0.14, alongX ? 0.09 : 1.74)
+      beam(0x7fe0c4, u, p.y + 1.61, v, alongX ? 1.84 : 0.12, 0.38, alongX ? 0.12 : 1.84)
+      beam(0xf0764a, u, p.y - 1.28, v, alongX ? 1.74 : 0.09, 0.14, alongX ? 0.09 : 1.74)
     }
   }
   function wallPosts(p, x, z, alongX, span) {
@@ -100,10 +110,10 @@ export function brasaClimbs(kit) {
       const p = solid(x, y, z, size, size)
       p.climbRoute = area
       p.segment = i
-      const c = vault ? 0xff7227 : 0xffd052
+      const c = vault ? 0xf0803f : 0xf2c45c
       supports(x, y, z, vault, i)
       beam(basalt, x, y - 0.59, z, size + 0.2, 0.95, size + 0.2)
-      beam(vault ? 0x9e4d39 : 0xd88851, x, y - 0.12, z, size, 0.24, size)
+      beam(vault ? 0xa8664f : 0xd9a070, x, y - 0.12, z, size, 0.24, size)
       for (const k of [-1, 1]) beam(c, x + k * (size / 2 - 0.12), y + 0.016, z, 0.24, 0.04, 8)
       token(area, p)
       markers(p, pts, i, vault, gaps)
@@ -131,8 +141,8 @@ export function brasaClimbs(kit) {
     p.halfway = ledge
     supports(x, y, z, true, i)
     beam(basalt, x, y - 0.59, z, 6.8, 0.95, 6.8)
-    beam(0x9e4d39, x, y - 0.12, z, 6.6, 0.24, 6.6)
-    for (const k of [-1, 1]) beam(0x37b6ff, x + k * 3.18, y + 0.016, z, 0.24, 0.04, 6.6)
+    beam(0xa8664f, x, y - 0.12, z, 6.6, 0.24, 6.6)
+    for (const k of [-1, 1]) beam(0x55b4e6, x + k * 3.18, y + 0.016, z, 0.24, 0.04, 6.6)
     power(ledge, 'jump')
   }
 }
@@ -149,7 +159,7 @@ export function firebirdLaunch(kit) {
     const y = 200.41 + j * 0.088
     solid(x, y, z, 6.94, 6.94)
     beam(basalt, x, y - 2.85, z, 6.94, 5.1, 6.94)
-    beam(0xa05c50, x, y - 0.15, z, 6.96, 0.3, 6.96)
+    beam(0xa8705f, x, y - 0.15, z, 6.96, 0.3, 6.96)
     if (j % 3 === 2) arrow({ x, y, z }, { x: x - sin(a), z: z + cos(a) }, sand)
   }
   const launch = solid(-215, 202, -278, 24, 10)

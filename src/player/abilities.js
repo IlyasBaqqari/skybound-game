@@ -42,11 +42,11 @@ function drawSlot(slot, power, next) {
 const cells = $('cells').children
 // Every Jump and Dash pickup shares these shapes: a disc, and its ring and
 // chevrons as one mesh.
-const tokenShell = new T.CylinderGeometry(0.78, 0.78, 0.19, 6).rotateX(Math.PI / 2)
+const tokenShell = new T.CylinderGeometry(0.78, 0.78, 0.19, 32).rotateX(Math.PI / 2)
 const tokenInk = Object.fromEntries(
   ['jump', 'dash'].map((kind) => {
     const up = kind === 'jump'
-    const parts = [new T.TorusGeometry(0.93, 0.046, 6, 32)]
+    const parts = [new T.TorusGeometry(0.93, 0.06, 8, 40)]
     for (const offset of [-0.19, 0.19])
       for (const side of [-1, 1])
         parts.push(

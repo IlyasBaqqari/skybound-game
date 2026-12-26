@@ -1,6 +1,6 @@
 import { types } from '../player/abilities.js'
 
-const highlandColors = ['#315750', '#386459', '#427661', '#578966', '#74a77a', '#99ba9a', '#bbd5ce']
+const highlandColors = ['#3f6247', '#4c7048', '#5f834b', '#7b9a55', '#99ad66', '#b9bd8b', '#e6dfc9']
 const riftColors = [
   '#398e91',
   '#b46a48',
@@ -33,20 +33,20 @@ const highlandLabels = [
 function terrainColor({ isles, rift, wet, atLava }, x, z, y) {
   if (isles) {
     if (atLava(x, z)) return '#ff6426'
-    if (y < 5) return y < -4 ? '#1267a2' : '#20bcce'
+    if (y < 5) return y < -4 ? '#1f6f8c' : '#3fa9ae'
     return y < 9
-      ? '#ffd17e'
+      ? '#ecd29a'
       : y < 23
-        ? '#6ac765'
+        ? '#8fae58'
         : y < 50
-          ? '#268f61'
+          ? '#4f8450'
           : y < 112
-            ? '#814f45'
-            : '#54374d'
+            ? '#84604c'
+            : '#5c4550'
   }
-  if (wet(x, z)) return '#31c8e6'
+  if (wet(x, z)) return '#58b3bf'
   if (rift) return riftColors[Math.min(7, Math.floor(y / 16))]
-  if (Math.hypot(x + 216, z - 135) < 65) return '#966247'
+  if (Math.hypot(x + 216, z - 135) < 65) return '#9a7250'
   return highlandColors[Math.max(0, Math.min(6, Math.floor(y / 19)))]
 }
 
@@ -80,7 +80,7 @@ export function buildAtlas(chart, world) {
   ctx.save()
   ctx.translate(230, 230)
   ctx.scale(atlasScale, atlasScale)
-  ctx.strokeStyle = '#ffdfaa99'
+  ctx.strokeStyle = '#fbf3e299'
   ctx.lineWidth = 4
   for (const path of paths) {
     ctx.beginPath()
@@ -90,13 +90,13 @@ export function buildAtlas(chart, world) {
   ctx.setLineDash([])
   ctx.beginPath()
   for (const p of summit) ctx.lineTo(p.x, p.z)
-  ctx.strokeStyle = '#674332'
+  ctx.strokeStyle = '#6b4a35'
   ctx.lineWidth = 4
   ctx.stroke()
-  ctx.strokeStyle = '#ffdf98'
+  ctx.strokeStyle = '#f6e2b4'
   ctx.lineWidth = 2
   ctx.stroke()
-  ctx.strokeStyle = '#7af2ce'
+  ctx.strokeStyle = '#8ee1c3'
   ctx.lineWidth = 1.35
   ctx.setLineDash([2, 2])
   for (const run of runs) {
@@ -109,13 +109,13 @@ export function buildAtlas(chart, world) {
     if (p.kind === 'tree' || p.kind === 'start') continue
     ctx.fillStyle =
       p.kind === 'house'
-        ? '#ffac77'
+        ? '#f0a070'
         : p.kind === 'pad'
-          ? '#52ffc9'
+          ? '#8ee1c3'
           : p.kind === 'bridge'
-            ? '#e8bc78'
-            : '#a5ccd2'
-    ctx.strokeStyle = '#193543'
+            ? '#e3c084'
+            : '#c9d2c4'
+    ctx.strokeStyle = '#14292f'
     ctx.lineWidth = 0.85
     ctx.strokeRect(p.x - p.w / 2, p.z - p.d / 2, p.w, p.d)
     ctx.fillRect(p.x - p.w / 2, p.z - p.d / 2, p.w, p.d)
@@ -133,15 +133,15 @@ function mapBadges(ctx, resolution, { areas, labels, rift, isles }) {
   ctx.textBaseline = 'middle'
   areas.forEach((a, i) => {
     const [x, y] = labels[i]
-    ctx.font = '700 14px Barlow'
+    ctx.font = "700 14px 'Instrument Sans'"
     const w = Math.max(77, ctx.measureText(a.name).width + 18)
-    ctx.fillStyle = '#102039f2'
+    ctx.fillStyle = '#14292ff2'
     ctx.beginPath()
     ctx.roundRect(x - w / 2, y - 20, w, 40, 9)
     ctx.fill()
     ctx.fillStyle = 'white'
     ctx.fillText(a.name, x, y - 8)
-    ctx.font = '700 14px Barlow'
+    ctx.font = "700 14px 'Instrument Sans'"
     const count = a.found + ' / ' + a.total
     ctx.beginPath()
     ctx.arc(x - ctx.measureText(count).width / 2 - 4, y + 9, 4.5, 0, 2 * Math.PI)
@@ -153,7 +153,7 @@ function mapBadges(ctx, resolution, { areas, labels, rift, isles }) {
       ctx.lineWidth = 3
       ctx.stroke()
     }
-    ctx.fillStyle = a.found === a.total ? '#50ffd2' : '#dfedf5'
+    ctx.fillStyle = a.found === a.total ? '#8ee1c3' : '#fbf3e2'
     ctx.fillText(count, x + 8, y + 9)
   })
   ctx.restore()
@@ -173,7 +173,7 @@ function drawCourse(ctx, place, scale, pos, { start, route, nextGate, total }) {
     if (p.airLine) for (const h of p.airLine) ctx.lineTo(h.x, h.z)
     ctx.lineTo(p.x, p.z)
   }
-  ctx.strokeStyle = '#86b8c2'
+  ctx.strokeStyle = '#c9d2c488'
   ctx.lineWidth = Math.max(2, 3 / scale)
   ctx.stroke()
   for (const p of route) {
@@ -185,7 +185,7 @@ function drawCourse(ctx, place, scale, pos, { start, route, nextGate, total }) {
           h.x,
           h.z,
           (goal ? 11 : 5) / scale,
-          goal ? '#ffaf39' : p.order < nextGate || i < p.airIndex ? '#39efc3' : '#dbedee',
+          goal ? '#f7b23b' : p.order < nextGate || i < p.airIndex ? '#8ee1c3' : '#fbf3e2',
         )
       }
     const active = p.order === nextGate && !p.airLine?.[p.airIndex]
@@ -195,7 +195,7 @@ function drawCourse(ctx, place, scale, pos, { start, route, nextGate, total }) {
       p.x,
       p.z,
       Math.max(radius, (active ? 7 : 3) / scale),
-      active ? '#ffaf39' : p.order < nextGate || p.kind === 'check' ? '#39efc3' : '#dbedee',
+      active ? '#f7b23b' : p.order < nextGate || p.kind === 'check' ? '#8ee1c3' : '#fbf3e2',
     )
   }
   place.style.color = 'white'
@@ -213,13 +213,13 @@ function drawWorld(
   const { chart, atlasScale, isles, rift, areas, markers, runs, mountainPath, portalPad } = atlas
   ctx.drawImage(chart, -230 / atlasScale, -230 / atlasScale, 460 / atlasScale, 460 / atlasScale)
   if (target) {
-    dot(ctx, target.x, target.z, large ? 9 : 5, '#ff7523')
+    dot(ctx, target.x, target.z, large ? 9 : 5, '#f0764a')
   } else if (attempt) {
     const q = attempt.run.points[attempt.next]
-    dot(ctx, q.x, q.z, large ? 8 : 4, '#ff7523')
+    dot(ctx, q.x, q.z, large ? 8 : 4, '#f0764a')
   } else if (!large)
     for (const r of runs) {
-      for (const q of [r.points[0], r.points.at(-1)]) dot(ctx, q.x, q.z, 3, '#22ffbc')
+      for (const q of [r.points[0], r.points.at(-1)]) dot(ctx, q.x, q.z, 3, '#8ee1c3')
     }
   for (const p of mountainPath)
     dot(
@@ -227,10 +227,10 @@ function drawWorld(
       p.x,
       p.z,
       large ? 6 : 3,
-      p.summit <= summitStage ? '#6bffd8' : p.summit === summitStage + 1 ? '#ff8732' : '#fff',
+      p.summit <= summitStage ? '#8ee1c3' : p.summit === summitStage + 1 ? '#f0764a' : '#fff',
     )
   for (const p of items) {
-    dot(ctx, p.x, p.z, large ? 9 : 3.6, '#12213f')
+    dot(ctx, p.x, p.z, large ? 9 : 3.6, '#14292f')
     dot(ctx, p.x, p.z, large ? 6 : 2.6, p.cooldown ? '#919caa' : types[p.kind].color)
   }
   if (!large)
@@ -241,32 +241,32 @@ function drawWorld(
         Math.abs(pos.z - r.position.z) > 130
       )
         continue
-      dot(ctx, r.position.x, r.position.z, 1.55, '#102436')
+      dot(ctx, r.position.x, r.position.z, 1.55, '#14292f')
       dot(ctx, r.position.x, r.position.z, 1.12, r.area.color)
     }
   for (const a of markers) {
-    dot(ctx, a.x, a.z, large ? 11 : 3, '#132634')
+    dot(ctx, a.x, a.z, large ? 11 : 3, '#14292f')
     dot(ctx, a.x, a.z, large ? 7 : 2, a.color)
   }
   if (large) {
     for (const run of runs)
       for (const p of [run.points[0], run.points.at(-1)]) {
-        dot(ctx, p.x, p.z, 6, '#102039')
-        dot(ctx, p.x, p.z, 4, '#38ffba')
+        dot(ctx, p.x, p.z, 6, '#14292f')
+        dot(ctx, p.x, p.z, 4, '#8ee1c3')
       }
     mapBadges(ctx, resolution, atlas)
   }
   const { x: gx, z: gz } = portalPad
   const pr = large ? 8 : 3.4
-  dot(ctx, gx, gz, pr, '#121b38')
-  dot(ctx, gx, gz, pr * 0.79, portalActive ? '#ff972a' : '#d9e0ef')
-  dot(ctx, gx, gz, pr * 0.44, '#172942')
+  dot(ctx, gx, gz, pr, '#14292f')
+  dot(ctx, gx, gz, pr * 0.79, portalActive ? '#f7b23b' : '#fbf3e2')
+  dot(ctx, gx, gz, pr * 0.44, '#1f3a4a')
   if (large) {
-    ctx.fillStyle = '#142037'
+    ctx.fillStyle = '#14292f'
     ctx.fillRect(gx - 32, gz + 19, 64, 21)
     ctx.textAlign = 'center'
-    ctx.fillStyle = '#ffcf87'
-    ctx.font = 'bold 16px Barlow'
+    ctx.fillStyle = '#f6d48c'
+    ctx.font = "bold 16px 'Instrument Sans'"
     ctx.fillText('Portal', gx, gz + 35)
   }
   const title = isles
@@ -288,7 +288,7 @@ export function drawMap(ctx, place, view, state) {
   const resolution = large ? 2 : 1
   if (ctx.canvas.width !== 460 * resolution) ctx.canvas.width = ctx.canvas.height = 460 * resolution
   ctx.setTransform(resolution, 0, 0, resolution, 0, 0)
-  ctx.fillStyle = '#263f4d'
+  ctx.fillStyle = '#1c383f'
   ctx.fillRect(0, 0, 460, 460)
   ctx.save()
   ctx.translate(230, 230)
@@ -328,7 +328,7 @@ export function drawMap(ctx, place, view, state) {
   ctx.lineTo(0, 10)
   ctx.lineTo(16, 17)
   ctx.closePath()
-  ctx.strokeStyle = '#11253b'
+  ctx.strokeStyle = '#14292f'
   ctx.lineWidth = 6
   ctx.stroke()
   ctx.fillStyle = 'white'

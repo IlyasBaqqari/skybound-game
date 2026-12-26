@@ -22,11 +22,11 @@ export function flightTrials(scene, prefix, routes) {
 function flightTrial(scene, prefix, { name, launch, course }) {
   const hoops = new T.Group()
   scene.add(hoops)
-  const metal = new T.MeshStandardMaterial({ color: 0x663a46, flatShading: true })
+  const metal = new T.MeshStandardMaterial({ color: 0x663a46, roughness: 0.6 })
   const light = new T.MeshBasicMaterial({ color: 0xffa338 })
   const mint = new T.MeshBasicMaterial({ color: 0x44ffde })
-  const rim = new T.TorusGeometry(13.73, 0.54, 6, 48),
-    inner = new T.TorusGeometry(13, 0.36, 6, 48)
+  const rim = new T.TorusGeometry(13.73, 0.54, 10, 64),
+    inner = new T.TorusGeometry(13, 0.36, 10, 64)
   const gates = course.map(([x, y, z], i) => {
     const gate = new T.Group(),
       ring = new T.Mesh(inner, i === course.length - 1 ? mint : light)

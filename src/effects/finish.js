@@ -7,7 +7,7 @@ canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-ev
 canvas.hidden = true
 document.body.append(canvas)
 const ctx = canvas.getContext('2d')
-const palette = ['#ff772e', '#ffda41', '#45ffda', '#fcfdff', '#72cfff', '#f0609b']
+const palette = ['#ed643b', '#f2ca4e', '#68dcbd', '#fffaf0', '#86cdeb', '#f0609b']
 const gentle = matchMedia('(prefers-reduced-motion: reduce)')
 let pieces = []
 export function celebrate() {
@@ -56,13 +56,13 @@ export function drawCelebration(left) {
   ctx.save()
   ctx.translate(w * 0.5, Math.max(76, Math.min(44, w * 0.03) + (w <= 650 ? 40 : 54) + 32, h * 0.18))
   ctx.scale(Math.min(1, w / 520), Math.min(1, w / 520))
-  ctx.fillStyle = '#0c2039ed'
+  ctx.fillStyle = '#11282eed'
   ctx.beginPath()
   ctx.roundRect(-98, -21, 196, 42, 12)
   ctx.fill()
   ctx.textAlign = 'center'
-  ctx.fillStyle = '#61ffda'
-  ctx.font = 'italic 800 24px "Barlow Condensed",sans-serif'
+  ctx.fillStyle = '#7fe1c4'
+  ctx.font = '800 21px "Bricolage Grotesque",sans-serif'
   ctx.fillText('FINISH', 0, 8)
   ctx.fillStyle = 'white'
   for (const sign of [-1, 1])

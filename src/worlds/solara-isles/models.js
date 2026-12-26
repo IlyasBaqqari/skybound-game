@@ -65,38 +65,3 @@ export function sliceGeometry() {
     return fruit.setAttribute('color', new T.BufferAttribute(colors, 3))
   }
 }
-export function plantIsles(t, g, kit, palm) {
-  const { box, rock, mesh } = kit
-  if (t < 2) return palm(t, g, kit)
-  if (t < 6) {
-    box(g, 0x844534, 0, 0.33, 0, 0.083, 0.68, 0.081)
-    for (let i = 0; i < 5; i++) {
-      const a = i * 2.4
-      rock(
-        g,
-        t === 3 ? 0xe9466f : t === 4 ? 0x72b92d : t === 5 ? 0x147950 : 0x339858,
-        0.22 * sin(a),
-        0.69 + 0.11 * (i % 3),
-        0.22 * cos(a),
-        0.33,
-        0.235,
-        0.31,
-      )
-      if (t === 4) rock(g, 0xff8f12, 0.29 * sin(a), 0.56, 0.29 * cos(a), 0.055, 0.065, 0.055)
-    }
-    return
-  }
-  if (t === 8) {
-    rock(g, 0x665366, 0, 0.22, 0, 0.64, 0.46, 0.57)
-    return
-  }
-  for (let i = 0; i < 6; i++) {
-    const a = i * 2.4
-    const leaf = mesh(g, new T.ConeGeometry(0.13, 0.86, 5), i % 2 ? 0x209660 : 0x95c838, 0, 0.28, 0)
-    leaf.rotation.order = 'YXZ'
-    leaf.rotation.y = a
-    leaf.rotation.z = 0.89
-    if (t !== 6)
-      rock(g, t === 7 ? 0xff4769 : 0xffb613, 0.21 * cos(a), 0.58, 0.21 * sin(a), 0.14, 0.17, 0.14)
-  }
-}

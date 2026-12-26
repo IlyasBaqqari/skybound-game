@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { arch, crag, hip } from '../../core/shapes.js'
 
 export function createPlatforms({
   region,
@@ -15,7 +16,7 @@ export function createPlatforms({
   cream,
 }) {
   const { coinGeometry, ringGeometry, gold, areas } = collections
-  const { group, box, white, mesh, rand, navy, orange, mint } = geometry
+  const { group, box, white, mesh, rand, navy, orange, mint, of, leaves } = geometry
 
   function collectible(x, y, z) {
     const r = new T.Mesh(
@@ -29,6 +30,60 @@ export function createPlatforms({
     r.position.set(x, y + 1.13, z)
     world.add(r)
     rings.push(r)
+  }
+
+  // Limewashed walls under tiled eaves. The roof terrace stays level to run on.
+  function house(g, y, w, d) {
+    const wall = [0xf0cf98, 0xe8a884, 0xf6e6c6, 0xdf9a78][Math.floor(rand() * 4)]
+    const shutter = wall === 0xe8a884 || wall === 0xdf9a78 ? 0x3f7f86 : 0x4f8f7a
+    const tiles = session.mode === 3 ? 0x6f89a8 : 0xc4663f
+    of('plaster', box(g, wall, 0, y / 2 - 0.085, 0, w, y - 0.17, d))
+    box(g, 0xa89c8a, 0, 0.3, 0, w + 0.16, 0.6, d + 0.16)
+    of('tiles', mesh(g, hip(w + 1.15, d + 1.15, w + 0.1, d + 0.1, 0.62), tiles, 0, y - 0.42, 0))
+    box(g, 0x6b4a35, 0, y - 0.78, 0, w + 0.9, 0.1, d + 0.9)
+    of('stone', box(g, 0xd9b98f, 0, y - 0.07, 0, w + 0.2, 0.14, d + 0.2))
+    for (let i = 0; i < 4; i++) {
+      const side = group(g)
+      side.rotation.y = (i * Math.PI) / 2
+      const a = i % 2 ? d : w,
+        b = (i % 2 ? w : d) / 2
+      for (const k of [-1, 1])
+        box(side, 0xcdbda0, k * (a / 2 - 0.16), y / 2 - 0.4, b, 0.4, y - 0.9, 0.1)
+      for (let j = -1; j <= 1; j++)
+        for (let h = 1.45; h < y - 1; h += 2.75) {
+          const door = j === 0 && h === 1.45,
+            u = j * a * 0.31,
+            low = door ? 0 : h - 0.78,
+            tall = door ? 2.45 : 1.66
+          of('stone', mesh(side, arch(1.3, tall + 0.14, 0.12), 0xe9dcc0, u, low, b))
+          mesh(side, arch(1, tall, 0.14), door ? 0x6b4230 : 0x2f5260, u, low, b)
+          if (door) {
+            box(side, 0xb8a994, u, 0.09, b + 0.35, 1.7, 0.18, 0.7)
+            for (const k of [-1, 0, 1])
+              box(side, 0x573424, u + k * 0.3, 1, b + 0.15, 0.03, 1.9, 0.03)
+            continue
+          }
+          box(side, cream, u, h, b + 0.15, 0.05, 1.5, 0.04)
+          box(side, cream, u, h + 0.12, b + 0.15, 0.98, 0.05, 0.04)
+          for (const k of [-1, 1])
+            of('wood', box(side, shutter, u + k * 0.78, h - 0.1, b + 0.08, 0.42, 1.36, 0.07))
+          box(side, 0xd8c8a8, u, h - 0.84, b + 0.14, 1.42, 0.12, 0.28)
+          if ((i + j + Math.round(h)) % 3 === 0) {
+            box(side, 0x8a5237, u, h - 0.68, b + 0.24, 1.1, 0.22, 0.22)
+            for (const k of [-1, 0, 1])
+              leaves(
+                side,
+                k ? 0xe86a7c : 0x6b9e4a,
+                u + k * 0.34,
+                h - 0.5,
+                b + 0.26,
+                0.24,
+                0.17,
+                0.16,
+              )
+          }
+        }
+    }
   }
 
   function platform(
@@ -66,14 +121,14 @@ export function createPlatforms({
           )
           log.rotation.z = Math.PI / 2
         } else
-          box(g, j % 2 ? 0xb47944 : plank, 0, y - 0.13, ((j - 4.5) * d) / 10, w, 0.26, d * 0.097)
+          box(g, j % 2 ? 0xad8453 : plank, 0, y - 0.13, ((j - 4.5) * d) / 10, w, 0.26, d * 0.097)
       }
       for (const k of [-1, 1]) {
         box(g, wood, k * (w / 2 - 0.4), y - 0.48, 0, 0.4, 0.5, d)
         for (const l of [-1, 1])
           box(
             g,
-            0x633d23,
+            0x5d4130,
             k * (w / 2 - 0.36),
             y * 0.5 - 0.145,
             l * (d / 2 - 0.4),
@@ -83,86 +138,56 @@ export function createPlatforms({
           )
       }
     } else if (kind === 'masonry') {
-      box(g, 0x8b887d, 0, y / 2 - 0.15, 0, w, y - 0.3, d)
-      for (let j = 1; j < y - 0.3; j += 1.35) {
-        box(g, 0x706e68, 0, j, 0, w + 0.025, 0.062, d + 0.025)
-        for (const k of [-1, 1]) {
-          for (let u = -w / 2 + 1 + (j % 2); u < w / 2; u += 2.65)
-            box(g, 0x77746b, u, j - 0.52, (k * d) / 2, 0.052, 1.03, 0.042)
-        }
-      }
-      box(g, 0xc4b69e, 0, y - 0.17, 0, w + 0.14, 0.34, d + 0.14, 0.06)
+      box(g, 0xa39a89, 0, y / 2 - 0.15, 0, w, y - 0.3, d)
+      box(g, 0x857c70, 0, 0.35, 0, w + 0.3, 0.7, d + 0.3)
+      box(g, 0xcdbfa4, 0, y - 0.17, 0, w + 0.16, 0.34, d + 0.16)
     } else if (kind === 'ruin') {
       box(g, stone, 0, y - 0.35, 0, w, 0.7, d)
       for (const k of [-1, 1])
         for (const l of [-1, 1]) {
           const x = k * (w / 2 - 1.2),
             z = l * (d / 2 - 1.2)
-          mesh(g, new T.CylinderGeometry(0.66, 0.82, y - 0.65, 10), cream, x, (y - 0.65) / 2, z)
-          box(g, 0xbaad91, x, y - 1, z, 2, 0.6, 2)
+          mesh(g, new T.CylinderGeometry(0.62, 0.76, y - 0.65, 16), 0xd9ccb2, x, (y - 0.65) / 2, z)
+          mesh(g, new T.CylinderGeometry(0.98, 0.66, 0.42, 16), 0xc9b99b, x, y - 1.36, z)
+          box(g, 0xbfae90, x, y - 0.95, z, 2.05, 0.5, 2.05)
+          box(g, 0xbfae90, x, 0.2, z, 2, 0.5, 2)
         }
     } else if (kind === 'alpine') {
-      box(g, 0x818da1, 0, (y - 0.43) / 2, 0, w, y - 0.43, d)
-      box(g, 0xddeff5, 0, y - 0.24, 0, w + 0.04, 0.48, d + 0.04, 0.13)
-      for (let h = 4; h < Math.min(y - 1, 32); h += 5) {
-        const bevel = mesh(
-          g,
-          new T.CylinderGeometry(w * 0.66, w * 0.86, 7, 7),
-          h % 2 ? 0x697888 : 0x798495,
-          0,
-          y - h - 3,
-          0,
-        )
-        bevel.rotation.y = h
-      }
+      const seed = x * 0.7 + z
+      const tall = Math.min(y, 40)
+      mesh(
+        g,
+        crag(w, tall - 0.3, d, { rough: 0.5, spread: 0.09, seed, step: 3 }),
+        0x8a8794,
+        0,
+        y - 0.3 - (tall - 0.3) / 2,
+        0,
+      )
+      of(
+        'paint',
+        mesh(g, crag(w, 0.5, d, { rough: 0.13, seed: seed + 1 }), 0xf3f6fb, 0, y - 0.25, 0),
+      )
     } else if (kind === 'rock') {
-      box(g, stone, 0, y / 2 - 0.065, 0, w, y - 0.13, d, Math.min(y * 0.25, 0.36))
-      box(
+      const seed = x * 1.3 + z * 0.7
+      mesh(
         g,
-        session.mode === 3 ? 0xe9f8ff : session.mode === 2 ? 0xc59245 : 0x82b345,
+        crag(w - 0.08, y + 0.5, d - 0.08, { rough: Math.min(0.3, y * 0.14), seed }),
+        stone,
         0,
-        y - 0.105,
+        y / 2 - 0.35,
         0,
-        w + 0.06,
-        0.22,
-        d + 0.06,
-        0.104,
       )
+      const top = mesh(
+        g,
+        crag(w, 0.26, d, { rough: 0.09, spread: 0, lip: 0.1, seed: seed + 2 }),
+        session.mode === 3 ? 0xf1f6fb : session.mode === 2 ? 0xd6a35c : 0x8fb04e,
+        0,
+        y - 0.13,
+        0,
+      )
+      if (session.mode !== 3) of('turf', top)
     } else if (kind === 'house') {
-      box(
-        g,
-        [0xe7af69, 0xe38153, 0xffe0a6, 0xd67556][Math.floor(rand() * 4)],
-        0,
-        y / 2 - 0.085,
-        0,
-        w,
-        y - 0.17,
-        d,
-      )
-      box(g, 0xad452b, 0, y - 0.22, 0, w + 0.32, 0.32, d + 0.32)
-      box(g, session.mode === 3 ? 0x6386ab : 0xe87942, 0, y - 0.05, 0, w + 0.37, 0.12, d + 0.37)
-      for (let i = 0; i < 4; i++) {
-        const side = group(g)
-        side.rotation.y = (i * Math.PI) / 2
-        const a = i % 2 ? d : w,
-          b = (i % 2 ? w : d) / 2
-        for (let j = -1; j <= 1; j++)
-          for (let h = 1.45; h < y - 1; h += 2.75) {
-            const door = j === 0 && h === 1.45
-            box(side, cream, j * a * 0.31, h, b, 1.42, door ? 2.9 : 1.64, 0.16)
-            box(
-              side,
-              door ? 0x72391f : 0x285570,
-              j * a * 0.31,
-              h,
-              b + 0.09,
-              1.12,
-              door ? 2.85 : 1.36,
-              0.12,
-            )
-            if (!door) box(side, cream, j * a * 0.31, h, b + 0.17, 0.08, 1.4, 0.06)
-          }
-      }
+      house(g, y, w, d)
     } else {
       const pad = kind === 'pad'
       if (kind === 'crate') {
@@ -185,18 +210,40 @@ export function createPlatforms({
           const a = i % 2 ? d : w,
             b = (i % 2 ? w : d) / 2
           for (const k of [-1, 1])
-            box(side, 0x643e28, k * (a / 2 - 0.2), y * 0.5 - 0.13, b - 0.15, 0.3, y - 0.26, 0.3)
+            box(side, 0x5d4130, k * (a / 2 - 0.2), y * 0.5 - 0.13, b - 0.15, 0.3, y - 0.26, 0.3)
           for (let h = 0.18; h < y - 0.35; h += 0.39)
-            box(side, 0xb36b39, 0, h, b - 0.17, a - 0.65, 0.35, 0.07)
+            box(side, 0x9c7148, 0, h, b - 0.17, a - 0.65, 0.35, 0.07)
         }
       }
-      box(g, pad ? navy : plank, 0, y - 0.13, 0, w, 0.26, d)
-      for (let j = -d / 2 + 0.38; j < d / 2; j += 0.4)
-        box(g, wood, 0, y + 0.003, j, w - 0.59, 0.018, 0.018)
+      if (pad) box(g, navy, 0, y - 0.13, 0, w, 0.26, d)
+      else of('wood', box(g, plank, 0, y - 0.13, 0, w, 0.26, d))
+      // Dark banding frames the pale boards. Painted corners mark each landing.
       for (const k of [-1, 1]) {
-        box(g, orange, k * (w / 2 - 0.13), y - 0.11, 0, 0.3, 0.27, d + 0.08)
-        box(g, orange, 0, y - 0.13, (k * d) / 2, w - 0.54, 0.24, 0.04)
-        box(g, white, k * (w / 2 - 0.47), y - 0.12, d / 2 + 0.026, 0.2, 0.24, 0.02)
+        box(g, pad ? orange : 0x74503a, k * (w / 2 - 0.07), y - 0.115, 0, 0.2, 0.27, d + 0.08)
+        box(g, pad ? orange : 0x74503a, 0, y - 0.115, k * (d / 2 - 0.05), w - 0.2, 0.27, 0.18)
+        for (const l of [-1, 1]) {
+          const reach = Math.min(0.85, Math.min(w, d) * 0.22)
+          box(
+            g,
+            orange,
+            k * (w / 2 - 0.05),
+            y - 0.1,
+            l * (d / 2 - reach / 2 + 0.05),
+            0.24,
+            0.28,
+            reach,
+          )
+          box(
+            g,
+            orange,
+            k * (w / 2 - reach / 2 + 0.06),
+            y - 0.1,
+            l * (d / 2 - 0.03),
+            reach,
+            0.28,
+            0.24,
+          )
+        }
       }
       if (pad)
         for (const k of [-1, 1])
@@ -206,8 +253,16 @@ export function createPlatforms({
     }
     if (kind === 'check' || kind === 'finish') {
       for (const k of [-1, 1]) {
-        box(g, navy, k * 2, y + 1.8, 0, 0.19, 3.6, 0.19)
-        box(g, kind === 'check' ? mint : orange, k * 2, y + 2.75, 0, 0.23, 1.65, 0.23)
+        mesh(g, new T.CylinderGeometry(0.09, 0.12, 3.7, 10), 0x6b4a35, k * 2, y + 1.85, 0)
+        mesh(
+          g,
+          new T.CylinderGeometry(0.15, 0.15, 1.5, 12),
+          kind === 'check' ? mint : orange,
+          k * 2,
+          y + 2.7,
+          0,
+        )
+        mesh(g, new T.SphereGeometry(0.17, 12, 8), 0xf2c14e, k * 2, y + 3.78, 0)
       }
       if (kind === 'finish')
         for (let j = 0; j < 10; j++)
@@ -218,9 +273,26 @@ export function createPlatforms({
   }
 
   function flag(x, y, z) {
-    box(blocks, navy, x, y + 2.5, z, 0.13, 5, 0.13)
-    box(blocks, orange, x + 1.35, y + 4.3, z, 2.7, 1.35, 0.09)
-    box(blocks, white, x + 0.55, y + 4.3, z, 0.32, 1.36, 0.1)
+    mesh(blocks, new T.CylinderGeometry(0.055, 0.085, 5, 9), 0x6b4a35, x, y + 2.5, z)
+    mesh(blocks, new T.SphereGeometry(0.13, 10, 8), 0xf2c14e, x, y + 5.05, z)
+    // Cloth caught mid-flutter, with a swallow tail.
+    const cloth = new T.PlaneGeometry(2.7, 1.3, 14, 3),
+      { position } = cloth.attributes
+    for (let i = 0; i < position.count; i++) {
+      const t = position.getX(i) / 2.7 + 0.5
+      const notch = Math.abs(position.getY(i)) < 0.3 && t > 0.99 ? 0.55 : 0
+      position.setXYZ(
+        i,
+        t * 2.7 - notch,
+        position.getY(i) * (1 - 0.18 * t) - 0.2 * t * t,
+        0.24 * t * Math.sin(t * 7),
+      )
+    }
+    cloth.computeVertexNormals()
+    const back = cloth.clone()
+    back.setIndex([...cloth.index.array].reverse())
+    back.computeVertexNormals()
+    for (const side of [cloth, back]) mesh(blocks, side, orange, x + 0.06, y + 4.3, z)
   }
   return { collectible, platform, flag }
 }
