@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { kinds, particlePool } from '../../effects/particles.js'
 import { createLightning, createRibbons } from '../../effects/energy.js'
 import { portalLight } from './portal-light.js'
@@ -76,53 +77,50 @@ export function makePortal(scene, travel) {
     0,
   )
   const groove = add(new T.CylinderGeometry(5.735, 5.735, 0.06, 96, 1, true), gold, 0.055, true)
-  // Eight clamps grip the rim, each with its own lamp.
-  const lamps = []
-  for (let i = 0; i < 8; i++) {
-    const a = ((i + 0.5) * Math.PI) / 4
-    const clamp = add(
-      turned([
-        [0.3, 0],
-        [0.3, 0.09],
-        [0.22, 0.15],
-        [0, 0.15],
-      ]).scale(1.25, 1, 0.8),
-      0x55668a,
-      0.17,
+  // Matching pieces set round the middle, `far` out at each angle, drawn as one.
+  const around = (geometry, far, angles) =>
+    mergeGeometries(
+      angles.map((a) =>
+        geometry
+          .clone()
+          .rotateY(a)
+          .translate(far * Math.sin(a), 0, far * Math.cos(a)),
+      ),
     )
-    const lamp = add(new T.BoxGeometry(0.3, 0.05, 0.09), gold, 0.325, true)
-    for (const part of [clamp, lamp]) {
-      part.position.x = 5.58 * Math.sin(a)
-      part.position.z = 5.58 * Math.cos(a)
-      part.rotation.y = a
-    }
-    lamps.push(lamp)
-  }
+  const angles = (count, shift = 0) =>
+    Array.from({ length: count }, (_, i) => ((i + shift) * 2 * Math.PI) / count)
+  // Eight clamps grip the rim, each with its own lamp.
+  const clamp = turned([
+    [0.3, 0],
+    [0.3, 0.09],
+    [0.22, 0.15],
+    [0, 0.15],
+  ]).scale(1.25, 1, 0.8)
+  add(around(clamp, 5.58, angles(8, 0.5)), 0x55668a, 0.17)
+  const lamps = add(
+    around(new T.BoxGeometry(0.3, 0.05, 0.09), 5.58, angles(8, 0.5)),
+    gold,
+    0.325,
+    true,
+  )
   const hub = add(new T.CylinderGeometry(3.91, 3.91, 0.11, 64), 0x8496af, 0.235)
   circle(3.94, 4.06, 0.28, 0xdce4f4)
   circle(4.2, 4.86, 0.28, 0x0c172b)
   const progress = circle(4.21, 4.85, 0.3, gold, true)
   const channel = circle(4.97, 5.37, 0.272, 0x166373)
   const outer = circle(5, 5.34, 0.3, aqua, true)
-  const marks = []
-  for (let i = 0; i < 40; i++) {
-    const a = (i * Math.PI) / 20
-    const tick = add(
-      new T.BoxGeometry(i % 5 ? 0.062 : 0.16, 0.046, i % 5 ? 0.57 : 0.88),
-      metal,
-      0.31,
-    )
-    tick.position.x = 4.52 * Math.sin(a)
-    tick.position.z = 4.52 * Math.cos(a)
-    tick.rotation.y = a
-    if (i % 5 === 0) {
-      const mark = add(new T.BoxGeometry(0.38, 0.065, 0.38), gold, 0.32, true)
-      mark.position.x = 3.36 * Math.sin(a)
-      mark.position.z = 3.36 * Math.cos(a)
-      mark.rotation.y = a + Math.PI / 4
-      marks.push(mark)
-    }
-  }
+  const long = angles(8),
+    short = angles(40).filter((_, i) => i % 5)
+  add(around(new T.BoxGeometry(0.062, 0.046, 0.57), 4.52, short), metal, 0.31)
+  add(around(new T.BoxGeometry(0.16, 0.046, 0.88), 4.52, long), metal, 0.31)
+  // These light up one at a time, so each stays separate.
+  const marks = long.map((a) => {
+    const mark = add(new T.BoxGeometry(0.38, 0.065, 0.38), gold, 0.32, true)
+    mark.position.x = 3.36 * Math.sin(a)
+    mark.position.z = 3.36 * Math.cos(a)
+    mark.rotation.y = a + Math.PI / 4
+    return mark
+  })
   for (let i = 0; i < 3; i++) circle(1.24 + i * 0.53, 1.32 + i * 0.53, 0.315, metal)
   const light = portalLight(root)
   const beam = new T.Mesh(
@@ -283,7 +281,7 @@ void main(){
     hub.material.color.set(ready ? 0xffdc75 : 0x8496af)
     hub.material.emissive.set(ready ? 0xff7516 : 0x000000)
     beam.visible = ready
-    for (const m of [...marks, ...lamps]) m.material.color.set(ready ? 0xffffff : 0xffac38)
+    for (const m of [...marks, lamps]) m.material.color.set(ready ? 0xffffff : 0xffac38)
     groove.material.color.set(ready ? 0xffc04d : 0x8a5a1c)
     light.set({
       ready,
