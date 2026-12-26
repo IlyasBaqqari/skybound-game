@@ -199,11 +199,14 @@ function studio(rows) {
       return
     }
     gear.apply(pattern, index)
-    for (const { arm, k } of limbs) {
+    for (const { leg, arm, k } of limbs) {
+      // The cloth is clipped to the shoes, so the feet hold it open.
+      if (view === 'wingsuit') leg.rotation.set(-0.04, 0, k * 0.4)
+      else leg.rotation.set(0.13 * k, 0, 0.073 * k)
       arm.rotation.set(
-        view === 'outfit' ? -0.16 * k : 0,
+        view === 'outfit' ? -0.16 * k : view === 'glider' ? 2.28 : 0,
         0,
-        k * (view === 'wingsuit' ? wingArms : view === 'glider' ? 2.54 : 0.07),
+        k * (view === 'wingsuit' ? wingArms : view === 'glider' ? 0.56 : 0.07),
       )
     }
     settle()
