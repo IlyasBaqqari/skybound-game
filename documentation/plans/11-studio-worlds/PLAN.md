@@ -8,11 +8,11 @@ updated: 2026-12-26
 
 ## Resume here
 
-- **State:** All five parts are built on `perplexity/world-edit`. Main at `1ba892a` is merged.
+- **State:** All parts, including the second round, are built on `perplexity/world-edit`. Main at `1ba892a` is merged.
 - **Next:** The test pass. Start with the list below, then run the suites in AGENTS.md.
 - **Blockers:** None.
 - **Unverified:** Test suites are skipped until the work is complete, at the owner's request.
-- **Last checked commit:** None yet.
+- **Last checked commit:** None yet. Each part was opened in Studio and the game before its commit.
 
 ## Goal and limits
 
@@ -26,6 +26,15 @@ Studio manages whole worlds, and new worlds live in readable files the game load
 - [x] 4. Terrain objects. Two shapes working with walking, sliding, jumping and flying, then the rest.
 - [x] 5. Materials that tile. Fill the test world.
 
+Second round:
+
+- [x] 6. Shapes redraw while extruding. Balloons belong to Highland Park and are ordinary props. World, Scene and Music regrouped.
+- [x] 7. Level start and out of bounds boxes.
+- [x] 8. More land shape controls, seeds, and brushes and Dig on shapes.
+- [x] 9. Colours and effects for pieces, land and ground.
+- [x] 10. Sky, clouds and edge scenery.
+- [x] 11. Scatter, groups and the main menu.
+
 ## Test pass
 
 - **Land shapes:** seams between blended shapes, Super Run and wall runs on them, flying under islands and arches, and the camera in tight spaces.
@@ -33,7 +42,10 @@ Studio manages whole worlds, and new worlds live in readable files the game load
 - **Saves:** progress in a world file, including after items are moved, reordered or deleted.
 - **World order:** unlocks and rewards with a world file listed first, in the middle and last.
 - **Speed:** frame times on real hardware, in the test world and in a large world with a sea.
-- **Suites that need updating:** Studio tests that expect the old View menu, camera controls or loading screen.
+- **Dug and brushed shapes:** walking, running and flying through tunnels in a shape, and on brushed tops and edges.
+- **Groups:** move, turn, spread, undo, save and reopen, in worlds, original worlds and levels.
+- **Sky:** the three original worlds must look unchanged, before and after opening a world with its own sky.
+- **Suites that need updating:** Studio tests that expect the old View menu, camera controls, loading screen, New scene button, or Highland open at the start. Music and light are now pages of World, and Scatter moved to the top of Assets.
 
 ## Decisions
 
@@ -45,6 +57,11 @@ Studio manages whole worlds, and new worlds live in readable files the game load
 | 2026-12-26 | A world file's puzzle can grant one of the three existing powers, or nothing. It has no outfits of its own. |
 | 2026-12-26 | Playtesting a world file uses the game's own loader, not a Studio copy of the rules. |
 | 2026-12-26 | Studio music stays local, as before, and isn't written to world files. |
-| 2026-12-26 | Land shapes are formulas, not meshes, so collision matches what is drawn at any size. They turn level only, and Dig doesn't cut them. |
+| 2026-12-26 | Land shapes are formulas, not meshes, so collision matches what is drawn at any size. They turn level only. |
 | 2026-12-26 | Land too steep to climb turns the runner along it, and slides them down when they stand on it. Super Run keeps its own rules. |
+| 2026-12-26 | Brush strokes on a shape are stored on it as shares of its size, so they follow it. Dig belongs to the world, so its hole stays when a shape moves. |
+| 2026-12-26 | A group is only an ID on each piece. There is no separate list to fall out of step. |
+| 2026-12-26 | Props are instanced in Studio as in the game. The piece being edited gets its own model. |
+| 2026-12-26 | Level starts and out of bounds boxes stay in Studio drafts, because levels have no file format. |
+| 2026-12-26 | Highland still loads behind the main menu, as the developer tools read its rings at the start. |
 | 2026-12-26 | One shader draws every material in metres. Materials change looks, not movement. |

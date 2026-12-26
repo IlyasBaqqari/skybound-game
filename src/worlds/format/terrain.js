@@ -621,6 +621,8 @@ export function buildTerrain(
     cap = p.o.cap ? surfaces[p.o.capSurface] : null,
     capFrom = o.y + o.h * (1 - (p.o.cap ?? 0)),
     holes = terrain?.holes(p) ?? [],
+    // A dug shape is drawn finely, so its faces meet the walls of the hole.
+    detail = holes.length ? min(p.detail, max(1.1, p.half / 40)) : p.detail,
     facing = new T.Vector3()
   const world = (lx, lz) => [o.x + lx * p.c + lz * p.s, o.z - lx * p.s + lz * p.c]
 
@@ -747,7 +749,8 @@ export function buildTerrain(
       const g = ground(x, z),
         low = p.under(inside, lx, lz)
       const high = low === null && !p.arch ? terrain.height(x, z, g) : p.top(inside, lx, lz)
-      inside = min(high - y, y - (low ?? g - 0.3))
+      // Just past the surface, to close the hairline where the two meshes meet.
+      inside = min(high - y, y - (low ?? g - 0.3)) + 0.25
       // Where shapes overlap, only the first one draws the wall.
       for (const q of terrain.near(x, z)) {
         if (q === p) break
@@ -756,7 +759,8 @@ export function buildTerrain(
         if (d > 0 && y < q.top(d, u, v) && y > (q.under(d, u, v) ?? -Infinity)) return -1
       }
     }
-    for (const op of others) inside = min(inside, dist([x, y, z], [op.x, op.y, op.z]) - op.radius)
+    for (const op of others)
+      inside = min(inside, dist([x, y, z], [op.x, op.y, op.z]) - op.radius + 0.05)
     return inside
   }
   if (p.arch) drawArch()
@@ -767,7 +771,6 @@ export function buildTerrain(
   // rings meet at every hard edge, which keeps cliffs sheer.
   function drawRings() {
     const reach = p.half,
-      { detail } = p,
       fine = detail < 4,
       count = fine
         ? clamp(ceil(((p.hw + p.hd) * 4) / min(2.4, detail)), 40, 240)
@@ -881,7 +884,7 @@ export function buildTerrain(
   }
   // An arch is a slab with a tunnel through it, so it is drawn in columns.
   function drawArch() {
-    const { hw, hd, opening, detail } = p,
+    const { hw, hd, opening } = p,
       xs = [],
       zs = [],
       cols = max(8, ceil(o.w / min(1.6, detail))),

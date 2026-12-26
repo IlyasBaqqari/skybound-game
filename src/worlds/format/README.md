@@ -27,20 +27,25 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `rules` | `regular` (up to 300 collectibles) or `checkpoint` (up to 500) |
 | `size` | `standard` is 640 m across, `large` is 960 m |
 | `goal` | Collectibles needed to open the next world |
-| `ground` | `height` of the flat ground, `sea` level or `null`, and an optional `surface` |
+| `ground` | `height` of the flat ground, `sea` level or `null`, and an optional `surface`, `color` and `effect` |
 | `look` | Collectible `shape` (`ring`, `coin`, `slice`), `tint` and `size` |
 | `light` | `sun`, `fill` and `mist` |
+| `sky` | Sky colours, clouds and the scenery around the edge. See [sky](#sky) |
 | `start`, `portal` | One each: `id`, `at`, `yaw` |
 | `places` | Named areas on the map: `name`, `color`, `shape` (`box`, `circle`, `polygon`), `at`, `size` |
 | `routes` | `name`, `skill` and `steps`. A step is `{ "object": "deck-1" }` for a platform, or has its own `id` and `at` on open ground. Add `"checkpoint": true` to save progress there |
 | `puzzle` | `name`, `reward` (`jump`, `dash`, `surf` or `null`) and 4, 8 or 12 `pieces` with an optional `hint` |
 | `collectibles`, `pickups` | `id` and `at`. Pickups also have a `kind`: `Jump`, `Dash`, `Run` or `Flow bolt` |
-| `platforms`, `props` | `style` is a key in [styles.js](styles.js). Platforms can have a `material`, `guides`, `ink`, `arrows`, `color` and `paint`. Props can have `"repeat": true`, which fills their size with whole copies |
+| `platforms`, `props` | `style` is a key in [styles.js](styles.js). Platforms can have a `material`, `guides`, `ink`, `arrows`, `color`, `sideColor`, `effect` and `paint`. Props can have a `color`, an `effect` and `"repeat": true`, which fills their size with whole copies |
 | `terrain` | Land shapes. See [terrain](#terrain) and [materials](#materials) |
-| `strokes`, `dug` | Brush strokes on the ground, applied in order, and hollows or overhangs |
+| `strokes`, `dug` | Brush strokes on the ground, applied in order, and balls that hollow out or add to the ground and land shapes |
 | `pools` | Water or lava. Each fills the hollow around it up to `at[1]` |
 | `paths` | Ground paths: `style`, `width` and `[x, z]` `points` |
 | `views` | Camera views. The first five become the arrival tour |
+
+## Groups
+
+Give platforms, props, pickups, collectibles or land shapes the same `group`, such as `"group": "pine-wood"`, and Studio picks them up as one. The name only has to be shared by the group and used by nothing else. The game ignores it.
 
 ## Terrain
 
@@ -52,25 +57,57 @@ A land shape is described by a few numbers, so it stays sharp at any size and th
 
 | Key | What it does |
 | --- | --- |
-| `shape` | `hill`, `ridge`, `plateau`, `ramp`, `steps`, `peak`, `boulder`, `crater`, `arch` or `island` |
+| `shape` | `hill`, `ridge`, `plateau`, `mesa`, `ramp`, `steps`, `peak`, `spire`, `dune`, `boulder`, `crater`, `arch` or `island` |
 | `surface`, `sides` | Keys in [surfaces.js](surfaces.js). `surface` is `ground` unless set, which matches the world. `sides` is `auto`, which suits the surface |
+| `seed` | Any whole number up to `9999`. Each one gives a different uneven pattern. Without it, the pattern comes from the `id` |
 | `edge` | How much of the shape its sides take up. `0` is a sheer drop, `1` slopes all the way to the middle |
 | `round` | `0` for straight sides, `1` for sides that curve in and out |
 | `corner` | `0` for a square outline, `1` for a round one |
-| `rough` | `0` is smooth, `1` is very uneven |
+| `rough`, `bumps` | How uneven the outline and the surface are. `bumps` follows `rough` unless set |
+| `scale`, `crag` | The size of the bumps, and how sharp they are |
+| `taper`, `bend` | Narrows one end, and curves the outline, from `-1` to `1` |
+| `bulge` | Swells the sides out, or draws them in below `0` |
+| `ledges`, `ledge` | How many ledges ring the sides, and how deep they are |
+| `leanX`, `leanZ` | Makes one side steeper than the other |
+| `dome`, `tiltX`, `tiltZ` | Rounds or dishes the top, and tilts it by up to 35 degrees |
+| `cap`, `capSurface` | How far a second surface, such as snow, reaches down from the top |
 | `join` | Metres over which it blends into the ground. `0` is a hard line |
 | `merge` | Metres over which it blends into shapes it touches. The smaller of the two counts |
-| `steps`, `hollow` | How many terraces, and how deep a crater is from `0` to `1` |
+| `steps`, `soft` | How many terraces, and how rounded they are |
+| `landing` | How much of a ramp's top is flat |
+| `hollow`, `rim` | How deep a crater is, and how wide its rim is |
+| `gap`, `rise`, `square` | The width, height and squareness of an arch's opening |
+| `belly`, `drip` | How deep and how rough the underside of an island is |
+| `color`, `sideColor`, `effect` | See [materials](#materials) |
+| `strokes` | Brushwork on this shape. `at` is `[x, z]` as a share of its size, from the middle, so it moves and turns with the shape |
 | `float` | `true` leaves it in the air instead of growing it from the ground |
 
 - Shapes turn level, with `yaw`. They can't tip over.
 - Runners can climb a slope of about 1.1 metres up for each metre along, and step up 0.8 metres. Steeper land slides them back down.
-- `dug` cuts the ground, not land shapes. Use an `arch`, or an `island` with room beneath it, to go under land.
+- `dug` cuts land shapes as well as the ground. The hole stays where it is if the shape moves.
 
 ## Materials
 
 `ground.surface`, a shape's `surface` and `sides`, and a platform's `material` all use the keys in [surfaces.js](surfaces.js), such as `grass`, `brick` or `ice`. Their patterns are drawn in metres by [materials.js](materials.js), so bricks stay brick sized however far a piece is stretched.
 
 To add one, give it a name, colour and pattern in `surfaces.js`. For a new pattern, name it there and draw it in `materials.js`. Studio's lists pick both up. Materials change how a piece looks, not how it plays.
+
+`color` changes the main colour and `sideColor` the sides. `effect` is how the piece catches the light: `matte`, `satin`, `gloss`, `metallic`, `glow`, `pearl`, `sparkle` or `glass`. It works over any material. Land and the ground can't be `glass`.
+
+## Sky
+
+Everything is optional, and a world without `sky` looks like the originals.
+
+```json
+"sky": { "preset": "sunset", "stars": 0.2, "clouds": { "amount": 0.7, "height": 90 }, "edge": { "kind": "mesas", "height": 1.4 } }
+```
+
+| Key | What it does |
+| --- | --- |
+| `preset` | A key in [sky.js](sky.js), such as `dawn`, `sunset`, `night` or `storm`. The keys below change parts of it |
+| `top`, `horizon`, `haze`, `sun` | Colours |
+| `stars`, `disc` | How many stars from `0` to `1`, and `none`, `sun` or `moon` |
+| `clouds` | `amount`, `height` in metres, `size`, `flat` and `color` |
+| `edge` | The far scenery: `kind`, `amount`, `height`, `fade` and `color`. It is only decoration, beyond where players can go |
 
 [test-world.json](../files/test-world.json) has every platform, prop, material and land shape laid out by type, with steps, gaps, slopes and walls to try moves on.
