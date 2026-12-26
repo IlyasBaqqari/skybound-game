@@ -1,6 +1,6 @@
 import { platformStyles, propStyles } from './styles.js'
 import { surfaces } from './surfaces.js'
-import { limits, shapes } from './terrain.js'
+import { bumpsOf, bumpy, limits, seedOf, seeds, shapes, strokeModes } from './terrain.js'
 
 // The world file. Studio and the game both read it through this module, and it
 // is the only place that knows the layout on disk. See README.md beside it.
@@ -259,7 +259,7 @@ export function read(file) {
     puzzle.pieces,
   )
   const terrain = each('terrain', (item, where) =>
-    readTerrain(item, where, { bad, body, one, amount }),
+    readTerrain(item, where, { bad, body, one, amount, point, claim }),
   )
   objects.push(...terrain)
 
@@ -384,7 +384,7 @@ export function read(file) {
   return draft
 }
 
-function readTerrain(item, where, { body, one, amount, bad }) {
+function readTerrain(item, where, { body, one, amount, bad, point, claim }) {
   const shape = one(item.shape, Object.keys(shapes), where + ' "shape"', 'hill'),
     { name, size, options } = shapes[shape]
   if (item.turn) bad(where, 'can only turn level. Use "yaw", in degrees')
@@ -410,6 +410,32 @@ function readTerrain(item, where, { body, one, amount, bad }) {
   for (const [key, [min, max]] of Object.entries(limits))
     if (options[key] !== undefined)
       o[key] = amount(item[key], where + ' "' + key + '"', options[key], min, max)
+  o.capSurface = one(
+    item.capSurface,
+    Object.keys(surfaces),
+    where + ' "capSurface"',
+    options.capSurface,
+  )
+  o.bumps = amount(item.bumps, where + ' "bumps"', bumpsOf(o), ...bumpy)
+  o.seed = amount(item.seed, where + ' "seed"', seedOf(o), ...seeds)
+  if (item.strokes !== undefined && !Array.isArray(item.strokes))
+    bad(where, '"strokes" must be a list')
+  else if (item.strokes?.length)
+    o.strokes = item.strokes.map((b, i) => {
+      const at = where + ' strokes[' + i + ']',
+        [x, z] = point(b.at, at + ' "at"', 2)
+      claim(b.id, at)
+      return {
+        id: b.id,
+        mode: one(b.mode, strokeModes, at + ' "mode"'),
+        x,
+        z,
+        y: amount(b.level, at + ' "level"', 0),
+        radius: amount(b.radius, at + ' "radius"', undefined, 0.5, 60),
+        strength: amount(b.strength, at + ' "strength"', 1, -12, 12),
+        hardness: amount(b.hardness, at + ' "hardness"', 0, 0, 0.95),
+      }
+    })
   return o
 }
 
@@ -559,6 +585,19 @@ function writeTerrain(o, { xyz, size }) {
     const value = typeof o[key] === 'number' ? num(o[key]) : o[key]
     item[key] = value === usual ? undefined : value
   }
+  // Without these, bumps follow the outline and the pattern follows the id.
+  if (bumpsOf(o) !== (o.rough ?? 0)) item.bumps = num(o.bumps)
+  if (seedOf(o) !== seedOf({ id: o.id })) item.seed = num(o.seed)
+  if (o.strokes?.length)
+    item.strokes = o.strokes.map((b) => ({
+      id: b.id,
+      mode: b.mode,
+      at: [num(b.x), num(b.z)],
+      level: b.mode === 'Flatten' || b.mode === 'Plateau' ? num(b.y) : undefined,
+      radius: num(b.radius),
+      strength: num(b.strength),
+      hardness: num(b.hardness) || undefined,
+    }))
   return item
 }
 
@@ -577,7 +616,15 @@ const isList = (v) => Array.isArray(v) && v.some((item) => item && typeof item =
 function block(value, indent) {
   const pad = ' '.repeat(indent)
   if (isList(value))
-    return '[\n' + value.map((item) => pad + '  ' + inline(item)).join(',\n') + '\n' + pad + ']'
+    return (
+      '[\n' +
+      value
+        .map((item) => pad + '  ' + (item.strokes ? block(item, indent + 2) : inline(item)))
+        .join(',\n') +
+      '\n' +
+      pad +
+      ']'
+    )
   if (value && !Array.isArray(value) && Object.values(value).some(isList))
     return (
       '{\n' +

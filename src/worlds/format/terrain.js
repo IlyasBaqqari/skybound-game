@@ -11,9 +11,34 @@ import { surfaces } from './surfaces.js'
 //   corner  0 for a square outline, 1 for a round one
 //   join    metres over which it blends into the ground. 0 is a hard line
 //   merge   metres over which it blends into neighbouring shapes
-//   rough   how uneven the outline and top are
+//   rough   how uneven the outline is
 //   float   leave it in the air instead of growing out of the ground
-const base = { edge: 0.5, round: 1, corner: 1, join: 3, merge: 4, rough: 0, float: false }
+//
+// The rest start at zero, or whatever changes nothing, so a file only lists
+// what someone chose. README.md describes each one.
+const base = {
+  edge: 0.5,
+  round: 1,
+  corner: 1,
+  join: 3,
+  merge: 4,
+  rough: 0,
+  float: false,
+  scale: 1,
+  crag: 0,
+  taper: 0,
+  bend: 0,
+  bulge: 0,
+  ledges: 0,
+  ledge: 0.8,
+  leanX: 0,
+  leanZ: 0,
+  dome: 0,
+  tiltX: 0,
+  tiltZ: 0,
+  cap: 0,
+  capSurface: 'snow',
+}
 const shape = (name, size, options) => ({
   name,
   size,
@@ -23,28 +48,70 @@ export const shapes = {
   hill: shape('Hill', [36, 9, 36], { edge: 1, join: 6, merge: 8 }),
   ridge: shape('Ridge', [18, 9, 64], { edge: 1, join: 5, merge: 8, rough: 0.2 }),
   plateau: shape('Plateau', [32, 6, 26], { edge: 0.06, round: 0.4, corner: 0.35 }),
-  ramp: shape('Ramp', [12, 6, 18], { edge: 0.02, round: 0, corner: 0, join: 0, merge: 0 }),
-  steps: shape('Terraces', [34, 5.25, 34], { edge: 0.8, round: 0, corner: 0.5, join: 0, steps: 7 }),
+  mesa: shape('Mesa', [40, 16, 34], {
+    edge: 0.5,
+    round: 0.2,
+    corner: 0.6,
+    rough: 0.45,
+    ledges: 3,
+    ledge: 0.85,
+    surface: 'sandstone',
+  }),
+  ramp: shape('Ramp', [12, 6, 18], {
+    edge: 0.02,
+    round: 0,
+    corner: 0,
+    join: 0,
+    merge: 0,
+    landing: 0,
+  }),
+  steps: shape('Terraces', [34, 5.25, 34], {
+    edge: 0.8,
+    round: 0,
+    corner: 0.5,
+    join: 0,
+    steps: 7,
+    soft: 0,
+  }),
   peak: shape('Peak', [44, 34, 44], { edge: 1, round: 0.15, rough: 0.5, surface: 'rock' }),
+  spire: shape('Spire', [14, 26, 14], {
+    edge: 0.9,
+    round: 0,
+    rough: 0.6,
+    crag: 0.6,
+    bulge: 0.5,
+    join: 1.5,
+    surface: 'basalt',
+  }),
+  dune: shape('Dune', [44, 7, 30], {
+    edge: 1,
+    round: 0.8,
+    leanZ: 0.6,
+    bend: 0.35,
+    join: 4,
+    merge: 8,
+    surface: 'sand',
+  }),
   boulder: shape('Boulder', [9, 6, 8], { edge: 0.8, join: 0.6, rough: 0.5, surface: 'stone' }),
-  crater: shape('Crater', [40, 5.5, 40], { edge: 0.8, hollow: 0.8, surface: 'rock' }),
+  crater: shape('Crater', [40, 5.5, 40], { edge: 0.8, hollow: 0.8, rim: 0.5, surface: 'rock' }),
   arch: shape('Arch', [22, 14, 8], {
     edge: 0.3,
     round: 0.6,
     corner: 0,
     join: 0,
+    gap: 0.62,
+    rise: 0.6,
+    square: 0,
     surface: 'sandstone',
   }),
-  island: shape('Floating island', [26, 12, 22], { edge: 0.15, rough: 0.5, float: true, join: 0 }),
-}
-// Which controls a shape uses. Studio shows only these.
-export function controls({ shape, float }) {
-  const list = ['edge', 'round', 'corner', 'rough']
-  if (shape === 'arch') list.splice(2, 1)
-  if (!float) list.push('join', 'merge')
-  if (shape === 'steps') list.push('steps')
-  if (shape === 'crater') list.push('hollow')
-  return list
+  island: shape('Floating island', [26, 12, 22], {
+    edge: 0.15,
+    rough: 0.5,
+    float: true,
+    join: 0,
+    belly: 1,
+    drip: 0.18,
+  }),
 }
 export const limits = {
   edge: [0, 1],
@@ -54,11 +121,55 @@ export const limits = {
   join: [0, 20],
   merge: [0, 20],
   steps: [2, 20],
+  soft: [0, 1],
   hollow: [0, 1],
+  scale: [0.25, 4],
+  crag: [0, 1],
+  taper: [-1, 1],
+  bend: [-1, 1],
+  bulge: [-1, 1],
+  ledges: [0, 10],
+  ledge: [0, 1],
+  leanX: [-0.9, 0.9],
+  leanZ: [-0.9, 0.9],
+  dome: [-1, 1],
+  tiltX: [-35, 35],
+  tiltZ: [-35, 35],
+  cap: [0, 1],
+  landing: [0, 0.8],
+  rim: [0.1, 0.9],
+  gap: [0.2, 0.92],
+  rise: [0.2, 0.9],
+  square: [0, 1],
+  belly: [0.15, 1],
+  drip: [0, 1],
+}
+// These depend on the shape itself, so they have no single starting value.
+export const seeds = [0, 9999]
+export const bumpy = [0, 2]
+export const seedOf = (o) => o.seed ?? nameSeed(o.id)
+export const bumpsOf = (o) => o.bumps ?? o.rough ?? 0
+// Which controls a shape uses. Studio shows only these.
+export function controls({ shape, float }) {
+  const arch = shape === 'arch',
+    steps = shape === 'steps'
+  return [
+    ...(arch ? [] : ['corner']),
+    ...['taper', 'bend', 'edge'],
+    ...(steps ? ['steps', 'soft'] : ['round', 'bulge', 'ledges', 'ledge', 'leanX', 'leanZ']),
+    ...(shape === 'ramp' ? ['landing'] : []),
+    ...(shape === 'crater' ? ['hollow', 'rim'] : []),
+    ...(arch ? ['gap', 'rise', 'square'] : []),
+    ...(shape === 'island' ? ['belly', 'drip'] : []),
+    ...['dome', 'tiltX', 'tiltZ', 'seed'],
+    ...(arch ? [] : ['rough']),
+    ...['bumps', 'scale', 'crag', 'cap'],
+    ...(float ? [] : ['join', 'merge']),
+  ]
 }
 
-const { clamp, lerp, degToRad } = T.MathUtils
-const { max, min, hypot, sin, cos, sqrt, abs, floor, ceil, PI } = Math
+const { clamp, lerp, degToRad, smoothstep } = T.MathUtils
+const { max, min, hypot, sin, cos, tan, sqrt, abs, floor, ceil, round, sign, PI } = Math
 // The higher of two heights, with the crease between them filled over k metres.
 function smoothMax(a, b, k) {
   if (k <= 0) return max(a, b)
@@ -69,91 +180,155 @@ const curve = (t, round) => {
   const u = clamp(t, 0, 1)
   return lerp(u, u * u * (3 - 2 * u), round)
 }
-function seedOf(id = '') {
+function nameSeed(id = '') {
   let n = 7
   for (const c of id) n = (n * 31 + c.charCodeAt(0)) % 9973
   return n
 }
 
 // Everything the game asks about one shape, as functions of world x and z.
-function compile(o) {
+function compile(item) {
+  const o = { ...shapes[item.shape].options, ...item }
   const yaw = degToRad(o.yaw || 0),
     c = cos(yaw),
     s = sin(yaw),
     hw = o.w / 2,
     hd = o.d / 2,
     half = min(hw, hd),
-    corner = o.shape === 'arch' ? 0 : o.corner * half,
-    run = max(o.edge * half, 0.02),
-    seed = seedOf(o.id),
-    wave = 5.2 / half,
-    uneven = o.shape === 'arch' ? 0 : o.rough * half * 0.24,
-    bumps = o.rough * min(o.h * 0.14, 1.6),
     arch = o.shape === 'arch',
     island = o.shape === 'island',
+    corner = arch ? 0 : o.corner * half,
+    run = max(o.edge * half, 0.02),
+    seed = seedOf(o),
+    wave = 5.2 / half / o.scale,
+    uneven = arch ? 0 : o.rough * half * 0.24 * min(1, o.scale ** 0.7),
+    bumps = bumpsOf(o) * min(o.h * 0.14, 1.6),
     floating = o.float || island,
-    opening = hw * 0.62
+    opening = hw * (o.gap ?? 0.62),
+    // Bending and tapering move points sideways only, so they undo exactly.
+    warped = !!(o.taper || o.bend),
+    swing = o.bend * hd * 0.6,
+    ex = hw + abs(swing),
+    slopeX = tan(degToRad(o.tiltX)),
+    slopeZ = tan(degToRad(o.tiltZ)),
+    power = 2 ** (-1.6 * o.bulge)
   // 0 to 1, repeating slowly around the shape.
-  const noise = (x, z) =>
+  const waves = (x, z) =>
     0.5 +
     0.25 * sin(x * wave + seed) * cos(z * wave * 0.83 + seed * 1.7) +
     0.17 * sin(x * wave * 2.1 - z * wave * 1.7 + seed * 0.6) +
     0.08 * cos(z * wave * 4.3 + x * wave * 3.1 + seed)
+  // Craggy land folds the same waves into sharp creases.
+  const noise = o.crag
+    ? (x, z) => {
+        const n = waves(x, z),
+          fine = abs(sin(x * wave * 3.7 + seed) * cos(z * wave * 3.1 - seed * 0.8))
+        return lerp(n, clamp(abs(2 * n - 1) * 1.1 + 0.3 * fine, 0, 1), o.crag)
+      }
+    : waves
   const local = (x, z) => {
     const dx = x - o.x,
       dz = z - o.z
     return [dx * c - dz * s, dx * s + dz * c]
   }
+  const narrow = (z) => 1 - abs(o.taper) * 0.95 * (0.5 - (0.5 * sign(o.taper) * z) / hd),
+    shift = (z) => swing * (1 - 2 * (z / hd) ** 2)
+  // From the plain outline to the bent one, and back.
+  const warp = (x, z) => (warped ? [x * narrow(z) + shift(z), z] : [x, z])
+  const plain = (x, z) => (warped ? (x - shift(z)) / max(0.05, narrow(clamp(z, -hd, hd))) : x)
   // Metres inside the outline, or below zero outside it.
   function depthAt(lx, lz) {
-    const qx = abs(lx) - (hw - corner),
+    const x = plain(lx, lz),
+      qx = abs(x) - (hw - corner),
       qz = abs(lz) - (hd - corner)
-    return corner - hypot(max(qx, 0), max(qz, 0)) - min(max(qx, qz), 0) - uneven * noise(lx, lz)
+    return corner - hypot(max(qx, 0), max(qz, 0)) - min(max(qx, qz), 0) - uneven * noise(x, lz)
   }
-  function rise(d, lx, lz) {
-    const t = d / run
+  const side = (t) => (power === 1 ? curve(t, o.round) : curve(t, o.round) ** power)
+  function rise(d, x, lz) {
+    const lean = o.leanX || o.leanZ,
+      t = d / (lean ? run * clamp(1 + (o.leanX * x) / hw + (o.leanZ * lz) / hd, 0.1, 2) : run)
     switch (o.shape) {
       case 'ramp':
-        return min(curve(t, o.round), clamp((hd - lz) / o.d, 0, 1))
-      case 'steps':
-        return min(o.steps, floor(t * o.steps) + 1) / o.steps
+        return min(side(t), clamp((hd - lz) / (o.d * (1 - (o.landing ?? 0))), 0, 1))
+      case 'steps': {
+        const at = max(0, t * o.steps),
+          up = o.soft ? curve((at % 1) / (o.soft * 0.9), 0.5) : 1
+        return min(o.steps, floor(at) + up) / o.steps
+      }
       case 'boulder': {
         const u = 1 - clamp(t, 0, 1)
-        return sqrt(1 - u * u)
+        return sqrt(1 - u * u) ** power
       }
       case 'crater': {
-        const rim = run / 2
-        return d < rim ? curve(d / rim, o.round) : 1 - o.hollow * curve((d - rim) / rim, o.round)
+        const rim = run * (o.rim ?? 0.5)
+        return d < rim
+          ? side(d / rim)
+          : 1 - o.hollow * curve((d - rim) / max(0.02, run - rim), o.round)
       }
-      case 'arch':
-        return 0.68 + 0.32 * curve(t, o.round)
+      case 'arch': {
+        const low = max(0.68, (o.rise ?? 0.6) + 0.06)
+        return low + (1 - low) * side(t)
+      }
       case 'island':
-        return 0.88 + 0.12 * curve(t, o.round)
+        return 0.88 + 0.12 * side(t)
     }
-    return curve(t, o.round)
+    return side(t)
   }
+  // Ledges gather the sides into flat shelves with steep faces between them.
+  function shelved(f) {
+    if (!o.ledges || o.shape === 'steps') return f
+    const at = f * o.ledges,
+      step = floor(at),
+      flat = (step + smoothstep(at - step, 0.6, 1)) / o.ledges
+    return lerp(f, min(1, flat), o.ledge)
+  }
+  function smoothTop(d, lx, lz) {
+    const x = plain(lx, lz),
+      f = shelved(rise(d, x, lz))
+    let y = o.h * f - bumps * f * noise(lx * 1.7 + 9, lz * 1.7)
+    if (o.dome) y += o.h * 0.5 * o.dome * f * (1 - (1 - clamp(d / half, 0, 1)) ** 2)
+    if (slopeX || slopeZ) y += f * (slopeX * lx + slopeZ * lz)
+    return y
+  }
+  const carved = item.strokes?.length
+    ? carve(item, { ex, hd, half, run }, (x, z) => smoothTop(max(depthAt(x, z), 0.01), x, z))
+    : null
   const top = (d, lx, lz) => {
-    const f = rise(d, lx, lz)
-    return o.y + o.h * f - bumps * f * noise(lx * 1.7 + 9, lz * 1.7)
+    let y = smoothTop(d, lx, lz)
+    if (carved) y += carved(lx, lz) * (run > 2 ? smoothstep(d, 0, 2) : 1)
+    y += o.y
+    // Only what is chosen here could push the top through the underside.
+    if (!(floating || arch) || !(carved || o.dome || slopeX || slopeZ)) return y
+    const lo = under(d, lx, lz)
+    return lo === null ? y : max(y, lo + 0.2)
   }
   // The underside, or null where the shape is solid down to the ground.
   function under(d, lx, lz) {
-    if (arch)
-      return abs(lx) < opening
-        ? o.y + o.h * 0.6 * sqrt(1 - (lx / opening) ** 2)
+    if (arch) {
+      const x = plain(lx, lz)
+      return abs(x) < opening
+        ? o.y + o.h * (o.rise ?? 0.6) * vault(abs(x) / opening)
         : floating
           ? o.y
           : null
+    }
     if (island) {
-      const t = clamp(d / half, 0, 1)
-      return o.y + o.h * 0.8 * (1 - curve(t, 0.6)) * (0.82 + 0.18 * noise(lx * 2, lz * 2))
+      const t = clamp(d / half, 0, 1),
+        drip = o.drip ?? 0.18
+      return (
+        o.y +
+        o.h * 0.8 * (1 - (o.belly ?? 1) * curve(t, 0.6)) * (1 - drip + drip * noise(lx * 2, lz * 2))
+      )
     }
     return floating ? o.y : null
   }
+  const bow = 2 + 10 * (o.square ?? 0)
+  const vault = (u) => (bow === 2 ? sqrt(1 - u * u) : (1 - u ** bow) ** (1 / bow))
   return {
     o,
     c,
     s,
+    ex,
     hw,
     hd,
     half,
@@ -166,11 +341,103 @@ function compile(o) {
     opening,
     noise,
     local,
+    warp,
     depthAt,
     top,
     under,
+    // How closely the mesh has to follow it, in metres.
+    detail: detailOf(o, half),
     join: floating || arch ? 0 : o.join,
-    reach: hypot(hw, hd) + (floating ? 0 : o.join),
+    reach: hypot(ex, hd) + (floating ? 0 : o.join),
+  }
+}
+// Plain shapes need few triangles. Brushed and rugged ones need more.
+function detailOf(o, half) {
+  let step = 4
+  for (const b of o.strokes ?? []) step = min(step, max(0.9, b.radius * 0.4))
+  if (o.crag) step = min(step, 2.2, half * 0.14)
+  if (o.scale < 1 && (o.rough || bumpsOf(o))) step = min(step, max(1.1, 4 * o.scale))
+  if (o.dome || o.leanX || o.leanZ) step = min(step, 2.6)
+  return max(step, half / 45, 0.6)
+}
+
+// Brush strokes on a shape. They are kept as shares of its footprint, so they
+// move, turn and stretch with it, and are worked into a fine grid of offsets.
+export const strokeModes = ['Raise', 'Lower', 'Flatten', 'Plateau', 'Smooth', 'Restore']
+const carvings = new Map()
+function carve(o, { ex, hd, half }, topAt) {
+  const plainShape = { ...o }
+  for (const k of ['strokes', 'x', 'y', 'z', 'yaw', 'name', 'group', 'surface', 'sides'])
+    delete plainShape[k]
+  const key = JSON.stringify(plainShape),
+    { strokes } = o
+  let grid = carvings.get(o.id)
+  const reuse =
+    grid?.key === key &&
+    grid.done.length <= strokes.length &&
+    grid.done.every((b, i) => b === strokes[i])
+  if (!reuse) {
+    const step = max(0.5, half / 60),
+      nx = clamp(ceil((ex * 2) / step), 8, 240) + 1,
+      nz = clamp(ceil((hd * 2) / step), 8, 240) + 1,
+      sx = (ex * 2) / (nx - 1),
+      sz = (hd * 2) / (nz - 1),
+      from = new Float32Array(nx * nz)
+    for (let j = 0; j < nz; j++)
+      for (let i = 0; i < nx; i++) from[j * nx + i] = topAt(i * sx - ex, j * sz - hd)
+    grid = { key, nx, nz, sx, sz, from, offset: new Float32Array(nx * nz), done: [] }
+    if (carvings.size > 400) carvings.clear()
+    carvings.set(o.id, grid)
+  }
+  const { nx, nz, sx, sz, from, offset } = grid
+  for (const b of strokes.slice(grid.done.length)) {
+    const cx = b.x * o.w,
+      cz = b.z * o.d,
+      r = b.radius,
+      hard = b.hardness || 0,
+      i0 = clamp(floor((cx - r + ex) / sx), 0, nx - 1),
+      i1 = clamp(ceil((cx + r + ex) / sx), 0, nx - 1),
+      j0 = clamp(floor((cz - r + hd) / sz), 0, nz - 1),
+      j1 = clamp(ceil((cz + r + hd) / sz), 0, nz - 1),
+      // Smoothing looks further out than one cell, so it works at any size.
+      gap = max(1, round((r * 0.18) / sx)),
+      was = b.mode === 'Smooth' ? offset.slice() : null,
+      height = (i, j) => {
+        const k = clamp(j, 0, nz - 1) * nx + clamp(i, 0, nx - 1)
+        return from[k] + was[k]
+      }
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const u = hypot(i * sx - ex - cx, j * sz - hd - cz) / r
+        if (u >= 1) continue
+        const edge = max(0, (u - hard) / (1 - hard)),
+          weight = 1 - edge * edge * (3 - 2 * edge),
+          k = j * nx + i,
+          y = from[k] + offset[k]
+        let delta = b.mode === 'Lower' ? -b.strength : b.strength
+        if (b.mode === 'Flatten') delta = b.y - y
+        else if (b.mode === 'Plateau') delta = b.y + b.strength - y
+        else if (b.mode === 'Restore') delta = -offset[k]
+        else if (was)
+          delta =
+            (height(i - gap, j) + height(i + gap, j) + height(i, j - gap) + height(i, j + gap)) /
+              4 -
+            y
+        offset[k] = max(offset[k] + weight * delta, -from[k] - 40)
+      }
+  }
+  grid.done = strokes.slice()
+  return (x, z) => {
+    const u = clamp((x + ex) / sx, 0, nx - 1.001),
+      v = clamp((z + hd) / sz, 0, nz - 1.001),
+      i = floor(u),
+      j = floor(v),
+      k = j * nx + i
+    return lerp(
+      lerp(offset[k], offset[k + 1], u - i),
+      lerp(offset[k + nx], offset[k + nx + 1], u - i),
+      v - j,
+    )
   }
 }
 const CELL = 32
@@ -178,10 +445,12 @@ const cellOf = (x, z) => floor(x / CELL) * 4096 + floor(z / CELL)
 
 // All the shapes in a world, joined to the ground below and to each other.
 export function createTerrain() {
-  let list = []
+  let list = [],
+    digs = []
   const cells = new Map(),
     none = []
-  function set(objects) {
+  function set(objects, dug = []) {
+    digs = dug.filter((op) => op.mode === 'Dig')
     list = objects.map(compile)
     cells.clear()
     for (const p of list)
@@ -258,8 +527,11 @@ export function createTerrain() {
     }
     return merged
   }
+  // The holes that reach one shape.
+  const holes = (p) => digs.filter((op) => hypot(op.x - p.o.x, op.z - p.o.z) < p.reach + op.radius)
   return {
     set,
+    holes,
     near,
     height,
     alone,
@@ -333,6 +605,7 @@ export function buildTerrain(
   material,
   { terrain, ground = () => o.y, span = 800, base = 'grass' } = {},
 ) {
+  // A preview has no world around it, so it is worked out on its own.
   const p = terrain?.find(o.id) ?? compile(o),
     solo = !terrain,
     parts = meshParts()
@@ -340,6 +613,9 @@ export function buildTerrain(
     sideOf = (o) => surfaces[o.sides] ?? surfaces[topOf(o).sides] ?? topOf(o)
   const surface = topOf(o),
     side = sideOf(o),
+    cap = p.o.cap ? surfaces[p.o.capSurface] : null,
+    capFrom = o.y + o.h * (1 - (p.o.cap ?? 0)),
+    holes = terrain?.holes(p) ?? [],
     facing = new T.Vector3()
   const world = (lx, lz) => [o.x + lx * p.c + lz * p.s, o.z - lx * p.s + lz * p.c]
 
@@ -352,6 +628,10 @@ export function buildTerrain(
   }
   function face(a, b, c, flip) {
     if (flip) [b, c] = [c, b]
+    if (holes.length) cut(a, b, c)
+    else draw(a, b, c)
+  }
+  function draw(a, b, c, inner = false) {
     A.set(...a.v)
     B.set(...b.v)
     C.set(...c.v)
@@ -360,8 +640,14 @@ export function buildTerrain(
     N.normalize()
     // Patterns follow the world, so they carry on from one shape to the next.
     facing.set(N.x * p.c + N.z * p.s, N.y, N.z * p.c - N.x * p.s)
-    const flat = N.y > STEEP,
-      kind = flat ? surface : side,
+    const flat = !inner && N.y > STEEP,
+      height = (A.y + B.y + C.y) / 3,
+      capped =
+        cap &&
+        !inner &&
+        N.y > 0.4 &&
+        height > capFrom + (p.noise(A.x * 1.3, A.z * 1.3) - 0.5) * o.h * 0.12,
+      kind = capped ? cap : flat ? surface : side,
       shade = 0.95 + 0.09 * p.noise((A.x + B.x + C.x) * 3.1, (A.z + B.z + C.z) * 3.7 + A.y)
     for (const [v, from] of [
       [A, a],
@@ -369,7 +655,8 @@ export function buildTerrain(
       [C, c],
     ]) {
       const [x, z] = world(v.x, v.z)
-      paint(kind, flat, from)
+      if (capped) tone.set(cap.color)
+      else paint(kind, flat, from)
       tone.multiplyScalar(shade * (N.y < -0.2 ? 0.72 : 1))
       parts.position.push(v.x, v.y - o.y, v.z)
       parts.color.push(tone.r, tone.g, tone.b)
@@ -377,35 +664,147 @@ export function buildTerrain(
       parts.finish.push(...flatten(facing, { x, y: v.y, z }, kind.pattern === 'planks'), code(kind))
     }
   }
+  // Cut round holes out of a face. Split it until it is finer than the hole,
+  // then trim it where it crosses the edge.
+  function cut(a, b, c, near = holes, depth = 0) {
+    const at = [a, b, c].map(({ v }) => {
+      const [x, z] = world(v[0], v[2])
+      return [x, v[1], z]
+    })
+    const far = max(...at.map((q, i) => dist(q, at[(i + 1) % 3])))
+    near = near.filter((op) => dist(at[0], [op.x, op.y, op.z]) < op.radius + far)
+    if (!near.length) return draw(a, b, c)
+    const within = near.some((op) =>
+      at.every((q) => dist(q, [op.x, op.y, op.z]) < op.radius - far * 0.6),
+    )
+    if (within) return
+    if (far > min(1, near[0].radius * 0.22) && depth < 6) {
+      const [ab, bc, ca] = [between(a, b), between(b, c), between(c, a)]
+      cut(a, ab, ca, near, depth + 1)
+      cut(ab, b, bc, near, depth + 1)
+      cut(ca, bc, c, near, depth + 1)
+      cut(ab, bc, ca, near, depth + 1)
+      return
+    }
+    trim(
+      [a, b, c],
+      at.map((q) => min(...near.map((op) => dist(q, [op.x, op.y, op.z]) - op.radius))),
+    )
+  }
+  const dist = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  const between = (a, b, t = 0.5) => ({
+    ...(t < 0.5 ? a : b),
+    covered: a.covered && b.covered,
+    v: a.v.map((n, i) => lerp(n, b.v[i], t)),
+  })
+  // Keep the part of a triangle where the value is above zero.
+  function trim(tri, value, inner = false) {
+    const kept = []
+    tri.forEach((q, i) => {
+      const n = (i + 1) % 3
+      if (value[i] > 0) kept.push(q)
+      if (value[i] > 0 !== value[n] > 0)
+        kept.push(between(q, tri[n], value[i] / (value[i] - value[n])))
+    })
+    for (let i = 2; i < kept.length; i++) draw(kept[0], kept[i - 1], kept[i], inner)
+  }
+  // The walls of a hole: the parts of its ball that lie inside this shape.
+  function drawHoles() {
+    for (const op of holes) {
+      const ball = new T.IcosahedronGeometry(op.radius, clamp(ceil(op.radius * 1.5), 5, 15)),
+        { position } = ball.attributes,
+        others = holes.filter(
+          (h) => h !== op && dist([h.x, h.y, h.z], [op.x, op.y, op.z]) < h.radius + op.radius,
+        )
+      const spots = []
+      for (let i = 0; i < position.count; i++) {
+        const x = op.x + position.getX(i),
+          y = op.y + position.getY(i),
+          z = op.z + position.getZ(i),
+          [lx, lz] = p.local(x, z)
+        spots.push([{ v: [lx, y, lz] }, solidAt(x, y, z, lx, lz, others)])
+      }
+      for (let i = 0; i < spots.length; i += 3) {
+        const [a, c, b] = spots.slice(i, i + 3)
+        if (a[1] > 0 || b[1] > 0 || c[1] > 0) trim([a[0], b[0], c[0]], [a[1], b[1], c[1]], true)
+      }
+      ball.dispose()
+    }
+  }
+  // Metres inside this shape and outside every other hole.
+  function solidAt(x, y, z, lx, lz, others) {
+    let inside = p.depthAt(lx, lz)
+    if (inside > 0) {
+      const g = ground(x, z),
+        low = p.under(inside, lx, lz)
+      const high = low === null && !p.arch ? terrain.height(x, z, g) : p.top(inside, lx, lz)
+      inside = min(high - y, y - (low ?? g - 0.3))
+      // Where shapes overlap, only the first one draws the wall.
+      for (const q of terrain.near(x, z)) {
+        if (q === p) break
+        const [u, v] = q.local(x, z),
+          d = q.depthAt(u, v)
+        if (d > 0 && y < q.top(d, u, v) && y > (q.under(d, u, v) ?? -Infinity)) return -1
+      }
+    }
+    for (const op of others) inside = min(inside, dist([x, y, z], [op.x, op.y, op.z]) - op.radius)
+    return inside
+  }
   if (p.arch) drawArch()
   else drawRings()
+  if (holes.length) drawHoles()
 
   // Rings run from outside the foot, up the sides and in to the middle. Two
   // rings meet at every hard edge, which keeps cliffs sheer.
   function drawRings() {
     const reach = p.half,
-      count = clamp(ceil(((p.hw + p.hd) * 4) / 2.4), 20, 132),
+      { detail } = p,
+      fine = detail < 4,
+      count = fine
+        ? clamp(ceil(((p.hw + p.hd) * 4) / min(2.4, detail)), 40, 240)
+        : clamp(ceil(((p.hw + p.hd) * 4) / 2.4), 20, 132),
       { points, at } = outline(p, count),
       insets = []
     if (p.floating) insets.push(0)
     else if (p.join) insets.push(-p.join, -p.join * 0.6, -p.join * 0.28, -0.01, 0.01)
     else insets.push(-0.02, 0.01)
-    if (o.shape === 'steps')
-      for (let i = 1; i < o.steps; i++)
-        insets.push((p.run * i) / o.steps - 0.01, (p.run * i) / o.steps + 0.01)
-    else {
-      const rows = p.run < 0.4 ? 1 : clamp(ceil(p.run / 2.2), 2, 10)
+    if (o.shape === 'steps') {
+      const tread = p.run / o.steps,
+        soft = p.o.soft * 0.9
+      for (let i = 0; i < o.steps; i++) {
+        if (i) insets.push(tread * i - 0.01, tread * i + 0.01)
+        if (soft) for (const t of [0.35, 0.7, 1]) insets.push(tread * (i + t * soft))
+      }
+    } else {
+      const shelves = p.o.ledges * p.o.ledge ? p.o.ledges * 5 : 0,
+        least = max(p.run < 0.4 ? 1 : clamp(ceil(p.run / 2.2), 2, 10), shelves),
+        rows = fine ? max(least, ceil(p.run / detail)) : least
       for (let i = 1; i <= rows; i++) insets.push((p.run * i) / rows)
+      if (o.shape === 'crater') insets.push(p.run * p.o.rim)
+      insets.sort((a, b) => a - b)
     }
     const last = insets.at(-1),
-      rows = max(1, ceil((reach - last) / 4))
+      rows = max(1, ceil((reach - last) / detail))
     for (let i = 1; i <= rows; i++) insets.push(lerp(last, reach, i / rows))
     // The outline is uneven, so look for the inset that gives the wanted depth.
     function spot(point, d) {
       let inset = d
-      if (p.uneven)
+      // Short, sharp bumps need a careful search. Long ones settle quickly.
+      if (p.uneven && (p.o.scale < 1 || p.o.crag)) {
+        const depth = (n) => p.depthAt(...p.warp(...at(point, n))) - d,
+          step = p.uneven / 8
+        let from = d
+        while (from < d + p.uneven && depth(from + step) < 0) from += step
+        let to = from + step
+        for (let i = 0; i < 5; i++) {
+          const middle = (from + to) / 2
+          if (depth(middle) < 0) from = middle
+          else to = middle
+        }
+        inset = to
+      } else if (p.uneven)
         for (let i = 0; i < 5; i++) inset = d + p.uneven * p.noise(...at(point, min(inset, reach)))
-      return at(point, min(inset, reach))
+      return p.warp(...at(point, min(inset, reach)))
     }
     const rings = insets.map((d, ring) =>
       points.map((point) => {
@@ -473,11 +872,11 @@ export function buildTerrain(
   }
   // An arch is a slab with a tunnel through it, so it is drawn in columns.
   function drawArch() {
-    const { hw, hd, opening } = p,
+    const { hw, hd, opening, detail } = p,
       xs = [],
       zs = [],
-      cols = max(8, ceil(o.w / 1.6)),
-      rows = max(2, ceil(o.d / 2.5)),
+      cols = max(8, ceil(o.w / min(1.6, detail))),
+      rows = max(2, ceil(o.d / min(2.5, detail))),
       bevel = min(p.run, hd)
     for (let i = 0; i <= cols; i++) xs.push(lerp(-hw, hw, i / cols))
     for (const a of [-opening, opening, -hw + bevel, hw - bevel]) xs.push(a - 0.01, a + 0.01)
@@ -488,21 +887,28 @@ export function buildTerrain(
       [...new Set(list.map((n) => clamp(n, -edge, edge)))].sort((a, b) => a - b)
     const X = sort(xs, hw),
       Z = sort(zs, hd)
-    const hi = (x, z) => p.top(max(p.depthAt(x, z), 1e-4), x, z)
+    const hi = (x, z) => {
+      const [lx, lz] = p.warp(x, z)
+      return p.top(max(p.depthAt(lx, lz), 1e-4), lx, lz)
+    }
     const lo = (x, z) => {
-      const y = p.under(1, x, z)
+      const [lx, lz] = p.warp(x, z),
+        y = p.under(1, lx, lz)
       if (y !== null) return y
-      const [u, v] = world(x, z)
+      const [u, v] = world(lx, lz)
       return (solo ? o.y : min(o.y, ground(u, v))) - (solo ? 0 : 0.7)
     }
     const quad = (a, b, c, d) => {
-      ;[a, b, c, d] = [a, b, c, d].map((v) => ({ v }))
+      ;[a, b, c, d] = [a, b, c, d].map(([x, y, z]) => {
+        const [lx, lz] = p.warp(x, z)
+        return { v: [lx, y, lz] }
+      })
       face(a, b, c)
       face(a, c, d)
     }
     for (let i = 1; i < X.length; i++) {
       const [x0, x1] = [X[i - 1], X[i]],
-        open = p.under(1, (x0 + x1) / 2, 0) !== null
+        open = p.floating || abs(x0 + x1) / 2 < opening
       for (let j = 1; j < Z.length; j++) {
         const [z0, z1] = [Z[j - 1], Z[j]]
         quad([x0, hi(x0, z0), z0], [x0, hi(x0, z1), z1], [x1, hi(x1, z1), z1], [x1, hi(x1, z0), z0])

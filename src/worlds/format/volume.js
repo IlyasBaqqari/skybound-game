@@ -4,8 +4,7 @@ import { createTerrain } from './terrain.js'
 
 // Constructive brushes are evaluated in order. A column can have several
 // disjoint solid intervals, unlike the fast landscape height field.
-export function column(x, z, ground, ops) {
-  let spans = [[-Infinity, ground]]
+export function column(x, z, ground, ops, spans = [[-Infinity, ground]]) {
   for (const op of ops) {
     const d = op.radius ** 2 - (op.x - x) ** 2 - (op.z - z) ** 2
     if (d <= 0) continue
@@ -188,6 +187,13 @@ export function volumes(game, getDraft) {
         }
         const k = j * s + i
         if (hidden.has(k)) continue
+        // A hole through a shape above can leave the ground alone.
+        if (
+          op.mode === 'Dig' &&
+          op.y - op.radius >
+            Math.max(...[k, k + 1, k + s, k + s + 1].map((n) => surface.heights[n])) + 0.2
+        )
+          continue
         hidden.add(k)
         tile.cells.add(k)
         const offset = 6 * (j * (s - 1) + i)
@@ -221,20 +227,28 @@ export function volumes(game, getDraft) {
   }
   // Land shapes sit on the ground as it is now.
   function land() {
-    terrain.set(getDraft().objects.filter((o) => o.kind === 'Terrain'))
+    const { objects, volumes } = getDraft()
+    terrain.set(
+      objects.filter((o) => o.kind === 'Terrain'),
+      volumes,
+    )
     if (!playing) hold()
   }
   function spans(x, z, y) {
-    const dug = cut(x, z, y)
-    if (!terrain.near(x, z).length) return dug
-    const all = dug ?? [[-Infinity, y]],
-      joined = terrain.add(x, z, y, all)
-    return joined === all ? dug : joined
+    const tile = tileAt(x, z)
+    if (!terrain.near(x, z).length) return tile ? column(x, z, y, tile.ops) : null
+    const plain = [[-Infinity, y]],
+      joined = terrain.add(x, z, y, plain)
+    // Digging and growing work on the shapes as well as the ground.
+    if (tile) return column(x, z, y, tile.ops, joined)
+    return joined === plain ? null : joined
   }
-  function cut(x, z, y) {
-    const tile = regions.get(
+  const tileAt = (x, z) =>
+    regions.get(
       (Math.floor(axisIndex(z, -320, -92)) >> 3) * 1024 + (Math.floor(axisIndex(x, -164, 76)) >> 3),
     )
+  function cut(x, z, y) {
+    const tile = tileAt(x, z)
     return tile ? column(x, z, y, tile.ops) : null
   }
   // Every cut vertex with its open gaps, so liquids can follow tunnels.

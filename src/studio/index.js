@@ -14,9 +14,9 @@ import {
   variant as piece,
 } from '../worlds/format/assets.js'
 import { platformStyles, paints } from '../worlds/format/styles.js'
-import { landControls, panel } from './panel.js'
+import { landControls, landValue, panel } from './panel.js'
 import { blank, database, readAudio, validate } from './project.js'
-import { controls, shapes } from '../worlds/format/terrain.js'
+import { bumpsOf, controls, seedOf, shapes, strokeModes } from '../worlds/format/terrain.js'
 import { finish } from '../worlds/format/materials.js'
 import { groundOf } from '../worlds/format/surfaces.js'
 import { sculpt } from '../worlds/format/sculpt.js'
@@ -141,6 +141,7 @@ export async function createStudio(game) {
         (key) => draft[key].map((o) => o.id),
       ),
     )
+    for (const o of draft.objects) for (const stroke of o.strokes ?? []) used.add(stroke.id)
     return newId(kind, used)
   }
   // A few lists only need ids in the file, so they are named as it is written.
@@ -152,6 +153,8 @@ export async function createStudio(game) {
       ['bookmarks', () => 'View'],
     ])
       for (const o of draft[key]) o.id ??= uid(kind(o))
+    for (const land of draft.objects)
+      for (const stroke of land.strokes ?? []) stroke.id ??= uid(stroke.mode)
   }
   const files = createFiles()
   const paths = pathEditor(game, $, () => draft, change, focus, notify, landTool, uid)
@@ -252,6 +255,11 @@ export async function createStudio(game) {
   // Tell a land shape what it stands on and what it touches. The key changes
   // only when it needs drawing again.
   let soil = 0
+  // A short number for a list or hole that is replaced, never changed.
+  const marks = new WeakMap()
+  let marked = 0
+  const mark = (item) => marks.get(item) ?? (marks.set(item, ++marked), marked)
+  const brief = (key, value) => (key === 'strokes' && value ? mark(value) : value)
   const plainLand = finish(new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }))
   kit.land = (o) => {
     const own = o.id && volume.terrain.find(o.id),
@@ -263,7 +271,11 @@ export async function createStudio(game) {
         .map((p) => p.o)
     return {
       material,
-      key: soil + base + material.uuid + JSON.stringify([o, around]),
+      key:
+        soil +
+        base +
+        material.uuid +
+        JSON.stringify([o, around, volume.terrain.holes(own).map(mark)], brief),
       options: {
         terrain: volume.terrain,
         ground: surface.baseHeight,
@@ -276,7 +288,7 @@ export async function createStudio(game) {
   // Only redraw what changed, then let water settle around it.
   let landText = ''
   function syncLand() {
-    const text = soil + JSON.stringify(lands())
+    const text = soil + JSON.stringify([lands(), draft.volumes.map(mark)], brief)
     if (text === landText) return
     landText = text
     volume.land()
@@ -371,6 +383,7 @@ export async function createStudio(game) {
         soil: true,
         brushes: draft.brushes.map((b) => (b.id ? { ...b } : b)),
         volumes: draft.volumes.slice(),
+        strokes: lands().map((o) => [o.id, o.strokes]),
       }
     // Replica geometry is immutable; keep a single copy throughout undo history.
     const copy = structuredClone({ ...draft, objects: [] })
@@ -399,7 +412,13 @@ export async function createStudio(game) {
     if (entry.soil) {
       draft.brushes = entry.brushes
       draft.volumes = entry.volumes
+      for (const [id, strokes] of entry.strokes) {
+        const o = draft.objects.find((item) => item.id === id)
+        if (o) o.strokes = strokes
+      }
       rebuildTerrain()
+      refitLand()
+      fields()
       renderer.shadowMap.needsUpdate = true
     } else {
       const activeTool = brush || liquid
@@ -788,31 +807,34 @@ export async function createStudio(game) {
     $('boxWarning').hidden = area || !(o.solid && (o.pitch || o.roll || o.yaw % 90))
     gizmo.setRotationSnap(T.MathUtils.degToRad(Number($('angle').value)) || null)
   }
+  // Bumps and the seed follow other settings until they are chosen.
+  const landSetting = (o, key) =>
+    key === 'seed'
+      ? seedOf(o)
+      : key === 'bumps'
+        ? bumpsOf(o)
+        : (o[key] ?? shapes[o.shape].options[key] ?? 0)
   function landFields(o) {
     const used = controls(o)
     $('landShape').value = o.shape
     $('landSurface').value = o.surface
     $('landSides').value = o.sides
+    $('landCap').value = o.capSurface ?? 'snow'
+    $('capField').hidden = !o.cap
     $('landGrounded').checked = !o.float
     $('floatField').hidden = o.shape === 'island'
+    $('landClean').disabled = !o.strokes?.length
     for (const key of Object.keys(landControls)) {
       const input = $('land-' + key)
-      input.parentElement.hidden = !used.includes(key)
-      input.value = o[key] ?? 0
+      input.parentElement.hidden = !used.includes(key) || (key === 'ledge' && !o.ledges)
+      input.value = landSetting(o, key)
       landLabel(key)
     }
+    for (const group of ui.querySelectorAll('.landGroup'))
+      group.hidden = ![...group.querySelectorAll('.slide')].some((row) => !row.hidden)
   }
-  const landLabel = (key) => {
-    const { value } = $('land-' + key)
-    $('land-' + key + 'Out').textContent =
-      key === 'steps'
-        ? value
-        : key === 'join' || key === 'merge'
-          ? +value
-            ? value + ' m'
-            : 'Off'
-          : Math.round(value * 100) + '%'
-  }
+  const landLabel = (key) =>
+    ($('land-' + key + 'Out').textContent = landValue(key, +$('land-' + key).value))
   function redrawLand() {
     volume.land()
     fitTerrain(models.get(selected), current())
@@ -827,6 +849,8 @@ export async function createStudio(game) {
       if (o?.kind !== 'Terrain') return
       if (!sliding) change()
       sliding = true
+      // Bumps stop following the outline once either is changed.
+      if (key === 'rough') o.bumps = bumpsOf(o)
       o[key] = Number($('land-' + key).value)
       landLabel(key)
       redrawLand()
@@ -846,13 +870,39 @@ export async function createStudio(game) {
     })
   landChoice('landSurface', (o, { value }) => (o.surface = value))
   landChoice('landSides', (o, { value }) => (o.sides = value))
+  landChoice('landCap', (o, { value }) => (o.capSurface = value))
+  function landEdit(id, apply) {
+    $(id).onclick = () => {
+      const o = current()
+      if (o?.kind !== 'Terrain') return
+      change()
+      apply(o)
+      redraw()
+    }
+  }
+  const randomSeed = () => Math.floor(Math.random() * 10000)
+  landEdit('landShuffle', (o) => (o.seed = randomSeed()))
+  landEdit('landClean', (o) => delete o.strokes)
+  landEdit('landReset', (o) => {
+    const { surface, sides } = o
+    clearShape(o)
+    Object.assign(o, shapes[o.shape].options, { surface, sides })
+  })
+  $('landSculpt').onclick = () => {
+    shapeMode = false
+    chrome.open('terrainTab')
+  }
+  function clearShape(o) {
+    for (const key of [...Object.keys(landControls), 'capSurface'])
+      if (key !== 'seed') delete o[key]
+  }
   landChoice('landGrounded', (o, { checked }) => (o.float = !checked))
   // Keep the size, place and surface, and take the new shape's usual sides.
   landChoice('landShape', (o, { value }) => {
     const from = shapes[o.shape],
       { name, options } = shapes[value]
     if (o.name === from.name) o.name = name
-    for (const key of ['steps', 'hollow']) delete o[key]
+    clearShape(o)
     Object.assign(o, options, { shape: value, surface: o.surface, sides: o.sides })
   })
   $('material').onchange = () => {
@@ -1019,7 +1069,7 @@ export async function createStudio(game) {
     kit.general($, draft)
     for (const o of draft.objects) {
       const old = models.get(o.id)
-      const signature = JSON.stringify({ ...o, model: undefined })
+      const signature = JSON.stringify({ ...o, model: undefined }, brief)
       if (
         old &&
         o.kind !== 'Collectible' &&
@@ -1052,6 +1102,9 @@ export async function createStudio(game) {
     syncSound()
     light()
     for (const k of ['sun', 'fill', 'mist']) $(k).value = draft.light[k]
+  }
+  function refitLand(some = lands()) {
+    for (const o of some) if (models.has(o.id)) fitTerrain(models.get(o.id), o)
   }
   function rebuildTerrain() {
     volume.reset()
@@ -1665,6 +1718,21 @@ export async function createStudio(game) {
   function cast(x, y) {
     ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera)
   }
+  // The ground or a land shape, whichever the pointer meets first.
+  function landHit() {
+    const ground = volume.hit(ray),
+      [shape] = ray.intersectObjects(
+        lands()
+          .map((o) => models.get(o.id))
+          .filter(Boolean),
+        true,
+      )
+    if (!shape || (ground && ray.ray.origin.distanceTo(ground) <= shape.distance + 0.02))
+      return { point: ground, shape: null }
+    let root = shape.object
+    while (root.parent !== layer) root = root.parent
+    return { point: shape.point, shape: root.userData.id }
+  }
   function hit() {
     const ground = volume.hit(ray),
       solid = ray.intersectObjects(session.studioBlank ? [layer] : [blocks, layer], true)[0]
@@ -1757,6 +1825,7 @@ export async function createStudio(game) {
         yaw: i && !def.solid && kind !== 'Terrain' ? Math.round(Math.random() * 24) * 15 : 0,
         parts: def.parts ?? 12,
       }
+      if (kind === 'Terrain') o.seed ??= randomSeed()
       draft.objects.push(o)
       selected = o.id
     }
@@ -1865,7 +1934,7 @@ export async function createStudio(game) {
   const ball = () => brush === 'Dig' || brush === 'Grow'
   let held,
     nextStamp = 0
-  function paint(p) {
+  function paint(p, shape) {
     const radius = number('worldRadius', 2, 60)
     const now = performance.now()
     if (
@@ -1883,10 +1952,13 @@ export async function createStudio(game) {
       const op = { ...vec(p), radius, mode: brush }
       draft.volumes.push(op)
       volume.update(op)
+      volume.land()
+      refitLand(lands().filter((o) => volume.terrain.holes(volume.terrain.find(o.id)).includes(op)))
       motion()
       return
     }
     flat ??= p.y
+    if (shape) return paintShape(p, shape, radius)
     const stamp = {
       ...vec(p),
       y: flat,
@@ -1900,6 +1972,28 @@ export async function createStudio(game) {
     shorelineDirty ||= touched
     motion()
   }
+  // Brush edits on a shape belong to it, so they follow it around.
+  function paintShape(p, id, radius) {
+    const o = draft.objects.find((item) => item.id === id),
+      [x, z] = volume.terrain.find(id).local(p.x, p.z)
+    if (!strokeModes.includes(brush)) return
+    if ((o.strokes?.length ?? 0) >= 600)
+      return notify('This shape has as many strokes as it can hold')
+    const stroke = {
+      mode: brush,
+      x: x / o.w,
+      z: z / o.d,
+      y: flat - o.y,
+      radius,
+      strength: number('strength', 0.1, 12),
+      hardness: number('hardness', 0, 0.95),
+    }
+    o.strokes = [...(o.strokes ?? []), stroke]
+    volume.land()
+    fitTerrain(models.get(id), o)
+    shorelineDirty = true
+    motion()
+  }
   function cursor(e) {
     cast(e.clientX, e.clientY)
     if (areas.armed) {
@@ -1908,7 +2002,9 @@ export async function createStudio(game) {
       return
     }
     if (brush || liquid) {
-      const p = liquid ? basins.hit(ray, volume.hit(ray)) : volume.hit(ray)
+      const { point, shape } = liquid || brush === 'Paths' ? {} : landHit(),
+        p = liquid ? basins.hit(ray, volume.hit(ray)) : (point ?? volume.hit(ray)),
+        own = shape && volume.terrain.find(shape)
       if (!p) mask.hide()
       if (brush === 'Paths') {
         if (painting) paths.move(p)
@@ -1931,7 +2027,10 @@ export async function createStudio(game) {
         ring.scale.set(size, 1, size)
         const vertices = ring.geometry.attributes.position
         for (let i = 0; i < vertices.count; i++) {
-          const y = surface.height(p.x + vertices.getX(i) * size, p.z + vertices.getZ(i) * size)
+          const x = p.x + vertices.getX(i) * size,
+            z = p.z + vertices.getZ(i) * size,
+            depth = own?.floating ? own.depthAt(...own.local(x, z)) : 0,
+            y = depth > 0 ? own.top(depth, ...own.local(x, z)) : surface.height(x, z)
           vertices.setY(i, Number.isFinite(y) ? y - p.y + 0.08 : 0)
         }
         vertices.needsUpdate = true
@@ -1942,7 +2041,7 @@ export async function createStudio(game) {
       }
       if (painting) {
         held = e
-        paint(p)
+        paint(p, shape)
       }
     } else if (!asset || (asset === 'Collectible' && !relocate && !session.mode)) preview(pick())
   }
@@ -1990,7 +2089,8 @@ export async function createStudio(game) {
       // Skip regenerating the entire ocean for edits safely above water.
       if (!ball() && draft.volumes.length) volume.rebuild()
       soil++
-      for (const o of lands()) fitTerrain(models.get(o.id), o)
+      refitLand()
+      fields()
       basins.rebuild(shorelineDirty)
       shorelineDirty = false
       minimap.refresh()
@@ -2221,7 +2321,9 @@ export async function createStudio(game) {
   function isolate(value) {
     if (isolated === value) return
     isolated = value
-    for (const root of [game.blocks.parent, layer]) root.visible = !value
+    game.blocks.parent.visible = !value
+    for (const [id, m] of models)
+      if (m.parent === layer) m.visible = !value || !!volume.terrain.find(id)
     game.grove.visible = !value && !session.studioBlank
     renderer.shadowMap.needsUpdate = true
   }

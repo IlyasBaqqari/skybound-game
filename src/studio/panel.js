@@ -3,7 +3,7 @@ import { names } from '../levels/campaign.js'
 import { guideStyles, makeAsset, dispose } from '../worlds/format/assets.js'
 import { platformStyles } from '../worlds/format/styles.js'
 import { surfaces } from '../worlds/format/surfaces.js'
-import { limits, shapes } from '../worlds/format/terrain.js'
+import { bumpy, limits, seeds, shapes } from '../worlds/format/terrain.js'
 import * as T from 'three'
 
 const options = (items) => items.map((t) => '<option>' + t + '</option>').join('')
@@ -16,17 +16,66 @@ const choices = (table) =>
   Object.entries(table)
     .map(([id, { name }]) => `<option value="${id}">${name}</option>`)
     .join('')
-// How a land shape is built. Studio shows the ones its shape uses.
-export const landControls = {
-  edge: 'Side slope',
-  round: 'Side curve',
-  corner: 'Outline roundness',
-  rough: 'Unevenness',
-  steps: 'Terraces',
-  hollow: 'Hollow depth',
-  join: 'Blend into ground',
-  merge: 'Blend into neighbours',
-}
+// How a land shape is built, in groups. Studio shows the ones its shape uses.
+const landGroups = [
+  ['Outline', { corner: 'Roundness', taper: 'Taper', bend: 'Bend' }],
+  [
+    'Sides',
+    {
+      edge: 'Side slope',
+      round: 'Side curve',
+      bulge: 'Bulge',
+      steps: 'Terraces',
+      soft: 'Softer steps',
+      ledges: 'Ledges',
+      ledge: 'Ledge depth',
+      leanX: 'Steeper left or right',
+      leanZ: 'Steeper front or back',
+    },
+  ],
+  [
+    'Top',
+    {
+      dome: 'Dome or dish',
+      tiltX: 'Tilt sideways',
+      tiltZ: 'Tilt front to back',
+      landing: 'Flat landing',
+      hollow: 'Hollow depth',
+      rim: 'Rim width',
+      cap: 'Capped from the top',
+    },
+  ],
+  ['Opening', { gap: 'Width', rise: 'Height', square: 'Squareness' }],
+  ['Underside', { belly: 'Depth', drip: 'Roughness' }],
+  [
+    'Unevenness',
+    {
+      seed: 'Seed',
+      rough: 'Outline',
+      bumps: 'Surface',
+      scale: 'Bump size',
+      crag: 'Cragginess',
+    },
+  ],
+  ['Blending', { join: 'Into the ground', merge: 'Into neighbours' }],
+]
+export const landControls = Object.assign({}, ...landGroups.map(([, group]) => group))
+const metres = (v) => (+v ? v + ' m' : 'Off'),
+  units = {
+    join: metres,
+    merge: metres,
+    steps: String,
+    seed: String,
+    ledges: (v) => (+v ? v : 'None'),
+    tiltX: (v) => v + '°',
+    tiltZ: (v) => v + '°',
+    scale: (v) => Math.round(v * 100) + '%',
+  }
+export const landValue = (key, value) =>
+  units[key]?.(value) ?? (+value ? Math.round(value * 100) + '%' : key in signed ? 'None' : '0%')
+const signed = { taper: 1, bend: 1, bulge: 1, leanX: 1, leanZ: 1, dome: 1 }
+const landStep = (key, [min, max]) =>
+  ({ scale: 0.05, join: 0.5, merge: 0.5 })[key] ?? (max - min > 2 ? 1 : 0.01)
 // Everything about the whole scene shares one panel. Only world files have the
 // pages marked true.
 const worldPages = [
@@ -249,12 +298,23 @@ export function panel(kit) {
  <label>Shape<select id="landShape">${choices(shapes)}</select></label>
  <label>Surface<select id="landSurface"><option value="ground">Match the ground</option>${choices(surfaces)}</select></label>
  <label>Sides<select id="landSides"><option value="auto">Match the surface</option>${choices(surfaces)}</select></label>
- <h3>Shape</h3>${Object.entries(landControls)
-   .map(([key, name]) => {
-     const [min, max] = limits[key]
-     return slider('land-' + key, name, min, max, min, max === 1 ? 0.01 : key === 'steps' ? 1 : 0.5)
+ <div class="row"><button id="landSculpt">Shape with brushes</button><button id="landClean">Clear brushwork</button></div>
+ ${landGroups
+   .map(([title, group], i) => {
+     const rows = Object.entries(group).map(([key, name]) => {
+       const range = { ...limits, seed: seeds, bumps: bumpy }[key]
+       return slider('land-' + key, name, ...range, range[0], landStep(key, range))
+     })
+     if (title === 'Top')
+       rows.push(
+         `<label id="capField">Cap surface<select id="landCap">${choices(surfaces)}</select></label>`,
+       )
+     if (title === 'Unevenness')
+       rows.splice(1, 0, '<button id="landShuffle" class="wide">Try another seed</button>')
+     return `<details class="fold landGroup" ${i < 2 || title === 'Unevenness' ? 'open' : ''}><summary>${title}</summary>${rows.join('')}</details>`
    })
    .join('')}
+ <button id="landReset" class="wide">Reset to the preset</button>
  <label class="check" id="floatField">Grow from the ground<input id="landGrounded" type="checkbox"></label></div>
  <label id="markField" class="check">Attached markings<input type="checkbox" id="marksOn"></label>
  <h3>Position (m)</h3><div class="triple" id="location"></div>
