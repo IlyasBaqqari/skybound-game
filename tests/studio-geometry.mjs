@@ -1,8 +1,10 @@
+import './helpers/no-screen.mjs'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { liquidSolver } from '../src/worlds/format/liquids.js'
 import { terrainHit, sculpt } from '../src/worlds/format/sculpt.js'
 import { createGrid } from '../src/worlds/shared/grid.js'
+import { createGround } from '../src/worlds/shared/ground.js'
 import { pullFace } from '../src/studio/extrude.js'
 import { collider } from '../src/worlds/format/assets.js'
 import { angles } from '../src/worlds/shared/pieces.js'
@@ -17,7 +19,7 @@ assert.deepEqual(column(0, 0, 15, [{ x: 0, y: 16, z: 0, radius: 3, mode: 'Grow' 
 ])
 
 for (const isles of [false, true]) {
-  const surface = createGrid({ region: { isles } })
+  const surface = createGrid({ region: { wide: isles } })
   const { grid, heights } = surface
   if (isles) {
     grid.xGrid = grid.zGrid = surface.wideGrid
@@ -33,6 +35,13 @@ for (const isles of [false, true]) {
     heights[i] = 20
     p.setXYZ(i, x, 20, z)
   }
+  const ground = createGround(new T.Group(), {
+    geometry: mesh.geometry,
+    material: mesh.material,
+    grid,
+    heights,
+  })
+  ground.editable()
   const original = heights.slice()
   const stamps = [
     [0, 0],
@@ -42,7 +51,7 @@ for (const isles of [false, true]) {
     [14, 14],
     [42, 0],
   ].map(([x, z]) => ({ x, z, mode: 'Lower', strength: 5, hardness: 0.55, radius: 7 }))
-  for (const stamp of stamps) sculpt(surface, mesh, original, [stamp], true)
+  for (const stamp of stamps) sculpt(surface, ground, original, [stamp], true)
   const flat = { openings: () => new Map(), spans: () => null }
   const solver = liquidSolver(surface, flat),
     dry = new Uint8Array(heights.length)
@@ -72,7 +81,7 @@ for (const isles of [false, true]) {
       assert.ok(merged.bodies.filter((b) => b.mask[k]).length < 2, 'one body per column')
     // An inland hole below sea level stays dry until liquid is added.
     const deep = heights.slice()
-    sculpt(surface, mesh, original, [
+    sculpt(surface, ground, original, [
       { x: 0, z: 0, y: -4, mode: 'Excavate', strength: 1, hardness: 0.5, radius: 12 },
     ])
     assert.ok(surface.height(0, 0) < 0)
@@ -90,7 +99,7 @@ for (const isles of [false, true]) {
     heights.set(deep)
   }
   const before = heights.slice()
-  sculpt(surface, mesh, original, stamps)
+  sculpt(surface, ground, original, stamps)
   assert.deepEqual(heights, before)
   for (const [x, z] of [
     [0, 0],
@@ -107,14 +116,12 @@ for (const isles of [false, true]) {
       ref = ray.intersectObject(mesh)[0].point
     assert.ok(point.distanceTo(ref) < 0.0001)
   }
-  mesh.geometry.setAttribute(
-    'color',
-    new T.Float32BufferAttribute(new Float32Array(p.count * 3), 3),
-  )
-  const draft = { volumes: [] },
+  for (const name of ['color', 'cliff'])
+    mesh.geometry.setAttribute(name, new T.Float32BufferAttribute(new Float32Array(p.count * 3), 3))
+  const draft = { objects: [], volumes: [] },
     actor = { pos: new T.Vector3(0, 10, 0) }
   const vol = volumes(
-    { terrain: { surface }, landscapeSource: { mesh }, display: { scene: new T.Scene() }, actor },
+    { terrain: { surface }, landscapeSource: { ground }, display: { scene: new T.Scene() }, actor },
     () => draft,
   )
   const index = mesh.geometry.index.array.slice()
@@ -135,7 +142,7 @@ for (const isles of [false, true]) {
 }
 {
   // A pool drains sideways into a tunnel dug from it, but not into a sealed cave.
-  const surface = createGrid({ region: { isles: true } })
+  const surface = createGrid({ region: { wide: true } })
   const { grid, heights } = surface
   grid.xGrid = grid.zGrid = surface.wideGrid
   grid.stride = surface.wideGrid.length

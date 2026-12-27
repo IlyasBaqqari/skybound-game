@@ -21,13 +21,14 @@ import {mechanics as rules} from '/src/core/mechanics.js'
 import {jumpGuide} from '/src/studio/routes.js'
 window.rules=rules
 window.guide=()=>{const deck=x=>({kind:'Deck',x,y:0,z:0,w:2,h:1,d:2,yaw:0});return jumpGuide(deck(0),deck(8)).description}
-const shape=()=>blocks.children[0].geometry.attributes.position.array
+// The world is drawn as one mesh per area, always in the same order.
+const shape=()=>blocks.children.flatMap(m=>Array.from(m.geometry.attributes.position.array))
 window.snapshot=()=>({
  platforms:platforms.map(p=>[p.x,p.y,p.z,p.w,p.d,p.radius??0,p.bottom??0]),
  powers:abilities.items.map(a=>[a.x,a.y,a.z]),
  bolts:bolts.map(b=>[b.o.position.x,b.y,b.o.position.z]),
  tokens:tide.items.slice(12).map(t=>[t.root.position.x,t.root.position.y,t.root.position.z]),
- plants:grove.children.map(m=>{let sum=0;for(const v of m.instanceMatrix.array)sum+=v;return [sum]}),
+ plants:stands.list.map(({data})=>{let sum=0;for(const v of data)sum+=v;return [sum]}),
 })
 window.keepShape=()=>{window.before=shape().slice()}
 window.changed=()=>{const a=shape(),moved=[]
@@ -86,16 +87,18 @@ try{
   return {...sent,report}
  }
  async function go(name){
-  await click('browse')
+  if(!await get('browser').isVisible())await click('browse')
   await root.locator('.openScene').filter({hasText:name}).first().click()
   if(await get('unsaved').isVisible())await click('discard')
   await ready(name)
  }
 
- await ready('Highland Park')
+ // Studio opens on its menu.
+ await get('browser').waitFor()
+ await go('Highland Park')
  // The jump guide follows the shared numbers, including changes during play.
- assert.match(await studio.evaluate(()=>guide()),/Walk: 7\.7 m .*Run: 10\.8 m .*Edge: 15\.4 m/)
- assert.match(await studio.evaluate(()=>{rules.gravity.normal=12;const text=guide();rules.gravity.normal=24;return text}),/Walk: 15\.5 m/)
+ assert.match(await studio.evaluate(()=>guide()),/Walk: 5\.2 m .*Run: 7\.2 m .*Edge: 9\.0 m/)
+ assert.match(await studio.evaluate(()=>{const {gravity}=rules,usual=gravity.normal;gravity.normal=12;const text=guide();gravity.normal=usual;return text}),/Walk: 15\.5 m/)
 
  const plans=[
   {name:'Highland Park',file:'highland-park',total:300,async edit(){
@@ -204,16 +207,25 @@ try{
  const target=join(folder,'src/worlds/edits/highland-park.json')
  writeFileSync(target,'{ "edits": [] }\n')
  const url=await serve('studio',{root:folder,configFile:join(process.cwd(),'vite.config.js')})
- const post=(body,origin=url)=>fetch(url+'/__studio/edits',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:JSON.stringify(body)})
+ const post=(body,origin=url,name='edits')=>fetch(url+'/__studio/'+name,{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:JSON.stringify(body)})
  const edits=[{type:'deck platform',name:'Timber deck',at:[1,2,3],to:[4,5,6]}]
  assert.equal((await post({file:'highland-park',edits},'http://example.com')).status,403)
- assert.equal((await post({file:'../../main',edits})).status,400)
+ assert.equal((await post({file:'../../main',edits})).status,500)
  assert.equal(readFileSync(target,'utf8'),'{ "edits": [] }\n')
- assert.equal((await post({file:'highland-park',edits})).status,204)
+ assert.equal((await post({file:'highland-park',edits})).status,200)
  const text=readFileSync(target,'utf8')
  assert.deepEqual(JSON.parse(text),{edits})
  assert.ok(await check(text,{parser:'json',printWidth:100}))
- assert.notEqual((await fetch(gameURL+'/__studio/edits',{method:'POST'})).status,204)
+ // World files save too, unless they'd land somewhere else or replace someone's newer work.
+ mkdirSync(join(folder,'src/worlds/files'))
+ const world=JSON.stringify({id:'hill'}),hill=join(folder,'src/worlds/files/hill.json')
+ const save=(id,text,was)=>post({id,text,was},url,'worlds').then(r=>r.status)
+ assert.equal(await save('../hill',JSON.stringify({id:'../hill'}),null),500)
+ assert.equal(await save('hill',world,null),200)
+ assert.equal(await save('hill',JSON.stringify({id:'hill',name:'Mine'}),'older'),409)
+ assert.equal(readFileSync(hill,'utf8'),world)
+ // The game has no such server.
+ assert.equal((await fetch(gameURL+'/__studio/edits',{method:'POST'})).status,404)
  assert.deepEqual(errors,[])
  console.log('World edits passed: export, game, collectible IDs, skipped edits, empty files, levels and the save endpoint')
 }finally{

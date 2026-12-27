@@ -1,9 +1,10 @@
+import './helpers/no-screen.mjs'
 import * as T from 'three'
 import { createGrid } from '../src/worlds/shared/grid.js'
-import { sculpt } from '../src/worlds/format/sculpt.js'
-import * as editor from '../src/studio/project.js'
+import { createGround } from '../src/worlds/shared/ground.js'
+import { sculpt, terrainHit } from '../src/worlds/format/sculpt.js'
 for (const isles of [false, true]) {
-  const surface = createGrid({ region: { isles } })
+  const surface = createGrid({ region: { wide: isles } })
   const { grid, heights } = surface
   if (isles) {
     grid.xGrid = grid.zGrid = surface.wideGrid
@@ -19,6 +20,13 @@ for (const isles of [false, true]) {
     heights[i] = Math.sin(x * 0.02) + Math.cos(z * 0.03)
     attr.setXYZ(i, x, heights[i], z)
   }
+  const ground = createGround(new T.Group(), {
+    geometry: mesh.geometry,
+    material: mesh.material,
+    grid,
+    heights,
+  })
+  ground.editable()
   const original = heights.slice(),
     ray = new T.Raycaster()
   const totals = [],
@@ -28,13 +36,11 @@ for (const isles of [false, true]) {
     const x = i * 1.15 - 25
     ray.set(new T.Vector3(x, 42, 34), new T.Vector3(0.12, -1, -0.73).normalize())
     const t = performance.now()
-    const p = editor.terrainHit
-      ? editor.terrainHit(surface, ray.ray)
-      : ray.intersectObject(mesh)[0].point
+    const p = terrainHit(surface, ray.ray)
     const t1 = performance.now()
     sculpt(
       surface,
-      mesh,
+      ground,
       original,
       [{ x: p.x, z: p.z, radius: 12, strength: 0.25, mode: 'Raise' }],
       true,

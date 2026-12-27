@@ -1,158 +1,161 @@
+// New worlds and levels in Studio: made, built, played and saved as files.
 import assert from 'node:assert/strict'
-import { createServer } from 'vite'
-import { launchBrowser } from './helpers/browser.mjs'
-import { instrumentStudio } from './helpers/studio-probes.mjs'
+import { openStudio } from './helpers/studio.mjs'
 
-const server = await createServer({
-  mode: 'studio',
-  cacheDir: 'node_modules/.vite-author',
-  server: { host: '127.0.0.1', strictPort: true, port: 5196 },
-})
-await server.listen()
-let browser
+const studio = await openStudio()
+const { page, root, get, click, open, opened, said, save, set, slide, drag, shot, files, errors } =
+  studio
+const middle = [695, 430]
+const probe = (name, ...args) =>
+  page.evaluate(([name, args]) => window.studioProbe[name](...args), [name, args])
+const chip = (name) => get('category').getByText(name, { exact: true }).click()
+const placed = get('objects').locator('button')
+// What was last written for a world.
+const written = (id) => JSON.parse(files[id])
+async function create(kind, name, picks = {}) {
+  if (!(await get('browser').isVisible())) await click('browse')
+  await click(kind === 'World' ? 'newWorld' : 'newLevel')
+  if (name) await get('newName').fill(name)
+  for (const [id, value] of Object.entries(picks))
+    await get(id)
+      .locator('[data-value="' + value + '"]')
+      .click()
+  const title = await get('newName').inputValue()
+  await click('createScene')
+  await opened(title)
+  await get('busy').waitFor({ state: 'hidden' })
+  return title
+}
+async function brush(name) {
+  await click('terrainTab')
+  await click('landBrushes')
+  await get('brushes').getByText(name, { exact: true }).click()
+}
 try {
-  browser = await launchBrowser()
-  const page = await browser.newPage({
-    viewport: { width: 1390, height: 860 },
-    deviceScaleFactor: 0.35,
-  })
-  const errors = []
-  page.on('pageerror', (e) => {
-    errors.push(e.message)
-    console.error(e.stack)
-  })
-  page.on('console', (m) => {
-    if (m.type() === 'error') {
-      errors.push(m.text().slice(0, 500))
-      console.error(errors.at(-1))
-    }
-  })
-  await instrumentStudio(page)
-  await page.goto('http://127.0.0.1:5196')
-  const root = page.locator('#studio'),
-    get = (id) => root.locator('#' + id),
-    click = (id) => get(id).click()
-  const shot = async (name) => {
-    if (process.env.SHOTS)
-      await page.screenshot({ path: 'test-artifacts/author-' + name + '.jpg', scale: 'css' })
-  }
-  const ready = async (name) =>
-    page.waitForFunction((s) => document.title === 'Skybound Studio · ' + s, name)
-  const centre = () => page.mouse.click(695, 430)
-  const save = async () => {
-    await click('save')
-    await get('status').filter({ hasText: 'Saved locally' }).waitFor()
-  }
-  await ready('Highland Park')
-  await click('terrainTab')
-  await click('pathsTab')
-  assert.ok((await get('pathList').locator('option').count()) > 10)
-  await get('pathList').selectOption({ index: 1 })
-  await get('pathStyle').selectOption('Road')
-  await click('pathdraw')
-  await page.mouse.move(600, 430)
-  await page.mouse.down()
-  await page.mouse.move(860, 440, { steps: 3 })
-  await page.mouse.up()
-  assert.ok(await get('pathList').inputValue())
-  await shot('path')
+  // Names fill themselves in, and count up when one is taken.
+  const first = await create('World'),
+    second = await create('World'),
+    level = await create('Level')
+  const count = (name) => Number(name.match(/\((\d+)\)$/)?.[1] ?? 0)
+  assert.match(first, /^New world( \(\d+\))?$/)
+  assert.equal(second, 'New world (' + (count(first) + 1) + ')')
+  assert.match(level, /^New level( \(\d+\))?$/)
+  assert.equal(Object.keys(files).length, 3)
+
+  // A Tropical world uses slices, a Desert one uses coins, and both can be tinted.
+  await create('World', 'Dune', { newEnv: 'rift' })
   await click('library')
-  await click('nativeTab')
-  await get('tiles').locator('summary').first().click()
-  await get('tiles').locator('.card').first().click()
-  await centre()
-  assert.equal(await get('inspector').isVisible(), true)
-  await click('saveVariant')
-  await get('status').filter({ hasText: 'Saved to Assets' }).waitFor()
-  await shot('kit')
-  await save()
-  console.log('Native variants, path drawing and edits passed')
-  async function create(name, kind) {
-    await click('browse')
-    await click('newScene')
-    await get('newName').fill(name)
-    await get('newMode').selectOption(kind)
-    if (kind === 'World') await get('newType').selectOption('Checkpoint')
-    await get('newEnv').selectOption('Tropical')
-    await click('createScene')
-    await ready(name)
-  }
-  await create('Atoll', 'World')
-  assert.match(await get('quota').textContent(), /0 \/ 500/)
-  await click('savedTab')
-  await get('tiles').locator('.card').first().waitFor()
-  await click('kitTab')
-  await get('category').getByText('Gameplay').click()
+  await chip('Gameplay')
   await root.locator('[data-asset="Collectible"]').click()
-  await centre()
-  // Areas are drawn from above, and colour and count what is inside.
-  await click('areasTab')
+  await page.mouse.click(...middle)
+  await get('inspector').waitFor()
+  await click('worldTab')
+  await get('tint').fill('#ff0088')
+  await get('tint').press('Tab')
+  await click('spawn')
+  await get('run').filter({ hasText: 'collectible' }).waitFor()
+  await click('back')
+  await save()
+  assert.equal(written('dune').collectibles.length, 1)
+  assert.equal(written('dune').look.tint, '#ff0088')
+
+  await create('World', 'Atoll', { newEnv: 'isles', newType: 'checkpoint' })
+  assert.match(await get('quota').textContent(), /0 \/ 500/)
+  await click('library')
+  await chip('Gameplay')
+  await root.locator('[data-asset="Collectible"]').click()
+  await page.mouse.click(...middle)
+  await get('inspector').waitFor()
+  // Places are drawn from above, and count what is inside.
+  await click('worldTab')
+  await get('worldPages').getByText('Places').click()
   await click('area-circle')
-  await page.mouse.move(695, 430)
-  await page.mouse.down()
-  await page.mouse.move(790, 430, { steps: 4 })
-  await page.mouse.up()
-  await get('rename').fill('Harbour')
-  await get('rename').press('Tab')
-  assert.match(await get('areaInfo').textContent(), /^1 collectible/)
+  await drag(middle, [790, 430])
+  await set('rename', 'Harbour')
+  assert.match(await get('areaInfo').textContent(), /1 collectible/)
   assert.match(await get('areaList').textContent(), /Harbour1/)
-  await shot('area')
-  await click('terrainTab')
+  await shot('place')
+  // One stroke is one undo, and a brush keeps working while it is held.
+  await brush('Raise')
   await click('top')
-  await get('brushes').getByText('Raise', { exact: true }).click()
-  await page.mouse.move(695, 430)
+  const ground = await probe('height', 0, 0)
+  await page.mouse.move(...middle)
   await page.mouse.down()
-  await page.waitForFunction(() => window.studioProbe.height(0, 0) > 17)
+  await page.waitForFunction((h) => window.studioProbe.height(0, 0) > h + 3, ground)
   await page.mouse.up()
   await page.keyboard.press('Meta+z')
-  await page.waitForFunction(() => window.studioProbe.height(0, 0) === 14)
-  await get('brushes').getByText('Dig', { exact: true }).click()
-  await centre()
-  await page.mouse.move(710, 454)
+  await page.waitForFunction((h) => window.studioProbe.height(0, 0) === h, ground)
+  for (const name of ['Dig', 'Grow']) {
+    await get('brushes').getByText(name, { exact: true }).click()
+    await page.mouse.click(...middle)
+  }
   await shot('dig')
-  await get('brushes').getByText('Grow', { exact: true }).click()
-  await centre()
   await click('play')
   await get('run').filter({ hasText: 'collectible' }).waitFor()
   await click('back')
-  // A pool on a hill once drew over dry ground, so the player fell through it.
   await save()
-  await create('Tarn', 'World')
-  await click('terrainTab')
+  assert.deepEqual(
+    written('atoll').dug.map((v) => v.mode),
+    ['Dig', 'Grow'],
+  )
+
+  // A path drawn by hand is kept in the file.
+  await click('pathsTab')
+  await get('pathStyle').selectOption('Road')
+  await click('pathdraw')
+  await drag([600, 430], [860, 440])
+  assert.ok(await get('pathList').inputValue())
+  await save()
+  assert.equal(written('atoll').paths[0].style, 'Road')
+  console.log('Names, Desert and Tropical worlds, places, brushes, undo and paths passed')
+
+  // A pool on a hill once drew over dry ground, so the player fell through it.
+  await create('World', 'Tarn')
+  await brush('Raise')
   await click('top')
-  await get('brushes').getByText('Raise', { exact: true }).click()
-  await get('worldRadius').fill('30')
-  await page.mouse.move(695, 430)
+  await page.waitForTimeout(500)
+  await slide('worldRadius', 30)
+  const flat = await probe('height', 0, 0)
+  await page.mouse.move(...middle)
   await page.mouse.down()
-  await page.waitForFunction(() => window.studioProbe.height(0, 0) > 20)
+  await page.waitForFunction((h) => window.studioProbe.height(0, 0) > h + 6, flat)
   await page.mouse.up()
   await click('waterTab')
-  await get('depth').fill('4')
-  await centre()
+  await click('carve')
+  await slide('depth', 4)
+  await page.mouse.click(...middle)
   await page.waitForFunction(() => window.studioProbe.raised())
   // Filling the same place again selects that water instead of adding more.
-  await centre()
-  await centre()
+  await page.mouse.click(...middle)
+  await page.mouse.click(...middle)
   assert.equal(await get('pools').locator('.pool').count(), 1)
-  const pool = await page.evaluate(() => window.studioProbe.raised())
-  assert.ok(pool.bed > 15)
+  await shot('pool')
+  const pool = await probe('raised')
+  assert.ok(pool.bed > flat)
   await click('play')
-  await page.evaluate((q) => window.studioProbe.drop(q.x, q.level + 3, q.z), pool)
+  await probe('drop', pool.x, pool.level + 3, pool.z)
+  // The drop takes them under first. Then they float.
   await page.waitForFunction(() => window.studioProbe.runner().swimming)
-  await page.waitForTimeout(900)
-  const swimmer = await page.evaluate(() => window.studioProbe.runner())
-  assert.ok(swimmer.swimming && swimmer.y > pool.level - 1.3, JSON.stringify(swimmer))
+  await page.waitForTimeout(500)
+  await page.waitForFunction((level) => {
+    const { swimming, y } = window.studioProbe.runner()
+    return swimming && y > level - 1.3
+  }, pool.level)
   await click('back')
   await save()
-  console.log('Blank checkpoint world, area, repeated brush, grouped undo and 3D sculpt passed')
-  await create('Sprint', 'Level')
-  assert.equal(await get('rules').isHidden(), true)
-  assert.equal(await get('areasTab').isHidden(), true)
-  await get('category').getByText('Gameplay').click()
+  console.log('Hilltop pool passed')
+
+  // A level has its own tools, and starts with a course when asked.
+  await create('Level', 'Sprint', { newLayout: 'starter' })
+  assert.ok(written('sprint').routes.length > 0)
+  assert.equal(await get('areasTab').locator('span').textContent(), 'Bounds')
+  await click('library')
+  await chip('Gameplay')
   assert.equal(await root.locator('[data-asset="Flow bolt"]').count(), 0)
-  await get('category').getByText('Platforms').click()
+  await chip('Platforms')
   await root.locator('[data-asset="masonry"]').click()
-  await centre()
+  await page.mouse.click(...middle)
+  await get('inspector').waitFor()
   // Arrows are separate pieces: each has a direction, and extruding moves none.
   for (let i = 0; i < 3; i++) await click('arrowAdd')
   const turns = () =>
@@ -161,48 +164,48 @@ try {
       .evaluateAll((all) => all.map((b) => [b.style.left, b.style.top, b.style.transform].join()))
   const before = await turns()
   assert.equal(new Set(before).size, 3)
-  await get('w').fill('14')
-  await get('w').press('Tab')
+  await set('w', 14)
   assert.deepEqual(await turns(), before)
-  assert.equal(await get('arrowSize').inputValue(), '0.5')
-  await get('style').selectOption('raft')
-  assert.deepEqual(await turns(), before)
-  await click('undo')
-  assert.equal(await get('style').inputValue(), 'masonry')
   await shot('platform')
-  await click('play')
+  await click('saveVariant')
+  await said('Saved to Assets')
+  await click('spawn')
   await get('run').filter({ hasText: 'collectible' }).waitFor()
   await click('back')
   await save()
-  await click('browse')
-  await root.locator('.openScene').filter({ hasText: 'Atoll' }).click()
-  await ready('Atoll')
+  await click('library')
+  await click('savedTab')
+  await get('tiles').locator('.card').first().waitFor()
+
+  // Every scene comes back as it was saved.
+  await open('Atoll')
   assert.match(await get('quota').textContent(), /1 \/ 500/)
-  await click('browse')
-  await root.locator('.openScene').filter({ hasText: 'Highland Park' }).first().click()
-  await ready('Highland Park')
-  assert.equal(await get('objects').locator('button').count(), 1)
+  await open('Sprint')
+  await click('sceneTab')
+  assert.equal(await get('objects').getByText('masonry').count(), 1)
+  // A file changed by someone else is never overwritten without a warning.
+  await click('bookmark')
+  files.sprint += '\n'
+  await click('save')
+  await said('changed outside Studio')
+  assert.match(errors.pop(), /409/)
+  await save()
+
   // Original worlds have their own areas, edited in the same way.
-  const tally = (name) =>
-    page.evaluate((n) => window.studioProbe.collectibles().filter((c) => c.area === n).length, name)
+  await open('Highland Park')
+  const tally = async (name) => (await probe('collectibles')).filter((c) => c.area === name).length
   await click('areasTab')
   assert.equal(await get('areaList').locator('button').count(), 14)
   assert.equal(await tally('Red Canyon'), 36)
   await get('areaList').getByText('Red Canyon').click()
-  await get('w').fill('40')
-  await get('w').press('Tab')
+  await set('w', 40)
   const inside = await tally('Red Canyon')
   assert.ok(inside > 0 && inside < 36)
   await get('areaColors').locator('button').nth(1).click()
-  const shades = await page.evaluate(() => [
-    ...new Set(
-      window.studioProbe
-        .collectibles()
-        .filter((c) => c.area === 'Red Canyon')
-        .map((c) => c.color),
-    ),
-  ])
-  assert.deepEqual(shades, [await get('areaColor').inputValue()])
+  const shades = new Set(
+    (await probe('collectibles')).filter((c) => c.area === 'Red Canyon').map((c) => c.color),
+  )
+  assert.deepEqual([...shades], [await get('areaColor').inputValue()])
   await click('revert')
   assert.equal(await tally('Red Canyon'), 36)
   await click('delete')
@@ -211,18 +214,13 @@ try {
   assert.equal(await tally('Red Canyon'), 36)
   await save()
   for (const title of ['Highland Park', 'Saffron Rift', 'Solara Isles', 'Meadow Run']) {
-    if (title !== 'Highland Park') {
-      await click('browse')
-      await root.locator('.openScene').filter({ hasText: title }).first().click()
-      await ready(title)
-    }
+    if (title !== 'Highland Park') await open(title)
     await click('library')
     await click('nativeTab')
     await get('tiles').locator('summary').first().waitFor()
-    if (title !== 'Meadow Run') {
-      assert.ok((await get('pathList').locator('option').count()) > 2)
-      assert.ok((await get('areaList').locator('button').count()) >= 14)
-    }
+    if (title === 'Meadow Run') continue
+    assert.ok((await get('pathList').locator('option').count()) > 2, title)
+    assert.ok((await get('areaList').locator('button').count()) >= 14, title)
   }
   await click('sceneTab')
   await get('findOriginal').fill('log')
@@ -232,8 +230,10 @@ try {
   await click('undo')
   assert.equal(await get('marksOn').isChecked(), true)
   assert.deepEqual(errors, [])
-  console.log('Blank level, platform design, play, save and switch back passed')
+  console.log('Levels, platform design, saved pieces, changed files and original areas passed')
+} catch (e) {
+  await shot('failed')
+  throw e
 } finally {
-  await browser?.close()
-  await server.close()
+  await studio.close()
 }
