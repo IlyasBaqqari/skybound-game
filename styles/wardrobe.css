@@ -1,22 +1,18 @@
 #outfits,#unlocked,#wardrobe button{display:flex;align-items:center;justify-content:center}
 #outfits{gap:7px;position:relative}
 #outfits svg{width:18px;height:18px}
-#outfits.newLook::after{content:"";position:absolute;right:3px;top:1px;width:8px;height:8px;background:#f3cf65;border-radius:50%;box-shadow:0 0 8px #edab12}
+#outfits.newLook::after{content:"";position:absolute;right:3px;top:1px;width:8px;height:8px;background:var(--gold);border-radius:50%;box-shadow:0 0 8px #edab12}
 #unlocked{position:fixed;top:12%;left:50%;transform:translateX(-50%);white-space:nowrap;height:46px;gap:10px;border:1px solid var(--look);z-index:2;animation:popLook .35s ease-out}
 #unlocked svg{color:var(--look)}
 @keyframes popLook{from{opacity:0;transform:translate(-50%,-15px)}}
-#wardrobe{color:white;background:#142a30;border:1px solid #5d7477;box-shadow:0 16px 80px #0c1d2294;max-width:none;width:min(828px,95vw);max-height:96dvh;padding:22px 26px 12px;border-radius:26px;margin:auto;font:600 16px Barlow,sans-serif;touch-action:pan-y}
+#wardrobe{max-width:none;width:min(828px,95vw);max-height:96dvh;padding:22px 26px 12px;margin:auto;font:600 16px Barlow,sans-serif;}
 #wardrobe.measuring{display:block;position:fixed;visibility:hidden}
-#wardrobe::backdrop{background:#0f2328a3;backdrop-filter:blur(7px)}
 .lockerHead,.tally,.caption span,.lock{display:flex;align-items:center}
 .lockerHead{white-space:nowrap;gap:20px;margin-bottom:18px}
 #wardrobe h3{text-transform:uppercase;font:italic 800 39px/1 'Barlow Condensed';margin:0;letter-spacing:.6px}
-.tally{gap:5px;margin-left:auto;font-weight:700;color:#ccc4b2}
-.tally i{display:block;transform:rotate(25deg);border:4px solid #f2ca53;box-shadow:2px 1px #e27d11,inset -1px -1px #e27d11;border-radius:50%;width:16px;height:20px;margin-right:6px}
+.tally{gap:5px;margin-left:auto;font-weight:700;color:var(--soft)}
+.tally i{display:block;transform:rotate(25deg);border:4px solid var(--gold);box-shadow:2px 1px #e27d11,inset -1px -1px #e27d11;border-radius:50%;width:16px;height:20px;margin-right:6px}
 #worldCount{font-size:20px;color:white}
-#closeLooks{background:#284249;width:38px;height:38px;padding:0;border-radius:50%;box-shadow:none}
-#closeLooks:hover{background:#3b5860}
-#closeLooks:focus:not(:focus-visible){outline:none}
 .closet{display:grid;grid-template-columns:1.06fr 1fr;gap:22px;height:clamp(385px,65dvh,482px)}
 #stage{position:relative;isolation:isolate;overflow:hidden;border-radius:18px;background:linear-gradient(165deg,#23424b,#729ea5 55%,#193138);box-shadow:inset 0 0 0 1px #ffffff18}
 #stage:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 82%,var(--look),transparent 78%);opacity:.85}
@@ -32,12 +28,12 @@
 .options,#looks{display:grid;min-height:0}
 .options{grid-template-rows:1fr}
 #looks{grid-template-rows:repeat(5,1fr);gap:7px}
-#looks button{justify-content:flex-start;gap:15px;background:#203941;box-shadow:none;text-align:left;border:2px solid transparent;width:100%;height:100%;min-height:0;padding:5px 14px 5px 6px;font-size:18px;font-weight:700}
-#looks button:hover{background:#2c4850}
-#looks button[aria-pressed=true]{border-color:var(--tint);background:color-mix(in srgb,var(--tint) 11%,#1b343b)}
+#looks button{justify-content:flex-start;gap:15px;background:var(--raised);box-shadow:none;text-align:left;border:2px solid transparent;width:100%;height:100%;min-height:0;padding:5px 14px 5px 6px;font-size:18px;font-weight:700}
+#looks button:hover{background:var(--control)}
+#looks button[aria-pressed=true]{border-color:var(--tint);background:color-mix(in srgb,var(--tint) 11%,var(--deep))}
 #looks canvas{height:100%;max-height:65px;aspect-ratio:1;width:auto;background:linear-gradient(150deg,color-mix(in srgb,var(--tint) 65%,#274047),#152a2f);border-radius:9px}
-#looks em{display:block;color:#d8d1c0;font:600 13px Barlow;margin-top:3px}
-.lock{margin-left:auto;font-size:13px;color:#86ddbd;gap:4px}
+#looks em{display:block;color:var(--soft);font:600 13px Barlow;margin-top:3px}
+.lock{margin-left:auto;font-size:13px;color:var(--mint);gap:4px}
 #wardrobe .lock:empty{display:none}
 #looks button:not([data-worn]) .lock{color:#a3bab2}
 #saveWarning{margin-top:8px;font-size:14px}
@@ -50,7 +46,7 @@
  #looks canvas{max-height:50px}
 }
 @media(max-width:610px){
- #wardrobe{width:min(440px,96vw);border-radius:19px}
+ #wardrobe{width:min(440px,96vw)}
  .lockerHead{margin-bottom:10px;gap:12px}
  .tally{font-size:13px}
  #worldCount{font-size:16px}
@@ -74,7 +70,6 @@
  #wardrobe{width:min(95vw,700px);padding:9px 14px}
  .closet{height:max(216px,96dvh - 98px)}
  .lockerHead{margin-bottom:7px}
- #closeLooks{width:32px;height:32px}
  #looks button{padding-block:2px;font-size:15px}
  #looks em{display:inline;margin-left:6px;font-size:11px}
  #looks{gap:4px}
@@ -85,11 +80,11 @@
 
 #kitTabs{display:flex;align-items:center;gap:9px}
 #kitTabs i{width:1px;height:24px;background:#577175}
-.tabSet,#gearViews{display:flex;align-items:center;gap:3px;background:#0d1f24;padding:4px;border-radius:13px}
+.tabSet,#gearViews{display:flex;align-items:center;gap:3px;background:var(--well);padding:4px;border-radius:13px}
 #kitTabs [hidden],#gearViews[hidden]{display:none}
-#kitTabs button,#gearViews button{position:relative;background:transparent;border-radius:9px;height:34px;padding:0 15px;color:#d8d1c1;font-weight:700;box-shadow:none}
-#kitTabs button[aria-pressed=true]{background:#ec5c2e;color:white}
-#kitTabs .newLook::after{content:"";position:absolute;right:2px;top:2px;width:8px;height:8px;border-radius:50%;background:#f2ca53}
+#kitTabs button,#gearViews button{position:relative;background:transparent;border-radius:9px;height:34px;padding:0 15px;color:var(--soft);font-weight:700;box-shadow:none}
+#kitTabs button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+#kitTabs .newLook::after{content:"";position:absolute;right:2px;top:2px;width:8px;height:8px;border-radius:50%;background:var(--gold)}
 #kitTabs button:hover,#gearViews button:hover{color:white}
 #gearViews{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:1;background:#10242ad4}
 #gearViews button{height:34px;padding:0 13px}
@@ -105,12 +100,12 @@
 .kitHelp{font-size:14px;color:#e5dfd3}
 #patterns{display:flex;flex-direction:column;position:relative;overflow-y:auto;gap:6px;padding-right:6px;scrollbar-width:thin;scrollbar-color:#5c7478 transparent;overscroll-behavior:contain}
 #wardrobe #patterns,#wardrobe #patterns *{touch-action:pan-y}
-#patterns button{flex:none;width:100%;height:58px;background:#203941;box-shadow:none;border:2px solid transparent;justify-content:flex-start;text-align:left;padding:5px 10px;gap:12px;font-weight:700}
-#patterns button:hover{background:#2c4850}
-#patterns button[aria-pressed=true]{border-color:var(--tint);background:color-mix(in srgb,var(--tint) 11%,#1b343b)}
+#patterns button{flex:none;width:100%;height:58px;background:var(--raised);box-shadow:none;border:2px solid transparent;justify-content:flex-start;text-align:left;padding:5px 10px;gap:12px;font-weight:700}
+#patterns button:hover{background:var(--control)}
+#patterns button[aria-pressed=true]{border-color:var(--tint);background:color-mix(in srgb,var(--tint) 11%,var(--deep))}
 #patterns canvas{width:61px;height:50px}
 #patterns button{padding-block:1px}
-#patterns em{display:block;font:600 13px Barlow;color:#d8d1c0;margin-top:2px}
+#patterns em{display:block;font:600 13px Barlow;color:var(--soft);margin-top:2px}
 #patterns button:not([data-worn]) .lock{color:#a3bab2}
 #unlocked{max-width:94vw;white-space:normal;height:auto;min-height:46px;padding-block:6px}
 #unlocked svg{flex-shrink:0}
@@ -133,7 +128,6 @@
  #worldCount{font-size:15px}
  .tally{gap:3px}
  .tally i{margin-right:3px}
- #closeLooks{width:32px;height:32px}
  #unlocked{font-size:14px;width:max-content}
 }
 @media(max-width:380px){
@@ -152,17 +146,13 @@
  #patterns button{height:45px}
 }
 
-#overlay #resetProgress{width:max-content;margin:14px auto 0;padding:0 12px;height:34px;gap:7px;background:transparent;box-shadow:none;color:#ffc0b2;font-size:14px}
-#overlay #resetProgress[hidden]{display:none}
-#overlay #resetProgress:is(:hover,:focus-visible){background:#f1846d21;color:white}
-#resetPrompt{width:min(390px,92vw);margin:auto;padding:26px;border:1px solid #5c7275;border-radius:22px;background:#142a30;color:white;box-shadow:0 15px 70px #0a181c9c;text-align:center;font:600 16px Barlow,sans-serif}
-#resetPrompt::backdrop{background:#0b191db8;backdrop-filter:blur(4px)}
+#resetPrompt{width:min(390px,92vw);margin:auto;padding:26px;text-align:center;font:600 16px Barlow,sans-serif}
 #resetTitle{text-transform:uppercase;margin:0;font:italic 800 33px/1.1 'Barlow Condensed';}
 #resetExplanation{margin:14px 0 8px;line-height:1.45}
 #resetPrompt span{color:#ffb7a9;font-weight:700}
 #resetPrompt div{display:grid;grid-template-columns:1fr 1.3fr;gap:12px;margin-top:22px}
 #resetPrompt button{height:44px;font-size:15px;padding:0 6px;white-space:nowrap}
-#cancelReset{background:#334d55}
+#cancelReset{background:var(--control)}
 #confirmReset{background:#ce383a}
 #resetPrompt button:hover{filter:brightness(1.18)}
 #resetPrompt button:focus-visible{outline:2px solid white;outline-offset:2px}

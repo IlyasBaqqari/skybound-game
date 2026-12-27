@@ -1,17 +1,11 @@
-#score:disabled{cursor:default;opacity:1;color:white;background:var(--dark)}
-#score:enabled:hover{background:#2a4951}
-#milestones{--mint:#84dbbb;--gold:#f4ce73;--edge:clamp(15px,2.5vw,32px);background:#142c33;color:white;max-width:96vw;width:min(1060px,94vw);max-height:95dvh;padding:var(--edge);border-radius:25px;border:1px solid #567175;box-shadow:0 24px 90px #0a181c8c;overflow:hidden}
-#milestones::backdrop{background:#0d1e229c;backdrop-filter:blur(7px)}
+#milestones{--mint:#84dbbb;--gold:#f4ce73;--edge:clamp(15px,2.5vw,32px);max-width:96vw;width:min(1060px,94vw);max-height:95dvh;padding:var(--edge);overflow:hidden}
 .rewardsHead,#rewardsCount{display:flex;align-items:center;gap:14px}
 .rewardsHead{margin-bottom:18px}
 #rewardsRegion,.rewardCopy b{color:#f08a5c;font-size:13px;letter-spacing:2px;text-transform:uppercase;font-weight:700}
 #milestones :is(h2,h3){text-transform:uppercase;margin:3px 0 0;font:italic 800 clamp(28px,4vw,42px)/1 'Barlow Condensed'}
 #rewardsCount{margin-left:auto;font-size:26px;font-weight:700;gap:7px;font-variant-numeric:tabular-nums}
-#rewardsCount span{font-size:.73em;color:#cec6b4}
+#rewardsCount span{font-size:.73em;color:var(--soft)}
 #rewardsCount i{width:20px;height:25px;transform:rotate(22deg);border:5px solid #f1bd43;border-radius:50%;box-shadow:inset 2px -1px #eb7d12,2px 1px #eb7d12;margin-right:5px}
-#closeRewards{border-radius:50%;background:#2b474f;width:38px;height:38px;padding:0}
-#closeRewards:hover{background:#3f5c64}
-#closeRewards:focus:not(:focus-visible){outline:none}
 #highlight{isolation:isolate;position:relative;display:flex;align-items:center;overflow:hidden;height:clamp(156px,33dvh,285px);border-radius:18px;background:linear-gradient(135deg,#60bde5,#90dfdf 65%,#78c7e9)}
 #highlight:before,#highlight:after{content:"";position:absolute;inset:0;z-index:-1}
 #highlight:before{background:linear-gradient(white 23%,#93ada4 34%,#2b997f 58%,#1d444f);clip-path:polygon(0 65%,24% 28%,38% 51%,50% 34%,56% 54%,70% 12%,81% 49%,92% 30%,100% 63%,100% 100%,0 100%)}
@@ -37,7 +31,7 @@ svg.rewardArt{stroke:none!important}
 #rewardTrack li{position:absolute;top:0;left:var(--at);transform:translateX(-50%);width:11%;display:flex;flex-direction:column;align-items:center;color:#9db5ad;font-size:14px}
 #rewardTrack .medallion{height:calc(var(--axis) - var(--lane) - 14px);margin-bottom:var(--lane);display:grid;place-items:center}
 #rewardTrack canvas,#milestones .medallion .rewardArt{width:48px;height:48px;opacity:.8}
-#rewardTrack i{width:19px;height:19px;display:grid;place-items:center;background:#35555d;border-radius:50%;box-shadow:0 0 0 4px #142c33}
+#rewardTrack i{width:19px;height:19px;display:grid;place-items:center;background:#35555d;border-radius:50%;box-shadow:0 0 0 4px var(--deep)}
 #rewardTrack .earned{color:#e0dacd}
 #rewardTrack .earned i{background:var(--mint);color:#132d34}
 #milestones #rewardTrack i svg{width:76%;height:76%;stroke-width:3.5}
@@ -52,7 +46,7 @@ svg.rewardArt{stroke:none!important}
  #rewardTrack canvas,#milestones .medallion .rewardArt{height:35px;width:35px}
 }
 @media(orientation:landscape) and (max-height:590px){
- #milestones{padding:12px 20px;border-radius:18px}
+ #milestones{padding:12px 20px}
  .rewardsHead{margin-bottom:9px}
  #milestones h2{font-size:24px}
  #highlight{height:min(36dvh,180px)}
@@ -69,13 +63,12 @@ svg.rewardArt{stroke:none!important}
  #rewardTrack:after{font-size:12px;padding:2px 5px 9px;top:calc(var(--axis) - 28px)}
 }
 @media(orientation:portrait){
- #milestones{width:min(94vw,550px);padding:clamp(12px,4vw,24px);border-radius:19px}
+ #milestones{width:min(94vw,550px);padding:clamp(12px,4vw,24px)}
  .rewardsHead{margin-bottom:12px;gap:9px}
  #milestones h2{font-size:clamp(22px,6vw,30px)}
  #rewardsCount{gap:4px;font-size:clamp(17px,4.5vw,23px)}
  #rewardsCount i{transform:scale(.76) rotate(22deg);margin-right:1px}
  #rewardsRegion,.rewardCopy b{font-size:10px;letter-spacing:1px}
- #closeRewards{width:31px;height:31px}
  #highlight{height:clamp(125px,23dvh,185px)}
  #highlight h3{font-size:clamp(23px,6.9vw,36px);margin:4px 0 8px}
  .rewardCopy span{font-size:14px}
