@@ -25,6 +25,7 @@ export function sceneInfo(id) {
       text: skill,
       tone: color,
       view: cards[set].view,
+      legacy: true,
     }
   }
   const at = own === null ? id : worlds.findIndex((w) => w.id === own),
@@ -47,6 +48,7 @@ export function sceneInfo(id) {
     text:
       (world.level ? plural(steps, 'step') : plural(world.total, 'collectible')) + ' · ' + climate,
     view: views[world.climate],
+    legacy: at < legacyCount,
   }
 }
 
@@ -95,8 +97,15 @@ export function createScenes($, { store, files, load, current, unsaved, picture 
     if (open) return node('em', { textContent: unsaved() ? 'Open, not saved' : 'Open' })
     return changed.has(id) && node('em', { textContent: 'Edited' })
   }
+  // The original worlds and levels are built in code. Everything newer is a file.
+  const legacy = () =>
+    node('span', {
+      className: 'legacy',
+      textContent: 'Legacy',
+      title: 'Made in the older format. New worlds and levels are files.',
+    })
   function card(id, info, className = '') {
-    const view = node('span', { className: 'view' }, badge(id)),
+    const view = node('span', { className: 'view' }, info.legacy && legacy(), badge(id)),
       open = node(
         'button',
         { className: 'openScene', onclick: () => choose(id) },
@@ -121,7 +130,7 @@ export function createScenes($, { store, files, load, current, unsaved, picture 
       root = node(
         'section',
         { className: 'levelSet' },
-        node('div', { className: 'view' }),
+        node('div', { className: 'view' }, legacy()),
         node('h3', { textContent: title }),
         ...ids.map((id) => {
           const info = sceneInfo(id),
@@ -160,7 +169,10 @@ export function createScenes($, { store, files, load, current, unsaved, picture 
       if (scope === 'Edited' && !changed.has(id)) return false
       if (scope === 'Worlds' && info.kind !== 'world') return false
       if (scope === 'Levels' && info.kind !== 'level') return false
-      return [info.title, info.tag, info.text].join(' ').toLowerCase().includes(query)
+      return [info.title, info.tag, info.text, info.legacy ? 'legacy' : '']
+        .join(' ')
+        .toLowerCase()
+        .includes(query)
     }
     const group = (title, ids, className = '') => {
       const found = ids.filter(wanted)

@@ -118,8 +118,20 @@ dialog.small {
 }
 .view {
   display: block;
+  position: relative;
   background-position: 50% 40%;
   background-size: cover;
+}
+.legacy {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: #14292fd9;
+  color: var(--cream);
+  font-size: 12px;
+  font-weight: 700;
 }
 .sceneCard,
 .levelRow {
@@ -147,7 +159,6 @@ dialog.small {
   transform: translateY(-4px);
 }
 .sceneCard .view {
-  position: relative;
   aspect-ratio: 16 / 9;
   margin-bottom: 8px;
   border-radius: 4px;
