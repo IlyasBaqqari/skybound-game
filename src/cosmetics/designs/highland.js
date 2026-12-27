@@ -14,10 +14,9 @@ import {
   visor,
 } from '../robot.js'
 import { armBand, cuirass, gorget, legBand, pauldron } from '../armour.js'
-import { brick, join, limb } from '../clay.js'
+import { brick, join, limb, mix } from '../clay.js'
 
 const { PI, atan2, cos, exp, hypot, max, min, sin } = Math
-const mix = (a, b, t) => a + (b - a) * t
 
 // A soft hood pushed back off the helmet: a thick rolled collar, low under the chin and
 // high behind, with the bag of the hood hanging over the shoulders.

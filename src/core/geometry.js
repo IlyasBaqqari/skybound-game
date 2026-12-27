@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { boulder, crown, orb, rounded, turned } from './shapes.js'
 import { quality } from './quality.js'
-import { matter, matterOf, sceneryMaterial } from './art.js'
+import { matter, matterOf, of, sceneryMaterial } from './art.js'
 
 export function createGeometry() {
   const random = { seed: 11 }
@@ -150,12 +150,6 @@ export function createGeometry() {
     cloth.scale.set(Math.abs(long), tall, 1)
     if (long < 0) cloth.rotation.y = Math.PI
     return cloth
-  }
-
-  // Say what a piece is made of when its colour would not give it away.
-  function of(kind, obj) {
-    obj.userData.matter = matter[kind]
-    return obj
   }
 
   // A rounded form. Greenery comes out leafy, stone chipped, the rest smooth.
@@ -311,7 +305,6 @@ export function createGeometry() {
     box,
     rock,
     leaves,
-    of,
     chevron,
     post,
     pennant,

@@ -18,6 +18,11 @@ export const matter = {
   grass: 9,
   crystal: 10,
 }
+// Say what a piece is made of when its colour would not give it away.
+export function of(kind, piece) {
+  piece.userData.matter = matter[kind]
+  return piece
+}
 
 // Colour is a good guess at material across the kits: browns are timber, greys
 // are stone, creams are limewash and rounded greens are leaves.

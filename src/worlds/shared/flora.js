@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { matter as kinds, randomFrom } from '../../core/art.js'
+import { matter as kinds, of, randomFrom } from '../../core/art.js'
 import { crown as crownFull, crownFar, crownBlock, bead, boulder, limb } from '../../core/shapes.js'
 
 // Plant models, one unit tall. Level 0 is the full plant, level 1 drops what
@@ -17,12 +17,12 @@ function soften(geometry, [x, y, z], from, blend = 0.6) {
   let low = Infinity,
     high = -Infinity
   for (let i = 0; i < position.count; i++) {
-    if (matter.getX(i) !== 5) continue
+    if (matter.getX(i) !== kinds.leaf) continue
     low = Math.min(low, position.getY(i))
     high = Math.max(high, position.getY(i))
   }
   for (let i = 0; i < position.count; i++) {
-    if (matter.getX(i) !== 5) continue
+    if (matter.getX(i) !== kinds.leaf) continue
     n.fromBufferAttribute(normal, i)
     out.set(position.getX(i) - x, position.getY(i) - y, position.getZ(i) - z)
     const reach = out.length()
@@ -198,7 +198,7 @@ function crystal(sides = 6) {
   return g
 }
 
-export function createFlora({ mesh, group, leaves, of, shape }) {
+export function createFlora({ mesh, group, leaves, shape }) {
   const crown = (g, level, c, x, y, z, w, h, d) => {
     const o = leaves(g, c, x, y, z, w, h, d)
     o.geometry = [crownFull, crownFar, crownBlock][level]()

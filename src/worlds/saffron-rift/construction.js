@@ -2,7 +2,7 @@ import * as T from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 const { cos, sin, PI, abs, min, max } = Math
 const { lerp } = T.MathUtils
-import { matter, randomFrom } from '../../core/art.js'
+import { of, randomFrom } from '../../core/art.js'
 import {
   arch as opening,
   archivolt,
@@ -15,10 +15,6 @@ import {
 } from '../../core/shapes.js'
 import { teal, tile, bronze, gilt, ivory, umber } from './palette.js'
 
-const of = (kind, o) => {
-  o.userData.matter = matter[kind]
-  return o
-}
 // Decoration has its own dice, so it never moves a landing.
 const dice = randomFrom(71)
 const tileGlow = 0x4fcfb8

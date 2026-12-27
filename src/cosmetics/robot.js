@@ -1,18 +1,12 @@
 // The runner is one robot. Every outfit is this chassis with something worn over it, so
 // the proportions, the square helmet and the lit eyes never change between them.
 
-import { brick, join, limb, meet, rod } from './clay.js'
+import { brick, ease, join, limb, meet, mix, near, rod } from './clay.js'
 import { shape } from './sculpt.js'
 
 export const sides = [-1, 1]
 
-const { abs, atan2, exp, max, min, sin, PI } = Math
-const ease = (v, a, b) => {
-  const t = max(0, min(1, (v - a) / (b - a)))
-  return t * t * (3 - 2 * t)
-}
-const near = (v, at, reach) => exp(-(((v - at) / reach) ** 2))
-const mix = (a, b, t) => a + (b - a) * t
+const { abs, atan2, max, sin, PI } = Math
 
 const flip = ([x, y, z]) => [-x, y, z]
 // Add a shape made for the right side to the left as well.

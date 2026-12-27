@@ -2,14 +2,10 @@ import * as T from 'three'
 const { sin, PI, hypot, min, max } = Math
 const { lerp } = T.MathUtils
 import { isleSites } from './terrain.js'
-import { matter, randomFrom } from '../../core/art.js'
+import { of, randomFrom } from '../../core/art.js'
 import { arch, bead, crag, drape, hip, hull, limb, turned } from '../../core/shapes.js'
 import { navy, teal, wood, sand, foam, hot, basalt, hue, wash } from './palette.js'
 
-const of = (kind, o) => {
-  o.userData.matter = matter[kind]
-  return o
-}
 // Decoration has its own dice, so it never moves a landing.
 const dice = randomFrom(97)
 const pick = (list) => list[Math.floor(dice() * list.length)]

@@ -1,12 +1,7 @@
 import { waterline } from './valley.js'
 import * as T from 'three'
-import { matter } from '../../core/art.js'
+import { of } from '../../core/art.js'
 import { drape, hull, limb, turned } from '../../core/shapes.js'
-
-const of = (kind, o) => {
-  o.userData.matter = matter[kind]
-  return o
-}
 
 // A clump of bending stems, some carrying a seed head.
 export function reeds(parent, mesh, x, y, z, i) {

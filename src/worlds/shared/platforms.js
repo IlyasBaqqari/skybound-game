@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { of } from '../../core/art.js'
 import { arch, crag, hip } from '../../core/shapes.js'
 
 export function createPlatforms({
@@ -16,7 +17,7 @@ export function createPlatforms({
   cream,
 }) {
   const { ringGeometry, gold, areas } = collections
-  const { group, box, chevron, white, mesh, rand, navy, orange, mint, of, leaves } = geometry
+  const { group, box, chevron, white, mesh, rand, navy, orange, mint, leaves } = geometry
 
   function collectible(x, y, z) {
     const r = new T.Mesh(

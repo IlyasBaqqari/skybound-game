@@ -5,7 +5,7 @@ import { highlandPatterns } from './patterns/highland.js'
 import { onChest, sides, strap } from './robot.js'
 import { suitOpening } from '../player/suit-opening.js'
 import { pivots, sculptor } from './sculpt.js'
-import { createCanopies, shoulder } from './canopies.js'
+import { createCanopies, paintGroups, shoulder } from './canopies.js'
 import * as T from 'three'
 
 // Each place has its own half-panel illustration. Mirror it from the spine
@@ -133,15 +133,6 @@ function container(s) {
   )
 }
 
-function paintGroups(geometry, groups) {
-  let start = 0
-  geometry.setIndex(groups.flat())
-  groups.forEach((faces, i) => {
-    if (faces.length) geometry.addGroup(start, faces.length, i)
-    start += faces.length
-  })
-}
-
 export function flightGear(chest, runner, paint, limbs = []) {
   const suit = new T.Group()
   suit.position.y = 1.07
@@ -183,7 +174,6 @@ export function flightGear(chest, runner, paint, limbs = []) {
       const role = y === DOWN_SUIT - 1 ? 2 : x > 10 ? 1 : 0
       groups[role].push(...faces.slice(i, i + 6))
     }
-    cloak.clearGroups()
     paintGroups(cloak, groups)
     const wing = add(suit, cloak, plain)
     wing.frustumCulled = false

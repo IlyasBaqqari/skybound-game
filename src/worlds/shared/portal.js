@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { kinds, particlePool } from '../../effects/particles.js'
-import { createLightning, createRibbons } from '../../effects/energy.js'
+import { createLightning, createRibbons, lit } from '../../effects/energy.js'
 import { portalLight } from './portal-light.js'
 import { portalTravel, travelTime } from './portal-travel.js'
 import { beatCount, portalPrompt } from '../../ui/portal-prompt.js'
@@ -35,8 +35,8 @@ export function makePortal(scene, travel) {
   const metal = 0x283552,
     gold = 0xffad32,
     aqua = 0x44ffed
-  function add(geometry, color, y, lit = false) {
-    const mat = lit
+  function add(geometry, color, y, bright = false) {
+    const mat = bright
       ? new T.MeshBasicMaterial({ color })
       : new T.MeshStandardMaterial({ color, metalness: 0.28, roughness: 0.32 })
     const obj = new T.Mesh(geometry, mat)
@@ -128,12 +128,8 @@ export function makePortal(scene, travel) {
   const beam = new T.Mesh(
     new T.CylinderGeometry(3.98, 3.98, 5, 64, 1, true),
     new T.ShaderMaterial({
-      transparent: true,
+      ...lit,
       side: T.DoubleSide,
-      depthWrite: false,
-      blending: T.CustomBlending,
-      blendSrc: T.OneFactor,
-      blendDst: T.OneMinusSrcAlphaFactor,
       uniforms: { time: { value: 0 }, charge: { value: 0 }, fade: { value: 1 } },
       vertexShader:
         'varying vec2 v;varying vec3 n,eye;void main(){v=uv;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;eye=-p.xyz;gl_Position=projectionMatrix*p;}',

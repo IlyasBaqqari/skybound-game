@@ -2,7 +2,16 @@
 // from its surface, then skinned with one continuous mesh, so a sleeve grows out of a
 // jacket and fingers grow out of a palm with no joins.
 
-const { abs, cbrt, hypot, max, min } = Math
+const { abs, cbrt, exp, hypot, max, min } = Math
+
+export const mix = (a, b, t) => a + (b - a) * t
+// From 0 at `a` to 1 at `b`, easing in and out.
+export const ease = (v, a, b) => {
+  const t = max(0, min(1, (v - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+// A bump that is 1 at `at` and dies away over `reach`.
+export const near = (v, at, reach) => exp(-(((v - at) / reach) ** 2))
 
 // The nearer of two shapes, melted together over `k` metres.
 export function join(a, b, k) {

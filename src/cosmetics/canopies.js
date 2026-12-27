@@ -181,7 +181,8 @@ function steering(lines, k, ends, t) {
   for (const end of ends) lines.push([place(join, t), place(end), 0.008])
 }
 
-function paintGroups(geometry, groups) {
+// Give each list of faces its own material.
+export function paintGroups(geometry, groups) {
   let start = 0
   geometry.setIndex(groups.flat())
   geometry.clearGroups()

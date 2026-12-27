@@ -1,13 +1,8 @@
 import { nearRoad, crossing } from './valley.js'
 import * as T from 'three'
-import { matter } from '../../core/art.js'
+import { of } from '../../core/art.js'
 import { crag, drape, limb, turned } from '../../core/shapes.js'
 import { reeds } from './settlements.js'
-
-const of = (kind, o) => {
-  o.userData.matter = matter[kind]
-  return o
-}
 
 export function createLandmarks({
   waterfront,

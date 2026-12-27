@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { lit } from './energy.js'
 
 // Every loose bit of dust, water, light and fire is one camera-facing square
 // whose shape is drawn in the shader. A pool draws all of its kinds in one call.
@@ -172,14 +173,9 @@ export function particlePool(parent, limit, order = 2) {
     vertexShader,
     fragmentShader,
     uniforms: { sunWay },
-    transparent: true,
-    depthWrite: false,
+    ...lit,
     side: T.DoubleSide,
     forceSinglePass: true,
-    // Colours arrive already multiplied, so glows and solid shapes share a draw.
-    blending: T.CustomBlending,
-    blendSrc: T.OneFactor,
-    blendDst: T.OneMinusSrcAlphaFactor,
   })
   const shape = new T.InstancedBufferGeometry()
   shape.setIndex(square.index)

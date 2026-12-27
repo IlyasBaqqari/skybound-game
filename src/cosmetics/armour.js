@@ -1,17 +1,11 @@
 // Pieces worn over the suit. Each is moulded from the cloth beneath it, so plates curve
 // round the shoulder and chest and nothing looks as if it was stuck on afterwards.
 
-import { join, limb, meet } from './clay.js'
+import { ease, join, limb, meet, mix, near } from './clay.js'
 import { coat, elbow, hip, pair, shoulder, slacks, sleeve } from './robot.js'
 import { shape } from './sculpt.js'
 
-const { abs, atan2, exp, hypot, max, min, sin, PI } = Math
-const ease = (v, a, b) => {
-  const t = max(0, min(1, (v - a) / (b - a)))
-  return t * t * (3 - 2 * t)
-}
-const mix = (a, b, t) => a + (b - a) * t
-const near = (v, at, reach) => exp(-(((v - at) / reach) ** 2))
+const { abs, atan2, hypot, max, min, sin, PI } = Math
 const within = (v, low, high) => abs(v - (low + high) / 2) - (high - low) / 2
 
 // Plates run a little way into the cloth, which gives them clean edges. The faces buried
