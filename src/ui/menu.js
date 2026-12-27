@@ -82,8 +82,11 @@ export function createMenu({
     resetInput()
     const choose = type === 'levels',
       tracking = type === 'progress',
-      results = race.won && !choose && !tracking,
-      pausing = !results && !choose && !tracking
+      adjusting = type === 'settings',
+      // A screen of its own, with a way back to the pause menu or the results.
+      sheet = choose || tracking || adjusting,
+      results = race.won && !sheet,
+      pausing = !race.won && !sheet
     const finalLesson = race.won && !journey.ready && session.mode === journey.last
     const finished = results && journey.ready && $('levelLoot').childElementCount > 0
     const overlay = $('overlay')
@@ -92,11 +95,16 @@ export function createMenu({
     overlay.classList.toggle('finished', finished)
     overlay.classList.toggle('tracking', tracking)
     overlay.classList.toggle('selecting', choose)
+    overlay.classList.toggle('adjusting', adjusting)
+    overlay.classList.toggle('sheet', sheet)
+    $('back').hidden = $('menuNote').hidden = !sheet
+    $('resume').hidden = sheet
+    $('settingsView').hidden = !adjusting
     $('levelLoot').hidden = !finished
     $('choices').hidden = !choose
     $('progressView').hidden = $('resetProgress').hidden = !tracking
-    $('pauseActions').hidden = !journey.ready || choose || tracking
-    $('pauseRow').hidden = choose || tracking || finalLesson
+    $('pauseActions').hidden = !journey.ready || sheet
+    $('pauseRow').hidden = sheet || finalLesson
     $('switches').hidden = !pausing
     $('free').hidden = !session.mode
     $('pauseGear').hidden = $('return').hidden = race.won
@@ -114,19 +122,20 @@ export function createMenu({
       ? 'Progress'
       : choose
         ? 'Levels'
-        : results
-          ? 'Level complete'
-          : 'Paused'
+        : adjusting
+          ? 'Settings'
+          : results
+            ? 'Level complete'
+            : 'Paused'
     const trial = results && openedTrial(session.mode)
-    overlay.querySelector('p').textContent = choose
-      ? showLevels(session.mode)
-      : results
-        ? race.score +
-          ' / ' +
-          rings.length +
-          ' rings' +
-          (trial ? '\nMaster Trial open · ' + trial.title : '')
-        : ''
+    overlay.querySelector('p').textContent = results
+      ? race.score +
+        ' / ' +
+        rings.length +
+        ' rings' +
+        (trial ? '\nMaster Trial open · ' + trial.title : '')
+      : ''
+    $('menuNote').textContent = choose ? showLevels(session.mode) : ''
     $('finishTimes').hidden = !results
     if (results)
       showTimes(
@@ -138,16 +147,13 @@ export function createMenu({
 
     const next = journey.ready ? nextLevel(session.mode) : journey.next
     const advance = next && canEnter(next)
-    const [label, action] =
-      choose || tracking
-        ? ['Back', () => menu()]
-        : pausing
-          ? ['Resume', resume]
-          : finalLesson
-            ? ['Continue', enterPlayground]
-            : advance
-              ? ['Next level', () => changeMode(next)]
-              : ['Choose level', () => menu('levels')]
+    const [label, action] = pausing
+      ? ['Resume', resume]
+      : finalLesson
+        ? ['Continue', enterPlayground]
+        : advance
+          ? ['Next level', () => changeMode(next)]
+          : ['Choose level', () => menu('levels')]
     $('levels').hidden = results && !advance
     $('resume').querySelector('span').textContent = label
     $('resume').onclick = () => action()
@@ -155,7 +161,9 @@ export function createMenu({
       ? 'Restart run'
       : 'Return to Portal'
   }
+  $('back').onclick = () => menu()
   $('progress').onclick = () => menu('progress')
+  $('settings').onclick = () => menu('settings')
   $('pauseGear').onclick = () => {
     resume()
     openOutfits()

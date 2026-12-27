@@ -16,7 +16,7 @@ section button:hover{background:var(--control-hot)}
 #overlay .logo{display:none}
 #overlay .logo svg{display:block;width:min(244px,68%);height:auto;margin:2px auto 0}
 #overlay.pausing .logo{display:block}
-.pausing h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pausing #menuHead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #overlay.pausing strong{display:block;margin-top:8px;color:var(--soft);font-size:15px;font-weight:600;letter-spacing:0}
 .pausing #resume svg{display:block}
 #overlay:not(.pausing) #resume svg{display:none}
@@ -33,6 +33,7 @@ section .switch{justify-content:flex-start;height:44px;padding:0 4px;background:
 section .switch:hover{background:none}
 .switch svg{width:20px;height:20px;color:var(--soft)}
 .switch small{font-size:13px;font-weight:500}
+.switch .into{width:18px;height:18px;margin-left:auto;margin-right:4px}
 .switch i{position:relative;flex:none;width:44px;height:26px;margin-left:auto;border-radius:var(--round-s);background:var(--well);box-shadow:inset 0 0 0 1px var(--edge-line);transition:background-color .16s}
 .switch i::after{content:'';position:absolute;left:4px;top:4px;width:18px;height:18px;border-radius:5px;background:var(--soft);transition:transform .16s cubic-bezier(.3,1.4,.5,1),background-color .16s}
 .switch[aria-pressed=true] i{background:var(--mint)}
@@ -76,17 +77,20 @@ section .switch:hover{background:none}
  .results #pauseRow button{height:38px}
 }
 
-/* The levels board and the progress page share a wide sheet, with the way back in its corner. */
-:is(.selecting,.tracking) section{width:min(1180px,96vw);padding:20px 24px 24px;text-align:left}
+/* The levels board, progress and settings share a wide sheet, with the way back beside the title. */
+.sheet section{width:min(1180px,96vw);padding:22px;text-align:left}
 .tracking section{width:min(860px,96vw)}
-:is(.selecting,.tracking) strong,.tracking section>p{display:none}
-:is(.selecting,.tracking) h1{margin:0;padding-left:60px;font-size:36px;line-height:44px}
-:is(.selecting,.tracking) #resume{position:absolute;top:20px;left:24px;width:44px;height:44px;margin:0;padding:0;font-size:0;background:var(--control);color:var(--cream)}
-:is(.selecting,.tracking) #resume:hover{background:var(--control-hot)}
-:is(.selecting,.tracking) #resume::before{content:'';width:11px;height:11px;margin-left:5px;border:solid;border-width:0 0 3px 3px;border-radius:2px;transform:rotate(45deg)}
+.adjusting section{width:min(560px,96vw)}
+#overlay.sheet strong{display:none}
+.sheet #menuHead{display:flex;align-items:center;gap:14px}
+#back{flex:none;width:42px;height:42px;padding:0}
+#back svg{width:22px;height:22px;stroke-width:2.6}
+/* The capitals sit low in their line, so this lifts them level with the button. */
+#overlay.sheet h1{margin:0;padding-bottom:.1em;font-size:36px;line-height:1}
+#menuNote{margin-left:auto;color:var(--soft);font-size:15px}
+#settingsView{display:grid;place-items:center;min-height:min(300px,45dvh);margin-top:18px;border-radius:var(--round-m);background:var(--raised);color:var(--soft)}
+#settingsView[hidden]{display:none}
 .selecting section{display:flex;flex-direction:column;height:min(760px,94dvh);overflow:hidden}
-.selecting section>p{position:absolute;right:26px;top:22px;margin:0;line-height:40px;color:var(--soft);font-size:15px}
-.selecting p b{color:white;font-size:18px}
 
 #choices{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:18px;flex:1;min-height:0;margin-top:16px}
 /* A timber frame round a felt board, with a card pinned up for each set. */
@@ -131,10 +135,11 @@ section [data-level]:disabled>i{opacity:.5}
 /* With no room beside the board, the open set comes up over it. */
 @media(max-width:940px),(max-height:520px){
  #choices:not(.choosing) #levelSet{display:none}
- :is(.selecting,.tracking) section{padding:14px}
- :is(.selecting,.tracking) #resume{top:14px;left:14px;width:40px;height:40px}
- :is(.selecting,.tracking) h1{padding-left:52px;font-size:28px;line-height:40px}
- .selecting section>p{right:16px;top:14px;font-size:13px}
+ .sheet section{padding:14px}
+ .sheet #menuHead{gap:12px}
+ #back{width:38px;height:38px}
+ #overlay.sheet h1{font-size:28px}
+ #menuNote{font-size:13px}
  .selecting section{height:94dvh}
  #choices{display:block;margin-top:12px;overflow:hidden}
  #board{height:100%;grid-template-columns:repeat(2,minmax(0,1fr));padding:22px 14px 16px;gap:20px 14px;border-width:7px}

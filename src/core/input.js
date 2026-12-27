@@ -54,7 +54,7 @@ export function bindInput({
     }
     if (transition.wipe && !session.paused) return
     if (e.code === 'Escape' && !e.repeat) {
-      if (session.paused && $('overlay').matches('.tracking,.selecting')) menu()
+      if (session.paused && $('overlay').matches('.sheet')) menu()
       else if (session.paused && !race.won) resume()
       else menu()
       return
