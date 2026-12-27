@@ -1,4 +1,5 @@
 import { types } from '../player/abilities.js'
+import { worlds } from '../worlds/shared/portal.js'
 import { span } from './atlas.js'
 
 const { PI, min, max } = Math
@@ -111,9 +112,6 @@ function drawPortal(ctx, { x, z }, r, open) {
   dot(ctx, x, z, r * 0.24, open ? amber : cream)
 }
 
-const tokens = ['rings', 'coins', 'slices'],
-  worldNames = ['Highland Park', 'Saffron Rift', 'Solara Isles']
-
 // Everything in the full view is sized for the screen, so words stay readable on a phone.
 function drawWhole(ctx, place, { pos }, state) {
   const { atlas, target, attempt, summitStage, items, rings, score, portalActive } = state
@@ -163,7 +161,8 @@ function drawWhole(ctx, place, { pos }, state) {
     dot(ctx, x, z, 5, coral, 1.4)
   }
   const world = isles ? 2 : rift ? 1 : 0
-  caption(place, worldNames[world], score + ' / ' + rings.length + ' ' + tokens[world])
+  const { name, token } = worlds[world]
+  caption(place, name, score + ' / ' + rings.length + ' ' + token + 's')
   return at(pos)
 }
 

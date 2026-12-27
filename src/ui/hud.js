@@ -321,8 +321,8 @@ export function drawFlight(context, state) {
     ...(swimming || afloat
       ? { color: '#80d7e1', note: swimming ? 'Depth' : 'Over water' }
       : safeDrop
-        ? { color: '#82e2bf', note: 'Safe to land' }
-        : { color: '#f28a6b', note: 'Too high to land' }),
+        ? { color: 'var(--mint)', note: 'Safe to land' }
+        : { color: 'var(--danger)', note: 'Too high to land' }),
   })
   // On foot, height only matters when a fall is going to hurt.
   const falling = badDrop > 0 && !flight && !swimming

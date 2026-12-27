@@ -7,6 +7,7 @@ body{
  --round-s:8px;--round-m:12px;--round-l:20px;--round-full:999px;
  --title:italic 800 1em 'Barlow Condensed',sans-serif;
  --shade:0 0 0 1px var(--line),0 6px 22px #0d25301f;
+ --socket:#081a1f8c;--sunk:inset 0 2px 4px #0009,inset 0 -1px 0 #ffffff14,0 1px 0 #ffffff1c;
  --pad:clamp(14px,3vw,40px);
  --quick:.14s;
 }

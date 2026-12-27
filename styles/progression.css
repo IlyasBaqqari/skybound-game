@@ -7,7 +7,7 @@
 #lesson h2{text-transform:uppercase;font:italic 800 34px/1 'Barlow Condensed';margin:7px 0 16px}
 #lesson p{line-height:1.4;margin:8px 0}
 #lesson p+p{color:#e1dbcc;font-size:15px}
-#lesson button{background:var(--ink);color:#14292f;font-weight:800;margin-top:20px;width:100%;height:44px}
+#lesson button{background:var(--ink);color:var(--deep);font-weight:800;margin-top:20px;width:100%;height:44px}
 /* Keep the drawing above the copy, including on landscape phones. */
 @media(max-height:530px){
  #lesson{width:min(73dvh,306px,92vw);max-height:96dvh}

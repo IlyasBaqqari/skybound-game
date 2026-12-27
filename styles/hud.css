@@ -104,7 +104,7 @@ body{--bar:36px}
  box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--tint) 55%,white),0 0 8px color-mix(in srgb,var(--tint) 50%,transparent)}
 #stack i:first-child{width:var(--next-slot);height:var(--next-slot)}
 /* An empty slot is a shallow dish pressed into the case. */
-#stack i[data-power=empty]{background:#081a1f8c;box-shadow:inset 0 2px 4px #0009,inset 0 -1px 0 #ffffff14,0 1px 0 #ffffff1c}
+#stack i[data-power=empty]{background:var(--socket);box-shadow:var(--sunk)}
 #stack svg{position:relative;width:58%;height:58%;filter:drop-shadow(0 1px 1px color-mix(in srgb,var(--tint) 45%,#06121c))}
 #stack i[data-power=surf] svg{stroke-width:2.6}
 #stack i:first-child:not([data-power=empty])::before{content:'';position:absolute;inset:-7px;z-index:-1;border-radius:50%;
@@ -129,7 +129,7 @@ body{--bar:36px}
 #points{--slit:15px;--gap:6px;padding:0 15px}
 #cells{position:relative;display:flex;gap:var(--gap);height:14px;transform:skewX(-17deg)}
 #cells i{flex:none;width:var(--slit);height:100%;border-radius:3px}
-#cells>i{background:#081a1f8c;box-shadow:inset 0 2px 4px #0009,inset 0 -1px 0 #ffffff14,0 1px 0 #ffffff1c}
+#cells>i{background:var(--socket);box-shadow:var(--sunk)}
 #lit{position:absolute;inset:0;display:flex;gap:var(--gap);animation:breathe 1.5s ease-in-out infinite alternate}
 @keyframes breathe{from{opacity:.86}}
 #lit i{position:relative;transform:scaleX(0);transform-origin:left}
@@ -150,7 +150,7 @@ body{--bar:36px}
 /* What Q does right now, in a dish like an empty power slot. It lights up, with a word, once
    the gear is out. */
 #gearChip{gap:8px;padding:0 10px 0 4px;color:var(--cream);font-size:14px;font-weight:700;white-space:nowrap;transition:box-shadow .25s}
-#gearChip svg{width:28px;height:28px;padding:4.5px;border-radius:50%;background:#081a1f8c;box-shadow:inset 0 2px 4px #0009,inset 0 -1px 0 #ffffff14,0 1px 0 #ffffff1c;transition:background-color .25s,color .25s}
+#gearChip svg{width:28px;height:28px;padding:4.5px;border-radius:50%;background:var(--socket);box-shadow:var(--sunk);transition:background-color .25s,color .25s}
 #gearChip kbd{order:1;border-radius:var(--round-full)}
 #gearChip span{display:none}
 #gearChip.on{box-shadow:0 0 0 1.5px var(--mint),0 0 14px #82e2bf66}

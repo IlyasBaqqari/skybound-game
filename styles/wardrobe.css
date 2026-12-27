@@ -113,7 +113,7 @@
 #unlocked{top:var(--pad);width:max-content;max-width:min(94vw,365px);padding:5px 12px 5px 6px;border-radius:18px;background:#10262cf7;z-index:5;box-shadow:0 8px 32px #12242944}
 #reward{display:grid;gap:6px}
 .prizeCard{display:flex;align-items:center;gap:12px;text-align:left;color:#fff}
-.prizeCard canvas{width:65px;height:65px;border-radius:13px;flex-shrink:0;background:radial-gradient(circle at 50% 47%,color-mix(in srgb,var(--prize) 51%,#243d44),#14292f 82%)}
+.prizeCard canvas{width:65px;height:65px;border-radius:13px;flex-shrink:0;background:radial-gradient(circle at 50% 47%,color-mix(in srgb,var(--prize) 51%,#243d44),var(--deep) 82%)}
 .prizeCard :is(small,b,em){display:block;margin:0;font-family:Barlow,sans-serif;font-style:normal}
 .prizeCard small{color:var(--prize);text-transform:uppercase;letter-spacing:1.2px;font-size:10px;font-weight:800}
 .prizeCard b{text-transform:uppercase;font:italic 800 23px/1.08 'Barlow Condensed';letter-spacing:.5px;margin:2px 0}

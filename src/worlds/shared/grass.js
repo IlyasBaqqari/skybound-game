@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { quality } from '../../core/quality.js'
 import { matter, randomFrom, sceneryMaterial } from '../../core/art.js'
 
 // A clump of curved blades. Every normal points up so grass takes the same light
@@ -70,7 +71,6 @@ function tuft(coarse) {
 
 export function createGrass({ scene, surface, water, region, session, platforms, paving, tint }) {
   const { height } = surface
-  const light = matchMedia('(pointer:coarse)').matches
   const eye = { value: new T.Vector3() }
   // Each tuft is kept as its place, turn and height, colour, and where it starts and stops.
   const NOTE = 11
@@ -122,15 +122,16 @@ export function createGrass({ scene, surface, water, region, session, platforms,
       fresh: true,
     }
   }
-  const rings = light
-    ? [
-        ring({ cell: 6, reach: 5, each: 24, from: 0 }),
-        ring({ cell: 14, reach: 5, each: 26, from: 18, coarse: true }),
-      ]
-    : [
-        ring({ cell: 6, reach: 9, each: 44, from: 0 }),
-        ring({ cell: 14, reach: 10, each: 56, from: 34, coarse: true }),
-      ]
+  const rings =
+    quality.grass === 'light'
+      ? [
+          ring({ cell: 6, reach: 5, each: 24, from: 0 }),
+          ring({ cell: 14, reach: 5, each: 26, from: 18, coarse: true }),
+        ]
+      : [
+          ring({ cell: 6, reach: 9, each: 44, from: 0 }),
+          ring({ cell: 14, reach: 10, each: 56, from: 34, coarse: true }),
+        ]
 
   const span = 1080
   const blocked = new Uint8Array(span * span)
