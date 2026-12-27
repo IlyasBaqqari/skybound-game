@@ -71,13 +71,25 @@ export function createLandscape({
     return Math.min(limit, Math.max(top, top + (fold - top) * bluff))
   }
 
+  function cliffColor(x, z) {
+    if (session.mode === 2) return new T.Color(0xa54a2a)
+    const c = new T.Color(0x92857d)
+    if (session.mode) return c
+    const quarry = Math.hypot((x + 216) / 50, (z - 135) / 90)
+    return c.lerp(new T.Color(0xb15d3a), 1 - T.MathUtils.smoothstep(quarry, 0.9, 1.2))
+  }
+
+  // Every point once took a roll of the shared dice, and the scenery is laid out by the rest.
+  const spare = rand
+
   function landscape() {
     ground?.material.dispose()
     const geo = new T.PlaneGeometry(800, 800, grid.stride - 1, grid.zGrid.length - 1).rotateX(
       -Math.PI / 2,
     )
     const coords = geo.attributes.position,
-      colors = []
+      colors = [],
+      cliffs = []
     for (let i = 0; i < coords.count; i++) {
       const x = grid.xGrid[i % grid.stride],
         z = grid.zGrid[Math.floor(i / grid.stride)]
@@ -90,15 +102,16 @@ export function createLandscape({
         heights[i] = y
         coords.setY(i, y)
         islandColor(x, y, z).toArray(colors, i * 3)
+        islandColor(x, y, z, true).toArray(cliffs, i * 3)
         continue
       }
       if (region.rift) {
         const y = basin(x, z)
         heights[i] = y
         coords.setY(i, y)
-        sandColor(x, y, z)
-          .multiplyScalar(0.94 + rand() * 0.095)
-          .toArray(colors, i * 3)
+        sandColor(x, y, z).toArray(colors, i * 3)
+        sandColor(x, y, z, true).toArray(cliffs, i * 3)
+        spare()
         continue
       }
       let y
@@ -156,8 +169,12 @@ export function createLandscape({
           new T.Color(0xf3f9ff),
           T.MathUtils.smoothstep(y + 5 * Math.sin(x * 0.31 + z * 0.16), 98, 138),
         )
-      if (!session.mode && Math.hypot(x + 128, z + 115) < 90) c.lerp(new T.Color(0x3c7a48), 0.46)
-      if (!session.mode && Math.hypot(x + 216, z - 135) < 65) c.set(0xe0b57a)
+      if (!session.mode) {
+        const wood = Math.hypot(x + 128, z + 115),
+          quarry = Math.hypot(x + 216, z - 135)
+        c.lerp(new T.Color(0x3c7a48), 0.46 * (1 - T.MathUtils.smoothstep(wood, 80, 100)))
+        c.lerp(new T.Color(0xe0b57a), 1 - T.MathUtils.smoothstep(quarry, 57, 73))
+      }
       if (session.mode > 3 && y < 8)
         c.lerp(new T.Color(0xe8d19a), 1 - T.MathUtils.smoothstep(y, 5, 8))
       if (
@@ -171,39 +188,23 @@ export function createLandscape({
         c.set(0xd69b5e).lerp(new T.Color(0xb65a37), T.MathUtils.smoothstep(y, 6, 24))
       if (session.mode === 3)
         c.set(0xa3bccb).lerp(new T.Color(0xf2f7ff), T.MathUtils.smoothstep(y, 1, 16))
-      c.multiplyScalar(0.94 + rand() * 0.1).toArray(colors, i * 3)
+      c.toArray(colors, i * 3)
+      cliffColor(x, z).toArray(cliffs, i * 3)
+      spare()
     }
     fillWater(geo)
     geo.computeVertexNormals()
-    for (let i = 0; i < coords.count; i++) {
-      const ny = geo.attributes.normal.getY(i)
-      if (region.isles) {
-        if (ny < 0.78)
-          islandColor(coords.getX(i), coords.getY(i), coords.getZ(i), ny).toArray(colors, i * 3)
-        continue
-      }
-      if (region.rift) {
-        if (ny < 0.77)
-          sandColor(coords.getX(i), coords.getY(i), coords.getZ(i), ny).toArray(colors, i * 3)
-        continue
-      }
-      if (ny < 0.69) {
-        const c = new T.Color(0x6f6678).lerp(new T.Color(0xa0917f), ny)
-        if (session.mode === 2) c.set(0xa54a2a)
-        if (
-          !session.mode &&
-          Math.abs(coords.getX(i) + 216) < 50 &&
-          Math.abs(coords.getZ(i) - 135) < 90
-        )
-          c.set(0xb15d3a)
-        c.multiplyScalar(0.94 + 0.08 * Math.sin(coords.getY(i) * 0.85)).toArray(colors, i * 3)
-      }
-    }
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    geo.setAttribute('cliff', new T.Float32BufferAttribute(cliffs, 3))
     const material = new T.MeshStandardMaterial({
       vertexColors: true,
       roughness: 1,
-      defines: { STANDARD: '', ART_GROUND: '', ART_TRACK: '' },
+      defines: {
+        STANDARD: '',
+        ART_GROUND: '',
+        ART_TRACK: '',
+        ...(region.rift && { ART_STRATA: '' }),
+      },
     })
     ground = { colors: geo.attributes.color, material }
     geo.setIndex(joinCells(geo.index.array, grid.stride, seabed, slip))
@@ -225,7 +226,8 @@ export function createLandscape({
   function field() {
     landscape()
     const lavaRock = region.isles
-    ground.material.customProgramCacheKey = () => (lavaRock ? 'solara' : 'highlands')
+    ground.material.customProgramCacheKey = () =>
+      lavaRock ? 'solara' : region.rift ? 'rift' : 'highlands'
     ground.material.onBeforeCompile = (shader) => {
       shader.uniforms.paths = { value: paving }
       shader.vertexShader =

@@ -187,10 +187,17 @@ attribute float matter;
 varying vec4 vFacing;
 flat varying float vMatter;
 #endif
+#ifdef ART_GROUND
+attribute vec3 cliff;
+varying vec3 vCliff;
+#endif
 `
 
 // Foliage bends with the wind and every plant gets its own shade.
 const vertexMove = /* glsl */ `
+#ifdef ART_GROUND
+vCliff=cliff;
+#endif
 #ifdef ART_MATTER
 vFacing=facing;
 vMatter=matter;
@@ -248,6 +255,9 @@ void artShadow(vec3 world){
 #ifdef ART_MATTER
 varying vec4 vFacing;
 flat varying float vMatter;
+#endif
+#ifdef ART_GROUND
+varying vec3 vCliff;
 #endif
 `
 
@@ -310,16 +320,6 @@ if(artCast[0].w>0.)artShadow(artWorld);
   shade=.74+.3*n+.22*leaf;
   if(artNormal.y<.4){diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.14,.085),step(p.y,halfSize.y*.35-.1*n));}
   artRim=0.;
- }else if(kind>7.5){
-  // Thin leaves keep the light of their upper side from both directions.
-  normal=normalize(vNormal);
-  artRim=.3;
- }else if(kind>.5&&kind<1.5){
-  // Timber. Grain follows the long side, and broad faces are laid in boards.
-  bool flip=halfSize.x<halfSize.y;
-  vec2 q=flip?p.yx:p.xy,s=flip?halfSize.yx:halfSize.xy;
-  float seam=0.;
-  float id=floor(dot(vFacing.zw,vec2(17.3,9.1)));
  }else if(kind>9.5){
   // Cut crystal, polished, with cloudy layers further in that slide
   // about as the eye moves, and colours that turn towards the edges.
@@ -340,6 +340,16 @@ if(artCast[0].w>0.)artShadow(artWorld);
   roughnessFactor=.12;
   metalnessFactor=.5;
   artRim=1.;
+ }else if(kind>7.5){
+  // Thin leaves keep the light of their upper side from both directions.
+  normal=normalize(vNormal);
+  artRim=.3;
+ }else if(kind>.5&&kind<1.5){
+  // Timber. Grain follows the long side, and broad faces are laid in boards.
+  bool flip=halfSize.x<halfSize.y;
+  vec2 q=flip?p.yx:p.xy,s=flip?halfSize.yx:halfSize.xy;
+  float seam=0.;
+  float id=floor(dot(vFacing.zw,vec2(17.3,9.1)));
   if(boxed&&s.y>.42){
    float rows=max(1.,floor(s.y*2./.42));
    float r=(q.y+s.y)/(2.*s.y)*rows;
@@ -427,7 +437,8 @@ if(artCast[0].w>0.)artShadow(artWorld);
  float mid=texture2D(artDetail,artWorld.xz*.073).r;
  float near=1.-smoothstep(38.,150.,artFar);
  float middle=1.-smoothstep(160.,480.,artFar);
- float steep=1.-smoothstep(.66,.84,artNormal.y+.1*(mid-.5));
+ float fray=texture2D(artDetail,artWorld.xz*.23).r;
+ float steep=1.-smoothstep(.69,.79,artNormal.y+.16*(mid-.5)+.09*(fray-.5));
  float paved=0.;
  #ifdef ART_TRACK
  paved=artPaved;
