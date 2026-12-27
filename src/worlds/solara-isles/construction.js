@@ -6,9 +6,6 @@ import { of, randomFrom } from '../../core/art.js'
 import { arch, bead, crag, drape, hip, hull, limb, turned } from '../../core/shapes.js'
 import { navy, teal, wood, sand, foam, hot, basalt, hue, wash } from './palette.js'
 
-// Decoration has its own dice, so it never moves a landing.
-const dice = randomFrom(97)
-const pick = (list) => list[Math.floor(dice() * list.length)]
 const boards = [0xc79763, 0xb9875a, 0xd3a673, 0xae7b50]
 
 export function createIslandKit({
@@ -25,6 +22,9 @@ export function createIslandKit({
   rand,
   slice,
 }) {
+  // Decoration has its own dice, so it never moves a landing. A new world starts them again.
+  const dice = randomFrom(97)
+  const pick = (list) => list[Math.floor(dice() * list.length)]
   const routes = [],
     counts = isleSites.map(() => 0)
   const beam = (c, x, y, z, w, h, d) => box(g, c, x, y, z, w, h, d)

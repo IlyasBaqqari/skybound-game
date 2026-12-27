@@ -15,8 +15,6 @@ import {
 } from '../../core/shapes.js'
 import { teal, tile, bronze, gilt, ivory, umber } from './palette.js'
 
-// Decoration has its own dice, so it never moves a landing.
-const dice = randomFrom(71)
 const tileGlow = 0x4fcfb8
 const indigoShade = 0x33304c
 const drop = [
@@ -36,7 +34,9 @@ const crystal = [
   [0.44, 0.62],
   [0, 1.05],
 ]
-const pick = (list) => list[Math.floor(dice() * list.length)]
+// Decoration has its own dice, so it never moves a landing. The sites of one world
+// share them, and a new world starts them again.
+export const riftDice = () => randomFrom(71)
 
 // Bind coin ownership to the site. Every platform and pickup still uses the shared world arrays.
 export function createRiftSite(
@@ -53,9 +53,11 @@ export function createRiftSite(
     abilities,
     stations,
     rand,
+    dice = riftDice(),
   },
   region,
 ) {
+  const pick = (list) => list[Math.floor(dice() * list.length)]
   const placeCoin = (x, y, z) => coin(region, x, y, z)
   const stone = (color, x, y, z, w, h, d) => box(g, color, x, y, z, w, h, d)
   const cyl = (color, x, y, z, a, b, h, n = 10) =>

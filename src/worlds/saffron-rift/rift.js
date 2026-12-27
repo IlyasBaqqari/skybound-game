@@ -1,4 +1,4 @@
-import { createRiftSite } from './construction.js'
+import { createRiftSite, riftDice } from './construction.js'
 import { amberGate, silkBazaar, palmReach } from './settlements.js'
 import { sunspire } from './sunspire.js'
 import { windDunes, splitCrown, jadeSteps } from './highlands.js'
@@ -23,7 +23,8 @@ export { riftFlights } from './flights.js'
 
 // Site numbers and placement order determine saved coin IDs.
 export function buildRift(options) {
-  const site = (id) => createRiftSite(options, id)
+  const dice = riftDice()
+  const site = (id) => createRiftSite({ ...options, dice }, id)
   amberGate(site(0))
   silkBazaar(site(1))
   palmReach(site(2))
