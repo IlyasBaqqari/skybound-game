@@ -204,6 +204,8 @@ export function createCharging({
   function launch(height) {
     player.vy = Math.sqrt(mechanics.superJump.launchFactor * height) + 0.1
     powerState.boostJump = true
+    // Fired in mid-air, it takes over from the jump they were already in.
+    player.leap = null
   }
 
   // Badge level III: moving off after a full charge banks it for a few seconds.
