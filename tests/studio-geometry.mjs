@@ -7,6 +7,8 @@ import { createGrid } from '../src/worlds/shared/grid.js'
 import { createGround } from '../src/worlds/shared/ground.js'
 import { pullFace } from '../src/studio/extrude.js'
 import { collider } from '../src/worlds/format/assets.js'
+import { createScenery } from '../src/worlds/format/scenery.js'
+import { shapes } from '../src/worlds/format/terrain.js'
 import { angles } from '../src/worlds/shared/pieces.js'
 import { column, gaps, volumes } from '../src/worlds/format/volume.js'
 
@@ -201,6 +203,25 @@ for (let axis = 0; axis < 3; axis++)
     const c = collider(moved)
     assert.ok(c.y > c.bottom && c.w > 0 && c.d > 0)
   }
+// Land is packed together for play. It must keep the colour of its steep sides, or they turn
+// black, and where it lies on the map, or paths stop at its foot.
+{
+  const scene = new T.Group(),
+    ground = new T.MeshStandardMaterial(),
+    land = ['plateau', 'mesa'].map((shape, i) => {
+      const { size, options } = shapes[shape],
+        [w, h, d] = size
+      return { ...options, id: shape, kind: 'Terrain', shape, x: 20 + i * 30, y: 0, z: 20, w, h, d }
+    })
+  createScenery(scene).shape(land, ground, {})
+  const packed = scene.children[0].children[0],
+    { cliff, uv, position } = packed.geometry.attributes
+  assert.equal(packed.material, ground)
+  assert.equal(uv.count, position.count)
+  for (let i = 0; i < cliff.count; i++)
+    assert.ok(cliff.getX(i) + cliff.getY(i) + cliff.getZ(i) > 0.01, 'a side with no colour')
+}
+
 console.log(
-  'Studio geometry passed: both grids, connected and separate basins, rim clipping, ray parity, all six local face drags',
+  'Studio geometry passed: both grids, connected and separate basins, rim clipping, ray parity, all six local face drags, packed land',
 )

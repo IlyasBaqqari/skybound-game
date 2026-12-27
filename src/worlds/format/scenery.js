@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { angles } from '../shared/pieces.js'
 import { drawProps, sortProps } from './prop-batches.js'
 import { join, paintFor } from './shading.js'
@@ -21,10 +22,9 @@ export function createScenery(scene, stands) {
     for (const mesh of root.children) mesh.geometry.dispose()
     root.clear()
   }
-  function merge(pieces, material, glass = false) {
-    const geometry = join(pieces)
+  function merge(pieces, geometry, material, glass = false) {
     for (const piece of pieces) piece.dispose()
-    const mesh = new T.Mesh(geometry, material ?? paintFor(geometry, glass && 'glass'))
+    const mesh = new T.Mesh(geometry, material)
     mesh.castShadow = !glass
     mesh.receiveShadow = true
     root.add(mesh)
@@ -45,16 +45,21 @@ export function createScenery(scene, stands) {
       (o) => buildPlatform(o).geometry.applyMatrix4(place(o)),
       (o) => chunkOf(o) + (o.effect === 'glass' ? ':glass' : ''),
     )
-    for (const [key, pieces] of platforms) merge(pieces, null, key.endsWith('glass'))
+    for (const [key, pieces] of platforms) {
+      const geometry = join(pieces),
+        glass = key.endsWith('glass')
+      merge(pieces, geometry, paintFor(geometry, glass && 'glass'), glass)
+    }
     for (const list of sortProps(objects.filter((o) => o.kind === 'Prop')).values())
       batches.push(drawProps(list, stands, root))
   }
-  // Land shapes use the ground's own material, so paths run over them.
+  // Land shapes use the ground's own material, so paths run over them. It reads more
+  // than the paint on pieces does, such as the colour of steep sides, so keep it all.
   function shape(objects, material, options) {
     const land = gather(objects, (o) =>
       buildTerrain(o, material, options).geometry.applyMatrix4(terrainMatrix(o)),
     )
-    for (const pieces of land.values()) merge(pieces, material)
+    for (const pieces of land.values()) merge(pieces, mergeGeometries(pieces), material)
   }
   return { build, shape, clear }
 }
