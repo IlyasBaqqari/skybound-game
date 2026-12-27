@@ -155,8 +155,9 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
     dialog.classList.toggle('whole', finished)
     dialog.style.setProperty('--prize', accent)
     mini.style.setProperty('--prize', accent)
-    button.style.color = accent
-    button.querySelector('span').textContent = n + '/' + total
+    button.style.setProperty('--tint', accent)
+    button.querySelector('span').textContent = n
+    button.querySelector('small').textContent = '/ ' + total
     const board = $('picture'),
       piece = $('lastTile')
     drawBoard(board, piece, theme.picture, {
