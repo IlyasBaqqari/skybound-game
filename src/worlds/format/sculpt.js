@@ -64,11 +64,11 @@ export function terrainHit({ grid, heights }, ray) {
   return null
 }
 
-export function sculpt(surface, mesh, original, brushes, incremental = false) {
+// Shape the ground with every stroke in turn. Give `incremental` while painting,
+// to add strokes to the ground as it is and redraw only what they touch.
+export function sculpt(surface, ground, original, brushes, incremental = false) {
   const { grid, heights } = surface
   const { xGrid, zGrid, stride } = grid
-  const g = mesh.geometry,
-    p = g.attributes.position
   let shoreline = false
   if (!incremental) heights.set(original)
   for (const b of brushes) {
@@ -108,18 +108,8 @@ export function sculpt(surface, mesh, original, brushes, incremental = false) {
     }
     if (smoothed)
       for (let k = 0; k < smoothed.length; k += 2) heights[smoothed[k]] += smoothed[k + 1]
-    if (incremental)
-      for (let j = j0; j <= j1; j++) {
-        for (let i = j * stride + i0; i <= j * stride + i1; i++) p.setY(i, heights[i])
-        p.addUpdateRange((j * stride + i0) * 3, (i1 - i0 + 1) * 3)
-      }
+    if (incremental) ground.follow(i0, j0, i1, j1)
   }
-  // Landscape uses flat shading (normal from fragment derivatives).
-  if (!incremental) {
-    p.clearUpdateRanges()
-    for (let i = 0; i < p.count; i++) p.setY(i, heights[i])
-  }
-  p.needsUpdate = true
-  mesh.frustumCulled = false
+  if (!incremental) ground.follow()
   return shoreline
 }

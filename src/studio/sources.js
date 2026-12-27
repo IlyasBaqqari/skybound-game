@@ -2,6 +2,8 @@ import * as T from 'three'
 import { createPieces, angles } from '../worlds/shared/pieces.js'
 import { positionAsset } from '../worlds/format/assets.js'
 import { propStyles } from '../worlds/format/styles.js'
+import { matter } from '../core/art.js'
+import { hitCopies } from './instances.js'
 
 const pieceNames = {
   deck: 'Timber deck',
@@ -20,20 +22,23 @@ const pieceNames = {
   start: 'Start',
   portal: 'Portal',
 }
+// Loose details are named after what they are painted as.
 const detailNames = {
-  BoxGeometry: 'Block',
-  RoundedBoxGeometry: 'Block',
-  CylinderGeometry: 'Column',
-  ConeGeometry: 'Cone',
-  DodecahedronGeometry: 'Boulder',
-  OctahedronGeometry: 'Gem',
-  TorusGeometry: 'Hoop',
-  SphereGeometry: 'Dome',
+  wood: 'Timber',
+  stone: 'Stonework',
+  plaster: 'Wall',
+  tiles: 'Roof',
+  leaf: 'Foliage',
+  turf: 'Turf',
+  metal: 'Metalwork',
+  blade: 'Plant',
+  crystal: 'Crystal',
 }
+const kinds = Object.keys(matter)
 export function sources(game, placeName = () => '') {
   const { blocks, rings, session } = game
   const pieces = createPieces({ ...game, blocks })
-  const { entries, ranges, instances, bounds } = pieces
+  const { entries, built, areas, bounds } = pieces
   const interactive = new Map(),
     pickupNames = {
       'jump pickup': 'Jump',
@@ -44,19 +49,25 @@ export function sources(game, placeName = () => '') {
       'puzzle piece': 'Puzzle piece',
     }
   let previous = new Set(),
-    library = []
+    library = [],
+    stands = []
   pieces.watch(true, () => {
     interactive.clear()
     previous.clear()
-    for (const r of ranges) {
-      r.family = r.p ? 'Platforms' : r.shape === 'structure' ? 'Structures' : 'Details'
+  })
+  function nameParts() {
+    for (const r of built) {
+      const structure = r.shape === 'structure',
+        [{ area, start }] = r.spans,
+        kind = kinds[area.geometry.attributes.matter.getX(start)]
+      r.family = r.p ? 'Platforms' : structure ? 'Structures' : 'Details'
       r.label = r.p
         ? (pieceNames[r.p.kind] ?? 'Platform')
-        : r.shape === 'structure'
+        : structure
           ? 'Structure'
-          : (detailNames[r.shape] ?? 'Detail')
+          : (detailNames[kind] ?? 'Block')
     }
-  })
+  }
   // The same species names the library uses.
   function plants(t) {
     const { region } = game.terrain
@@ -65,18 +76,20 @@ export function sources(game, placeName = () => '') {
     return propStyles[id] && { id, name: propStyles[id].name }
   }
   function capture() {
-    pieces.capture(true)
+    pieces.capture()
+    nameParts()
+    stands = game.stands.list.slice()
     for (const r of entries.values())
-      if (r.mesh) {
-        const species = plants(r.mesh.userData.species)
+      if (r.stand) {
+        const species = plants(r.stand.species)
         r.label = species?.name ?? (r.p ? 'Tree' : 'Plant')
         r.style = species?.id
       }
     library = Array.from(entries.values())
     if (session.studioBlank) {
       entries.clear()
-      ranges.length = 0
-      instances.clear()
+      built.length = stands.length = 0
+      areas.clear()
       return
     }
     rings.forEach((m, i) =>
@@ -96,19 +109,25 @@ export function sources(game, placeName = () => '') {
         })
       }
   }
-  function identify(hit) {
-    const { object, faceIndex, instanceId } = hit
-    if (object === pieces.baked) {
-      let lo = 0,
-        hi = ranges.length
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1
-        if (ranges[mid].end <= faceIndex * 3) lo = mid + 1
-        else hi = mid
-      }
-      return ranges[lo]?.parent ?? ranges[lo]
+  // The original piece under a ray, and where it was met.
+  function pick(caster) {
+    if (session.studioBlank) return null
+    const [found] = caster.intersectObjects([...areas.keys(), ...interactive.keys()], false)
+    let best = found && {
+      point: found.point,
+      distance: found.distance,
+      piece: interactive.get(found.object) ?? pieces.find(found.object, found.faceIndex),
     }
-    return interactive.get(object) ?? instances.get(object)?.[instanceId]
+    stands.forEach((stand, j) => {
+      const copy = hitCopies(stand, caster.ray)
+      if (copy && (!best || copy.distance < best.distance))
+        best = {
+          point: copy.point,
+          distance: copy.distance,
+          piece: entries.get('plant:' + j + ':' + copy.n),
+        }
+    })
+    return best
   }
   function describe(r) {
     if (r.o) return r.o
@@ -147,6 +166,10 @@ export function sources(game, placeName = () => '') {
       .multiply(new T.Matrix4().makeScale(o.w / b.w, o.h / b.h, o.d / b.d))
       .multiply(new T.Matrix4().makeTranslation(-b.x, -b.y, -b.z))
   }
+  // Where a plant stands now, against where it was planted.
+  function moved(r) {
+    return new T.Matrix4().fromArray(r.stand.data, r.index * 16).multiply(r.matrix.clone().invert())
+  }
   function apply(o) {
     const r = entries.get(o.id)
     if (!r) return
@@ -163,19 +186,13 @@ export function sources(game, placeName = () => '') {
       r.studioScale = r.root.scale.clone()
       r.root.scale.multiplyScalar(r.styleSize ?? 1)
     }
+    if (r.stand) r.stand.bounds = null
     previous.add(r.id)
   }
   function sync(edits) {
     for (const id of previous) if (!edits[id]) apply(describe(entries.get(id)))
     previous.clear()
     for (const o of Object.values(edits)) apply(o)
-  }
-  function pick(ray) {
-    if (session.studioBlank) return
-    return ray.intersectObjects(
-      [pieces.baked, ...instances.keys(), ...interactive.keys()],
-      false,
-    )[0]
   }
   function proxy(o) {
     const box = new T.Mesh(
@@ -185,60 +202,42 @@ export function sources(game, placeName = () => '') {
     positionAsset(box, o)
     return box
   }
+  // Pieces built the same way share a key, so the library shows each once.
   function familyKey(r) {
-    if (r.mesh) return r.mesh.uuid
-    const color = pieces.baked.geometry.attributes.color
+    if (r.stand) return 'plant:' + r.stand.species
+    const total = r.spans.reduce((sum, span) => sum + span.count, 0),
+      { area, start, count } = r.spans[0],
+      { color } = area.geometry.attributes
     const sample = (i) =>
-      Math.round(15 * color.getX(i)) +
-      16 * Math.round(15 * color.getY(i)) +
-      256 * Math.round(15 * color.getZ(i))
+      [color.getX(i), color.getY(i), color.getZ(i)].map((n) => Math.round(15 * n)).join('.')
     return [
       r.label,
-      r.end - r.start,
-      sample(r.start),
-      sample(r.end - 1),
+      total,
+      sample(start),
+      sample(start + count - 1),
       r.parts?.length,
       r.p?.w,
       r.p?.d,
     ].join(':')
   }
+  // A copy of an original piece that can be placed anywhere.
   function replica(r) {
     if (!r || r.root) return
-    const b = describe(r),
-      position = [],
-      color = [],
-      v = new T.Vector3(),
-      c = new T.Color()
-    const geo = r.mesh?.geometry ?? pieces.baked.geometry
-    function append(i) {
-      if (r.mesh) v.fromBufferAttribute(geo.attributes.position, i).applyMatrix4(r.matrix)
-      else v.fromArray(pieces.original, i * 3)
-      position.push(
-        ...[(v.x - b.x) / b.w, (v.y - b.y) / b.h, (v.z - b.z) / b.d].map(
-          (n) => Math.round(n * 10000) / 10000,
-        ),
-      )
-      if (geo.attributes.color) c.fromBufferAttribute(geo.attributes.color, i)
-      else c.copy(r.mesh.material.color)
-      if (r.mesh?.instanceColor)
-        c.multiply(new T.Color().fromBufferAttribute(r.mesh.instanceColor, r.index))
-      color.push(...[c.r, c.g, c.b].map((n) => Math.round(n * 10000) / 10000))
-    }
-    if (r.mesh) {
-      for (let i = 0; i < (geo.index?.count ?? geo.attributes.position.count); i++)
-        append(geo.index ? geo.index.getX(i) : i)
-    } else {
-      const parts = [r, ...(r.parts ?? [])]
-      if (parts.reduce((sum, p) => sum + p.end - p.start, 0) > 300000) return
-      for (const part of parts) for (let i = part.start; i < part.end; i++) append(i)
-    }
+    const b = describe(r)
+    if ([r, ...(r.parts ?? [])].flatMap((p) => p.spans ?? []).some((s) => s.faces > 100000)) return
+    const { position, color } = pieces.soup(r),
+      from = [b.x, b.y, b.z],
+      size = [b.w, b.h, b.d]
     return {
       w: Math.min(b.w, 400),
       h: Math.min(b.h, 400),
       d: Math.min(b.d, 400),
       solid: b.solid,
       color: '#ffffff',
-      model: { position, color },
+      model: {
+        position: position.map((n, i) => +((n - from[i % 3]) / size[i % 3]).toFixed(4)),
+        color: color.map((n) => +n.toFixed(4)),
+      },
       name: b.name,
     }
   }
@@ -246,7 +245,7 @@ export function sources(game, placeName = () => '') {
     entries,
     pieces,
     matrixFor,
-    identify,
+    moved,
     capture,
     describe,
     apply,

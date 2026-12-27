@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { matter } from '../../core/art.js'
+import { boxFacing } from '../../core/geometry.js'
 
 // Ways to bend any piece out of its usual shape. They work on the finished
 // model, so the game's own trees and decks take them as well as blank assets.
@@ -53,13 +55,13 @@ function split(geometry, form) {
   const most = form.rough ? 0.13 : 0.17,
     names = Object.keys(geometry.attributes),
     at = names.indexOf('position')
-  let source = geometry.index ? geometry.toNonIndexed() : geometry
   const half = (a, b) => a.map((v, n) => v.map((x, k) => (x + b[n][k]) / 2)),
     long = (a, b) => {
       const [p, q] = [a[at], b[at]],
         across = form.rough || abs(form.twist ?? 0) > 30 ? Math.hypot(p[0] - q[0], p[2] - q[2]) : 0
       return max(abs(p[1] - q[1]), across) > most
     }
+  let source = geometry.index ? geometry.toNonIndexed() : geometry
   for (let pass = 0; pass < 4; pass++) {
     const { count } = source.attributes.position
     if (count > 40000) break
@@ -123,11 +125,9 @@ export function deform(geometry, form, hung = false) {
       seed = 0,
     } = form,
     next = split(geometry, form),
-    { position } = next.attributes
-  for (let i = 0; i < position.count; i++) {
-    let x = position.getX(i),
-      y = position.getY(i),
-      z = position.getZ(i)
+    { position, normal } = next.attributes
+  function place(from, to) {
+    let { x, y, z } = from
     const up = min(1, max(0, y)),
       t = hung ? 1 - up : up
     if (rough) {
@@ -145,25 +145,68 @@ export function deform(geometry, form, hung = false) {
       a = (twist * t * PI) / 180,
       c = cos(a) * width,
       s = sin(a) * width
-    position.setXYZ(i, x * c + z * s + leanX * t + bend * t * t, y, z * c - x * s + leanZ * t)
+    return to.set(x * c + z * s + leanX * t + bend * t * t, y, z * c - x * s + leanZ * t)
   }
-  position.needsUpdate = true
-  next.computeVertexNormals()
+  // Light follows the bent surface: see where two short steps across it end up.
+  const at = new T.Vector3(),
+    n = new T.Vector3(),
+    u = new T.Vector3(),
+    w = new T.Vector3(),
+    step = 0.004
+  for (let i = 0; i < position.count; i++) {
+    at.fromBufferAttribute(position, i)
+    n.fromBufferAttribute(normal, i)
+    u.set(abs(n.y) > 0.9 ? 1 : 0, abs(n.y) > 0.9 ? 0 : 1, 0)
+      .cross(n)
+      .normalize()
+    w.crossVectors(n, u)
+    // Step inwards, as the shape stops changing past its ends.
+    if (at.y + u.y * step > 1 || at.y + u.y * step < 0) u.negate()
+    if (at.y + w.y * step > 1 || at.y + w.y * step < 0) w.negate()
+    const turned = n.dot(u.clone().cross(w)) < 0
+    u.multiplyScalar(step).add(at)
+    w.multiplyScalar(step).add(at)
+    place(u, u)
+    place(w, w)
+    place(at, at)
+    u.sub(at).cross(w.sub(at))
+    if (turned) u.negate()
+    if (u.lengthSq() > 1e-20) u.normalize()
+    else u.copy(n)
+    position.setXYZ(i, at.x, at.y, at.z)
+    normal.setXYZ(i, u.x, u.y, u.z)
+  }
+  position.needsUpdate = normal.needsUpdate = true
   next.computeBoundingBox()
   next.computeBoundingSphere()
   return next
 }
 
-// Collects coloured parts and hands back one model.
+// Collects coloured parts and hands back one model. A colour can carry what it
+// is painted on, such as bark, and a part can say otherwise.
 export function maker() {
   const parts = [],
-    tone = new T.Color()
+    tone = new T.Color(),
+    size = new T.Vector3()
   function add(
     geometry,
     color,
-    { at = [0, 0, 0], turn = [0, 0, 0], scale = [1, 1, 1], shade } = {},
+    { at = [0, 0, 0], turn = [0, 0, 0], scale = [1, 1, 1], shade, kind } = {},
   ) {
-    const g = geometry.index ? geometry.toNonIndexed() : geometry
+    const g = geometry.index ? geometry.toNonIndexed() : geometry,
+      { count } = g.attributes.position
+    if (!g.attributes.facing) {
+      const facing = new Float32Array(count * 4)
+      if (geometry.type === 'BoxGeometry') {
+        g.parameters = geometry.parameters
+        boxFacing(g, size.fromArray(scale), facing)
+      }
+      g.setAttribute('facing', new T.BufferAttribute(facing, 4))
+    }
+    g.setAttribute(
+      'matter',
+      new T.BufferAttribute(new Float32Array(count).fill(matter[kind ?? color.kind ?? 'paint']), 1),
+    )
     g.deleteAttribute('uv')
     g.deleteAttribute('normal')
     g.applyMatrix4(
@@ -173,8 +216,7 @@ export function maker() {
         new T.Vector3(...scale),
       ),
     )
-    const { count } = g.attributes.position,
-      colors = new Float32Array(count * 3)
+    const colors = new Float32Array(count * 3)
     for (let i = 0; i < count; i++) {
       tone.set(color)
       if (shade) shade(tone, g.attributes.position.getY(i), i)

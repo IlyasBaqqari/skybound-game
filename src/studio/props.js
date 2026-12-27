@@ -1,14 +1,13 @@
 import * as T from 'three'
-import { drawProps, placeProp, sortProps } from '../worlds/format/prop-batches.js'
-import { dispose } from '../worlds/format/assets.js'
+import { drawProps, sortProps } from '../worlds/format/prop-batches.js'
+import { hitCopies } from './instances.js'
 
 // Draws every placed prop with a few instanced meshes, as the game does. A
 // piece that is being edited on its own steps out and gets a model instead.
-export function createProps(layer) {
+export function createProps(layer, stands) {
   const root = new T.Group(),
     batches = new Map(),
-    spots = new Map(),
-    gone = new T.Matrix4().makeScale(0, 0, 0)
+    spots = new Map()
   layer.add(root)
   const sign = (o) =>
     [o.id, o.x, o.y, o.z, o.w, o.h, o.d, o.pitch, o.yaw, o.roll, o.color, o.repeat].join()
@@ -18,7 +17,7 @@ export function createProps(layer) {
     const wanted = sortProps(objects)
     for (const [key, batch] of batches)
       if (!wanted.has(key)) {
-        dispose(batch.mesh)
+        batch.remove()
         batches.delete(key)
       }
     spots.clear()
@@ -26,61 +25,67 @@ export function createProps(layer) {
       const text = list.map(sign).join(';')
       let batch = batches.get(key)
       if (batch?.text !== text) {
-        if (batch) dispose(batch.mesh)
-        batch = { ...drawProps(list), text }
+        batch?.remove()
+        batch = Object.assign(drawProps(list, stands, root), { text })
         batches.set(key, batch)
-        root.add(batch.mesh)
-        const owners = []
-        list.forEach((o, i) => {
-          for (let n = batch.starts[i]; n < (batch.starts[i + 1] ?? batch.mesh.count); n++)
-            owners.push(o.id)
-        })
-        batch.mesh.userData.owners = owners
       }
       list.forEach((o, i) => spots.set(o.id, [batch, i]))
     }
   }
   function touched(batch) {
-    batch.mesh.instanceMatrix.needsUpdate = true
-    batch.mesh.boundingSphere = null
+    batch.touch()
     // Its place no longer matches, so the next sync builds it properly.
     batch.text = ''
+    batch.bounds = null
   }
-  function each(id, fn) {
-    const [batch, i] = spots.get(id) ?? []
-    if (!batch) return
-    const { starts, mesh } = batch
-    for (let n = starts[i]; n < (starts[i + 1] ?? mesh.count); n++) fn(mesh, n)
-    return batch
+
+  function hit(ray) {
+    let best = null
+    for (const batch of batches.values()) {
+      const found = hitCopies(batch, ray)
+      if (!found || (best && best.distance <= found.distance)) continue
+      const i = batch.starts.findLastIndex((from) => from <= found.n)
+      best = { ...found, id: batch.list[i].id }
+    }
+    return best
   }
   return {
     root,
     sync,
+    hit,
     move(o) {
       const [batch, i] = spots.get(o.id) ?? []
       if (!batch) return
-      placeProp(batch.mesh, batch.starts[i], o)
+      batch.move(o, i)
       touched(batch)
     },
     hide(id) {
-      const batch = each(id, (mesh, n) => mesh.setMatrixAt(n, gone))
-      if (batch) touched(batch)
+      const [batch, i] = spots.get(id) ?? []
+      if (!batch) return
+      const [from, to] = batch.span(i)
+      batch.data.fill(0, from * 16, to * 16)
+      for (let n = from; n < to; n++) batch.data[n * 16 + 15] = 1
+      touched(batch)
     },
-    owner: ({ object, instanceId }) => object.userData.owners?.[instanceId],
     // A tinted copy of some props, to show what the pointer or selection holds.
     glow(ids, material) {
       const found = new Map(),
-        group = new T.Group(),
-        matrix = new T.Matrix4()
-      for (const id of ids)
-        each(id, (mesh, n) => {
-          if (!found.has(mesh)) found.set(mesh, [])
-          mesh.getMatrixAt(n, matrix)
-          found.get(mesh).push(matrix.clone())
-        })
-      for (const [mesh, list] of found) {
-        const copy = new T.InstancedMesh(mesh.geometry.clone(), material, list.length)
-        list.forEach((m, i) => copy.setMatrixAt(i, m))
+        group = new T.Group()
+      for (const id of ids) {
+        const [batch, i] = spots.get(id) ?? []
+        if (!batch) continue
+        const [from, to] = batch.span(i)
+        if (!found.has(batch)) found.set(batch, [])
+        found.get(batch).push(batch.data.slice(from * 16, to * 16))
+      }
+      for (const [{ shape }, parts] of found) {
+        const count = parts.reduce((sum, part) => sum + part.length / 16, 0),
+          copy = new T.InstancedMesh(shape, material, count)
+        let at = 0
+        for (const part of parts) {
+          copy.instanceMatrix.array.set(part, at)
+          at += part.length
+        }
         group.add(copy)
       }
       return group

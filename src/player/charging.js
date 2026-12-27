@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mechanics } from '../core/mechanics.js'
-import { firmFloor } from './collision.js'
+import { firmFooting } from './collision.js'
 import { chime } from '../effects/sound.js'
 
 export function createCharging({
@@ -24,7 +24,7 @@ export function createCharging({
   plotDash,
   dashTilt,
 }) {
-  const { body, runner, limbs } = avatar
+  const { body, runner, poses } = avatar
   const { localPlatforms, inside, HEAD_HEIGHT } = collision
 
   const JUMP_HEIGHT = 2.1675
@@ -56,6 +56,8 @@ export function createCharging({
     body.rotation.x = body.rotation.z = 0
   }
 
+  let chargeTime = 0,
+    jolt = 0
   function hoverStep(dt) {
     const h = powerState.hover
     h.rise = Math.max(0, h.rise - mechanics.gravity.normal * dt)
@@ -78,17 +80,20 @@ export function createCharging({
     pos.set(h.x, nextY, h.z)
     player.apex = Math.max(player.apex, pos.y)
     runner.rotation.y = player.yaw
-    body.rotation.x = T.MathUtils.damp(body.rotation.x, dashTilt(), 14, dt)
+    body.rotation.set(dashTilt(), 0, 0)
+    body.userData.aim = body.rotation.x
+    body.position.set(0, 0, 0)
+    player.leap = null
     player.camY = T.MathUtils.damp(player.camY, pos.y, 9, dt)
-    for (const { arm, leg, k } of limbs) {
-      arm.rotation.set(-0.25, 0, k * (0.68 + 0.38 * abilities.fraction))
-      leg.rotation.x = k * 0.26
-    }
+    chargeTime += dt
+    jolt = Math.max(0, jolt - dt * 4.5)
+    poses.charge(abilities.armed, abilities.fraction, chargeTime, jolt * jolt)
     collectRings()
   }
 
   abilities.onStage = (stage) => {
     chargeFX.step(stage)
+    jolt = 1
     if (abilities.armed === 'jump') chime(...(stage === 1 ? [330] : [494, 740]))
     else chime(...(stage === 1 ? [392] : [587, 880]))
   }
@@ -169,7 +174,7 @@ export function createCharging({
       return
     }
     // Super Jump needs firm footing. Super Dash can also start in the air.
-    if (abilities.armed === 'jump' && !firmFloor(player.ground)) {
+    if (abilities.armed === 'jump' && !firmFooting(player)) {
       // At badge level III a second jump can charge while the first one flies.
       if (abilities.level('jump') > 2 && powerState.boostJump && !player.ground) {
         powerState.powerHold = source
@@ -199,6 +204,8 @@ export function createCharging({
   function launch(height) {
     player.vy = Math.sqrt(mechanics.superJump.launchFactor * height) + 0.1
     powerState.boostJump = true
+    // Fired in mid-air, it takes over from the jump they were already in.
+    player.leap = null
   }
 
   // Badge level III: moving off after a full charge banks it for a few seconds.

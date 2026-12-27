@@ -8,15 +8,16 @@ import { createBolts } from '../progression/bolts.js'
 import { sliceGeometry } from '../worlds/solara-isles/isles.js'
 
 export function createKit(game) {
-  const { collections: c, session, terrain, tide } = game
+  const { collections: c, session, terrain } = game
   const templates = new Abilities(new T.Group())
   templates.place('jump', 0, 0, 0)
   templates.place('dash', 0, 0, 0)
+  templates.placeRun(0, 0, 0)
   const bolts = []
   createBolts({ world: new T.Group(), bolts }).lightning(0, 0, 0)
   const powers = {
     'Flow bolt': bolts[0].o,
-    Run: tide.runToken(),
+    Run: templates.items[2].root,
     Jump: templates.items[0].root,
     Dash: templates.items[1].root,
   }

@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 export function createMarkers({ geometry, blocks }) {
-  const { mesh, white, navy, box, orange, group, mint } = geometry
+  const { mesh, white, navy, box, post, orange, group, mint } = geometry
 
   function finishMark(p) {
     // Keep the visual footprint exactly inside the collider.
@@ -44,8 +44,7 @@ export function createMarkers({ geometry, blocks }) {
     for (const k of [-1, 1]) {
       const x = p.x + (across ? 0 : k * (p.w / 2 - 0.42)),
         z = p.z + (across ? k * (p.d / 2 - 0.42) : 0)
-      box(blocks, navy, x, p.y + 2, z, 0.23, 4, 0.23)
-      box(blocks, c, x, p.y + 3, z, 0.33, 2, 0.33)
+      post(blocks, c, x, p.y, z)
     }
   }
 
@@ -54,28 +53,39 @@ export function createMarkers({ geometry, blocks }) {
     g.rotation.y = heading
     p.nx = -Math.sin(heading)
     p.nz = -Math.cos(heading)
-    const color = save ? mint : 0xff991d
-    for (const [r, t, c] of [
-      [p.radius + 0.6, 0.6, navy],
-      [p.radius, 0.42, color],
-      [p.radius + 1.3, 0.14, white],
-    ]) {
-      mesh(g, new T.TorusGeometry(r, t, 8, 64), c, 0, 0, 0)
-    }
-    for (let a = 0; a < 12; a++) {
-      const tab = group(g)
-      tab.rotation.z = (a * Math.PI) / 6
-      box(
-        tab,
-        a % 3 ? white : color,
+    const color = save ? mint : 0xf2a33c
+    const big = p.radius + 0.5
+    mesh(g, new T.TorusGeometry(big, 0.42, 10, 72), navy, 0, 0, 0)
+    mesh(g, new T.TorusGeometry(p.radius, 0.2, 8, 72), color, 0, 0, 0)
+    for (let a = 0; a < 8; a++) {
+      const padded = a % 2 === 0
+      const wrap = mesh(
+        g,
+        collar(big, padded ? 0.92 : 0.6, padded ? 5 : 1.5),
+        padded ? color : white,
         0,
-        p.radius + 0.5,
         0,
-        a % 3 ? 0.36 : 1.2,
-        a % 3 ? 1.6 : 3.1,
-        1.4,
+        0,
       )
+      wrap.rotation.z = (a * Math.PI) / 4
     }
+  }
+
+  // A padded wrap that hugs the hoop and swells in the middle.
+  function collar(ring, thick, long) {
+    const arc = long / ring
+    const pad = new T.TorusGeometry(ring, 1, 10, 12, arc)
+    const at = pad.attributes.position
+    for (let i = 0; i < at.count; i++) {
+      const u = (i % 13) / 12,
+        turn = u * arc,
+        x = Math.cos(turn) * ring,
+        y = Math.sin(turn) * ring,
+        r = thick * (0.44 + 0.56 * Math.pow(Math.sin(u * Math.PI), 0.35))
+      at.setXYZ(i, x + (at.getX(i) - x) * r, y + (at.getY(i) - y) * r, at.getZ(i) * r)
+    }
+    pad.computeVertexNormals()
+    return pad.rotateZ(-arc / 2)
   }
   return { finishMark, gate, gateHoop }
 }

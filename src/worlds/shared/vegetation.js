@@ -1,83 +1,11 @@
-import { streets, islandPaths, plantIsles, atLava } from '../solara-isles/isles.js'
-import { byPath, riftPlant } from '../saffron-rift/rift.js'
+import { streets, islandPaths, atLava } from '../solara-isles/isles.js'
+import { byPath } from '../saffron-rift/rift.js'
 import { nearRoad } from '../highland-park/valley.js'
 import * as T from 'three'
 
-// Normalised models, shared by the grove and Studio.
-export function highlandPlant(t, g, { mesh, box, rock }) {
-  if (t < 6) {
-    box(g, t === 4 ? 0xffefd6 : 0x654534, 0, 0.29, 0, 0.078, 0.66, 0.078)
-    if (t < 2) {
-      for (let j = 0; j < 4; j++)
-        mesh(
-          g,
-          new T.ConeGeometry((0.27 - j * 0.04) * (t ? 0.73 : 1), 0.39, 7),
-          [0x175143, 0x1d7654, 0x2d975e, 0x62b753][j],
-          0,
-          0.42 + j * 0.15,
-          0,
-        )
-    } else {
-      const palette = [
-        [0x468f30, 0x79bf46],
-        [0xd96629, 0xfba637],
-        [0x9ab839, 0xcce654],
-        [0x228450, 0x44ac68],
-      ][t - 2]
-      rock(g, palette[0], 0, 0.68, 0, 0.36, 0.31, 0.35)
-      rock(g, palette[1], 0.08, 0.83, 0.04, 0.25, 0.24, 0.27)
-      rock(g, palette[1], -0.22, 0.69, -0.11, 0.23, 0.19, 0.2)
-    }
-  } else if (t === 9) {
-    for (let j = -1; j < 2; j++)
-      mesh(
-        g,
-        new T.CylinderGeometry(0.11, 0.14, 0.7 - Math.abs(j) * 0.26, 6),
-        0x397d51,
-        j * 0.17,
-        0.36,
-        0,
-      )
-  } else if (t === 6) rock(g, 0x59a237, 0, 0.24, 0, 0.66, 0.38, 0.51)
-  else {
-    for (let i = -1; i <= 1; i++) {
-      mesh(g, new T.ConeGeometry(0.12, 0.56, 4), 0x499337, i * 0.19, 0.26, 0).rotation.z = -i * 0.38
-      rock(g, t === 7 ? 0xffcd30 : 0xffe3ea, i * 0.26, 0.54, i * 0.1, 0.124, 0.104, 0.124)
-    }
-  }
-}
-
-// Stipple only vegetation along the line of sight. Solid collision meshes keep
-// their depth.
-export function seeThrough(material, runner) {
-  const focus = { value: runner.position }
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.runnerFocus = focus
-    shader.vertexShader =
-      'varying vec3 plantWorld;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\n plantWorld=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;',
-      )
-    shader.fragmentShader =
-      'uniform vec3 runnerFocus; varying vec3 plantWorld;\n' +
-      shader.fragmentShader.replace(
-        '#include <clipping_planes_fragment>',
-        [
-          '#include <clipping_planes_fragment>',
-          'vec3 eyeLine=runnerFocus+vec3(0.,1.,0.)-cameraPosition;',
-          'float t=clamp(dot(plantWorld-cameraPosition,eyeLine)/max(dot(eyeLine,eyeLine),.001),0.,1.);',
-          'float fade=smoothstep(.62,1.95,length(plantWorld-cameraPosition-eyeLine*t));',
-          'float hash=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));',
-          'if(hash>mix(.035,1.,fade))discard;',
-        ].join('\n'),
-      )
-  }
-}
-
 export function createVegetation({
   geometry,
-  scene,
+  stands,
   platforms,
   session,
   route,
@@ -86,29 +14,16 @@ export function createVegetation({
   region,
   mountain,
   airSchool,
-  avatar,
 }) {
-  const { group, box, rand, mesh, rock, batch } = geometry
+  const { rand } = geometry
   const { height } = surface
   const { wet } = water
   const { highlandDetail } = mountain
-  const { runner } = avatar
-
-  const grove = group(scene)
-
-  function clear() {
-    for (const m of grove.children) {
-      m.dispose()
-      m.geometry.dispose()
-      m.material.dispose()
-    }
-    grove.clear()
-  }
 
   function vegetation() {
-    clear()
     // World files place their own plants.
     if (region.file) return
+    stands.clear()
     const solids = platforms.slice()
     const near = (x, z, r) =>
       solids.some((p) => Math.abs(p.x - x) < p.w / 2 + r && Math.abs(p.z - z) < p.d / 2 + r)
@@ -325,29 +240,21 @@ export function createVegetation({
           plant(x, z, 7 + rand() * 13, i % 2)
         }
     }
+    const place = new T.Matrix4(),
+      size = new T.Vector3()
     for (let t = 0; t < 10; t++) {
-      const g = new T.Group()
-      if (region.isles) plantIsles(t, g, { mesh, box, rock }, riftPlant)
-      else if (region.rift) riftPlant(t, g, { mesh, box, rock })
-      else highlandPlant(t, g, { mesh, box, rock })
-      if (!species[t].length) continue
-      batch(g)
-      const o = g.children[0],
-        m = new T.InstancedMesh(o.geometry, o.material, species[t].length)
-      if (t < 10) seeThrough(m.material, runner)
-
-      species[t].forEach(([x, y, z, h], i) => {
-        const mat = new T.Matrix4()
+      const count = species[t].length
+      if (!count) continue
+      const data = new Float32Array(count * 16)
+      species[t].forEach(([x, y, z, h], i) =>
+        place
           .makeRotationY(rand() * 6.28)
-          .scale(new T.Vector3(h, h, h))
+          .scale(size.set(h, h, h))
           .setPosition(x, y, z)
-        m.setMatrixAt(i, mat)
-      })
-      m.userData.species = t
-      m.castShadow = t < 6
-      m.receiveShadow = true
-      grove.add(m)
+          .toArray(data, i * 16),
+      )
+      stands.add({ world: region.worldIndex, species: t, data, count })
     }
   }
-  return { vegetation, grove }
+  return { vegetation }
 }

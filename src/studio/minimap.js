@@ -6,7 +6,7 @@ import { drawMap } from '../ui/map.js'
 export function createMinimap(game, tools) {
   const { navigation, session, terrain, race, route, rings, platforms, abilities } = game
   const { region } = terrain
-  const { $, getDraft, areas, paths, camera, orbit, title, climate } = tools
+  const { $, getDraft, areas, paths, camera, orbit, title } = tools
   const small = $('minimap'),
     ctx = small.getContext('2d'),
     size = small.width,
@@ -17,41 +17,41 @@ export function createMinimap(game, tools) {
     stale = true,
     last = '',
     view = { x: 0, z: 0, metres: 1 }
-  function paint(detail = 1.5) {
+  function paint(samples = 307) {
     clearTimeout(timer)
     timer = null
     stale = false
     const { objects } = getDraft(),
-      blank = !!session.studioBlank,
       level = !!session.mode
-    const placed = objects.filter((o) => o.solid).map(collider)
-    const list = level ? [] : areas.places.filter((a) => a.zone || a.total)
+    const placed = objects.filter((o) => o.solid).map(collider),
+      list = level ? [] : areas.places.filter((a) => a.zone || a.total),
+      details = level ? {} : navigation.atlasDetails()
     navigation.drawAtlas({
-      detail,
-      level,
-      blank,
-      climate: climate(),
-      name: title(),
+      ...details,
       areas: list,
+      outlines: true,
+      // A level's chart is drawn a little darker, so its course stands out.
+      ...(level && { own: false, dim: 0.75 }),
+      climate: navigation.climateFor(session.mode),
+      name: title(),
+      samples,
       // Original labels stay put until their area moves.
-      labels: list.map((a) =>
-        a.index >= 0 && !a.moved ? navigation.labelFor(a.index) : undefined,
-      ),
-      platforms: [...(level && !blank ? [] : platforms), ...placed],
-      ...(blank || getDraft().paths.length ? { paths: paths.lines() } : {}),
+      labels: list.map((a) => (a.index >= 0 && !a.moved ? details.labels?.[a.index] : undefined)),
+      platforms: [...platforms, ...placed],
+      ...(region.file || getDraft().paths.length ? { paths: paths.lines(), summit: [] } : {}),
     })
     const { chart, atlasScale } = navigation.atlas
     const g = ground.getContext('2d')
     // Fill the frame with the playable area.
     view = frame(level, placed)
-    const px = atlasScale * 4,
+    const px = atlasScale * (chart.width / 460),
       span = view.metres * px
     g.imageSmoothingQuality = 'high'
     g.clearRect(0, 0, size, size)
     g.drawImage(
       chart,
-      920 + view.x * px - span / 2,
-      920 + view.z * px - span / 2,
+      chart.width / 2 + view.x * px - span / 2,
+      chart.width / 2 + view.z * px - span / 2,
       span,
       span,
       0,
@@ -147,7 +147,7 @@ export function createMinimap(game, tools) {
             atlas: navigation.atlas,
             here: areas.places.at(-1),
             summitStage: 0,
-            items: session.studioBlank ? [] : abilities.items,
+            items: abilities.items,
             rings,
             score: 0,
             portalActive: false,

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#6c62a8"/><stop offset=".42" stop-color="#e58f86"/><stop offset=".8" stop-color="#ffd9a0"/></linearGradient>
+<linearGradient id="far" x2="0" y2="1"><stop stop-color="#c98a92"/><stop offset="1" stop-color="#f3c39a"/></linearGradient>
+<linearGradient id="mesa" x2="0" y2="1"><stop stop-color="#c4603c"/><stop offset="1" stop-color="#e59a62"/></linearGradient>
+<linearGradient id="dune" x2="0" y2="1"><stop stop-color="#f6c274"/><stop offset="1" stop-color="#dd8f49"/></linearGradient>
+<linearGradient id="front" x2="0" y2="1"><stop stop-color="#c8743f"/><stop offset="1" stop-color="#74344a"/></linearGradient>
+<path id="west" d="M-20 480V232q0-14 14-16l118-10q16 0 20 16l12 92q4 14 18 14h34q16 0 20 16l30 136z"/>
+<path id="east" d="M540 480l26-112q4-16 20-16h20q14 0 16-14l14-134q2-18 20-18l164 8v286z"/>
+<clipPath id="inWest"><use href="#west"/></clipPath>
+<clipPath id="inEast"><use href="#east"/></clipPath>
+<g id="frond"><path d="M0 0Q30-46 96-26 72-24 60-14 88-10 104 12 60 2 40 2 14 6 0 0z"/></g>
+<g id="palm"><path fill="#7a4a3a" d="M-8 0Q6-70-6-150L6-152Q20-70 10 0z"/><g transform="translate(0 -150)"><g fill="#2f7d63"><use href="#frond" transform="rotate(-62)"/><use href="#frond" transform="scale(-1 1) rotate(-58)"/><use href="#frond" transform="rotate(34)"/><use href="#frond" transform="scale(-1 1) rotate(38)"/></g><g fill="#47a173"><use href="#frond" transform="rotate(-14)"/><use href="#frond" transform="scale(-1 1) rotate(-10)"/></g><circle cx="-7" cy="8" r="8" fill="#c8743f"/><circle cx="8" cy="10" r="8" fill="#dd8f49"/></g></g>
+<g id="cactus" fill="none" stroke-linecap="round"><path stroke="#2f7d63" stroke-width="20" d="M0 0V-84M0-30h-20q-10 0-10-12v-16M0-22h18q12 0 12-12v-22"/><path stroke="#47a173" stroke-width="5" d="M-4-4V-82M-34-46v-10M26-38v-16"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0H800V600H0z"/>
+<circle cx="400" cy="280" r="236" fill="#ffe7b5" opacity=".35"/>
+<circle cx="400" cy="280" r="200" fill="#ffe4ab"/>
+<g fill="#f9c5b0"><path d="M20 96q-4-22 24-22 14-26 46-14 30-18 50 8 34-6 40 16 24 2 20 14z"/><path d="M588 74q-2-18 20-18 14-22 42-10 26-12 42 8 30-4 36 12 22 0 18 10z"/></g>
+<path fill="url(#far)" d="M0 420V330h60l10-44h70l12 60h72l22-90h48l20 94h88l14-50h64l12 50h48l24-96h62l16 66h70l18-40h70v140z"/>
+<use href="#west" fill="url(#mesa)"/>
+<g clip-path="url(#inWest)"><path fill="#f0b272" d="M-20 200h170v26q-60 14-170 8zM140 324h90v18q-40 8-90 4z"/><path fill="#a84a37" opacity=".5" d="M96 200h70v130h60v160h-90q-10-150-40-290z"/><path fill="#a84a37" opacity=".35" d="M-20 272q90 14 190-2v12q-100 14-190 4zm0 74q120 14 260-2v13q-130 16-260 2zm0 58q140 14 290 0v14q-140 16-290 2z"/></g>
+<use href="#east" fill="url(#mesa)"/>
+<g clip-path="url(#inEast)"><path fill="#f0b272" d="M630 180h190v32q-100 12-190 4zM560 348h66v18q-30 8-66 4z"/><path fill="#a84a37" opacity=".5" d="M740 180h80v310H700q50-150 40-310z"/><path fill="#a84a37" opacity=".35" d="M600 262q90 14 220-2v12q-120 14-220 4zm-40 118q120 14 260-2v13q-130 16-260 2zm-20 50q140 14 290 0v14q-140 16-290 2z"/></g>
+<path fill="url(#dune)" d="M0 446q120-46 264-16 130 28 250-8 140-40 286 8v170H0z"/>
+<path fill="#ffe0a0" opacity=".7" d="M0 446q120-46 264-16-90 0-150 22T0 482zm514-24q140-40 286 8v18q-110-36-286-26z"/>
+<path fill="#4fb0ae" d="M800 486q-120-20-220 8-90 28-80 54 20 28 140 52h160z"/>
+<path fill="#a5e0d2" d="M640 506q60-12 130-4l-10 5q-60-6-120-1zm-60 30q80-14 160 0l-14 6q-70-12-146-6z"/>
+<g><path fill="#fbe6c4" d="M196 500v-92q0-46 48-46h16q48 0 48 46v92h-24v-84q0-32-32-32t-32 32v84z"/><path fill="#d9a878" d="M284 500v-84q0-32-32-32 40-6 40 32v84z"/><path fill="#2b8f89" d="M190 370h124l-8 14H198z"/><path fill="#36aaa0" d="M224 368q0-34 28-46 28 12 28 46z"/><path fill="#f0c25a" d="M249 304h6v20h-6z"/></g>
+<use href="#palm" transform="translate(146 508) scale(.86)"/>
+<use href="#palm" transform="translate(700 500) scale(.95)"/>
+<use href="#cactus" transform="translate(566 480) scale(.7)"/>
+<path fill="url(#front)" d="M0 538C130 506 270 562 410 572S680 516 800 546V600H0z"/>
+<use href="#cactus" transform="translate(64 566) scale(1.05)"/>
+<use href="#cactus" transform="translate(752 570) scale(.9)"/>
+<g fill="none" stroke="#ffe08a" stroke-width="6"><ellipse cx="368" cy="506" rx="13" ry="16"/><ellipse cx="428" cy="494" rx="13" ry="16"/><ellipse cx="488" cy="506" rx="13" ry="16"/></g>
+</svg>

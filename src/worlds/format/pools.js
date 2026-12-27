@@ -9,7 +9,7 @@ export function createPools(game, volume, getDraft) {
   const { surface, water, region } = terrain
   const group = new T.Group()
   display.scene.add(group)
-  const hot = lavaMaterial()
+  const hot = lavaMaterial(display.scene)
   hot.uniforms.t = water.waterMaterial.uniforms.time
   hot.uniforms.mist = water.waterMaterial.uniforms.mist
   const solver = liquidSolver(surface, volume),
@@ -33,23 +33,14 @@ export function createPools(game, volume, getDraft) {
     solved = seeds = null
     surface.liquidAt = region.lavaAt = undefined
   }
-  function draw(kind, { positions, depth }) {
+  function draw(material, { positions, depth }) {
     if (!positions.length) return
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
     g.setAttribute('depth', new T.Float32BufferAttribute(depth, 1))
-    if (kind === 'Lava') {
-      g.rotateX(Math.PI / 2)
-      const lava = new T.Mesh(g, hot)
-      lava.rotation.x = -Math.PI / 2
-      group.add(lava)
-    } else
-      for (const original of [water.waterMesh, ...water.waterLayers]) {
-        const m = new T.Mesh(g, original.material)
-        m.position.y = original.position.y
-        m.renderOrder = original.renderOrder
-        group.add(m)
-      }
+    const mesh = new T.Mesh(g, material)
+    if (material !== hot) mesh.renderOrder = water.waterMesh.userData.order
+    group.add(mesh)
   }
   function bodyAt(x, z, feet) {
     if (!solved) return
@@ -60,7 +51,7 @@ export function createPools(game, volume, getDraft) {
   // The game's lakes have sandy beds. Give pools the same, and lava scorched rock.
   function paintBeds(bodies) {
     if (!bodies.length && !stained) return
-    const { color } = landscapeSource.mesh.geometry.attributes,
+    const { color } = landscapeSource.ground.geometry.attributes,
       tone = new T.Color()
     color.array.set(ground)
     for (const { mask, level, kind } of bodies)
@@ -79,7 +70,7 @@ export function createPools(game, volume, getDraft) {
   // Remember the scene's own water before any edits are applied.
   function capture() {
     seeds = surface.flooded.slice()
-    ground = landscapeSource.mesh.geometry.attributes.color.array.slice()
+    ground = landscapeSource.ground.geometry.attributes.color.array.slice()
     stained = false
     surface.liquidAt = (x, z) => bodyAt(x, z, playing ? actor.pos.y : undefined)
     region.lavaAt = (x, z) => {
@@ -102,13 +93,13 @@ export function createPools(game, volume, getDraft) {
         changed = true
       }
     }
-    if (changed) water.fillWater(landscapeSource.mesh.geometry)
-    if (surface.grid.cutMask?.size) draw('Water', solver.geometry(sea, levelAt, true))
+    if (changed) water.fillWater(landscapeSource.ground.geometry)
+    if (surface.grid.cutMask?.size) draw(water.waterMaterial, solver.geometry(sea, levelAt, true))
     paintBeds(bodies)
     for (const body of bodies) {
       const mesh = solver.geometry(body, () => body.level)
       body.volume = mesh.volume
-      draw(body.kind, mesh)
+      draw(body.kind === 'Lava' ? hot : water.poolMaterial, mesh)
     }
     restore()
   }

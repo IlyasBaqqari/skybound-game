@@ -33,44 +33,42 @@ function run(){
  pad()
  for(const p of abilities.items){
  const top=Math.max(height(p.x,p.z),...platforms.filter(q=>Math.abs(q.x-p.x)<q.w/2&&Math.abs(q.z-p.z)<q.d/2).map(q=>q.y))
- assert(Math.abs(top-p.y+(p.shared?1.95:1.55))<.05,'floating or buried pickup')
+ assert(Math.abs(top-p.y+(p.kind==='surf'?1.95:1.55))<.05,'floating or buried pickup')
  results.push([p.kind,p.x,p.z,top])
  }
  for(const kind of ['jump','dash','surf'])assert(abilities.items.some(p=>p.kind===kind),'pickups after the puzzles '+kind)
  const item=abilities.items.find(p=>p.kind==='jump')
  abilities.tick(.01,new T.Vector3(item.x,item.y-1.55,item.z),null,true)
  const visit=(d=0)=>abilities.tick(.01,new T.Vector3(item.x+d,item.y-1.55,item.z),null,true)
- // How grey it looks once the fade has settled, from d metres away.
- const greyAt=d=>{const from=new T.Vector3(item.x+d,item.y,item.z);item.grey=undefined;abilities.draw(0,0,0,20,0,0,0,from);return item.grey}
+ // Whether the orb is open to be taken, seen from d metres away.
+ const openAt=(d,orb=item)=>{abilities.draw(0,0,20,0,0,0,new T.Vector3(orb.x+d,orb.y,orb.z));return orb.open}
  assert(!item.cooldown&&abilities.armed===item.kind,'pickup')
- // Grey while there is no room for it, fading in with distance.
- assert(greyAt(0)===1&&greyAt(44)===1&&greyAt(60)>.3&&greyAt(60)<.7&&greyAt(76)===0,'greys with distance')
- // Using the power frees the slot, so the colour is back at once. It takes a
- // step away to collect again.
+ // Shut while there is no room for it, but its ember still marks the place.
+ assert(!openAt(0)&&!openAt(76)&&item.root.visible,'shuts without room')
+ assert(!openAt(200)&&!item.root.visible,'not drawn far away')
+ // Using the power frees the slot, so it opens at once. It takes a step away
+ // to collect again.
  abilities.stack.length=0
- assert(greyAt(5)===0,'empty slots bring the colour back');visit();assert(!abilities.stack.length,'still standing on it')
+ assert(openAt(5)&&item.root.visible,'an empty slot opens it');visit();assert(!abilities.stack.length,'still standing on it')
  visit(8);visit();assert(abilities.armed===item.kind,'collected again')
- // Changes ease instead of jumping.
- item.grey=0;abilities.drawn=performance.now()-16;abilities.draw(0,0,0,20,0,0,0,new T.Vector3(item.x+5,item.y,item.z))
- assert(item.grey>0&&item.grey<.6,'eases to grey '+item.grey)
- // Super Run tokens share materials, so greying one leaves the others alone.
- {const [one,two]=abilities.items.filter(i=>i.shared),lit=o=>o.root.children[0].material
- abilities.stack=['surf'];const near=new T.Vector3(one.x,one.y,one.z);one.grey=two.grey=undefined;abilities.draw(0,0,0,20,0,0,0,near)
- assert(one.grey===1&&lit(one)!==lit(two),'only the near token greys')
- abilities.stack.length=0;one.grey=.001;abilities.draw(0,0,0,20,0,0,0,near);assert(lit(one)===lit(two),'and it gets its colour back')}
- function bars(n,bank,pending){
+ // Every orb shares one material, and only the kind that's stored shuts.
+ {const run=abilities.items.find(i=>i.kind==='surf')
+ assert(new Set(abilities.items.map(i=>i.root.material)).size===1,'one material for every orb')
+ abilities.stack=['surf'];assert(!openAt(5,run)&&item.open,'only the stored kind shuts')
+ abilities.stack.length=0;assert(openAt(5,run),'and opens again')}
+ // The bar catches up with the Flow over a few frames.
+ function bars(n,bank){
  player.chain=n
- hud()
- assert(abilities.points===bank&&document.querySelectorAll('#cells .on').length===bank,'bank '+n)
- assert(document.querySelectorAll('#cells .pending').length===pending,'pending '+n)
+ for(let i=0;i<12;i++){abilities.drawn=performance.now()-100;hud()}
+ assert(abilities.points===bank&&document.querySelectorAll('#lit .set').length===bank,'bank '+n)
  }
- abilities.link(1);bars(1,0,1)
- abilities.link(2);bars(2,0,2)
- tick();assert(player.chain===0,'stopped chain');bars(player.chain,0,0)
- abilities.link(3);bars(3,3,0)
- abilities.link(1);bars(1,3,1)
- abilities.link(2);bars(2,3,2)
- bars(0,3,0)
+ abilities.link(1);bars(1,0)
+ abilities.link(2);bars(2,0)
+ tick();assert(player.chain===0,'stopped chain');bars(player.chain,0)
+ abilities.link(3);bars(3,3)
+ abilities.link(1);bars(1,3)
+ abilities.link(2);bars(2,3)
+ bars(0,3)
  for(let i=4;i<17;i++)abilities.link(i)
  abilities.draw(0)
  assert(!session.paused&&abilities.full&&abilities.points===9&&!abilities.armed,'full gauge')
@@ -92,7 +90,7 @@ function run(){
  for(const kind of ['dash','jump','surf'])assert(!abilities.store(kind),'refuse '+kind)
  item.taken=false
  abilities.tick(0,new T.Vector3(item.x,item.y-1.55,item.z),null,true)
- assert(greyAt(5)===1&&abilities.stack.join()==='dash,jump,surf','full pickup goes grey')
+ assert(!openAt(5)&&abilities.stack.join()==='dash,jump,surf','full pickup shuts')
  // Both charge stages, until the badge checks at the end.
  abilities.badges.set('jump',2);abilities.badges.set('dash',2)
  const hold=()=>key('ShiftLeft')
@@ -172,17 +170,18 @@ function run(){
  showDashAim()
  const end=guide.position.clone()
  assert(dashTrail.visible&&dashDots.every(d=>d.visible&&d.position.z<pos.z&&d.position.z>end.z),'dotted aim path')
- const torso=body.children.find(part=>part.isMesh)
- const ghostTorso=guide.children.find(part=>part.isMesh&&part.geometry===torso.geometry)
- assert(guide.visible&&ghostTorso,'runner ghost')
- assert(ghostTorso.material.transparent&&ghostTorso.material.color.b>.9,'translucent purple')
+ const skins=root=>{const found=[];root.traverse(part=>part.isSkinnedMesh&&found.push(part));return found}
+ const ghost=skins(guide),glow=ghost.find(part=>part.material.uniforms?.tint)
+ assert(guide.visible&&glow,'runner ghost')
+ assert(ghost.every(part=>part.geometry===skins(avatar.body)[0].geometry),'ghost wears the outfit')
+ assert(glow.material.uniforms.tint.value.b>.9&&ghost.some(part=>part.material.colorWrite===false),'glowing purple with its depth filled in')
  assert(Math.abs(pos.distanceTo(end)-27)<.001,'charged destination')
  release();assert(powerState.dash&&abilities.armed===null,'air dash')
  player.yaw=1.1
  while(powerState.dash){
  showDashAim()
  assert(dashTrail.visible&&dashDots.every(d=>d.visible===(d.position.z<pos.z-1e-6)),'trim dots behind player')
- assert(guide.visible&&guide.position.equals(end)&&guide.rotation.y===0,'locked ghost')
+ assert(guide.visible===(pos.distanceTo(end)>1.4)&&guide.position.equals(end)&&guide.rotation.y===0,'locked ghost')
  tick()
  }
  showDashAim()
@@ -237,7 +236,7 @@ function run(){
  }
  airPad('dash')
  showDashAim()
- assert(guide.visible&&guide.position.equals(pos),'ghost origin')
+ assert(!guide.visible&&dashTrail.visible&&guide.position.equals(pos),'ghost starts inside the runner, unseen')
  tick(8);showDashAim()
  assert(guide.position.z<pos.z&&guide.position.z>pos.z-8,'ghost moves out')
  tick(37);showDashAim()
@@ -355,7 +354,7 @@ function run(){
  let from=null,full=null,atLimit=0;const limit=light?25:16;for(let i=0;i<900&&!player.ground&&!player.crash&&!player.swimming;i++){each();tick();const drop=player.apex-pos.y;if(player.flail&&from===null)from=drop;if(player.flail>.7&&full===null)full=drop;if(drop<limit)atLimit=player.flail}
  player.crash=null;return from===null?null:[from,full,atLimit]
  }
- for(const [light,limit] of [['',16],['flowTime',25],['surfTime',25]]){const [from,full,strength]=flailFrom({light});assert(from>limit-5&&from<limit-3&&full>limit&&full<limit+4&&strength>.1&&strength<.4,'flail '+[light,from,full,strength])}
+ for(const [light,limit] of [['',16],['flowTime',25],['surfTime',25]]){const [from,full,strength]=flailFrom({light});assert(from>limit-5&&from<limit-3&&full>limit&&full<limit+5&&strength>.1&&strength<.4,'flail '+[light,from,full,strength])}
  assert(flailFrom({h:10.5})===null,'safe falls stay calm')
  assert(flailFrom({x:60,z:106})===null,'deep water is a safe landing')
  assert(flailFrom({each:()=>{mechanics.falling.canCrash=false}})===null,'no fall damage, no flail');mechanics.falling.canCrash=true
@@ -372,8 +371,8 @@ function run(){
  }
  pad();calm();powerState.surfTime=.05;tick(20);assert(!powerState.coasting,'only in the air')
  pad();calm();abilities.stack=['dash'];powerState.surfTime=.1;hold();tick(30);assert(powerState.hover?.from&&!powerState.surfTime&&!powerState.coasting,'a charge held on the ground is not the air');release();calm();recovery.spawn()
- // Each token is a disc and one trim mesh.
- assert(abilities.items.filter(i=>i.shared).every(i=>i.root.children.length===2),'cheap Super Run tokens')
+ // Each orb is one square, drawn in the shader.
+ assert(abilities.items.every(i=>i.root.isMesh&&!i.root.children.length),'cheap orbs')
  abilities.badges.reset();abilities.stack.length=0
  recovery.spawn();calm()
  mechanics.storage.needsPuzzle=true

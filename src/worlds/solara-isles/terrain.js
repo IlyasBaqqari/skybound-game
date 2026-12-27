@@ -1,3 +1,4 @@
+import { ramp } from '../shared/ramp.js'
 import * as T from 'three'
 const { cos, sin, hypot, abs, min, max } = Math
 const { smoothstep: fade, lerp } = T.MathUtils
@@ -275,32 +276,37 @@ export function islandFloor(x, z) {
   if (x > 355 && z > 350) y = lerp(y, 15, 1 - fade(hypot(x - 392, z - 399), 14, 30))
   return y
 }
-export function islandColor(x, y, z, n = 1) {
+const meadow = ramp(
+    [7, 0xf6dfae],
+    [9, 0xd2c67c],
+    [12, 0x9fbb58],
+    [20, 0x9fbb58],
+    [29, 0x6c9f55],
+    [40, 0x6c9f55],
+    [52, 0x4d855c],
+  ),
+  bluff = ramp([10, 0xc49272], [17, 0xa86145], [34, 0xa86145], [48, 0x78535a]),
+  basalt = ramp(
+    [62, 0xa8765a],
+    [78, 0x8a5f55],
+    [114, 0x8a5f55],
+    [130, 0x66505a],
+    [160, 0x66505a],
+    [176, 0x4e4150],
+  ),
+  terrace = ramp([54, 0x739c4d], [70, 0x91a552]),
+  scorched = new T.Color(0xc4513a)
+// The colour of level ground, or of the cliffs. The shader blends one into the other by slope.
+export function islandColor(x, y, z, steep) {
   const r = hypot(x - brasaX, z - brasaZ)
-  const c = new T.Color(
-    y < 8 ? 0xffd996 : y < 10 ? 0xe3d073 : y < 24 ? 0x81ca54 : y < 45 ? 0x51ac60 : 0x378e6d,
-  )
-  if (n < 0.78) c.set(y < 13 ? 0xc49272 : y < 40 ? 0xa86145 : 0x78535a)
-  if ((r < 120 && y > 19) || r < 51) {
-    c.set(
-      r < 48 && y < 31
-        ? 0xc33a27
-        : y > 168
-          ? 0x493848
-          : y > 122
-            ? 0x61424a
-            : y > 70
-              ? 0x86504a
-              : 0x9d6245,
-    )
-    if (r > 53 && y < 107 && n > 0.73) c.set(y < 62 ? 0x52a549 : 0x7ca53e)
-    const strata = sin(y * 0.24 + x * 0.08 + z * 0.061) + 0.6 * sin(y * 0.59 - z * 0.095)
-    c.multiplyScalar(0.91 + 0.125 * strata)
-    if (r < 48) {
-      c.lerp(new T.Color(0xe94718), 0.72 * (1 - fade(y, 14, 60)))
-      if (strata > 1.27) c.set(0xb83c29)
-    } else if (y > 72 && n < 0.7 && sin(Math.atan2(x - brasaX, z - brasaZ) * 44 + y * 0.031) > 0.82)
-      c.multiplyScalar(0.71)
+  const c = steep ? bluff(y) : meadow(y)
+  const volcano = max(fade(y, 16, 23) * (1 - fade(r, 112, 126)), 1 - fade(r, 49, 54))
+  if (volcano) {
+    const rock = basalt(y)
+    if (!steep) rock.lerp(terrace(y), fade(r, 51, 56) * (1 - fade(y, 98, 112)))
+    rock.multiplyScalar(0.94 + 0.08 * sin(y * 0.24 + x * 0.08 + z * 0.061))
+    rock.lerp(scorched, 0.8 * (1 - fade(r, 46, 51)) * (1 - fade(y, 18, 60)))
+    c.lerp(rock, volcano)
   }
   return c.multiplyScalar(0.92 + 0.09 * sin(x * 0.48) * cos(z * 0.37))
 }

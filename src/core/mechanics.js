@@ -18,6 +18,8 @@ export const mechanics = {
     // An edge jump adds this much launch speed upwards, and this much forwards.
     edgeBonus: 1.4,
     edgeSpeed: 1.2,
+    // The ring an edge jump leaves, in metres and seconds.
+    edgeEffect: { ringSize: 0.95, ringTime: 0.42 },
     wallKick: 13.2,
     // Launch speeds that don't come from a run: spring pads and leaving water.
     pad: 18.4,
@@ -26,9 +28,90 @@ export const mechanics = {
     chainContact: 0.18,
     fastChainContact: 0.32,
     chainEnds: 0.34,
+    // Least time in the air since the last jump for the next one to add to the
+    // chain. Anything shorter, such as quick hops up a hill, ends it.
+    chainAirTime: 0.3,
   },
-  // Drops that cause a crash, and the longer one allowed under light gravity.
-  falling: { hardLanding: 16, lightLanding: 25, canCrash: true },
+  // Open ground too steep to stand on. A grade is metres climbed per metre
+  // forward, so 1.2 is about 50 degrees and 2.75 about 70.
+  slope: {
+    slides: true,
+    // Running stops at 1.15. Ground slides from slideGrade and drops the runner
+    // from fallGrade.
+    slideGrade: 1.2,
+    fallGrade: 2.75,
+    // A slide carries on until the ground is gentler than settleGrade, and a drop
+    // until it is gentler than catchGrade. The gaps stop them flickering. Respawn
+    // points have to be gentler than settleGrade too.
+    settleGrade: 1,
+    catchGrade: 2.5,
+    // Seconds of footing kept when running from firm ground onto a steep bank.
+    foothold: 0.12,
+    // Speed along the hill at slideGrade, rising evenly to the one at fallGrade.
+    slowest: 9,
+    fastest: 26,
+    // Holding downhill or uphill changes that speed by this share.
+    lean: 0.2,
+    // Fastest sideways drift, and how quickly steering reaches it.
+    drift: 5,
+    driftRate: 4,
+    // How hard a slide stops an uphill run, and how fast it sheds extra speed.
+    uphillBrake: 70,
+    speedFade: 5,
+    // Jumping off a slide, and the height to lose before steering back or
+    // jumping again.
+    kickAway: 7,
+    kickLift: 7.5,
+    kickDrop: 1.5,
+    // The furthest a kick can drop and still land in a slide. Longer is a fall.
+    kickFall: 30,
+    // Speed away from a face while dropping down it.
+    dropAway: 1.5,
+    // How much of their speed swimmers get back when a steep bank turns them.
+    bankGlide: 1.4,
+    // The High Peak trail keeps its footing this far to either side and down, so
+    // jumps across its gaps can land on the edge.
+    trailReach: 3.2,
+    trailDepth: 5,
+  },
+  // Drops that cause a crash, and the longer one allowed under light gravity. The warning
+  // comes this many metres before the drop is long enough.
+  falling: {
+    hardLanding: 16,
+    lightLanding: 25,
+    warnAhead: 7,
+    canCrash: true,
+    // How a crash throws the runner. They keep `carry` of their speed along the ground, at
+    // least `shove`. `kick` of the fall and `leap` of their speed throw them back up, so the
+    // harder they come in the further they fly. They pitch and roll over in the air, in
+    // radians a second, and `whirl` more for each metre a second they were going.
+    tumble: {
+      carry: 0.85,
+      shove: 2.6,
+      kick: 0.14,
+      leap: 0.28,
+      pitch: 5,
+      whirl: 0.25,
+      roll: 1.8,
+      bounce: 0.35,
+      // The ground holds them with `grip`, less the steeper it is and not at all at `sheer`,
+      // the sine of its slope. From `rolls` upwards they start to roll down it as well.
+      grip: 0.9,
+      sheer: 0.6,
+      rolls: 0.18,
+      // Any ground takes a full hold once they've been on it a while, from and to in seconds.
+      settles: [0.3, 0.9],
+      // Water takes the speed off them at `drag` a second. It bears more than the weight
+      // of the body and less than the limbs', so they float with their arms and legs
+      // hanging. A swell this high, passing `pace` radians a second, rocks them for the
+      // `afloat` seconds they're in it.
+      water: { drag: 4, body: 1.45, limbs: 0.9, swell: 0.22, pace: 4, afloat: 2.6 },
+      // It ends once they've slowed to `still`, within these limits in seconds.
+      least: 1.1,
+      most: 2.3,
+      still: 0.6,
+    },
+  },
   lava: { burns: true },
   flight: {
     minHeight: 10,
@@ -49,6 +132,8 @@ export const mechanics = {
     gaugeSize: 9,
     chainStart: 3,
     chainNext: 1,
+    // The chain at which its sparks and count are at their liveliest.
+    liveliest: 9,
     boltPoints: 4,
     // Seconds of light gravity from a full gauge.
     chargeTime: 4,
@@ -58,6 +143,15 @@ export const mechanics = {
     firstLift: 1.056,
     secondLift: 1.128,
     fullLift: 1.2,
+  },
+  // Seconds of standing still before an outfit's own idle movement, and between one and the next.
+  idle: { habitAfter: 10, habitGap: 15 },
+  hud: {
+    // Seconds without any input before the HUD fades out.
+    hideAfter: 6,
+    // Tips about the gear in hand, near the top of the screen. Off until there are tips
+    // worth interrupting for.
+    hints: false,
   },
   storage: { extraSlots: 0, maxSlots: 3, powersAreSpent: true, needsPuzzle: true },
   // Charges have two stages, reached at stageOneTime and at the full chargeTime.
@@ -97,6 +191,11 @@ export const mechanics = {
     // Jumping off a hill steeper than this throws the player clear and spends some
     // of the run. Level III turns that jump into a long leap.
     steepGrade: 1.15,
+    // The steepest rise per metre a run can follow. Meeting anything steeper head-on
+    // is a crash, unless the runner was on ground too steep to stand on within
+    // climbMemory seconds. Then the run ends and they slide or fall.
+    climbLimit: 9,
+    climbMemory: 0.5,
     slopeJumpCost: 3,
     hopLift: 9,
     hopAway: 4,
@@ -118,6 +217,12 @@ export const mechanics = {
     height: 1.73,
     side: 0,
     avoidsWalls: true,
+    // Nothing closer than this is drawn. The further it is, the better distant
+    // surfaces keep their order, so it only comes in when something is close by.
+    near: { open: 0.5, tight: 0.17 },
+    // It keeps this far above water, and follows a diver only `dips` below it.
+    overWater: 0.4,
+    dips: 1.6,
     // Radians for each pixel dragged.
     turnSpeed: 0.006,
     tiltSpeed: 0.004,

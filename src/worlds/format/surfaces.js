@@ -1,36 +1,46 @@
 // What the ground, terrain and platforms are made of. The pattern is drawn in
 // metres by materials.js, so it repeats as a piece grows and never stretches.
 //
-//   sides   the surface used where a top drops away, such as dirt under grass
-//   shine   0 is matt, 1 is polished
-const make = (name, color, pattern, { sides, shine = 0 } = {}) => ({
+//   sides    the surface used where a top drops away, such as dirt under grass
+//   shine    0 is matt, 1 is polished
+//   matter   how the game's own shading paints it
+//   covers   where that shading already draws the pattern: on flat 'faces', or 'always'
+//   natural  the ground's shading draws it, so the pattern is only for pieces
+const make = (name, color, pattern, options) => ({
   name,
   color,
   pattern,
-  sides,
-  shine,
+  shine: 0,
+  matter: 'paint',
+  ...options,
 })
+const turf = { matter: 'turf', covers: 'always', natural: true },
+  stone = { matter: 'stone', covers: 'always', natural: true }
 export const surfaces = {
-  grass: make('Grass', '#83b85a', 'blades', { sides: 'dirt' }),
-  meadow: make('Dry meadow', '#b9b45c', 'blades', { sides: 'dirt' }),
-  jungle: make('Jungle grass', '#72c49a', 'blades', { sides: 'rock' }),
-  sand: make('Sand', '#e2a35b', 'ripples', { sides: 'sandstone' }),
-  sandstone: make('Sandstone', '#c97f4c', 'layers'),
-  stone: make('Stone', '#9aa3ae', 'cracks'),
-  rock: make('Dark rock', '#6f7481', 'cracks'),
-  basalt: make('Basalt', '#4a4350', 'cracks'),
-  dirt: make('Dirt', '#8f6846', 'specks'),
-  mud: make('Wet mud', '#6b4d39', 'ripples', { shine: 0.5 }),
-  snow: make('Snow', '#eef6fb', 'specks', { sides: 'ice' }),
+  grass: make('Grass', '#8cb14f', 'blades', { sides: 'dirt', ...turf }),
+  meadow: make('Dry meadow', '#bdb35a', 'blades', { sides: 'dirt', ...turf }),
+  jungle: make('Jungle grass', '#6fa95a', 'blades', { sides: 'rock', ...turf }),
+  sand: make('Sand', '#e2ab66', 'ripples', { sides: 'sandstone', natural: true }),
+  sandstone: make('Sandstone', '#c27a4c', 'layers', { natural: true }),
+  stone: make('Stone', '#a59f95', 'cracks', stone),
+  rock: make('Dark rock', '#7f7a75', 'cracks', stone),
+  basalt: make('Basalt', '#544b55', 'cracks', stone),
+  dirt: make('Dirt', '#8f6b4b', 'specks', { natural: true }),
+  mud: make('Wet mud', '#6b4d39', 'ripples', { shine: 0.5, natural: true }),
+  snow: make('Snow', '#eef6fb', 'specks', { sides: 'ice', natural: true }),
   ice: make('Ice', '#a9d8ec', 'cracks', { shine: 0.8 }),
   gravel: make('Gravel', '#a79f93', 'pebbles'),
-  cobble: make('Cobbles', '#8d95a1', 'cobbles', { sides: 'stone' }),
+  cobble: make('Cobbles', '#9a958d', 'cobbles', { sides: 'stone' }),
   brick: make('Brick', '#b8623f', 'bricks'),
-  tile: make('Tiles', '#d9c7a5', 'tiles', { sides: 'brick', shine: 0.3 }),
-  planks: make('Planks', '#c98a4d', 'planks'),
-  concrete: make('Concrete', '#b9bcc0', 'panels'),
-  metal: make('Metal plate', '#7d8b9b', 'plates', { shine: 0.6 }),
-  crystal: make('Crystal', '#7fd3e8', 'facets', { shine: 0.9 }),
+  tile: make('Tiles', '#dccbaa', 'tiles', { sides: 'brick', shine: 0.3 }),
+  planks: make('Planks', '#c29a68', 'planks', { matter: 'wood', covers: 'faces' }),
+  concrete: make('Concrete', '#bdbab4', 'panels'),
+  metal: make('Metal plate', '#7d8b9b', 'plates', { matter: 'metal', shine: 0.6 }),
+  crystal: make('Crystal', '#7fd3e8', 'facets', {
+    matter: 'crystal',
+    covers: 'always',
+    shine: 0.9,
+  }),
 }
 for (const [id, surface] of Object.entries(surfaces)) surface.id = id
 export const patterns = ['none', ...new Set(Object.values(surfaces).map((s) => s.pattern))]

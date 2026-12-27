@@ -65,7 +65,7 @@ export function createSkyTool($, { getDraft, change, apply, climate }) {
     }
     $(id(key) + '-reset').onclick = () => edit(key)
   }
-  $('sky-disc').onchange = () => edit('disc', $('sky-disc').value)
+  $('sky-disc').onchange = () => edit('disc', $('sky-disc').value || undefined)
   $('sky-edge-kind').onchange = () => {
     const { value } = $('sky-edge-kind')
     change()
@@ -85,14 +85,14 @@ export function createSkyTool($, { getDraft, change, apply, climate }) {
       ...(value !== 'auto' && { preset: value }),
       ...(draft.sky.edge && { edge: draft.sky.edge }),
     }
-    draft.light = { sun: 2.1, fill: 1.85, mist: draft.light.mist, ...skies[value].light }
+    draft.light = { sun: 1, fill: 1, mist: draft.light.mist, ...skies[value].light }
     apply()
     render()
   }
   $('skyReset').onclick = () => {
     change()
     getDraft().sky = {}
-    getDraft().light = { sun: 2.1, fill: 1.85, mist: 1 }
+    getDraft().light = { sun: 1, fill: 1, mist: 1 }
     apply()
     render()
   }
@@ -102,7 +102,7 @@ export function createSkyTool($, { getDraft, change, apply, climate }) {
     const look = resolveSky(draft.sky, climate()),
       at = (key) => key.split('.').reduce((o, k) => o?.[k], look)
     $('skyPreset').value = draft.sky.preset ?? 'auto'
-    $('sky-disc').value = look.disc
+    $('sky-disc').value = chosen('disc') ?? ''
     $('sky-edge-kind').value = look.edge.kind
     $('edgeMore').hidden = ['auto', 'none'].includes(look.edge.kind) || !edges[look.edge.kind]
     for (const key of Object.keys(skyLimits)) {

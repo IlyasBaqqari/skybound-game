@@ -3,7 +3,7 @@ import * as T from 'three'
 export function createSkyRaces({ session, markers, decks, rings, race, route, geometry, blocks }) {
   const { gateHoop, gate } = markers
   const { collectible, platform, flag } = decks
-  const { box, orange, mint, mesh, white, group, navy } = geometry
+  const { box, chevron, orange, mint, mesh, white, group, navy } = geometry
 
   // Lay a banked line between runway and landing. The exit pad still
   // accepts a landing from any side. Each hoop owns its gold collectible.
@@ -127,9 +127,7 @@ export function createSkyRaces({ session, markers, decks, rings, race, route, ge
         const arrow = group(blocks, x, y + 0.1, z)
         blocks.userData.attachPart?.(p, arrow)
         arrow.rotation.y = p.heading
-        for (const k of [-1, 1])
-          box(arrow, launch ? orange : navy, k * 0.58, 0, -w * 0.32, 1.48, 0.04, 0.35).rotation.y =
-            -k * 0.52
+        chevron(arrow, launch ? orange : navy, 0, -w * 0.32, 0.58, 1.48, 0.04, 0.35, 0.52)
       }
     }
     if (level === 5) canyonDive(route.at(-1))
@@ -189,10 +187,7 @@ export function createSkyRaces({ session, markers, decks, rings, race, route, ge
     const arrow = group(blocks, launch.x, launch.y + 0.09, launch.z)
     blocks.userData.attachPart?.(launch, arrow)
     arrow.rotation.y = launch.heading
-    for (const side of [-1, 1])
-      for (const offset of [1, 2.6]) {
-        box(arrow, orange, side * 0.68, 0, -offset, 1.8, 0.06, 0.55).rotation.y = -side * 0.6
-      }
+    for (const offset of [1, 2.6]) chevron(arrow, orange, 0, -offset, 0.68, 1.8, 0.06, 0.55, 0.6)
   }
 
   function canyonBed(x, z, y) {

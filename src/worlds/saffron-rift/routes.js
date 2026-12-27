@@ -1,3 +1,5 @@
+import { matter } from '../../core/art.js'
+import { crag } from '../../core/shapes.js'
 import * as T from 'three'
 const { cos, sin, PI, hypot, abs, max } = Math
 const { lerp } = T.MathUtils
@@ -71,7 +73,7 @@ export function bridges(kit) {
 }
 
 export function outskirts(kit) {
-  const { height, platforms, rand, cyl, pad } = kit
+  const { g, mesh, height, platforms, rand, pad } = kit
   // Mesa silhouettes on the horizon and warm sandstone stacks on the outskirts.
   for (let i = 0; i < 96; i++) {
     const a = i * 2.4,
@@ -80,8 +82,23 @@ export function outskirts(kit) {
       z = r * sin(a)
     const h = 55 + rand() * 140,
       b = 25 + rand() * 52
-    cyl(0x9c5061, x, (h - 40) / 2, z, b * 0.62, b, h + 40, 7)
-    cyl(0xdf7952, x, h - 6, z, b * 0.68, b * 0.71, 12, 7)
+    // Tall buttes, banded and worn, with rubble slopes at the foot.
+    const butte = (w, tall, y, c, spread) => {
+      const o = mesh(
+        g,
+        crag(w, tall, w * 0.86, { rough: w * 0.05, spread, lip: 2, seed: i + y, step: 24 }),
+        c,
+        x,
+        y,
+        z,
+      )
+      o.rotation.y = a
+      o.userData.matter = matter.stone
+    }
+    butte(b * 1.5, 40 + h * 0.36, h * 0.18 - 20, 0xa9584a, 0.34)
+    butte(b * 1.22, h * 0.3, h * 0.5, 0xc4704f, 0.04)
+    butte(b * 1.1, h * 0.26, h * 0.76, 0xb35c48, 0.02)
+    butte(b * 1.16, h * 0.13, h * 0.94, 0xd98d60, 0)
   }
   for (let i = 0; i < 205; i++) {
     const x = rand() * 636 - 318,

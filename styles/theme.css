@@ -1,0 +1,40 @@
+/* The look, in one place: dark teal glass with a hairline edge, cream type and one warm
+   accent. Everything else is built from these values. */
+body{
+ --deep:#14292f;--dark:#14292fe0;--well:#0e2227;--raised:#1c363d;--control:#27434b;--control-hot:#345760;
+ --cream:#fbf3e2;--soft:#c9d2c4;--line:#fff2dc24;--edge-line:#fff2dc3d;
+ --accent:#ff7631;--accent-hot:#ff8b4d;--on-accent:#2a130a;--mint:#82e2bf;--gold:#f6c46a;--danger:#f28a6b;--flow:#5fe39a;
+ --round-s:8px;--round-m:12px;--round-l:20px;--round-full:999px;
+ --title:italic 800 1em 'Barlow Condensed',sans-serif;
+ --shade:0 0 0 1px var(--line),0 6px 22px #0d25301f;
+ --socket:#081a1f8c;--sunk:inset 0 2px 4px #0009,inset 0 -1px 0 #ffffff14,0 1px 0 #ffffff1c;
+ --pad:clamp(14px,3vw,40px);
+ --quick:.14s;
+}
+*{box-sizing:border-box;touch-action:none;user-select:none}
+body{margin:0;background:#96d1ea;color:white;font:600 16px Barlow,sans-serif;overflow:hidden}
+canvas{display:block}
+[hidden]{display:none!important}
+svg:where(:not(#brand svg,.logo svg,.actionMark,.flightMark)){width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.actionMark{display:block;stroke:currentColor;fill:none;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.panel,button{background:var(--dark);border-radius:var(--round-m);padding:0 16px;height:48px;gap:10px}
+.panel{display:flex;align-items:center;box-shadow:var(--shade)}
+button{border:none;color:inherit;font:inherit;cursor:pointer;display:grid;place-items:center;transition:background-color var(--quick),transform var(--quick)}
+button:hover{background:var(--control-hot)}
+button:active{transform:scale(.97)}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+small{color:var(--soft);font-size:15px}
+p{color:#eae4d8;line-height:1.5;white-space:pre-line}
+h1{text-transform:uppercase;font:var(--title);font-size:44px;margin:0}
+kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;font:700 12px Barlow;color:var(--cream);background:#ffffff14;border:1px solid var(--edge-line);border-bottom-width:2px;border-radius:6px}
+/* Every window over the game shares one frame, heading and close button. */
+section,dialog,#puzzleProgress{color:white;background:var(--deep);border:1px solid var(--line);border-radius:var(--round-l);box-shadow:0 30px 90px #0a1f27a6}
+dialog{touch-action:pan-y}
+dialog::backdrop{background:#10272f8c;backdrop-filter:blur(6px)}
+:is(#closeLooks,#closeRewards,#closePuzzle){display:grid;place-items:center;flex:none;width:40px;height:40px;padding:0;background:var(--control);border-radius:var(--round-m)}
+:is(#closeLooks,#closeRewards,#closePuzzle):hover{background:var(--control-hot)}
+:is(#closeLooks,#closeRewards,#closePuzzle) svg{width:20px;height:20px}
+:is(#closeLooks,#closeRewards,#closePuzzle):focus:not(:focus-visible){outline:none}
+@media(max-width:610px),(max-height:610px){:is(#closeLooks,#closeRewards,#closePuzzle){width:34px;height:34px}}
+@media(max-width:650px){.panel,button{height:40px;padding:0 11px;gap:6px}}

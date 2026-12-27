@@ -22,7 +22,7 @@ try{
  console.log('First Tidal Lift',await run('surfrace',true))
  await page.reload()
  await run('ui','levels')
- assert.equal(await page.locator('#choices button:enabled').count(),1)
+ assert.equal(await page.locator('#choices [data-level]:enabled').count(),1)
  await shot('series')
  await run('ui','progress');await shot('overview')
  await run('jump')
@@ -41,16 +41,16 @@ try{
  await shot('rewards')
  await page.locator('#outfits').click()
  await page.click('#lookTab')
- await page.selectOption('#collection','3')
- assert.equal(await page.locator('#looks button').count(),6)
+ const masters=page.locator('#looks > div').filter({hasText:'Levels'}).locator('button')
+ assert.equal(await masters.count(),6)
  for(const i of [0,1,2,3,4,5]){
- await page.locator('#looks button').nth(i).click()
+ await masters.nth(i).click()
  await shot('master'+i)
  }
  await page.click('#gearTab')
- const patterns=page.locator('#patterns button')
- assert.equal(await patterns.count(),29)
- await patterns.nth(28).click()
+ const patterns=page.locator('#patterns > div').filter({hasText:'Levels'}).locator('button')
+ assert.equal(await patterns.count(),28)
+ await patterns.last().click()
  await shot('flightgear')
  await page.reload()
  assert(await run('equipped'))
@@ -96,7 +96,7 @@ function harness(){
  ok(!abilities.armed&&player.vy>28&&player.vy<33,'instant small jump')
  spawn()
  const b=bolts[0];pos.copy(b.o.position);pos.y--
- pickups(.01);tide.draw(0,pos,player.yaw,0,null)
+ pickups(.01);tide.draw(0,pos,player.yaw,0,null,false,0,powerState.tip,0)
  ok(abilities.points===4&&tide.scan===10&&tide.items[0].beam.visible&&tide.items[0].beam.material.color.getHex()===0x36ff70,'green reveal')
  tide.step(10.01,pos,false,false,false,startSurf);ok(!tide.scan,'end reveal')
  return tide.stats.map(p=>p.count)
@@ -149,7 +149,7 @@ function harness(){
  ok(abilities.stack.join()==='jump,surf','full storage refuses more')
  spawn();abilities.stack=['surf'];player.ground=seaFloor;pos.set(315,5,454);player.apex=player.camY=5;player.yaw=1.57
  tap('ShiftLeft')
- for(let j=0;j<20;j++){tick(4);motionTrail(.034,true)}
+ for(let j=0;j<20;j++)tick(4)
  frame(previous)
  return tide.stats.map(p=>p.count)
  },
@@ -172,7 +172,7 @@ function harness(){
  player.yaw=Math.atan2(pos.x-item.x,pos.z-item.z);controls.stickZ=-1;tick()
  }
  controls.stickZ=0;tick(60);player.yaw=player.ground.heading;hud()
- ok(abilities.stack.join()==='surf'&&!item.root.visible&&!powerState.surfTime&&!$('activate').hidden,'stored run '+k)
+ ok(abilities.stack.join()==='surf'&&(item.claimed||item.cooldown>0)&&!powerState.surfTime&&!$('activate').hidden,'stored run '+k)
  }
  collect()
  if(fresh&&k===1){

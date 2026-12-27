@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { tipOf } from './brush.js'
 import { angles } from '../shared/pieces.js'
-import { code, flatten, own, STEEP } from './materials.js'
+import { flatten, landCode, own, STEEP } from './materials.js'
+import { crease } from './shading.js'
 import { surfaces } from './surfaces.js'
 
 // Land shapes. Each is a set of simple formulas rather than a sculpted mesh, so
@@ -529,6 +530,21 @@ export function createTerrain() {
     }
     return merged
   }
+  // Which shape the land belongs to at a height, or nothing where that is the ground.
+  function owner(x, z, ground, y) {
+    let best = Math.abs(ground - y),
+      shape = null
+    for (const p of near(x, z)) {
+      const [lx, lz] = p.local(x, z),
+        d = p.depthAt(lx, lz)
+      if (p.floating && d <= 0) continue
+      const off = Math.abs((p.floating ? p.top(d, lx, lz) : alone(p, x, z, ground, d)) - y)
+      if (off >= best) continue
+      best = off
+      shape = p.o
+    }
+    return shape
+  }
   // The holes that reach one shape.
   const holes = (p) =>
     digs.filter((op) => hypot(op.x - p.o.x, op.z - p.o.z) < p.reach + tipOf(op).reach)
@@ -539,6 +555,7 @@ export function createTerrain() {
     height,
     alone,
     rival,
+    owner,
     add,
     find: (id) => list.find((p) => p.o.id === id),
     get size() {
@@ -590,9 +607,10 @@ function outline(p, count) {
 function meshParts() {
   const position = [],
     color = [],
+    cliff = [],
     uv = [],
     finish = []
-  return { position, color, uv, finish }
+  return { position, color, cliff, uv, finish }
 }
 const A = new T.Vector3(),
   B = new T.Vector3(),
@@ -600,6 +618,11 @@ const A = new T.Vector3(),
   N = new T.Vector3(),
   tone = new T.Color(),
   other = new T.Color()
+
+const topOf = (o, base) => surfaces[o.surface] ?? surfaces[base]
+// A chosen colour, or the one the surface comes with.
+export const topColor = (o, base, baseColor) =>
+  own(o.color) ?? (surfaces[o.surface] ? null : own(baseColor)) ?? topOf(o, base).color
 
 // Draw one shape in its own space, in metres, with its base at the origin.
 // Ground gives the land beneath it. Without a terrain it is drawn on its own.
@@ -612,15 +635,15 @@ export function buildTerrain(
   const p = terrain?.find(o.id) ?? compile(o),
     solo = !terrain,
     parts = meshParts()
-  const topOf = (o) => surfaces[o.surface] ?? surfaces[base],
-    sideOf = (o) => surfaces[o.sides] ?? surfaces[topOf(o).sides] ?? topOf(o)
-  // A chosen colour, or the one the surface comes with.
-  const topColor = (o) =>
-      own(o.color) ?? (surfaces[o.surface] ? null : own(baseColor)) ?? topOf(o).color,
-    sideColor = (o) => own(o.sideColor) ?? (sideOf(o) === topOf(o) ? topColor(o) : sideOf(o).color),
+  const sideOf = (o) => surfaces[o.sides] ?? surfaces[topOf(o, base).sides] ?? topOf(o, base),
+    upper = (o) => topColor(o, base, baseColor),
+    lower = (o) => own(o.sideColor) ?? (sideOf(o) === topOf(o, base) ? upper(o) : sideOf(o).color),
     effect = o.effect ?? (surfaces[o.surface] ? null : baseEffect)
-  const surface = topOf(o),
+  const surface = topOf(o, base),
     side = sideOf(o),
+    // The ground's shading fades a natural top into natural sides. Anything made
+    // is coloured face by face.
+    natural = surface.natural && side.natural,
     cap = p.o.cap ? surfaces[p.o.capSurface] : null,
     capFrom = o.y + o.h * (1 - (p.o.cap ?? 0)),
     holes = terrain?.holes(p) ?? [],
@@ -630,12 +653,12 @@ export function buildTerrain(
   const world = (lx, lz) => [o.x + lx * p.c + lz * p.s, o.z - lx * p.s + lz * p.c]
 
   // Neighbours fade into each other's colours over the distance they blend.
-  const colours = [sideColor(o), topColor(o)]
-  function paint(kind, flat, { mix, rival }) {
-    tone.set(kind)
-    if (!mix) return
-    other.set(flat ? topColor(rival.o) : sideColor(rival.o))
-    tone.lerp(other, mix)
+  const colours = [lower(o), upper(o)]
+  function paint(into, flat, { mix, rival }, dim) {
+    tone.set(colours[+flat])
+    if (mix) tone.lerp(other.set(flat ? upper(rival.o) : lower(rival.o)), mix)
+    tone.multiplyScalar(dim)
+    into.push(tone.r, tone.g, tone.b)
   }
   function face(a, b, c, flip) {
     if (flip) [b, c] = [c, b]
@@ -659,23 +682,25 @@ export function buildTerrain(
         N.y > 0.4 &&
         height > capFrom + (p.noise(A.x * 1.3, A.z * 1.3) - 0.5) * o.h * 0.12,
       kind = capped ? cap : flat ? surface : side,
-      shade = 0.95 + 0.09 * p.noise((A.x + B.x + C.x) * 3.1, (A.z + B.z + C.z) * 3.7 + A.y)
+      finish = landCode(kind, effect),
+      dim = N.y < -0.2 ? 0.72 : 1
     for (const [v, from] of [
       [A, a],
       [B, b],
       [C, c],
     ]) {
       const [x, z] = world(v.x, v.z)
-      if (capped) tone.set(cap.color)
-      else paint(colours[+flat], flat, from)
-      tone.multiplyScalar(shade * (N.y < -0.2 ? 0.72 : 1))
       parts.position.push(v.x, v.y - o.y, v.z)
-      parts.color.push(tone.r, tone.g, tone.b)
+      if (capped) {
+        tone.set(cap.color).multiplyScalar(dim)
+        parts.color.push(tone.r, tone.g, tone.b)
+        parts.cliff.push(tone.r, tone.g, tone.b)
+      } else {
+        paint(parts.color, natural || flat, from, dim)
+        paint(parts.cliff, !natural && flat, from, dim)
+      }
       parts.uv.push(0.5 + x / span, 0.5 - z / span)
-      parts.finish.push(
-        ...flatten(facing, { x, y: v.y, z }, kind.pattern === 'planks'),
-        code(kind, effect),
-      )
+      parts.finish.push(...flatten(facing, { x, y: v.y, z }, kind.pattern === 'planks'), finish)
     }
   }
   // Cut round holes out of a face. Split it until it is finer than the hole,
@@ -965,9 +990,10 @@ export function buildTerrain(
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position', new T.Float32BufferAttribute(parts.position, 3))
   geometry.setAttribute('color', new T.Float32BufferAttribute(parts.color, 3))
+  geometry.setAttribute('cliff', new T.Float32BufferAttribute(parts.cliff, 3))
   geometry.setAttribute('uv', new T.Float32BufferAttribute(parts.uv, 2))
   geometry.setAttribute('finish', new T.Float32BufferAttribute(parts.finish, 3))
-  geometry.computeVertexNormals()
+  crease(geometry)
   const mesh = new T.Mesh(geometry, material)
   mesh.castShadow = mesh.receiveShadow = true
   return mesh

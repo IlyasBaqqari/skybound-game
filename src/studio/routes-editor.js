@@ -14,7 +14,7 @@ export function pathEditor(game, $, draft, change, focus, notify, arm, newId) {
   guide.renderOrder = 300
   guide.visible = false
   game.display.scene.add(guide)
-  let lastMesh, lastPaths
+  let lastGround, lastPaths
   let originals = [],
     active,
     mode = 'draw',
@@ -25,11 +25,11 @@ export function pathEditor(game, $, draft, change, focus, notify, arm, newId) {
   ]
   function paint() {
     const paths = JSON.stringify(draft().paths)
-    if (lastMesh === game.landscapeSource.mesh && paths === lastPaths) {
+    if (lastGround === game.landscapeSource.ground && paths === lastPaths) {
       list()
       return
     }
-    lastMesh = game.landscapeSource.mesh
+    lastGround = game.landscapeSource.ground
     lastPaths = paths
     originals = []
     ctx.save()
@@ -79,7 +79,7 @@ export function pathEditor(game, $, draft, change, focus, notify, arm, newId) {
         return true
       },
     })
-    if (!game.session.studioBlank) game.roads(trace)
+    if (!region.file) game.roads(trace)
     const scale = 3072 / (region.wide ? 1080 : 800)
     ctx.setTransform(scale, 0, 0, scale, 1536, 1536)
     drawPaths(ctx, draft().paths)

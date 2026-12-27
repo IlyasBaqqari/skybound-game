@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { tipOf } from './brush.js'
 import { terrainHit } from './sculpt.js'
-import { createTerrain } from './terrain.js'
+import { groundOf } from './surfaces.js'
+import { createTerrain, topColor } from './terrain.js'
 
 // Constructive brushes are evaluated in order. A column can have several
 // disjoint solid intervals, unlike the fast landscape height field.
@@ -50,52 +51,109 @@ const tets = [
   [1, 5, 4, 6],
   [1, 4, 0, 6],
 ]
-function patch(surface, mesh, cells, ops) {
+const earth = new T.Color(0x786253)
+// Draw the squares that were dug or grown, in place of the flat ground there.
+function patch(surface, ground, cells, ops) {
   const {
     grid: { xGrid: X, zGrid: Z, stride: s },
     heights,
   } = surface
-  const pos = [],
-    colors = [],
-    uv = [],
-    color = new T.Color(),
-    span = X.at(-1) * 2
-  const vertices = Array.from({ length: 8 }, () => new T.Vector3())
-  const f = new Float64Array(8)
+  const { color, cliff, normal } = ground.geometry.attributes,
+    made = { position: [], normal: [], color: [], cliff: [], uv: [] },
+    tone = new T.Color(),
+    span = X.at(-1) * 2,
+    vertices = Array.from({ length: 8 }, () => new T.Vector3()),
+    f = new Float64Array(8),
+    middle = new T.Vector3(),
+    way = new T.Vector3(),
+    flat = new T.Vector3()
+  const shapes = ops.filter((o) => o.target !== 'shapes').map((o) => ({ ...o, ...tipOf(o) }))
   const edge = (a, b) => vertices[a].clone().lerp(vertices[b], f[a] / (f[a] - f[b]))
-  function vertex(p) {
-    pos.push(p.x, p.y, p.z)
-    colors.push(color.r, color.g, color.b)
-    uv.push(0.5 + p.x / span, 0.5 - p.z / span)
-  }
-  function tri(a, b, c, inward) {
-    const n = b.clone().sub(a).cross(c.clone().sub(a))
-    if (n.lengthSq() < 1e-13) return
-    if (n.dot(vertices[inward].clone().sub(a)) > 0) {
-      vertex(c)
-      vertex(b)
-    } else {
-      vertex(b)
-      vertex(c)
-    }
-    vertex(a)
-  }
   for (const k of cells) {
     const i = k % s,
       j = Math.floor(k / s),
       ids = [k, k + 1, k + s, k + s + 1]
-    const local = ops
-      .map((o) => ({ ...o, ...tipOf(o) }))
-      .filter(
-        (o) =>
-          o.target !== 'shapes' &&
-          o.x + o.reach > X[i] &&
-          o.x - o.reach < X[i + 1] &&
-          o.z + o.reach > Z[j] &&
-          o.z - o.reach < Z[j + 1],
+    const local = shapes.filter(
+      (o) =>
+        o.x + o.reach > X[i] &&
+        o.x - o.reach < X[i + 1] &&
+        o.z + o.reach > Z[j] &&
+        o.z - o.reach < Z[j + 1],
+    )
+    // Above nothing is solid. Also says which brush made the surface here, if any.
+    function solid(v, level) {
+      let value = v.y - level,
+        by = null
+      for (const op of local) {
+        const r = op.away(v.x - op.x, v.y - op.y, v.z - op.z),
+          next = op.mode === 'Dig' ? Math.max(value, -r) : Math.min(value, r)
+        if (next !== value) by = op
+        value = next
+      }
+      return [value, by]
+    }
+    const across = (v) => [(v.x - X[i]) / (X[i + 1] - X[i]), (v.z - Z[j]) / (Z[j + 1] - Z[j])]
+    // Something the ground knows at its corners, part of the way between them.
+    function between([u, w], read) {
+      const [a, b, c, d] = ids.map(read)
+      return (a * (1 - u) + b * u) * (1 - w) + (c * (1 - u) + d * u) * w
+    }
+    function vertex(v, by) {
+      const at = across(v)
+      if (by) {
+        // A curved wall takes its light from the brush that made it.
+        const e = 0.05,
+          x = v.x - by.x,
+          y = v.y - by.y,
+          z = v.z - by.z
+        way
+          .set(
+            by.away(x + e, y, z) - by.away(x - e, y, z),
+            by.away(x, y + e, z) - by.away(x, y - e, z),
+            by.away(x, y, z + e) - by.away(x, y, z - e),
+          )
+          .multiplyScalar(by.mode === 'Dig' ? -1 : 1)
+      } else
+        way.set(
+          between(at, (n) => normal.getX(n)),
+          between(at, (n) => normal.getY(n)),
+          between(at, (n) => normal.getZ(n)),
+        )
+      if (way.lengthSq() < 1e-12) way.copy(flat)
+      way.normalize()
+      made.position.push(v.x, v.y, v.z)
+      made.normal.push(way.x, way.y, way.z)
+      made.uv.push(0.5 + v.x / span, 0.5 - v.z / span)
+      for (const [name, source] of [
+        ['color', color],
+        ['cliff', cliff],
+      ]) {
+        if (by?.mode === 'Dig') tone.copy(earth)
+        else
+          tone.setRGB(
+            between(at, (n) => source.getX(n)),
+            between(at, (n) => source.getY(n)),
+            between(at, (n) => source.getZ(n)),
+          )
+        made[name].push(tone.r, tone.g, tone.b)
+      }
+    }
+    function tri(a, b, c, inward) {
+      flat.copy(b).sub(a).cross(way.copy(c).sub(a))
+      if (flat.lengthSq() < 1e-13) return
+      if (flat.dot(way.copy(vertices[inward]).sub(a)) > 0) {
+        flat.negate()
+        ;[b, c] = [c, b]
+      }
+      flat.normalize()
+      middle.copy(a).add(b).add(c).divideScalar(3)
+      const [, by] = solid(
+        middle,
+        between(across(middle), (n) => heights[n]),
       )
-    const low = Math.min(...ids.map((n) => heights[n]))
-    let lo = low,
+      for (const v of [a, b, c]) vertex(v, by)
+    }
+    let lo = Math.min(...ids.map((n) => heights[n])),
       hi = Math.max(...ids.map((n) => heights[n]))
     for (const op of local) {
       lo = Math.min(lo, op.y - op.rise)
@@ -107,18 +165,10 @@ function patch(surface, mesh, cells, ops) {
       let negative = 0
       for (let n = 0; n < 8; n++) {
         const v = vertices[n].set(X[i + (n & 1)], y + (n >> 2) + 0.001, Z[j + ((n >> 1) & 1)])
-        let value = v.y - heights[ids[n & 3]]
-        for (const op of local) {
-          const r = op.away(v.x - op.x, v.y - op.y, v.z - op.z)
-          value = op.mode === 'Dig' ? Math.max(value, -r) : Math.min(value, r)
-        }
-        f[n] = value
-        if (value < 0) negative++
+        f[n] = solid(v, heights[ids[n & 3]])[0]
+        if (f[n] < 0) negative++
       }
       if (!negative || negative === 8) continue
-      color.fromBufferAttribute(mesh.geometry.attributes.color, k)
-      // Bare earth inside the cut, but not on a slope's own surface.
-      if (y < low - 1) color.lerp(new T.Color(0x786253), 0.85)
       for (const tet of tets) {
         const a = [],
           b = []
@@ -138,12 +188,10 @@ function patch(surface, mesh, cells, ops) {
       }
     }
   }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  geo.computeVertexNormals()
-  return geo
+  const geometry = new T.BufferGeometry()
+  for (const name in made)
+    geometry.setAttribute(name, new T.Float32BufferAttribute(made[name], name === 'uv' ? 2 : 3))
+  return geometry
 }
 // Open air between the solid spans of one column, bottom to top.
 export function gaps(spans) {
@@ -169,13 +217,14 @@ export function volumes(game, getDraft) {
     group.clear()
     regions.clear()
     hidden.clear()
-    grid.volumeFloor = grid.volumeContact = grid.cutMask = undefined
+    grid.volumeFloor = grid.volumeSolid = grid.volumeContact = grid.cutMask = undefined
+    surface.toneAt = undefined
   }
   function render(tile) {
-    const mesh = landscapeSource.mesh
+    const { ground } = landscapeSource
     tile.obj?.geometry.dispose()
     tile.obj?.removeFromParent()
-    const obj = new T.Mesh(patch(surface, mesh, tile.cells, tile.ops), mesh.material)
+    const obj = new T.Mesh(patch(surface, ground, tile.cells, tile.ops), ground.material)
     obj.receiveShadow = true
     obj.castShadow = true
     tile.obj = obj
@@ -183,7 +232,7 @@ export function volumes(game, getDraft) {
   }
   function update(op, defer = false) {
     const { xGrid: X, zGrid: Z, stride: s } = grid
-    const index = landscapeSource.mesh.geometry.index,
+    const { ground } = landscapeSource,
       { reach, rise } = tipOf(op)
     const i0 = Math.max(0, Math.floor(axisIndex(op.x - reach, -164, 76)) - 1)
     const i1 = Math.min(X.length - 2, Math.ceil(axisIndex(op.x + reach, -164, 76)))
@@ -210,22 +259,13 @@ export function volumes(game, getDraft) {
           continue
         hidden.add(k)
         tile.cells.add(k)
-        const offset = 6 * (j * (s - 1) + i)
-        index.array.fill(0, offset, offset + 6)
+        ground.cut(k, true)
       }
     grid.cutMask = hidden
-    index.needsUpdate = true
     if (!defer) for (const tile of touched) render(tile)
   }
   function reset() {
-    const { stride: s } = grid,
-      index = landscapeSource.mesh.geometry.index
-    for (const k of hidden) {
-      const j = Math.floor(k / s),
-        i = k % s
-      index.array.set([k, k + s, k + 1, k + s, k + s + 1, k + 1], 6 * (j * (s - 1) + i))
-    }
-    if (hidden.size) index.needsUpdate = true
+    for (const k of hidden) landscapeSource.ground.cut(k, false)
     clear()
   }
   function rebuild() {
@@ -233,6 +273,7 @@ export function volumes(game, getDraft) {
     land()
     for (const op of getDraft().volumes) update(op, true)
     for (const tile of regions.values()) render(tile)
+    if (!playing) hold()
   }
   function hit(ray) {
     const p = terrainHit(surface, ray.ray)
@@ -313,9 +354,20 @@ export function volumes(game, getDraft) {
       for (const [k, y] of saved) surface.heights[k] = y
     }
   }
+  // Colour of whatever is on top here, so grass grows only on what is green.
+  function toneAt(x, z, out) {
+    if (!tileAt(x, z) && !terrain.near(x, z).length) return false
+    const base = surface.baseHeight(x, z),
+      y = playing ? surface.height(x, z) : (spans(x, z, base)?.at(-1)[1] ?? base)
+    if (y < base - 0.3) return !!out.copy(earth)
+    const shape = terrain.owner(x, z, base, y),
+      { world } = getDraft()
+    return !!shape && !!out.set(topColor(shape, groundOf(world), world.ground.color))
+  }
   // While editing, the top of the land counts as the ground.
   function hold() {
     grid.volumeContact = grid.volumeSolid = undefined
+    surface.toneAt = hidden.size || terrain.size ? toneAt : undefined
     grid.volumeFloor = terrain.size ? (x, z, y) => terrain.height(x, z, y) : undefined
   }
   const blocks = (rise, distance) => rise > 1.15 * distance + 0.001

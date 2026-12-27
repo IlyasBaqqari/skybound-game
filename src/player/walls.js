@@ -5,13 +5,24 @@ export function createWalls({ actor, signals }) {
   const { effects, feedback } = signals
   function beginVault(hit, speed, dx, dz, rise) {
     const carry = Math.max(speed, effects.approach, 5) * 0.97
-    const duration = 0.09 + 0.038 * rise
+    const duration = 0.18 + 0.12 * rise
     const travel = Math.min(
-      2.3,
+      3,
       Math.max(0.85, carry * duration * 0.9),
       hit.axis === 'x' ? hit.p.w : hit.p.d,
     )
-    player.climb = { ...hit, t: 0, y: pos.y, from: pos[hit.axis], duration, travel }
+    player.climb = {
+      ...hit,
+      t: 0,
+      y: pos.y,
+      from: pos[hit.axis],
+      duration,
+      travel,
+      rise,
+      // How fast they were already going up, so the climb starts from there.
+      lift: player.vy,
+      lead: player.lead ?? 1,
+    }
     const forward = Math.max(0.45, hit.inward)
     const side = hit.axis === 'x' ? dz : dx
     const scale = carry / Math.hypot(forward, side)
@@ -19,6 +30,10 @@ export function createWalls({ actor, signals }) {
     player.vz = (hit.axis === 'z' ? -hit.n * forward : side) * scale
     player.vy = player.buffer = player.grace = player.edgeTime = 0
     feedback('Vault', 0.25)
+  }
+  // `nx` and `nz` point from the wall to the runner.
+  function lean(nx, nz) {
+    player.wallSide = Math.sign(player.vz * nx - player.vx * nz) || 1
   }
   function runBend(dt, bend, sprint, speed, dx, dz) {
     player.wall = bend
@@ -40,6 +55,7 @@ export function createWalls({ actor, signals }) {
       player.vz = carry * tz
       player.runTime += dt
       player.vy = Math.max(player.vy, 2.4 - 3.4 * player.runTime)
+      lean(bend.nx, bend.nz)
       feedback('Wall run', 0.14)
     }
   }
@@ -71,6 +87,7 @@ export function createWalls({ actor, signals }) {
         player.vz = pull
         player.vx = Math.sign(along) * Math.max(9, Math.abs(tangent))
       }
+      lean(hit.axis === 'x' ? hit.n : 0, hit.axis === 'z' ? hit.n : 0)
       feedback('Wall run', 0.14)
     } else if (player.vy < 0 && player.apex - pos.y < 3) player.vy = Math.max(player.vy, -6)
   }
@@ -82,6 +99,7 @@ export function createWalls({ actor, signals }) {
     else player.vz = player.wall.n * 9
     player.vy = mechanics.jump.wallKick
     player.kicked = true
+    player.takeoff = { kick: true, chain: player.chain }
     player.kickLock = 0.19
     player.wallTime = player.buffer = 0
     feedback(player.runTime ? 'Wall leap' : 'Wall kick')

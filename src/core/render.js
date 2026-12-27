@@ -1,5 +1,6 @@
 import { formatTime } from '../ui/hud.js'
 import { drawCelebration } from '../effects/finish.js'
+import { cast } from './art.js'
 import { drawWipe } from './boundaries.js'
 
 export function createRender({
@@ -12,6 +13,7 @@ export function createRender({
   portal,
   tour,
   tide,
+  drawBlast,
   drawEruption,
   $,
   hud,
@@ -19,12 +21,19 @@ export function createRender({
   effects,
   transition,
   drawSuit,
+  runIncline,
+  sortPlants,
+  trimAreas,
+  blocks,
+  skyLayers,
+  grass,
+  resolution,
 }) {
   const { player, powerState, pos, avatar } = actor
   const { session, race } = progress
   const { camera, renderer, scene } = display
-  const { motionTrail, guide } = avatar
-  const { updateShadow, followPlayer, updateLight } = view
+  const { guide } = avatar
+  const { followPlayer, updateLight } = view
 
   function animate(now) {
     if (session.mode) $('time').textContent = formatTime(race.elapsed)
@@ -40,32 +49,35 @@ export function createRender({
   }
 
   function render(now, dt) {
-    updateShadow()
-    drawSuit()
+    resolution.watch(now)
     const normalFov = followPlayer(dt)
+    drawSuit()
     drawEruption(region.isles && !session.studioBlank, now * 0.001)
-    motionTrail(
-      session.paused ? 0 : dt,
-      powerState.surfTime > 0 && !player.crash && !powerState.hover && !powerState.dash,
-    )
+    if (player.crash && !session.paused) tide.drift(dt, pos)
     tide.draw(
       now * 0.001,
       pos,
       player.yaw,
       powerState.surfTime,
-      // Lava keeps burning. A wall hit throws the same embers, faster.
-      player.crash?.burning
-        ? player.crash.time
-        : player.crash?.burst
-          ? player.crash.time * 1.35
-          : null,
+      player.crash?.burning ? player.crash.time : null,
+      !!player.crash?.burst,
+      runIncline(),
+      powerState.tip,
+      avatar.runner.rotation.y,
     )
+    drawBlast(session.paused ? 0 : dt, pos, player.crash)
     updateLight()
+    trimAreas(blocks, camera, renderer.domElement.height, scene.fog.density)
+    skyLayers.gather(camera)
+    sortPlants(camera, renderer.shadowMap.needsUpdate)
+    grass.follow(tour.active ? camera.position : pos, camera)
     hud()
     if (portal.cutaway) dashTrail.visible = guide.visible = false
     drawCelebration(effects.victoryLeft)
     drawWipe(tour.active ? tour.wipe : portal.wipe || transition.wipe)
     renderer.render(scene, camera)
+    // The wardrobe shares these materials, but not this shadow.
+    cast[3] = 0
     // Obstructions and cinematics only override the lens for this render.
     camera.fov = normalFov
   }

@@ -9,7 +9,7 @@ import { bumpsOf, bumpy, limits, seedOf, seeds, shapes, strokeModes } from './te
 // The world file. Studio and the game both read it through this module, and it
 // is the only place that knows the layout on disk. See README.md beside it.
 export const FORMAT = 1
-export const climates = ['highland', 'rift', 'isles']
+import { climateNames as climates } from '../../core/climate.js'
 export const rules = { regular: 300, checkpoint: 500 }
 export const sizes = { standard: 320, large: 480 }
 // How many pieces one world or level can hold.
@@ -456,8 +456,8 @@ export function read(file) {
       size: amount(file.look?.size, 'look.size', 1, 0.25, 3),
     },
     light: {
-      sun: amount(file.light?.sun, 'light.sun', 2.1, 0, 10),
-      fill: amount(file.light?.fill, 'light.fill', 1.85, 0, 10),
+      sun: amount(file.light?.sun, 'light.sun', 1, 0, 3),
+      fill: amount(file.light?.fill, 'light.fill', 1, 0, 3),
       mist: amount(file.light?.mist, 'light.mist', 1, 0, 10),
     },
     sky: readSky(file.sky),
@@ -598,8 +598,8 @@ export function write(draft) {
       size: style.size === 1 ? undefined : num(style.size),
     },
     light: {
-      sun: light.sun === 2.1 ? undefined : light.sun,
-      fill: light.fill === 1.85 ? undefined : light.fill,
+      sun: light.sun === 1 ? undefined : light.sun,
+      fill: light.fill === 1 ? undefined : light.fill,
       mist: light.mist === 1 ? undefined : light.mist,
     },
     sky: draft.sky && Object.keys(draft.sky).length ? draft.sky : undefined,
@@ -808,3 +808,4 @@ export function print(file) {
     '\n}\n'
   )
 }
+export { climates }

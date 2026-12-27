@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { bends, deform, maker, noise, random } from './deform.js'
 import { hex } from './hex.js'
+import { crease } from './shading.js'
+import { matter } from '../../core/art.js'
 
 // Blank assets. Each type is one builder with a list of settings, so any piece
 // can be reshaped without touching code. A file keeps only the settings that
@@ -10,7 +12,8 @@ const num = (name, min, max, usual, step = 0.01, unit) => ({ name, min, max, usu
 const count = (name, min, max, usual) => num(name, min, max, usual, 1)
 const share = (name, usual, min = 0, max = 1) => num(name, min, max, usual, 0.01, '%')
 const pick = (name, options, usual) => ({ name, options, usual })
-const tone = (name, usual) => ({ name, usual, color: true })
+// A colour, and what the game's shading takes it for.
+const tone = (name, usual, kind = 'paint') => ({ name, usual, color: true, kind })
 const flag = (name, usual) => ({ name, usual, flag: true })
 const seed = { name: 'Seed', min: 0, max: 9999, step: 1, usual: 1, seed: true }
 const white = new T.Color('#ffffff')
@@ -119,7 +122,22 @@ function solid(m, f, { w, h, d }, { top, side, bottom = side, hung = false }) {
     z * k * max(0.01, d * s - inset * 2),
   ]
   const tri = { top: [], side: [], bottom: [] },
-    quad = (to, a, b, c, e) => to.push(...a, ...b, ...c, ...a, ...c, ...e),
+    faces = { top: [], side: [], bottom: [] },
+    none = [0, 0, 0, 0],
+    // Flat sides and square tops get the same worn edges as any other box.
+    straight = whole && !f.corner && points.length <= 16,
+    square = straight && points.length === 4 && !hole && !f.notch,
+    lid = (v, { inset, s }) => [
+      v[0],
+      v[2],
+      max(0.005, (w * s) / 2 - inset),
+      max(0.005, (d * s) / 2 - inset),
+    ],
+    quad = (kind, a, b, c, e, facing) => {
+      const f = facing ?? [none, none, none, none]
+      tri[kind].push(...a, ...b, ...c, ...a, ...c, ...e)
+      for (const k of [0, 1, 2, 0, 2, 3]) faces[kind].push(...f[k])
+    },
     n = points.length,
     turns = whole ? n : n - 1
   for (let i = 0; i < turns; i++) {
@@ -127,13 +145,26 @@ function solid(m, f, { w, h, d }, { top, side, bottom = side, hung = false }) {
       q = points[(i + 1) % n]
     for (let r = 0; r + 1 < rings.length; r++) {
       const [a, b] = [rings[r], rings[r + 1]],
-        flat = abs(b.y - a.y) < 1e-6
-      quad(flat ? tri.top : tri.side, at(q, a), at(p, a), at(p, b), at(q, b))
-      if (hole) quad(tri.side, at(p, a, hole), at(q, a, hole), at(q, b, hole), at(p, b, hole))
+        flat = abs(b.y - a.y) < 1e-6,
+        [u, v, x, y] = [at(q, a), at(p, a), at(p, b), at(q, b)]
+      let facing
+      if (straight && !flat && !dome && b.y - a.y > 0.15) {
+        const [low, top] = [a.y, b.y],
+          half = Math.hypot(u[0] - v[0], u[2] - v[2]) / 2
+        facing = [
+          [half, u[1] - (low + top) / 2],
+          [-half, v[1] - (low + top) / 2],
+          [-half, x[1] - (low + top) / 2],
+          [half, y[1] - (low + top) / 2],
+        ].map((e) => [...e, half, (top - low) / 2])
+      }
+      quad(flat ? 'top' : 'side', u, v, x, y, facing)
+      if (hole) quad('side', at(p, a, hole), at(q, a, hole), at(q, b, hole), at(p, b, hole))
     }
-    const [low, high] = [rings[0], rings.at(-1)]
-    quad(tri.top, at(q, high), at(p, high), at(p, high, hole), at(q, high, hole))
-    quad(tri.bottom, at(p, low), at(q, low), at(q, low, hole), at(p, low, hole))
+    const [low, high] = [rings[0], rings.at(-1)],
+      cover = [at(q, high), at(p, high), at(p, high, hole), at(q, high, hole)]
+    quad('top', ...cover, square && !dome ? cover.map((v) => lid(v, high)) : undefined)
+    quad('bottom', at(p, low), at(q, low), at(q, low, hole), at(p, low, hole))
   }
   if (!whole && n > 1)
     for (const [p, back] of [
@@ -143,22 +174,19 @@ function solid(m, f, { w, h, d }, { top, side, bottom = side, hung = false }) {
       for (let r = 0; r + 1 < rings.length; r++) {
         const [a, b] = [rings[r], rings[r + 1]],
           face = [at(p, a, hole), at(p, a), at(p, b), at(p, b, hole)]
-        quad(tri.side, ...(back ? face.reverse() : face))
+        quad('side', ...(back ? face.reverse() : face))
       }
   for (const [part, color] of [
     ['top', top],
     ['side', side],
     ['bottom', bottom],
-  ]) {
-    if (!tri[part].length) continue
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(tidy(tri[part]), 3))
-    m.add(g, color)
-  }
+  ])
+    if (tri[part].length) m.add(tidy(tri[part], faces[part]), color)
 }
-// Drop the slivers left where a ring closes to a point.
-function tidy(list) {
+// A model from loose triangles, without the slivers left where a ring closes to a point.
+function tidy(list, faces) {
   const kept = [],
+    facing = [],
     a = new T.Vector3(),
     b = new T.Vector3(),
     c = new T.Vector3()
@@ -166,9 +194,14 @@ function tidy(list) {
     a.fromArray(list, i)
     b.fromArray(list, i + 3)
     c.fromArray(list, i + 6)
-    if (b.sub(a).cross(c.sub(a)).lengthSq() > 1e-10) kept.push(...list.slice(i, i + 9))
+    if (b.sub(a).cross(c.sub(a)).lengthSq() <= 1e-10) continue
+    for (let k = i; k < i + 9; k++) kept.push(list[k])
+    if (faces) for (let k = (i / 9) * 12; k < (i / 9) * 12 + 12; k++) facing.push(faces[k])
   }
-  return kept.length ? kept : [0, 0, 0, 0, 0, 0, 0, 0, 0]
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(kept, 3))
+  if (faces) g.setAttribute('facing', new T.Float32BufferAttribute(facing, 4))
+  return g
 }
 const solidFields = {
   sides: count('Sides', 3, 17, 4),
@@ -249,9 +282,9 @@ export const types = {
       roots: share('Root flare', 0, 0, 1),
       branches: count('Branches', 0, 14, 0),
       fruit: count('Fruit', 0, 24, 0),
-      trunkColor: tone('Trunk', '#8a5233'),
-      leafColor: tone('Leaves', '#3f9a5a'),
-      tipColor: tone('Upper leaves', '#6cbd5f'),
+      trunkColor: tone('Trunk', '#8a5233', 'wood'),
+      leafColor: tone('Leaves', '#3f9a5a', 'leaf'),
+      tipColor: tone('Upper leaves', '#6cbd5f', 'leaf'),
       fruitColor: tone('Fruit colour', '#ff6b45'),
       seed,
     },
@@ -393,11 +426,11 @@ export const types = {
       lumps: share('Unevenness', 0.3),
       petals: count('Petals', 3, 16, 6),
       bloom: share('Flower size', 0.3, 0.05, 1),
-      stemColor: tone('Stems', '#4f8f45'),
-      leafColor: tone('Leaves', '#5aa84f'),
-      tipColor: tone('Tips', '#8fce62'),
-      bloomColor: tone('Flowers', '#ff8fb4'),
-      heartColor: tone('Middle', '#ffd35c'),
+      stemColor: tone('Stems', '#4f8f45', 'blade'),
+      leafColor: tone('Leaves', '#5aa84f', 'leaf'),
+      tipColor: tone('Tips', '#8fce62', 'leaf'),
+      bloomColor: tone('Flowers', '#ff8fb4', 'blade'),
+      heartColor: tone('Middle', '#ffd35c', 'blade'),
       seed,
     },
     build(m, f, { w, h, d }, rand) {
@@ -556,9 +589,9 @@ export const types = {
       size: share('Lump size', 0.45, 0.1, 1.5),
       flat: share('Flat top', 0, 0, 0.9),
       moss: share('Cover on top', 0),
-      rockColor: tone('Rock', '#8d929c'),
-      darkColor: tone('Lower rock', '#6d727d'),
-      mossColor: tone('Cover', '#7fae5a'),
+      rockColor: tone('Rock', '#8d929c', 'stone'),
+      darkColor: tone('Lower rock', '#6d727d', 'stone'),
+      mossColor: tone('Cover', '#7fae5a', 'turf'),
       seed,
     },
     build(m, f, { w, h, d }, rand) {
@@ -602,10 +635,10 @@ export const types = {
       point: share('Pointed part', 0.35, 0.02, 1),
       variety: share('Height variety', 0.5),
       fan: share('Fan out', 0.4, 0, 1.2),
-      baseColor: tone('Base', '#3a9fd0'),
-      tipColor: tone('Tips', '#a8f0ff'),
+      baseColor: tone('Base', '#3a9fd0', 'crystal'),
+      tipColor: tone('Tips', '#a8f0ff', 'crystal'),
       rock: flag('Rock underneath', false),
-      rockColor: tone('Rock', '#7b7f8c'),
+      rockColor: tone('Rock', '#7b7f8c', 'stone'),
       seed,
     },
     build(m, f, { w, h, d }, rand) {
@@ -672,10 +705,10 @@ export const types = {
       doorWidth: num('Door width', 0.5, 5, 1.2, 0.05, ' m'),
       chimney: flag('Chimney', false),
       base: num('Foundation', 0, 3, 0.3, 0.05, ' m'),
-      wallColor: tone('Walls', '#f0d9b5'),
-      roofColor: tone('Roof colour', '#d1573c'),
-      trimColor: tone('Trim', '#7b4a34'),
-      glassColor: tone('Windows', '#4d7f9c'),
+      wallColor: tone('Walls', '#f0d9b5', 'plaster'),
+      roofColor: tone('Roof colour', '#d1573c', 'tiles'),
+      trimColor: tone('Trim', '#7b4a34', 'wood'),
+      glassColor: tone('Windows', '#4d7f9c', 'metal'),
     },
     build(m, f, { w, h, d }) {
       const top = f.roof === 'flat' ? h - 0.3 : h * (1 - f.roofRise),
@@ -689,7 +722,7 @@ export const types = {
         solid(g, { sides: f.sides, arc: 360 }, { ...size, h: high }, { top: color, side: color })
         m.add(g.finish(), color, { at: [0, y, 0] })
       }
-      if (f.base) block(f.trimColor, 0, f.base, ring(1.03))
+      if (f.base) block(painted(f.trimColor, 'stone'), 0, f.base, ring(1.03))
       block(f.wallColor, 0, top, ring(1))
       const floors = round(f.floors),
         storey = (top - f.base) / floors
@@ -831,9 +864,9 @@ export const types = {
       poleTaper: share('Pole taper', 0.2, 0, 0.9),
       sides: count('Sides', 3, 16, 8),
       base: share('Base size', 0.3, 0, 1),
-      poleColor: tone('Pole', '#3d4a61'),
+      poleColor: tone('Pole', '#3d4a61', 'metal'),
       headColor: tone('Top colour', '#ffd98a'),
-      trimColor: tone('Trim', '#2a3547'),
+      trimColor: tone('Trim', '#2a3547', 'metal'),
     },
     build(m, f, { w, h, d }) {
       const wide = min(w, d),
@@ -925,8 +958,8 @@ export const types = {
         'none',
       ),
       point: pick('Post tops', { flat: 'Flat', point: 'Pointed', ball: 'Ball' }, 'flat'),
-      postColor: tone('Posts', '#8f5a36'),
-      railColor: tone('Rails', '#b97a48'),
+      postColor: tone('Posts', '#8f5a36', 'wood'),
+      railColor: tone('Rails', '#b97a48', 'wood'),
     },
     build(m, f, { w, h, d }) {
       const n = max(1, round(w / f.gap)),
@@ -990,9 +1023,9 @@ export const types = {
       crown: share('Top thickness', 0.2, 0.03, 0.8),
       stones: flag('Show the blocks', true),
       cap: num('Cap', 0, 2, 0.3, 0.05, ' m'),
-      stoneColor: tone('Stone', '#d8c3a0'),
-      jointColor: tone('Second stone', '#c7ae87'),
-      capColor: tone('Cap colour', '#a9906b'),
+      stoneColor: tone('Stone', '#d8c3a0', 'stone'),
+      jointColor: tone('Second stone', '#c7ae87', 'stone'),
+      capColor: tone('Cap colour', '#a9906b', 'stone'),
     },
     build(m, f, { w, h, d }) {
       const leg = w * f.legs,
@@ -1072,8 +1105,8 @@ export const types = {
       steps: count('Steps', 1, 40, 8),
       open: flag('Open underneath', false),
       tread: num('Step thickness', 0.05, 2, 0.3, 0.05, ' m'),
-      stepColor: tone('Steps', '#d9b98a'),
-      sideColor: tone('Sides', '#a9794c'),
+      stepColor: tone('Steps', '#d9b98a', 'wood'),
+      sideColor: tone('Sides', '#a9794c', 'wood'),
     },
     build(m, f, { w, h, d }) {
       const n = round(f.steps)
@@ -1113,10 +1146,10 @@ export const types = {
       masts: count('Masts', 0, 4, 1),
       sail: share('Sail size', 0.8, 0, 1),
       cabin: flag('Cabin', false),
-      hullColor: tone('Hull', '#ff570d'),
-      deckColor: tone('Deck', '#e0ae76'),
+      hullColor: tone('Hull', '#ff570d', 'wood'),
+      deckColor: tone('Deck', '#e0ae76', 'wood'),
       sailColor: tone('Sails', '#f6f7fc'),
-      mastColor: tone('Masts', '#8f5a36'),
+      mastColor: tone('Masts', '#8f5a36', 'wood'),
     },
     build(m, f, { w, h, d }) {
       const high = h * f.hull,
@@ -1183,7 +1216,7 @@ export const types = {
       ropes: share('Rope length', 0.14, 0, 0.5),
       firstColor: tone('First stripe', '#ff570d'),
       secondColor: tone('Second stripe', '#fff3df'),
-      basketColor: tone('Basket', '#a06a3c'),
+      basketColor: tone('Basket', '#a06a3c', 'wood'),
     },
     build(m, f, { w, h, d }) {
       const box = w * f.basket,
@@ -1210,9 +1243,7 @@ export const types = {
       }
       parts.forEach((list, i) => {
         if (!list.length) return
-        const g = new T.BufferGeometry()
-        g.setAttribute('position', new T.Float32BufferAttribute(tidy(list), 3))
-        m.add(g, i ? f.secondColor : f.firstColor)
+        m.add(tidy(list), i ? f.secondColor : f.firstColor)
       })
       m.box(f.basketColor, 0, box * 0.4, 0, box, box * 0.8, box)
       const neck = (1 - f.narrow) * 0.5 * w * 0.92
@@ -1260,9 +1291,8 @@ function fronds(m, f, { crown, cw, cd, n, rand, h, up = 0.07 }) {
         list.push(...p, ...q, ...g, ...p, ...g, ...e, ...p, ...g, ...q, ...p, ...e, ...g)
       }
     }
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(tidy(list), 3))
-    m.add(g, f.leafColor, {
+    m.add(tidy(list), f.leafColor, {
+      kind: 'blade',
       shade: (color, y, i) =>
         color.set(f.leafColor).lerp(new T.Color(f.tipColor), floor(i / 12) / 10),
     })
@@ -1288,13 +1318,11 @@ function blade(m, foot, head, wide, curl, a, shade) {
       ]
     list.push(...a0, ...b0, ...b1, ...a0, ...b1, ...a1, ...a0, ...b1, ...b0, ...a0, ...a1, ...b1)
   }
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(tidy(list), 3))
-  m.add(g, '#ffffff', { shade })
+  m.add(tidy(list), '#ffffff', { shade, kind: 'blade' })
 }
 // Colour the faces that look up.
 function mossy(g, f) {
-  const { position, color } = g.attributes,
+  const { position, color, matter: kinds } = g.attributes,
     [a, b, c] = [new T.Vector3(), new T.Vector3(), new T.Vector3()],
     moss = new T.Color(f.mossColor)
   for (let i = 0; i < position.count; i += 3) {
@@ -1303,7 +1331,10 @@ function mossy(g, f) {
     c.fromBufferAttribute(position, i + 2)
     const up = b.sub(a).cross(c.sub(a)).normalize().y
     if (up < 1 - f.moss * 0.95) continue
-    for (let k = 0; k < 3; k++) color.setXYZ(i + k, moss.r, moss.g, moss.b)
+    for (let k = i; k < i + 3; k++) {
+      color.setXYZ(k, moss.r, moss.g, moss.b)
+      kinds.setX(k, matter.turf)
+    }
   }
 }
 
@@ -1398,14 +1429,24 @@ export function readForm(type, form, where, bad) {
   return Object.keys(kept).length ? kept : undefined
 }
 
+// A colour that knows what it is painted on.
+const painted = (color, kind) => Object.assign(new T.Color(color), { kind })
+
 // A finished prop, one unit in each direction, with its base at the origin.
 export function buildGeneric(type, form, size) {
   const def = types[type],
     f = formOf(type, form),
     [w, h, d] = def.metric ? size : def.size,
     m = maker()
+  for (const [key, { color, kind }] of Object.entries(def.fields))
+    if (color) f[key] = painted(f[key], kind)
   def.build(m, f, { w, h, d }, random(f.seed ?? 1))
-  const g = m.finish()
+  const g = crease(m.finish()),
+    { position, facing, matter: kinds } = g.attributes
+  // Leaves are drawn from their place in the plant, which is measured by its height.
+  for (let i = 0; i < position.count; i++)
+    if (kinds.getX(i) === matter.leaf)
+      facing.setXYZ(i, position.getX(i) / h, position.getY(i) / h, position.getZ(i) / h)
   g.scale(1 / w, 1 / h, 1 / d)
   return deform(g, f)
 }
@@ -1414,7 +1455,7 @@ export function buildSolidPlatform(form, { w, h, d }, color) {
   const m = maker(),
     f = formOf('platform', form)
   solid(m, f, { w, h, d }, { top: color, side: color, hung: true })
-  return m.finish()
+  return crease(m.finish())
 }
 
 // How a solid narrows on its way up, as [from, to, size], for collision.

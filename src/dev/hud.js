@@ -35,6 +35,7 @@ const OVERRIDE_LABELS = {
   flowGainScale: (v) => 'FlowGain ' + v + 'x',
   flowBoltGain: (v) => 'Bolt +' + v,
   chainWindowScale: (v) => 'ChainWin ' + v + 'x',
+  chainAirTime: (v) => 'ChainAir ' + v + 's',
   extraSlots: (v) => '+' + v + ' Slots',
   timeScale: (v) => 'Time ' + v + 'x',
   noCrash: () => 'No Crash',
@@ -115,6 +116,7 @@ export function createDevHud(ctx) {
     if (player.climb) return 'Vault'
     if (player.swimming) return 'Swim'
     if (player.runTime > 0 && !player.ground) return 'Wall Run'
+    if (player.sliding) return 'Slide'
     if (player.ground) return 'Ground'
     return 'Air'
   }

@@ -49,8 +49,6 @@ export function createWorldBuilder({
     toast('')
     session.mode = level
     document.body.classList.toggle('free', !level)
-    $('free').classList.toggle('selected', !level)
-    $('levels').classList.toggle('selected', !!level)
   }
 
   function resetRoutes(level) {

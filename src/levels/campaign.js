@@ -6,7 +6,6 @@ import {
   worlds,
 } from '../worlds/registry.js'
 import { worldProgress } from '../worlds/format/progress.js'
-import { types } from '../player/abilities.js'
 
 // Course IDs are permanent save keys. Display order can change independently.
 export const names = [
@@ -234,68 +233,17 @@ export function openedTrial(id) {
   const m = courseInfo(id)
   return m?.outfit && m.set < 5 && mastered(m.set) ? courseInfo(masters.ids[m.set]) : null
 }
+export const setOpen = (set) => sets[set].ids.some(canEnter)
+export const setName = (set) => (setOpen(set) ? sets[set].title : 'Locked set')
+// The set to clear before this one opens. Any of them opens the last, so it names the first.
+export const setBefore = (set) => (sets[set] === masters ? 0 : set - 1)
 export const completed = () => order.filter((id) => best(id) > 0).length
 const $ = (id) => document.getElementById(id)
-export function levelList(enter, format) {
-  const list = $('choices')
-  for (const set of sets) {
-    const panel = document.createElement('div')
-    panel.className = 'series' + (set === masters ? ' trials' : '')
-    panel.style.setProperty('--ink', set.color)
-    panel.innerHTML =
-      '<h3>' +
-      set.title +
-      '<span>' +
-      set.ids.filter((id) => best(id)).length +
-      ' / ' +
-      set.ids.length +
-      '</span></h3>'
-    for (const id of set.ids) {
-      const m = courseInfo(id),
-        ok = canEnter(id),
-        time = best(id)
-      const btn = document.createElement('button')
-      const desc =
-        set === masters
-          ? id === 26
-            ? 'All five trials'
-            : (ok ? 'Trial · ' : 'Clear ') + m.skill
-          : m.outfit
-            ? 'Skill check · ' + (mastered(m.set) ? m.outfit : 'Master outfit')
-            : m.skill
-      btn.disabled = !ok
-      btn.dataset.level = id
-      btn.className = time ? 'cleared' : ok ? 'next' : ''
-      btn.style.setProperty('--ink', m.color)
-      btn.innerHTML =
-        '<i>' +
-        String(order.indexOf(id) + 1).padStart(2, '0') +
-        '</i><span>' +
-        m.title +
-        '<em>' +
-        desc +
-        '</em></span><small>' +
-        (time ? format(time) : ok ? 'Play ›' : 'Locked') +
-        '</small>'
-      btn.title =
-        m.set === 0
-          ? m.skill + ' · Four wraps and a master outfit at ' + gearCourse(m)
-          : m.skill +
-            ' · ' +
-            (earnedGear(m) ? m.name + ' wrap' : 'Wrap') +
-            (m.outfit ? ' + ' + (mastered(m.set) ? m.outfit : 'master outfit') : '')
-      btn.onclick = () => {
-        if (canEnter(id)) enter(id)
-      }
-      panel.append(btn)
-    }
-    list.append(panel)
-  }
-}
 const filePuzzle = (world) => ({
   kind: world.file.puzzle?.reward,
   count: worldProgress(world).pieces.size,
   total: world.file.puzzle?.pieces?.length ?? 0,
+  tint: 0x5fe3c0,
 })
 export function progress(counts, puzzles, storage) {
   const el = $('progressView')
@@ -327,22 +275,15 @@ export function progress(counts, puzzles, storage) {
             worldName(i, counts) +
             '</h4><em>Portal locked</em></article>'
           )
-        const p = puzzles[i] ?? filePuzzle(worlds[i]),
-          power = types[p.kind] ?? { name: 'Puzzle', color: '#5fe3c0' }
+        const p = puzzles[i] ?? filePuzzle(worlds[i])
         return (
           '<article><h4>' +
           worldName(i, counts) +
           '</h4>' +
           meter(token[0].toUpperCase() + token.slice(1) + 's', counts[i], total, '#ff9852') +
-          (p.total ? meter(power.name, p.count, p.total, power.color) : '') +
+          (p.total ? meter('Puzzle pieces', p.count, p.total, '#' + p.tint.toString(16).padStart(6, '0')) : '') +
           '<em>' +
-          (!p.total
-            ? ''
-            : p.count < p.total
-              ? 'Find the puzzle pieces'
-              : types[p.kind]
-                ? 'Power unlocked'
-                : 'Puzzle complete') +
+          (!p.total ? '' : p.count < p.total ? 'Find the puzzle pieces' : 'Puzzle complete') +
           '</em></article>'
         )
       })
@@ -353,19 +294,21 @@ export function progress(counts, puzzles, storage) {
     order.length +
     ' wraps</span></h3><div class="seriesStats">' +
     sets
-      .map(
-        (s, i) =>
+      .map((s, i) => {
+        if (!setOpen(i))
+          return (
+            '<article class="undiscovered"><h4>' +
+            setName(i) +
+            '</h4><em>Keep playing</em></article>'
+          )
+        return (
           '<article>' +
           meter(s.title, s.ids.filter((id) => best(id)).length, s.ids.length, s.color) +
           '<em>' +
           (mastered(i) ? '✓ ' + s.reward + ' unlocked' : 'Master outfit locked') +
-          '</em></article>',
-      )
+          '</em></article>'
+        )
+      })
       .join('') +
-    '</div>'
-  const next = medals.find((m) => !best(m.id) && canEnter(m.id))
-  el.innerHTML +=
-    '<div class="nextCourse">' +
-    (next ? 'Next up &nbsp; / &nbsp; ' + next.title + ' · ' + next.skill : 'All sets complete') +
     '</div>'
 }

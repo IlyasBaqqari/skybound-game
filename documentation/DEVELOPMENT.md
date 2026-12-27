@@ -11,17 +11,22 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 | Loading screen and its tips | [Markup and tips](../index.html), [styles](../styles/loading.css) and [start-up](../src/ui/loading.js) |
 | Speeds, jumps, gravity, power, Flow and camera numbers | [Mechanics](../src/core/mechanics.js) |
 | Input, pause, onboarding and travel | [Bindings](../src/core/input.js), [control state](../src/core/controls.js), [menu](../src/ui/menu.js) and [session](../src/progression/session.js) |
-| Running, jumping, landing and retries | [Locomotion](../src/player/locomotion.js), [steering](../src/player/steering.js), [jumps](../src/player/jumps.js), [walls](../src/player/walls.js), [collision](../src/player/collision.js), [landing](../src/player/landing.js) and [recovery](../src/player/recovery.js) |
+| Running, jumping, landing and retries | [Locomotion](../src/player/locomotion.js), [steering](../src/player/steering.js), [jumps](../src/player/jumps.js), [walls](../src/player/walls.js), [steep hills](../src/player/sliding.js), [collision](../src/player/collision.js), [landing](../src/player/landing.js), [recovery](../src/player/recovery.js) and the [ragdoll](../src/player/ragdoll.js) |
+| How animation should look and feel, and how to code it | [Animation playbook](ANIMATION.md) |
 | Flight, swimming and Super Run | [Flight](../src/player/flight.js), [swimming](../src/player/swimming.js) and [surf](../src/player/surf.js) |
 | World construction and local runs | [Build order](../src/worlds/shared/build.js), [route layout](../src/worlds/shared/layout.js), [practice gates](../src/worlds/shared/practice.js) and [Highland landmarks](../src/worlds/highland-park/landmarks.js) |
+| Light, materials and detail levels | [Climate](../src/core/climate.js), [art](../src/core/art.js) and [quality](../src/core/quality.js) |
 | World terrain and routes | [Highland Park](../src/worlds/highland-park/), [Saffron Rift](../src/worlds/saffron-rift/) and [Solara Isles](../src/worlds/solara-isles/) |
 | Portals, first visits and timed flight trials | [Shared world modules](../src/worlds/shared/) |
-| HUD prompts, gauges and navigation | [Instruments](../src/ui/instruments.js), [radar](../src/ui/radar.js), [HUD](../src/ui/hud.js) and [map](../src/ui/map.js) |
-| Course order, opening valleys, trials and technique cards | [Levels](../src/levels/), [layout selection](../src/levels/layout.js) and [live gate rules](../src/levels/gates.js) |
+| HUD prompts, gauges and navigation | [Instruments](../src/ui/instruments.js), [radar](../src/ui/radar.js), [HUD](../src/ui/hud.js), [Flow bar](../src/ui/flow-bar.js), [Flow counts](../src/ui/flow-text.js), [idle fade](../src/ui/idle.js) and [map](../src/ui/map.js) |
+| Interface colours, corners and shared frames | [Theme](../styles/theme.css) |
+| Levels board and its pictures | [Board](../src/ui/levels-board.js), [styles](../styles/menu.css) and [pictures](../assets/levels/) |
+| Technique and welcome cards | [Lessons](../src/levels/lessons.js), [styles](../styles/progression.css) and [pictures from play](../assets/lessons/) |
+| Course order, opening valleys and trials | [Levels](../src/levels/), [layout selection](../src/levels/layout.js) and [live gate rules](../src/levels/gates.js) |
 | Follow camera, boundaries, screen wipes and curved walls | [Core](../src/core/) |
 | Flow powers and pickups | [Player abilities](../src/player/abilities.js), [charging](../src/player/charging.js), [dash](../src/player/dash.js) and [collectibles](../src/progression/collectibles.js) |
 | Jigsaws, clues, Flow Charges and rewards | [Progression](../src/progression/) |
-| Wardrobe, runner models and flight gear | [Wardrobe](../src/ui/wardrobe.js), [cosmetics](../src/cosmetics/) and [gear patterns](../src/cosmetics/patterns/) |
+| Wardrobe, runner models and flight gear | [Wardrobe](../src/ui/wardrobe.js), [its preview](../src/ui/studio.js), [cosmetics](../src/cosmetics/) and [gear patterns](../src/cosmetics/patterns/) |
 | Dash ghost, charging, water spray and finish celebration | [Effects](../src/effects/) |
 | World files: loading, land shapes, materials and progression | [Format guide](../src/worlds/format/README.md), [registry](../src/worlds/registry.js) and [world order](../src/worlds/progression.json) |
 | Local world editor | [Studio](../src/studio/), with [platform and prop styles](../src/worlds/format/styles.js), [liquids](../src/worlds/format/liquids.js) and [areas](../src/studio/areas.js) |
@@ -96,7 +101,7 @@ With Vite running, run `node tests/gameplay/course-test.mjs 14`. A line beginnin
 
 ## Change a jump
 
-For the timing of a chained ground jump, follow the buffered input to `groundJump` in [jumps.js](../src/player/jumps.js). The current rule requires speed above 6.6 m/s and alignment above 0.65. Contact must be shorter than 180 ms, or 320 ms above 11 m/s. Change the contact times in [mechanics.js](../src/core/mechanics.js) and the other conditions in `groundJump`. Check the separate chain reset in [locomotion.js](../src/player/locomotion.js) and contact reset on [landing](../src/player/landing.js). Preserve vault priority and the distinction between a chain and a banked Playground reward.
+For the timing of a chained ground jump, follow the buffered input to `groundJump` in [jumps.js](../src/player/jumps.js). The current rule requires speed above 6.6 m/s and alignment above 0.65. Contact must be shorter than 180 ms, or 320 ms above 11 m/s. Jumping again after less than `chainAirTime` in the air ends the chain, so quick hops up a hill earn no Flow. Change these times in [mechanics.js](../src/core/mechanics.js) and the other conditions in `groundJump`. Check the separate chain reset in [locomotion.js](../src/player/locomotion.js) and contact reset on [landing](../src/player/landing.js). Preserve vault priority and the distinction between a chain and a banked Playground reward.
 
 With Vite running, use `node tests/gameplay/physics.mjs`. It prints measurements on success and throws on a failed assertion such as `momentum chain`. Add boundary cases there when tuning the rule. Then [compare movement](#compare-movement). A course test can correct its steering mid-run.
 

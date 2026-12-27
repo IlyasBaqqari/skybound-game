@@ -1,167 +1,203 @@
 import * as T from 'three'
 import { types } from '../player/abilities.js'
+import { createFlame, createLightning, createRibbons, createShell } from './energy.js'
+import { kinds, particlePool } from './particles.js'
 
-function glowTexture() {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 128
-  const ctx = canvas.getContext('2d')
-  const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
-  for (const [r, a] of [
-    [0, 1],
-    [0.32, 0.86],
-    [0.55, 0.48],
-    [0.8, 0.12],
-    [1, 0],
-  ])
-    gradient.addColorStop(r, 'rgba(255,255,255,' + a + ')')
-  ctx.fillStyle = gradient
-  ctx.fillRect(0, 0, 128, 128)
-  return new T.CanvasTexture(canvas)
-}
+const { damp } = T.MathUtils
+const UP = new T.Vector3(0, 1, 0)
 
-// A soft green glow while Flow Charge lasts. When the time runs out mid-jump it
-// fades but stays lit until landing, because the light gravity does too.
-export function flowAura(runner) {
+// Electricity crackling round the runner while Flow Charge lasts. When the time runs out
+// mid-jump it dims but stays lit until landing, because the light gravity does too.
+export function flowAura(runner, light) {
   const root = new T.Group()
-  root.position.y = 1.05
   root.visible = false
   runner.add(root)
-  const glow = new T.Sprite(
-    new T.SpriteMaterial({ map: glowTexture(), color: 0x3dff9e, transparent: true }),
-  )
-  glow.material.depthWrite = false
-  root.add(glow)
-  const ink = new T.MeshBasicMaterial({ color: 0xa6ffd0, transparent: true, depthWrite: false })
-  const shard = new T.OctahedronGeometry(1)
-  const motes = Array.from({ length: 10 }, () => {
-    const mote = new T.Mesh(shard, ink)
-    root.add(mote)
-    return mote
-  })
+  const bolts = createLightning(root, 9)
+  const sparks = particlePool(root, 24, 3)
+  const tint = 0x2dff8c
   let level = 0,
     clock = 0
+  // Arcs wrap the body. One in three reaches out and earths itself nearby.
+  function place(from, to, i) {
+    const a = Math.random() * Math.PI * 2,
+      b = a + (Math.random() < 0.5 ? -1 : 1) * (0.8 + Math.random() * 1.1)
+    const y = 0.25 + Math.random() * 1.5
+    from.set(Math.cos(a) * 0.5, y, Math.sin(a) * 0.42)
+    if (i % 3) {
+      to.set(Math.cos(b) * 0.52, y + (Math.random() - 0.4) * 0.9, Math.sin(b) * 0.46)
+      return
+    }
+    const r = 0.9 + Math.random() * 0.6
+    to.set(Math.cos(a) * r, Math.random() * 0.4, Math.sin(a) * r)
+  }
   return (dt, { flowTime, floating }) => {
-    const goal = flowTime > 0 ? 1 : floating ? 0.3 : 0
-    level = T.MathUtils.damp(level, goal, flowTime > 0 ? 9 : floating ? 1.6 : 7, dt)
+    const goal = flowTime > 0 ? 1 : floating ? 0.35 : 0
+    level = damp(level, goal, flowTime > 0 ? 9 : floating ? 1.6 : 7, dt)
     root.visible = level > 0.02
     if (!root.visible) return
     clock += dt
-    const pulse = 1 + 0.06 * Math.sin(clock * 5)
-    glow.scale.set(2.7 * pulse, 3.5 * pulse, 1)
-    glow.material.opacity = 0.72 * level
-    ink.opacity = 0.85 * level
-    motes.forEach((mote, i) => {
-      const turn = i * 2.4 + clock * 1.3,
-        rise = (clock * 0.55 + i * 0.237) % 1
-      mote.position.set(0.72 * Math.cos(turn), rise * 2.3 - 1.05, 0.72 * Math.sin(turn))
-      mote.scale.set(0.022, 0.075, 0.022).multiplyScalar(Math.sin(rise * Math.PI))
-    })
+    light(tint, 0.75 * level * (0.88 + 0.12 * Math.sin(clock * 31)), clock)
+    bolts.strike(dt, level, tint, place, { jag: 0.26, width: 0.085, gap: 0.05, bulge: 0.66 })
+    sparks.begin()
+    sparks.put(kinds.pool, 0, 0.06, 0, 1.7, tint, 0.55 * level, 0, 0, 1)
+    sparks.put(kinds.glow, 0, 1, 0, 1.75, tint, 0.3 * level)
+    for (let i = 0; i < 20; i++) {
+      // Each spark jumps to a new spot every cycle and is thrown outwards.
+      const age = clock * 1.9 + i * 0.317,
+        t = age % 1,
+        seed = Math.floor(age) * 7.31 + i * 2.4,
+        r = 0.45 + 0.75 * t
+      const x = Math.cos(seed),
+        z = Math.sin(seed),
+        y = 0.3 + (Math.abs(Math.sin(seed * 3.7)) * 1.5 + 0.5 * t - 0.7 * t * t)
+      const size = 0.035 * (1 - t) * level
+      sparks.put(
+        kinds.streak,
+        x * r,
+        y,
+        z * r,
+        size,
+        tint,
+        1,
+        0,
+        0,
+        x * 0.09,
+        0.05 - 0.14 * t,
+        z * 0.09,
+      )
+    }
+    sparks.end()
   }
 }
 
 // How long before a banked jump runs out its glow starts to pulse, in seconds.
 const PULSE_TIME = 2
 
-// The halo sits behind the runner's opaque meshes. Depth testing also keeps
-// the light and particles hidden behind nearby walls.
-export function chargeEffect(runner) {
+// The bright colour of each power's fire and the deep one at its edge.
+const fires = {
+  jump: [0x25a5ff, 0x0b2bff],
+  dash: [0xb84dff, 0x5a08ff],
+  surf: [0xffd23a, 0xff9200],
+}
+const RELEASE = 0.46
+// A dash burns all the way along, and rings of light hang where it passed.
+const DASH_BURN = 0.72
+const RING_GAP = 6.5
+
+const FORKS = 12,
+  JOINTS = 12
+// Lightning for a dash. It leaves a ring round the runner and pours forward into a cone,
+// closing on the line they're aiming along.
+function createCone(runner) {
   const root = new T.Group()
   root.position.y = 1
+  root.visible = false
   runner.add(root)
-  const texture = glowTexture()
-  const halo = new T.Sprite(
-    new T.SpriteMaterial({
-      map: texture,
-      depthWrite: false,
-      transparent: true,
-      blending: T.NormalBlending,
-    }),
-  )
-  halo.position.y = 0.17
-  const core = new T.Sprite(halo.material.clone())
-  core.material.blending = T.AdditiveBlending
-  core.renderOrder = 1
-  root.add(halo, core)
-  // A camera-facing sheet of rising flame behind the opaque runner. Scrolling
-  // noise breaks the edge into tongues, with a white-hot band at full charge.
-  const flame = new T.Mesh(
-    new T.PlaneGeometry(1, 1),
-    new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: {
-        heat: { value: 0 },
-        time: { value: 0 },
-        tint: { value: new T.Color() },
-        fade: { value: 1 },
-      },
-      vertexShader: `varying vec2 v;
- void main(){
- v=uv;
- vec4 center=modelViewMatrix*vec4(0.,0.,0.,1.);
- center.xy+=(uv-.5)*vec2(3.6,4.);
- gl_Position=projectionMatrix*center;
- }`,
-      fragmentShader: `varying vec2 v;
- uniform float time,heat,fade;
- uniform vec3 tint;
- float hash(vec2 p){return fract(sin(dot(p,vec2(61.1,178.7)))*43758.543);}
- float noise(vec2 p){
- vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
- return mix(mix(hash(i),hash(i+vec2(1.,0.)),u.x),
- mix(hash(i+vec2(0.,1.)),hash(i+1.),u.x),u.y);
- }
- void main(){
- vec2 p=(v-.5)*vec2(3.6,4.);
- float h=clamp((p.y+1.18)/3.,0.,1.);
- float t=time*(1.4+heat*2.1);
- vec2 q=vec2(p.x*4.,p.y*1.45-t);
- float n=noise(q+.8*noise(q*1.44))*.67+.33*noise(q*2.4-t*.23);
- float edge=abs(p.x+.14*sin(3.*p.y-t*.9)*h);
- float envelope=.43+.42*heat+.14*sin(h*4.)-.59*h*h;
- float fire=envelope-edge+(n-.51)*(.35+1.24*h);
- float base=smoothstep(-1.31,-.72,p.y+.3*n);
- float tips=1.-smoothstep(.37+.29*heat,1.,h+(1.-n)*.28);
- float alpha=smoothstep(-.06,.14,fire)*base*tips*fade;
- float hot=smoothstep(.04,.52,fire)*(.3+.7*heat);
- vec3 c=mix(tint*.56,tint*1.35,hot);
- c=mix(c,vec3(1.,.97,.99),smoothstep(.32,.9,hot)*.91);
- gl_FragColor=vec4(c,alpha*(.09+.87*heat));
- #include <colorspace_fragment>
- }`,
-    }),
-  )
-  flame.position.set(0, 0.15, 0)
-  flame.renderOrder = 2
-  root.add(flame)
-  const uniforms = flame.material.uniforms
-  const sparks = new T.Group()
-  root.add(sparks)
-  const ink = new T.MeshBasicMaterial({ transparent: true, depthWrite: false })
-  const shard = new T.OctahedronGeometry(1)
-  const particles = Array.from({ length: 26 }, () => {
-    const p = new T.Mesh(shard, ink)
-    sparks.add(p)
-    return p
-  })
-  const wave = new T.Mesh(new T.TorusGeometry(1, 0.022, 5, 64), ink)
-  wave.rotation.x = Math.PI / 2
-  root.add(wave)
+  const ribbons = createRibbons(root, FORKS, JOINTS, 3),
+    sparks = particlePool(root, 34, 3)
+  const path = Array.from({ length: JOINTS }, () => new T.Vector3())
+  const forks = Array.from({ length: FORKS }, (_, i) => ({ go: i / FORKS, turn: i * 2.4, jag: [] }))
+  let clock = 0,
+    shake = 0
+  // A point `s` of the way down the cone.
+  const inside = (s, turn, long, wide, out) => {
+    const r = wide * (1 - s) ** 0.85 + 0.03
+    return out.set(r * Math.cos(turn), r * Math.sin(turn), 0.25 - s * long)
+  }
+  return (dt, power, aim, tints) => {
+    root.visible = power > 0.02
+    if (!root.visible) return
+    clock += dt
+    root.rotation.x = aim
+    const long = 1.8 + 3.6 * power,
+      wide = 0.95 + 0.2 * power,
+      strike = (shake -= dt) <= 0
+    if (strike) shake = 0.035
+    forks.forEach((fork, l) => {
+      fork.go += dt * (1.5 + 1.9 * power)
+      if (fork.go > 1) {
+        fork.go %= 1
+        fork.turn = Math.random() * Math.PI * 2
+        fork.jag.length = 0
+      }
+      if (strike || !fork.jag.length)
+        fork.jag = path.map(() => [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5])
+      // Each bolt is a length of the cone that races along it, twisting as it narrows.
+      const head = fork.go * 1.35,
+        tail = head - 0.5
+      path.forEach((p, i) => {
+        const s = Math.max(0, Math.min(1, tail + ((head - tail) * i) / (JOINTS - 1)))
+        inside(s, fork.turn + 1.5 * s, long, wide, p)
+        const loose = 0.34 * (1 - 0.75 * s),
+          [x, y, z] = fork.jag[i]
+        p.x += x * loose
+        p.y += y * loose
+        p.z += z * loose
+      })
+      const seen = power * Math.sin(Math.PI * Math.min(1, fork.go)) ** 0.6
+      ribbons.line(
+        l,
+        path,
+        l % 3 ? tints[0] : 0xd9a8ff,
+        (t) => (0.045 + 0.085 * power) * (0.35 + 0.65 * t),
+        (t) => seen * (0.15 + 0.85 * t),
+      )
+    })
+    ribbons.send()
+    sparks.begin()
+    for (let i = 0; i < 32; i++) {
+      const s = (clock * (1.1 + 1.3 * power) + i * 0.618) % 1
+      inside(s, i * 2.4 + 1.5 * s, long, wide * (0.8 + (i % 4) * 0.12), path[0])
+      const { x, y, z } = path[0],
+        size = (0.02 + 0.022 * power) * Math.sin(Math.PI * s)
+      sparks.put(kinds.streak, x, y, z, size, tints[0], 1, 0, 0, -x * 0.12, -y * 0.12, -0.3)
+    }
+    const beat = 1 + 0.2 * Math.sin(clock * 30)
+    sparks.put(kinds.glow, 0, 0, 0.25 - long, 0.65 * power * beat, tints[0], 0.9 * power)
+    sparks.put(kinds.glint, 0, 0, 0.25 - long, 0.42 * power * beat, 0xf3dcff, power, 0, clock * 3)
+    sparks.end()
+  }
+}
+
+// Fire gathers round the runner as a power charges, then bursts when it's let go. Depth
+// testing keeps it hidden behind nearby walls.
+export function chargeEffect(runner, body, light, boom) {
+  const root = new T.Group()
+  root.visible = false
+  runner.add(root)
+  const flame = createFlame(root, 2),
+    bolts = createLightning(root, 6, { points: 9 }),
+    shell = createShell(root),
+    sparks = particlePool(root, 44, 3)
+  const cone = createCone(runner)
+  const base = new T.Vector3(),
+    axis = new T.Vector3(),
+    waist = new T.Vector3(),
+    left = new T.Vector3()
+  const passed = [-1, -1, -1, -1]
   let clock = 0,
     remaining = 0,
     burst = 0,
     pop = 0,
-    beat = 0
-  root.visible = false
+    beat = 0,
+    power = 0,
+    now = 'jump'
   function tint(kind) {
-    halo.material.color.set(types[kind].color)
-    uniforms.tint.value.set(kind === 'surf' ? 0xffba00 : kind === 'dash' ? 0xa22aff : 0x1084ff)
-    core.material.color.copy(halo.material.color)
-    ink.color.copy(halo.material.color).lerp(new T.Color(0xffffff), 0.35)
+    now = kind
+    flame.dye(...fires[kind])
+  }
+  // Bolts leap from the ground up on to the runner.
+  function place(from, to, i) {
+    const a = i * 1.05 + Math.random() * 1.6,
+      r = 0.75 + Math.random() * 0.45
+    from.set(Math.cos(a) * r, 0.05, Math.sin(a) * r)
+    to.set(Math.cos(a + 0.7) * 0.42, 0.5 + Math.random() * 1.3, Math.sin(a + 0.7) * 0.4)
   }
   return {
     reset() {
-      remaining = 0
+      remaining = power = 0
+      cone(0, 0)
+      boom.reset()
       root.visible = false
     },
     // Mark the moment a charge reaches its next stage.
@@ -171,178 +207,239 @@ export function chargeEffect(runner) {
     fire(kind, fraction) {
       tint(kind)
       burst = fraction
-      remaining = 0.42
+      remaining = kind === 'dash' ? DASH_BURN : RELEASE
+      passed.fill(-1)
+      left.copy(root.localToWorld(waist.set(0, 1, 0)))
+      if (kind === 'surf') boom.fire(runner.getWorldPosition(waist), runner.rotation.y)
     },
     // A banked jump keeps its glow. It pulses faster and faster near the end.
-    draw(dt, ability, banked = 0, tilt = 0) {
+    draw(dt, ability, banked = 0, dashing = null) {
       clock += dt
-      // Seen from above or below, the glow has to sit beyond the runner.
-      const beyond = 1.3 * Math.abs(Math.sin(tilt))
-      root.position.set(0, 1 + beyond * Math.sin(tilt), -beyond * Math.cos(tilt))
+      boom.draw(dt)
       remaining = Math.max(0, remaining - dt)
       const firing = remaining > 0 && ability.charge === null
+      // Once a dash is over its fire is left hanging and goes out at once.
+      const flying = firing && now === 'dash',
+        spent = flying && !dashing
+      if (spent) remaining = Math.min(remaining, 0.16)
       root.visible = firing || ability.charge !== null || banked > 0
-      if (!root.visible) return
+      if (!root.visible) {
+        power = 0
+        cone(dt, 0)
+        light(0, 0)
+        return
+      }
       if (!firing) tint(ability.armed)
-      const t = 1 - remaining / 0.42,
-        fade = firing ? (1 - t) ** 1.6 : 1
+      const [bright, deep] = fires[now]
+      const t = 1 - remaining / (flying ? DASH_BURN : RELEASE),
+        fade = flying ? Math.min(1, remaining / 0.3) ** 1.5 : firing ? (1 - t) ** 1.5 : 1
+      // A dash points somewhere, so all of its light turns with the body.
+      const turned = now === 'dash'
+      if (turned) {
+        if (!spent) {
+          root.quaternion.copy(body.quaternion)
+          root.position.copy(body.position)
+        }
+      } else {
+        root.quaternion.identity()
+        root.position.set(0, 0, 0)
+      }
       pop = Math.max(0, pop - dt * 3.4)
       const ending = banked > 0 && banked < PULSE_TIME
       beat = ending ? beat + dt * (3 - (1.6 * banked) / PULSE_TIME) : 0
       const glow = ending ? 0.5 + 0.45 * Math.cos(beat * Math.PI * 2 + 1.2) : 0.6
-      const f = firing ? burst : banked ? glow : [0.12, 0.52, 1][ability.chargeStage]
-      uniforms.heat.value = f
-      uniforms.time.value = clock
-      uniforms.fade.value = fade
-      const radius = firing ? 0.7 + (1.6 + f) * t : 0.58 + 0.16 * f
-      const size = firing ? 3.6 + 3 * t + f : 2.2 + 1.84 * f + 0.09 * Math.sin(clock * 8)
-      if (!firing) halo.scale.set(size + 2.4 * pop, size + 2.4 * pop, 1)
-      else halo.scale.set(size, size, 1)
-      halo.material.opacity = fade * (firing ? 0.94 : 0.24 + 0.61 * f)
-      core.scale.set(size * 0.72, size * 0.81, 1)
-      core.material.opacity = fade * (firing ? 0.88 : 0.18 + 0.45 * f)
-      ink.opacity = fade * (firing ? 1 : 0.55 + 0.45 * f)
-      wave.visible = firing || pop > 0
-      wave.scale.setScalar(firing ? radius : 0.6 + 2.6 * (1 - pop))
-      wave.position.y = firing ? -0.65 + t * 0.55 : 0
-      particles.forEach((p, i) => {
-        p.visible = firing || i < 6 + 20 * f
-        const a = i * 2.4 + clock * (1.8 + f)
-        const y = (clock * (0.86 + 0.77 * f) + i * 0.237) % 1
-        p.position.set(
-          radius * Math.cos(a),
-          (y - 0.5) * (firing ? 2 + 3 * t : 2.1 + f),
-          radius * Math.sin(a),
-        )
-        p.scale
-          .set(0.026, 0.072 + 0.18 * f, 0.026)
-          .multiplyScalar(firing ? 1 : Math.sin(y * Math.PI))
-        if (firing) p.quaternion.setFromUnitVectors(p.up, p.position.clone().normalize())
-        else p.quaternion.identity()
-      })
-    },
-  }
-}
+      const f = firing ? burst : banked ? glow : [0.18, 0.58, 1][ability.chargeStage]
+      power = damp(power, f, 12, dt)
+      light(
+        bright,
+        fade * (0.35 + 0.6 * power + 0.8 * pop) * (flying ? 0.16 : turned ? 0.55 : 1),
+        clock,
+      )
 
-// Clone before flight gear and charge effects are attached. Keep geometry shared
-// with the runner, but give the projection its own pose and materials.
-export function dashGhost(body, limbs) {
-  const ghost = body.clone()
-  ghost.visible = false
-  const palette = new Map()
-  ghost.traverse((part) => {
-    if (!part.isMesh) return
-    const { r, b } = part.material.color
-    const tone = b > 0.8 ? 0xe4bcff : r > 0.5 ? 0x9b39ff : 0x5414ad
-    if (!palette.has(tone)) {
-      const shade = new T.Color(tone).getHSL({}).l
-      const material = new T.MeshStandardMaterial({
-        color: tone,
-        emissive: tone,
-        emissiveIntensity: 0.45,
-        flatShading: true,
-        transparent: true,
-        opacity: 0.86,
+      if (!spent) {
+        root.updateWorldMatrix(true, false)
+        root.localToWorld(base.set(0, flying ? 2.05 : -0.04, 0))
+        axis.copy(UP)
+        // It streams back from the fist in flight, and wraps the body while it charges.
+        if (turned) axis.transformDirection(root.matrixWorld)
+        if (flying) axis.negate()
+        root.localToWorld(waist.set(0, 1, 0))
+      }
+      // The runner stays clear of the fire: next to none of it is drawn in front of them.
+      flame.burn(
+        dt,
+        flying
+          ? {
+              base,
+              axis,
+              length: 3.4 + 1.6 * power - 1.2 * t,
+              radius: 0.74 + 0.3 * Math.max(0, 1 - t * 5),
+              front: 0.03,
+              heat: Math.min(1, 0.55 + 0.45 * power),
+              fade,
+              speed: 9,
+            }
+          : {
+              base,
+              axis,
+              // Released, the fire is torn upwards and outwards as it goes.
+              length: firing
+                ? 2.4 + 2.6 * t
+                : (turned ? 1.5 + 0.75 * power : 1.55 + 1.55 * power) + 0.6 * pop,
+              radius: firing ? 0.95 + 1.1 * t : 0.72 + 0.32 * power + 0.35 * pop,
+              front: firing ? 0.45 : turned ? 0.05 : 0.3 + 0.12 * power,
+              heat: Math.min(1, 0.35 + 0.65 * power + 0.3 * pop),
+              fade,
+              speed: firing ? 7 : 2 + 2.6 * power,
+            },
+      )
+      // A jump's lightning climbs off the ground. A dash's runs forward along the aim.
+      cone(dt, turned && !firing ? power : 0, body.userData.aim ?? 0, fires.dash)
+      const ground = turned && !firing ? 0 : fade * Math.max(0, power * 1.4 - 0.45)
+      bolts.strike(dt, ground, bright, place, {
+        jag: 0.3,
+        width: 0.045 + 0.03 * power,
+        gap: 0.16 - 0.1 * power,
       })
-      // Screen-space stippling keeps the holes aligned through overlapping parts.
-      material.onBeforeCompile = (shader) => {
-        shader.fragmentShader = shader.fragmentShader.replace(
-          '#include <clipping_planes_fragment>',
-          `
- #include <clipping_planes_fragment>
- if(mod(floor(gl_FragCoord.x),2.)+mod(floor(gl_FragCoord.y),2.)==0.) discard;
- `,
-        )
-      }
-      material.userData = {
-        grey: new T.Color().setHSL(0.6, 0.06, 0.3 + shade * 0.5),
-        purple: new T.Color(tone),
-      }
-      palette.set(tone, material)
-    }
-    part.material = palette.get(tone)
-  })
-  for (const { leg, arm, k } of limbs) {
-    ghost.children[body.children.indexOf(leg)].rotation.x = 0.5 * k
-    ghost.children[body.children.indexOf(arm)].rotation.set(-0.5 * k, 0, k * 0.32)
-  }
-  // Grey while a release would only cancel, purple at stage I, vivid at stage II.
-  ghost.userData.showStage = (stage) => {
-    for (const material of palette.values()) {
-      const { grey, purple } = material.userData
-      material.color.copy(grey).lerp(purple, [0, 0.72, 1][stage])
-      material.emissive.copy(material.color)
-      material.emissiveIntensity = [0.12, 0.4, 0.95][stage]
-      material.opacity = [0.6, 0.82, 0.95][stage]
-    }
-  }
-  return ghost
-}
+      const size = firing ? 0.9 + (2.6 + burst) * (1 - (1 - t) ** 2.2) : 0.95 + 1.5 * (1 - pop)
+      shell.mesh.position.y = 1
+      if (flying) {
+        // A bow wave pushed ahead of them.
+        const wide = 0.86 + 0.9 * Math.max(0, 1 - t * 4)
+        shell.mesh.scale.set(wide, 1.75, wide)
+      } else shell.mesh.scale.setScalar(size)
+      // A run leaves its shock wave behind, where it started.
+      const stays = firing && now === 'surf'
+      shell.show(
+        bright,
+        stays ? 0 : flying ? 0.26 * fade : firing ? 0.7 * fade * fade : 0.6 * pop,
+        clock,
+      )
 
-// Keep four articulated poses in one draw call. The proxy boxes use the live
-// outfit's part transforms, including the changing arm and leg angles.
-export function afterimages(scene, body) {
-  const geo = new T.BoxGeometry(1, 1, 1)
-  const opacity = new T.InstancedBufferAttribute(new Float32Array(512), 1)
-  geo.setAttribute('density', opacity)
-  const material = new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    vertexShader: `attribute float density;varying float d;
- void main(){d=density;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying float d;
- void main(){
- float h=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
- if(h>d)discard;
- gl_FragColor=vec4(1.,.74,.018,.75);
- #include <colorspace_fragment>
- }`,
-  })
-  const ghosts = new T.InstancedMesh(geo, material, 512)
-  ghosts.frustumCulled = false
-  ghosts.visible = false
-  scene.add(ghosts)
-  const poses = Array.from({ length: 5 }, () => ({ mat: [], n: 0, age: 1 }))
-  const size = new T.Vector3(),
-    center = new T.Vector3()
-  let clock = 0,
-    index = 0
-  return (dt, running) => {
-    if (!running) {
-      ghosts.visible = false
-      clock = 0
-      return
-    }
-    if (!ghosts.visible) for (const p of poses) p.age = 1
-    ghosts.visible = true
-    if ((clock -= dt) <= 0) {
-      clock = 0.037
-      const pose = poses[index++ % poses.length]
-      pose.n = pose.age = 0
-      body.updateWorldMatrix(true, true)
-      body.traverseVisible((part) => {
-        if (!part.isMesh || pose.n >= 100) return
-        const geom = part.geometry
-        if (!geom.boundingBox) geom.computeBoundingBox()
-        geom.boundingBox.getSize(size)
-        geom.boundingBox.getCenter(center)
-        if (Math.min(size.x, size.y, size.z) < 0.084) return
-        const m = (pose.mat[pose.n] ??= new T.Matrix4())
-        m.makeTranslation(center).scale(size).premultiply(part.matrixWorld)
-        pose.n++
-      })
-    }
-    let n = 0
-    for (const pose of poses) {
-      if (pose.age > 0.245) continue
-      if (pose.age > 0.007)
-        for (let i = 0; i < pose.n; i++) {
-          ghosts.setMatrixAt(n, pose.mat[i])
-          opacity.setX(n++, 0.37 * (1 - pose.age / 0.245))
+      sparks.begin()
+      sparks.put(
+        kinds.pool,
+        0,
+        0.06,
+        0,
+        1.6 + 1.3 * power + 2 * pop,
+        bright,
+        flying ? 0 : fade * (0.4 + 0.45 * power),
+        0,
+        0,
+        1,
+      )
+      // Kept down round the feet in flight, so it never tints the runner.
+      if (flying) sparks.put(kinds.glow, 0, -0.5, 0, 1.3, deep, 0.3 * fade)
+      else sparks.put(kinds.glow, 0, 1.05, 0, 1.6 + 0.9 * power, deep, fade * (0.22 + 0.3 * power))
+      if (flying) {
+        // Each ring opens where the runner broke through it.
+        const gone = left.distanceTo(waist)
+        passed.forEach((age, i) => {
+          if (age < 0 && (gone < i * RING_GAP || spent)) return
+          passed[i] = Math.max(0, age) + dt
+          const open = Math.min(1, passed[i] / 0.42)
+          if (open < 1)
+            sparks.put(
+              kinds.wave,
+              0,
+              1 + i * RING_GAP - gone,
+              0,
+              0.5 + (i ? 1.7 : 3) * (1 - (1 - open) ** 2.4),
+              bright,
+              (i ? 0.8 : 0.55) * (1 - open),
+              open,
+              i,
+              1,
+            )
+        })
+      } else if (!stays && (firing || pop > 0))
+        sparks.put(
+          kinds.wave,
+          0,
+          0.1,
+          0,
+          firing ? 0.6 + 4.6 * (1 - (1 - t) ** 2) : 0.6 + 2.8 * (1 - pop),
+          bright,
+          firing ? 1 : 0.9 * pop,
+          firing ? t : 1 - pop,
+          2,
+          1,
+        )
+      if (turned && !firing) {
+        // The dash gathers between their hands, behind the hip.
+        const throb = 1 + 0.16 * Math.sin(clock * 34) + 0.9 * pop,
+          held = (0.1 + 0.3 * power) * throb
+        sparks.put(kinds.glow, 0.42, 0.86, 0.36, held * 1.7, bright, 0.5 + 0.5 * power)
+        sparks.put(kinds.glint, 0.42, 0.86, 0.36, held, 0xf3dcff, 1, 0, clock * 2.2)
+      }
+      const n = firing ? 40 : turned ? 0 : 8 + 28 * power
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.4 + clock * 0.4 * (i % 2 ? 1 : -1)
+        const x = Math.cos(a),
+          z = Math.sin(a)
+        if (flying) {
+          // Torn back along the body.
+          const run = (clock * (2.6 + (i % 4) * 0.4) + i * 0.618) % 1,
+            out = 0.5 + (i % 6) * 0.13 + 0.25 * run
+          sparks.put(
+            kinds.streak,
+            x * out,
+            2.3 - 5.2 * run,
+            z * out,
+            0.034 * fade * Math.sin(run * Math.PI),
+            i % 3 ? bright : types[now].color,
+            1,
+            0,
+            0,
+            0,
+            0.42,
+            0,
+          )
+          continue
         }
-      pose.age += dt
-    }
-    ghosts.count = n
-    opacity.needsUpdate = ghosts.instanceMatrix.needsUpdate = true
+        if (firing) {
+          // Flung out and up in every direction.
+          const out = 0.5 + (2.2 + (i % 5) * 0.45) * (1 - (1 - t) ** 2),
+            y = 0.3 + ((i * 0.618) % 1) * (1.4 + 3 * t)
+          const long = 0.3 * (1 - t)
+          sparks.put(
+            kinds.streak,
+            x * out,
+            y,
+            z * out,
+            0.05 * fade,
+            bright,
+            1,
+            0,
+            0,
+            x * long,
+            long,
+            z * long,
+          )
+          continue
+        }
+        // Drawn in towards the runner along the ground and then up.
+        const rise = (clock * (0.8 + 0.9 * power) + i * 0.237) % 1,
+          pull = 1.5 * (1 - rise) ** 1.6 + 0.35
+        const swell = Math.sin(rise * Math.PI),
+          long = 0.09 + 0.17 * power
+        sparks.put(
+          kinds.streak,
+          x * pull,
+          0.1 + 2.3 * rise ** 1.7,
+          z * pull,
+          (0.026 + 0.02 * power) * swell,
+          i % 3 ? bright : types[now].color,
+          1,
+          0,
+          0,
+          -x * long * (1 - rise),
+          long * (0.3 + rise),
+          -z * long * (1 - rise),
+        )
+      }
+      sparks.end()
+    },
   }
 }

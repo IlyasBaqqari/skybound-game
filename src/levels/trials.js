@@ -76,8 +76,20 @@ const plans = {
   ],
 }
 export function trial(level, kit) {
-  const { start, platform, blocks, box, gate, route, abilities, group, mesh, wall, collectible } =
-    kit
+  const {
+    start,
+    platform,
+    blocks,
+    box,
+    chevron,
+    gate,
+    route,
+    abilities,
+    group,
+    mesh,
+    wall,
+    collectible,
+  } = kit
   const [base, ...legs] = plans[level]
   const master = level > 21 || level === 13
   const amber = 0xff9129,
@@ -207,8 +219,7 @@ export function trial(level, kit) {
       const g = group(blocks, prev.x, prev.y + 0.094, prev.z)
       g.rotation.y = prev.heading
       const half = prev === start ? 6 : prev.w / 2
-      for (const k of [-1, 1])
-        box(g, tint, k * 0.62, 0, -half * 0.56, 1.61, 0.05, 0.39).rotation.y = -k * 0.51
+      chevron(g, tint, 0, -half * 0.56, 0.62, 1.61, 0.05, 0.39, 0.51)
       if (move) box(g, tint, 0, 0, -half + 0.46, half * 1.87, 0.07, 0.39)
       if (combo) {
         p.sequence = combo

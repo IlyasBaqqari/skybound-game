@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { angles } from '../shared/pieces.js'
-import { clear, finish, own } from './materials.js'
+import { own } from './materials.js'
+import { crease, dress, paintFor } from './shading.js'
 import { footprint, formOf, slices, types } from './generic.js'
 import {
   buildPlatform,
@@ -14,7 +15,6 @@ import {
 import { markers, plainTint } from './format.js'
 import { surfaces } from './surfaces.js'
 import { buildTerrain, shapes } from './terrain.js'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Asset origins are on the ground. Dimensions double as the collision contract.
 export const catalog = {}
@@ -32,32 +32,6 @@ asset('Terrain', 'Terrain', '#ffffff', 20, 6, 20)
 asset('Terrain', 'Replica', '#ffffff', 1, 1, 1)
 for (const [name, { w, h, d }] of Object.entries(markers)) asset('World', name, '#ffffff', w, h, d)
 export const gameplay = ['Collectible', 'Jump', 'Dash', 'Run', 'Flow bolt']
-// Early drafts used simplified stand-ins. They still load and look the same,
-// but new pieces come from the game's builders in styles.js.
-const old = (...a) => asset('Earlier draft', ...a)
-old('Deck', '#e5ae67', 5, 0.6, 5, true)
-old('Bridge', '#b96a38', 4, 0.7, 12, true)
-old('Beam', '#ca8449', 1, 0.5, 9, true)
-old('Wall', '#9caabd', 2, 7, 10, true)
-old('Crate', '#b37339', 2, 2, 2, true)
-old('Pillar', '#c1b9aa', 3, 8, 3, true)
-old('Island', '#78b555', 7, 3, 7, true)
-old('Pine', '#258365', 4, 9, 4)
-old('Fir', '#79a8a3', 3, 7, 3)
-old('Oak', '#75af43', 6, 8, 6)
-old('Palm', '#49b783', 6, 8, 6)
-old('Boulder', '#89939f', 4, 3, 4)
-old('Bush', '#75ab3e', 2, 1.5, 2)
-old('Flower', '#ff9aab', 0.8, 1, 0.8)
-old('Crystal', '#72daef', 2, 4, 2)
-old('Cabin', '#f0c890', 7, 6, 6)
-old('Tower', '#eae0c6', 5, 12, 5)
-old('Bench', '#b17744', 3, 1.4, 1)
-old('Fence', '#bf8049', 4, 1.5, 0.35)
-old('Lamp', '#455068', 1, 5, 1)
-old('Flag', '#ff6839', 2, 4, 0.4)
-old('Checkpoint', '#50efe1', 2, 3, 1)
-old('Finish', '#ff773c', 5, 4, 0.6)
 export const guideStyles = ['None', 'Sides', 'Border', 'Launch', 'Wall run']
 export const newArrow = () => ({ x: 0, z: 0, angle: 0, size: 1, count: 1, color: '#ffba34' })
 // A ready-to-place piece in one of the game's own styles.
@@ -99,268 +73,82 @@ export function role(o) {
   return o.kind
 }
 
+// One piece on its own, for editing and thumbnails. `kit` draws the parts that
+// belong to the world, such as its collectibles and its land.
 export function makeAsset(o, kit) {
-  const root = new T.Group(),
-    c = o.color,
-    k = o.kind,
-    wood = o.bark ?? '#82482b',
-    dark = '#304558'
-  const tint = (n) => new T.Color(c).multiplyScalar(n)
-  function part(geo, col, x, y, z, w, h, d) {
-    const m = new T.Mesh(geo, new T.MeshStandardMaterial({ color: col, flatShading: true }))
-    m.position.set(x, y, z)
-    m.scale.set(w, h, d)
-    m.castShadow = m.receiveShadow = true
-    root.add(m)
-    return m
-  }
-  const box = (...a) => part(new T.BoxGeometry(), ...a)
-  const stone = (...a) => part(new T.DodecahedronGeometry(0.5), ...a)
-  const cone = (...a) => part(new T.ConeGeometry(0.5, 1, 8), ...a)
-  switch (k) {
-    case 'Replica': {
-      const geo = new T.BufferGeometry()
-      for (const attr of ['position', 'color'])
-        geo.setAttribute(attr, new T.Float32BufferAttribute(o.model[attr], 3))
-      geo.computeVertexNormals()
-      part(geo, c, 0, 0, 0, 1, 1, 1).material.vertexColors = true
-      break
-    }
-    case 'Terrain':
-      root.userData.land = kit.land
-      root.add(new T.Mesh())
-      break
-    case 'Platform':
-      root.add(new T.Mesh())
-      break
-    case 'Prop': {
-      const { geometry, material } = propModel(o)
-      root.userData.built = propKey(o)
-      const m = new T.Mesh(geometry.clone(), material.clone())
-      if (own(o.color)) m.material.color.set(o.color)
-      if (o.effect || o.material)
-        clear(finish(m.material, { effect: o.effect }), o.effect === 'glass')
-      m.castShadow = m.receiveShadow = true
-      root.add(m)
-      break
-    }
-    case 'Pine':
-    case 'Fir':
-      box(wood, 0, 0.2, 0, 0.11, 0.4, 0.11)
-      for (let i = 0; i < (o.layers ?? 3); i++) {
-        const t = i / ((o.layers ?? 3) - 1)
-        cone(tint(0.75 + t * 0.4), 0, 0.4 + t * 0.4, 0, 1 - t * 0.38, 0.4, 1 - t * 0.38)
-      }
-      if (k === 'Fir') cone('#f5ffff', 0, 0.9, 0, 0.34, 0.24, 0.34)
-      break
-    case 'Palm':
-      box(wood, 0, 0.39, 0, 0.08, 0.78, 0.08)
-      for (let i = 0; i < (o.fronds ?? 7); i++) {
-        const a = (i * 2 * Math.PI) / (o.fronds ?? 7)
-        stone(
-          tint(0.75 + i * 0.08),
-          Math.cos(a) * 0.22,
-          0.81,
-          Math.sin(a) * 0.22,
-          0.61,
-          0.12,
-          0.2,
-        ).rotation.set(0, -a, 0.21)
-      }
-      break
-    case 'Oak':
-    case 'Flower':
-      box(k === 'Oak' ? wood : '#388655', 0, 0.34, 0, 0.11, 0.68, 0.11)
-      stone(c, 0, 0.73, 0, 1, 0.62, 1)
-      stone(tint(0.77), 0.26, 0.62, 0.15, 0.6, 0.4, 0.55)
-      stone(tint(1.2), -0.2, 0.79, 0.1, 0.56, 0.49, 0.58)
-      break
-    case 'Boulder':
-    case 'Bush':
-      stone(c, 0, 0.4, 0, 1.06, 1.2, 1.05)
-      stone(tint(0.8), 0.32, 0.19, 0.19, 0.52, 0.56, 0.62)
-      break
-    case 'Crystal':
-      for (const s of [-1, 0, 1])
-        part(
-          new T.OctahedronGeometry(0.5),
-          tint(1 + s * 0.25),
-          s * 0.26,
-          0.42 - Math.abs(s) * 0.17,
-          0,
-          0.53,
-          s ? 0.63 : 1.18,
-          0.65,
-        ).rotation.z = -s * 0.3
-      break
-    case 'Tower':
-    case 'Cabin':
-      box(c, 0, 0.36, 0, 0.87, 0.72, 0.87)
-      part(
-        new T.ConeGeometry(0.71, 1, 4),
-        o.roof ?? (k === 'Tower' ? dark : '#b54d34'),
-        0,
-        0.85,
-        0,
-        1,
-        0.3,
-        1,
-      ).rotation.y = Math.PI / 4
-      box(wood, 0, 0.2, 0.45, 0.2, 0.4, 0.04)
-      for (const x of [-0.29, 0.29]) box(o.glass ?? '#ffe2a1', x, 0.42, 0.45, 0.16, 0.19, 0.035)
-      break
-    case 'Lamp':
-      box(c, 0, 0.4, 0, 0.15, 0.8, 0.15)
-      box(c, 0, 0.05, 0, 0.48, 0.1, 0.48)
-      box(o.glass ?? '#ffe49c', 0, 0.84, 0, 0.61, 0.18, 0.61)
-        .material.emissive.set(o.glass ?? '#ffe49c')
-        .multiplyScalar(o.glow ?? 0.5)
-      cone(c, 0, 0.965, 0, 1, 0.07, 1)
-      break
-    case 'Bench':
-    case 'Fence':
-      for (const x of [-0.4, 0.4]) box(wood, x, 0.5, -0.34, 0.08, 1, 0.27)
-      for (const y of [0.53, 0.88]) box(c, 0, y, -0.38, 1, 0.2, 0.22)
-      if (k === 'Bench') box(c, 0, 0.43, 0, 1, 0.12, 1)
-      break
-    case 'Flag':
-    case 'Checkpoint':
-      box(dark, -0.38, 0.5, 0, 0.06, 1, 0.2)
-      box(c, 0.055, 0.82, 0, 0.87, 0.32, 0.2)
-      break
-    case 'Finish':
-      for (const x of [-0.46, 0.46]) box(c, x, 0.5, 0, 0.08, 1, 1)
-      box(c, 0, 0.94, 0, 1, 0.12, 1)
-      for (let i = 0; i < 10; i++)
-        box(i % 2 ? dark : '#ffffff', i * 0.09 - 0.405, 0.94, 0.52, 0.09, 0.08, 0.05)
-      break
-    case 'Start':
-    case 'Portal':
-    case 'Route step':
-    case 'Puzzle piece':
-      root.add(kit.marker(k))
-      break
-    case 'Collectible':
-    case 'Flow bolt':
-    case 'Jump':
-    case 'Dash':
-    case 'Run': {
-      const pickup = kit.model(k, o)
-      pickup.position.y = k === 'Collectible' ? 1.13 : k === 'Flow bolt' ? 1.15 : 1.55
-      root.add(pickup)
-      break
-    }
-    case 'Bridge':
-    case 'Deck':
-    case 'Beam':
-      for (let i = 0; i < o.parts; i++)
-        box(tint(i % 2 ? 0.91 : 1), 0, 0.75, (i + 0.5) / o.parts - 0.5, 1, 0.5, 0.96 / o.parts)
-      for (const x of [-0.36, 0.36]) box(wood, x, 0.25, 0, 0.12, 0.5, 1)
-      if (o.rails)
-        for (const x of [-0.46, 0.46]) {
-          box(wood, x, 2.2, 0, 0.075, 0.16, 1)
-          for (const z of [-0.46, 0, 0.46]) box(wood, x, 1.6, z, 0.065, 1.2, 0.04)
-        }
-      break
-    case 'Island':
-      box('#836456', 0, 0.42, 0, 0.96, 0.84, 0.96)
-      box(c, 0, 0.91, 0, 1, 0.18, 1)
-      break
-    case 'Crate':
-      box(c, 0, 0.5, 0, 1, 1, 1)
-      for (const y of [0.1, 0.9]) box(wood, 0, y, 0, 1.02, 0.1, 1.02)
-      break
-    default:
-      box(c, 0, 0.5, 0, 1, 1, 1)
-      box(tint(0.77), 0, 0.92, 0, 1.01, 0.06, 1.01)
-  }
-  // The kit pieces share a finish. Bake boards, stripes and arrows into a
-  // single vertex-coloured mesh, not a draw per plank or marking.
-  if (['Deck', 'Beam', 'Bridge'].includes(k)) {
-    const pieces = root.children.map((m) => {
-      m.updateMatrix()
-      const geom = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
-      geom.applyMatrix4(m.matrix)
-      geom.deleteAttribute('uv')
-      const colors = new Float32Array(geom.attributes.position.count * 3)
-      for (let i = 0; i < colors.length; i += 3) m.material.color.toArray(colors, i)
-      geom.setAttribute('color', new T.BufferAttribute(colors, 3))
-      return geom
-    })
-    const usual = root.children[0].material
-    const mesh = mergeGeometries(pieces)
-    while (root.children.length) dispose(root.children[0])
-    const surface = part(mesh, '#ffffff', 0, 0, 0, 1, 1, 1)
-    surface.material.vertexColors = true
-    surface.material.metalness = usual.metalness
-    surface.material.roughness = usual.roughness
+  const root = new T.Group()
+  if (o.kind === 'Terrain') root.userData.land = kit.land
+  else if (o.kind === 'Replica') root.add(copyOf(o))
+  else if (markers[o.kind]) root.add(kit.marker(o.kind))
+  else if (gameplay.includes(o.kind)) {
+    const pickup = kit.model(o.kind, o)
+    pickup.position.y = o.kind === 'Collectible' ? 1.13 : o.kind === 'Flow bolt' ? 1.15 : 1.55
+    root.add(pickup)
   }
   root.userData.id = o.id
   positionAsset(root, o)
   return root
 }
-// Real pieces keep their board, brick and arrow sizes at any deck size. Rebuild
-// them in metres and cancel the scale that the move and resize handles use.
+// A copy of an original piece, kept as loose triangles.
+function copyOf({ model }) {
+  const geometry = new T.BufferGeometry()
+  for (const name of ['position', 'color'])
+    geometry.setAttribute(name, new T.Float32BufferAttribute(model[name], 3))
+  const mesh = new T.Mesh(crease(dress(geometry)), paintFor(geometry))
+  mesh.castShadow = mesh.receiveShadow = true
+  return mesh
+}
+// Swap in a newly drawn model, and cancel the scale that the handles use.
+function wear(root, mesh, key) {
+  for (const old of [...root.children]) dispose(old)
+  root.add(mesh)
+  root.userData.built = key
+}
+const unstretch = (root, { x, y, z }) => root.children[0].scale.set(1 / x, 1 / y, 1 / z)
+
+// Real pieces keep their board, brick and arrow sizes at any deck size, so they
+// are built again in metres.
+const looks = ['style', 'material', 'paint', 'color', 'sideColor', 'effect']
 export function fitPlatform(root, o, scale = root.scale) {
   const { x: w, y: h, z: d } = scale,
-    key = JSON.stringify([
-      o.style,
-      o.material,
-      w,
-      h,
-      d,
-      o.paint,
-      o.color,
-      o.sideColor,
-      o.effect,
-      o.guides,
-      o.ink,
-      o.arrows,
-      o.form,
-    ])
-  const [old] = root.children
-  if (root.userData.built !== key) {
-    const next = buildPlatform({ ...o, w, h, d })
-    next.material.flatShading = true
-    old.geometry.dispose()
-    old.material.dispose()
-    root.remove(old)
-    root.add(next)
-    root.userData.built = key
-  }
-  root.children[0].scale.set(1 / w, 1 / h, 1 / d)
+    key = JSON.stringify([w, h, d, looks.map((k) => o[k]), o.guides, o.ink, o.arrows, o.form])
+  if (root.userData.built !== key) wear(root, buildPlatform({ ...o, w, h, d }), key)
+  unstretch(root, scale)
 }
-// Draw as many copies of a repeated prop as its size has room for.
-export function fitProp(root, o, { x: w, y: h, z: d } = root.scale) {
-  const now = { ...o, w: Math.abs(w), h: Math.abs(h), d: Math.abs(d) },
+// Draw as many copies of a repeated prop as its size has room for. Leaves are
+// shaded by the size of each copy, so the copies carry it rather than the root.
+export function fitProp(root, o, scale = root.scale) {
+  const [w, h, d] = scale.toArray().map(Math.abs),
+    now = { ...o, w, h, d },
     list = copies(now),
-    key = propKey(now),
-    [mesh] = root.children
-  if ((root.userData.copies ?? 1) === list.length && root.userData.built === key) return
-  root.userData.copies = list.length
-  root.userData.built = key
-  const { geometry } = propModel(now)
-  mesh.geometry.dispose()
-  mesh.geometry = mergeGeometries(
-    list.map(({ x, z, w, d }) =>
-      geometry.clone().applyMatrix4(new T.Matrix4().makeScale(w, 1, d).setPosition(x, 0, z)),
+    key = JSON.stringify([o.style, o.color, list.length]) + propKey(now)
+  if (root.userData.built !== key) {
+    const { geometry } = propModel(now),
+      mesh = new T.InstancedMesh(geometry, paintFor(geometry, o.effect), list.length),
+      tint = own(o.color) && new T.Color(o.color)
+    if (tint) for (let i = 0; i < list.length; i++) mesh.setColorAt(i, tint)
+    mesh.castShadow = o.effect !== 'glass'
+    mesh.receiveShadow = true
+    wear(root, mesh, key)
+  }
+  const [mesh] = root.children,
+    at = new T.Matrix4()
+  list.forEach((copy, i) =>
+    mesh.setMatrixAt(
+      i,
+      at.makeScale(copy.w * w, h, copy.d * d).setPosition(copy.x * w, 0, copy.z * d),
     ),
   )
+  mesh.instanceMatrix.needsUpdate = true
+  mesh.boundingBox = mesh.boundingSphere = null
+  unstretch(root, scale)
 }
 // Land depends on the ground and on its neighbours, so it is drawn again when
 // either changes. Studio says how through kit.land.
 export function fitTerrain(root, o, scale = root.scale) {
-  const { material, key, options } = root.userData.land(o),
-    [old] = root.children
-  if (root.userData.built !== key) {
-    const next = buildTerrain(o, material, options)
-    next.userData.land = true
-    old.geometry.dispose()
-    root.remove(old)
-    root.add(next)
-    root.userData.built = key
-  }
-  root.children[0].scale.set(1 / scale.x, 1 / scale.y, 1 / scale.z)
+  const { material, key, options } = root.userData.land(o)
+  if (root.userData.built !== key) wear(root, buildTerrain(o, material, options), key)
+  unstretch(root, scale)
 }
 export function positionAsset(root, o) {
   root.position.set(o.x, o.y, o.z)
@@ -370,11 +158,12 @@ export function positionAsset(root, o) {
   if (o.kind === 'Terrain') fitTerrain(root, o)
   if (o.kind === 'Prop') fitProp(root, o)
 }
+// Throw a piece away, but not the paints and models it shares with others.
 export function dispose(root) {
   root.traverse((n) => {
-    n.geometry?.dispose()
-    // Land borrows the ground's material.
-    if (!n.userData.land) n.material?.dispose()
+    if (!n.geometry?.userData.shared) n.geometry?.dispose()
+    if (n.isInstancedMesh) n.dispose()
+    if (!n.material?.userData.shared) n.material?.dispose()
   })
   root.removeFromParent()
 }

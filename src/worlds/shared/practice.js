@@ -14,7 +14,7 @@ export function createPractice({
   course,
 }) {
   const { gate } = markers
-  const { mint, group, box } = geometry
+  const { mint, group, chevron } = geometry
   // Steps from a world file can be any piece, or a spot on open ground.
   const near = (p) => (p.style && (!p.deck || p.style === 'hoop') ? reaches(p, pos) : nearDeck(p)),
     within = (p) => (p.style && !p.deck ? reaches(p, pos) : withinDeck(p))
@@ -56,8 +56,7 @@ export function createPractice({
         if (!q) continue
         const g = group(blocks, p.x, p.y + (p.h ?? 0) + 0.065, p.z)
         g.rotation.y = Math.atan2(p.x - q.x, p.z - q.z)
-        for (const k of [-1, 1])
-          box(g, mint, k * 0.3, 0, -0.52, 0.78, 0.05, 0.21).rotation.y = -k * 0.54
+        chevron(g, mint, 0, -0.52, 0.3, 0.78, 0.05, 0.21, 0.54)
       }
     }
   }

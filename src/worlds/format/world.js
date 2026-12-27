@@ -16,18 +16,14 @@ import { volumes } from './volume.js'
 // Builds a world straight from its file. Studio edits the same draft with the
 // same parts, so a world looks and plays alike in both.
 export function createFileWorlds(game) {
-  const { display, lighting, terrain, landscapeSource, geometry, blocks, world, rings, platforms } =
+  const { display, terrain, landscapeSource, geometry, stands, blocks, world, rings, platforms } =
     game
-  const { collections, abilities, lightning, tide, practiceRuns, paving, actor, navigation } = game
+  const { collections, abilities, lightning, tide, practiceRuns, paving, navigation } = game
   const { region, surface, fieldFloor } = terrain
-  const { scene } = display,
-    { sun } = lighting,
-    fill = scene.children.find((o) => o.isHemisphereLight),
-    daylight = { sun: sun.intensity, fill: fill.intensity }
   let draft = null
   const volume = volumes(game, () => draft),
     pools = createPools(game, volume, () => draft),
-    scenery = createScenery(scene, actor.avatar.runner),
+    scenery = createScenery(display.scene, stands),
     token = createTokens(collections)
 
   // Read the settings before the ground and sky are made.
@@ -37,25 +33,23 @@ export function createFileWorlds(game) {
       pools.clear()
       volume.clear()
       scenery.clear()
-      sun.intensity = daylight.sun
-      fill.intensity = daylight.fill
     }
     draft = file ? read(file) : null
     region.file = draft?.world ?? null
     region.climate = worlds[index].climate
     region.token = worlds[index].token
     region.mist = 1
-    region.sky = null
+    region.sky = region.light = null
     region.tour = null
     region.level = null
     region.wide = region.climate === 'isles' && !draft
     if (!draft) return
+    stands.clear()
     region.wide = draft.world.size === 'large'
     region.limit = sizes[draft.world.size]
     if (region.editing) return
     if (draft.world.type === 'level') region.level = { falls: draft.world.falls, bounds: draft.oob }
-    sun.intensity = draft.light.sun
-    fill.intensity = draft.light.fill
+    region.light = draft.light
     region.mist = draft.light.mist
     region.sky = draft.sky
   }
@@ -74,21 +68,41 @@ export function createFileWorlds(game) {
       T.MathUtils.smoothstep(edge, region.limit + 9, region.limit + 60),
     )
   }
+  // One colour for level ground and one for wherever it is too steep to be.
   const tone = new T.Color()
-  function color(x, y, z) {
-    return tone
-      .set(draft.world.ground.color ?? surfaces[groundOf(draft.world)].color)
-      .multiplyScalar(0.96 + 0.045 * Math.sin(x * 1.86 + z * 3.1))
+  const color = () => tone.set(draft.world.ground.color ?? surfaces[groundOf(draft.world)].color)
+  function cliff() {
+    const { sides } = surfaces[groundOf(draft.world)]
+    return sides ? tone.set(surfaces[sides].color) : color()
   }
 
   // Runs once the ground mesh exists and before anything stands on it.
   function shape() {
     pools.capture()
-    sculpt(surface, landscapeSource.mesh, surface.heights.slice(), draft.brushes)
+    sculpt(surface, landscapeSource.ground, surface.heights.slice(), draft.brushes)
     volume.rebuild()
     pools.rebuild(true)
     volume.play(true)
     pools.play(true)
+    settle()
+  }
+  // Nothing moves from here on, so level ground is drawn in wide blocks. Keep the
+  // points round a hole or a painted bed.
+  function settle() {
+    const { grid, heights } = surface,
+      { ground } = landscapeSource,
+      { array } = ground.geometry.attributes.color,
+      { stride, cutMask } = grid,
+      sea = draft.world.ground.sea ?? -Infinity,
+      busy = new Uint8Array(heights.length)
+    color()
+    for (let k = 0; k < busy.length; k++)
+      if (Math.abs(array[k * 3] - tone.r) + Math.abs(array[k * 3 + 1] - tone.g) > 0.004) busy[k] = 1
+    for (const k of cutMask ?? []) for (const n of [0, 1, stride, stride + 1]) busy[k + n] = 1
+    ground.settle(
+      (k) => (busy[k] ? undefined : heights[k]),
+      (y) => 0.02 + 0.06 * Math.max(0, sea - 5.6 - y),
+    )
   }
   function places() {
     const { style } = draft,
@@ -131,7 +145,7 @@ export function createFileWorlds(game) {
       if (parts.length === 1) decks.set(o.id, platforms.at(-1))
     }
     scenery.build(of('Platform', 'Prop'))
-    scenery.shape(of('Terrain'), landscapeSource.mesh.material, {
+    scenery.shape(of('Terrain'), landscapeSource.ground.material, {
       terrain: volume.terrain,
       ground: surface.baseHeight,
       span: region.wide ? 1080 : 800,
@@ -152,7 +166,7 @@ export function createFileWorlds(game) {
     region.places = rest.total || !areas.length ? [...areas, rest] : areas
     for (const { kind, x, y, z } of of(...pickups))
       if (kind === 'Flow bolt') lightning(x, y, z)
-      else if (kind === 'Run') abilities.placeRun(x, y, z, tide.runToken())
+      else if (kind === 'Run') abilities.placeRun(x, y, z)
       else abilities.place(kind.toLowerCase(), x, y, z)
     steps(decks)
     portal(of('Portal')[0])
@@ -257,6 +271,7 @@ export function createFileWorlds(game) {
     select,
     height,
     color,
+    cliff,
     paint,
     // Studio wants only the settings and the untouched ground.
     shape: () => region.editing || shape(),

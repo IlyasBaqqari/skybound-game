@@ -21,7 +21,7 @@ import { bumpsOf, controls, seedOf, shapes } from '../worlds/format/terrain.js'
 import { finish, own } from '../worlds/format/materials.js'
 import { effects, groundOf, surfaces } from '../worlds/format/surfaces.js'
 import { sculpt } from '../worlds/format/sculpt.js'
-import { climates, markers, newId, objectLimit, plainTint, rules } from '../worlds/format/format.js'
+import { markers, newId, objectLimit, plainTint, rules } from '../worlds/format/format.js'
 import { forget } from '../worlds/format/progress.js'
 import { createFiles, fileId } from './files.js'
 import { createGroups, scatterSpots } from './groups.js'
@@ -39,7 +39,7 @@ import { createLibrary } from './library.js'
 import { createBasins } from './basins.js'
 import { scenes } from './scenes.js'
 import { extrusion } from './extrude.js'
-import { setupTemplate } from './templates.js'
+import { followSun, hazeAt } from '../core/view.js'
 import { volumes } from '../worlds/format/volume.js'
 import { playtest } from './play.js'
 import { createProps } from './props.js'
@@ -71,11 +71,18 @@ export async function createStudio(game) {
     race,
     blocks,
     build,
-    waterMaterial,
     navigation,
+    skyLayers,
+    stands,
+    grass,
+    worldScene,
   } = game
   const { scene, renderer } = display,
-    { region, surface } = terrain
+    { region, surface } = terrain,
+    { waterMaterial } = terrain.water,
+    { shadowCenter, runner } = actor.avatar
+  // The ground stays open to edits for as long as Studio is.
+  region.studio = true
   const kit = createKit(game),
     native = sources(
       game,
@@ -105,7 +112,7 @@ export async function createStudio(game) {
   const outline = new T.BoxHelper(new T.Group(), 0x72ffda)
   helpers.add(gizmo.getHelper(), boxes, outline)
   scene.add(layer, helpers)
-  const props = createProps(layer)
+  const props = createProps(layer, stands)
   const notify = (text) => {
     $('status').textContent = text
   }
@@ -113,7 +120,6 @@ export async function createStudio(game) {
   const test = playtest(game, $, layer, helpers, models, orbit, gizmo, notify, audio, (o) => {
     areas.placeFor(o).found++
   })
-  const fill = scene.children.find((o) => o.isHemisphereLight)
   const past = [],
     future = [],
     keys = new Set()
@@ -320,7 +326,14 @@ export async function createStudio(game) {
   let marked = 0
   const mark = (item) => marks.get(item) ?? (marks.set(item, ++marked), marked)
   const brief = (key, value) => (key === 'strokes' && value ? mark(value) : value)
-  const plainLand = finish(new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }))
+  const plainLand = finish(
+    new T.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 1,
+      defines: { STANDARD: '', ART_GROUND: '' },
+    }),
+  )
+  plainLand.userData.shared = true
   kit.land = (o) => {
     const own = o.id && volume.terrain.find(o.id),
       base = draft.world ? groundOf(draft.world) : 'grass'
@@ -330,7 +343,7 @@ export async function createStudio(game) {
         key: base + JSON.stringify(o),
         options: { base, baseColor: draft.world?.ground.color },
       }
-    const { material } = landscapeSource.mesh,
+    const { material } = landscapeSource.ground,
       around = volume.terrain.list
         .filter((p) => Math.hypot(p.o.x - o.x, p.o.z - o.z) < p.reach + own.reach)
         .map((p) => p.o)
@@ -369,7 +382,7 @@ export async function createStudio(game) {
     camera,
     orbit,
     title: () => $('sceneTitle').textContent,
-    climate: () => climates[sceneTitle.info(level)?.env] ?? navigation.climateFor(session.mode),
+    climate: () => navigation.climateFor(session.mode),
     invalidate,
     vector: () => new T.Vector3(),
     travel,
@@ -544,36 +557,15 @@ export async function createStudio(game) {
     getDraft: () => draft,
     change,
     apply: light,
-    climate: skyClimate,
+    climate: () => region.climate,
   })
-  // An empty scene can borrow another environment from its template.
-  function skyClimate() {
-    return climates[sceneTitle.info(level)?.env] ?? region.climate
-  }
   function light() {
-    game.skyline.apply(draft.sky, {
-      climate: skyClimate(),
-      limit: region.limit,
-      ground: draft.world?.ground.height,
-    })
+    region.sky = draft.sky
+    region.light = draft.light
+    region.mist = draft.light.mist
+    worldScene.setLook()
+    renderer.shadowMap.needsUpdate = true
     invalidate()
-    lighting.sun.intensity = draft.light.sun
-    fill.intensity = draft.light.fill
-    scene.fog.density =
-      (!session.mode
-        ? { highland: 0.0034, rift: 0.00285, isles: 0.0068 }[region.climate]
-        : session.mode < 4
-          ? 0.0062
-          : 0.0045) * draft.light.mist
-    waterMaterial.uniforms.mist.value = scene.fog.density
-  }
-  scene.onBeforeRender = () => {
-    // A world file sets its own light when the game builds it.
-    if (test.active && !draft.world) {
-      // The chase camera computes altitude-dependent fog before every draw.
-      scene.fog.density *= draft.light.mist
-      waterMaterial.uniforms.mist.value = scene.fog.density
-    }
   }
   function focus(p, d = 16) {
     orbit.target.copy(p)
@@ -912,7 +904,7 @@ export async function createStudio(game) {
       'customise',
       !area &&
         !o.removed &&
-        ((source?.p && !source.mesh) ||
+        ((source?.p && !source.stand) ||
           (!o.native && catalog[o.kind]?.group === 'Earlier draft' && o.solid)),
     )
     $('partOf').textContent = draft.world ? routes.describe(o.id) : ''
@@ -1401,6 +1393,7 @@ export async function createStudio(game) {
     $(id).onclick = () => tool(id)
   function redraw() {
     invalidate()
+    bare = true
     if (sourceProxy) {
       dispose(sourceProxy)
       models.delete(sourceObject.id)
@@ -1461,7 +1454,7 @@ export async function createStudio(game) {
   }
   function rebuildTerrain() {
     volume.reset()
-    sculpt(surface, landscapeSource.mesh, original, draft.brushes)
+    sculpt(surface, landscapeSource.ground, original, draft.brushes)
     soil++
     volume.rebuild()
     basins.rebuild(true)
@@ -1518,9 +1511,7 @@ export async function createStudio(game) {
       region.editing = !!file
       region.selectedWorld = file ? index : base < 3 ? base : 0
       build(file || base < 3 ? 0 : base - 2)
-      setupTemplate(game, template)
-      game.skyline.capture()
-      mask.install(landscapeSource.mesh.material)
+      mask.install(landscapeSource.ground.material)
       native.capture()
       areas.capture()
       sourcePage = 0
@@ -1733,9 +1724,10 @@ export async function createStudio(game) {
   for (const k of ['sun', 'fill', 'mist']) {
     $(k).oninput = () => {
       const value = Number($(k).value)
-      if (k === 'sun') lighting.sun.intensity = value
-      if (k === 'fill') fill.intensity = value
-      if (k === 'mist') scene.fog.density = 0.0034 * value
+      region.light = { ...draft.light, [k]: value }
+      region.mist = region.light.mist
+      worldScene.setLook()
+      renderer.shadowMap.needsUpdate = true
     }
     $(k).onchange = () => {
       change()
@@ -2162,10 +2154,15 @@ export async function createStudio(game) {
   }
   function hit() {
     const ground = volume.hit(ray),
-      solid = ray.intersectObjects(session.studioBlank ? [layer] : [blocks, layer], true)[0]
-    return !solid || (ground && ray.ray.origin.distanceToSquared(ground) < solid.distance ** 2)
-      ? ground
-      : solid.point
+      reach = ground ? ray.ray.origin.distanceTo(ground) : Infinity,
+      [model] = ray.intersectObjects(
+        layer.children.filter((m) => m !== props.root),
+        true,
+      ),
+      solid = [model, props.hit(ray.ray), native.pick(ray)]
+        .filter(Boolean)
+        .sort((a, b) => a.distance - b.distance)[0]
+    return solid && solid.distance < reach ? solid.point : ground
   }
   $('course').onclick = () => {
     cast(innerWidth / 2, innerHeight / 2)
@@ -2378,16 +2375,20 @@ export async function createStudio(game) {
     return pickPiece() ?? (isLevel() ? areas.pick(ray) : null)
   }
   function pickPiece() {
-    const placed = ray.intersectObject(layer, true)[0],
-      stock = native.pick(ray)
-    if (placed && (!stock || placed.distance < stock.distance)) {
-      const prop = props.owner(placed)
-      if (prop) return prop
-      let obj = placed.object
-      while (obj.parent && obj.parent !== layer) obj = obj.parent
-      return obj.userData.id
-    }
-    return stock ? native.identify(stock)?.id : null
+    // Props are found through their lists, as only the ones in view are drawn.
+    const [model] = ray.intersectObjects(
+        layer.children.filter((m) => m !== props.root && m.visible),
+        true,
+      ),
+      prop = props.root.visible ? props.hit(ray.ray) : null,
+      stock = native.pick(ray),
+      near = (hit) => hit?.distance ?? Infinity
+    if (near(stock) < Math.min(near(model), near(prop))) return stock.piece?.id ?? null
+    if (near(prop) < near(model)) return prop.id
+    if (!model) return null
+    let obj = model.object
+    while (obj.parent !== layer) obj = obj.parent
+    return obj.userData.id
   }
   function preview(id) {
     if (areas.get(id) || (!id && areas.visible)) {
@@ -2427,15 +2428,11 @@ export async function createStudio(game) {
       m.applyMatrix4(matrix)
       hover.add(m)
     }
-    if (r?.start !== undefined) {
+    if (r && !r.root) {
       const g = new T.BufferGeometry()
-      const a = blocks.children[0].geometry.attributes.position
-      g.setAttribute('position', new T.BufferAttribute(a.array.slice(r.start * 3, r.end * 3), 3))
-      highlight(g, new T.Matrix4())
-    } else if (r?.mesh) {
-      const matrix = new T.Matrix4()
-      r.mesh.getMatrixAt(r.index, matrix)
-      highlight(r.mesh.geometry.clone(), matrix)
+      g.setAttribute('position', new T.Float32BufferAttribute(native.pieces.soup(r).position, 3))
+      // The outline follows a piece that has been moved.
+      highlight(g, r.stand ? native.moved(r) : new T.Matrix4())
     } else if (r) r.root.traverse(outlineMesh)
     else {
       const ids = together.length ? together.map((p) => p.id) : [id]
@@ -2494,6 +2491,7 @@ export async function createStudio(game) {
       draft.volumes.push(op)
       volume.update(op)
       volume.land()
+      grass.touch(p.x, p.z, radius)
       refitLand(lands().filter((o) => volume.terrain.holes(volume.terrain.find(o.id)).includes(op)))
       motion()
       // Big holes take longer to draw, so leave the page room to breathe.
@@ -2514,9 +2512,10 @@ export async function createStudio(game) {
     if (target !== 'shapes' && !parts[0]?.floating) {
       draft.brushes.push(stamp)
       shorelineDirty =
-        sculpt(surface, landscapeSource.mesh, original, [stamp], true) || shorelineDirty
+        sculpt(surface, landscapeSource.ground, original, [stamp], true) || shorelineDirty
     }
     paintShapes(p, parts, stamp)
+    grass.touch(p.x, p.z, radius)
     nextStamp = now + Math.max(115, (performance.now() - now) * 2)
     motion()
   }
@@ -2651,6 +2650,7 @@ export async function createStudio(game) {
       soil++
       refitLand()
       fields()
+      bare = true
       basins.rebuild(shorelineDirty)
       shorelineDirty = false
       minimap.refresh()
@@ -2711,8 +2711,9 @@ export async function createStudio(game) {
     region.editing = false
     region.studioBlank = session.studioBlank = false
     region.selectedWorld = index
-    game.blocks.visible = game.grove.visible = true
+    game.blocks.visible = stands.grove.visible = true
     build(0)
+    stands.focus.value = runner.position
     test.start([], point, heading, true)
   }
   function play(start = false, at = null) {
@@ -2742,7 +2743,7 @@ export async function createStudio(game) {
     if (draft.world) return playFile(p, facing)
     volume.play(true)
     basins.play(true)
-    minimap.paint(0.75)
+    minimap.paint()
     navigation.resolveArea = session.mode ? undefined : areas.resolve
     navigation.markers =
       session.studioBlank && !session.mode
@@ -2758,6 +2759,7 @@ export async function createStudio(game) {
         : undefined
     for (const place of areas.places) place.found = 0
     for (const ring of game.rings) if (!ring.visible && ring.area) ring.area.found++
+    stands.focus.value = runner.position
     test.start(draft.objects, p, facing)
   }
   $('play').onclick = () => play()
@@ -2891,8 +2893,34 @@ export async function createStudio(game) {
     for (const [id, m] of models)
       if (m.parent === layer) m.visible = !value || !!volume.terrain.find(id)
     props.root.visible = !value
-    game.grove.visible = !value && !session.studioBlank
+    stands.grove.visible = !value
     renderer.shadowMap.needsUpdate = true
+  }
+  // Grass is planted again once an edit is finished.
+  let bare = true
+  // One picture, drawn the way the game draws it.
+  function draw() {
+    const far = orbit.getDistance(),
+      down = camera.getWorldDirection(new T.Vector3()).y < -0.6
+    lighting.sky.position.copy(camera.position)
+    // From far away the haze would hide the whole scene.
+    scene.fog.density = hazeAt(region, session.mode, camera.position.y) * Math.min(1, 90 / far)
+    waterMaterial.uniforms.mist.value = scene.fog.density
+    followSun(lighting.sun, shadowCenter, orbit.target, renderer)
+    game.geometry.trimAreas(blocks, camera, renderer.domElement.height, scene.fog.density)
+    skyLayers.gather(camera)
+    stands.focus.value = camera.position
+    stands.sort(camera, renderer.shadowMap.needsUpdate)
+    if (bare && !painting && !dragging) {
+      grass.plant(draft.objects.filter((o) => o.kind === 'Platform' && o.solid !== false))
+      bare = false
+    }
+    if (grass.follow(orbit.target, camera)) invalidate()
+    // Clouds would hide the ground when working from above.
+    const clouds = down ? skyLayers.drifting.filter((c) => c.visible) : []
+    for (const c of clouds) c.visible = false
+    renderer.render(scene, camera)
+    for (const c of clouds) c.visible = true
   }
   function frame(now, dt) {
     if (loading || ui.querySelector('dialog[open]')) return true
@@ -2962,18 +2990,7 @@ export async function createStudio(game) {
     if (!brush && !liquid) ring.visible = false
     camera.updateMatrixWorld()
     drawFaces(mode === 'extrude')
-    lighting.sky.position.copy(camera.position)
-    // From far away the haze would hide the whole scene.
-    const { density } = scene.fog
-    scene.fog.density *= Math.min(1, 90 / orbit.getDistance())
-    waterMaterial.uniforms.mist.value = scene.fog.density
-    // Clouds would hide the ground when working from above.
-    const clouds = camera.getWorldDirection(new T.Vector3()).y < -0.6 ? game.clouds : [],
-      shown = clouds.map((c) => c.visible)
-    for (const c of clouds) c.visible = false
-    renderer.render(scene, camera)
-    clouds.forEach((c, i) => (c.visible = shown[i]))
-    scene.fog.density = density
+    draw()
     if (!$('nav').hidden) minimap.draw()
     frames++
     if (now - last > 600) {

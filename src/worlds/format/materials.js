@@ -1,9 +1,11 @@
 import * as T from 'three'
+import { matter } from '../../core/art.js'
 import { effectCode, effects, patterns, surfaces } from './surfaces.js'
 
 // One shader draws every surface pattern. Each vertex carries a finish: its
 // place on the face in metres, then which effect and pattern to draw. Effects
-// count in hundreds, patterns in ones, and the shine is the fraction. A piece without one, such as the ground mesh, uses its own position.
+// count in hundreds, patterns in ones, and the shine is the fraction. A piece
+// without one, such as the ground, uses its own position.
 const is = (name) => 'id==' + patterns.indexOf(name)
 const pattern = `
 float fHash(vec2 p){p=fract(p*vec2(.1031,.1137));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.31);}
@@ -68,6 +70,7 @@ const shade = `
  float finishPx=max(length(dFdx(finishAt.xy)),length(dFdy(finishAt.xy)));
  int finishId=int(floor(mod(finishAt.z+.02,100.)));
  int finishFx=int(floor((finishAt.z+.02)/100.));
+ float artMade=finishId>0?1.:0.;
  if(finishId>0)diffuseColor.rgb*=mix(1.,finishShade(finishId,finishAt.xy,finishPx),1.-smoothstep(.12,.55,finishPx));
 `
 // There is no scene for shiny things to reflect, so give them a plain sky and
@@ -107,10 +110,11 @@ const effect = `
 // A piece without the attribute, such as the ground or a plant, takes one
 // surface and effect for the whole of it.
 export function finish(material, whole = {}) {
+  if (material.defines?.ART_GROUND !== undefined) material.defines.ART_MADE = ''
   const compile = material.onBeforeCompile,
     key = material.customProgramCacheKey(),
     surface = surfaces[whole.surface],
-    uniform = { value: (surface ? code(surface) : 0) + effectCode(whole.effect) }
+    uniform = { value: surface ? groundCode(surface, whole.effect) : effectCode(whole.effect) }
   material.customProgramCacheKey = () => key + '-finish'
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer)
@@ -119,7 +123,7 @@ export function finish(material, whole = {}) {
       'attribute vec3 finish; uniform float groundFinish; varying vec3 finishAt;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n finishAt=finish.z>.5?finish:vec3(position.xz,groundFinish);',
+        '#include <begin_vertex>\n finishAt=finish.z==0.?vec3(position.xz,groundFinish):vec3(finish.xy,max(finish.z,0.));',
       )
     shader.fragmentShader =
       'varying vec3 finishAt;\n' +
@@ -139,8 +143,20 @@ export function clear(material, on) {
   material.transparent = on
   return material
 }
-export const code = (surface, effect) =>
-  effectCode(effect) + patterns.indexOf(surface.pattern) + surface.shine * 0.9
+// The game's own shading already draws timber, stone and turf on a flat face,
+// and some of them on any face.
+const drawn = ({ covers }, boxed) => covers === 'always' || (covers === 'faces' && boxed)
+export const code = (surface, effect, boxed) =>
+  effectCode(effect) +
+  (drawn(surface, boxed) ? 0 : patterns.indexOf(surface.pattern)) +
+  surface.shine * 0.9
+// The ground has its own turf, sand and rock, so only made surfaces add a pattern.
+export const groundCode = (surface, effect) =>
+  effectCode(effect) +
+  (surface.natural ? 0 : patterns.indexOf(surface.pattern)) +
+  surface.shine * 0.9
+// Nothing at all stands for whatever the ground has, so a plain finish needs a mark.
+export const landCode = (surface, effect) => groundCode(surface, effect) || -1
 // White stands for no colour of its own, as it leaves every material as it is.
 export const PLAIN = '#ffffff'
 export const own = (color) => (color && color !== PLAIN ? color : null)
@@ -149,6 +165,7 @@ const A = new T.Vector3(),
   B = new T.Vector3(),
   C = new T.Vector3(),
   N = new T.Vector3(),
+  edge = new T.Vector3(),
   tone = new T.Color(),
   C2 = new T.Color()
 export const STEEP = 0.72
@@ -159,48 +176,64 @@ export function flatten(normal, { x, y, z }, boards, across) {
   const along = Math.abs(normal.x) > Math.abs(normal.z) ? z : x
   return boards ? [y, along] : [along, y]
 }
-// Give a platform its material, colours and effect. Without a material it keeps
-// its own colours, washed with any you choose.
-export function coat(geometry, { w, d, material, color: chosen, sideColor, effect }, tinted) {
-  const { position, color } = geometry.attributes,
-    laid = new Float32Array(position.count * 3),
-    top = surfaces[material],
+// Give a piece its material, colours and effect. Without a material it keeps
+// its own colours, washed with any you choose. Hands back the model to use.
+export function coat(source, { w, d, material, color: chosen, sideColor, effect }, tinted) {
+  const top = surfaces[material],
     side = top && (surfaces[top.sides] ?? top),
     wash = tinted ? null : own(chosen),
     walls = own(sideColor),
     plain = effectCode(effect)
+  if (!top && !wash && !walls && !plain) return source
+  // A surface is laid out one face at a time, so its faces can't share points.
+  const geometry = top && source.index ? source.toNonIndexed() : source,
+    { position, normal, color, facing, matter: kinds } = geometry.attributes,
+    { count } = position,
+    laid = new Float32Array(count * 3)
   geometry.setAttribute('finish', new T.BufferAttribute(laid, 3))
-  if (!top && !wash && !walls && !plain) return
+  if (!top) {
+    for (let i = 0; i < count; i++) {
+      laid[i * 3 + 2] = plain
+      const paint = normal.getY(i) > STEEP ? wash : (walls ?? wash)
+      if (!paint) continue
+      tone.set(paint)
+      if (!tinted) tone.multiply(C2.fromBufferAttribute(color, i))
+      color.setXYZ(i, tone.r, tone.g, tone.b)
+    }
+    return geometry
+  }
   // Keep the light and dark parts of the original, so its shape still reads.
   const bright = (i) => color.getX(i) * 0.3 + color.getY(i) * 0.6 + color.getZ(i) * 0.1
   let usual = 0
-  for (let i = 0; i < position.count; i++) usual += bright(i) / position.count
-  for (let i = 0; i < position.count; i += 3) {
+  for (let i = 0; i < count; i++) usual += bright(i) / count
+  for (let i = 0; i < count; i += 3) {
     A.fromBufferAttribute(position, i)
     B.fromBufferAttribute(position, i + 1)
     C.fromBufferAttribute(position, i + 2)
-    N.copy(B).sub(A).cross(C.clone().sub(A)).normalize()
+    N.copy(B).sub(A).cross(edge.copy(C).sub(A)).normalize()
     const upper = N.y > STEEP,
       kind = upper ? top : side,
-      share = tinted ? 1 : T.MathUtils.clamp(bright(i) / (usual || 1), 0.72, 1.18)
-    for (const [k, v] of [A, B, C].entries()) {
+      boxed = facing.getZ(i) > 0,
+      share = tinted ? 1 : T.MathUtils.clamp(bright(i) / (usual || 1), 0.72, 1.18),
+      paint = upper ? wash : (walls ?? (side === top ? wash : null)),
+      kept = tinted && (upper || (kind === top && !walls))
+    let k = i
+    for (const v of [A, B, C]) {
       // Measured from one corner, so pulling the far face adds to the pattern.
       v.x += w / 2
       v.z += d / 2
-      const [u, t] = flatten(N, v, kind?.pattern === 'planks', w > d)
-      laid.set([u, t, kind ? code(kind, effect) : plain], (i + k) * 3)
-      const paint = upper ? wash : (walls ?? (side === top ? wash : null))
-      if (!kind) {
-        const over = paint ?? wash
-        if (!over) continue
-        tone.set(over)
-        if (!tinted) tone.multiply(C2.fromBufferAttribute(color, i + k))
-      } else {
-        if (tinted && !walls && kind === top) continue
-        if (tinted && upper) continue
+      const [u, t] = flatten(N, v, kind.pattern === 'planks', w > d)
+      laid[k * 3] = u
+      laid[k * 3 + 1] = t
+      laid[k * 3 + 2] = code(kind, effect, boxed)
+      kinds.setX(k, matter[kind.matter])
+      if (kinds.getX(k) !== matter.leaf && !boxed) facing.setXYZW(k, 0, 0, 0, 0)
+      if (!kept) {
         tone.set(paint ?? kind.color).multiplyScalar(share)
+        color.setXYZ(k, tone.r, tone.g, tone.b)
       }
-      color.setXYZ(i + k, tone.r, tone.g, tone.b)
+      k++
     }
   }
+  return geometry
 }

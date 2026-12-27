@@ -3,7 +3,7 @@ import * as T from 'three'
 
 export function createRelays({ race, decks, route, geometry, blocks, abilities, markers }) {
   const { platform, collectible } = decks
-  const { group, box, navy, orange, mint, white, mesh } = geometry
+  const { group, box, chevron, navy, orange, mint, white, mesh } = geometry
   const { gate } = markers
 
   function superCourse(level) {
@@ -41,18 +41,7 @@ export function createRelays({ race, decks, route, geometry, blocks, abilities, 
       blocks.userData.attachPart?.(prev, arrow)
       arrow.rotation.y = -angle
       if (prev !== race.start)
-        for (const k of [-1, 1]) {
-          box(
-            arrow,
-            landing ? color : navy,
-            k * 0.58,
-            0,
-            -prev.w * 0.31,
-            1.48,
-            0.04,
-            0.35,
-          ).rotation.y = -k * 0.52
-        }
+        chevron(arrow, landing ? color : navy, 0, -prev.w * 0.31, 0.58, 1.48, 0.04, 0.35, 0.52)
       if (launch) abilities.place(move, x, y, z, p)
       if (landing) {
         p.required = move
@@ -143,18 +132,17 @@ export function createRelays({ race, decks, route, geometry, blocks, abilities, 
       blocks.userData.attachPart?.(prev, arrow)
       arrow.rotation.y = -angle
       const half = prev === race.start ? 5 : prev.w / 2
-      for (const k of [-1, 1]) {
-        box(
-          arrow,
-          landing ? color : flightEnd ? orange : navy,
-          k * 0.55,
-          0,
-          -half * 0.58,
-          1.45,
-          0.05,
-          0.35,
-        ).rotation.y = -k * 0.52
-      }
+      chevron(
+        arrow,
+        landing ? color : flightEnd ? orange : navy,
+        0,
+        -half * 0.58,
+        0.55,
+        1.45,
+        0.05,
+        0.35,
+        0.52,
+      )
       if (launch) abilities.place(kind, x, y, z, p)
       if (landing) {
         p.required = kind

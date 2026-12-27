@@ -3,7 +3,11 @@
 // number, in tests/helpers/existing-player.mjs and tests/progression/reset.mjs.
 export const SAVE_VERSION = '1'
 export const versionKey = 'skybound-save-version'
+// How the player likes to play, not progress, so a new game keeps them.
 export const autoRunKey = 'skybound-auto-run'
+export const showKeysKey = 'skybound-show-keys'
+export const swapSidesKey = 'skybound-swap-sides'
+export const isChoice = (key) => [autoRunKey, showKeysKey, swapSidesKey].includes(key)
 
 // The developer tools keep their own keys under dev-, which aren't the game's.
 export const isGameKey = (key) => /^(skybound|valley)-(?!dev-)/.test(key)
@@ -12,8 +16,7 @@ export const isGameKey = (key) => /^(skybound|valley)-(?!dev-)/.test(key)
 try {
   if (localStorage.getItem(versionKey) !== SAVE_VERSION) {
     for (const key of Object.keys(localStorage))
-      // Auto-run is a control choice, not progress.
-      if (isGameKey(key) && key !== autoRunKey) localStorage.removeItem(key)
+      if (isGameKey(key) && !isChoice(key)) localStorage.removeItem(key)
     localStorage.setItem(versionKey, SAVE_VERSION)
   }
 } catch {}

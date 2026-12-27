@@ -20,7 +20,7 @@ export function createCourses({
   skyRace,
 }) {
   const { platform, collectible, flag } = decks
-  const { box, mint, group, orange, navy, mesh, white } = geometry
+  const { box, chevron, mint, group, orange, navy, mesh, white } = geometry
   const { gate } = markers
 
   // Short rehearsals put the first wall and first flight between broad terraces.
@@ -91,17 +91,17 @@ export function createCourses({
       const arrow = group(blocks, prev.x, prev.y + 0.12, prev.z)
       blocks.userData.attachPart?.(prev, arrow)
       arrow.rotation.y = -angle
-      for (const k of [-1, 1])
-        box(
-          arrow,
-          transfer ? (air ? orange : mint) : navy,
-          k * 0.6,
-          0,
-          -prev.w * 0.31,
-          1.4,
-          0.06,
-          0.36,
-        ).rotation.y = -k * 0.54
+      chevron(
+        arrow,
+        transfer ? (air ? orange : mint) : navy,
+        0,
+        -prev.w * 0.31,
+        0.6,
+        1.4,
+        0.06,
+        0.36,
+        0.54,
+      )
       if (transfer && air) {
         p.aerial = prev.takeoff = true
         for (let r = 3; r <= 9; r += 3)
@@ -136,6 +136,7 @@ export function createCourses({
         platforms,
         blocks,
         box,
+        chevron,
         group,
         mesh,
         route,
@@ -173,6 +174,7 @@ export function createCourses({
       platform,
       group,
       box,
+      chevron,
       mesh,
       flag,
       gate,

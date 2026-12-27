@@ -30,13 +30,16 @@ try{
  assert.deepEqual(await stats(),[0,0,300,0,0xff570d,false])
  assert.deepEqual(await page.evaluate(()=>window.checkWorld()),[300,0])
  await open();await shot('start');await close()
+ // Locked outfits stay off the page, so nothing gives them away.
+ const shown=()=>page.locator('#looks > div:first-child button').count()
  for(const [i,milestone,color] of [[1,30,0x00baa7],[2,80,0xec2481],[3,150,0x253269],[4,300,0xfff6db]]){
  await earn(milestone-1)
- await open();await option(i).click()
- assert(await page.textContent('#lookNote'),'says what is missing')
+ await open();assert.equal(await shown(),i,'locked outfits are not listed')
  await close();await earn(milestone)
  assert(await page.isVisible('#unlocked'))
  await page.click('#unlocked')
+ assert.equal(await shown(),i+1)
+ assert.match(await page.textContent('#lookNote'),new RegExp('Collect '+milestone+' rings'),'says how it was earned')
  assert.equal(await option(i).getAttribute('aria-pressed'),'true')
  await page.click('#wardrobe :is(#looks,#patterns) button[aria-pressed=true]:visible')
  assert.deepEqual(await stats(),[0,milestone,300,milestone,color,true])
@@ -46,7 +49,7 @@ try{
  if(i===2){
  await page.evaluate(()=>window.change(1))
  await earn(10);await open()
- assert.equal(await page.textContent('#worldCount'),'80')
+ assert.equal(await shown(),3,'level rings unlock nothing')
  assert.equal((await stats())[4],color)
  await close()
  await page.evaluate(()=>window.change(0))

@@ -7,7 +7,7 @@ canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-ev
 canvas.hidden = true
 document.body.append(canvas)
 const ctx = canvas.getContext('2d')
-const palette = ['#ff772e', '#ffda41', '#45ffda', '#fcfdff', '#72cfff', '#f0609b']
+const palette = ['#ed643b', '#f2ca4e', '#68dcbd', '#fffaf0', '#86cdeb', '#f0609b']
 const gentle = matchMedia('(prefers-reduced-motion: reduce)')
 let pieces = []
 export function celebrate() {
@@ -19,7 +19,8 @@ export function celebrate() {
     lift: 1 + Math.random() * 0.75,
     turn: Math.random() * 8 + 5,
     color: palette[(i >> 1) % palette.length],
-    size: 4 + Math.random() * 6,
+    size: 5 + Math.random() * 7,
+    kind: i % 3,
   }))
 }
 export function drawCelebration(left) {
@@ -50,18 +51,35 @@ export function drawCelebration(left) {
       ctx.translate(p.side === 1 ? x : w - x, y)
       ctx.rotate(p.side * p.turn * age)
       ctx.fillStyle = p.color
-      ctx.fillRect(-p.size / 2, -2, p.size, 5 * Math.cos(age * p.turn * 1.45))
+      // Petals, paper discs and curled streamers, each turning edge on as it falls.
+      const flip = Math.cos(age * p.turn * 1.45),
+        r = p.size * 0.62
+      ctx.beginPath()
+      if (p.kind === 0) {
+        ctx.moveTo(-r * 1.3, 0)
+        ctx.quadraticCurveTo(0, -r * 1.5 * flip, r * 1.3, 0)
+        ctx.quadraticCurveTo(0, r * 0.9 * flip, -r * 1.3, 0)
+      } else if (p.kind === 1) ctx.ellipse(0, 0, r * 0.8, r * 0.8 * Math.abs(flip), 0, 0, 7)
+      else {
+        ctx.lineWidth = 3.2
+        ctx.lineCap = 'round'
+        ctx.strokeStyle = p.color
+        ctx.moveTo(-r * 1.8, 0)
+        ctx.bezierCurveTo(-r * 0.6, -r * 2 * flip, r * 0.6, r * 2 * flip, r * 1.8, 0)
+        ctx.stroke()
+      }
+      if (p.kind < 2) ctx.fill()
       ctx.restore()
     }
   ctx.save()
   ctx.translate(w * 0.5, Math.max(76, Math.min(44, w * 0.03) + (w <= 650 ? 40 : 54) + 32, h * 0.18))
   ctx.scale(Math.min(1, w / 520), Math.min(1, w / 520))
-  ctx.fillStyle = '#0c2039ed'
+  ctx.fillStyle = '#11282eed'
   ctx.beginPath()
   ctx.roundRect(-98, -21, 196, 42, 12)
   ctx.fill()
   ctx.textAlign = 'center'
-  ctx.fillStyle = '#61ffda'
+  ctx.fillStyle = '#7fe1c4'
   ctx.font = 'italic 800 24px "Barlow Condensed",sans-serif'
   ctx.fillText('FINISH', 0, 8)
   ctx.fillStyle = 'white'

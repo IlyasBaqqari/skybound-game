@@ -14,16 +14,16 @@ try{
  const qa=(m,a)=>page.evaluate(([method,arg])=>window.qa[method](arg),[m,a])
  const shot=async name=>{if(process.env.SHOTS)await page.screenshot({path:'test-artifacts/course-'+name+'.jpg',quality:85})}
  await qa('enter',1)
- assert.equal(await page.locator('#lesson[open] svg').count(),1)
+ assert.equal(await page.locator('#lesson[open] img').count(),1)
  assert.match(await page.locator('#lesson').innerText(),/WASD/)
  const portrait=async()=>assert.ok(await page.locator('#lesson').evaluate(el=>{
- const pic=el.querySelector('svg').getBoundingClientRect()
+ const pic=el.querySelector('img').getBoundingClientRect()
  const article=el.querySelector('article').getBoundingClientRect()
  const rect=el.getBoundingClientRect()
  return pic.bottom<=article.top+1&&rect.height>rect.width&&rect.height<=innerHeight&&el.scrollHeight<=el.clientHeight+1&&el.scrollWidth===el.clientWidth
  }), 'stacked card fits '+JSON.stringify(page.viewportSize()))
  await portrait()
- assert.ok(await page.locator('#lesson svg').evaluate(svg=>svg.getBoundingClientRect().width>400&&svg.getBoundingClientRect().height>145))
+ assert.ok(await page.locator('#lesson img').evaluate(async pic=>{await pic.decode();return pic.getBoundingClientRect().width>400&&pic.getBoundingClientRect().height>145}))
  await shot('desktop')
  const dismiss=async()=>{
  await page.locator('#lesson button').evaluate(b=>b.click())
@@ -51,7 +51,7 @@ try{
  await page.setViewportSize({width,height})
  await qa('enter',id)
  const dialog=page.locator('#lesson')
- assert.match(await dialog.innerText(),/Sprint|Tap |ramp/)
+ assert.match(await dialog.innerText(),/sprint|Tap |ramp/i)
  assert.ok(await dialog.evaluate(e=>e.scrollWidth===e.clientWidth&&e.getBoundingClientRect().height<=innerHeight))
  await portrait()
  await shot(width)
@@ -75,7 +75,7 @@ function harness(){
  const issues=[]
  for(let id=1;id<=28;id++)if(hasLesson(id)){
  teach(id,names[id-1],()=>{})
- const el=$('lesson'),pic=el.querySelector('svg').getBoundingClientRect(),a=el.querySelector('article').getBoundingClientRect()
+ const el=$('lesson'),pic=el.querySelector('img').getBoundingClientRect(),a=el.querySelector('article').getBoundingClientRect()
  if(pic.bottom>a.top+1||el.scrollHeight>el.clientHeight+1||el.clientWidth>el.clientHeight)issues.push([id,el.clientWidth,el.clientHeight,el.scrollHeight])
  el.close()
  }

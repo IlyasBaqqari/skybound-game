@@ -19,7 +19,7 @@ export function blank() {
     oob: [],
     volumes: [],
     sky: {},
-    light: { sun: 2.1, fill: 1.85, mist: 1 },
+    light: { sun: 1, fill: 1, mist: 1 },
     volume: 0.45,
     loop: true,
     bookmarks: [],

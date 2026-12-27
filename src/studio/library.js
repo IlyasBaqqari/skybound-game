@@ -176,21 +176,21 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
       seen.set(key, { r, copies: 1 })
     }
     return [...seen.values()].map(({ r, copies }) => {
-      const o = r.mesh ? null : native.describe(r)
+      const o = r.stand ? null : native.describe(r)
       return {
-        category: r.mesh
+        category: r.stand
           ? 'Nature'
           : r.p
             ? 'Platforms'
             : r.family === 'Structures'
               ? 'Structures'
               : 'Details',
-        type: r.mesh
+        type: r.stand
           ? (propStyles[r.style]?.group ?? 'Plants')
           : r.p
             ? (kindNames[r.p.kind] ?? 'Other platforms')
             : bulk(o),
-        name: r.mesh ? r.label : size(o),
+        name: r.stand ? r.label : size(o),
         note: copies + ' in this scene',
         load: () => {
           const copy = native.replica(r)

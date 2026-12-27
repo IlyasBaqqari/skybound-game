@@ -30,14 +30,18 @@ try{
  assert(!await page.isVisible('#worlds'))
  if(!await page.isVisible('#portalHint'))await page.screenshot({path:(process.env.SKYBOUND_ARTIFACTS||'test-artifacts')+'/portal-bundle-check.png'})
  assert(await page.isVisible('#portalHint'))
- await advance(10)
+ // Two and a half seconds to charge, then the wave goes out.
+ await advance(33)
  assert(await page.isVisible('#worlds'))
  await page.click('#travel')
- await advance(8)
+ // Long enough for the dots to clear.
+ await advance(24)
  assert.equal(await page.textContent('#count'),'0')
  assert.equal(await page.title(),'Skybound — Saffron Rift')
- // The button opens the menu on what is worn. The Outfits tab goes to the new arrival.
+ // The button opens the menu on what is worn. The new arrival is ready to pick in Outfits.
  await page.click('#outfits');await page.click('#lookTab')
+ assert.equal(await page.textContent('#lookName'),'Wildberry')
+ await page.click('#looks button:has-text("Dune Scout")')
  assert.equal(await page.textContent('#lookName'),'Dune Scout')
  assert.deepEqual(errors,[])
  console.log('Standalone game loaded an old save, walked from spawn, timed travel and entered Saffron Rift.')

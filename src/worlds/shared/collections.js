@@ -1,17 +1,15 @@
 import { isleSites, sliceGeometry } from '../solara-isles/isles.js'
-import { riftSites, coinShape } from '../saffron-rift/rift.js'
+import { riftSites } from '../saffron-rift/rift.js'
 import { yards } from '../highland-park/valley.js'
 import * as T from 'three'
+import { coinMaker, enamel, ringMaker } from './tokens.js'
 
 export function createCollections() {
-  const ringGeometry = new T.TorusGeometry(0.45, 0.097, 8, 32)
-  const gold = new T.MeshStandardMaterial({
-    color: 0xffbb00,
-    emissive: 0xff9000,
-    emissiveIntensity: 0.42,
-    metalness: 0.22,
-    roughness: 0.32,
-  })
+  const makeRing = ringMaker(),
+    makeCoin = coinMaker()
+  const ringGeometry = makeRing('#ffbb00')
+  // One material covers every ring and coin. Each area dyes its own shapes.
+  const gold = enamel(0xffffff, 0.34)
   // Heights use the same diagonal split as the rendered grid.
   const regions = [
     ['Basecamp', 0, 0, 14, 54],
@@ -44,25 +42,26 @@ export function createCollections() {
   ]
   const areas = [...regions, ...yards].map(([name, x, z, , radius], i) => {
     const color = palette[i],
-      material = gold.clone()
-    material.color.set(color)
-    material.emissive.set(color)
-    material.emissiveIntensity = 0.28
-    return { name, x, z, radius, color, material, total: 0, found: 0 }
+      geometry = makeRing(color)
+    return { name, x, z, radius, color, geometry, material: gold, total: 0, found: 0 }
   })
   const trails = { name: 'Trails', color: '#ffbb00', material: gold, total: 0, found: 0 }
-  const coinGeometry = coinShape()
   const coinAreas = riftSites.map(([name, x, z, , radius, total], i) => {
     const color = palette[i] || '#ffbb00'
-    const material = new T.MeshStandardMaterial({
+    const geometry = makeCoin(color)
+    return {
+      name,
+      x,
+      z,
+      radius,
+      total,
+      found: 0,
       color,
-      emissive: color,
-      emissiveIntensity: 0.23,
-      metalness: 0.29,
-      roughness: 0.26,
-      vertexColors: true,
-    })
-    return { name, x, z, radius, total, found: 0, color, material, coin: true, index: i }
+      geometry,
+      material: gold,
+      coin: true,
+      index: i,
+    }
   })
   const makeSlice = sliceGeometry()
   const sliceAreas = isleSites.map(([name, x, z, radius, total, , , color], index) => {
@@ -86,5 +85,5 @@ export function createCollections() {
       found: 0,
     }
   })
-  return { ringGeometry, gold, regions, areas, trails, coinGeometry, coinAreas, sliceAreas }
+  return { ringGeometry, gold, regions, areas, trails, coinAreas, sliceAreas }
 }

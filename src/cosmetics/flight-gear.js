@@ -2,8 +2,11 @@ import { campaignPatterns } from './patterns/campaign.js'
 import { islesPatterns } from './patterns/isles.js'
 import { riftPatterns } from './patterns/rift.js'
 import { highlandPatterns } from './patterns/highland.js'
+import { onChest, sides, strap } from './robot.js'
+import { suitOpening } from '../player/suit-opening.js'
+import { pivots, sculptor } from './sculpt.js'
+import { createCanopies, paintGroups, shoulder } from './canopies.js'
 import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // Each place has its own half-panel illustration. Mirror it from the spine
 // to the tips of both pieces of gear, and reuse it for the wardrobe swatch.
@@ -57,160 +60,260 @@ export function fabric(area) {
   return map
 }
 
-// How far the arms lift to hold the wingsuit open.
-export const wingArms = 1.62
+const { lerp, smoothstep } = T.MathUtils,
+  RIBS = Math.PI * 4
 
-export function flightGear(body, runner, paint) {
-  const suit = new T.Group(),
-    canopy = new T.Group()
+// Straps over the shoulders and a buckled chest band. A canopy hangs from rings on the
+// shoulders. The wingsuit also has its parachute packed on the back.
+function harness(packed) {
+  const s = sculptor()
+  s.on('torso')
+  for (const k of sides) {
+    // One webbing loop goes up the chest, over the shoulder and down to the pack.
+    s.tube(
+      'plate',
+      [
+        onChest(k * 0.2, 0.76, 0.03),
+        onChest(k * 0.15, 0.98, 0.034),
+        onChest(k * 0.18, 1.2, 0.034),
+        [k * 0.215, 1.375, -0.14],
+        [k * 0.215, 1.425, 0.02],
+        [k * 0.205, 1.36, 0.2],
+        onChest(k * 0.19, 1.16, 0.05, true),
+      ],
+      [[0.034, 0.012]],
+      { side: [1, 0, 0], power: 4, step: 5 },
+    )
+    // Padded shoulders, where the cloth is anchored.
+    s.block('plate', [k * 0.4, 1.415, 0.01], [0.25, 0.075, 0.31], {
+      r: 0.032,
+      power: 3,
+      turn: [0, 0, -k * 0.36],
+    })
+    const [x, y, z] = shoulder(k)
+    s.ring('steel', [x, y - 0.012, z], 0.036, 0.011, [0, 0, 0], { step: 1 })
+    s.ring('steel', [k * 0.205, 1.37, -0.18], 0.032, 0.009, [0.5, 0, 0], { step: 1 })
+    s.block('steel', onChest(k * 0.168, 1.1, 0.054), [0.095, 0.05, 0.024], { r: 0.009 })
+  }
+  for (const [y, tone] of [
+    [1.2, 'plate'],
+    [0.86, 'plate'],
+  ])
+    strap(
+      s,
+      tone,
+      [
+        [-0.29, y],
+        [-0.1, y - 0.015],
+        [0.1, y - 0.015],
+        [0.29, y],
+      ],
+      [0.03, 0.012],
+      { side: [0, 1, 0], lift: 0.03 },
+    )
+  s.block('steel', onChest(0, 1.185, 0.052), [0.115, 0.085, 0.032], { r: 0.014 })
+  s.block('light', onChest(0, 1.185, 0.072), [0.05, 0.028, 0.014], { r: 0.006 })
+  s.block('steel', onChest(0, 0.845, 0.05), [0.1, 0.07, 0.028], { r: 0.012 })
+  if (packed) container(s)
+  return s.finish().torso.translate(...pivots.torso)
+}
+function container(s) {
+  // Sits on top of the pack, with a closing flap and a pull handle.
+  s.block('base', [0, 1.19, 0.455], [0.44, 0.34, 0.16], { r: 0.066, power: 3.6, grooves: [0.3] })
+  s.block('trim', [0, 1.21, 0.54], [0.24, 0.17, 0.03], { r: 0.014, power: 4 })
+  s.tube(
+    'light',
+    [
+      [-0.045, 1.09, 0.54],
+      [0, 1.045, 0.565],
+      [0.045, 1.09, 0.54],
+    ],
+    0.012,
+    { seg: 6 },
+  )
+}
+
+export function flightGear(chest, runner, paint, limbs = []) {
+  const suit = new T.Group()
   suit.position.y = 1.07
-  body.add(suit)
-  runner.add(canopy)
-  suit.visible = canopy.visible = false
-  // The wingsuit's emergency parachute. Its round dome never reads as a glider.
-  const dome = new T.Group()
-  dome.visible = false
-  runner.add(dome)
-  const cloth = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.74 })
-  const cable = new T.MeshStandardMaterial({ color: 0x172942 })
+  suit.visible = false
+  chest.add(suit)
+  // The dome is the wingsuit's emergency parachute. It's round, so it never reads as a glider.
+  const canopies = createCanopies({ paint, chest, limbs, runner }),
+    { canopy, dome } = canopies
+  const cloth = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.84 })
+  const cable = new T.MeshStandardMaterial({ color: 0x2a3442, roughness: 0.8 })
+  for (const role of ['shell', 'plate', 'base', 'trim']) paint[role].side = T.DoubleSide
   const wings = [],
-    borders = [],
-    panels = [],
-    cords = [],
-    gores = []
-  const add = (parent, geometry, material, x, y, z) => {
+    borders = []
+  const add = (parent, geometry, material) => {
     const mesh = new T.Mesh(geometry, material)
-    mesh.position.set(x, y, z)
     parent.add(mesh)
     return mesh
   }
-  paint.shell.side = T.DoubleSide
+
+  const ACROSS_SUIT = 14,
+    DOWN_SUIT = 12
+  const plain = [paint.shell, paint.trim, paint.plate]
   for (const side of [-1, 1]) {
     // One sheet of cloth per side. spread() shapes it from a cape to a wing.
-    const cloak = new T.PlaneGeometry(1, 1, 10, 8)
+    const cloak = new T.PlaneGeometry(1, 1, ACROSS_SUIT, DOWN_SUIT)
     const grid = Array.from({ length: cloak.attributes.position.count }, (_, j) => ({
       across: cloak.attributes.position.getX(j) + 0.5,
       down: 0.5 - cloak.attributes.position.getY(j),
     }))
     for (const [j, { across, down }] of grid.entries())
       cloak.attributes.uv.setXY(j, 0.5 + side * across * 0.5, 1 - down)
-    const wing = add(suit, cloak, paint.shell, 0, 0, 0)
+    // A contrasting outer panel and hem, for a suit without a wrap.
+    const faces = [...cloak.index.array],
+      groups = [[], [], []]
+    for (let i = 0; i < faces.length; i += 6) {
+      const cell = i / 6,
+        x = cell % ACROSS_SUIT,
+        y = Math.floor(cell / ACROSS_SUIT)
+      const role = y === DOWN_SUIT - 1 ? 2 : x > 10 ? 1 : 0
+      groups[role].push(...faces.slice(i, i + 6))
+    }
+    paintGroups(cloak, groups)
+    const wing = add(suit, cloak, plain)
     wing.frustumCulled = false
-    wings.push({ wing, grid, side, width: 1.08, tail: 0.3, drop: -0.93 })
-    borders.push(add(suit, new T.BoxGeometry(0.07, 1.32, 0.05), paint.plate, 0, 0, 0))
-    for (const depth of [-1, 1]) {
-      const start = new T.Vector3(side * 0.36, 1.35, depth * 0.12),
-        end = new T.Vector3(side * 2.7, 4.6, depth * 0.84)
-      const cord = add(
-        canopy,
-        new T.BoxGeometry(0.028, start.distanceTo(end), 0.028),
-        cable,
-        0,
-        0,
-        0,
-      )
-      cords.push({ cord, start, side, depth, length: start.distanceTo(end) })
-      cord.position.lerpVectors(start, end, 0.5)
-      cord.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), end.sub(start).normalize())
-    }
+    wings.push({ wing, grid, side })
+    // Piping along the free edge, reshaped with the cloth.
+    const piping = new T.BufferGeometry(),
+      loop = []
+    for (let i = 0; i < DOWN_SUIT; i++)
+      for (let j = 0; j < 4; j++) {
+        const a = i * 4 + j,
+          b = i * 4 + ((j + 1) % 4)
+        loop.push(a, b, a + 4, b, b + 4, a + 4)
+      }
+    piping.setIndex(loop)
+    piping.setAttribute('position', new T.Float32BufferAttribute((DOWN_SUIT + 1) * 12, 3))
+    piping.setAttribute('normal', new T.Float32BufferAttribute((DOWN_SUIT + 1) * 12, 3))
+    const edge = add(suit, piping, paint.plate)
+    edge.frustumCulled = false
+    borders.push(edge)
   }
-  for (let i = -6; i <= 6; i++) {
-    const x = i * 0.48
-    const geo = new RoundedBoxGeometry(0.56, 0.52, 2.35, 1, 0.14)
-    const { position, uv } = geo.attributes
-    // Wrap the art around the rear lip so it's visible to the chase camera.
-    for (let j = 0; j < position.count; j++) {
-      const u = 0.5 + (x + position.getX(j)) / 6.32
-      const v = j >= geo.groups[4].start ? uv.getY(j) : 0.5 - position.getZ(j) / 2.35
-      uv.setXY(j, u, v)
-    }
-    const original = Math.abs(i) === 4 ? paint.plate : Math.abs(i) > 4 ? paint.base : paint.shell
-    const panel = add(canopy, geo, original, x, 5.55 - x * x * 0.115, 0)
-    panel.rotation.z = -x * 0.205
-    panels.push({ panel, original })
-  }
-  const goreCount = 12
-  for (let i = 0; i < goreCount; i++) {
-    const turn = (2 * Math.PI) / goreCount
-    const gore = new T.SphereGeometry(2.7, 3, 7, i * turn, turn, 0, Math.PI * 0.46)
-    // One print runs right round the dome. Its mirrored ends meet at the seam.
-    const { uv } = gore.attributes
-    for (let j = 0; j < uv.count; j++) uv.setX(j, (i + uv.getX(j)) / goreCount)
-    const original = i % 2 ? paint.plate : paint.shell
-    const panel = add(dome, gore, original, 0, 3.9, 0)
-    panel.scale.y = 0.72
-    gores.push({ panel, original })
-    const angle = i * turn,
-      start = new T.Vector3(0, 1.45, 0),
-      end = new T.Vector3(-2.66 * Math.cos(angle), 4.14, 2.66 * Math.sin(angle))
-    const cord = add(
-      dome,
-      new T.BoxGeometry(0.024, start.distanceTo(end), 0.024),
-      cable,
-      ...start.clone().lerp(end, 0.5),
-    )
-    cord.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), end.sub(start).normalize())
-  }
-  // Shoulder pads and a harness go on when the suit is readied and stay on in flight.
+
+  // Each lower corner is clipped to the heel of a shoe.
+  const clip = new T.CapsuleGeometry(0.02, 0.07, 3, 8).rotateZ(Math.PI / 2)
+  const clips = limbs.map(() => {
+    const mesh = add(suit, clip, paint.trim)
+    mesh.visible = false
+    return mesh
+  })
+
+  // The harness goes on when the suit is readied and stays on in flight.
   const ready = new T.Group()
   ready.visible = false
-  body.add(ready)
-  for (const side of [-1, 1]) {
-    const pad = add(
-      ready,
-      new RoundedBoxGeometry(0.36, 0.17, 0.5, 1, 0.07),
-      paint.plate,
-      side * 0.47,
-      1.45,
-      0,
-    )
-    pad.rotation.z = -side * 0.3
-    add(ready, new RoundedBoxGeometry(0.2, 0.07, 0.52, 1, 0.03), cable, side * 0.5, 1.545, 0)
-    const strap = add(ready, new T.BoxGeometry(0.09, 0.62, 0.04), cable, side * 0.14, 1.14, -0.25)
-    strap.rotation.z = side * 0.42
-  }
-  add(ready, new T.BoxGeometry(0.17, 0.15, 0.06), paint.plate, 0, 1.1, -0.27)
+  chest.add(ready)
+  add(ready, harness(true), paint.cloth)
+  const straps = add(chest, harness(false), paint.cloth)
+  straps.visible = false
 
   // Shape the cloth, always behind the runner. At 0 it hangs from the shoulders
   // as a pleated cape that trails behind a run. At 1 its top edge is pulled out
   // along the backs of the arms. A stiff edge runs down each side throughout.
-  const mix = T.MathUtils.lerp
-  const up = new T.Vector3(0, 1, 0),
-    top = new T.Vector3(),
-    hem = new T.Vector3()
+  const top = new T.Vector3()
+  // Where each wrist and heel is now, so the cloth stays fixed to them.
+  const ends = sides.map((k) => ({
+    wrist: new T.Vector3(k * 0.86, 1.22, 0),
+    ankle: new T.Vector3(k * 0.32, 0.25, 0),
+  }))
+  function findEnds() {
+    if (!limbs.length) return
+    suit.updateWorldMatrix(true, false)
+    const find = (joint, point, at) => {
+      joint.updateWorldMatrix(true, false)
+      suit.worldToLocal(joint.localToWorld(point.set(...at))).y += suit.position.y
+    }
+    for (const [i, { fore, foot, k }] of limbs.entries()) {
+      find(fore, ends[i].wrist, [k * 0.012, -0.19, 0.015])
+      find(foot, ends[i].ankle, [k * 0.045, -0.1, 0.215])
+    }
+  }
   let shaped = 1
-  // Wind sends ripples down the cloth, strongest at the hem and still at the arms.
-  function spread(amount, trail = 0, wind = 0, time = 0) {
+  // Wind sends ripples down the cloth, strongest at the hem and still at the arms. `fill`
+  // goes above 0 as the suit is held wide to catch the air, and below 0 in a dart.
+  function spread(amount, trail = 0, wind = 0, time = 0, fill = 0) {
+    const belly = 0.07 + 0.075 * Math.max(0, fill) + 0.025 * Math.min(0, fill),
+      quick = 1 - 0.5 * Math.min(0, fill)
     shaped = amount
+    const { hands, heels, billow, twang } = suitOpening(amount)
+    findEnds()
     const sin = Math.sin(-trail),
       cos = Math.cos(trail)
-    for (const [i, { wing, grid, side, width, tail, drop }] of wings.entries()) {
+    for (const [i, mesh] of clips.entries()) {
+      // The clip pops as it catches the heel.
+      mesh.visible = heels > 0.9
+      mesh.scale.setScalar(1 + Math.max(0, twang) * 0.9)
+      mesh.position.copy(ends[i].ankle).y -= suit.position.y
+    }
+    for (const [i, { wing, grid, side }] of wings.entries()) {
       const { position } = wing.geometry.attributes
       function place(point, across, down) {
         // Clear the backpack in the middle, and stay close to the arms outside.
-        const pack = 0.16 * Math.min(1, down * 3) * (1 - across * across)
+        // The edge goes first and the middle follows, so the pull runs through the cloth.
+        const late = heels * across ** 0.5 * (1 - heels) + heels * heels
+        const tight = lerp(hands, amount < 1 ? late : 1, smoothstep(down, 0.05, 0.95))
+        const pack = 0.13 * Math.min(1, down * 3) * (1 - across * across)
         const pleat = Math.sin(across * 13) * (0.25 + down)
-        const hang = -down * (1.02 + 0.2 * across),
-          back = 0.05 + 0.2 * down + pack + 0.085 * pleat - 0.16 * across * across
-        const cape = across * (0.55 + 0.3 * down),
-          wingX = across * mix(width, tail + 0.42, down)
-        const loose = wind * down * (1 - 0.75 * across ** 4)
+        const hang = -down * (1.04 + 0.12 * across),
+          back = 0.03 + 0.18 * down + pack + 0.05 * pleat - 0.13 * across * across
+        const cape = across * (0.35 + 0.2 * down)
         const ruffle =
-          loose *
-          (0.075 * Math.sin(down * 6 - time * 15 + side * across * 2.2) +
-            0.035 * Math.sin(across * 9 + side - time * 23))
+          wind *
+          down *
+          (1 - 0.75 * across ** 4) *
+          (0.09 * Math.sin(down * 6 - time * 13 + side * across * 2.2) +
+            0.035 * Math.sin(across * 9 + side - time * 21))
+        point.set(
+          side * cape,
+          0.4 + hang * cos - back * sin,
+          0.17 + hang * sin + back * cos + ruffle * (1 - tight),
+        )
+        // The outer edge is sewn to the sleeves down to the elbow, so it moves with them.
+        const { wrist, ankle } = ends[i]
+        const sewn = across ** 3 * (1 - smoothstep(down, 0.3, 0.75)) * 0.85,
+          reach = Math.min(1, down * 1.4)
+        point.x = lerp(point.x, lerp(side * 0.38, wrist.x + side * 0.03, reach), sewn)
+        point.y = lerp(point.y, lerp(1.3, wrist.y, reach) - suit.position.y, sewn)
+        point.z = lerp(point.z, lerp(0.1, wrist.z + 0.13, reach), sewn)
+        if (!tight) return point
+        // In flight it's one taut sheet over the back: out along each arm to the hand,
+        // then down in a nearly straight line to a corner clipped to the back of the shoe.
+        const inward = 1 - 0.05 * Math.sin(Math.PI * down) * across ** 2
+        const x = lerp(wrist.x * 1.1, ankle.x, down) * across * inward
+        const y = lerp(
+          lerp(1.3, wrist.y + 0.05, across ** 1.3),
+          lerp(0.46, ankle.y, across ** 1.25),
+          down,
+        )
+        // Air fills it from below in shallow cells between the ribs. Pulled this tight,
+        // only the trailing edge has enough slack to shiver.
+        const full = Math.sin(Math.PI * down ** 0.8) * Math.sin(Math.PI * across ** 0.8),
+          cell = Math.abs(Math.sin(across * RIBS)) * Math.sin(Math.PI * down ** 0.8)
+        const flap =
+          wind *
+          quick *
+          Math.sin(Math.PI * down) *
+          (0.022 * across ** 3 * Math.sin(down * 15 - time * 34 + side) +
+            0.008 * Math.sin(across * 8 + down * 9 - time * 27))
+        const z =
+          lerp(
+            lerp(0.27, wrist.z + 0.09, across ** 0.8),
+            lerp(0.34, ankle.z, across ** 0.7),
+            down,
+          ) +
+          (belly + 0.3 * billow - 0.16 * twang) * full +
+          // Room for a pack, a coat or a kilt beneath.
+          0.13 * (1 - across) ** 0.8 * Math.sin(Math.PI * down ** 1.2) +
+          0.024 * cell +
+          flap
         return point.set(
-          side * mix(cape, wingX, amount),
-          mix(0.35 + hang * cos - back * sin, mix(0.3, drop + 0.1 * (1 - across), down), amount),
-          ruffle +
-            mix(
-              0.25 + hang * sin + back * cos,
-              0.27 +
-                0.24 * Math.min(1, 0.4 + down * 3) * (1 - across * across) +
-                0.03 * pleat -
-                0.09 * across,
-              amount,
-            ),
+          lerp(point.x, x, tight),
+          lerp(point.y, y - suit.position.y, tight),
+          lerp(point.z, z, tight),
         )
       }
       for (const [j, { across, down }] of grid.entries()) {
@@ -219,16 +322,24 @@ export function flightGear(body, runner, paint) {
       }
       position.needsUpdate = true
       wing.geometry.computeVertexNormals()
-      place(top, 1, 0)
-      place(hem, 1, 1)
-      const edge = borders[i]
-      edge.position.lerpVectors(top, hem, 0.5)
-      edge.scale.y = top.distanceTo(hem) / 1.32
-      edge.quaternion.setFromUnitVectors(up, top.sub(hem).normalize())
+      const edge = borders[i],
+        { position: rim, normal } = edge.geometry.attributes
+      for (let r = 0; r <= DOWN_SUIT; r++) {
+        place(top, 1, r / DOWN_SUIT)
+        for (let j = 0; j < 4; j++) {
+          const c = Math.cos((j * Math.PI) / 2),
+            d = Math.sin((j * Math.PI) / 2),
+            thick = 0.017 - 0.007 * (r / DOWN_SUIT)
+          rim.setXYZ(r * 4 + j, top.x + c * thick, top.y, top.z + d * thick)
+          normal.setXYZ(r * 4 + j, c, 0, d)
+        }
+      }
+      rim.needsUpdate = normal.needsUpdate = true
     }
   }
 
   // Cut, camber and sweep belong to the equipped set across all worlds.
+  let cutNow = ''
   function apply(area, look = 0) {
     const map = area ? fabric(area) : null
     if (map !== cloth.map) {
@@ -251,55 +362,56 @@ export function flightGear(body, runner, paint) {
             ? 1
             : 0
     const variant = area?.set === undefined ? (area?.variant ?? 0) : 0
-    const [reach, tail, tip, sweep, bow, scallop] = [
-      [1.08, 0.3, -0.93, 0, 0.115, 0],
-      [1.21, 0.39, -1.13, 0.52, 0.164, 0.03],
-      [1.29, 0.55, -0.97, -0.36, 0.072, 0.17],
-      [1.14, 0.32, -0.86, 0.21, 0.097, 0.05],
-      [1.28, 0.51, -1.04, 0.69, 0.125, 0.016],
-      [1.22, 0.33, -1.22, -0.46, 0.176, 0.094],
-      [1.39, 0.42, -1.16, 0.81, 0.143, 0.14],
-      [1.34, 0.62, -1.05, -0.57, 0.105, 0.095],
-      [1.53, 0.43, -1.29, 1.09, 0.164, 0.246],
+    const [sweep, bow, scallop] = [
+      [0.08, 0.115, 0.04],
+      [0.52, 0.164, 0.05],
+      [-0.36, 0.072, 0.17],
+      [0.21, 0.097, 0.07],
+      [0.69, 0.125, 0.04],
+      [-0.46, 0.176, 0.094],
+      [0.81, 0.143, 0.14],
+      [-0.57, 0.105, 0.095],
+      [1.09, 0.164, 0.246],
     ][shape]
-    const width = reach + variant * 0.042,
-      drop = tip - variant * 0.042
     wings.forEach((sheet, i) => {
-      const { wing } = sheet,
-        edge = borders[i]
-      Object.assign(sheet, { width, tail, drop })
-      wing.material = area ? cloth : paint.shell
-      edge.material = area ? cable : paint.plate
+      sheet.wing.material = area ? cloth : plain
+      borders[i].material = area ? cable : paint.plate
     })
     spread(shaped)
-    for (const { panel, original } of gores) panel.material = area ? cloth : original
-    const arch = bow + variant * 0.008
-    for (const [j, { panel, original }] of panels.entries()) {
-      const i = j - 6,
-        x = i * 0.48,
-        u = Math.abs(i) / 6
-      panel.material = area ? cloth : original
-      panel.position.set(x, 5.55 - x * x * arch, u * u * sweep)
-      panel.rotation.z = shape ? -Math.atan(2 * x * arch) : -x * 0.205
-      panel.scale.z = 1 + (i % 2 ? scallop : 0) + u * (variant * 0.044 - Math.abs(sweep) * 0.32)
-    }
-    for (const { cord, start, side, depth, length } of cords) {
-      const end = new T.Vector3(
-        side * 2.7,
-        shape ? 5.44 - 7.29 * arch : 4.6,
-        depth * 0.84 + sweep * 0.87,
-      )
-      cord.scale.y = start.distanceTo(end) / length
-      cord.position.lerpVectors(start, end, 0.5)
-      cord.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), end.sub(start).normalize())
-    }
+    canopies.dress(map, area?.color)
+    const key = shape + '/' + variant
+    if (key === cutNow) return
+    cutNow = key
+    canopies.shape({
+      arch: bow + variant * 0.008,
+      sweep,
+      scallop,
+      taper: variant * 0.044 - Math.abs(sweep) * 0.3,
+    })
   }
   // Every menu picture goes through here, so it always matches the suit in play:
   // pulled out along the arms when the runner wears it, or hanging as a cape.
   function display(id, worn) {
     suit.visible = ready.visible = id === 'wingsuit'
-    canopy.visible = id === 'glider'
+    canopy.visible = straps.visible = id === 'glider'
+    canopies.stir(1.3, 0, 0, 0, 0.6)
+    canopies.tie()
     if (id === 'wingsuit') spread(worn ? 1 : 0, worn ? 0 : 0.2)
   }
-  return { suit, canopy, dome, ready, spread, display, apply }
+  apply(null)
+  return {
+    suit,
+    canopy,
+    dome,
+    ready,
+    straps,
+    spread,
+    display,
+    apply,
+    tie(gripped) {
+      straps.visible = canopy.visible
+      canopies.tie(gripped)
+    },
+    stir: canopies.stir,
+  }
 }

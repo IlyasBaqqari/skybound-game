@@ -307,7 +307,7 @@ export function panel(kit) {
  <label>Preset<select id="skyPreset">${choices(skies)}</select></label>
  <h3>Colours</h3>
  ${colourRow('top', 'Sky')}${colourRow('horizon', 'Horizon')}${colourRow('haze', 'Haze')}${colourRow('sun', 'Sunlight')}
- <label>In the sky<select id="sky-disc">${named(discs)}</select></label>
+ <label>In the sky<select id="sky-disc"><option value="">Match the environment</option>${named(discs)}</select></label>
  ${skySlider('stars', 'Stars')}
  <h3>Clouds</h3>
  ${skySlider('clouds.amount', 'Density')}${skySlider('clouds.height', 'Height', 1)}${skySlider('clouds.size', 'Size')}${skySlider('clouds.flat', 'Flatness')}${colourRow('clouds.color', 'Colour')}
@@ -316,8 +316,8 @@ export function panel(kit) {
  <label>Scenery<select id="sky-edge-kind">${named(edges)}</select></label>
  <div id="edgeMore">${skySlider('edge.amount', 'Amount')}${skySlider('edge.height', 'Height')}${skySlider('edge.fade', 'Fade into haze')}${colourRow('edge.color', 'Colour')}</div>
  <h3>Light</h3>
- <label>Sun<input type="range" id="sun" min="0" max="6" step=".05"></label>
- <label>Ambient<input type="range" id="fill" min="0" max="5" step=".05"></label>
+ <label>Sun<input type="range" id="sun" min="0" max="3" step=".05"></label>
+ <label>Ambient<input type="range" id="fill" min="0" max="3" step=".05"></label>
  <label>Haze<input type="range" id="mist" min="0" max="4" step=".05"></label>
  <button id="resetLight" class="wide">Reset light</button>
  <button id="skyReset" class="wide danger">Reset the whole sky</button></section>

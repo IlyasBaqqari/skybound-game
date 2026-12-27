@@ -1,9 +1,11 @@
 import * as T from 'three'
+import { matter } from '../../core/art.js'
+import { drape, limb, turned } from '../../core/shapes.js'
 const { cos, sin, PI } = Math
 import { teal, bronze, indigo, gilt, ivory, ember } from './palette.js'
 
 export function windDunes(kit) {
-  const { g, box, group, practice, cyl, power, line, wall } = kit
+  const { g, mesh, group, practice, power, line, wall } = kit
   // Catch the mint walls at speed. A missed leap falls back onto sand.
   const wind = []
   for (let i = 0; i < 14; i++) {
@@ -13,13 +15,61 @@ export function windDunes(kit) {
     wind.push([x, z + (n % 2) * 3, 49.25 + n * 0.96, 7, 'span'])
     if (i % 3 === 0) {
       const h = 14 + n
-      cyl(0xffcf83, x, 48 + h / 2, z - 9, 1.5, 3.1, h)
+      const tower = mesh(
+        g,
+        turned(
+          [
+            [0, h + 1.9],
+            [1, h + 1.6],
+            [1.7, h + 0.6],
+            [1.9, h],
+            [1.5, h - 0.4],
+            [1.7, h * 0.5],
+            [2.4, 1.2],
+            [2.8, 0.6],
+            [2.8, -3],
+          ],
+          18,
+        ),
+        0xf0cf9c,
+        x,
+        48,
+        z - 9,
+      )
+      tower.userData.matter = matter.plaster
       const blades = group(g, x, 48 + h, z - 6)
       for (let j = 0; j < 4; j++) {
         const a = group(blades)
         a.rotation.z = i * 0.44 + (j * PI) / 2
-        box(a, bronze, 0, 4, 0, 0.22, 8, 0.22)
-        box(a, j % 2 ? ivory : ember, 0.87, 5, 0, 1.74, 6, 0.2)
+        mesh(
+          a,
+          limb(
+            [
+              [0, 0, 0],
+              [0, 4, 0.1],
+              [0, 8.2, 0],
+            ],
+            [0.18, 0.13, 0.07],
+            6,
+            3,
+          ),
+          bronze,
+          0,
+          0,
+          0,
+        )
+        mesh(
+          a,
+          drape(4, 5, (u, v) => [
+            u * (0.7 + 1.7 * (1 - v)),
+            1.7 + 6.1 * v,
+            0.36 * sin(u * PI) * sin(v * PI) + 0.06,
+          ]),
+          j % 2 ? ivory : ember,
+          0,
+          0,
+          0,
+        )
       }
     }
   }

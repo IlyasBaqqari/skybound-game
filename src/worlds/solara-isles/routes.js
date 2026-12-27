@@ -53,7 +53,7 @@ export function createIslandRoutes(kit) {
   function braceGallery(id, x, y, z, px, pz, a) {
     // Cantilevered walkways attach to the structure rather than continuing
     // through all the floors beneath them.
-    const brace = id === 9 ? wood : id === 12 ? navy : 0xb15839
+    const brace = id === 9 ? wood : id === 12 ? navy : 0x9a6448
     for (const k of [-1, 1]) {
       const u = -k * 2.52 * sin(a),
         v = k * 2.52 * cos(a)

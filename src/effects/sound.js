@@ -1,8 +1,15 @@
 // Short synthesised cues for moments that need an unmistakable signal.
 let context
-export function chime(...notes) {
+// Starting up audio holds the page for a quarter of a second, so do it while the screen is
+// covered. It stays silent until the first chime wakes it.
+export function warmSound() {
   try {
     context ??= new AudioContext()
+  } catch {}
+}
+export function chime(...notes) {
+  warmSound()
+  try {
     if (context.state === 'suspended') context.resume()
     const start = context.currentTime
     notes.forEach((pitch, i) => {

@@ -1,3 +1,4 @@
+import * as T from 'three'
 import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
 import { mechanics } from './mechanics.js'
 import { toast } from '../ui/hud.js'
@@ -21,6 +22,8 @@ export function createSimulation({
   movePlayer,
   water,
   spray,
+  takeoff,
+  damp,
   fieldFloor,
   region,
   transition,
@@ -29,11 +32,37 @@ export function createSimulation({
   suit,
   gates,
   checkPracticeGates,
+  groundTint,
+  poses,
 }) {
   const { releasePower } = charging
   const { waterAt, wet } = water
   const { wreck } = recovery
   const { checkProgress } = gates
+
+  // Dust takes the colour of the ground, or a pale grit on built surfaces.
+  const dust = new T.Color(),
+    grit = new T.Color(0xe9dcc4)
+  let stood = null
+  function dustFrom(ground, x, z) {
+    if (ground === fieldFloor) groundTint(x, z, dust).lerp(grit, 0.45)
+    else dust.copy(grit)
+    return dust
+  }
+  function kickDust(dt) {
+    const { ground, sprung } = player
+    player.sprung = null
+    if (sprung) takeoff.jump(sprung, dustFrom(sprung.ground, sprung.x, sprung.z).clone())
+    const landed = ground && !stood
+    stood = ground
+    if (!ground || player.crash || player.swimming) return
+    const speed = Math.hypot(player.vx, player.vz)
+    if (!landed && speed < 6) return
+    if (ground === fieldFloor && wet(pos.x, pos.z) && pos.y < waterAt(pos.x, pos.z)) return
+    dustFrom(ground, pos.x, pos.z)
+    if (landed) spray.land(pos, player.impact, dust)
+    else spray.run(pos, speed * dt, player.vx, player.vz, dust)
+  }
 
   function step(dt) {
     if (portal.cinematic) {
@@ -70,12 +99,16 @@ export function createSimulation({
           ? keys.has('KeyS') || keys.has('ArrowDown') || controls.stickZ > 0.3
           : !controls.stickZ && !['KeyW', 'KeyS', 'ArrowUp', 'ArrowDown'].some((k) => keys.has(k)))
       portal.tick(dt, pos, still, closet.counts)
+      player.beckoned = portal.charge
       if (portal.busy) {
         resetInput()
+        portal.pose(poses)
         return
       }
-    }
+    } else player.beckoned = 0
     movePlayer(dt)
+    kickDust(dt)
+    takeoff.step(dt)
     const water = waterAt(pos.x, pos.z)
     spray.step(
       dt,
@@ -86,6 +119,7 @@ export function createSimulation({
       player.vx,
       player.vz,
     )
+    damp.step(dt)
     const heat =
       region.lavaAt?.(pos.x, pos.z) ??
       (region.isles && !session.studioBlank && atLava(pos.x, pos.z) ? lavaY : -Infinity)

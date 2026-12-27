@@ -1,5 +1,6 @@
 import '../../styles/guide-card.css'
 import { powerIcon, types } from '../player/abilities.js'
+import { badge } from './badge.js'
 import { levelIcon } from './gear.js'
 
 // One card explains each piece of equipment and each power. It opens by itself
@@ -7,7 +8,7 @@ import { levelIcon } from './gear.js'
 const guides = {
   glider: {
     name: 'Paraglider',
-    tint: '#6efab9',
+    tint: '#89dfc0',
     line: 'Turn any high place into a long, gentle flight.',
     steps: [
       ['Q', 'Paraglider', 'Open it in the air, over 10 m up'],
@@ -17,7 +18,7 @@ const guides = {
   },
   wingsuit: {
     name: 'Wingsuit',
-    tint: '#ffae70',
+    tint: '#f29e77',
     line: 'Leap from a ledge and carve through the air.',
     steps: [
       ['Q', 'Wingsuit', 'Ready it on the ground, then leave the edge'],
@@ -77,7 +78,7 @@ export function createGuideCard(getShowcase, badges) {
   dialog.id = 'guideCard'
   dialog.setAttribute('aria-labelledby', 'guideName')
   dialog.innerHTML =
-    '<div class="guideArt"><i></i><canvas width="760" height="560"></canvas><span></span></div>' +
+    '<div class="guideArt"><i></i><canvas width="760" height="560"></canvas><span class="medal"></span></div>' +
     '<div class="guideTitle"><small></small><h2 id="guideName"></h2><p></p></div>' +
     '<div class="guideHow"><div><ul></ul><button>Got it</button></div></div>'
   document.body.append(dialog)
@@ -138,7 +139,7 @@ export function createGuideCard(getShowcase, badges) {
       find('small').textContent = found ? 'New gear' : power ? 'Power' : 'Gear'
       find('h2').textContent = name
       find('.guideTitle p').textContent = line
-      find('.guideArt span').innerHTML = power ? powerIcon(id) : ''
+      find('.medal').innerHTML = power ? badge(powerIcon(id)) : ''
       const describe = ([key, touch, text]) => {
         const row = document.createElement('li')
         const label = document.createElement('kbd')

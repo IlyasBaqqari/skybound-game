@@ -40,12 +40,14 @@ function harness(){
  layout(level){
  if(level){abilities.stack=['jump','surf'];hud()}
  const rect=id=>$(id).getBoundingClientRect()
- const first=level?'clock':'brand'
- check(rect(first).left>=0&&rect(first).right<=rect('outfits').left&&rect('pause').right<=innerWidth,'header '+innerWidth)
- for(const id of ['map','puzzleButton']){
- if(rect(id).width)check(rect(id).top>rect('pause').bottom,'header overlaps '+id+' '+innerWidth)
+ const order=(level?['clock','outfits','score','pause']:['puzzleButton','outfits','score','pause']).filter(id=>rect(id).width)
+ order.forEach((id,i)=>check(rect(id).left>=(i?rect(order[i-1]).right:0)&&rect(id).right<=innerWidth,'header '+id+' '+innerWidth))
+ check(rect('map').top>rect('pause').bottom,'header overlaps the map '+innerWidth)
+ if(level){
+ // The power display and the checkpoint tracker each get their own space.
+ const a=rect('meter'),b=rect('route')
+ check(a.bottom<=b.top||b.bottom<=a.top||a.right<=b.left||b.right<=a.left,'level tracker '+innerWidth)
  }
- if(level&&innerWidth<=innerHeight)check(rect('meter').bottom<rect('route').top,'level tracker')
  check(rect('outfits').height===rect('outfits').width,'square')
  for(const icon of document.querySelectorAll('#stack svg,#jump svg,#activate svg')){
  const width=icon.getBoundingClientRect().width
@@ -57,8 +59,8 @@ function harness(){
  if(open){
  $('pause').click();check(session.paused&&$('modes').offsetWidth>0,'modes shown')
  }else{
- $('levels').click();check($('modes').hidden&&$('choices').childElementCount,'level menu')
- $('resume').click();check(session.paused&&!$('modes').hidden,'back to pause')
+ $('levels').click();check(!$('modes').offsetWidth&&$('choices').childElementCount,'level menu')
+ $('back').click();check(session.paused&&$('modes').offsetWidth>0,'back to pause')
  $('resume').click();check(!session.paused&&$('modes').offsetWidth===0,'resumed')
  }
  },
@@ -82,27 +84,32 @@ function harness(){
  check(n?visible===[0,1,1,3][n]:$('ready').hidden,'slots '+n)
  if(n===3){
  const top=$('stack').firstElementChild
- check(!$('ready').textContent.trim()&&top.dataset.power==='jump'&&top.querySelector('svg'),'icon only')
- check(getComputedStyle(top).backgroundColor==='rgb(61, 186, 255)','filled next icon')
- check(getComputedStyle(top.nextElementSibling).color==='rgb(255, 218, 31)','queued icon')
+ check(!$('stack').textContent.trim()&&top.dataset.power==='jump'&&top.querySelector('svg'),'icon only')
+ const tint=el=>getComputedStyle(el).getPropertyValue('--tint')
+ check(tint(top)==='#3dbaff'&&tint(top.nextElementSibling)==='#ffda1f','orbs in their own colours')
+ check(top.offsetWidth>top.nextElementSibling.offsetWidth,'the next one is larger')
+ // The charge fills the case behind the orbs, so it can't cover them.
  const rect=id=>$(id).getBoundingClientRect()
+ const fill=()=>$('charge').firstChild.style.transform
+ abilities.charge=0;hud();const empty=fill()
  abilities.charge=.45;hud()
- check(rect('charge').bottom<=rect('stack').top,'charge overlap')
+ check(fill()!==empty&&getComputedStyle($('charge')).zIndex==='-1','charge behind the orbs')
+ check(rect('charge').width===rect('ready').width,'charge fills the case')
  abilities.charge=null;hud()
  }
  },
  water(){
- const droplets=scene.children.find(q=>q.isInstancedMesh&&q.instanceMatrix.count===164)
+ const pool=scene.children.find(q=>q.geometry?.attributes.spot?.count===520).geometry
  let count=0
  for(const height of [2,90]){
  spawn();pos.set(-220,5,12);splash(height);tick(2)
- check(droplets.count>count,'impact size')
- count=droplets.count
+ check(pool.instanceCount>count,'impact size')
+ count=pool.instanceCount
  }
  tick(340);keys.add('KeyW');tick(40)
- check(player.swimming&&droplets.count>0,'swim wake')
+ check(player.swimming&&pool.instanceCount>0,'swim wake')
  spray.clear();spray.step(.01,pos,5,true,false,0,4)
- check(droplets.count>0&&droplets.count<10,'shallow splash')
+ check(pool.instanceCount>0&&pool.instanceCount<40,'shallow splash '+pool.instanceCount)
  },
  bounds(id){
  build(id)

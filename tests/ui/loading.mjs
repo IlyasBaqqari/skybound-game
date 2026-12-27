@@ -136,6 +136,18 @@ try{
   }
   await page.close()
  }
+ // The game still starts when the browser refuses the wardrobe its own surface.
+ const single=await open(()=>{
+  const get=HTMLCanvasElement.prototype.getContext
+  let first
+  HTMLCanvasElement.prototype.getContext=function(type,...rest){
+   if(!type.startsWith('webgl'))return get.call(this,type,...rest)
+   first??=this
+   return this===first?get.call(this,type,...rest):null
+  }
+ })
+ await single.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:20000})
+ await single.close()
  const broken=await open(()=>HTMLCanvasElement.prototype.getContext=()=>null)
  await broken.locator('#loading.failed').waitFor()
  assert.match(await broken.innerText('#loading .tip'),/couldn’t start/)

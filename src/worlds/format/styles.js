@@ -1,29 +1,29 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { of } from '../../core/art.js'
 import { createGeometry } from '../../core/geometry.js'
 import { createPlatforms } from '../shared/platforms.js'
 import { makeBalloon } from '../shared/balloon.js'
-import { highlandPlant } from '../shared/vegetation.js'
+import { createFlora } from '../shared/flora.js'
 import { createRoads } from '../highland-park/roads.js'
 import { createLandmarks } from '../highland-park/landmarks.js'
 import { createSettlements } from '../highland-park/settlements.js'
 import { createRiftSite } from '../saffron-rift/construction.js'
-import { riftPlant } from '../saffron-rift/models.js'
 import { createIslandKit } from '../solara-isles/construction.js'
-import { plantIsles } from '../solara-isles/models.js'
 import { hue } from '../solara-isles/palette.js'
 import { bent, deform } from './deform.js'
 import { buildGeneric, buildSolidPlatform, types } from './generic.js'
-import { clear, coat, finish } from './materials.js'
+import { coat } from './materials.js'
+import { dress, join, paintFor } from './shading.js'
 
 // Every style calls the builder that made it in the game. A stand-in site at
 // the origin with level ground replaces the world, so new pieces and originals
 // can't drift apart.
-const wood = 0x99542c,
-  plank = 0xd58944,
-  stone = 0x9c9991,
-  cream = 0xffedca
-const geometry = createGeometry()
+const wood = 0x7d5539,
+  plank = 0xc29a68,
+  stone = 0xa09a90,
+  cream = 0xf7e7c8
+const geometry = createGeometry(),
+  plantModel = createFlora(geometry)
 export const paints = Array.from({ length: 8 }, (_, i) => '#' + new T.Color(hue(i)).getHexString())
 
 function site() {
@@ -212,7 +212,7 @@ platform(
     s.session.paint = ((o.paint ?? 0) % 4) / 4 + 0.01
     s.decks.platform(0, o.h, 0, o.w, o.d, 'house', false, 0)
   },
-  { kind: 'house', paint: 0, paints: ['#e7af69', '#e38153', '#ffe0a6', '#d67556'] },
+  { kind: 'house', paint: 0, paints: ['#f0cf98', '#e8a884', '#f6e6c6', '#df9a78'] },
 )
 platform('Rooftops', R, 'roof', 'Bazaar rooftop', [9, 7, 9], rift('roof'), { kind: 'house' })
 platform('Rooftops', S, 'beach', 'Beach house', [9, 8, 9], isles('house'), {
@@ -238,10 +238,10 @@ platform('Piers and floats', S, 'drum', 'Drum buoy', [7, 2, 7], isles('drum'), f
 
 const plain = (shape) => (s, o) => {
   const c = new T.Color(o.color ?? '#d5a578').getHex()
-  if (shape === 'Rectangle') geometry.box(s.blocks, c, 0, o.h / 2, 0, o.w, o.h, o.d)
+  if (shape === 'Rectangle') of('paint', geometry.box(s.blocks, c, 0, o.h / 2, 0, o.w, o.h, o.d))
   else {
     const body = new T.CylinderGeometry(0.5, 0.5, o.h, shape === 'Round' ? 40 : 8)
-    geometry.mesh(s.blocks, body, c, 0, o.h / 2, 0).scale.set(o.w, 1, o.d)
+    of('paint', geometry.mesh(s.blocks, body, c, 0, o.h / 2, 0)).scale.set(o.w, 1, o.d)
   }
 }
 const custom = { kind: 'deck', tint: true }
@@ -253,24 +253,11 @@ platform('Plain shapes', 'Any', 'round', 'Round', [6, 1, 6], plain('Round'), {
 platform('Plain shapes', 'Any', 'octagon', 'Octagon', [6, 1, 6], plain('Octagon'), custom)
 
 // The blank platform. Its settings shape it.
-platform(
-  'Blank',
-  'Any',
-  'any-platform',
-  'Platform',
-  types.platform.size,
-  (s, o) => {
-    const color = new T.Color(o.color === '#ffffff' ? '#d5a578' : o.color)
-    s.blocks.add(
-      new T.Mesh(buildSolidPlatform(o.form, o, color), new T.MeshStandardMaterial({ color })),
-    )
-  },
-  { ...custom, type: 'platform' },
-)
+platform('Blank', 'Any', 'any-platform', 'Platform', types.platform.size, null, {
+  ...custom,
+  type: 'platform',
+})
 
-const chevron = (g, color, k, z) => {
-  geometry.box(g, color, k * 0.54, 0, z, 1.42, 0.055, 0.38).rotation.y = -k * 0.6
-}
 function markings(o, blocks) {
   const { w, h, d } = o
   const y = h + 0.075
@@ -279,12 +266,12 @@ function markings(o, blocks) {
     const g = geometry.group(blocks, a.x * w, y, a.z * d)
     g.rotation.y = -T.MathUtils.degToRad(a.angle)
     g.scale.set(a.size, 1, a.size)
+    const color = new T.Color(a.color).getHex()
     for (let i = 0; i < a.count; i++)
-      for (const k of [-1, 1])
-        chevron(g, new T.Color(a.color).getHex(), k, (i - (a.count - 1) / 2) * 0.95)
+      geometry.chevron(g, color, 0, (i - (a.count - 1) / 2) * 0.95 - 0.3, 0.54, 1.42, 0.055, 0.38)
   }
   const ink = new T.Color(o.ink ?? '#fff3cd').getHex()
-  const bar = (x, y, z, w, h, d) => geometry.box(blocks, ink, x, y, z, w, h, d)
+  const bar = (x, y, z, w, h, d) => of('paint', geometry.box(blocks, ink, x, y, z, w, h, d))
   if (o.guides === 'Sides' || o.guides === 'Border')
     for (const k of [-1, 1]) {
       bar(k * (w / 2 - 0.35), y, 0, 0.22, 0.05, d - 0.5)
@@ -308,48 +295,45 @@ function markings(o, blocks) {
       }
   }
 }
+// One model from everything a builder made, wherever it moved or stretched the group.
 function bake(blocks) {
-  geometry.batch(blocks)
-  const [mesh] = blocks.children
-  mesh.geometry.applyMatrix4(blocks.updateMatrix() ?? blocks.matrix)
-  mesh.removeFromParent()
-  mesh.castShadow = mesh.receiveShadow = true
-  return mesh
+  blocks.updateMatrix()
+  return geometry.shape(blocks).applyMatrix4(blocks.matrix)
 }
 // Built in metres with its base at the origin and its deck at o.h.
 export function buildPlatform(o) {
-  const s = site()
-  platformStyles[o.style].build(s, o)
-  const body = bake(s.blocks)
-  if (bent(o.form)) {
-    const old = body.geometry
-    old.scale(1 / o.w, 1 / o.h, 1 / o.d)
-    body.geometry = deform(old, o.form, true)
-    body.geometry.scale(o.w, o.h, o.d)
-    if (body.geometry !== old) old.dispose()
+  const { build, tint, type } = platformStyles[o.style]
+  let body
+  if (type) {
+    const color = new T.Color(o.color === '#ffffff' ? '#d5a578' : o.color)
+    body = buildSolidPlatform(o.form, o, color)
+  } else {
+    const s = site()
+    build(s, o)
+    body = bake(s.blocks)
   }
-  coat(body.geometry, o, platformStyles[o.style].tint)
-  clear(finish(body.material), o.effect === 'glass')
-  if (!o.arrows?.length && (o.guides ?? 'None') === 'None') return body
-  const g = new T.Group()
-  markings(o, g)
-  const marks = bake(g)
-  coat(marks.geometry, {})
-  const merged = mergeGeometries([body.geometry, marks.geometry])
-  for (const m of [body, marks]) m.geometry.dispose()
-  marks.material.dispose()
-  body.geometry = merged
-  return body
+  if (bent(o.form)) {
+    body.scale(1 / o.w, 1 / o.h, 1 / o.d)
+    body = deform(body, o.form, true)
+    body.scale(o.w, o.h, o.d)
+  }
+  body = dress(coat(body, o, tint))
+  if (o.arrows?.length || (o.guides ?? 'None') !== 'None') {
+    const g = new T.Group()
+    markings(o, g)
+    body = join([body, bake(g)])
+  }
+  const mesh = new T.Mesh(body, paintFor(body, o.effect))
+  mesh.castShadow = mesh.receiveShadow = true
+  return mesh
 }
 
 function prop(group, world, id, name, build, options = {}) {
   propStyles[id] = { group, world, name, build, solid: false, ...options }
 }
-const plant = (fn, t, h) => (s) => {
-  const g = geometry.group(s.blocks)
-  fn(t, g, geometry)
-  g.scale.setScalar(h)
-}
+// The game's own plants, with the simpler models it draws from further away.
+const plant = (group, world, id, name, species) =>
+  prop(group, world, id, name, null, { plant: true, species })
 for (const [group, t, h, name] of [
   ['Trees', 0, 9, 'Broad pine'],
   ['Trees', 1, 9, 'Slim pine'],
@@ -362,7 +346,7 @@ for (const [group, t, h, name] of [
   ['Shrubs and flowers', 8, 1.2, 'Pink flowers'],
   ['Cacti', 9, 2, 'Canyon cactus'],
 ])
-  prop(group, H, 'highland-' + t, name, plant(highlandPlant, t, h), { plant: true })
+  plant(group, H, 'highland-' + t, name, [0, t, h])
 for (const [group, t, h, name] of [
   ['Trees', 0, 11, 'Date palm'],
   ['Trees', 1, 9, 'Short palm'],
@@ -373,7 +357,7 @@ for (const [group, t, h, name] of [
   ['Boulders and crystals', 8, 2, 'Red boulder'],
   ['Boulders and crystals', 9, 4, 'Crystal cluster'],
 ])
-  prop(group, R, 'rift-' + t, name, plant(riftPlant, t, h), { plant: true })
+  plant(group, R, 'rift-' + t, name, [1, t, h])
 for (const [group, t, h, name] of [
   ['Trees', 2, 10, 'Jungle tree'],
   ['Trees', 3, 10, 'Hibiscus tree'],
@@ -384,14 +368,7 @@ for (const [group, t, h, name] of [
   ['Shrubs and flowers', 9, 2, 'Golden bloom'],
   ['Boulders and crystals', 8, 2.5, 'Basalt boulder'],
 ])
-  prop(
-    group,
-    S,
-    'isles-' + t,
-    name,
-    plant((t, g, kit) => plantIsles(t, g, kit, riftPlant), t, h),
-    { plant: true },
-  )
+  plant(group, S, 'isles-' + t, name, [2, t, h])
 
 const landmark = (run) => (s) => run(s.highland())
 prop(
@@ -511,79 +488,84 @@ const unit = (o) => {
 const sized = (o) => o.material || types[propStyles[o.style]?.type]?.metric
 // What makes one prop's model different from another's.
 export function propKey(o) {
-  if (!o.form && !o.material && !propStyles[o.style]?.type) return ''
+  if (!o.form && !o.material && !o.effect && !propStyles[o.style]?.type) return ''
   return JSON.stringify([
     o.form,
     o.material,
     o.material && o.sideColor,
+    o.effect,
     sized(o) && unit(o).map((n) => +n.toFixed(3)),
   ])
+}
+// Models are shared by every piece that looks the same, so nobody disposes of one.
+function share(geometry) {
+  geometry.userData.shared = true
+  return dress(geometry)
+}
+function worn(o, source) {
+  const model = bent(o.form) ? deform(source.clone(), o.form) : source.clone()
+  if (!o.material) return share(coat(model, { effect: o.effect }))
+  const [w, h, d] = unit(o),
+    { material, sideColor, effect } = o
+  return share(
+    coat(model.scale(w, h, d), { w, d, material, sideColor, effect }).scale(1 / w, 1 / h, 1 / d),
+  )
 }
 // Props scale as a whole, so keep one unit-sized copy of each. Give a style on
 // its own for its usual look, or a piece for exactly how that piece looks.
 export function propModel(o) {
   if (typeof o === 'string') return original({ style: o })
-  const key = propKey(o)
-  if (!key) return original(o)
+  const usual = original(o),
+    key = propKey(o)
+  if (!key) return usual
   const id = o.style + key
   let model = shaped.get(id)
-  if (model) {
-    // The ones used last stay longest.
-    shaped.delete(id)
-    shaped.set(id, model)
-    return model
-  }
-  const { type } = propStyles[o.style],
-    size = unit(o)
-  let geometry = type
-    ? buildGeneric(type, o.form, size)
-    : deform(original(o).geometry.clone(), o.form)
-  if (geometry.index) geometry = geometry.toNonIndexed()
-  if (o.material) {
-    const [w, h, d] = size
-    geometry.scale(w, h, d)
-    coat(geometry, { w, d, material: o.material, sideColor: o.sideColor })
-    geometry.scale(1 / w, 1 / h, 1 / d)
-  }
-  geometry.computeVertexNormals()
-  model = {
-    geometry,
-    material: plainMaterial(),
-    size: original(o).size,
+  // The ones used last stay longest.
+  if (model) shaped.delete(id)
+  else {
+    const { type } = propStyles[o.style]
+    // Its own settings are bent into the model as it is built.
+    const levels = type
+      ? [worn({ ...o, form: undefined }, buildGeneric(type, o.form, unit(o)))]
+      : usual.levels.map((level) => worn(o, level))
+    model = { geometry: levels[0], levels, size: usual.size }
   }
   shaped.set(id, model)
   if (shaped.size > 500) {
-    const [oldest, { geometry }] = shaped.entries().next().value
-    geometry.dispose()
+    const [oldest, { levels }] = shaped.entries().next().value
+    for (const level of levels) level.dispose()
     shaped.delete(oldest)
   }
   return model
 }
-const plainMaterial = () => new T.MeshStandardMaterial({ vertexColors: true, flatShading: true })
 function original({ style: id }) {
   if (!baked.has(id)) {
-    const { type } = propStyles[id]
+    const { type, species, build } = propStyles[id]
+    let levels,
+      size = new T.Vector3()
     if (type) {
-      const { size } = types[type]
-      baked.set(id, {
-        geometry: buildGeneric(type, undefined, size),
-        material: plainMaterial(),
-        size: new T.Vector3(...size),
-      })
-      return baked.get(id)
+      size.set(...types[type].size)
+      levels = [buildGeneric(type, undefined, size.toArray())]
+    } else {
+      if (species) levels = plantModel(species[0], species[1]).map((level) => level.clone())
+      else {
+        const s = site()
+        build(s)
+        levels = [bake(s.blocks)]
+      }
+      // Fit it to one unit each way, standing on the ground.
+      levels[0].computeBoundingBox()
+      const { min, max } = levels[0].boundingBox,
+        floor = species ? 0 : Math.min(0, min.y)
+      size.set(max.x - min.x, max.y - floor, max.z - min.z)
+      for (const level of levels)
+        level
+          .translate(-(min.x + max.x) / 2, -floor, -(min.z + max.z) / 2)
+          .scale(1 / size.x, 1 / size.y, 1 / size.z)
+      if (species) size.multiplyScalar(species[2])
     }
-    const s = site()
-    propStyles[id].build(s)
-    const { geometry: g, material } = bake(s.blocks)
-    g.computeBoundingBox()
-    const size = g.boundingBox.getSize(new T.Vector3()),
-      centre = g.boundingBox.getCenter(new T.Vector3()),
-      floor = Math.min(0, g.boundingBox.min.y)
-    size.y = g.boundingBox.max.y - floor
-    g.translate(-centre.x, -floor, -centre.z)
-    g.scale(1 / size.x, 1 / size.y, 1 / size.z)
-    g.computeVertexNormals()
-    baked.set(id, { geometry: g, material, size })
+    levels.forEach(share)
+    baked.set(id, { geometry: levels[0], levels, size })
   }
   return baked.get(id)
 }

@@ -1,9 +1,11 @@
+import { Color, SRGBColorSpace } from 'three'
 import { portals } from './portal.js'
 import { hasLagoon } from '../solara-isles/wave-park.js'
 import { isleSites, islandPaths, atLava } from '../solara-isles/isles.js'
 import { riftSites, paths } from '../saffron-rift/rift.js'
-import { buildAtlas, highlandLabels } from '../../ui/map.js'
+import { buildAtlas, highlandLabels } from '../../ui/atlas.js'
 import { worldZones } from './areas.js'
+import { worlds } from '../registry.js'
 import { roads as routes } from '../highland-park/valley.js'
 
 export function createNavigation({
@@ -14,10 +16,11 @@ export function createNavigation({
   race,
   rings,
   fieldFloor,
+  tint,
 }) {
   const { region, surface, water, mountain } = terrain
   const { height } = surface
-  const { wet, waterAt } = water
+  const { wet } = water
   const { areas, trails, sliceAreas, coinAreas } = collections
   const { mountainPath, traverse } = mountain
   const chart = document.createElement('canvas')
@@ -29,7 +32,7 @@ export function createNavigation({
     refreshAtlas,
     drawAtlas,
     placeList,
-    labelFor,
+    atlasDetails,
     climateFor,
     zones: [],
   }
@@ -95,25 +98,32 @@ export function createNavigation({
       }
     return { paths: routes, summit: traverse, labels: highlandLabels }
   }
-  function labelFor(index) {
-    return atlasDetails().labels[index]
-  }
 
   function climateFor(level) {
     if (!level) return region.climate
     return hasLagoon(level) ? 'isles' : level === 2 ? 'rift' : 'highland'
   }
 
-  function terrainDetails() {
+  // A world file can be made of anything, so its chart takes the colours of its ground.
+  const tone = new Color(),
+    seen = {}
+  function groundColour(x, z) {
+    tint(x, z, tone).getRGB(seen, SRGBColorSpace)
+    return [seen.r * 255, seen.g * 255, seen.b * 255]
+  }
+  // What the chart needs to know about the ground under it.
+  function groundDetails() {
+    const { file } = region,
+      { name, token } = worlds[region.worldIndex]
     return {
-      isles: region.wide,
-      rift: region.rift,
-      blank: !!region.file,
-      name: region.file?.name,
+      wide: region.wide,
+      own: !file,
+      colourAt: file && groundColour,
+      name: file?.name ?? name,
+      token: region.token ?? token,
       climate: region.climate,
       height,
       wet,
-      waterAt,
       lavaAt: (x, z) => region.lavaAt?.(x, z) !== undefined || (region.isles && atLava(x, z)),
       platforms,
     }
@@ -121,15 +131,9 @@ export function createNavigation({
 
   function refreshAtlas(level) {
     if (level) {
-      // Courses sit over their own ground. The route itself is drawn live.
+      // Courses are drawn live.
       navigation.zones = []
-      navigation.atlas = buildAtlas(chart, {
-        ...terrainDetails(),
-        level: true,
-        climate: climateFor(level),
-        platforms: [],
-        detail: 1.5,
-      })
+      navigation.atlas = null
       return
     }
     const list = placeList()
@@ -137,27 +141,13 @@ export function createNavigation({
     const zones = new Map(navigation.zones.map((zone) => [zone.id, zone]))
     // Keep live references: pickups update the found count on each area.
     if (!region.file) list.forEach((area, i) => (area.zone = zones.get('area:' + i)))
-    navigation.atlas = buildAtlas(chart, {
-      ...terrainDetails(),
-      areas: list,
-      runs,
-      portalPad: navigation.portalPad,
-      mountainPath,
-      ...atlasDetails(),
-    })
+    drawAtlas({ areas: list, runs, mountainPath, ...atlasDetails() })
   }
 
-  // Studio repaints the same chart from edited ground, paths and areas.
+  // Studio paints the same chart from edited ground, paths and areas.
   function drawAtlas(options) {
-    navigation.atlas = buildAtlas(chart, {
-      ...terrainDetails(),
-      ...(options.level || options.blank
-        ? { labels: [] }
-        : { runs, mountainPath, ...atlasDetails() }),
-      portalPad: options.blank ? undefined : navigation.portalPad,
-      ...options,
-    })
-    return navigation.atlas
+    const details = { ...groundDetails(), portalPad: navigation.portalPad, ...options }
+    return (navigation.atlas = buildAtlas(chart, details))
   }
   return navigation
 }
