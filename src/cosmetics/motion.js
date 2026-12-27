@@ -494,9 +494,9 @@ export function createMotion({
 
     // Kilts and skirts part round the thighs.
     limbs.forEach(({ legNow }, i) => {
-      const push_ = sin(clamp(2 * Math.asin(clamp(legNow.x, -1, 1)), -1.3, 1.3))
-      stride.setComponent(i * 2, max(0, push_))
-      stride.setComponent(i * 2 + 1, max(0, -push_))
+      const swept = sin(clamp(2 * Math.asin(clamp(legNow.x, -1, 1)), -1.3, 1.3))
+      stride.setComponent(i * 2, max(0, swept))
+      stride.setComponent(i * 2 + 1, max(0, -swept))
     })
     levitate(dt, rise, speed, lean, still ? 0 : 1)
     // Air and gravity pull loose cloth one way. Find it in the body's own frame.
