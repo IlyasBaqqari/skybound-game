@@ -160,7 +160,10 @@ export function createRecovery({
     calmFlow()
     chase.bankPitch = 0
     park.reset()
-    powerState.grade = 0
+    powerState.grade = powerState.tip.pitch = powerState.tip.roll = 0
+    player.leap = player.soar = null
+    // Settles every spring, so nothing of the last lean carries over.
+    avatar.articulate(0, { limp: true })
     abilities.flash = 0
     chargeFX.reset()
     powerState.hover = powerState.powerHold = null
