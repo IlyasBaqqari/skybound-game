@@ -283,11 +283,6 @@ export function waterSpray(scene) {
     pool.end()
   }
   return {
-    // What the water here looks like in the body of a splash.
-    // Water droplets in the air, for tests.
-    get airborne() {
-      return drops.length
-    },
     impact,
     drip,
     step,

@@ -31,10 +31,8 @@ export function createWorldScene({
   }
 
   function clearObjects() {
-    blocks.children.forEach((o) => {
-      o.geometry.dispose()
-      o.material.dispose()
-    })
+    // Every world shares the same materials, so those stay compiled.
+    blocks.children.forEach((o) => o.geometry.dispose())
     blocks.clear()
     bolts.forEach((b) => world.remove(b.o))
     bolts.length = 0
