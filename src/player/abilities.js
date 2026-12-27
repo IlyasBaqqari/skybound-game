@@ -17,7 +17,7 @@ export const types = {
 const $ = (id) => document.getElementById(id)
 const meter = $('bank')
 // Front faces of the pickups. Two chevrons or three angular wake stripes.
-const glyphs = {
+export const glyphs = {
   jump: 'M4.5 10.6 12 4.5l7.5 6.1M4.5 19.5l7.5-6.1 7.5 6.1',
   dash: 'M4.5 4.5l6.1 7.5-6.1 7.5M13.4 4.5l6.1 7.5-6.1 7.5',
   surf: 'M3 5l6 3.4 6-3.4 6 3.4M3 10.3l6 3.4 6-3.4 6 3.4M3 15.6l6 3.4 6-3.4 6 3.4',

@@ -3,7 +3,8 @@ import { createFlame, createTrail } from '../effects/energy.js'
 import { kinds, particlePool } from '../effects/particles.js'
 import { column } from '../effects/column.js'
 import { createOrb } from '../effects/orb.js'
-import { createPieces, drawBoard, loadPhoto } from './jigsaw.js'
+import { createAura } from '../effects/aura.js'
+import { createPieces, drawBoard, loadPicture } from './jigsaw.js'
 const $ = (id) => document.getElementById(id)
 const { sin, cos, PI, hypot } = Math
 const puzzles = [
@@ -130,6 +131,19 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
     dialog.showModal()
     dialog.scrollTop = 0
     $('puzzleDone').focus({ preventScroll: true })
+    smoothOver(performance.now() + 1000)
+  }
+  // Once the last piece has landed, the cuts melt away and leave the whole picture.
+  function smoothOver(start) {
+    const { bits, total, picture } = theme
+    const melt = (now) => {
+      if (!dialog.open) return
+      const seams = Math.min(1, 1 - (now - start) / 700)
+      if (seams < 1)
+        drawBoard($('picture'), $('lastTile'), picture, { bits, total, seams: Math.max(0, seams) })
+      if (seams > 0) requestAnimationFrame(melt)
+    }
+    requestAnimationFrame(melt)
   }
   function refresh(last = -1) {
     const { count: n, power, total, tint } = theme
@@ -145,10 +159,11 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
     button.querySelector('span').textContent = n + '/' + total
     const board = $('picture'),
       piece = $('lastTile')
-    drawBoard(board, piece, theme.photo?.image, {
+    drawBoard(board, piece, theme.picture, {
       bits: theme.bits,
       total,
       lifted: celebrate ? last : -1,
+      seams: finished && !celebrate ? 0 : 1,
     })
     $('puzzleTitle').textContent = finished ? power : theme.place
     dialog.querySelector('small').textContent = finished
@@ -193,10 +208,12 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
       return { root, icon: orb.mesh, orb, i, rest: 0 }
     }
     const icon = jigsaw.meshes[i],
-      halo = sprite(glow, gold, 3.2),
+      aura = createAura(),
       beam = column(gold)
-    root.add(halo, icon, beam)
-    return { root, icon, halo, beam, i, piece: true, rest: 0 }
+    // The light rides on the piece, so they rise and fall together.
+    icon.add(aura.mesh)
+    root.add(icon, beam)
+    return { root, icon, aura, beam, i, piece: true, rest: 0 }
   })
   const fx = effects(scene, glow, light, speedAura)
   // A borrowed run has to end before the next one, except at the buoys that top it up.
@@ -245,11 +262,15 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
       if (index < 0) return
       theme = stats[index]
       theme.sites = pieces
-      // The photo is only read the first time a world is visited.
-      theme.photo ??= loadPhoto(theme.kind, () => refresh())
+      // The picture is only drawn the first time a world is visited.
+      const world = theme
+      if (!world.picture)
+        loadPicture(world.kind, (picture) => {
+          world.picture = picture
+          if (world === theme) refresh()
+        })
       refresh()
-      jigsaw.dress(theme.tint, theme.photo, theme.total)
-      for (const o of items) if (o.piece) o.halo.material.color.set(theme.tint)
+      jigsaw.paint(theme.tint)
       for (const [i, p] of pieces.entries()) {
         const o = items[i]
         o.root.position.set(p.x, p.y + 1.5, p.z)
@@ -320,11 +341,10 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
           continue
         }
         const dist = pos.distanceTo(o.root.position)
-        o.halo.material.opacity = 0.76 + 0.16 * sin(time * 3 + o.i)
         o.icon.rotation.y = yaw + 0.42 * sin(time * 2 + o.i)
         const lit = scan > 0
         o.beam.material.color.set(lit ? 0x36ff70 : theme.tint)
-        o.halo.material.color.set(lit ? 0x4dff80 : theme.tint)
+        o.aura.show(lit ? 0x4dff80 : theme.tint, time)
         o.beam.material.opacity = lit
           ? 0.87 + 0.11 * sin(playTime * 8)
           : 0.34 *

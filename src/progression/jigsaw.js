@@ -1,23 +1,85 @@
 import * as T from 'three'
 import { cushion, enamel } from '../worlds/shared/tokens.js'
-import jump from '../../assets/puzzles/jump.webp'
-import dash from '../../assets/puzzles/dash.webp'
-import run from '../../assets/puzzles/run.webp'
+import { glyphs, types } from '../player/abilities.js'
+import { face, lip } from '../ui/badge.js'
+import jump from '../../assets/puzzles/jump.svg'
+import dash from '../../assets/puzzles/dash.svg'
+import run from '../../assets/puzzles/run.svg'
 
-// Each world's puzzle shows the power it unlocks, in a photo cut into four columns.
-// The pieces in the world carry their own part of the same photo.
-const photos = { jump, dash, surf: run }
+// Each world's puzzle is a drawing of the place with the badge it unlocks in the middle.
+const scenes = { jump, dash, surf: run }
 const width = 800,
   height = 600,
   columns = 4,
   cell = width / columns
 
-const loader = new T.TextureLoader()
-export function loadPhoto(kind, ready) {
-  const texture = loader.load(photos[kind], ready)
-  texture.colorSpace = T.SRGBColorSpace
-  texture.anisotropy = 4
-  return texture
+export function loadPicture(kind, ready) {
+  const scene = new Image()
+  scene.onload = () => {
+    const picture = document.createElement('canvas')
+    picture.width = width
+    picture.height = height
+    const c = picture.getContext('2d')
+    c.drawImage(scene, 0, 0, width, height)
+    drawBadge(c, kind)
+    ready(picture)
+  }
+  scene.src = scenes[kind]
+}
+
+// The badge from the Gear menu, large, in front of the sun.
+function drawBadge(c, kind) {
+  const tint = new T.Color(types[kind].color)
+  const mix = (part, other) => '#' + tint.clone().lerp(new T.Color(other), part).getHexString()
+  const under = mix(0.7, '#0a1c26')
+  const fill = (path, color) => {
+    c.fillStyle = c.strokeStyle = color
+    c.lineWidth = 9
+    c.fill(path)
+    c.stroke(path)
+  }
+  c.save()
+  c.translate(width / 2, 280)
+  c.scale(3.3, 3.3)
+  c.translate(-50, -50)
+  c.lineJoin = c.lineCap = 'round'
+  const hoop = new Path2D()
+  hoop.arc(50, 50, 45, 0, 2 * Math.PI)
+  c.fillStyle = '#fdeec6'
+  c.fill(hoop)
+  for (const [drop, color] of [
+    [2.5, under],
+    [0, '#fffaf0'],
+  ]) {
+    c.lineWidth = 6
+    c.strokeStyle = color
+    c.save()
+    c.translate(0, drop)
+    c.stroke(hoop)
+    c.restore()
+  }
+  c.save()
+  c.translate(0, 3.5)
+  fill(new Path2D(lip), under)
+  c.restore()
+  fill(new Path2D(lip), mix(0.25, '#ffffff'))
+  fill(new Path2D(face), mix(0.08, '#12324a'))
+  // The emblem is drawn in a box of 24.
+  c.translate(50, 50)
+  c.scale(1.5, 1.5)
+  c.translate(-12, -12)
+  c.lineWidth = kind === 'surf' ? 2.6 : 3.4
+  const emblem = new Path2D(glyphs[kind])
+  for (const [drop, color] of [
+    [1.2, under],
+    [0, '#fffdf4'],
+  ]) {
+    c.translate(0, drop)
+    c.strokeStyle = color
+    c.stroke(emblem)
+    c.translate(0, -drop)
+  }
+  c.restore()
 }
 
 // One side of a piece, from 0 to 200 along it. The knob sits between two of these curves.
@@ -71,10 +133,10 @@ function tile(i, total) {
 }
 
 // Lay the found pieces on the board. `lifted` goes on its own layer, ready to drop in.
-export function drawBoard(board, layer, photo, { bits, total, lifted = -1 }) {
+// `seams` is how deep the cuts between pieces look, from 1 down to 0 for a whole picture.
+export function drawBoard(board, layer, picture, { bits, total, lifted = -1, seams = 1 }) {
   const c = board.getContext('2d'),
-    over = layer.getContext('2d'),
-    whole = bits === (1 << total) - 1
+    over = layer.getContext('2d')
   over.clearRect(0, 0, width, height)
   c.fillStyle = '#0e2227'
   c.fillRect(0, 0, width, height)
@@ -91,21 +153,26 @@ export function drawBoard(board, layer, photo, { bits, total, lifted = -1 }) {
     c.lineWidth = 1.5
     c.stroke(path)
   }
+  if (!picture) return
+  // A whole picture goes down in one, so no gaps show through where the seams have faded.
+  if (seams < 1) c.drawImage(picture, 0, 0)
   for (const [path, found, i] of pieces) {
-    if (!found || !photo) continue
+    if (!found) continue
     const on = i === lifted ? over : c
-    on.save()
-    on.shadowColor = '#04101399'
-    on.shadowBlur = 12
-    on.shadowOffsetY = 5
-    on.fillStyle = '#0a1a1e'
-    on.fill(path)
-    on.restore()
+    if (seams === 1) {
+      on.save()
+      on.shadowColor = '#04101399'
+      on.shadowBlur = 12
+      on.shadowOffsetY = 5
+      on.fillStyle = '#0a1a1e'
+      on.fill(path)
+      on.restore()
+    }
     on.save()
     on.clip(path)
-    on.drawImage(photo, 0, 0, width, height)
-    // Card has a lit top edge and a shaded bottom one. They settle once the picture is whole.
-    on.globalAlpha = whole ? 0.4 : 1
+    if (seams === 1) on.drawImage(picture, 0, 0)
+    // Card has a lit top edge and a shaded bottom one.
+    on.globalAlpha = seams
     on.lineWidth = 7
     for (const [shift, color] of [
       [-2.5, '#06151a80'],
@@ -118,55 +185,41 @@ export function drawBoard(board, layer, photo, { bits, total, lifted = -1 }) {
       on.restore()
     }
     on.restore()
-    on.strokeStyle = whole ? '#06151a66' : '#06151ab3'
-    on.lineWidth = 2
+    on.globalAlpha = 0.1 + 0.6 * seams
+    on.strokeStyle = '#06151a'
+    on.lineWidth = 1 + seams
     on.stroke(path)
+    on.globalAlpha = 1
   }
 }
 
-// The floating piece: a thick rim in the world's colour, holding a piece of the photo.
-const size = 1.24
+// Point the front and back straight out, or the rounded edge shades creases across them.
+function flatten(geometry) {
+  const { position, normal } = geometry.attributes
+  for (let i = 0; i < position.count; i += 3) {
+    const z = position.getZ(i)
+    if (position.getZ(i + 1) !== z || position.getZ(i + 2) !== z) continue
+    for (let n = i; n < i + 3; n++) normal.setXYZ(n, 0, 0, Math.sign(z))
+  }
+}
+
+// The floating pieces: thick, rounded and all one colour.
+const pieceSize = 1.24
 export function createPieces(count) {
-  const scale = size / cell
+  const scale = pieceSize / cell
   const shape = trace(new T.Shape(), -cell / 2, -cell / 2, cell, cell, [1, -1, -1, 1], 16)
-  const part = (thick, round, offset) =>
-    cushion(shape, thick / scale, round / scale, 1, {
-      curves: 8,
-      layers: 3,
-      offset: offset / scale,
-    }).scale(scale, scale, scale)
-  const frame = part(0.32, 0.07, -0.045),
-    front = part(0.37, 0.025, -0.075)
-  const rim = enamel(0xffffff, 0.45),
-    face = enamel(0xffffff, 0.35)
-  const spots = front.getAttribute('position')
-  const pieces = Array.from({ length: count }, () => {
-    const cut = new T.BufferGeometry()
-    for (const name of ['position', 'normal', 'color'])
-      cut.setAttribute(name, front.getAttribute(name))
-    cut.setAttribute('uv', new T.BufferAttribute(new Float32Array(spots.count * 2), 2))
-    const mesh = new T.Mesh(frame, rim)
-    mesh.add(new T.Mesh(cut, face))
-    return { mesh, uv: cut.getAttribute('uv') }
-  })
-  const { clamp } = T.MathUtils
+  const solid = cushion(shape, 0.36 / scale, 0.1 / scale, 1, {
+    curves: 8,
+    layers: 5,
+    offset: -0.06 / scale,
+  }).scale(scale, scale, scale)
+  flatten(solid)
+  const colour = enamel(0xffffff, 0.42)
   return {
-    meshes: pieces.map((p) => p.mesh),
-    // Give every piece the world's colour and its own part of the photo, clear of the border.
-    dress(tint, photo, total) {
-      rim.color.set(tint)
-      rim.emissive.set(tint)
-      face.map = face.emissiveMap = photo
-      face.needsUpdate = true
-      const across = cell / width / size,
-        up = cell / height / size
-      pieces.slice(0, total).forEach(({ uv }, i) => {
-        const u = clamp(((i % columns) + 0.5) / columns, 0.2, 0.8),
-          v = clamp(1 - (Math.floor(i / columns) + 0.5) / rowsOf(total), 0.27, 0.73)
-        for (let n = 0; n < spots.count; n++)
-          uv.setXY(n, u + spots.getX(n) * across, v + spots.getY(n) * up)
-        uv.needsUpdate = true
-      })
+    meshes: Array.from({ length: count }, () => new T.Mesh(solid, colour)),
+    paint(tint) {
+      colour.color.set(tint)
+      colour.emissive.set(tint)
     },
   }
 }

@@ -7,8 +7,8 @@ const hexagon = (r) =>
     })
     .join('L') +
   'Z'
-const lip = hexagon(29)
-const face = hexagon(23)
+export const lip = hexagon(29)
+export const face = hexagon(23)
 
 // The enamel badge for a power: a hexagon in an ivory hoop, with its emblem raised in the
 // middle. Its colour comes from --tint. While the puzzle is unfinished, the hoop fills up.
