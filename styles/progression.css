@@ -1,14 +1,14 @@
 /* Lessons, and the flight over a world on the first visit. */
 #lesson{width:min(428px,92vw);max-height:92dvh;padding:0;overflow:auto;}
-#lesson svg{display:block;width:100%;height:auto;color:var(--ink);background:linear-gradient(#1e3c44,#48899e)}
+#lesson img{display:block;width:100%;height:auto;object-fit:cover}
 #lesson article{padding:24px}
 #lesson *{touch-action:pan-y}
 #lesson small{margin:0;color:var(--ink);text-transform:uppercase;letter-spacing:1.5px;font-weight:700}
 #lesson h2{text-transform:uppercase;font:italic 800 34px/1 'Barlow Condensed';margin:7px 0 16px}
-#lesson p{line-height:1.4;margin:8px 0}
+#lesson p{line-height:1.4;margin:8px 0;text-wrap:pretty}
 #lesson p+p{color:#e1dbcc;font-size:15px}
 #lesson button{background:var(--ink);color:var(--deep);font-weight:800;margin-top:20px;width:100%;height:44px}
-/* Keep the drawing above the copy, including on landscape phones. */
+/* Keep the picture above the copy, including on landscape phones. */
 @media(max-height:530px){
  #lesson{width:min(73dvh,306px,92vw);max-height:96dvh}
  #lesson article{padding:16px 17px 18px}
@@ -19,7 +19,7 @@
 }
 @media(max-height:420px){
  #lesson{width:min(73dvh,270px,92vw)}
- #lesson svg{height:30dvh}
+ #lesson img{height:30dvh}
  #lesson article{padding:9px 14px 10px}
  #lesson h2{font-size:23px;margin:3px 0 6px}
  #lesson p,#lesson p+p{font-size:13px;line-height:1.22;margin:4px 0}
@@ -27,7 +27,7 @@
 }
 @media(max-height:340px){
  #lesson{width:min(76dvh,92vw)}
- #lesson svg{height:27dvh}
+ #lesson img{height:27dvh}
  #lesson article{padding:7px 12px 9px}
  #lesson small{font-size:11px}
  #lesson button{height:36px}

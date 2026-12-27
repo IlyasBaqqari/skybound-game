@@ -180,7 +180,7 @@ All 15 Highland Park local runs start at either mint gate. Follow the highlighte
 
 ## Timed routes
 
-There are 28 courses. Each new technique starts with an illustrated card. Read it before the clock starts, then use **Pause → Review technique** to revisit it. On each course, follow the arrows between gates. You can cut corners or skip intermediate landings for a faster time.
+There are 28 courses. Each new technique starts with a card showing the move in play. Read it before the clock starts, then use **Pause → Review technique** to revisit it. On each course, follow the arrows between gates. You can cut corners or skip intermediate landings for a faster time.
 
 Choose Levels in Pause to open the board. Each set is a pinned card. Select one to see what it teaches, its reward and its levels.
 

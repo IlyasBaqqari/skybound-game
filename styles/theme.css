@@ -15,7 +15,7 @@ body{
 body{margin:0;background:#96d1ea;color:white;font:600 16px Barlow,sans-serif;overflow:hidden}
 canvas{display:block}
 [hidden]{display:none!important}
-svg:where(:not(#brand svg,.logo svg,#lesson svg,.actionMark,.flightMark)){width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+svg:where(:not(#brand svg,.logo svg,.actionMark,.flightMark)){width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .actionMark{display:block;stroke:currentColor;fill:none;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .panel,button{background:var(--dark);border-radius:var(--round-m);padding:0 16px;height:48px;gap:10px}
 .panel{display:flex;align-items:center;box-shadow:var(--shade)}
