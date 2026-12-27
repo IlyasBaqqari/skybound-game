@@ -54,6 +54,8 @@ export function createHistory(studio) {
     return { draft: copy, music: studio.music, selected: studio.selected }
   }
   function change(soil = false) {
+    // Any edit can cover the ground or clear it, so plant the grass again once it's done.
+    studio.bare = true
     // Scrolling a number through many values is one step back.
     if (chrome.scrub.joins()) return setDirty(true)
     past.push(snapshot(soil))

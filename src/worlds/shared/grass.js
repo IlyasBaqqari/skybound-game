@@ -191,7 +191,8 @@ export function createGrass({ scene, surface, water, region, session, platforms,
         Math.abs(x) < region.limit + 40 &&
         Math.abs(z) < region.limit + 40 &&
         !blocked[v * span + u] &&
-        !water.wet(x, z)
+        !water.wet(x, z) &&
+        surface.liquidAt?.(x, z)?.kind !== 'Lava'
       ) {
         tint(x, z, shade)
         const { r, g, b } = shade
