@@ -22,9 +22,9 @@ export function flightTrials(scene, prefix, routes) {
 function flightTrial(scene, prefix, { name, launch, course }) {
   const hoops = new T.Group()
   scene.add(hoops)
-  const metal = new T.MeshStandardMaterial({ color: 0x663a46, roughness: 0.6 })
-  const light = new T.MeshBasicMaterial({ color: 0xffa338 })
-  const mint = new T.MeshBasicMaterial({ color: 0x44ffde })
+  const metal = new T.MeshStandardMaterial({ color: 0x663a46, roughness: 0.6, transparent: true })
+  const light = new T.MeshBasicMaterial({ color: 0xffa338, transparent: true })
+  const mint = new T.MeshBasicMaterial({ color: 0x44ffde, transparent: true })
   const rim = new T.TorusGeometry(13.73, 0.54, 10, 64),
     inner = new T.TorusGeometry(13, 0.36, 10, 64)
   const gates = course.map(([x, y, z], i) => {
@@ -39,9 +39,18 @@ function flightTrial(scene, prefix, { name, launch, course }) {
   })
   const key = prefix + name
   let next = 0,
-    time = 0
+    time = 0,
+    shown = 0
+  const last = new T.Vector3(Infinity)
+  // Hoops fade as the runner comes and goes. A respawn is under a wipe, so they're just there.
+  function show(near, pos, dt) {
+    const moved = last.distanceTo(pos) > 20
+    last.copy(pos)
+    shown = moved ? +near : T.MathUtils.clamp(shown + (near ? dt : -dt) * 1.4, 0, 1)
+    hoops.visible = shown > 0
+    for (const material of [metal, light, mint]) material.opacity = shown * shown * (3 - 2 * shown)
+  }
   function reset() {
-    hoops.visible = false
     next = 0
     time = 0
     for (const g of gates) g.visible = true
@@ -57,9 +66,10 @@ function flightTrial(scene, prefix, { name, launch, course }) {
     },
     step(dt, pos, flying, notify) {
       if (!flying && next) reset()
-      hoops.visible =
+      const near =
         !!next || (pos.y > launch[1] - 58 && Math.hypot(pos.x - launch[0], pos.z - launch[2]) < 109)
-      if (!flying || !hoops.visible) return
+      show(near, pos, dt)
+      if (!flying || !near) return
       const goal = gates[next],
         d = pos.distanceTo(goal.position)
       if (next && (pos.y < goal.position.y - 20 || d > 115)) {
