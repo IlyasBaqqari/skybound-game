@@ -348,12 +348,11 @@ export function createSky({ geometry, scene, getFocus }) {
     box(g, 0xa9683a, 0, -3.25, 0, 0.84, 0.6, 0.84, 0.1)
     box(g, 0x6f4327, 0, -2.94, 0, 0.94, 0.12, 0.94, 0.05)
   }
-  balloon(-25, 14, -52, 1.6, orange)
-  balloon(23, 15, -65, 2, 0xe4574a)
-  balloon(12, 12, 46, 1.5, orange)
-  balloon(-190, 87, -172, 4, orange)
-  balloon(132, 69, -123, 4, 0xe4574a)
-  balloon(172, 90, 184, 5, orange)
+  // A few, well above the peaks and far apart.
+  balloon(-110, 178, -300, 7, orange)
+  balloon(290, 196, -70, 6.5, 0xe4574a)
+  balloon(-270, 188, 150, 7, orange)
+  balloon(130, 205, 290, 6.5, 0xe4574a)
   batch(scenery)
 
   function setClimate(index) {
