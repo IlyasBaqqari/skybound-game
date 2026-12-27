@@ -19,6 +19,7 @@ export class FollowCamera {
     this.bankPitch = 0
     this.tilt = 0
     this.tiltPose = 0
+    this.reach = 1
     this.aim = new Vector3()
     this.sample = new Vector3()
   }
@@ -73,7 +74,7 @@ export class FollowCamera {
     camera.position.y -= zoomPose * 0.715
     // Looking at the surface over a diver keeps the bed and banks out of the way.
     aim.set(pos.x, Math.max(pos.y + 1.4, this.driest(pos)), pos.z)
-    if (settings.avoidsWalls) this.avoidObstructions()
+    if (settings.avoidsWalls) this.avoidObstructions(dt)
     camera.position.y = Math.max(camera.position.y, this.driest(camera.position))
     camera.rotation.set(-angle, yaw + aimTurn, 0, 'YXZ')
     return aim
@@ -96,22 +97,28 @@ export class FollowCamera {
     return false
   }
 
-  avoidObstructions() {
+  avoidObstructions(dt) {
     const { aim, camera, sample, zoomPose } = this
+    const blocked = (part) => this.obstructed(sample.copy(aim).lerp(camera.position, part))
+    let open = 1
     for (let i = 1; i <= 22; i++) {
-      sample.copy(aim).lerp(camera.position, i / 22)
-      if (!this.obstructed(sample)) continue
-      const fraction = Math.max(0.07, (i - 1) / 22)
-      sample.copy(aim).lerp(camera.position, fraction)
-      camera.position.copy(sample)
-      // In a tight space, keep the runner from filling the entire view.
-      if (zoomPose > 0.01) {
-        const widen =
-          (2 * Math.atan(Math.tan((camera.fov * Math.PI) / 360) / fraction) * 180) / Math.PI
-        camera.fov = lerp(camera.fov, Math.min(85, widen), zoomPose)
-        camera.updateProjectionMatrix()
-      }
+      if (!blocked(i / 22)) continue
+      // Find the exact spot, so the camera doesn't hop between steps along a wall.
+      open = (i - 1) / 22
+      for (let half = 1 / 44; half > 0.001; half /= 2) if (!blocked(open + half)) open += half
       break
+    }
+    // Ease in and out, or grazing the edge of a wall makes it flicker between the two.
+    open = Math.max(0.07, open)
+    this.reach = damp(this.reach, open, open < this.reach ? 18 : 6, dt)
+    if (this.reach > 0.999) return
+    camera.position.lerpVectors(aim, camera.position, this.reach)
+    // In a tight space, keep the runner from filling the entire view.
+    if (zoomPose > 0.01) {
+      const widen =
+        (2 * Math.atan(Math.tan((camera.fov * Math.PI) / 360) / this.reach) * 180) / Math.PI
+      camera.fov = lerp(camera.fov, Math.min(85, widen), zoomPose)
+      camera.updateProjectionMatrix()
     }
   }
 }
