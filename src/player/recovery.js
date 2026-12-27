@@ -226,6 +226,7 @@ export function createRecovery({
           ? 0
           : player.yaw
     pos.set(p.x, p.y, p.z + (p === race.start && !p.facing && !region.worldIndex ? 1.25 : 0))
+    if (region.worldIndex) trials.descent.settle(pos)
     player.camY = p.y
     player.apex = pos.y
     player.ground = p.surface || p
