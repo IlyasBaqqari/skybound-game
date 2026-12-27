@@ -230,10 +230,23 @@ export function volumes(game, getDraft) {
     tile.obj = obj
     group.add(obj)
   }
+  // Take a square out of the flat ground, unless the brush misses the surface there.
+  function claim(tile, op, k) {
+    if (hidden.has(k) || op.target === 'shapes') return
+    // A hole through a shape above can leave the ground alone.
+    const corners = [k, k + 1, k + grid.stride, k + grid.stride + 1]
+    if (
+      op.mode === 'Dig' &&
+      op.y - tipOf(op).rise > Math.max(...corners.map((n) => surface.heights[n])) + 0.2
+    )
+      return
+    hidden.add(k)
+    tile.cells.add(k)
+    landscapeSource.ground.cut(k, true)
+  }
   function update(op, defer = false) {
     const { xGrid: X, zGrid: Z, stride: s } = grid
-    const { ground } = landscapeSource,
-      { reach, rise } = tipOf(op)
+    const { reach } = tipOf(op)
     const i0 = Math.max(0, Math.floor(axisIndex(op.x - reach, -164, 76)) - 1)
     const i1 = Math.min(X.length - 2, Math.ceil(axisIndex(op.x + reach, -164, 76)))
     const j0 = Math.max(0, Math.floor(axisIndex(op.z - reach, -320, -92)) - 1)
@@ -248,21 +261,37 @@ export function volumes(game, getDraft) {
           tile.ops.push(op)
           touched.add(tile)
         }
-        const k = j * s + i
-        if (hidden.has(k) || op.target === 'shapes') continue
-        // A hole through a shape above can leave the ground alone.
-        if (
-          op.mode === 'Dig' &&
-          op.y - rise >
-            Math.max(...[k, k + 1, k + s, k + s + 1].map((n) => surface.heights[n])) + 0.2
-        )
-          continue
-        hidden.add(k)
-        tile.cells.add(k)
-        ground.cut(k, true)
+        claim(tile, op, j * s + i)
       }
     grid.cutMask = hidden
     if (!defer) for (const tile of touched) render(tile)
+  }
+  // The ground moved inside this box, so draw the holes there again.
+  function refresh({ x0, x1, z0, z1 }) {
+    const { xGrid: X, zGrid: Z, stride: s } = grid
+    for (const [key, tile] of regions) {
+      const i = (key % 1024) * 8,
+        j = (key >> 10) * 8,
+        iEnd = Math.min(i + 8, X.length - 1),
+        jEnd = Math.min(j + 8, Z.length - 1)
+      if (X[i] > x1 || X[iEnd] < x0 || Z[j] > z1 || Z[jEnd] < z0) continue
+      for (const k of tile.cells) {
+        hidden.delete(k)
+        landscapeSource.ground.cut(k, false)
+      }
+      tile.cells.clear()
+      for (const op of tile.ops) {
+        const { reach } = tipOf(op),
+          // The same squares update() gives this brush.
+          [u0, u1] = [op.x - reach, op.x + reach].map((x) => axisIndex(x, -164, 76)),
+          [v0, v1] = [op.z - reach, op.z + reach].map((z) => axisIndex(z, -320, -92))
+        for (let b = Math.max(j, Math.floor(v0) - 1); b < jEnd && b <= Math.ceil(v1); b++)
+          for (let a = Math.max(i, Math.floor(u0) - 1); a < iEnd && a <= Math.ceil(u1); a++)
+            claim(tile, op, b * s + a)
+      }
+      render(tile)
+    }
+    if (!playing) hold()
   }
   function reset() {
     for (const k of hidden) landscapeSource.ground.cut(k, false)
@@ -461,5 +490,18 @@ export function volumes(game, getDraft) {
       }
     }
   }
-  return { reset, clear, update, rebuild, land, stamp, terrain, hit, play, spans, openings }
+  return {
+    reset,
+    clear,
+    update,
+    refresh,
+    rebuild,
+    land,
+    stamp,
+    terrain,
+    hit,
+    play,
+    spans,
+    openings,
+  }
 }

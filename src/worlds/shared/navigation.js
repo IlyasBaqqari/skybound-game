@@ -141,6 +141,8 @@ export function createNavigation({
     const zones = new Map(navigation.zones.map((zone) => [zone.id, zone]))
     // Keep live references: pickups update the found count on each area.
     if (!region.file) list.forEach((area, i) => (area.zone = zones.get('area:' + i)))
+    // Studio paints its own chart once the draft is in place.
+    if (region.studio && (region.editing || !region.file)) return
     drawAtlas({ areas: list, runs, mountainPath, ...atlasDetails() })
   }
 
