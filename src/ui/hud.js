@@ -338,8 +338,9 @@ export function drawFlight(context, state) {
     ? ''
     : label + (ground ? '' : '   ' + Math.max(0, Math.round(clearance)) + ' m')
   const button = $('useGear')
-  button.hidden =
-    !item ||
+  // It keeps its place while there's no use for it, so nothing around it moves.
+  button.hidden = !item
+  button.disabled =
     swimming ||
     (item === 'glider'
       ? !canFly || (!autoChute && !canQueue && !chuteOn && clearance <= mechanics.flight.minHeight)

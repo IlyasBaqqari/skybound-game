@@ -42,7 +42,7 @@ Each world gets a short tour on the first visit. When control returns in Saffron
 - Move with WASD or the arrow keys. Drag to look, or turn with Z and X. Press M for the map.
 - With Auto-run off, double-tap W or Up within 270 ms and keep holding the second press to sprint. Release to slow down. At the open-world boundary your runner automatically turns inland.
 - Space jumps. Hold either Shift key to charge a stored power and release it to fire. Tap Shift to start a Super Run. Q uses your equipped gear and E starts a Flow Charge. O or G opens the Gear menu.
-- On touch screens, use the stick to move and swipe to look. Tap Sprint to toggle it. The jump arrow always jumps. Hold the coloured power button beside it to charge the next stored power. Gear and Flow Charge buttons appear when you can use them. In portrait, speed and altitude sit beside the map.
+- On touch screens, use the stick to move and swipe to look. Tap the runner to toggle sprinting. To put the stick on the right and the buttons on the left, switch on **Swap controls** in Settings. The jump arrow always jumps. Hold the coloured power button beside it to charge the next stored power. The gear button is dimmed until you can use it, and Flow Charge appears when it's ready. In portrait, speed and altitude sit beside the map.
 - R respawns you at your last checkpoint. Escape pauses the game. Pause also leads to Levels, Progress, Gear and Settings, which is empty for now. Tap the gear button beside the collectible count to open the Gear menu.
 - Switch on **Auto-run** in Pause to move forward automatically. Press W once to sprint and again to return to normal speed. Hold S, Down or pull the stick back to stop, including when using a portal. The setting is saved locally. Flight keeps manual controls.
 - The key list in the corner is on by default. Switch off **Show controls** in Pause to hide it for good. The rest of the HUD fades out after six seconds without input and returns as soon as you touch anything.
@@ -240,4 +240,4 @@ Press O or select the gear button to open the menu. It opens on Gear, with Outfi
 
 Pause, open Progress and select Reset progress. Cancel or press Escape to keep your save. Confirming permanently removes this browser’s Skybound ring, coin, slice and puzzle collections, portal access, gear, badge levels, outfits and wraps, level records and local course records in both directions. The screen wipes and you return to the welcome card at Meadow Run in the starter outfit. Training and first-visit tours start over.
 
-An update that changes how saves work starts everyone on a new game. Only your auto-run setting carries over.
+An update that changes how saves work starts everyone on a new game. Only how you like to play carries over: auto-run, swapped controls and whether the key list shows.

@@ -210,24 +210,29 @@ body{--bar:36px}
 /* Touch. The stick and buttons take the bottom corners, readings go beside the map. */
 #touch{display:none}
 @media(pointer:coarse),(max-width:650px){
- body{--foot:max(12px,env(safe-area-inset-bottom));--stick:112px;--thumb:80px}
+ body{--foot:max(12px,env(safe-area-inset-bottom));--stick:112px;--thumb:80px;--stick-edge:max(18px,env(safe-area-inset-left));--thumb-edge:max(12px,env(safe-area-inset-right))}
+ /* Everything in here is placed from the start or the end, so turning it round swaps the hands. */
  #touch{display:block}
+ .swapped{--stick-edge:max(18px,env(safe-area-inset-right));--thumb-edge:max(12px,env(safe-area-inset-left))}
+ .swapped #touch{direction:rtl}
+ :where(.swapped) #ready{grid-column:3;justify-self:start}
  :is(#help,#gearChip,#flowKey){display:none}
  #stick,#jump,#activate{position:absolute;border-radius:50%;background:#14292f80;border:2px solid #ffffff70}
- #stick{left:max(18px,env(safe-area-inset-left));bottom:34px;width:var(--stick);height:var(--stick);display:grid;place-items:center}
+ #stick{inset-inline-start:var(--stick-edge);bottom:34px;width:var(--stick);height:var(--stick);display:grid;place-items:center}
  #stick div{width:46px;height:46px;border-radius:50%;background:var(--cream)}
  #touch :is(#jump,#activate){display:grid;place-items:center;padding:0}
- #jump{right:var(--edge);bottom:34px;width:var(--thumb);height:var(--thumb);background:var(--accent);border-color:#ffd9b8}
- #activate{right:calc(var(--edge) + var(--thumb) + 10px);bottom:40px;width:62px;height:62px;border-color:var(--power);box-shadow:0 0 14px color-mix(in srgb,var(--power) 60%,transparent);
+ #jump{inset-inline-end:var(--thumb-edge);bottom:34px;width:var(--thumb);height:var(--thumb);background:var(--accent);border-color:#ffd9b8}
+ #activate{inset-inline-end:calc(var(--thumb-edge) + var(--thumb) + 10px);bottom:40px;width:62px;height:62px;border-color:var(--power);box-shadow:0 0 14px color-mix(in srgb,var(--power) 60%,transparent);
   background:radial-gradient(circle at 34% 26%,#ffffffb8 0 4%,#fff0 22%),radial-gradient(circle,color-mix(in srgb,var(--power) 45%,#10242c) 30%,var(--power))}
  #activate:active{filter:brightness(1.25)}
  #touch .actionMark{width:55%;height:55%;filter:drop-shadow(0 2px 1px #0e222747)}
- #touch #jump .actionMark{stroke-width:2.8}
+ #touch :is(#jump,#sprint) .actionMark{stroke-width:2.8}
  #activate[data-power=surf] .actionMark{stroke-width:2.25}
- #sprint{position:absolute;left:calc(max(18px,env(safe-area-inset-left)) + var(--stick)/2);bottom:calc(var(--stick) + 44px);transform:translateX(-50%);height:38px;font-size:14px;box-shadow:var(--shade)}
+ #sprint{position:absolute;inset-inline-start:calc(var(--stick-edge) + var(--stick)/2 - 23px);bottom:calc(var(--stick) + 44px);display:grid;place-items:center;width:46px;height:46px;padding:0;box-shadow:var(--shade)}
  #sprint[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
- #flightButtons{position:absolute;right:var(--edge);bottom:calc(var(--thumb) + 44px);display:flex;flex-direction:row-reverse;gap:8px}
+ #flightButtons{position:absolute;inset-inline-end:var(--thumb-edge);bottom:calc(var(--thumb) + 44px);display:flex;flex-direction:row-reverse;gap:8px}
  #flightButtons button{padding:0;width:46px;height:46px;box-shadow:var(--shade)}
+ #flightButtons button:disabled{opacity:.45}
  #flightButtons .flightMark{display:block;width:29px;height:29px;pointer-events:none}
  #flightButtons #useGear[aria-pressed=true]{background:var(--mint);color:#16323a}
  #flowCharge{color:var(--flow)}
@@ -265,12 +270,13 @@ body{--bar:36px}
  #practice,body:not(.free) #practice{top:calc(var(--hud-row) + 150px);font-size:13px;padding:8px 11px;max-width:74vw}
  #toast{font-size:21px;top:29%}
 }
-/* Held upright, the storage case stands over Jump and Flow has the gap between the thumbs. */
-@media(orientation:portrait) and (max-width:900px){
+/* Held upright, the storage case stands over Jump, with room for the gear buttons between them,
+   and Flow has the gap between the thumbs. */
+@media(orientation:portrait) and (max-width:900px) and (pointer:coarse),(orientation:portrait) and (max-width:650px){
  #fall{bottom:36%}
  #bank{display:block;bottom:0}
- #ready{position:absolute;right:var(--edge);bottom:calc(34px + var(--thumb,80px) + 12px)}
- body:has(#flightButtons button:not([hidden])) #ready{bottom:calc(34px + var(--thumb,80px) + 68px)}
+ #ready{position:absolute;right:var(--thumb-edge);bottom:calc(var(--thumb) + 102px)}
+ .swapped #ready{right:auto;left:var(--thumb-edge)}
  /* Slim enough to pass under the stick and Jump. */
  #points{position:absolute;left:50%;height:24px;transform:translateX(-50%);bottom:max(7px,env(safe-area-inset-bottom))}
 }
@@ -289,7 +295,18 @@ body{--bar:36px}
  #practice,body:not(.free) #practice{top:var(--pad);max-width:34vw}
  body:not(.free) #practice{top:calc(var(--pad) + 50px)}
 }
-@media(max-height:610px) and (orientation:landscape) and (pointer:coarse){#meter{right:calc(var(--edge) + 25dvh + 14px)}}
+@media(max-height:610px) and (orientation:landscape) and (pointer:coarse){#meter{right:calc(var(--edge) + max(25dvh + 14px,108px))}}
+/* On the smallest phones held sideways, stored powers stand over Flow, clear of the stick. */
+@media(max-width:660px) and (max-height:610px) and (orientation:landscape){
+ #bank{gap:6px}
+ #ready{grid-column:2;justify-self:center}
+}
+/* With hands swapped the stick is under the chart, so Sprint goes beside it, and so do the readings. */
+@media(max-height:380px) and (orientation:landscape){
+ .swapped #sprint{inset-inline-start:calc(var(--stick-edge) + var(--stick) + 10px);bottom:calc(11px + var(--stick)/2)}
+ .swapped #meter{right:calc(var(--stick-edge) + var(--stick) + 10px)}
+}
+@media(max-width:680px) and (max-height:380px) and (orientation:landscape){.swapped #ready{grid-column:2;justify-self:center}}
 /* In a narrow window the key list sits above the bar instead of beside it. */
 @media(max-width:1000px){#help{bottom:calc(var(--foot) + 60px)}}
 @media(max-width:1000px) and (max-height:480px){#help{display:none}}

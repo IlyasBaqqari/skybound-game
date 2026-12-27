@@ -6,7 +6,8 @@ export const versionKey = 'skybound-save-version'
 // How the player likes to play, not progress, so a new game keeps them.
 export const autoRunKey = 'skybound-auto-run'
 export const showKeysKey = 'skybound-show-keys'
-export const isChoice = (key) => key === autoRunKey || key === showKeysKey
+export const swapSidesKey = 'skybound-swap-sides'
+export const isChoice = (key) => [autoRunKey, showKeysKey, swapSidesKey].includes(key)
 
 // The developer tools keep their own keys under dev-, which aren't the game's.
 export const isGameKey = (key) => /^(skybound|valley)-(?!dev-)/.test(key)
