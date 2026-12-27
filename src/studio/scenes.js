@@ -295,6 +295,21 @@ export function createScenes($, { store, files, load, current, unsaved, picture 
 function createNew($, files, open) {
   const dialog = $('newDialog')
   const chosen = {}
+  // "New world", or "New world (1)" and so on when that name is taken.
+  function freeName(mode) {
+    const base = 'New ' + mode,
+      taken = new Set(worlds.map((w) => w.name.toLowerCase()))
+    let name = base
+    for (let n = 1; taken.has(name.toLowerCase()); n++) name = base + ' (' + n + ')'
+    return name
+  }
+  let suggested = ''
+  // Leave a name alone once it has been typed.
+  function suggest() {
+    const input = $('newName')
+    if (input.value.trim() && input.value !== suggested) return
+    input.value = suggested = freeName(chosen.newMode)
+  }
   // Buttons in a row that share one choice.
   function pickOne(id, set = () => {}) {
     const buttons = [...$(id).children]
@@ -314,6 +329,7 @@ function createNew($, files, open) {
     $('newRules').hidden = mode === 'level'
     // A world always starts as open ground.
     $('newStart').hidden = mode === 'world'
+    suggest()
   })
   for (const id of ['newType', 'newLayout', 'newEdge', 'newSize']) pickOne(id)
   for (const [id, view] of Object.entries(views))
@@ -323,16 +339,15 @@ function createNew($, files, open) {
     $('newMode').querySelector(`[data-value=${mode}]`).click()
     $('createStatus').textContent = ''
     dialog.showModal()
-    $('newName').focus()
+    $('newName').select()
   }
   $('newWorld').onclick = create('world')
   $('newLevel').onclick = create('level')
   $('cancelNew').onclick = () => dialog.close()
   $('newForm').onsubmit = async (e) => {
     e.preventDefault()
-    const name = $('newName').value.trim(),
+    const name = $('newName').value.trim() || freeName(chosen.newMode),
       world = chosen.newMode === 'world'
-    if (!name) return $('newName').focus()
     try {
       const id = await files.create({
         name,
