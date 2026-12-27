@@ -280,6 +280,10 @@ body{--bar:36px}
  /* Slim enough to pass under the stick and Jump. */
  #points{position:absolute;left:50%;height:24px;transform:translateX(-50%);bottom:max(7px,env(safe-area-inset-bottom))}
 }
+/* Narrower still, the readings drop below the level tracker instead of standing beside it. */
+@media(max-width:389px){
+ body:not(.free) #meter{top:calc(var(--hud-row) + 82px)}
+}
 @media(max-width:540px){
  body{--stick:104px;--thumb:74px}
  #activate{width:58px;height:58px}
