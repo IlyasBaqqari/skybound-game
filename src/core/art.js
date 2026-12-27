@@ -473,7 +473,7 @@ if(artCast[0].w>0.)artShadow(artWorld);
   rock*=(.82+.26*beds)*(.92+.1*chips*middle+.1*fine*middle);
   rock=mix(rock,rock*vec3(1.16,1.04,.9),smoothstep(.55,.8,beds));
   flatTone=mix(flatTone,rock,steep*(1.-paved));
-  bump+=(chips*.16+fine*.05+beds*.13)*steep*.8*(1.-smoothstep(70.,260.,artFar));
+  bump+=(chips*.16+fine*.05+beds*.13)*steep*.5*(1.-smoothstep(70.,260.,artFar));
  }
  diffuseColor.rgb=flatTone;
  vec3 dx=dFdx(artView),dy=dFdy(artView);
