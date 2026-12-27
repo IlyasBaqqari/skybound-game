@@ -130,7 +130,7 @@ export function createRiftSite(
         'stone',
         mesh(
           g,
-          crag(size * waist, d * waist, tall, {
+          crag(size * waist, tall, d * waist, {
             seed: x + j * 1.7,
             rough: 0.3 + 0.012 * h,
             spread: 0.03,
@@ -148,7 +148,7 @@ export function createRiftSite(
       'stone',
       mesh(
         g,
-        crag(size, d, cap, { seed: z, rough: 0.16 }),
+        crag(size, cap, d, { seed: z, rough: 0.16 }),
         salt ? 0xdfeaea : 0xf0c48c,
         x,
         y - cap / 2,
