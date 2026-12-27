@@ -1,5 +1,5 @@
 import { arms, boxes, eyes, helmet, legs, neck, onChest, sides, strap, trunk } from '../robot.js'
-import { armBand, cuirass, gorget, legBand, pauldron, plumage, wound } from '../armour.js'
+import { armBand, cuirass, gorget, legBand, pauldron, plumage, scarf } from '../armour.js'
 
 const { PI, abs, cos, exp, sin } = Math
 
@@ -574,39 +574,12 @@ export function ronin(s) {
       [0.024, 0.012],
       { back: true, side: [0, 1, 0], lift: 0.11 },
     )
-  wound(s, 'trim')
-  for (const [x, long, lean] of [
-    [0.1, 0.98, 0.06],
-    [0.25, 1.2, 0.16],
-  ]) {
-    const top = 1.31
-    const sway = (_, y) => (top - y) * 0.95
-    const pts = Array.from({ length: 12 }, (_, i) => {
-      const t = i / 11
-      return [x + lean * t, top - long * t, 0.37 + 0.03 * sin(t * 4)]
-    })
-    s.tube(
-      'trim',
-      pts,
-      [
-        [0.05, 0.026],
-        [0.08, 0.02],
-        [0.088, 0.018],
-        [0.092, 0.017],
-      ],
-      { side: [1, 0, 0], power: 3, seg: 12, sway },
-    )
-    s.tube(
-      'plate',
-      [pts[10], pts[11]].map(([a, b, c]) => [a, b + 0.03, c]),
-      [[0.095, 0.021]],
-      {
-        side: [1, 0, 0],
-        power: 3,
-        seg: 12,
-        step: 2,
-        sway,
-      },
-    )
-  }
+  scarf(
+    s,
+    [
+      [0.08, 0.98, 0.06],
+      [0.24, 1.2, 0.16],
+    ],
+    { depth: 0.4, stripe: [0.92, 1] },
+  )
 }

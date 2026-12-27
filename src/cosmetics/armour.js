@@ -118,7 +118,7 @@ export function gorget(s, role, o = {}) {
 }
 
 // Cloth wound twice round the neck, with folds that follow each turn.
-export function wound(s, role) {
+function wound(s, role) {
   s.on('torso')
   s.sculpt(role, 'wound', [-0.48, 1.14, -0.42], [0.48, 1.52, 0.46], 0.0185, (x, y, z) => {
     const a = atan2(x, z - 0.02),
@@ -130,6 +130,41 @@ export function wound(s, role) {
     const folds = 0.0048 * sin(y * 78 + 3.1 * sin(a + 0.6) + 1.2 * sin(a * 3))
     return join(lower, upper, 0.018) - folds
   })
+}
+
+// A scarf knotted at the back, with loose ends that stream out behind. Each end is
+// [x, length, lean]. It leaves the knot gathered, folds over anything worn on the back out
+// to `depth`, then hangs. `stripe` is how far along the hanging part its band starts and stops.
+export function scarf(s, ends, { depth, stripe = [0.9, 0.95] }) {
+  const knot = [0.15, 1.32, 0.325],
+    top = 1.31
+  wound(s, 'trim')
+  s.block('trim', knot, [0.16, 0.13, 0.1], { r: 0.045, power: 2.6, turn: [0, 0, 0.5] })
+  const cloth = { side: [1, 0, 0], power: 3, seg: 12, sway: (_, y) => top - y }
+  for (const [x, length, lean] of ends) {
+    const spread = (t) => knot[0] + (x - knot[0]) * t
+    const hang = (t) => [
+      x + lean * t + 0.02 * sin(t * 5),
+      top - length * t,
+      depth + 0.05 * sin(t * PI),
+    ]
+    s.tube(
+      'trim',
+      [
+        [spread(0.2), knot[1], knot[2] - 0.02],
+        [spread(0.6), top + 0.025, depth - 0.03],
+        ...Array.from({ length: 11 }, (_, i) => hang(i / 10)),
+      ],
+      [
+        [0.034, 0.03],
+        [0.074, 0.021],
+        [0.085, 0.019],
+        [0.09, 0.018],
+      ],
+      cloth,
+    )
+    s.tube('plate', stripe.map(hang), [[0.093, 0.022]], cloth)
+  }
 }
 
 // A band moulded round an arm or a leg between two heights. `lean` tilts it.

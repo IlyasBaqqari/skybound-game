@@ -12,45 +12,9 @@ import {
   trunk,
   visor,
 } from '../robot.js'
-import { armBand, cuirass, gorget, legBand, pauldron, wound } from '../armour.js'
+import { armBand, cuirass, gorget, legBand, pauldron, scarf } from '../armour.js'
 
 const { PI, abs, hypot } = Math
-
-// A scarf wound round the neck, with loose ends that stream out behind.
-function scarf(s, tails, { role = 'trim', stripe = 'plate' } = {}) {
-  s.on('torso')
-  wound(s, role)
-  s.block(role, [0.15, 1.32, 0.325], [0.16, 0.13, 0.1], { r: 0.045, power: 2.6, turn: [0, 0, 0.5] })
-  for (const [x, z, length, lean] of tails) {
-    const top = 1.31,
-      sway = (_, y) => (top - y) * 0.92
-    const pts = Array.from({ length: 11 }, (_, i) => {
-      const t = i / 10
-      return [x + lean * t + 0.02 * Math.sin(t * 5), top - length * t, z + 0.05 * Math.sin(t * PI)]
-    })
-    s.tube(
-      role,
-      pts,
-      [
-        [0.05, 0.024],
-        [0.074, 0.021],
-        [0.085, 0.019],
-        [0.09, 0.018],
-      ],
-      { side: [1, 0, 0], power: 3, seg: 12, sway },
-    )
-    const [a, b] = [pts[9], pts[10]].map((p) => [...p])
-    s.tube(
-      stripe,
-      [
-        [a[0], a[1] + 0.012, a[2]],
-        [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.018, (a[2] + b[2]) / 2],
-      ],
-      [[0.093, 0.022]],
-      { side: [1, 0, 0], power: 3, seg: 12, step: 2, sway },
-    )
-  }
-}
 
 // Desert kit: canvas coat, wrapped scarf, sun band and a slung strap.
 export function duneScout(s) {
@@ -112,10 +76,14 @@ export function duneScout(s) {
   )
   for (const k of sides)
     s.block('joint', [k * 0.15, 0.735, 0.33], [0.04, 0.19, 0.19], { r: 0.03, power: 2.4 })
-  scarf(s, [
-    [0.08, 0.45, 0.72, 0.02],
-    [0.22, 0.44, 0.92, 0.12],
-  ])
+  scarf(
+    s,
+    [
+      [0.08, 0.72, 0.02],
+      [0.22, 0.92, 0.12],
+    ],
+    { depth: 0.45 },
+  )
 }
 
 // Enamel and gold armour with a striped headdress.
