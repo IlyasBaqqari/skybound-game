@@ -43,10 +43,10 @@ Each world gets a short tour on the first visit. When control returns in Saffron
 - With Auto-run off, double-tap W or Up within 270 ms and keep holding the second press to sprint. Release to slow down. At the open-world boundary your runner automatically turns inland.
 - Space jumps. Hold either Shift key to charge a stored power and release it to fire. Tap Shift to start a Super Run. Q uses your equipped gear and E starts a Flow Charge. O or G opens the Gear menu.
 - On touch screens, use the stick to move and swipe to look. Tap Sprint to toggle it. The jump arrow always jumps. Hold the coloured power button beside it to charge the next stored power. Gear and Flow Charge buttons appear when you can use them. In portrait, speed and altitude sit beside the map.
-- R respawns you at your last checkpoint. Escape pauses the game. Pause also leads to Levels, Progress and Gear. Tap the gear button beside the collectible count to open the Gear menu.
+- R respawns you at your last checkpoint. Escape pauses the game. Pause also leads to Levels, Progress, Gear and Settings, which is empty for now. Tap the gear button beside the collectible count to open the Gear menu.
 - Switch on **Auto-run** in Pause to move forward automatically. Press W once to sprint and again to return to normal speed. Hold S, Down or pull the stick back to stop, including when using a portal. The setting is saved locally. Flight keeps manual controls.
 - The key list in the corner is on by default. Switch off **Show controls** in Pause to hide it for good. The rest of the HUD fades out after six seconds without input and returns as soon as you touch anything.
-- When you're high up, a rail above the speed shows your height over the ground. The lower notch marks where gliding becomes possible, the upper one where a fall becomes too far to land. In water it shows your depth.
+- While you're gliding, a rail above the speed shows your height over the ground, and in water it shows your depth. On foot, a warning appears once a fall is going to be too far to land.
 
 ## Flow powers
 
@@ -68,7 +68,7 @@ Before you finish the matching puzzle, Highland's blue pickups launch you 13 m i
 
 **Flow Charge:** chains and green bolts fill the nine-point gauge. Reach ×3 to bank the chain's first points. With a full gauge, press E for four seconds of lighter gravity. If it runs out in the air, it lasts until you land. This works on every jump, and a Super Jump rises about 40% higher.
 
-**Falls:** a drop of 16 m or more is fatal. The lighter gravity of a Flow Charge or Super Run raises that to 25 m. Your arms start to stir just before that point, and flail once you've fallen too far to land safely.
+**Falls:** a drop of 16 m or more is fatal. The lighter gravity of a Flow Charge or Super Run raises that to 25 m. Your arms start to stir just before that point, and flail once you've fallen too far to land safely. A crash throws you with the speed you came in at, over whatever's around you.
 
 **Storage:** the Playground holds one of each power. The oldest fires first and its slot is slightly larger. A pickup you can't use yet, because you've just taken it or have no room, shrinks to a small glowing ball. The orb grows back there as soon as you can take it. Step off a pickup before collecting it a second time.
 
@@ -170,7 +170,7 @@ The local map covers about 128 m on foot and 249 m in flight. Press M or click t
 Take the northwest path from Basecamp to Pine Ridge. Follow the ochre trail and orange posts for about 695 m through five marked stations to the summit at 162 m. Jump onto the split timber crossings, use the isolated rocks to cross gullies and land on the launch pads. R returns you to a checkpoint if you get stuck.
 
 1. With the wingsuit equipped, press Q on the ground to ready it, then jump out over the drop. It opens by itself once you have more than 10 m of clearance and takes 0.7 seconds.
-2. Steer with A/D or drag. W dives faster, S brakes. Press Q in the wingsuit to open its parachute. With the paraglider equipped, press Q in free fall instead. Both need more than 10 m of clearance and take 0.4 seconds to open. Braking starts only when the canopy fills. The canopy stays narrow until the moment it can support a safe landing. The altitude beside the flight prompt is clearance over the surface directly below you.
+2. Steer with A/D or drag. W dives faster, S brakes. Press Q in the wingsuit to open its parachute. With the paraglider equipped, press Q in free fall instead. Both need more than 10 m of clearance and take 0.4 seconds to open. Braking starts only when the canopy fills. The canopy stays narrow until the moment it can support a safe landing. The altitude above the speed is clearance over the surface directly below you.
 3. Press Q once more to release a fully opened paraglider. The wingsuit's parachute stays open until you land. The gauge above the speed display shows clearance and changes colour below the 16 m fall limit. If the terrain drops away after you release, you can still fall too far. A safe release onto the marked landing zone counts as a parachute landing.
 4. Land under the open canopy to pack your gear. An unprotected fall of at least 16 m or contact before the chute opens triggers a ragdoll. You return to safe ground, a nearby High Peak station or your last level checkpoint.
 
