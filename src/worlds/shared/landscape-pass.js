@@ -18,14 +18,14 @@ export function createLandscapePass({
   function populate(level) {
     roads()
     vegetation()
-    grass.plant()
+    grass.plant(region.pads)
     indexIsles()
     const pieces = level ? [] : discoveries(region.worldIndex, platforms, height, lightning)
     tide.load(level ? -1 : region.worldIndex, platforms, pieces, park.buoys)
   }
   function settle() {
     vegetation()
-    grass.plant()
+    grass.plant(region.pads)
     indexIsles()
   }
   return { field, populate, settle }

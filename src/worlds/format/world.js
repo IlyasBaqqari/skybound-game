@@ -3,7 +3,7 @@ import { contains } from '../shared/areas.js'
 import { worlds } from '../registry.js'
 import { colliders } from './assets.js'
 import { pickups, read, sizes, tokenOf } from './format.js'
-import { layoutSteps } from './gates.js'
+import { groundPads, layoutSteps } from './gates.js'
 import { drawPaths } from './paths.js'
 import { createPools } from './pools.js'
 import { recordKey, worldProgress } from './progress.js'
@@ -36,6 +36,7 @@ export function createFileWorlds(game) {
     }
     draft = file ? read(file) : null
     region.file = draft?.world ?? null
+    region.pads = draft ? groundPads(draft) : []
     region.climate = worlds[index].climate
     region.token = worlds[index].token
     region.mist = 1

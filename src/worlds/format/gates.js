@@ -16,6 +16,14 @@ export const gateStyles = {
 export const gateColours = { start: 0x28ffd2, step: 0x7fd9ff, check: 0xffb44a, end: 0xff7ba5 }
 const markColours = { start: 0x28ffd2, step: 0x28ffd2, check: 0xffb44a, end: 0x28ffd2 }
 
+// Steps on open ground get a low pad, unless their gate hangs or can't be seen.
+const padless = ['hoop', 'none', 'beacon']
+export const groundPads = ({ routes = [], objects }) =>
+  routes
+    .flatMap(({ steps }) => steps.filter(({ gate }) => !padless.includes(gate)))
+    .map(({ id }) => objects.find((o) => o.id === id && o.kind === 'Route step'))
+    .filter(Boolean)
+
 export const roleOf = (steps, i) =>
   !i ? 'start' : i === steps.length - 1 ? 'end' : steps[i].checkpoint ? 'check' : 'step'
 
@@ -85,7 +93,7 @@ export function reaches(p, pos) {
 // Draws one step into a group. The game and Studio share it, so what you see
 // while editing is what players get.
 export function buildGate(parent, p, { box, mesh, group, navy, white }) {
-  const free = p.free && !['hoop', 'none', 'beacon'].includes(p.style),
+  const free = p.free && !padless.includes(p.style),
     color = p.color ? new T.Color(p.color).getHex() : markColours[p.role]
   const place = (heading) => {
     const g = group(parent, p.x, p.y + p.h, p.z)
