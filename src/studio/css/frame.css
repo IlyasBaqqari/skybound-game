@@ -513,12 +513,12 @@ section {
     display: none;
   }
 }
-/* No room for both panels, so the selected piece covers the tool until it closes. */
+/* No room for both panels, so a selected piece folds the tool away to its icons. */
 @media (max-width: 1040px) {
   #work.selected {
-    --l: 0px;
+    --l: var(--rail);
   }
-  .selected #panel,
+  .selected #left,
   #prevScene,
   #nextScene,
   #save span {

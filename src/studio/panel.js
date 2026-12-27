@@ -53,7 +53,13 @@ export function panel() {
     tool = key
     onTool(key)
   }
-  for (const [key] of tools) $(key).onclick = () => open(key)
+  // On a narrow window a selected piece takes the room, so make way for the tool.
+  const narrow = matchMedia('(max-width: 1040px)')
+  for (const [key] of tools)
+    $(key).onclick = () => {
+      if (narrow.matches) $('deselect').click()
+      open(key)
+    }
   for (const key of ['skyTab', 'routesTab', 'puzzleTab', 'audioTab']) $(key).hidden = true
   for (const b of $('worldPages').children) b.onclick = () => open(b.dataset.page)
   function showPanels(on) {

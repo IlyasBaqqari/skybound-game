@@ -160,6 +160,10 @@ export function createView(studio) {
     renderer.render(scene, camera)
     for (const c of clouds) c.visible = true
   }
+  const size = () => {
+    const { length } = studio.draft.objects
+    return length + (length === 1 ? ' object' : ' objects')
+  }
   function frame(now, dt) {
     if (studio.loading || ui.querySelector('dialog[open]')) return true
     adjustResolution(now)
@@ -201,7 +205,7 @@ export function createView(studio) {
       if (now - last > 1500) {
         last = now
         frames = 0
-        $('stats').textContent = studio.draft.objects.length + ' objects · Idle'
+        $('stats').textContent = size() + ' · Idle'
       }
       return true
     }
@@ -242,7 +246,7 @@ export function createView(studio) {
     if (now - last > 600) {
       const { calls, triangles } = renderer.info.render,
         fps = Math.round((frames * 1000) / (now - last))
-      $('stats').textContent = studio.draft.objects.length + ' objects · ' + fps + ' fps'
+      $('stats').textContent = size() + ' · ' + fps + ' fps'
       $('stats').title = calls + ' draws, ' + Math.round(triangles / 1000) + ' thousand triangles'
       frames = 0
       last = now
