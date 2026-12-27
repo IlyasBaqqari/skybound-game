@@ -405,7 +405,7 @@ export function makeRunner() {
       mat.metalness = gold ? 0.45 : 0
       mat.roughness = gold ? 0.34 : role === 'glass' ? 0.1 : 0.7
     }
-    for (const role in colors) colors[role] = new T.Color(colors[role])
+    for (const role in colors) if (role !== 'name') colors[role] = new T.Color(colors[role])
     dye(colors, cloth)
     showDesign(body, index)
     pose.habit = habits.get(designs[index])
