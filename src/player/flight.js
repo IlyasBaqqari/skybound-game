@@ -149,7 +149,7 @@ export function createFlight({
     if (!moved || !suit.visible) return
     moved = false
     const ripple = calm.matches ? 0 : Math.min(1, Math.hypot(speed, player.vy) / 24)
-    spread(taut * taut * (3 - 2 * taut), trail, ripple, flutter, hanging.fill)
+    spread(taut, trail, ripple, flutter, hanging.fill)
   }
 
   // Whether a deck is still within reach: close ahead and just below, or under

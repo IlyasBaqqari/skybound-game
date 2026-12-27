@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { suitOpening } from './suit-opening.js'
 import { gaits, beat, bounce, weights } from './gait.js'
 
 const { lerp, smoothstep } = T.MathUtils
@@ -657,8 +658,7 @@ export function createPoses({ body, limbs, pose }) {
         ),
         elbows: pair(0.35 + 0.5 * plant, 0.45),
         twist: 0.14 * side,
-        coil: 0.22 * plant,
-        stretch: 0,
+        stretch: -0.2 * plant,
       },
       amount,
     )
@@ -878,10 +878,7 @@ export function createPoses({ body, limbs, pose }) {
   // together into a dart. Above zero it throws everything wide to catch the air. `lead` is
   // how far the shoulders are ahead of a turn that the rest of the body is still following.
   function wingsuit(open, { roll, lead, push, time }) {
-    const arms = smoothstep(open, 0, 0.8),
-      legs = smoothstep(open, 0.25, 1),
-      // Gathered up small as it opens, then thrown wide.
-      tuck = sin(PI * open),
+    const { reach, whip, kick, snap, twang } = suitOpening(open),
       dive = max(0, -push),
       slow = max(0, push),
       // Wide open, the cloth catches slow heavy gusts. A dart only trembles.
@@ -893,38 +890,44 @@ export function createPoses({ body, limbs, pose }) {
       // The feet steer: they swing out late, then curve in with the turn.
       legs: [-1, 1].map((k) => [
         0.05 +
-          0.4 * tuck +
+          0.5 * reach -
+          0.28 * kick +
           0.05 * slow -
           0.03 * dive -
           0.1 * k * roll +
           0.025 * (1 - 0.7 * dive) * sin(time * 3.1 + k * 1.3),
-        lerp(0.1, 0.5 - 0.31 * dive + 0.13 * slow, legs) + k * (0.1 * roll - 0.22 * lead),
+        lerp(0.1, 0.5 - 0.31 * dive + 0.13 * slow, snap) +
+          0.2 * twang +
+          k * (0.1 * roll - 0.22 * lead),
       ]),
       // In a turn the low arm draws in and back, and the high one reaches over the top.
       arms: [-1, 1].map((k) => [
-        -0.1 - 0.34 * tuck - 0.24 * dive + 0.2 * slow - 0.2 * roll * k + air * 0.6,
-        lerp(0.3, wingArms - 0.93 * dive + 0.17 * slow, arms) +
+        -0.1 - 0.75 * reach + 0.3 * twang - 0.24 * dive + 0.2 * slow - 0.2 * roll * k + air * 0.6,
+        lerp(0.3 - 0.12 * reach, wingArms - 0.93 * dive + 0.17 * slow, whip) +
+          0.22 * twang +
           air * k -
           (0.2 - 0.08 * dive) * roll * k,
       ]),
       knees: [-1, 1].map(
         (k) =>
           0.07 +
-          0.75 * tuck +
+          0.7 * reach +
+          1.15 * kick +
           0.2 * slow -
           0.03 * dive +
           0.24 * max(0, k * roll) +
           0.03 * (1 - dive) * sin(time * 2.3 + k),
       ),
       elbows: [-1, 1].map(
-        (k) => 0.05 + 0.3 * tuck + 0.14 * slow + 0.05 * dive + 0.12 * max(0, k * roll),
+        (k) => 0.05 + 1.05 * reach + 0.14 * slow + 0.05 * dive + 0.12 * max(0, k * roll),
       ),
       // Heels hold the corners of the cloth out behind.
       soles: [-0.4 - 0.4 * dive + 0.12 * slow, -0.4 - 0.4 * dive + 0.12 * slow],
       // The chest opens to the wind to slow down, and turns ahead of the hips.
-      fold: 0.13 * slow - 0.03 * dive,
+      fold: 0.13 * slow - 0.03 * dive + 0.3 * reach - 0.16 * twang,
       coil: -0.34 * lead,
-      stretch: 0.035 * dive - 0.015 * slow,
+      // Gathered up small, then pulled long as it goes tight.
+      stretch: 0.035 * dive - 0.015 * slow - 0.2 * reach - 0.08 * kick + 0.24 * twang,
       gaze: -0.06 * slow,
       // The eyes stay level with the horizon.
       look: -0.42 * roll + 0.2 * lead,

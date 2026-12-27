@@ -3,6 +3,7 @@ import { islesPatterns } from './patterns/isles.js'
 import { riftPatterns } from './patterns/rift.js'
 import { highlandPatterns } from './patterns/highland.js'
 import { onChest, sides, strap } from './robot.js'
+import { suitOpening } from '../player/suit-opening.js'
 import { pivots, sculptor } from './sculpt.js'
 import { createCanopies, shoulder } from './canopies.js'
 import * as T from 'three'
@@ -249,17 +250,23 @@ export function flightGear(chest, runner, paint, limbs = []) {
     const belly = 0.07 + 0.075 * Math.max(0, fill) + 0.025 * Math.min(0, fill),
       quick = 1 - 0.5 * Math.min(0, fill)
     shaped = amount
+    const { hands, heels, billow, twang } = suitOpening(amount)
     findEnds()
     const sin = Math.sin(-trail),
       cos = Math.cos(trail)
     for (const [i, mesh] of clips.entries()) {
-      mesh.visible = amount > 0.6
+      // The clip pops as it catches the heel.
+      mesh.visible = heels > 0.9
+      mesh.scale.setScalar(1 + Math.max(0, twang) * 0.9)
       mesh.position.copy(ends[i].ankle).y -= suit.position.y
     }
     for (const [i, { wing, grid, side }] of wings.entries()) {
       const { position } = wing.geometry.attributes
       function place(point, across, down) {
         // Clear the backpack in the middle, and stay close to the arms outside.
+        // The edge goes first and the middle follows, so the pull runs through the cloth.
+        const late = heels * across ** 0.5 * (1 - heels) + heels * heels
+        const tight = lerp(hands, amount < 1 ? late : 1, smoothstep(down, 0.05, 0.95))
         const pack = 0.13 * Math.min(1, down * 3) * (1 - across * across)
         const pleat = Math.sin(across * 13) * (0.25 + down)
         const hang = -down * (1.04 + 0.12 * across),
@@ -274,7 +281,7 @@ export function flightGear(chest, runner, paint, limbs = []) {
         point.set(
           side * cape,
           0.4 + hang * cos - back * sin,
-          0.17 + hang * sin + back * cos + ruffle * (1 - amount),
+          0.17 + hang * sin + back * cos + ruffle * (1 - tight),
         )
         // The outer edge is sewn to the sleeves down to the elbow, so it moves with them.
         const { wrist, ankle } = ends[i]
@@ -283,7 +290,7 @@ export function flightGear(chest, runner, paint, limbs = []) {
         point.x = lerp(point.x, lerp(side * 0.38, wrist.x + side * 0.03, reach), sewn)
         point.y = lerp(point.y, lerp(1.3, wrist.y, reach) - suit.position.y, sewn)
         point.z = lerp(point.z, lerp(0.1, wrist.z + 0.13, reach), sewn)
-        if (!amount) return point
+        if (!tight) return point
         // In flight it's one taut sheet over the back: out along each arm to the hand,
         // then down in a nearly straight line to a corner clipped to the back of the shoe.
         const inward = 1 - 0.05 * Math.sin(Math.PI * down) * across ** 2
@@ -309,15 +316,15 @@ export function flightGear(chest, runner, paint, limbs = []) {
             lerp(0.34, ankle.z, across ** 0.7),
             down,
           ) +
-          belly * full +
+          (belly + 0.3 * billow - 0.16 * twang) * full +
           // Room for a pack, a coat or a kilt beneath.
           0.13 * (1 - across) ** 0.8 * Math.sin(Math.PI * down ** 1.2) +
           0.024 * cell +
           flap
         return point.set(
-          lerp(point.x, x, amount),
-          lerp(point.y, y - suit.position.y, amount),
-          lerp(point.z, z, amount),
+          lerp(point.x, x, tight),
+          lerp(point.y, y - suit.position.y, tight),
+          lerp(point.z, z, tight),
         )
       }
       for (const [j, { across, down }] of grid.entries()) {
