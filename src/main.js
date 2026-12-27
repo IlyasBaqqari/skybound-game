@@ -960,7 +960,8 @@ function frame(now) {
     return
   }
   waterMaterial.uniforms.time.value = now * 0.001
-  const dt = Math.min(0.1, (now - previous) / 1000)
+  // The first frame can be stamped slightly before the clock started.
+  const dt = Math.min(0.1, Math.max(0, now - previous) / 1000)
   previous = now
   // Paint one fully covered frame before constructing the new scene.
   if (transition.pendingLevel !== null) {
