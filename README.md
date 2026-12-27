@@ -42,9 +42,11 @@ Each world gets a short tour on the first visit. When control returns in Saffron
 - Move with WASD or the arrow keys. Drag to look, or turn with Z and X. Press M for the map.
 - With Auto-run off, double-tap W or Up within 270 ms and keep holding the second press to sprint. Release to slow down. At the open-world boundary your runner automatically turns inland.
 - Space jumps. Hold either Shift key to charge a stored power and release it to fire. Tap Shift to start a Super Run. Q uses your equipped gear and E starts a Flow Charge. O or G opens the Gear menu.
-- On touch screens, use the stick to move and swipe to look. Tap Sprint to toggle it. The jump arrow always jumps. Hold the coloured power button beside it to charge the next stored power. Gear and Flow Charge buttons appear when you can use them. In portrait, speed and altitude sit at the top left.
-- R respawns you at your last checkpoint. Escape pauses the game. Choose Playground or Levels in Pause. Tap the gear button beside the collectible count to open the Gear menu.
+- On touch screens, use the stick to move and swipe to look. Tap Sprint to toggle it. The jump arrow always jumps. Hold the coloured power button beside it to charge the next stored power. Gear and Flow Charge buttons appear when you can use them. In portrait, speed and altitude sit beside the map.
+- R respawns you at your last checkpoint. Escape pauses the game. Pause also leads to Levels, Progress and Gear. Tap the gear button beside the collectible count to open the Gear menu.
 - Switch on **Auto-run** in Pause to move forward automatically. Press W once to sprint and again to return to normal speed. Hold S, Down or pull the stick back to stop, including when using a portal. The setting is saved locally. Flight keeps manual controls.
+- The key list in the corner is on by default. Switch off **Show controls** in Pause to hide it for good. The rest of the HUD fades out after six seconds without input and returns as soon as you touch anything.
+- When you're high up, a rail above the speed shows your height over the ground. The lower notch marks where gliding becomes possible, the upper one where a fall becomes too far to land. In water it shows your depth.
 
 ## Flow powers
 
@@ -180,6 +182,8 @@ All 15 Highland Park local runs start at either mint gate. Follow the highlighte
 
 There are 28 courses. Each new technique starts with an illustrated card. Read it before the clock starts, then use **Pause → Review technique** to revisit it. On each course, follow the arrows between gates. You can cut corners or skip intermediate landings for a faster time.
 
+Choose Levels in Pause to open the board. Each set is a pinned card. Select one to see what it teaches, its reward and its levels.
+
 Finish the first five sets in order. Each skill check awards an outfit and opens one independent Master Trial. Finish those five trials to unlock Grandmaster. Frostline Pass awards all four Footwork wraps together. Each later course unlocks one. The wraps share a pattern within each group, with a different colour for each run. Choose your reward on the finish screen or visit Level rewards in the Gear menu. **Pause → Progress** tracks both modes.
 
 | Set | Courses in order | Outfit |
@@ -203,7 +207,7 @@ Skyway Bend and Cloudfall Canyon include multiple flights. Press Q to ready the 
 
 ## Master Trial chains
 
-In both modes the larger, filled icon on the left shows the next power. The oldest pickup goes first. The charge bar sits above storage and turns mint when the dash ghost reaches a marked landing. Keep the power from each coloured approach pad until you reach the last stripe. Aim through the matching hoops and use a full charge for each Jump or Dash. A checkpoint retry resets the pickups for another attempt.
+In both modes the larger, filled icon on the left shows the next power. The oldest pickup goes first. The charge fills the storage bar and turns mint when the dash ghost reaches a marked landing. Keep the power from each coloured approach pad until you reach the last stripe. Aim through the matching hoops and use a full charge for each Jump or Dash. A checkpoint retry resets the pickups for another attempt.
 
 | Course | Slots | Challenges near the finish |
 | --- | --- | --- |

@@ -16,7 +16,9 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 | World construction and local runs | [Build order](../src/worlds/shared/build.js), [route layout](../src/worlds/shared/layout.js), [practice gates](../src/worlds/shared/practice.js) and [Highland landmarks](../src/worlds/highland-park/landmarks.js) |
 | World terrain and routes | [Highland Park](../src/worlds/highland-park/), [Saffron Rift](../src/worlds/saffron-rift/) and [Solara Isles](../src/worlds/solara-isles/) |
 | Portals, first visits and timed flight trials | [Shared world modules](../src/worlds/shared/) |
-| HUD prompts, gauges and navigation | [Instruments](../src/ui/instruments.js), [radar](../src/ui/radar.js), [HUD](../src/ui/hud.js) and [map](../src/ui/map.js) |
+| HUD prompts, gauges and navigation | [Instruments](../src/ui/instruments.js), [radar](../src/ui/radar.js), [HUD](../src/ui/hud.js), [idle fade](../src/ui/idle.js) and [map](../src/ui/map.js) |
+| Interface colours, corners and shared frames | [Theme](../styles/theme.css) |
+| Levels board and its pictures | [Board](../src/ui/levels-board.js), [styles](../styles/menu.css) and [pictures](../assets/levels/) |
 | Course order, opening valleys, trials and technique cards | [Levels](../src/levels/), [layout selection](../src/levels/layout.js) and [live gate rules](../src/levels/gates.js) |
 | Follow camera, boundaries, screen wipes and curved walls | [Core](../src/core/) |
 | Flow powers and pickups | [Player abilities](../src/player/abilities.js), [charging](../src/player/charging.js), [dash](../src/player/dash.js) and [collectibles](../src/progression/collectibles.js) |
