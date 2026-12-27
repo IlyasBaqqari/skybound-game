@@ -619,28 +619,49 @@ export function createPoses({ body, limbs, pose }) {
     pose.gaze = amount * 0.14 * snap
   }
 
+  // Lay a pose over the one already set, from not at all at 0 to completely at 1.
+  function cover(kind, over, amount) {
+    const under = {
+      legs: limbs.map(({ leg, k }) => [leg.rotation.x, k * leg.rotation.z, k * leg.rotation.y]),
+      arms: limbs.map(({ arm, k }) => [arm.rotation.x, k * arm.rotation.z, k * arm.rotation.y]),
+    }
+    for (const name in over)
+      under[name] ??= pose[name] ?? (Array.isArray(over[name]) ? over[name].map(() => 0) : 0)
+    hold(kind, { ...pose, ...blend(over, under, 1 - amount) })
+  }
   // Sprinting along a wall. The feet are on it and the body leans out over the drop, with
   // one hand skimming the bricks and the other out for balance. `side` is 1 when the wall
-  // is on the right, and `amount` eases the lean in and out.
-  function wallRun(phase, side, amount) {
+  // is on the right. `lean` tips the body, `amount` fades the whole pose in and out, and
+  // `plant` is the knees giving as the first foot takes the weight.
+  function wallRun({ phase, side, lean, amount, plant }) {
     const swing = sin(phase),
       on = side > 0 ? 1 : 0,
       steps = [-1, 1].map((k) => gaits.sprint.leg(beat(phase, k)))
-    body.position.y = 0.09 * abs(swing) ** 1.4
-    body.position.x = 0.16 * side * amount
-    body.rotation.x -= 0.2
-    body.rotation.z = (0.52 + 0.03 * swing) * side * amount
+    body.position.y += (0.09 * abs(swing) ** 1.4 - 0.1 * plant) * amount
+    body.position.x += 0.16 * lean
+    body.rotation.x -= (0.2 - 0.12 * plant) * amount
+    body.rotation.z += 0.52 * lean + 0.03 * swing * side * amount
     const pair = (wall, free) => (on ? [free, wall] : [wall, free])
-    hold('air', {
-      legs: steps.map(([thigh], i) => [thigh, 0.05 + 0.16 * side * (i ? 1 : -1) * amount]),
-      knees: steps.map(([, knee]) => knee),
-      arms: pair(
-        [0.75 + 0.22 * sin(phase - 0.4), 0.72],
-        [0.15 + 0.75 * swing * side, 1.22 + 0.12 * sin(phase * 2)],
-      ),
-      elbows: pair(0.35, 0.45),
-      twist: 0.14 * side * amount,
-    })
+    cover(
+      'air',
+      {
+        legs: steps.map(([thigh], i) => [
+          thigh + 0.3 * plant,
+          0.05 + 0.16 * side * (i ? 1 : -1),
+          0,
+        ]),
+        knees: steps.map(([, knee]) => knee + 0.5 * plant),
+        arms: pair(
+          [0.75 + 0.22 * sin(phase - 0.4) + 0.5 * plant, 0.72 + 0.2 * plant, 0],
+          [0.15 + 0.75 * swing * side, 1.22 + 0.12 * sin(phase * 2), 0],
+        ),
+        elbows: pair(0.35 + 0.5 * plant, 0.45),
+        twist: 0.14 * side,
+        coil: 0.22 * plant,
+        stretch: 0,
+      },
+      amount,
+    )
   }
 
   // Swimming. `stroke` runs from treading water at 0 to a front crawl at 1, and `under` is

@@ -9,6 +9,9 @@ import { toast } from '../ui/hud.js'
 import { footfall } from './gait.js'
 import * as T from 'three'
 
+// How the body swings out from a wall as a wall run starts and ends.
+const wallSpring = { stiff: 190, loose: 19 }
+
 export function createLocomotion({
   actor,
   input,
@@ -270,15 +273,37 @@ export function createLocomotion({
       lead: player.lead ?? 1,
     }
   }
-  // `wallSide` is set afresh by every step along a wall.
+  // `wallSide` is set afresh by every step along a wall. The pose fades in over whatever the
+  // runner was doing, and carries on fading out after they've left.
   function poseWall(dt) {
-    const { wallSide } = player
+    const { wallSide, wallPose } = player
     player.wallSide = 0
-    player.wallLean = T.MathUtils.damp(player.wallLean, wallSide, 14, dt)
-    if (!wallSide) return
-    poses.wallRun(player.phase, wallSide, Math.abs(player.wallLean))
-    // Leaving the wall starts a fresh pose.
-    if (player.leap) player.leap.kind = 'free'
+    if (wallSide) {
+      if (wallPose.amount < 0.2) {
+        wallPose.time = 0
+        // The foot next to the wall is the first one on it.
+        player.phase = footfall(wallSide)
+      }
+      wallPose.side = wallSide
+      if (player.leap) player.leap.kind = 'free'
+    }
+    if (!wallSide && wallPose.amount < 0.004) {
+      Object.assign(wallPose, { amount: 0, lean: 0, tilt: 0 })
+      return
+    }
+    wallPose.time += dt
+    wallPose.amount = T.MathUtils.damp(wallPose.amount, wallSide ? 1 : 0, wallSide ? 17 : 9, dt)
+    // The lean is on a spring, so they swing out from the wall and settle.
+    const { stiff, loose } = wallSpring,
+      pull = (wallSide - wallPose.lean) * stiff - wallPose.tilt * loose
+    wallPose.tilt += pull * dt
+    wallPose.lean += wallPose.tilt * dt
+    const { time } = wallPose
+    poses.wallRun({
+      ...wallPose,
+      phase: player.phase,
+      plant: wallSide || time < 0.2 ? Math.sin(Math.PI * Math.min(1, time / 0.24)) : 0,
+    })
   }
   // In the air the run's own stride slows to a single huge step, so it leaves and meets the
   // ground on the right foot. Brief hops over bumps hardly show.
@@ -370,8 +395,8 @@ export function createLocomotion({
         up: T.MathUtils.smoothstep(player.vy, -9, 7),
         t: leap.span ? leap.time / leap.span : 1,
       })
-      poseWall(dt)
     }
+    if (!surfing) poseWall(dt)
     poseSlide(dt)
     flail(dt)
   }

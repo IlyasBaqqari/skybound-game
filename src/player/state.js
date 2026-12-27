@@ -39,7 +39,7 @@ export function createPlayer(avatar, abilities) {
     // Which side the wall is on during a wall run, 1 for the right, and how far the
     // runner has leaned into it.
     wallSide: 0,
-    wallLean: 0,
+    wallPose: { side: 1, amount: 0, lean: 0, tilt: 0, time: 0 },
     // A jump out of a Super Run: which leg leads, how far through it is and how much shows.
     soar: null,
     kickLock: 0,
