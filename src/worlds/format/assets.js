@@ -18,8 +18,9 @@ import { buildTerrain, shapes } from './terrain.js'
 
 // Asset origins are on the ground. Dimensions double as the collision contract.
 export const catalog = {}
-function asset(group, name, color, w, h, d, solid = false) {
-  catalog[name] = { group, color, w, h, d, solid }
+// `group` on a piece means pieces that are edited together, so this is not called that.
+function asset(section, name, color, w, h, d, solid = false) {
+  catalog[name] = { section, color, w, h, d, solid }
 }
 asset('Platforms', 'Platform', '#ffffff', 5, 1.4, 5, true)
 asset('Props', 'Prop', '#ffffff', 4, 8, 4)

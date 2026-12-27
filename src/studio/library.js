@@ -50,7 +50,7 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
     b.onclick = async () => {
       const o = await item.load()
       if (!o) return notify('This piece is too large to copy')
-      if (gameplay.includes(o.kind) || catalog[o.kind]?.group === 'World') chooseGameplay(o.kind)
+      if (gameplay.includes(o.kind) || catalog[o.kind]?.section === 'World') chooseGameplay(o.kind)
       else choose(o, o.kind)
       mark(b)
     }

@@ -90,6 +90,9 @@ export function createDocuments(studio) {
       region.selectedWorld = file ? index : n < 3 ? n : 0
       build(file || n < 3 ? 0 : n - 2)
       mask.install(landscapeSource.ground.material)
+      // The parts below ask what kind of scene is open, so this one has to be in place.
+      studio.draft = next.draft
+      studio.music = next.music
       native.capture()
       studio.areas.capture()
       studio.sourcePage = 0
@@ -99,15 +102,13 @@ export function createDocuments(studio) {
       studio.original = surface.heights.slice()
       studio.basins.capture()
       surface.waterCeiling = Math.max(terrain.water.waterAt(0, 0), n === 18 ? 100 : 6)
-      studio.draft = next.draft
-      studio.music = next.music
       // Without a saved draft, start from the edits the game already has.
       const shipped = !data && n < 3 ? fromEdits(native, n) : null
       if (shipped) studio.draft.edits = shipped.edits
       $('publish').hidden = !(n < 3)
       chrome.setKind(!!file, studio.draft.world?.type === 'level')
       studio.routes.reset()
-      studio.selected = studio.measuring = null
+      studio.selected = studio.measuring = studio.gliding = null
       if (!kept?.history) past.length = future.length = 0
       test.clear()
       if (eye) {

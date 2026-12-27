@@ -37,6 +37,8 @@ export function createPointer(studio) {
   } = studio
   const ray = new T.Raycaster()
   function cast(x, y) {
+    // The camera may have moved since the last frame.
+    camera.updateMatrixWorld()
     ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera)
   }
   function hit() {
