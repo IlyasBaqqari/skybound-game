@@ -15,7 +15,7 @@ export function createDash({
   const { shiftAxis, localPlatforms, inside, HEAD_HEIGHT } = collision
   const { height } = surface
   const { wet, waterAt } = water
-  const { body, limbs } = avatar
+  const { poses } = avatar
 
   // Static terrain and platforms let us replay the exact path shown on release.
   // Reuse the samples while aiming, then leave them untouched until arrival.
@@ -83,11 +83,8 @@ export function createDash({
       pos.copy(dashPath[++powerState.dash.index])
       if (powerState.dash.climb) player.camY += pos.y - from
     }
-    body.rotation.x = powerState.dash.climb - 0.65
-    for (const { arm, k } of limbs) {
-      arm.rotation.z = k * 0.45
-      arm.rotation.x = -1
-    }
+    const { climb: slope, index, count } = powerState.dash
+    poses.dash(slope, index / 120, (count - index) / 120)
     collectRings()
     if (powerState.dash.index === powerState.dash.count) {
       const { heading, climb, blocked } = powerState.dash

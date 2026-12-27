@@ -21,13 +21,16 @@ for(const aspect of [1.6,.48]){
  assert.ok(camera.position.x>1.5&&camera.rotation.y>0,'aim past the runner')
 
  platforms.push({kind:'deck',bottom:0,y:3})
- chase.follow(0,pose)
- assert.ok(camera.position.z<=2&&camera.position.z>1.5,'stop before the first obstruction')
+ // It eases in, so give it a moment to arrive.
+ chase.follow(1/60,pose)
+ assert.ok(camera.position.z>2.5,'no hop towards the runner')
+ chase.follow(1,pose)
+ assert.ok(camera.position.z<=2.01&&camera.position.z>1.5,'stop before the first obstruction')
  assert.ok(camera.fov>tight&&camera.fov<=85,'widen the charged view near a wall')
 
  platforms.pop()
  chase.updateLens(1,{...charge,armed:'jump'})
- chase.follow(0,pose)
+ chase.follow(4,pose)
  assert.equal(camera.position.x,0,'centre a jump chained from a dash')
  // A mid-air charge narrows the view less than one on the ground, and keeps the look angle.
  const lens=(options)=>{for(let i=0;i<4;i++)chase.updateLens(1,{...charge,armed:'jump',...options});return camera.fov}

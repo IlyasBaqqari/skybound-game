@@ -1,14 +1,13 @@
 import { showRewards, slotArt } from '../progression/rewards.js'
 import { sliceSlotCost } from '../player/abilities.js'
-import { medals, completed, mastered, earnedGear, gearCourse, sets } from '../levels/campaign.js'
-import * as T from 'three'
-import { makeRunner, outfits } from '../cosmetics/outfits.js'
-import { flightGear, wingArms } from '../cosmetics/flight-gear.js'
-import { createShowcase } from '../cosmetics/showcase.js'
+import { medals, mastered, earnedGear, gearCourse, sets, setOpen } from '../levels/campaign.js'
+import { outfits } from '../cosmetics/outfits.js'
+import { studio } from './studio.js'
 import { createGuideCard } from './guide-card.js'
 import { marks } from './gear.js'
+import { badge } from './badge.js'
 import '../../styles/wardrobe.css'
-import { worlds, accessible, threshold, worldName } from '../worlds/shared/portal.js'
+import { worlds, accessible, threshold } from '../worlds/shared/portal.js'
 
 const $ = (id) => document.getElementById(id)
 const key = 'skybound-highland-outfits-v1'
@@ -18,184 +17,6 @@ const sheet =
   '<path fill="currentColor" d="M4 5a3 3 0 0 1 3-3h18a3 3 0 0 1 0 6H7a3 3 0 0 1-3-3Zm3 5h18v17q-4.500 4-9 1t-9 1Z"/>'
 const check = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>'
 
-// Use the same rig for the wardrobe, the portraits and the game. Render only
-// on selection, resizing or dragging, with no second running animation loop.
-function studio(rows) {
-  const canvas = $('tryOn')
-  const gl = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
-  const scene = new T.Scene(),
-    camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 20)
-  const { body, limbs, wear, paint } = makeRunner()
-  const model = new T.Group()
-  model.add(body)
-  const gear = flightGear(body, model, paint)
-  const showcase = createShowcase(gl, paint)
-  let view = 'outfit',
-    roll = { pattern: null, turn: 0 }
-
-  scene.add(model, new T.HemisphereLight(0xfffaff, 0xbacfff, 1.76))
-  for (const [x, y, z, c, p] of [
-    [3, 5, -4, 0xfff6da, 2.16],
-    [-2, 3, 3, 0x91dcff, 3.6],
-  ]) {
-    const light = new T.DirectionalLight(c, p)
-    light.position.set(x, y, z)
-    scene.add(light)
-  }
-  // Yaw, lean, roll, arm swings, arm spread, and stride for each silhouette.
-  const portraits = [
-    [-0.44, 0, 0, -0.22, 0.25, 0.18, 0.21, 0.18],
-    [0.51, -0.16, 0.055, 0.92, -0.83, 0.48, 0.34, 0.71],
-    [-0.59, 0.04, -0.075, 0.4, 0.11, 1.04, 0.12, -0.32],
-    [0.14, -0.036, 0, 0.15, 0.15, 0.46, 0.46, 0.04],
-    [0.57, -0.11, 0.105, -0.55, 0.96, 0.28, 0.73, -0.54],
-    [-0.38, 0.09, -0.08, 0.6, -0.25, 0.72, 0.48, 0.3],
-    [-0.24, -0.14, -0.09, -0.26, 0.42, 1.19, 1.03, 0.35],
-    [0.45, 0.06, 0.14, -0.31, 0.57, 0.21, 1.38, -0.4],
-    [-0.27, -0.09, 0, 0.46, 0.46, 0.28, 0.28, -0.34],
-    [0.32, 0.03, -0.085, 0.01, 0.4, 1.25, 0.85, 0.5],
-    [-0.62, -0.24, 0.065, 0.88, -1.04, 0.23, 0.57, 0.89],
-    [0.61, -0.12, -0.08, -0.51, 0.17, 0.89, 0.61, 0.42],
-    [-0.3, -0.12, -0.068, -0.5, 0.84, 0.36, 0.98, 0.56],
-  ]
-  function pose(i) {
-    const family =
-      i < 3 ? 0 : i < 5 ? 1 : i < 8 ? 2 : i < 10 ? 3 : i < 13 ? 4 : i < 16 ? 5 : i < 19 ? 6 : i - 12
-    const [angle, lean, roll, left, right, l, r, stride] = portraits[family]
-    model.rotation.y = angle
-    body.rotation.set(lean, 0, roll)
-    body.position.set(Math.sin(roll) * 1.23, 0, -Math.sin(lean) * 1.25)
-    for (const { leg, arm, k } of limbs) {
-      leg.rotation.set(stride * k, 0, k * 0.12)
-      arm.rotation.set(k < 0 ? left : right, 0, k * (k < 0 ? l : r))
-    }
-  }
-  function neutral() {
-    body.rotation.set(0, 0, 0)
-    body.position.set(0, 0, 0)
-    for (const { leg, arm, k } of limbs) {
-      leg.rotation.set(0.13 * k, 0, 0.073 * k)
-      arm.rotation.set(-0.16 * k, 0, 0.18 * k)
-    }
-  }
-  neutral()
-  model.rotation.y = -0.44
-  function render(w, h, focus, span) {
-    if (!w || !h) return
-    if (w !== canvas.width || h !== canvas.height) gl.setSize(w, h, false)
-    const half = span * 0.5
-    Object.assign(camera, {
-      left: (-half * w) / h,
-      right: (half * w) / h,
-      top: half,
-      bottom: -half,
-    })
-    camera.position.set(0, focus + (view === 'glider' ? 5 : 1), -7)
-    camera.lookAt(0, focus, 0)
-    camera.updateProjectionMatrix()
-    gl.render(scene, camera)
-  }
-  // Prepare only the visible collection on entry to the outfit tab.
-  // A mid-run unlock never needs to draw the wardrobe's thumbnail list.
-  function thumbnails() {
-    const angle = model.rotation.y
-    model.rotation.y = -0.44
-    gear.display(null)
-    rows.forEach((row, i) => {
-      if (!row.isConnected || row.dataset.painted) return
-      wear(i)
-      pose(i)
-      const thumb = row.querySelector('canvas')
-      render(
-        thumb.width,
-        thumb.height,
-        i === 18 ? 1.53 : 1.32,
-        i === 18 ? 2.36 : [4, 8, 9, 16, 17, 19, 22, 24].includes(i) ? 2.15 : 1.84,
-      )
-      thumb.getContext('2d').drawImage(canvas, 0, 0)
-      row.dataset.painted = 'true'
-    })
-    neutral()
-    model.rotation.y = angle
-  }
-  function draw() {
-    const scale = Math.min(2, devicePixelRatio * 1.3)
-    const w = Math.round(canvas.clientWidth * scale),
-      h = Math.round(canvas.clientHeight * scale)
-    if (view === 'roll') {
-      if (w && h) showcase.draw('roll', { ...roll, width: w, height: h })
-    } else if (view === 'glider') render(w, h, 3.08, Math.max(6.9, (7.4 * h) / w))
-    else if (view === 'wingsuit') render(w, h, 1.04, Math.max(2.7, (2.75 * h) / w))
-    else render(w, h, 1.04, Math.max(2.74, (1.95 * h) / w))
-  }
-  new ResizeObserver(draw).observe(canvas)
-  function turn(angle) {
-    // The roll faces the camera from the other side, so it turns the other way.
-    if (view === 'roll') roll.turn -= angle
-    else model.rotation.y += angle
-    draw()
-  }
-  canvas.onpointerdown = (e) => canvas.setPointerCapture(e.pointerId)
-  canvas.onpointermove = (e) => {
-    if (!canvas.hasPointerCapture(e.pointerId)) return
-    turn(-e.movementX * 0.018)
-  }
-  canvas.onkeydown = (e) => {
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault()
-      turn(e.key === 'ArrowRight' ? 0.32 : -0.32)
-    }
-  }
-  function show(index, next = 'outfit', pattern = null) {
-    if (view !== next)
-      model.rotation.y = next === 'outfit' ? -0.44 : Math.PI - (next === 'glider' ? 0.17 : 0.4)
-    if (view !== next) roll.turn = 0
-    view = next
-    wear(index)
-    if (view === 'roll') {
-      roll.pattern = pattern
-      draw()
-      return
-    }
-    gear.apply(pattern, index)
-    gear.display(view, true)
-    for (const { arm, k } of limbs) {
-      arm.rotation.set(
-        view === 'outfit' ? -0.16 * k : 0,
-        0,
-        k * (view === 'wingsuit' ? wingArms : view === 'glider' ? 2.54 : 0.18),
-      )
-    }
-    draw()
-  }
-  // Snapshot the actual rig. The image continues to work when the wardrobe
-  // is closed and its preview canvas has no layout dimensions.
-  show.thumbnails = thumbnails
-  // Equipment, and wraps on their roll, in the player's own colours.
-  show.picture = (target, id, look, pattern) => {
-    wear(look)
-    showcase.picture(target, id, { look, pattern })
-  }
-  show.unveil = (target, id, time, { look, pattern }) => {
-    wear(look)
-    showcase.unveil(target, id, time, { look, pattern })
-  }
-  // An outfit on the runner, or a wrap on its roll.
-  show.portrait = (target, look, pattern) => {
-    if (pattern) {
-      show.picture(target, 'roll', look, pattern)
-      return
-    }
-    model.rotation.y = -0.46
-    show(look)
-    pose(look)
-    render(target.width, target.height, look === 18 ? 1.27 : 1.12, look === 18 ? 2.87 : 2.66)
-    target.getContext('2d').drawImage(canvas, 0, 0)
-    neutral()
-    model.rotation.y = -0.44
-  }
-  return show
-}
 export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver, visited, kit) {
   const dialog = $('wardrobe'),
     note = $('lookNote')
@@ -210,17 +31,15 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     starts = [0, 5, 10, 19]
   const saved = groups.map(() => new Set())
   const counts = () => saved.map((set) => set.size)
-  const worldOf = (i) => (i >= 19 ? 3 : i >= 10 ? 2 : i >= 5 ? 1 : 0)
+  const worldOf = (i) => starts.findLastIndex((start) => i >= start)
   const currencyOf = (area) => (area.slice ? 2 : area.coin ? 1 : 0)
   const allPatterns = [null, ...groups.flat(), ...medals]
-  let patterns,
-    gearRows,
-    offset = 0,
-    which = 0
-  const setOf = (i) => sets.findIndex((s) => s.design === i - 19)
+  // The wraps on show. The outfit's own colours always come first.
+  let patterns = [null]
+  const setOf = (i) => sets.findIndex((s) => s.design === i - starts[3])
   const awaitingVisit = (i) => (i === starts[1] || i === starts[2]) && !visited(worldOf(i))
   const available = (i) =>
-    i >= 19
+    i >= starts[3]
       ? mastered(setOf(i))
       : !awaitingVisit(i) &&
         accessible(worldOf(i), counts()) &&
@@ -273,69 +92,98 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       $('saveWarning').hidden = false
     }
   }
-  const rows = outfits.map(({ cost, accent }, i) => {
-    const row = document.createElement('button')
-    row.style.setProperty('--tint', accent)
-    row.innerHTML =
-      '<canvas width="144" height="144"></canvas><span><b></b><em>' +
-      (i >= 19
-        ? sets[setOf(i)].title + ' master'
-        : cost
-          ? cost + ' ' + worlds[worldOf(i)].token + 's'
-          : i
-            ? 'First visit'
-            : 'Starter') +
-      '</em></span><span class="lock"></span>'
-    row.onclick = () => {
+  // A square card, like the ones on the Gear page.
+  function makeCard(choose) {
+    const card = document.createElement('div')
+    card.className = 'kitCard'
+    card.innerHTML =
+      '<button class="kitPick"><canvas width="260" height="208"></canvas><b></b><i>Equipped</i>' +
+      `<span class="lock">${lock}</span></button>`
+    card.firstChild.onclick = choose
+    return card.firstChild
+  }
+  // `name` is left out for anything still locked.
+  function label(row, name, worn, chosen) {
+    row.toggleAttribute('data-locked', !name)
+    row.setAttribute('aria-pressed', chosen)
+    row.querySelector('b').textContent = name || ''
+    row.querySelector('i').hidden = !worn
+  }
+  const rows = outfits.map(({ accent }, i) => {
+    const row = makeCard(() => {
       if (available(i)) equipped = i
       wearChoice()
       select(i)
-    }
-
+    })
+    row.style.setProperty('--tint', accent)
     return row
   })
-  const allGearRows = allPatterns.map((area) => {
-    const row = document.createElement('button')
-    row.innerHTML =
-      '<canvas width="132" height="108"></canvas><span><b></b><em></em></span><span class="lock"></span>'
-    row.onclick = () => {
-      if (unlocked(area)) activeGear = area
-      wearChoice()
-      selectGear(area)
-    }
+  const pickGear = (area) => () => {
+    if (unlocked(area)) activeGear = area
+    wearChoice()
+    selectGear(area)
+  }
+  const gearRows = new Map(allPatterns.map((area) => [area, area && makeCard(pickGear(area))]))
+  // What goes with the outfit is one wide card, kept above all the others.
+  const match = document.createElement('button')
+  match.id = 'matchOutfit'
+  match.innerHTML =
+    '<canvas width="132" height="108"></canvas><span><b>Match outfit</b><em></em></span>' +
+    `<span class="lock">${check}Equipped</span>`
+  match.onclick = pickGear(null)
+  gearRows.set(null, match)
+  $('gearPanel').prepend(match)
 
-    return row
-  })
-  const collection = $('collection')
-  function showCollection(index) {
-    which = index === 3 || accessible(index, counts()) ? index : 0
-    offset = starts[which]
-    collection.hidden = false
-    collection.options[1].disabled = collection.options[1].hidden = saved[0].size < threshold
-    dialog.classList.toggle('campaign', which === 3)
-    collection.options[2].disabled = collection.options[2].hidden = !accessible(2, counts())
-    for (const i of [1, 2]) collection.options[i].textContent = worldName(i, counts())
-    collection.value = String(which)
-    dialog.classList.toggle('coins', which === 1)
-    dialog.classList.toggle('slices', which === 2)
-    const w = worlds[which] || { total: medals.length, token: 'level' }
-    $('worldCount').textContent = which === 3 ? completed() : saved[which].size
-    $('worldTotal').textContent = w.total
-    $('currency').textContent = w.token + 's'
-    dialog.querySelector('.kitHelp').textContent =
-      which === 3
-        ? 'Clear Frostline Pass for all four Footwork wraps. Later levels each earn one.'
-        : 'Complete a ' + w.token + ' set to unlock its wrap.'
-    patterns = [null, ...(groups[which] ?? medals)]
-    gearRows = patterns.map((a) => allGearRows[allPatterns.indexOf(a)])
-    $('patterns').replaceChildren(...gearRows)
-    $('looks').replaceChildren(...rows.slice(offset, starts[which + 1]))
+  // One heading for each world and one for the levels, with its cards underneath. Nothing
+  // here hints at a world, a set of levels or a colour that hasn't been come across yet.
+  function shelves(root, groups) {
+    root.replaceChildren(
+      ...groups.flatMap((cards, i) => {
+        if (!cards.length) return []
+        const shelf = document.createElement('div')
+        shelf.innerHTML = `<div class="kitRow">${worlds[i]?.name ?? 'Levels'}</div><div class="cards"></div>`
+        shelf.lastChild.append(...cards.map((card) => card.parentElement))
+        return shelf
+      }),
+    )
   }
-  collection.onchange = () => {
-    showCollection(+collection.value)
-    tab(gearMode ? 'wraps' : 'looks')
+  const partial = (area) => !unlocked(area) && !area.id && area.found > 0
+  function stock() {
+    const looks = [0, 1, 2].map((world) =>
+      rows.filter((_, i) => worldOf(i) === world && available(i)),
+    )
+    looks.push(sets.filter((_, i) => setOpen(i)).map(({ design }) => rows[starts[3] + design]))
+    shelves($('looks'), looks)
+
+    const wraps = groups.map((areas) => areas.filter((area) => unlocked(area) || partial(area)))
+    wraps.push(medals.filter(({ set }) => setOpen(set)))
+    patterns = [null, ...wraps.flat()]
+    shelves(
+      $('patterns'),
+      wraps.map((areas) => areas.map((area) => gearRows.get(area))),
+    )
+    // A set that's been started shows how far along it is, like a puzzle on the Gear page.
+    for (const area of patterns.filter((area) => area && !area.id)) {
+      const row = gearRows.get(area)
+      row.querySelector('.medal')?.remove()
+      if (!partial(area)) continue
+      const medal = document.createElement('span')
+      medal.className = 'medal'
+      medal.innerHTML = badge(
+        `<svg viewBox="0 0 32 32" aria-hidden="true">${sheet}</svg>`,
+        area.found / area.total,
+      )
+      row.append(medal)
+    }
   }
-  showCollection(0)
+  // Bring the chosen card to the middle of its list.
+  function reveal(card) {
+    const list = card.closest('.shelves')
+    if (!list) return
+    const from = list.getBoundingClientRect(),
+      to = card.getBoundingClientRect()
+    list.scrollTop += to.top + to.height / 2 - from.top - from.height / 2
+  }
   function drawModels() {
     // The wrap comes on its roll. Icons try it on whatever has been found.
     const models = ['roll', ...kit.models]
@@ -361,11 +209,11 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
   }
   // Locked wraps all share one grey roll. The rest are drawn once each.
   let greyRoll = null
-  function paintRow(row, area, known) {
-    const canvas = row.querySelector('canvas')
-    const face = known ? area?.name || 'outfit ' + equipped : 'locked'
-    if (!preview || row.dataset.painted === face) return
-    row.dataset.painted = face
+  const faceOf = (area) => (unlocked(area) ? area?.name || 'outfit ' + equipped : 'locked')
+  function paintRow(row, area) {
+    const canvas = row.querySelector('canvas'),
+      known = unlocked(area)
+    row.dataset.painted = faceOf(area)
     if (known) {
       preview.picture(canvas, 'roll', equipped, area)
       return
@@ -378,53 +226,39 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     ctx.drawImage(greyRoll, 0, 0)
   }
+  // How a wrap is earned, which stays on show once it has been.
+  function howToEarn(area) {
+    if (!area) return ''
+    if (area.id) return 'Clear ' + gearCourse(area)
+    const { token } = worlds[currencyOf(area)]
+    const tally = unlocked(area) ? '' : ' · ' + area.found + ' / ' + area.total
+    return 'Find every ' + token + ' in ' + area.name + tally
+  }
   function selectGear(area) {
     selectedGear = area
-    const look = outfits[equipped]
+    const look = outfits[equipped],
+      known = unlocked(area)
     dialog.style.setProperty('--look', area?.color || look.accent)
-    $('lookName').textContent = !unlocked(area) ? 'Locked wrap' : area?.name || look.name
-    dialog.classList.toggle('lockedLook', !unlocked(area))
+    dialog.dataset.world = area?.id ? 3 : area ? currencyOf(area) : 0
+    $('lookName').textContent = !known ? 'Locked wrap' : area?.name || look.name
+    dialog.classList.toggle('lockedLook', !known)
     drawModels()
-    gearRows.forEach((row, i) => {
-      const a = patterns[i]
-      const worn = a === activeGear
+    for (const a of patterns) {
+      const row = gearRows.get(a)
       row.style.setProperty('--tint', a?.color || look.accent)
-      row.setAttribute('aria-pressed', a === area)
-      row.toggleAttribute('data-worn', worn)
-      const known = unlocked(a)
-      row.toggleAttribute('data-locked', !known)
-      row.querySelector('b').textContent = known ? a?.name || 'Match outfit' : 'Wrap'
-      row.querySelector('em').textContent = a?.id
-        ? gearCourse(a)
-        : a
-          ? (known ? '' : a.name + ' · ') +
-            a.found +
-            ' / ' +
-            a.total +
-            ' ' +
-            worlds[which].token +
-            's'
-          : look.name
-      row.querySelector('.lock').innerHTML = worn ? check + 'Equipped' : unlocked(a) ? '' : lock
-      paintRow(row, a, known)
-    })
-    const left = area ? area.total - area.found : 0
-    note.innerHTML = unlocked(area)
-      ? ''
-      : area.id
-        ? 'Finish ' + gearCourse(area)
-        : left + ' more ' + area.name + ' ' + worlds[which].token + (left === 1 ? '' : 's')
-    preview(equipped, view, unlocked(area) ? area : 'locked')
+      if (a) label(row, unlocked(a) && a.name, a === activeGear, a === area)
+    }
+    match.querySelector('em').textContent = look.name
+    match.toggleAttribute('data-worn', !activeGear)
+    match.setAttribute('aria-pressed', !area)
+    preview.paintSoon(
+      patterns
+        .filter((a) => !(a && partial(a)) && gearRows.get(a).dataset.painted !== faceOf(a))
+        .map((a) => () => paintRow(gearRows.get(a), a)),
+    )
+    note.textContent = howToEarn(area)
+    preview(equipped, view, known ? area : 'locked')
   }
-  function centerSelection() {
-    const list = $('patterns')
-    if (!list.clientHeight) return
-    const index = patterns.indexOf(selectedGear)
-    const spacing = gearRows[1].offsetTop - gearRows[0].offsetTop
-    const above = Math.floor((list.clientHeight - gearRows[index].offsetHeight) / (2 * spacing))
-    list.scrollTop = gearRows[Math.max(0, index - Math.max(0, above))].offsetTop
-  }
-  new ResizeObserver(centerSelection).observe($('patterns'))
   function drawKit() {
     kit.draw((canvas, id) => preview.picture(canvas, id, equipped, activeGear), chooseKit, explain)
     dialog.classList.remove('lockedLook')
@@ -449,8 +283,9 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       .querySelector('[data-item=' + id + ']')
       .focus({ preventScroll: true })
   }
-  // Three pages share the preview: 'kit', 'looks' and 'wraps'.
-  function tab(page) {
+  // Three pages share the preview: 'kit', 'looks' and 'wraps'. The last two open on what's
+  // being worn, or with `fresh` on what has just been unlocked.
+  function tab(page, fresh = false) {
     showWrapTab()
     if (page === 'wraps' && !kit.models.length) page = 'looks'
     const gear = page === 'wraps'
@@ -470,66 +305,40 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       kit.open()
       drawKit()
     } else if (gear) {
-      selectGear(
-        patterns.includes(latestGear) && latestGear
-          ? latestGear
-          : patterns.includes(activeGear)
-            ? activeGear
-            : null,
-      )
-      if (selectedGear === latestGear) {
-        latestGear = null
-        $('gearTab').classList.remove('newLook')
-      }
-      centerSelection()
+      selectGear(fresh && latestGear ? latestGear : activeGear)
+      latestGear = null
+      $('gearTab').classList.remove('newLook')
+      reveal(gearRows.get(selectedGear))
     } else {
       preview.thumbnails()
-      const here = (i) => i !== null && worldOf(i) === which
-      select(here(latest) ? latest : here(equipped) ? equipped : offset)
-      if (selected === latest) {
-        latest = null
-        $('lookTab').classList.remove('newLook')
-      }
+      select(fresh && latest !== null ? latest : equipped)
+      latest = null
+      $('lookTab').classList.remove('newLook')
+      reveal(rows[selected])
     }
     $('outfits').classList.toggle('newLook', !!latestGear || latest !== null)
   }
   $('kitTab').onclick = () => tab('kit')
-  // A new reward can belong to another collection, so go to where it is.
-  $('lookTab').onclick = () => {
-    if (latest !== null) showCollection(worldOf(latest))
-    tab('looks')
-  }
-  $('gearTab').onclick = () => {
-    if (latestGear) showCollection(latestGear.id ? 3 : currencyOf(latestGear))
-    tab('wraps')
-  }
+  $('lookTab').onclick = () => tab('looks')
+  $('gearTab').onclick = () => tab('wraps')
   function select(i) {
     selected = i
-    const { cost, accent, name } = outfits[i]
+    const { accent, name, cost } = outfits[i]
     const locked = !available(i)
+    dialog.dataset.world = worldOf(i)
     dialog.classList.toggle('lockedLook', locked)
     dialog.style.setProperty('--look', locked ? '#8996a3' : accent)
     $('lookName').textContent = locked ? 'Locked outfit' : name
-    rows.forEach((row, n) => {
-      row.setAttribute('aria-pressed', i === n)
-      row.toggleAttribute('data-worn', n === equipped)
-      row.toggleAttribute('data-locked', !available(n))
-      row.querySelector('b').textContent = available(n) ? outfits[n].name : 'Outfit'
-      row.querySelector('.lock').innerHTML =
-        n === equipped ? check + 'Equipped' : !available(n) ? lock : ''
-    })
-    const left = cost - (saved[which]?.size || 0)
-    note.textContent = awaitingVisit(i)
-      ? 'Visit ' + worlds[which].name
-      : i >= 19 && !available(i)
-        ? 'Clear ' + sets[setOf(i)].title
-        : left > 0
-          ? left +
-            (which ? ' more ' + worlds[which].token : ' more world ring') +
-            (left === 1 ? '' : 's')
-          : ''
+    rows.forEach((row, n) => label(row, available(n) && outfits[n].name, n === equipped, i === n))
+    const { name: world, token } = worlds[worldOf(i)] ?? {}
+    note.textContent = !world
+      ? 'Clear every level in ' + sets[setOf(i)].title
+      : cost
+        ? `Collect ${cost} ${token}s in ${world}`
+        : i
+          ? 'Visit ' + world
+          : 'Yours from the start'
     preview(i)
-    if (which === 2 && dialog.open) rows[i].scrollIntoView({ block: 'nearest' })
   }
   // Clicking anything unlocked puts it on straight away.
   function wearChoice() {
@@ -546,7 +355,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     card.querySelector('small').textContent =
       (fresh ? 'Unlocked' : 'Earned') +
       ' · ' +
-      (set ? 'Wrap' : i >= 19 ? 'Master outfit' : 'Outfit')
+      (set ? 'Wrap' : i >= starts[3] ? 'Master outfit' : 'Outfit')
     card.querySelector('b').textContent = set?.name || outfits[i].name
     card.querySelector('em').textContent = reason
     preview ??= studio(rows)
@@ -572,11 +381,9 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       btn.append(card)
       btn.title = 'View in Outfits'
       btn.onclick = () => {
-        showCollection(3)
-        dialog.showModal()
         if (gear) latestGear = gear
         else latest = look
-        tab(gear ? 'wraps' : 'looks')
+        enter(gear ? 'wraps' : 'looks', true)
       }
       // Without equipment the wrap is still announced, but has nowhere to go yet.
       if (gear && !kit.models.length) {
@@ -587,6 +394,12 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     }
     if ((fresh || medal.outfit) && mastered(medal.set)) add(starts[3] + medal.design, null)
     add(equipped, medal)
+  }
+  function enter(page, fresh) {
+    preview ??= studio(rows)
+    stock()
+    dialog.showModal()
+    tab(page, fresh)
   }
   function hideNotice() {
     delete $('unlocked').dataset.slot
@@ -657,6 +470,19 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     startOver()
   }
   return {
+    // Get the wardrobe ready while the loading screen is up.
+    warm() {
+      try {
+        preview ??= studio(rows)
+      } catch {
+        // The browser won't draw a second picture. The game doesn't need this one to start.
+        return
+      }
+      // Lay the page out unseen for a moment, so the preview can be given its real size.
+      dialog.classList.add('measuring')
+      preview.warm(equipped, areas[0])
+      dialog.classList.remove('measuring')
+    },
     // Play the reveal for equipment that has just been found.
     unveil(id, done) {
       preview ??= studio(rows)
@@ -738,15 +564,11 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       if (kitMode) dialog.close()
       else tab('kit')
     },
-    open(reward, index, page = 'looks') {
+    // `reward` goes to what has just been unlocked instead of `page`.
+    open(page, reward = false) {
       hideNotice()
       $('outfits').classList.remove('newLook')
-      if (reward && preferGear && latestGear) index = currencyOf(latestGear)
-      else if (reward && latest !== null) index = worldOf(latest)
-      showCollection(+index)
-      dialog.showModal()
-      preview ??= studio(rows)
-      tab(reward && preferGear && latestGear ? 'wraps' : page)
+      enter(reward ? (preferGear && latestGear ? 'wraps' : 'looks') : page, reward)
     },
     get active() {
       return dialog.open

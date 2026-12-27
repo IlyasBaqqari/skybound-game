@@ -1,3 +1,4 @@
+import { ramp } from '../shared/ramp.js'
 import * as T from 'three'
 const { cos, sin, hypot, abs, min, max } = Math
 const { smoothstep: fade, lerp } = T.MathUtils
@@ -265,23 +266,18 @@ export function basin(x, z) {
   }
   return result
 }
-export function sandColor(x, y, z, slope = 1) {
-  if (slope < 0.77) {
-    const band = sin(y * 0.57) + 0.35 * cos(x * 0.075 - z * 0.1)
-    return new T.Color(band > 0.95 ? 0xe58d54 : band < -0.72 ? 0x873b42 : 0xbd5840).multiplyScalar(
-      0.86 + 0.12 * cos(y * 1.51),
-    )
-  }
-  const c = new T.Color(0xf1b868).lerp(
-    new T.Color(0xe98856),
-    0.42 + 0.3 * sin(x * 0.086 + z * 0.132 + sin(x * 0.083)),
-  )
-  if (y < 14) c.lerp(new T.Color(0x72bb8b), 1 - fade(y, 7, 14))
-  if (y < 6.5) c.set(0xffdf9e)
-  if (y > 65) c.lerp(new T.Color(0xd96645), 0.55)
-  if (hypot(x - 76, z - 246) < 56) c.lerp(new T.Color(0xeeb9d5), 0.72)
-  if (hypot(x - 243, z + 229) < 55) c.lerp(new T.Color(0x94c276), 0.8)
-  return c
+const oasis = ramp([6, 0xf6dfae], [8, 0x8fae6b], [9, 0x8fae6b], [14, 0xe6b176]),
+  dune = [0xeec488, 0xe0a06a, 0xcc7450, 0xe9cbd2, 0x9cb068].map((c) => new T.Color(c)),
+  cliff = ramp([4, 0xc98a5e], [16, 0xc2674a], [60, 0xc2674a], [110, 0xb45a44])
+// The colour of level ground, or of the cliffs. The shader blends one into the other by slope.
+export function sandColor(x, y, z, steep) {
+  if (steep) return cliff(y)
+  const [pale, warm, high, salt, green] = dune
+  const c = pale.clone().lerp(warm, 0.42 + 0.3 * sin(x * 0.086 + z * 0.132 + sin(x * 0.083)))
+  c.lerp(oasis(y), 1 - fade(y, 8, 14))
+  c.lerp(high, 0.55 * fade(y, 58, 72))
+  c.lerp(salt, 0.72 * (1 - fade(hypot(x - 76, z - 246), 48, 66)))
+  return c.lerp(green, 0.8 * (1 - fade(hypot(x - 243, z + 229), 47, 63)))
 }
 export function paintPaths(ctx) {
   ctx.setLineDash([])

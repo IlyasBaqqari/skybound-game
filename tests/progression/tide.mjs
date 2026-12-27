@@ -107,7 +107,7 @@ function harness(){
  assert(!issues.length,'obstructed pickups '+issues)
  const {root,beam}=tide.items[0]
  for(const d of [120,74,48]){
- tide.draw(0,root.position.clone().add(new T.Vector3(d,0,0)),0,0,null)
+ tide.draw(0,root.position.clone().add(new T.Vector3(d,0,0)),0,0,null,false,0,powerState.tip,0)
  assert(d<50?!beam.visible:d>=100?beam.material.opacity>.32:beam.material.opacity>0&&beam.material.opacity<.32,'beacon '+d)
  }
  let shoal=false
@@ -162,7 +162,7 @@ function harness(){
  place(-276,15,-278);land(p);player.ground=null;player.vy=-10;player.apex=80;tick(45)
  assert(player.crash?.burning&&!player.swimming,'burning')
  },
- sink(){tick(134);assert(player.crash?.burning&&body.position.y<-.55,'sinking')},
+ sink(){tick(134);assert(player.crash?.burning&&avatar.body.position.y<-.55,'sinking')},
  respawn(){tick(180);assert(!player.crash&&player.ground===region.islandRoutes[1][4],'volcano respawn')}
  }
 }

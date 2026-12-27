@@ -2,6 +2,7 @@ import '../../styles/gear.css'
 import { items } from '../player/equipment.js'
 import { firmFooting } from '../player/collision.js'
 import { powerIcon, types } from '../player/abilities.js'
+import { badge } from './badge.js'
 
 export const marks = {
   wingsuit:
@@ -111,9 +112,8 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
         const el = make('div', 'kitCard kitBadge' + (earned ? ' earned' : ''))
         el.dataset.power = kind
         el.style.setProperty('--tint', types[kind].color)
-        el.style.setProperty('--part', count / total)
         const mark = make('span', 'medal')
-        mark.innerHTML = earned ? powerIcon(kind) : puzzle
+        mark.innerHTML = badge(earned ? powerIcon(kind) : puzzle, count / total)
         el.append(mark)
         if (earned) {
           const level = abilities.badges.level(kind)
@@ -156,7 +156,7 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
     },
     draw(paint, choose, help) {
       const gear = shown().length > 0,
-        powers = met().length > 0 || abilities.slots > 0
+        powers = met().length > 0 || abilities.stack.length > 0
       $('kitPowers').hidden = !powers
       $('kitGear').hidden = !gear
       $('kitEmpty').hidden = gear || powers

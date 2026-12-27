@@ -99,9 +99,9 @@ function harness(){
  powerState.grade=-3;const before=powerState.surfTime;pickups(.1)
  ok(before-powerState.surfTime<.095&&before-powerState.surfTime>=.0799,'downhill discount')
  powerState.grade=0;hud()
- const gold=$('charge').style.background
+ const colour=()=>$('ready').style.getPropertyValue('--live'),gold=colour()
  powerState.grade=3;hud()
- ok(gold!==$('charge').style.background&&$('ready').classList.contains('running')&&!$('ready').textContent.trim(),'slope colour and no countdown')
+ ok(gold!==colour()&&$('ready').classList.contains('running')&&!$('stack').textContent.trim()&&getComputedStyle($('chargeStage')).opacity==='0','slope colour and no countdown')
  console.log('Stored pickups, steep climbs and descent passed')
  },
  tidal(){

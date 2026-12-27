@@ -1,337 +1,262 @@
 import { types } from '../player/abilities.js'
+import { worlds } from '../worlds/shared/portal.js'
+import { span } from './atlas.js'
 
-const highlandColors = ['#315750', '#386459', '#427661', '#578966', '#74a77a', '#99ba9a', '#bbd5ce']
-const riftColors = [
-  '#398e91',
-  '#b46a48',
-  '#d88857',
-  '#ebac6c',
-  '#dc8058',
-  '#be5641',
-  '#7e4058',
-  '#563856',
-]
-// Badge centres in chart coordinates, offset so the paths remain visible.
-const highlandLabels = [
-  [224, 196],
-  [346, 145],
-  [120, 131],
-  [204, 52],
-  [387, 369],
-  [70, 292],
-  [182, 424],
-  [390, 34],
-  [63, 34],
-  [140, 259],
-  [276, 282],
-  [359, 207],
-  [283, 396],
-  [52, 187],
-  [66, 414],
-]
+const { PI, min, max } = Math
+const ink = '#14292f',
+  cream = '#fbf3e2',
+  mint = '#8ee1c3',
+  amber = '#ffc24a',
+  coral = '#ff7631'
+const middle = span / 2
 
-function terrainColor({ isles, rift, wet, atLava }, x, z, y) {
-  if (isles) {
-    if (atLava(x, z)) return '#ff6426'
-    if (y < 5) return y < -4 ? '#1267a2' : '#20bcce'
-    return y < 9
-      ? '#ffd17e'
-      : y < 23
-        ? '#6ac765'
-        : y < 50
-          ? '#268f61'
-          : y < 112
-            ? '#814f45'
-            : '#54374d'
-  }
-  if (wet(x, z)) return '#31c8e6'
-  if (rift) return riftColors[Math.min(7, Math.floor(y / 16))]
-  if (Math.hypot(x + 216, z - 135) < 65) return '#966247'
-  return highlandColors[Math.max(0, Math.min(6, Math.floor(y / 19)))]
-}
-
-// Paint the static terrain once per world. Keep live area references for counts.
-export function buildAtlas(chart, world) {
-  const {
-    isles,
-    rift,
-    height,
-    platforms,
-    paths,
-    summit,
-    runs,
-    areas,
-    labels = highlandLabels,
-    portalPad,
-    mountainPath,
-  } = world
-  const atlasScale = isles ? 0.455 : 0.68
-  if (chart.width !== 1840) chart.width = chart.height = 1840
-  const ctx = chart.getContext('2d')
-  ctx.setTransform(4, 0, 0, 4, 0, 0)
-  for (let x = 0; x < 460; x += 0.75)
-    for (let z = 0; z < 460; z += 0.75) {
-      const u = (x - 230) / atlasScale,
-        v = (z - 230) / atlasScale
-      const y = height(u, v)
-      ctx.fillStyle = terrainColor(world, u, v, y)
-      ctx.fillRect(x, z, 0.75, 0.75)
-    }
-  ctx.save()
-  ctx.translate(230, 230)
-  ctx.scale(atlasScale, atlasScale)
-  ctx.strokeStyle = '#ffdfaa99'
-  ctx.lineWidth = 4
-  for (const path of paths) {
-    ctx.beginPath()
-    for (const p of path) ctx.lineTo(p.x, p.z)
+function dot(ctx, x, z, r, color, edge = 0) {
+  ctx.beginPath()
+  ctx.arc(x, z, r, 0, PI * 2)
+  if (edge) {
+    ctx.strokeStyle = ink
+    ctx.lineWidth = edge * 2
     ctx.stroke()
   }
-  ctx.setLineDash([])
-  ctx.beginPath()
-  for (const p of summit) ctx.lineTo(p.x, p.z)
-  ctx.strokeStyle = '#674332'
-  ctx.lineWidth = 4
-  ctx.stroke()
-  ctx.strokeStyle = '#ffdf98'
-  ctx.lineWidth = 2
-  ctx.stroke()
-  ctx.strokeStyle = '#7af2ce'
-  ctx.lineWidth = 1.35
-  ctx.setLineDash([2, 2])
-  for (const run of runs) {
-    ctx.beginPath()
-    for (const p of run.points) ctx.lineTo(p.x, p.z)
-    ctx.stroke()
-  }
-  ctx.setLineDash([])
-  for (const p of platforms) {
-    if (p.kind === 'tree' || p.kind === 'start') continue
-    ctx.fillStyle =
-      p.kind === 'house'
-        ? '#ffac77'
-        : p.kind === 'pad'
-          ? '#52ffc9'
-          : p.kind === 'bridge'
-            ? '#e8bc78'
-            : '#a5ccd2'
-    ctx.strokeStyle = '#193543'
-    ctx.lineWidth = 0.85
-    ctx.strokeRect(p.x - p.w / 2, p.z - p.d / 2, p.w, p.d)
-    ctx.fillRect(p.x - p.w / 2, p.z - p.d / 2, p.w, p.d)
-  }
-  ctx.restore()
-  // Sea lanes and connecting trails have counts but no single map location.
-  const markers = isles ? areas.filter((a) => a.index !== 21) : areas.slice(0, -1)
-  return { chart, atlasScale, isles, rift, areas, labels, markers, runs, portalPad, mountainPath }
-}
-
-function mapBadges(ctx, resolution, { areas, labels, rift, isles }) {
-  ctx.save()
-  ctx.setTransform(resolution, 0, 0, resolution, 0, 0)
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  areas.forEach((a, i) => {
-    const [x, y] = labels[i]
-    ctx.font = '700 14px Barlow'
-    const w = Math.max(77, ctx.measureText(a.name).width + 18)
-    ctx.fillStyle = '#102039f2'
-    ctx.beginPath()
-    ctx.roundRect(x - w / 2, y - 20, w, 40, 9)
-    ctx.fill()
-    ctx.fillStyle = 'white'
-    ctx.fillText(a.name, x, y - 8)
-    ctx.font = '700 14px Barlow'
-    const count = a.found + ' / ' + a.total
-    ctx.beginPath()
-    ctx.arc(x - ctx.measureText(count).width / 2 - 4, y + 9, 4.5, 0, 2 * Math.PI)
-    if (rift || isles) {
-      ctx.fillStyle = a.color
-      ctx.fill()
-    } else {
-      ctx.strokeStyle = a.color
-      ctx.lineWidth = 3
-      ctx.stroke()
-    }
-    ctx.fillStyle = a.found === a.total ? '#50ffd2' : '#dfedf5'
-    ctx.fillText(count, x + 8, y + 9)
-  })
-  ctx.restore()
-}
-
-function dot(ctx, x, z, r, color) {
-  ctx.beginPath()
-  ctx.arc(x, z, r, 0, Math.PI * 2)
   ctx.fillStyle = color
   ctx.fill()
 }
 
-function drawCourse(ctx, place, scale, pos, { start, route, nextGate, total }) {
-  ctx.beginPath()
-  ctx.moveTo(start.x, start.z)
-  for (const p of route) {
-    if (p.airLine) for (const h of p.airLine) ctx.lineTo(h.x, h.z)
-    ctx.lineTo(p.x, p.z)
-  }
-  ctx.strokeStyle = '#86b8c2'
-  ctx.lineWidth = Math.max(2, 3 / scale)
-  ctx.stroke()
-  for (const p of route) {
-    if (p.airLine)
-      for (const [i, h] of p.airLine.entries()) {
-        const goal = p.order === nextGate && i === p.airIndex
-        dot(
-          ctx,
-          h.x,
-          h.z,
-          (goal ? 11 : 5) / scale,
-          goal ? '#ffaf39' : p.order < nextGate || i < p.airIndex ? '#39efc3' : '#dbedee',
-        )
-      }
-    const active = p.order === nextGate && !p.airLine?.[p.airIndex]
-    const radius = active ? 5 : p.order % 4 ? 2.5 : 4
-    dot(
-      ctx,
-      p.x,
-      p.z,
-      Math.max(radius, (active ? 7 : 3) / scale),
-      active ? '#ffaf39' : p.order < nextGate || p.kind === 'check' ? '#39efc3' : '#dbedee',
-    )
-  }
-  place.style.color = 'white'
-  place.textContent =
-    'Gate ' + Math.min(total, nextGate / 4) + ' / ' + total + ' · ' + Math.round(pos.y) + ' m'
+// Words straight on the ground, with a dark edge instead of a box behind them.
+function lettering(ctx, text, x, y, color, size) {
+  ctx.font = '700 ' + size + 'px Barlow'
+  ctx.lineWidth = size * 0.3
+  ctx.strokeStyle = '#14292fe6'
+  ctx.strokeText(text, x, y)
+  ctx.fillStyle = color
+  ctx.fillText(text, x, y)
 }
 
-function drawWorld(
-  ctx,
-  place,
-  resolution,
-  { pos, large },
-  { atlas, here, target, attempt, summitStage, items, rings, score, portalActive },
-) {
-  const { chart, atlasScale, isles, rift, areas, markers, runs, mountainPath, portalPad } = atlas
-  ctx.drawImage(chart, -230 / atlasScale, -230 / atlasScale, 460 / atlasScale, 460 / atlasScale)
-  if (target) {
-    dot(ctx, target.x, target.z, large ? 9 : 5, '#ff7523')
-  } else if (attempt) {
-    const q = attempt.run.points[attempt.next]
-    dot(ctx, q.x, q.z, large ? 8 : 4, '#ff7523')
-  } else if (!large)
-    for (const r of runs) {
-      for (const q of [r.points[0], r.points.at(-1)]) dot(ctx, q.x, q.z, 3, '#22ffbc')
-    }
-  for (const p of mountainPath)
+// How much of an area is collected: a ring that fills in its colour, then a tick.
+function progressRing(ctx, x, y, r, { found, total, color }) {
+  const whole = found >= total
+  dot(ctx, x, y, r * 1.42, ink)
+  ctx.lineWidth = r * 0.48
+  ctx.strokeStyle = '#ffffff2e'
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, 2 * PI)
+  ctx.stroke()
+  ctx.strokeStyle = color
+  ctx.beginPath()
+  ctx.arc(x, y, r, -PI / 2, -PI / 2 + (2 * PI * found) / total)
+  ctx.stroke()
+  if (!whole) return
+  ctx.strokeStyle = cream
+  ctx.lineWidth = r * 0.36
+  ctx.beginPath()
+  ctx.moveTo(x - r * 0.42, y + r * 0.02)
+  ctx.lineTo(x - r * 0.1, y + r * 0.34)
+  ctx.lineTo(x + r * 0.45, y - r * 0.32)
+  ctx.stroke()
+}
+
+// The caption only touches the page when its words change.
+function caption(place, name, count, color = '') {
+  const words = name + '|' + count + '|' + color
+  if (place.dataset.words === words) return
+  place.dataset.words = words
+  place.style.setProperty('--area', color || 'transparent')
+  place.innerHTML = '<b></b><span></span>'
+  place.firstChild.textContent = name
+  place.lastChild.textContent = count
+}
+
+function drawCourse(ctx, place, scale, pos, { start, route, nextGate, total }) {
+  const line = (points, color, width) => {
+    ctx.beginPath()
+    for (const p of points) ctx.lineTo(p.x, p.z)
+    ctx.strokeStyle = color
+    ctx.lineWidth = width / scale
+    ctx.stroke()
+  }
+  const along = (stops) => stops.flatMap((p) => [...(p.airLine ?? []), p])
+  const done = route.filter((p) => p.order < nextGate)
+  line([start, ...along(route)], '#fbf3e240', 7)
+  line([start, ...along(done)], mint, 5)
+  for (const p of route) {
+    const next = p.order === nextGate,
+      passed = p.order < nextGate
+    if (p.airLine)
+      for (const [i, h] of p.airLine.entries()) {
+        const goal = next && i === p.airIndex
+        const color = goal ? amber : passed || i < p.airIndex ? mint : cream
+        dot(ctx, h.x, h.z, (goal ? 11 : 5) / scale, color)
+      }
+    const goal = next && !p.airLine?.[p.airIndex]
+    if (!goal && p.order % 4) continue
     dot(
       ctx,
       p.x,
       p.z,
-      large ? 6 : 3,
-      p.summit <= summitStage ? '#6bffd8' : p.summit === summitStage + 1 ? '#ff8732' : '#fff',
+      max(goal ? 5 : 3, (goal ? 11 : 7) / scale),
+      goal ? amber : passed ? mint : cream,
     )
-  for (const p of items) {
-    dot(ctx, p.x, p.z, large ? 9 : 3.6, '#12213f')
-    dot(ctx, p.x, p.z, large ? 6 : 2.6, p.cooldown ? '#919caa' : types[p.kind].color)
   }
-  if (!large)
-    for (const r of rings) {
-      if (
-        !r.visible ||
-        Math.abs(pos.x - r.position.x) > 130 ||
-        Math.abs(pos.z - r.position.z) > 130
-      )
-        continue
-      dot(ctx, r.position.x, r.position.z, 1.55, '#102436')
-      dot(ctx, r.position.x, r.position.z, 1.12, r.area.color)
-    }
-  for (const a of markers) {
-    dot(ctx, a.x, a.z, large ? 11 : 3, '#132634')
-    dot(ctx, a.x, a.z, large ? 7 : 2, a.color)
-  }
-  if (large) {
-    for (const run of runs)
-      for (const p of [run.points[0], run.points.at(-1)]) {
-        dot(ctx, p.x, p.z, 6, '#102039')
-        dot(ctx, p.x, p.z, 4, '#38ffba')
-      }
-    mapBadges(ctx, resolution, atlas)
-  }
-  const { x: gx, z: gz } = portalPad
-  const pr = large ? 8 : 3.4
-  dot(ctx, gx, gz, pr, '#121b38')
-  dot(ctx, gx, gz, pr * 0.79, portalActive ? '#ff972a' : '#d9e0ef')
-  dot(ctx, gx, gz, pr * 0.44, '#172942')
-  if (large) {
-    ctx.fillStyle = '#142037'
-    ctx.fillRect(gx - 32, gz + 19, 64, 21)
-    ctx.textAlign = 'center'
-    ctx.fillStyle = '#ffcf87'
-    ctx.font = 'bold 16px Barlow'
-    ctx.fillText('Portal', gx, gz + 35)
-  }
-  const title = isles
-    ? 'Solara Isles  ·  Slices   '
-    : rift
-      ? 'Saffron Rift  ·  Coins   '
-      : 'World rings   '
-  const stage = !isles && here === areas[3] ? ' ' + summitStage + '/5' : ''
-  place.textContent = large
-    ? title + score + ' / ' + rings.length
-    : here.name + stage + ' · ' + here.found + '/' + here.total
-  place.style.color = large ? 'white' : here.color
+  caption(place, 'Gate ' + min(total, nextGate / 4) + ' / ' + total, Math.round(pos.y) + ' m')
 }
+
+function drawPortal(ctx, { x, z }, r, open) {
+  dot(ctx, x, z, r, ink)
+  ctx.strokeStyle = open ? amber : cream
+  ctx.lineWidth = r * 0.3
+  for (const turn of [0, PI]) {
+    ctx.beginPath()
+    ctx.arc(x, z, r * 0.62, turn, turn + PI * 0.8)
+    ctx.stroke()
+  }
+  dot(ctx, x, z, r * 0.24, open ? amber : cream)
+}
+
+// Everything in the full view is sized for the screen, so words stay readable on a phone.
+function drawWhole(ctx, place, { pos }, state) {
+  const { atlas, target, attempt, summitStage, items, rings, score, portalActive } = state
+  const { chart, atlasScale, isles, rift, areas, labels, roaming, runs, mountainPath } = atlas
+  const zoom = ctx.canvas.clientWidth / span || 1,
+    text = max(10, min(14, 15 / zoom)),
+    at = ({ x, z }) => ({ x: middle + x * atlasScale, z: middle + z * atlasScale })
+  ctx.drawImage(chart, 0, 0, span, span)
+  for (const p of items) {
+    const { x, z } = at(p)
+    dot(ctx, x, z, 2.1, types[p.kind].color + (p.open ? '' : '80'), 0.9)
+  }
+  for (const run of runs)
+    for (const p of [run.points[0], run.points.at(-1)]) {
+      const { x, z } = at(p)
+      dot(ctx, x, z, 1.8, mint, 0.9)
+    }
+  for (const p of mountainPath) {
+    const { x, z } = at(p),
+      next = p.summit === summitStage + 1
+    dot(ctx, x, z, next ? 3.2 : 2.2, p.summit <= summitStage ? mint : next ? coral : cream, 1)
+  }
+  const portal = at(atlas.portalPad)
+  drawPortal(ctx, portal, text * 0.62, portalActive)
+  for (const a of areas) {
+    if (a === roaming) continue
+    const { x, z } = at(a)
+    progressRing(ctx, x, z, text * 0.44, a)
+  }
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  areas.forEach((a, i) => {
+    const whole = a.found >= a.total,
+      mark = at(a)
+    let [x, y] = labels[i]
+    // Step off the area's own ring when the two would touch.
+    const room = text * (whole ? 1.25 : 1.75)
+    if (a !== roaming && Math.abs(x - mark.x) < text * 3 && Math.abs(y - mark.z) < room)
+      y = mark.z + (y < mark.z ? -room : room)
+    lettering(ctx, a.name, x, y - (whole ? 0 : text * 0.5), cream, text)
+    if (!whole) lettering(ctx, a.found + ' / ' + a.total, x, y + text * 0.56, amber, text * 0.88)
+  })
+  lettering(ctx, 'Portal', portal.x, portal.z + text * 1.25, amber, text * 0.88)
+  const goal = target ?? attempt?.run.points[attempt.next]
+  if (goal) {
+    const { x, z } = at(goal)
+    dot(ctx, x, z, 5, coral, 1.4)
+  }
+  const world = isles ? 2 : rift ? 1 : 0
+  const { name, token } = worlds[world]
+  caption(place, name, score + ' / ' + rings.length + ' ' + token + 's')
+  return at(pos)
+}
+
+function drawNearby(ctx, place, { pos }, state) {
+  const { atlas, here, target, attempt, summitStage, items, rings, portalActive } = state
+  const { chart, atlasScale, isles, areas, roaming, runs, mountainPath, portalPad } = atlas
+  const size = span / atlasScale
+  ctx.drawImage(chart, -size / 2, -size / 2, size, size)
+  const goal = target ?? attempt?.run.points[attempt.next]
+  if (goal) dot(ctx, goal.x, goal.z, 4.5, coral, 0.8)
+  else
+    for (const r of runs)
+      for (const q of [r.points[0], r.points.at(-1)]) dot(ctx, q.x, q.z, 2.4, mint, 0.6)
+  for (const p of mountainPath) {
+    const next = p.summit === summitStage + 1
+    dot(ctx, p.x, p.z, 2.6, p.summit <= summitStage ? mint : next ? coral : cream, 0.6)
+  }
+  for (const p of items) dot(ctx, p.x, p.z, 2.8, types[p.kind].color + (p.open ? '' : '66'), 0.9)
+  for (const { visible, position, area } of rings) {
+    if (!visible || Math.abs(pos.x - position.x) > 130 || Math.abs(pos.z - position.z) > 130)
+      continue
+    dot(ctx, position.x, position.z, 1.25, area.color, 0.45)
+  }
+  for (const a of areas) if (a !== roaming) dot(ctx, a.x, a.z, 2, a.color, 0.9)
+  drawPortal(ctx, portalPad, 4, portalActive)
+  const stage = !isles && here === areas[3] ? ' ' + summitStage + '/5' : ''
+  caption(place, here.name + stage, here.found + '/' + here.total, here.color)
+}
+
+function drawRunner(ctx, { x, z }, yaw, size) {
+  ctx.save()
+  ctx.translate(x, z)
+  ctx.rotate(-yaw)
+  ctx.scale(size, size)
+  // What lies ahead, fading out.
+  const view = ctx.createRadialGradient(0, 0, 8, 0, 0, 76)
+  view.addColorStop(0, '#ffffff80')
+  view.addColorStop(1, '#ffffff00')
+  ctx.fillStyle = view
+  ctx.beginPath()
+  ctx.moveTo(0, 0)
+  ctx.arc(0, 0, 76, -PI / 2 - 0.5, -PI / 2 + 0.5)
+  ctx.fill()
+  ctx.beginPath()
+  ctx.moveTo(0, -21)
+  ctx.lineTo(-15, 15)
+  ctx.lineTo(0, 8)
+  ctx.lineTo(15, 15)
+  ctx.closePath()
+  ctx.strokeStyle = 'white'
+  ctx.lineWidth = 9
+  ctx.stroke()
+  ctx.fillStyle = coral
+  ctx.fill()
+  ctx.restore()
+}
+
+// How far in the small radar sits: closer on foot, further out in the air.
+function nearScale(atlas, mode, flight) {
+  if (atlas?.isles) return flight ? 2.65 : 5.45
+  if (mode === 11) return 1.6
+  return flight ? 1.85 : 3.6
+}
+// Where each of the first courses sits in the full view.
+const courseCentres = [
+  [0, 0],
+  [-54, 16],
+  [60, -32],
+  [-42, 94],
+]
 
 export function drawMap(ctx, place, view, state) {
   const { pos, yaw, flight, large } = view
   const { mode, atlas } = state
   // Keep the island chart crisp when enlarged, and the small radar inexpensive.
-  const resolution = large ? 2 : 1
-  if (ctx.canvas.width !== 460 * resolution) ctx.canvas.width = ctx.canvas.height = 460 * resolution
+  const resolution = large ? 3 : 1
+  if (ctx.canvas.width !== span * resolution)
+    ctx.canvas.width = ctx.canvas.height = span * resolution
   ctx.setTransform(resolution, 0, 0, resolution, 0, 0)
-  ctx.fillStyle = '#263f4d'
-  ctx.fillRect(0, 0, 460, 460)
+  ctx.lineCap = ctx.lineJoin = 'round'
+  ctx.fillStyle = mode ? '#1c363d' : '#1f6f94'
+  ctx.fillRect(0, 0, span, span)
+  if (large && !mode) {
+    drawRunner(ctx, drawWhole(ctx, place, view, state), yaw, 0.52)
+    return
+  }
+  const scale = !large ? nearScale(atlas, mode, flight) : mode > 3 ? 0.7 : 1.51
   ctx.save()
-  ctx.translate(230, 230)
-  // The 460px radar follows the player. M keeps the whole route in view.
-  const overviewScale = mode > 3 ? 0.7 : mode ? 1.51 : atlas.atlasScale
-  const scale = large
-    ? overviewScale
-    : atlas?.isles
-      ? flight
-        ? 2.65
-        : 5.45
-      : mode === 11
-        ? 1.6
-        : flight
-          ? 1.85
-          : 3.6
+  ctx.translate(middle, middle)
   ctx.scale(scale, scale)
   if (!large) ctx.translate(-pos.x, -pos.z)
-  else if (mode && mode <= 3)
-    ctx.translate(
-      ...[
-        [0, 0],
-        [-54, 16],
-        [60, -32],
-        [-42, 94],
-      ][mode],
-    )
+  else if (mode <= 3) ctx.translate(...courseCentres[mode])
   if (mode) drawCourse(ctx, place, scale, pos, state)
-  else drawWorld(ctx, place, resolution, view, state)
-  const arrow = (large ? 0.57 : 1.43) / scale
-  ctx.translate(pos.x, pos.z)
-  ctx.rotate(-yaw)
-  ctx.scale(arrow, arrow)
-  ctx.beginPath()
-  ctx.moveTo(0, -24)
-  ctx.lineTo(-16, 17)
-  ctx.lineTo(0, 10)
-  ctx.lineTo(16, 17)
-  ctx.closePath()
-  ctx.strokeStyle = '#11253b'
-  ctx.lineWidth = 6
-  ctx.stroke()
-  ctx.fillStyle = 'white'
-  ctx.fill()
+  else drawNearby(ctx, place, view, state)
+  drawRunner(ctx, pos, yaw, (large ? 0.6 : 1.35) / scale)
   ctx.restore()
 }

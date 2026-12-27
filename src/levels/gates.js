@@ -1,6 +1,7 @@
 import { celebrate, victorySeconds } from '../effects/finish.js'
 import { finish, best, courseInfo } from './campaign.js'
-import { toast, hideFlow } from '../ui/hud.js'
+import { toast } from '../ui/hud.js'
+import { hideFlow } from '../ui/flow-text.js'
 import * as T from 'three'
 
 export function createGates({

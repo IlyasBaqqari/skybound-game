@@ -1,4 +1,6 @@
 import { gravityFor } from '../player/flight-limits.js'
+import { placeFlow } from './flow-text.js'
+import { createIdle } from './idle.js'
 import { hasLagoon } from '../worlds/solara-isles/wave-park.js'
 import { drawPowerButton, drawPractice, drawTarget, drawFlight, drawFeedback } from './hud.js'
 
@@ -20,20 +22,20 @@ export function createInstruments({
   equipment,
 }) {
   const { player, powerState, pos, abilities } = actor
-  const { region, park, water, fieldFloor, surface } = terrain
+  const { region, park, water } = terrain
   const { session, race } = progress
   const { sliceAreas } = collections
   const { updateRadar } = radarDisplay
   const { gateAt } = gates
   const { below } = collision
-  const { waterAt, deepWater, wet } = water
+  const { waterAt, deepWater } = water
   const { canFly } = flightGearControls
-  const { height } = surface
+
+  const updateIdle = createIdle(player)
 
   function showAltitude(context, pull) {
     const floor = below()
     const surfaceLevel = waterAt(pos.x, pos.z)
-    const elevated = player.ground && player.ground !== fieldFloor
     drawFlight(context, {
       deploy: player.deploy,
       autoChute: powerState.autoChute,
@@ -42,6 +44,7 @@ export function createInstruments({
       item: equipment.current,
       prepared: player.prepared,
       dome: player.dome,
+      badDrop: player.crash ? 0 : player.badDrop,
       flowReady: abilities.full && !powerState.flowTime,
       swimming: player.swimming,
       crash: player.crash,
@@ -51,17 +54,14 @@ export function createInstruments({
       clearance: pos.y - floor,
       surfaceLevel,
       afloat: deepWater(pos.x, pos.z) && floor === surfaceLevel,
-      terrain: elevated
-        ? Math.max(height(pos.x, pos.z), wet(pos.x, pos.z) ? surfaceLevel : -Infinity)
-        : null,
     })
   }
 
   function hud() {
+    updateIdle(Math.hypot(player.vx, player.vz) > 0.2)
     document.body.classList.toggle('aiming', !!powerState.hover)
     abilities.draw(
       player.yaw,
-      player.chain,
       powerState.surfTime,
       powerState.surfSpan,
       runIncline(),
@@ -69,6 +69,7 @@ export function createInstruments({
       powerState.banked,
       pos,
     )
+    placeFlow(camera, pos, player.chain > 0 && abilities.hasRoom, abilities.frame)
     drawPowerButton(abilities.armed, player.flight, abilities.auto)
     const gate = session.mode ? gateAt() : null
     const compact = matchMedia('(pointer:coarse),(max-width:650px)').matches

@@ -11,7 +11,7 @@ await build({logLevel:'error',build:{outDir,sourcemap:'hidden'}})
 const file='dist/index.html'
 const html=await readFile(file,'utf8')
 assert.ok(html===await readFile(outDir+'/index.html','utf8'),'Source map must match the standalone bytes')
-const mapFile=(await readdir(outDir)).find(f=>f.endsWith('.js.map'))
+const mapFile=(await readdir(outDir)).find(f=>/^index-.*\.js\.map$/.test(f))
 const map=new SourceMap(JSON.parse(await readFile(outDir+'/'+mapFile,'utf8')))
 const code=html.split('<script type="module" crossorigin>')[1].split('</script>')[0]
 const symbols=new Map()
@@ -109,6 +109,8 @@ try{
  assert(await page.isVisible('#outfits'))
  await click('#pause')
  await click('#levels')
+ // The board opens on its sets. The first holds the Highland lessons.
+ await click('#board .pinned >> nth=0')
  await click('[data-level="3"]')
  await frames(13)
  await finish(3)
@@ -123,7 +125,8 @@ try{
  await page.keyboard.down('a')
  await frames(23)
  await page.keyboard.up('a')
- await frames(34)
+ // The portal charges for two and a half seconds first.
+ await frames(60)
  await click('#travel')
  await frames(141)
  assert.equal(await page.title(),'Skybound — Saffron Rift')

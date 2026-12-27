@@ -2,22 +2,30 @@ import { MathUtils, Vector3 } from 'three'
 import { mechanics } from './mechanics.js'
 
 const { damp, lerp, smoothstep } = MathUtils
+const corners = [
+  [-1, 0.6],
+  [1, 0.6],
+  [-1, -0.7],
+  [1, -0.7],
+]
 export const baseFov = (aspect) =>
   aspect < 1 ? mechanics.camera.portraitFov : mechanics.camera.fov
 
 // The game loop advances the lens and follow pose separately. Portal cinematics
 // can hold the lens while the bank still settles towards the ground slope.
 export class FollowCamera {
-  constructor(camera, { height, localPlatforms, inside }) {
+  constructor(camera, { height, localPlatforms, inside, water }) {
     this.camera = camera
     this.height = height
     this.localPlatforms = localPlatforms
     this.inside = inside
+    this.water = water
     this.zoomPose = 0
     this.shoulder = 0
     this.bankPitch = 0
     this.tilt = 0
     this.tiltPose = 0
+    this.reach = 1
     this.aim = new Vector3()
     this.sample = new Vector3()
   }
@@ -70,10 +78,37 @@ export class FollowCamera {
     camera.position.x += (shoulder + settings.side) * Math.cos(yaw)
     camera.position.z -= (shoulder + settings.side) * Math.sin(yaw)
     camera.position.y -= zoomPose * 0.715
-    aim.set(pos.x, pos.y + 1.4, pos.z)
-    if (settings.avoidsWalls) this.avoidObstructions()
+    // Looking at the surface over a diver keeps the bed and banks out of the way.
+    aim.set(pos.x, Math.max(pos.y + 1.4, this.driest(pos)), pos.z)
+    if (settings.avoidsWalls) this.avoidObstructions(dt)
+    camera.position.y = Math.max(camera.position.y, this.driest(camera.position))
     camera.rotation.set(-angle, yaw + aimTurn, 0, 'YXZ')
+    this.setNear()
     return aim
+  }
+
+  // Looks for walls and ground just in front of the lens, out to the corners of the view.
+  setNear() {
+    const { camera, sample } = this
+    const { open, tight } = mechanics.camera.near
+    let near = this.reach > 0.999 ? open : tight
+    for (const [x, y] of corners)
+      if (
+        near === open &&
+        this.obstructed(
+          sample.set(x, y, -1).applyQuaternion(camera.quaternion).add(camera.position),
+        )
+      )
+        near = tight
+    if (camera.near === near) return
+    camera.near = near
+    camera.updateProjectionMatrix()
+  }
+
+  // The lowest the camera can be at a point without going under water.
+  driest({ x, z }) {
+    const { water } = this
+    return water?.wet(x, z) ? water.waterAt(x, z) + mechanics.camera.overWater : -Infinity
   }
 
   obstructed(point) {
@@ -87,22 +122,33 @@ export class FollowCamera {
     return false
   }
 
-  avoidObstructions() {
+  avoidObstructions(dt) {
     const { aim, camera, sample, zoomPose } = this
+    const blocked = (part) => this.obstructed(sample.copy(aim).lerp(camera.position, part))
+    let open = 1
     for (let i = 1; i <= 22; i++) {
-      sample.copy(aim).lerp(camera.position, i / 22)
-      if (!this.obstructed(sample)) continue
-      const fraction = Math.max(0.07, (i - 1) / 22)
-      sample.copy(aim).lerp(camera.position, fraction)
-      camera.position.copy(sample)
-      // In a tight space, keep the runner from filling the entire view.
-      if (zoomPose > 0.01) {
-        const widen =
-          (2 * Math.atan(Math.tan((camera.fov * Math.PI) / 360) / fraction) * 180) / Math.PI
-        camera.fov = lerp(camera.fov, Math.min(85, widen), zoomPose)
-        camera.updateProjectionMatrix()
-      }
+      if (!blocked(i / 22)) continue
+      // Find the exact spot, so the camera doesn't hop between steps along a wall.
+      open = (i - 1) / 22
+      for (let half = 1 / 44; half > 0.001; half /= 2) if (!blocked(open + half)) open += half
       break
+    }
+    // Ease in and out, or grazing the edge of a wall makes it flicker between the two.
+    open = Math.max(0.07, open)
+    this.reach = damp(this.reach, open, open < this.reach ? 18 : 6, dt)
+    // Easing in can't leave it under the ground, as when they tumble past the foot of a hill.
+    if (open < this.reach) {
+      const { x, y, z } = sample.copy(aim).lerp(camera.position, this.reach)
+      if (y < this.height(x, z) + mechanics.camera.near.tight) this.reach = open
+    }
+    if (this.reach > 0.999) return
+    camera.position.lerpVectors(aim, camera.position, this.reach)
+    // In a tight space, keep the runner from filling the entire view.
+    if (zoomPose > 0.01) {
+      const widen =
+        (2 * Math.atan(Math.tan((camera.fov * Math.PI) / 360) / this.reach) * 180) / Math.PI
+      camera.fov = lerp(camera.fov, Math.min(85, widen), zoomPose)
+      camera.updateProjectionMatrix()
     }
   }
 }

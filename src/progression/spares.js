@@ -109,12 +109,12 @@ const spots = [
   },
 ]
 
-export function createSpares({ region, session, abilities, tide }) {
+export function createSpares({ region, session, abilities }) {
   const placed = { jump: [], dash: [], surf: [] }
   function add(kind) {
     const before = abilities.items.length
     for (const [x, y, z] of spots[region.worldIndex][kind])
-      if (kind === 'surf') abilities.placeRun(x, y, z, tide.runToken())
+      if (kind === 'surf') abilities.placeRun(x, y, z)
       else abilities.place(kind, x, y, z)
     placed[kind] = abilities.items.slice(before)
   }

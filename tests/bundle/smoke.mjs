@@ -12,7 +12,12 @@ try{
  for(const i of [0,...Array.from({length:28},(_,i)=>i+1),0]){
  await page.evaluate(i=>{
  const switching=i!==0||!document.body.classList.contains('free')
- if(i){document.querySelector('#levels').click();document.querySelectorAll('#choices button')[i-1].click()}
+ if(i){
+ document.querySelector('#levels').click()
+ const level=()=>document.querySelector('[data-level="'+i+'"]')
+ for(const set of document.querySelectorAll('#board .pinned'))if(!level())set.click()
+ level().click()
+ }
  else if(switching)document.querySelector('#free').click()
  window.now=window.now||performance.now()
  if(switching){

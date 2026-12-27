@@ -5,16 +5,16 @@ import '../../styles/rewards.css'
 
 const $ = (id) => document.getElementById(id)
 const portalArt = `<svg class="rewardArt" viewBox="0 0 120 120" aria-hidden="true">
-<path fill="#88ffff" opacity=".25" d="M17 91V20Q60-4 103 20V91Z"/>
-<ellipse cx="60" cy="96" rx="51" ry="17" fill="#102339"/>
-<ellipse cx="60" cy="91" rx="46" ry="15" fill="#ffbb39" stroke="#ffed91" stroke-width="5"/>
+<path fill="#8be4de" opacity=".25" d="M17 91V20Q60-4 103 20V91Z"/>
+<ellipse cx="60" cy="96" rx="51" ry="17" fill="#14292f"/>
+<ellipse cx="60" cy="91" rx="46" ry="15" fill="#f1ae47" stroke="#f7e399" stroke-width="5"/>
 <ellipse cx="60" cy="89" rx="36" ry="10" fill="#fff6a2"/>
-<g stroke="#baffff" stroke-width="3" stroke-linecap="round"><path d="M25 79V42M94 72V27M78 49v14M41 81V57M53 46V18M66 84V68"/></g>
+<g stroke="#c7f2ef" stroke-width="3" stroke-linecap="round"><path d="M25 79V42M94 72V27M78 49v14M41 81V57M53 46V18M66 84V68"/></g>
 <path fill="#fff" d="M63 35l5 13 11 4-11 5-5 13-5-13-11-5 11-4z"/></svg>`
 export const slotArt = `<svg class="rewardArt" viewBox="0 0 120 120" aria-hidden="true">
-<rect x="28" y="12" width="80" height="80" rx="19" fill="#169c9c" stroke="#7fffee" stroke-width="5"/>
-<rect x="12" y="28" width="80" height="80" rx="19" fill="#102848" stroke="#66ffda" stroke-width="5"/>
-<path d="M52 49v38M33 68h38" stroke="#83ffde" stroke-linecap="round" stroke-width="9"/></svg>`
+<rect x="28" y="12" width="80" height="80" rx="19" fill="#169c9c" stroke="#8be4d2" stroke-width="5"/>
+<rect x="12" y="28" width="80" height="80" rx="19" fill="#16333b" stroke="#83e2c5" stroke-width="5"/>
+<path d="M52 49v38M33 68h38" stroke="#8be4c6" stroke-linecap="round" stroke-width="9"/></svg>`
 const mystery =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M12 14v4"/></svg>'
 const check = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>'
@@ -35,7 +35,7 @@ function milestones(index, first, end) {
     name: destination ? destination.name + ' portal' : 'Outer ring charged',
     type: 'Portal',
     art: portalArt,
-    accent: '#ffb44a',
+    accent: '#f2aa57',
   })
   if (index === 2)
     steps.push({
@@ -44,7 +44,7 @@ function milestones(index, first, end) {
       name: 'Extra power slot',
       type: 'Storage',
       art: slotArt,
-      accent: '#61ffda',
+      accent: '#7fe1c4',
     })
   return steps.sort((a, b) => a.cost - b.cost)
 }
@@ -76,7 +76,7 @@ export function showRewards(index, count, first, end, portrait) {
   dialog.dataset.region = index
   dialog.style.setProperty('--prize', feature.accent)
   $('rewardsRegion').textContent = world.name
-  $('rewardsHeading').textContent = world.token + ' rewards'
+  $('rewardsHeading').textContent = world.token[0].toUpperCase() + world.token.slice(1) + ' rewards'
   $('rewardsCount').innerHTML = '<i></i>' + count + ' <span>/ ' + world.total + '</span>'
   const hero = $('highlight')
   hero.innerHTML =

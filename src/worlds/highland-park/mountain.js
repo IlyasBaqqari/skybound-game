@@ -1,3 +1,4 @@
+import { cloud } from '../../core/shapes.js'
 import { riverX, waterline } from './valley.js'
 
 export function createMountain({
@@ -15,7 +16,7 @@ export function createMountain({
   const { height } = surface
   const { peakX, peakZ, mountainPath, stations, highland, stationDistances, breaks, pathLength } =
     mountain
-  const { group, box, navy, mint, orange, rand, rock, white } = geometry
+  const { group, chevron, post, pennant, mint, orange, rand, mesh, white } = geometry
 
   function canyon() {
     for (let i = 0; i < 32; i++) {
@@ -61,9 +62,8 @@ export function createMountain({
       const dir = highland.getTangentAt(stationDistances[i])
       g.rotation.y = Math.atan2(dir.x, dir.z)
       for (const k of [-1, 1]) {
-        box(g, navy, 3 * k, 1.6, 0, 0.14, 3.8, 0.14)
-        box(g, mint, 3 * k, 2.96, 0, 0.27, 1.4, 0.27)
-        box(g, orange, k * 2.43, 3.16, 0, 1.1, 0.66, 0.06)
+        post(g, mint, 3 * k, -0.3, 0, 3.9, 1.4, 0.8)
+        pennant(g, orange, k * 2.86, 3.16, 0, -k * 1.15, 0.66)
       }
     })
     for (let i = 0; i < breaks.length; i++) {
@@ -99,20 +99,17 @@ export function createMountain({
         z = p.z - dir.x * 2.2,
         y = height(x, z)
       if (i % 3 === 0) collectible(p.x, height(p.x, p.z), p.z)
-      box(blocks, wood, x, y + 0.54, z, 0.14, 1.25, 0.14)
-      box(blocks, orange, x, y + 1.13, z, 0.18, 0.27, 0.18)
+      post(blocks, orange, x, y - 0.1, z, 1.3, 0.34, 0.6)
       if (i % 4 === 0) {
         const g = group(blocks, p.x, height(p.x, p.z) + 0.15, p.z)
         g.rotation.y = Math.atan2(-dir.x, -dir.z)
         g.rotation.x = dir.y
-        for (const k of [-1, 1])
-          box(g, orange, k * 0.5, 0, 0, 1.24, 0.04, 0.28).rotation.y = -k * 0.52
+        chevron(g, orange, 0, 0, 0.5, 1.24, 0.04, 0.28, 0.52)
       }
     }
+    const summitArrows = group(blocks, cx, 162.04, cz)
     for (let i = 0; i < 3; i++)
-      for (const k of [-1, 1])
-        box(blocks, orange, cx + k * 0.6, 162.04, cz + 1 + i, 1.48, 0.05, 0.34).rotation.y =
-          k * 0.55
+      chevron(summitArrows, orange, 0, 1 + i, 0.6, 1.48, 0.05, 0.34, -0.55)
     lowClouds.children.forEach((m) => m.geometry.dispose())
     lowClouds.clear()
     // Clouds leave a window to the valley and the eastern town.
@@ -122,8 +119,11 @@ export function createMountain({
       if (Math.cos(a) > 0.02 && Math.sin(a) > -0.39) continue
       const x = cx + Math.sin(a) * r,
         z = cz + Math.cos(a) * r
-      for (let j = -1; j <= 1; j++)
-        rock(lowClouds, white, x + j * 10, 128 + rand() * 9, z, 15, 4 + rand() * 5, 13)
+      for (let j = -1; j <= 1; j++) {
+        const puff = mesh(lowClouds, cloud(), white, x + j * 10, 128 + rand() * 9, z)
+        puff.scale.set(15, 5 + rand() * 6, 13)
+        puff.rotation.y = i + j * 2
+      }
     }
   }
   return { canyon, summit }

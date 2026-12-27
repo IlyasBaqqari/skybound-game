@@ -16,7 +16,6 @@ export function createLayout({
   course,
   playground,
   markers,
-  tide,
   progress,
 }) {
   const { region, mountain, surface, park } = terrain
@@ -25,7 +24,7 @@ export function createLayout({
   const { race, route, gateCount } = progress
   const { cloudBatch } = skyLayers
   const { sliceAreas, coinAreas, trails } = collections
-  const { box, mesh, rock, group, rand, mint } = geometry
+  const { box, chevron, mesh, rock, group, rand, mint } = geometry
   const { platform, collectible } = decks
   const { gate, finishMark } = markers
 
@@ -54,6 +53,7 @@ export function createLayout({
       region.islandRoutes = buildIsles({
         blocks,
         box,
+        chevron,
         mesh,
         rock,
         group,
@@ -72,6 +72,7 @@ export function createLayout({
       buildRift({
         blocks,
         box,
+        chevron,
         mesh,
         group,
         height,
@@ -98,6 +99,7 @@ export function createLayout({
       blocks,
       group,
       box,
+      chevron,
       mesh,
       platforms,
       route,
@@ -109,7 +111,7 @@ export function createLayout({
         abilities.place('dash', x, y, z)
         abilities.items.at(-1).after = 'surf'
       },
-      runPickup: (x, y, z, refill) => abilities.placeRun(x, y, z, tide.runToken(), refill),
+      runPickup: (x, y, z, refill) => abilities.placeRun(x, y, z, refill),
       token: (x, z, y = 5) => {
         region.area = sliceAreas[22]
         collectible(x, y, z)
@@ -127,8 +129,7 @@ export function createLayout({
       const lane = group(blocks, p.x + nx * 2.34, p.y + 0.14, p.z + nz * 2.34)
       lane.rotation.y = p.heading
       for (let t = 1.4; t > -p.w * 0.5 + 1; t -= 1.3) box(lane, mint, 0, 0, t, 0.27, 0.038, 0.83)
-      for (const side of [-1, 1])
-        box(lane, mint, side * 0.24, 0, 1 - p.w * 0.5, 0.86, 0.05, 0.28).rotation.y = -side * 0.74
+      chevron(lane, mint, 0, 1 - p.w * 0.5, 0.24, 0.86, 0.05, 0.28, 0.74)
     }
     document.querySelector('.segments').innerHTML = '<b></b>'.repeat(gateCount() / 2)
   }

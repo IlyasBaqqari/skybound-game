@@ -1,4 +1,4 @@
-import { autoRunKey } from './save.js'
+import { autoRunKey, showKeysKey, swapSidesKey } from './save.js'
 
 export function createControls({ powerState, player, pos, abilities, $, session }) {
   const keys = new Set()
@@ -11,6 +11,9 @@ export function createControls({ powerState, player, pos, abilities, $, session 
     sprintKey: '',
     lastForward: null,
     autoRun: false,
+    showKeys: true,
+    // On touch, the stick on the right and the buttons on the left.
+    swapSides: false,
   }
 
   function cancelHold() {
@@ -52,19 +55,34 @@ export function createControls({ powerState, player, pos, abilities, $, session 
   }
   try {
     controls.autoRun = localStorage.getItem(autoRunKey) === 'on'
+    controls.showKeys = localStorage.getItem(showKeysKey) !== 'off'
+    controls.swapSides = localStorage.getItem(swapSidesKey) === 'on'
   } catch {}
 
   function autoAdvancing() {
     return controls.autoRun && !player.flight && !powerState.surfTime
   }
 
-  function showAutoRun() {
+  function showChoices() {
     $('sprintKeyHint').textContent = controls.autoRun ? 'W' : 'W W'
     $('autorun').setAttribute('aria-pressed', String(controls.autoRun))
-    $('autorun').textContent =
-      'Auto-run · ' + (controls.autoRun ? 'On  (hold back to stop)' : 'Off')
+    $('keys').setAttribute('aria-pressed', String(controls.showKeys))
+    $('swapSides').setAttribute('aria-pressed', String(controls.swapSides))
+    document.body.classList.toggle('bare', !controls.showKeys)
+    document.body.classList.toggle('swapped', controls.swapSides)
   }
-  showAutoRun()
+  showChoices()
+
+  function flip(choice, key) {
+    controls[choice] = !controls[choice]
+    try {
+      localStorage.setItem(key, controls[choice] ? 'on' : 'off')
+    } catch {}
+    showChoices()
+  }
+  $('autorun').onclick = () => flip('autoRun', autoRunKey)
+  $('keys').onclick = () => flip('showKeys', showKeysKey)
+  $('swapSides').onclick = () => flip('swapSides', swapSidesKey)
 
   function setTouchSprint(active) {
     controls.touchSprint = active
@@ -96,7 +114,6 @@ export function createControls({ powerState, player, pos, abilities, $, session 
     resetInput,
     resume,
     autoAdvancing,
-    showAutoRun,
     setTouchSprint,
     forwardPress,
   }

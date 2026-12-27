@@ -43,9 +43,11 @@ try{
  const small=[[320,568],[568,320],[740,360],[390,844],[1200,820]]
  await inspect('park',small)
  await click('outfits');await click('lookTab')
- await page.locator('#looks button').nth(1).click()
- assert.equal(await page.locator('#looks [data-locked]').count(),4)
- assert(await page.textContent('#lookNote'),'says what is missing')
+ // Only the starting outfit, and the first master outfit to aim for.
+ assert.equal(await page.locator('#looks button').count(),2)
+ assert.equal(await page.locator('#looks [data-locked]').count(),1)
+ await page.locator('#looks [data-locked]').click()
+ assert.match(await page.textContent('#lookNote'),/^Clear every level in /,'says what is missing')
  await shot('grey')
  await close('closeLooks')
  await run('earn',184)

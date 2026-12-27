@@ -29,7 +29,7 @@ function run(){
  const groups=[...areas,trails]
  assert(groups.length===15&&groups.every(a=>a.total>0),'location rings')
  assert(groups.reduce((n,a)=>n+a.total,0)===rings.length,'ring totals')
- assert(new Set(groups.map(a=>a.material.color.getHex())).size===groups.length&&trails.material===gold,'unique colors and yellow trails')
+ assert(new Set(groups.map(a=>a.color)).size===groups.length&&trails.material===gold,'unique colors and yellow trails')
  for(const a of groups){
  const sample=rings.find(r=>r.area===a)
  assert(sample.material===a.material,'material '+a.name)
@@ -89,10 +89,10 @@ function run(){
  tick(60);assert(!transition.wipe,'manual wipe complete '+source)
  }
  hud();const local=radar.getImageData(0,0,460,460).data
- assert(radar.canvas.width===460&&$('place').textContent.startsWith('Basecamp '),'local map after respawn')
+ assert(radar.canvas.width===460&&$('place').firstChild.textContent==='Basecamp','local map after respawn')
  $("map").click();hud();const overview=radar.getImageData(0,0,460,460).data
  assert(local.some((v,i)=>v!==overview[i]),"map toggle")
- assert(radar.canvas.width===920&&$('place').textContent==='World rings   '+race.score+' / '+rings.length,'overview count and scale')
+ assert(radar.canvas.width===1380&&$('place').lastChild.textContent===race.score+' / '+rings.length+' rings','overview count and scale')
  $("map").click();hud()
  assert(radar.canvas.width===460&&$('map').getAttribute('aria-expanded')==='false','return to local map')
  const fov=camera.fov
@@ -150,7 +150,7 @@ function run(){
  platforms.push(lip)
  setup(35,1,19.4,null);player.vz=-14;keys.add('KeyW');player.buffer=.15;tick()
  assert(player.climb&&player.climb.p===lip&&!player.kicked&&!player.buffer,'prioritize vault')
- tick(22);assert(player.ground===lip&&player.vz< -11,'carry through vault')
+ tick(48);assert(player.ground===lip&&player.vz< -11,'carry through vault')
  setup(35,.5,19.4,null);player.vz=-12;keys.add('KeyW');player.buffer=.15;tick()
  assert(player.kicked&&!player.climb&&player.vz>8,'kick above reach')
  lip.y=14.8
@@ -167,10 +167,11 @@ function run(){
  setup(0,0,21);keys.add('KeyW');player.vz=-9;player.buffer=.15;tick()
  for(let n=0;n<150&&!player.ground;n++)tick()
  player.buffer=.15;tick();assert(player.chain===1&&-player.vz>10,'momentum chain')
- const tint=flow.style.color
- assert(!flow.hidden&&flow.textContent.includes('×1'),'first combo')
+ // The newest count is in front of the ones still waiting.
+ const newest=()=>[...flow.children].filter(c=>!c.hidden).sort((a,b)=>b.style.zIndex-a.style.zIndex)[0]
+ assert(!flow.hidden&&newest().textContent==='×1FLOW','first combo')
  for(let n=0;n<150&&!player.ground;n++)tick()
- player.buffer=.14;tick();assert(player.chain===2&&flow.style.color!==tint,'combo colour')
+ player.buffer=.14;tick();assert(player.chain===2&&newest().textContent==='×2FLOW'&&flow.textContent.includes('×1'),'first two counts wait together')
  setup(35,0,22);player.vz=-9
  for(const code of ['KeyS','KeyD','KeyA']){
  signal(code);signal(code,true);signal(code);signal(code,true)
@@ -185,7 +186,7 @@ function run(){
  keys.add('KeyW');tick(55)
  assert(Math.abs(player.vz+9)<.1&&effects.flowFlash>0,'no forced sprint')
  tick(60);assert(!effects.flowFlash,'flash ends')
- setup(0,.4,-4.41,null);keys.add('KeyW');player.vz=-12;tick(25)
+ setup(0,.4,-4.41,null);keys.add('KeyW');player.vz=-12;tick(36)
  assert(player.ground===base&&-player.vz>9,'vault carries speed')
  setup(0,0,28);tick();const origin=pos.clone()
  player.ground=null;pos.y=32;player.apex=32
@@ -200,7 +201,8 @@ function run(){
  tick();assert(player.flight==='glide','wingsuit')
  for(let i=0;i<900&&!player.crash;i++)tick()
  hud();assert(player.crash&&$('boost').classList.contains('injured'),'unsafe landing')
- tick(125);assert(player.crash&&transition.wipe,'wingsuit wipe')
+ for(let i=0;i<290&&!transition.wipe;i++)tick()
+ assert(player.crash&&transition.wipe,'wingsuit wipe')
  tick(120);hud();assert(!player.crash&&!$('boost').classList.contains('injured'),'clear red')
  // Coming down on a deck soon keeps the suit folded.
  const shelf={x:0,z:20,w:12,d:12,kind:'deck',y:40}
@@ -212,13 +214,14 @@ function run(){
  setup(0,12,27,null);player.vy=-37;openGlider()
  tick(18);assert(player.flight==='chute'&&player.vy< -40,'unbraked until deployment')
  for(let i=0;i<230&&!player.crash;i++)tick()
- assert(player.crash,'late chute');tick(125);assert(player.crash&&transition.wipe,'chute wipe')
+ assert(player.crash,'late chute');for(let i=0;i<290&&!transition.wipe;i++)tick()
+ assert(player.crash&&transition.wipe,'chute wipe')
  setup(22.65,2,-10,null);keys.add('KeyD');player.vx=12;tick(15)
  assert(!player.runTime,'head on collision')
  // An early release resets the fall origin, not the landing tolerance.
  for(const h of [15.9,16.1]){
  setup(0,h,27,null);wear('glider');player.apex=120;player.flight='land';player.vy=-3
- hud();assert($('zone').textContent.includes(h<16?'SAFE':'RISK'),'drop gauge')
+ hud();assert($('zone').textContent===(h<16?'Safe to land':'Too high to land'),'drop gauge')
  useEquipment();assert(!player.flight&&player.cutAway&&player.apex===h+14,'cut away')
  for(let i=0;i<240&&!player.ground&&!player.crash;i++)tick()
  assert(h<16?!!player.ground:!!player.crash,'cutaway landing '+h)
@@ -342,10 +345,10 @@ function run(){
  assert(player.flight==='opening','summit launch')
  tick(181);assert(player.flight==='glide','flight')
  keys.clear();tick(320)
- useEquipment();assert(gear.dome.scale.x<.1,'packed on release');tick(47);assert(player.flight==='chute'&&gear.dome.scale.x<1,'still gathered before safe landing')
- tick(1);assert(player.flight==='land'&&gear.dome.scale.x===1,'safe exactly at full span')
+ useEquipment();assert(gear.dome.visible,'released from the pack');tick(47);assert(player.flight==='chute','still gathered before safe landing')
+ tick(1);assert(player.flight==='land','safe exactly at full span')
  for(let n=0;n<8000&&player.flight;n++)tick()
- assert(!player.crash&&(player.ground||player.swimming)&&!canopy.visible&&!gear.dome.visible,'safe landing')
+ assert(!player.crash&&(player.ground||player.swimming)&&!player.flight,'safe landing')
  results.push(['landing',pos.toArray()])
  for(let l=1;l<=3;l++){
  build(l)

@@ -1,4 +1,10 @@
 import * as T from 'three'
+import { kinds, particlePool } from '../../effects/particles.js'
+import { createLightning, createRibbons } from '../../effects/energy.js'
+import { aqua, portalModel } from './portal-model.js'
+import { portalLight } from './portal-light.js'
+import { portalTravel, travelTime } from './portal-travel.js'
+import { beatCount, portalPrompt } from '../../ui/portal-prompt.js'
 import '../../../styles/portal.css'
 
 const $ = (id) => document.getElementById(id)
@@ -26,101 +32,35 @@ const revealEnds = reveal.back - wipeLead + wipeLength
 export function makePortal(scene, travel) {
   const root = new T.Group()
   scene.add(root)
-  const metal = 0x283552,
-    gold = 0xffad32,
-    aqua = 0x44ffed
-  function add(geometry, color, y, lit = false) {
-    const mat = lit
-      ? new T.MeshBasicMaterial({ color })
-      : new T.MeshStandardMaterial({ color, metalness: 0.28, roughness: 0.32 })
-    const obj = new T.Mesh(geometry, mat)
-    obj.position.y = y
-    root.add(obj)
-    return obj
+  const { groove, lamps, hub, progress, channel, outer, marks, beam } = portalModel(root)
+  const light = portalLight(root)
+  const sparks = particlePool(root, 108, 3)
+  // Hoops of light climb the beam, and arcs jump to the runner as it charges.
+  const HOOPS = 4,
+    STEPS = 49
+  const hoops = createRibbons(root, HOOPS, STEPS)
+  const loop = Array.from({ length: STEPS }, () => new T.Vector3())
+  const arcs = createLightning(root, 7)
+  const travelFX = portalTravel(root)
+  function arc(from, to) {
+    const a = Math.random() * 2 * Math.PI,
+      b = a + 1.4 * (Math.random() - 0.5)
+    from.set(4.53 * Math.sin(a), 0.36, 4.53 * Math.cos(a))
+    to.set(0.45 * Math.sin(b), 0.5 + 1.5 * Math.random(), 0.45 * Math.cos(b))
   }
-  function circle(inner, outer, y, color, glow = false) {
-    const obj = add(
-      new T.RingGeometry(inner, outer, 200, 1, Math.PI / 2, -2 * Math.PI),
-      color,
-      y,
-      glow,
-    )
-    obj.rotation.x = -Math.PI / 2
-    obj.material.side = T.DoubleSide
-    return obj
-  }
-  add(new T.CylinderGeometry(5.45, 5.75, 0.48, 64), metal, 0.01)
-  const hub = add(new T.CylinderGeometry(3.91, 3.91, 0.11, 64), 0x8496af, 0.235)
-  circle(3.94, 4.06, 0.28, 0xdce4f4)
-  circle(4.2, 4.86, 0.28, 0x0c172b)
-  const progress = circle(4.21, 4.85, 0.3, gold, true)
-  const channel = circle(4.97, 5.37, 0.272, 0x166373)
-  const outer = circle(5, 5.34, 0.3, aqua, true)
-  const marks = []
-  for (let i = 0; i < 40; i++) {
-    const a = (i * Math.PI) / 20
-    const tick = add(
-      new T.BoxGeometry(i % 5 ? 0.062 : 0.16, 0.046, i % 5 ? 0.57 : 0.88),
-      metal,
-      0.31,
-    )
-    tick.position.x = 4.52 * Math.sin(a)
-    tick.position.z = 4.52 * Math.cos(a)
-    tick.rotation.y = a
-    if (i % 5 === 0) {
-      const mark = add(new T.BoxGeometry(0.38, 0.065, 0.38), gold, 0.32, true)
-      mark.position.x = 3.36 * Math.sin(a)
-      mark.position.z = 3.36 * Math.cos(a)
-      mark.rotation.y = a + Math.PI / 4
-      marks.push(mark)
-    }
-  }
-  for (let i = 0; i < 3; i++) circle(1.24 + i * 0.53, 1.32 + i * 0.53, 0.3, metal)
-  const beam = new T.Mesh(
-    new T.CylinderGeometry(3.98, 3.98, 5, 64, 1, true),
-    new T.ShaderMaterial({
-      transparent: true,
-      side: T.DoubleSide,
-      depthWrite: false,
-      uniforms: { time: { value: 0 }, charge: { value: 0 }, fade: { value: 1 } },
-      vertexShader:
-        'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec2 v;uniform float time,charge,fade;
- void main(){
- float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
- float streak=pow(max(0.,cos(150.796*v.x)),14.);
- float wave=pow(max(0.,cos(v.y*10.-time*3.)),16.);
- float a=(1.-v.y)*(.55+.26*wave+.23*streak)+.23*charge;
- float rim=1.-smoothstep(0.,.045,abs(v.y-.018));
- if(noise>fade*(a*1.28+rim))discard;
- gl_FragColor=vec4(1.,.45+.32*wave,.045,.62+.23*streak+.15*charge);
- #include <colorspace_fragment>
- }`,
-    }),
-  )
-  beam.position.y = 2.78
-  root.add(beam)
-  const sparks = Array.from({ length: 36 }, () =>
-    add(new T.OctahedronGeometry(0.08), 0xffeb9b, 0, true),
-  )
-  const flare = circle(0.93, 1, 0.41, 0xffeba7, true)
-  flare.material.transparent = true
-  flare.material.depthWrite = false
-  flare.visible = false
-  const echoes = [0.22, 0.5].map((delay) => {
-    const ring = circle(0.95, 1, 0.42, aqua, true)
-    ring.material.transparent = true
-    ring.material.depthWrite = false
-    ring.visible = false
-    return { ring, delay }
-  })
+  // The shockwaves that follow ignition: a warm flare, then two cool echoes.
+  const waves = [
+    { delay: 0, length: 0.9, reach: 7.6, color: 0xffd98a },
+    { delay: 0.22, length: 1.3, reach: 13.4, color: aqua },
+    { delay: 0.5, length: 1.3, reach: 13.4, color: aqua },
+  ]
   const smooth = T.MathUtils.smoothstep
   const title = $('portalTitle'),
     readout = $('portalCount')
   const anchor = new T.Vector3()
   const waitSeconds = 2.5
   const menu = $('worlds'),
-    hint = $('portalHint'),
+    prompt = portalPrompt($('portalHint'), waitSeconds),
     glow = $('zap')
   let current = 0,
     block = false,
@@ -134,13 +74,12 @@ export function makePortal(scene, travel) {
     time = charge = 0
     block = false
     title.hidden = true
-    flare.visible = false
-    for (const { ring } of echoes) ring.visible = false
     document.body.classList.remove('reveal')
     beam.scale.y = 1
     beam.position.y = 2.78
     glow.style.opacity = 0
-    hint.hidden = readout.hidden = true
+    readout.hidden = true
+    prompt.hide()
   }
   function arrive() {
     phase = 'in'
@@ -216,7 +155,14 @@ export function makePortal(scene, travel) {
     hub.material.color.set(ready ? 0xffdc75 : 0x8496af)
     hub.material.emissive.set(ready ? 0xff7516 : 0x000000)
     beam.visible = ready
-    for (const m of marks) m.material.color.set(ready ? 0xffffff : 0xffac38)
+    for (const m of [...marks, lamps]) m.material.color.set(ready ? 0xffffff : 0xffac38)
+    groove.material.color.set(ready ? 0xffc04d : 0x8a5a1c)
+    light.set({
+      ready,
+      inner: Math.min(1, counts[0] / threshold),
+      outer: current ? Math.min(1, counts[current] / worlds[current].goal) : 0,
+      tint: outer.material.color,
+    })
   }
   return {
     root,
@@ -229,7 +175,7 @@ export function makePortal(scene, travel) {
       phase = 'reveal'
       time = 0
       charge = 0
-      hint.hidden = true
+      prompt.hide()
       document.body.classList.add('reveal')
     },
     get cinematic() {
@@ -273,6 +219,14 @@ export function makePortal(scene, travel) {
     get busy() {
       return !!phase
     },
+    // How far it has charged under the runner, from 0 to 1.
+    get charge() {
+      return phase ? 0 : charge
+    },
+    // Taken and brought back, the runner is posed by the portal alone.
+    pose(poses) {
+      if (phase === 'out' || phase === 'in') poses.travel(phase, time)
+    },
     get zoom() {
       return charge * 21
     },
@@ -292,17 +246,8 @@ export function makePortal(scene, travel) {
         const lap = current ? outer : progress
         const wound = smooth(time, reveal.charge, reveal.ignite)
         lap.geometry.setDrawRange(0, 6 * Math.floor(200 * wound))
+        light.wind(current > 0, wound)
         marks.forEach((m, i) => m.scale.setScalar(time > reveal.ignite || i / 8 < wound ? 1.7 : 1))
-        for (const { ring, delay } of echoes) {
-          const spread = smooth(time, reveal.ignite + delay, reveal.ignite + delay + 1.3)
-          ring.visible = spread > 0 && spread < 1
-          ring.scale.setScalar(0.4 + 13 * spread)
-          ring.material.opacity = 0.8 * (1 - spread)
-        }
-        const pulse = smooth(time, reveal.ignite, reveal.ignite + 0.9)
-        flare.visible = pulse > 0 && pulse < 1
-        flare.scale.setScalar(0.33 + 7 * pulse)
-        flare.material.opacity = 1 - pulse
         title.hidden = time < reveal.title || time > reveal.titleEnds
         if (time >= revealEnds) {
           for (const m of marks) m.scale.setScalar(1)
@@ -317,26 +262,27 @@ export function makePortal(scene, travel) {
       const near = Math.abs(pos.y - root.position.y) < 3
       if (d > 5.6) block = false
       if (phase === 'out') {
-        if ((time += dt) >= 0.28) {
+        if ((time += dt) >= travelTime.out) {
           phase = 'menu'
+          prompt.hide()
           select(counts)
         }
       } else if (phase === 'in') {
-        charge = Math.max(0, 1 - (time += dt) / 0.68)
-        if (!charge) phase = ''
+        time += dt
+        charge = Math.max(0, 1 - time / 0.5)
+        if (time >= travelTime.in) phase = ''
       } else if (!phase) {
         const inside = eligible && near && d < 4 && ready && !block
         charge = inside ? Math.min(1, charge + dt / waitSeconds) : 0
-        hint.hidden = !inside
-        if (inside) hint.textContent = 'Travel in ' + ((1 - charge) * waitSeconds).toFixed(1) + ' s'
         if (charge >= 1 - 1e-8) {
           phase = 'out'
           time = 0
-          hint.hidden = true
-        }
+          prompt.launch()
+        } else if (inside) prompt.show(charge)
+        else prompt.hide()
       }
     },
-    draw(dt, runner, shadow, camera) {
+    draw(dt, { runner, body, shadow }, camera) {
       runner.scale.setScalar(1)
       if (!root.visible) return
       // Project the locked portal's marker from a point above its hub.
@@ -361,23 +307,23 @@ export function makePortal(scene, travel) {
         }
       }
       clock += dt
-      const zap =
-        phase === 'out'
-          ? Math.min(1, time / 0.19)
-          : phase === 'menu'
-            ? 1
-            : phase === 'in'
-              ? Math.max(0, 1 - time / 0.29)
-              : 0
-      runner.scale.set(maxScale(zap), 1 + zap * 1.8, maxScale(zap))
-      if (zap >= 1 || this.cutaway) {
+      const beat = ((charge * beatCount) % 1) * (waitSeconds / beatCount),
+        [tall, wide, lift] = travelFX.shape(phase, time, phase ? 0 : charge, beat)
+      runner.scale.set(wide, tall, wide)
+      if (phase) body.position.y = lift / tall
+      // Gone once it's a thread, and wherever another camera has taken over.
+      const zap = T.MathUtils.clamp((1 - wide) / 0.96, 0, 1)
+      if (phase === 'menu' || zap >= 1 || this.cutaway) {
         runner.visible = false
         shadow.visible = false
-      }
-      glow.style.opacity = charge
+      } else if (lift > 1) shadow.visible = false
+      // Slow to build, so the runner stays clear until the end.
+      glow.style.opacity = charge ** 2
       const flash = this.cinematic ? Math.max(0, 1 - Math.abs(time - reveal.ignite - 0.14) * 5) : 0
       if (flash) glow.style.opacity = flash * 0.81
-      glow.style.setProperty('--flash', flash || Math.sin(zap * Math.PI) * 0.92)
+      glow.style.setProperty('--flash', flash || travelFX.flash() * 0.5)
+      // How much of the light gets through the haze from here.
+      const seen = Math.exp(-((scene.fog.density * root.position.distanceTo(camera.position)) ** 2))
       beam.material.uniforms.fade.value = this.cutaway
         ? 1
         : 0.26 +
@@ -387,14 +333,60 @@ export function makePortal(scene, travel) {
               3,
               11,
             )
-      if (current === 2)
-        beam.material.uniforms.fade.value *= Math.exp(
-          -((scene.fog.density * root.position.distanceTo(camera.position)) ** 2),
-        )
+      if (current === 2) beam.material.uniforms.fade.value *= seen
+      beam.scale.x = beam.scale.z = travelFX.girth(phase, time)
       beam.material.uniforms.time.value = clock
       beam.material.uniforms.charge.value = charge
-      sparks.forEach((s, i) => {
-        s.visible = ready
+      light.draw(clock, charge, seen, flash)
+      hoops.mesh.visible = ready
+      if (ready) {
+        for (let l = 0; l < HOOPS; l++) {
+          const u = (l / HOOPS + clock * (0.16 + 0.05 * charge)) % 1,
+            r = 3.98 - 2.7 * charge * u,
+            y = 0.34 + u * 4.6 * beam.scale.y
+          loop.forEach((p, i) => {
+            const a = (i / (STEPS - 1)) * 2 * Math.PI
+            p.set(r * Math.sin(a), y, r * Math.cos(a))
+          })
+          const alpha = Math.min(1, u * 12) * (1 - u) ** 1.5 * beam.material.uniforms.fade.value
+          hoops.line(
+            l,
+            loop,
+            0xff9a24,
+            () => 0.09 + 0.05 * charge,
+            () => alpha,
+          )
+        }
+        hoops.send()
+      }
+      arcs.strike(dt, Math.max(charge, flash), 0xffb03a, arc, { jag: 0.7, width: 0.1, gap: 0.07 })
+      sparks.begin()
+      if (ready)
+        sparks.put(kinds.pool, 0, 0.4, 0, 9.5, 0xff8a1e, (0.26 + 0.3 * charge) * seen, 0, 0, 1)
+      travelFX.draw(dt, phase, time, sparks, seen)
+      // A ring closes in on the runner with each beat.
+      if (charge && !phase) {
+        const t = (charge * beatCount) % 1
+        sparks.put(
+          kinds.wave,
+          0,
+          0.42,
+          0,
+          3.7 - 2.9 * t * t,
+          0xffd98a,
+          Math.sin(Math.PI * t),
+          0.3,
+          0,
+          1,
+        )
+      }
+      if (this.cinematic)
+        waves.forEach(({ delay, length, reach, color }, i) => {
+          const start = reveal.ignite + delay,
+            t = smooth(time, start, start + length)
+          if (t > 0 && t < 1) sparks.put(kinds.wave, 0, 0.42, 0, 0.4 + reach * t, color, 1, t, i, 1)
+        })
+      for (let i = 0; ready && i < 40; i++) {
         const a = i * 2.4 + clock * 0.52,
           t = (i * 0.627 + clock * 0.43) % 1
         // Sparks fly outwards as the beam ignites, then settle around it.
@@ -402,10 +394,35 @@ export function makePortal(scene, travel) {
           ? 4.5 * Math.sin(Math.PI * smooth(time, reveal.ignite, reveal.ignite + 2.2))
           : 0
         const r = 3.77 + thrown - 2.9 * charge + 0.21 * Math.sin(i)
-        s.position.set(r * Math.cos(a), 0.3 + t * 5 * beam.scale.y, r * Math.sin(a))
-        s.scale.set(0.76, 1.5 + 12 * charge, 0.76).multiplyScalar(1 - t * t)
-      })
+        const x = r * Math.cos(a),
+          y = 0.3 + t * 5 * beam.scale.y,
+          z = r * Math.sin(a),
+          k = 1 - t * t
+        if (i % 3 === 0)
+          sparks.put(
+            kinds.glint,
+            x,
+            y,
+            z,
+            0.2 * k * (0.75 + 0.25 * Math.sin(clock * 6 + i)),
+            0xffe08a,
+          )
+        else
+          sparks.put(
+            kinds.streak,
+            x,
+            y,
+            z,
+            0.05 * k,
+            0xffc65a,
+            1,
+            0,
+            0,
+            0,
+            (0.12 + 0.9 * charge) * k,
+          )
+      }
+      sparks.end()
     },
   }
 }
-const maxScale = (t) => Math.max(0.001, 1 - t)

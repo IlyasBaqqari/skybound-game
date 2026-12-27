@@ -10,15 +10,20 @@ import { createSpecialMoves } from './player/special-moves.js'
 import { createTerrain } from './worlds/shared/terrain.js'
 import { createPlayer } from './player/state.js'
 import { waterSpray } from './effects/spray.js'
+import { createTakeoff } from './effects/takeoff.js'
+import { createDamp } from './effects/damp.js'
+import { cutAhead } from './cosmetics/cutting.js'
 import { createFeedback } from './effects/feedback.js'
 
 import './worlds/shared/portal.js'
-import '../styles/progression.css'
 import { createTide } from './progression/tide.js'
 import { islandEffects, islandFlights } from './worlds/solara-isles/isles.js'
 import { riftFlights } from './worlds/saffron-rift/rift.js'
 import { flightGear } from './cosmetics/flight-gear.js'
+import { createBlast } from './effects/blast.js'
+import { createBoom } from './effects/boom.js'
 import { chargeEffect, flowAura } from './effects/charge.js'
+import { warmSound } from './effects/sound.js'
 import { createEquipment } from './player/equipment.js'
 import { createFinds } from './progression/finds.js'
 import { createSpares } from './progression/spares.js'
@@ -29,11 +34,17 @@ import { FollowCamera, baseFov } from './core/camera.js'
 import { createSession } from './progression/session.js'
 import '@fontsource/barlow/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
-import '../styles/style.css'
+import '../styles/theme.css'
+import '../styles/menu.css'
+import '../styles/hud.css'
+import '../styles/progression.css'
 import '../styles/tide.css'
 import { createRenderer } from './core/renderer.js'
+import { createResolution } from './core/resolution.js'
 import { createLighting } from './core/lighting.js'
 import { createGeometry } from './core/geometry.js'
+import { paintWorld } from './core/art.js'
+import { createGrass } from './worlds/shared/grass.js'
 import { createSky } from './worlds/shared/sky.js'
 import { createAvatar } from './cosmetics/avatar.js'
 import { createCollections } from './worlds/shared/collections.js'
@@ -88,16 +99,18 @@ const { effects, feedback } = signals
 const $ = (id) => document.getElementById(id)
 const display = createRenderer()
 const { scene, camera, renderer } = display
+const resolution = createResolution(renderer)
 
 function resize() {
   camera.aspect = innerWidth / innerHeight
   camera.fov = baseFov(camera.aspect)
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6))
+  resolution.apply()
   renderer.setSize(innerWidth, innerHeight)
 }
 window.onresize = resize
 resize()
+paintWorld()
 const lighting = createLighting({ scene, renderer })
 
 const geometry = createGeometry()
@@ -106,7 +119,7 @@ const { group } = geometry
 const skyLayers = createSky({ geometry, scene, getFocus: () => runner.position })
 
 const avatar = createAvatar({ geometry, scene })
-const { runner, body, paint } = avatar
+const { runner, chest, paint } = avatar
 
 const world = group(scene),
   blocks = group(world),
@@ -115,10 +128,10 @@ const world = group(scene),
 const collections = createCollections()
 const { trails } = collections
 
-const wood = 0x99542c,
-  plank = 0xd58944,
-  stone = 0x9c9991,
-  cream = 0xffedca
+const wood = 0x7d5539,
+  plank = 0xc29a68,
+  stone = 0xa09a90,
+  cream = 0xf7e7c8
 
 const region = {
   area: trails,
@@ -131,6 +144,7 @@ const region = {
 }
 
 const drawEruption = islandEffects(scene)
+const drawBlast = createBlast(scene, (x, z) => terrain.surface.height(x, z))
 
 const terrain = createTerrain({ scene, session, region })
 const { mountain, surface, water, park, fieldFloor, seaFloor } = terrain
@@ -141,10 +155,11 @@ const { race, route, airSchool, gateCount, checkpoints, update } = progress
 const { waterMaterial } = water
 
 const spray = waterSpray(scene)
+const takeoff = createTakeoff({ scene, spray, surface, fieldFloor })
 
 const { paving, roads } = createPaving({ region, session, mountain, collections })
 
-const { vegetation } = createVegetation({
+const { vegetation, sort: sortPlants } = createVegetation({
   geometry,
   scene,
   platforms,
@@ -173,7 +188,7 @@ const lowClouds = group(scene)
 
 const transition = { wipe: 0, returning: false, pendingLevel: null, pendingGuide: false }
 
-const gear = flightGear(body, runner, paint)
+const gear = flightGear(chest, runner, paint, avatar.limbs)
 const { suit, canopy, dome } = gear
 const equipment = createEquipment(session)
 const bolts = []
@@ -190,10 +205,12 @@ const tide = createTide(
   },
   () => abilities.capacity,
   () => spares.refresh(),
-  (item, distance) => abilities.fade(item, distance),
+  (kind) => abilities.turnsAway(kind),
+  avatar.light,
+  avatar.speedAura,
 )
-const spares = createSpares({ region: terrain.region, session, abilities, tide })
-const chargeFX = chargeEffect(runner)
+const spares = createSpares({ region: terrain.region, session, abilities })
+const chargeFX = chargeEffect(runner, avatar.body, avatar.light, createBoom(scene))
 
 const decks = createPlatforms({
   region,
@@ -241,7 +258,7 @@ const practiceRuns = createPractice({
 const { runs, practiceRecords, practice, checkPracticeGates, practiceLanding } = practiceRuns
 const navigation = createNavigation({ terrain, platforms, collections, runs, race, fieldFloor })
 const input = createControls({ powerState, player, pos, abilities, $, session })
-const { cancelHold, resetInput, resume, keys, controls, showAutoRun, forwardPress } = input
+const { cancelHold, resetInput, resume, keys, controls, forwardPress } = input
 const {
   portal,
   closet,
@@ -294,7 +311,7 @@ const finds = createFinds({
 })
 
 // Simulation and recovery share the same platform and floor objects.
-const chase = new FollowCamera(camera, { height, localPlatforms, inside })
+const chase = new FollowCamera(camera, { height, localPlatforms, inside, water })
 const recovery = createRecovery({
   player,
   suit,
@@ -313,10 +330,14 @@ const recovery = createRecovery({
   pos,
   transition,
   spray,
+  takeoff,
   chase,
   park,
   abilities,
   chargeFX,
+  collision,
+  height,
+  water,
   session,
   controls,
   trials,
@@ -336,7 +357,6 @@ const { changeMode, menu, openOutfits, openChart } = createMenu({
   race,
   effects,
   resetInput,
-  showAutoRun,
   closet,
   tide,
   abilities,
@@ -497,6 +517,7 @@ const flightGearControls = createFlight({
   dome,
   ready: gear.ready,
   spread: gear.spread,
+  gear,
   equipment,
   abilities,
   session,
@@ -579,6 +600,8 @@ const { step } = createSimulation({
   movePlayer,
   water,
   spray,
+  takeoff,
+  damp: createDamp({ scene, spray, avatar, pos, player, fieldFloor, surface, water }),
   fieldFloor,
   region,
   transition,
@@ -587,6 +610,8 @@ const { step } = createSimulation({
   suit,
   gates,
   checkPracticeGates,
+  groundTint: (x, z, out) => tint(x, z, out),
+  poses: avatar.poses,
 })
 
 // Layouts supply geometry. Gate and practice checks run in the simulation.
@@ -690,7 +715,7 @@ const { course } = createCourses({
   superCourse,
   skyRace,
 })
-const { field } = createLandscape({
+const { field, tint } = createLandscape({
   session,
   platforms,
   airSchool,
@@ -703,6 +728,16 @@ const { field } = createLandscape({
   canyonBed,
   water,
   paving,
+})
+const grass = createGrass({
+  scene,
+  surface,
+  water,
+  region,
+  session,
+  platforms,
+  paving,
+  tint,
 })
 
 bindInput({
@@ -746,7 +781,7 @@ const aim = createAim({
 const { dashTrail, showDashAim } = aim
 const { speedEffects } = createSpeedEffects({
   chargeFX,
-  drawAura: flowAura(runner),
+  drawAura: flowAura(runner, avatar.light),
   abilities,
   chase,
   powerState,
@@ -787,7 +822,6 @@ const view = createView({
   terrain,
   progress,
   display,
-  collision,
   lighting,
   portal,
   tour,
@@ -806,6 +840,7 @@ const { animate, render } = createRender({
   portal,
   tour,
   tide,
+  drawBlast,
   drawEruption,
   $,
   hud,
@@ -813,6 +848,13 @@ const { animate, render } = createRender({
   effects,
   transition,
   drawSuit: flightGearControls.drawSuit,
+  runIncline,
+  sortPlants,
+  trimAreas: geometry.trimAreas,
+  blocks,
+  skyLayers,
+  grass,
+  resolution,
 })
 const worldScene = createWorldScene({
   display,
@@ -844,20 +886,20 @@ const layout = createLayout({
   course,
   playground,
   markers,
-  tide,
   progress,
 })
 const landscape = createLandscapePass({
   field,
   roads,
   vegetation,
+  grass,
   collision,
   terrain,
   platforms,
   lightning,
   tide,
 })
-const { build } = createWorldBuilder({
+const { build: buildWorld } = createWorldBuilder({
   closet,
   practiceRuns,
   abilities,
@@ -877,8 +919,33 @@ const { build } = createWorldBuilder({
   spares,
 })
 
+// Compile every shader while the screen is covered, including those of effects
+// that are still hidden, and start up the sound. Otherwise each one stalls the run it
+// first appears in.
+function build(value) {
+  buildWorld(value)
+  warmSound()
+  renderer.compileAsync(scene, camera).then(() => {
+    for (const program of renderer.info.programs) program.getUniforms()
+  })
+}
+
 let previous = performance.now(),
-  acc = 0
+  acc = 0,
+  warmed = false,
+  settle = 0,
+  still = ''
+// Something covers the game and nothing behind it is moving.
+const behindScreen = () =>
+  !portal.busy &&
+  !tour.active &&
+  !transition.wipe &&
+  (closet.active ||
+    (session.paused && (!$('overlay').hidden || !!document.querySelector('dialog[open]'))))
+// Developer tools can change the world from behind their own window.
+for (const type of ['input', 'click', 'keyup'])
+  addEventListener(type, () => closet.active || (settle = Math.max(settle, 12)), true)
+
 function frame(now) {
   if (loading.holding(now)) {
     previous = now
@@ -886,7 +953,8 @@ function frame(now) {
     return
   }
   waterMaterial.uniforms.time.value = now * 0.001
-  const dt = Math.min(0.1, (now - previous) / 1000)
+  // The first frame can be stamped slightly before the clock started.
+  const dt = Math.min(0.1, Math.max(0, now - previous) / 1000)
   previous = now
   // Paint one fully covered frame before constructing the new scene.
   if (transition.pendingLevel !== null) {
@@ -900,21 +968,36 @@ function frame(now) {
     advanceTour(dt)
   } else if (!session.paused) {
     acc += dt * mechanics.time.scale
-    while (acc >= 1 / 120 && !session.paused) {
-      step(1 / 120)
-      acc -= 1 / 120
-    }
+    // Frame times wobble a little, more so where the clock is rounded. Take the same number
+    // of steps every frame unless time has really slipped, or everything shudders.
+    const due = acc * 120,
+      usual = Math.round(dt * mechanics.time.scale * 120)
+    let steps = Math.abs(due - usual - 0.5) < 1 ? usual : Math.max(0, Math.floor(due))
+    acc -= steps / 120
+    while (steps-- > 0 && !session.paused) step(1 / 120)
     animate(now)
     finds.draw(now * 0.001)
   }
 
-  render(now, dt)
+  // The world stands still behind a menu, so there's no need to keep drawing it. The last
+  // picture stays up until something is pressed or the window changes size.
+  const { width, height } = renderer.domElement,
+    picture = behindScreen() ? width + 'x' + height : ''
+  if (!picture || picture !== still) settle = closet.active ? 1 : 12
+  if (settle > 0) render(now, dt)
+  settle--
+  still = picture
   loading.wipe(dt)
+  // Get the wardrobe ready while the loading screen still covers everything, or its first
+  // visit would stall.
+  if (!warmed) closet.warm()
+  warmed = true
   requestAnimationFrame(frame)
 }
 
 startGame()
 loading.built()
+cutAhead()
 requestAnimationFrame(frame)
 
 // Developer tools, only under `npm run dev:tools`. Builds drop this block.

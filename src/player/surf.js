@@ -21,7 +21,7 @@ export function createSurf({
   collectRings,
   collision,
 }) {
-  const { body, runner, limbs } = avatar
+  const { body, runner, poses } = avatar
   const { waterAt } = water
 
   abilities.has = (kind) => tide.has(kind)
@@ -75,7 +75,8 @@ export function createSurf({
       Math.hypot(player.vx, player.vz) > 2 ? Math.atan2(-player.vx, -player.vz) : player.yaw
     if (player.swimming) {
       player.swimming = false
-      body.rotation.x = body.position.y = 0
+      body.rotation.x = 0
+      body.position.set(0, 0, 0)
       pos.y = player.apex = seaFloor.y = waterAt(pos.x, pos.z)
       player.vy = 0
       player.ground = seaFloor
@@ -137,12 +138,10 @@ export function createSurf({
     player.vz = v.z
     player.vy = v.y
     powerState.surfYaw = runner.rotation.y = Math.atan2(-player.vx, -player.vz)
-    player.phase += dt * 32
-    body.rotation.x = v.launch ? 0 : v.tilt - 0.18
-    for (const { leg, arm, k } of limbs) {
-      leg.rotation.x = k * Math.sin(player.phase)
-      arm.rotation.x = -k * Math.sin(player.phase)
-    }
+    player.phase += dt * 25
+    powerState.tip.pitch = v.launch ? 0.3 : v.tilt
+    powerState.tip.roll = body.rotation.z = 0
+    poses.superRun(player.phase, powerState.tip.pitch)
     collectRings()
     return true
   }

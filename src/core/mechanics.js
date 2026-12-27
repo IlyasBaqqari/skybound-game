@@ -18,6 +18,8 @@ export const mechanics = {
     // An edge jump adds this much launch speed upwards, and this much forwards.
     edgeBonus: 1.4,
     edgeSpeed: 1.2,
+    // The ring an edge jump leaves, in metres and seconds.
+    edgeEffect: { ringSize: 0.95, ringTime: 0.42 },
     wallKick: 13.2,
     // Launch speeds that don't come from a run: spring pads and leaving water.
     pad: 18.4,
@@ -72,8 +74,44 @@ export const mechanics = {
     trailReach: 3.2,
     trailDepth: 5,
   },
-  // Drops that cause a crash, and the longer one allowed under light gravity.
-  falling: { hardLanding: 16, lightLanding: 25, canCrash: true },
+  // Drops that cause a crash, and the longer one allowed under light gravity. The warning
+  // comes this many metres before the drop is long enough.
+  falling: {
+    hardLanding: 16,
+    lightLanding: 25,
+    warnAhead: 7,
+    canCrash: true,
+    // How a crash throws the runner. They keep `carry` of their speed along the ground, at
+    // least `shove`. `kick` of the fall and `leap` of their speed throw them back up, so the
+    // harder they come in the further they fly. They pitch and roll over in the air, in
+    // radians a second, and `whirl` more for each metre a second they were going.
+    tumble: {
+      carry: 0.85,
+      shove: 2.6,
+      kick: 0.14,
+      leap: 0.28,
+      pitch: 5,
+      whirl: 0.25,
+      roll: 1.8,
+      bounce: 0.35,
+      // The ground holds them with `grip`, less the steeper it is and not at all at `sheer`,
+      // the sine of its slope. From `rolls` upwards they start to roll down it as well.
+      grip: 0.9,
+      sheer: 0.6,
+      rolls: 0.18,
+      // Any ground takes a full hold once they've been on it a while, from and to in seconds.
+      settles: [0.3, 0.9],
+      // Water takes the speed off them at `drag` a second. It bears more than the weight
+      // of the body and less than the limbs', so they float with their arms and legs
+      // hanging. A swell this high, passing `pace` radians a second, rocks them for the
+      // `afloat` seconds they're in it.
+      water: { drag: 4, body: 1.45, limbs: 0.9, swell: 0.22, pace: 4, afloat: 2.6 },
+      // It ends once they've slowed to `still`, within these limits in seconds.
+      least: 1.1,
+      most: 2.3,
+      still: 0.6,
+    },
+  },
   lava: { burns: true },
   flight: {
     minHeight: 10,
@@ -94,6 +132,8 @@ export const mechanics = {
     gaugeSize: 9,
     chainStart: 3,
     chainNext: 1,
+    // The chain at which its sparks and count are at their liveliest.
+    liveliest: 9,
     boltPoints: 4,
     // Seconds of light gravity from a full gauge.
     chargeTime: 4,
@@ -103,6 +143,15 @@ export const mechanics = {
     firstLift: 1.056,
     secondLift: 1.128,
     fullLift: 1.2,
+  },
+  // Seconds of standing still before an outfit's own idle movement, and between one and the next.
+  idle: { habitAfter: 10, habitGap: 15 },
+  hud: {
+    // Seconds without any input before the HUD fades out.
+    hideAfter: 6,
+    // Tips about the gear in hand, near the top of the screen. Off until there are tips
+    // worth interrupting for.
+    hints: false,
   },
   storage: { extraSlots: 0, maxSlots: 3, powersAreSpent: true, needsPuzzle: true },
   // Charges have two stages, reached at stageOneTime and at the full chargeTime.
@@ -168,6 +217,12 @@ export const mechanics = {
     height: 1.73,
     side: 0,
     avoidsWalls: true,
+    // Nothing closer than this is drawn. The further it is, the better distant
+    // surfaces keep their order, so it only comes in when something is close by.
+    near: { open: 0.5, tight: 0.17 },
+    // It keeps this far above water, and follows a diver only `dips` below it.
+    overWater: 0.4,
+    dips: 1.6,
     // Radians for each pixel dragged.
     turnSpeed: 0.006,
     tiltSpeed: 0.004,

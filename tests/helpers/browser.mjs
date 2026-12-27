@@ -30,9 +30,11 @@ export async function launchBrowser({webgl=true,loading=false}={}){
  const system='/usr/bin/chromium'
  const executablePath=process.env.SKYBOUND_CHROMIUM||(existsSync(system)?system:undefined)
  const args=['--no-sandbox']
- if(webgl)args.push('--enable-unsafe-swiftshader')
+ const mac=process.platform==='darwin'
+ // Drawing on the processor is many times slower, so only do it where there may be no graphics card.
+ if(webgl)args.push(...mac?['--use-angle=metal','--ignore-gpu-blocklist']:['--enable-unsafe-swiftshader'])
  // On macOS a separate GPU process can stall while the game loads.
- if((process.env.SKYBOUND_IN_PROCESS_GPU??(process.platform==='darwin'?'1':'0'))==='1')args.push('--in-process-gpu')
+ if((process.env.SKYBOUND_IN_PROCESS_GPU??(mac?'1':'0'))==='1')args.push('--in-process-gpu')
  const browser=await chromium.launch({executablePath,args})
  // Playwright's browser.newPage() calls newContext() too.
  const newContext=browser.newContext.bind(browser)
@@ -55,7 +57,7 @@ const {practiceKey}=practiceRuns
 const {setTouchSprint}=input
 const {dashDots}=aim
 const {sky}=lighting
-const {guide,motionTrail}=avatar
+const {guide}=avatar
 const {gold,areas,coinAreas,sliceAreas}=collections
 const {highland,pathLength,breaks,mountainPath,highlandDetail}=mountain
 const {waterMesh,wet}=water

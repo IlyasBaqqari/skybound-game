@@ -24,6 +24,13 @@ export function createPlayer(avatar, abilities) {
     safe: null,
     crash: null,
     swimming: false,
+    // How far they've levelled out in the water, from 0 to 1.
+    // How stretched out a swimmer is, how far tipped forward, and how deep under.
+    stroke: 0,
+    tilt: 0,
+    under: 0,
+    // Counts down from 1 as a landing in water turns into swimming.
+    entry: 0,
     cutAway: false,
     prepared: false,
     dome: false,
@@ -31,6 +38,18 @@ export function createPlayer(avatar, abilities) {
     edgeTime: 0,
     wall: null,
     runTime: 0,
+    // Seconds since they last moved.
+    stood: 0,
+    // How long a drop is, once it's clear that it ends in a crash.
+    badDrop: 0,
+    // The jump that just left the ground, for the marks it leaves there.
+    sprung: null,
+    // Which side the wall is on during a wall run, 1 for the right, and how far the
+    // runner has leaned into it.
+    wallSide: 0,
+    wallPose: { side: 1, amount: 0, lean: 0, tilt: 0, time: 0 },
+    // A jump out of a Super Run: which leg leads, how far through it is and how much shows.
+    soar: null,
     kickLock: 0,
     climb: null,
     pivot: null,
@@ -39,6 +58,8 @@ export function createPlayer(avatar, abilities) {
     // holds anyway, and the last jump off a slide.
     sliding: false,
     slipping: false,
+    // How far a portal underfoot has charged, from 0 to 1.
+    beckoned: 0,
     loose: 0,
     wedge: null,
     // Slid back down a hill they are still beside, so it won't be climbed again.
@@ -60,6 +81,8 @@ export function createPlayer(avatar, abilities) {
     // Where the current run began, or the last safe ground before it.
     runStart: null,
     grade: 0,
+    // How far a run tips the runner to stand square to the hill, fore and aft and sideways.
+    tip: { pitch: 0, roll: 0 },
     hover: null,
     // A charge was dropped in the air, so the next one waits for a landing.
     hoverSpent: false,

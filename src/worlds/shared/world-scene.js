@@ -15,11 +15,10 @@ export function createWorldScene({
   session,
   showFountains,
 }) {
-  const { scene, renderer } = display
+  const { renderer } = display
   const { scenery, clouds, tradeClouds } = skyLayers
-  const { sky, sun } = lighting
   const { shadowCenter } = avatar
-  const { batch } = geometry
+  const { batchAreas } = geometry
 
   function setClimate() {
     drawEruption(region.isles, 0)
@@ -27,17 +26,13 @@ export function createWorldScene({
     clouds.position.y = region.rift ? 21 : 0
     clouds.visible = !region.isles
     tradeClouds.visible = region.isles
-    sky.material.uniforms.desert.value = region.rift
-    sky.material.uniforms.island.value = region.isles
-    scene.fog.color.set(region.isles ? 0x9debee : region.rift ? 0xffc494 : 0xbceafa)
-    sun.color.set(region.isles ? 0xffefd8 : region.rift ? 0xffdfbc : 0xfff3d9)
+    lighting.setClimate(region.worldIndex)
+    skyLayers.setClimate(region.worldIndex)
   }
 
   function clearObjects() {
-    blocks.children.forEach((o) => {
-      o.geometry.dispose()
-      o.material.dispose()
-    })
+    // Every world shares the same materials, so those stay compiled.
+    blocks.children.forEach((o) => o.geometry.dispose())
     blocks.clear()
     bolts.forEach((b) => world.remove(b.o))
     bolts.length = 0
@@ -46,9 +41,9 @@ export function createWorldScene({
   }
 
   function finishScene() {
-    batch(blocks)
+    batchAreas(blocks)
     showFountains(session.mode, region.worldIndex)
-    blocks.children[0].castShadow = blocks.children[0].receiveShadow = true
+    for (const area of blocks.children) area.castShadow = area.receiveShadow = true
     shadowCenter.set(999, 999, 999)
     renderer.shadowMap.needsUpdate = true
   }

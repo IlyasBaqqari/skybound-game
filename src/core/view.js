@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mood } from './art.js'
 import { mechanics } from './mechanics.js'
 
 export function createView({
@@ -6,7 +7,6 @@ export function createView({
   terrain,
   progress,
   display,
-  collision,
   lighting,
   portal,
   tour,
@@ -15,27 +15,13 @@ export function createView({
   dashTilt,
   $,
 }) {
-  const { player, powerState, pos, avatar } = actor
-  const { region, park, fieldFloor, seaFloor, water, surface } = terrain
+  const { player, powerState, pos, avatar, abilities } = actor
+  const { region, park, water } = terrain
   const { session } = progress
   const { camera, renderer, scene } = display
   const { shadow, runner, shadowCenter } = avatar
-  const { height } = surface
-  const { localPlatforms, inside } = collision
   const { waterMaterial } = water
   const { sky, sun } = lighting
-
-  function updateShadow() {
-    fieldFloor.y = height(pos.x, pos.z)
-    let floor = fieldFloor
-    for (const p of localPlatforms()) if (inside(p) && p.y <= pos.y && p.y > floor.y) floor = p
-    if (player.ground === seaFloor) floor = seaFloor
-    shadow.visible = !!floor
-    if (floor) {
-      shadow.position.set(pos.x + 0.1, floor.y + 0.065, pos.z + 0.08)
-      shadow.scale.set(0.55, 0.39, 1)
-    }
-  }
 
   function updateSpeed(dt) {
     const speed = powerState.dash ? 43 : park.riding ? 24 : Math.hypot(player.vx, player.vz)
@@ -68,8 +54,34 @@ export function createView({
           : Math.atan(powerState.grade)
         : slideIncline(),
     })
+    avatar.articulate(session.paused ? 0 : dt, {
+      speed: powerState.dash ? 30 : Math.hypot(player.vx, player.vz),
+      rise: player.ground ? 0 : player.vy,
+      yaw: runner.rotation.y,
+      wide: !!player.flight,
+      limp: !!player.crash,
+      charge: powerState.hover ? 0.35 + 0.65 * abilities.fraction : 0,
+      mode: player.flight
+        ? 'fly'
+        : powerState.dash
+          ? 'dash'
+          : player.swimming
+            ? 'swim'
+            : powerState.surfTime
+              ? 'surf'
+              : player.slidePose > 0.4
+                ? 'slide'
+                : powerState.hover
+                  ? 'charge'
+                  : player.climb && !player.climb.running
+                    ? 'climb'
+                    : player.ground || player.climb
+                      ? 'ground'
+                      : 'air',
+    })
     runner.visible = camera.position.distanceTo(aim) > 1.18
-    portal.draw(session.paused ? 0 : dt, runner, shadow, camera)
+    shadow.visible = !player.crash?.burst
+    portal.draw(session.paused ? 0 : dt, avatar, camera)
     if (tour.active) tour.frame(camera, aim, runner, shadow)
     else if (portal.cutaway) portal.frameCamera(camera)
     else if (portal.pull) {
@@ -88,18 +100,30 @@ export function createView({
           T.MathUtils.smoothstep(pos.y, 40, 220),
         )
       : region.isles
-        ? T.MathUtils.lerp(0.0068, 0.00152, T.MathUtils.smoothstep(altitude, 60, 176))
+        ? T.MathUtils.lerp(0.0042, 0.00152, T.MathUtils.smoothstep(altitude, 60, 176))
         : (region.rift ? 0.00285 : 0.0034) - 0.0021 * T.MathUtils.smoothstep(altitude, 60, 150)
     scene.fog.density *= mechanics.camera.haze
     waterMaterial.uniforms.mist.value = scene.fog.density
     sky.position.copy(camera.position)
+    avatar.drawShadow(shadow.visible, pos, sun.userData.from)
+    mood[0] = performance.now() * 0.001
+    lighting.drift(mood[0])
     const focus = tour.active ? camera.position : portal.cutaway ? portal.root.position : pos
     if (shadowCenter.distanceTo(focus) > 24) {
       shadowCenter.copy(focus)
+      // Move in whole texels so shadow edges hold still.
+      const { from } = sun.userData,
+        texel = 256 / sun.shadow.mapSize.x
+      const across = new T.Vector3(from.z, 0, -from.x).normalize(),
+        along = new T.Vector3().crossVectors(from, across).normalize()
       sun.target.position.copy(focus)
-      sun.position.copy(focus).add(new T.Vector3(-32, 65, 30))
+      for (const axis of [across, along]) {
+        const at = focus.dot(axis)
+        sun.target.position.addScaledVector(axis, Math.round(at / texel) * texel - at)
+      }
+      sun.position.copy(sun.target.position).addScaledVector(from, 1.7)
       renderer.shadowMap.needsUpdate = true
     }
   }
-  return { updateShadow, followPlayer, updateLight }
+  return { followPlayer, updateLight }
 }

@@ -1,4 +1,6 @@
 const { cos, sin, PI } = Math
+import { matter } from '../../core/art.js'
+import { drape, arch as opening, turned } from '../../core/shapes.js'
 import { teal, indigo, ivory, ember } from './palette.js'
 
 export function amberGate(kit) {
@@ -41,16 +43,72 @@ export function amberGate(kit) {
 }
 
 export function silkBazaar(kit) {
-  const { height, practice, stone, cyl, pad, solid, arch, dome } = kit
+  const { g, mesh, group, height, practice, pad, solid, arch, dome } = kit
   // The bazaar. Roof courtyards, fabric awnings, clay chimney pots and minarets.
+  function tower(x, y, z) {
+    const shaft = mesh(
+      g,
+      turned(
+        [
+          [2.7, 18.4],
+          [3.7, 18.1],
+          [3.7, 17.7],
+          [2.75, 17],
+          [2.6, 14.4],
+          [3.2, 14.1],
+          [3.2, 13.7],
+          [2.75, 13.2],
+          [3.1, 6.4],
+          [3.5, 6.1],
+          [3.5, 5.7],
+          [3.2, 5.4],
+          [3.6, 0.8],
+          [4, 0.4],
+          [4, -2],
+        ],
+        24,
+      ),
+      0xf3d6a6,
+      x,
+      y,
+      z,
+    )
+    shaft.userData.matter = matter.plaster
+    for (let i = 0; i < 8; i++) {
+      const side = group(g, x, y, z)
+      side.rotation.y = (i * PI) / 4
+      mesh(side, opening(0.8, 2, 0.3), indigo, 0, 14.75, 2.42)
+      if (i % 2 === 0) mesh(side, opening(0.9, 2.4, 0.3), teal, 0, 8.4, 2.72)
+    }
+  }
   function buildMinarets() {
     for (const x of [-277, -193]) {
       const y = height(x, 85)
       solid(x, y + 18.36, 85, 7.2, 7.2).radius = 3.6
-      cyl(0xffd6a0, x, y + 9, 85, 2.6, 3.8, 18)
-      for (const h of [6, 14, 18]) cyl(teal, x, y + h, 85, 3.6, 3.8, 0.68)
+      tower(x, y, 85)
       dome(x, y + 18.4, 85, 2.65)
     }
+  }
+  function pot(x, y, z) {
+    const o = mesh(
+      g,
+      turned(
+        [
+          [0.3, 0.95],
+          [0.42, 0.95],
+          [0.32, 0.78],
+          [0.55, 0.45],
+          [0.46, 0.14],
+          [0.3, 0],
+        ],
+        12,
+      ),
+      0xb9603f,
+      x,
+      y,
+      z,
+    )
+    o.userData.matter = matter.paint
   }
   const town = []
   for (let j = 0; j < 4; j++)
@@ -61,17 +119,21 @@ export function silkBazaar(kit) {
       const p = pad(x, z, h, 12, 'roof', 12)
       town.push(p)
       for (const k of [-1, 1]) {
-        for (let n = -2; n <= 2; n++)
-          stone(
-            n % 2 ? ivory : [ember, teal, indigo][(j + i) % 3],
-            x + n * 1.55,
-            h - 1.57,
-            z + k * 6.86,
-            1.56,
-            0.14,
-            2.1,
-          ).rotation.x = k * 0.28
-        stone(0xad543d, x + k * 4.2, h + 0.4, z + 4.5, 1, 0.8, 1)
+        const tone = [ember, teal, indigo][(j + i) % 3]
+        for (let n = 0; n < 5; n++)
+          mesh(
+            g,
+            drape(2, 4, (u, v) => [
+              ((n + u) / 5 - 0.5) * 7.8,
+              -0.95 - 0.9 * v - 0.16 * Math.sin(v * PI) - 0.1 * v * Math.abs(sin((n + u) * PI)),
+              k * (5.95 + 2.05 * v),
+            ]),
+            n % 2 ? ivory : tone,
+            x,
+            h,
+            z,
+          )
+        pot(x + k * 4.2, h, z + 4.5)
       }
       if ((j + i) % 3 === 0) dome(x - 3.4, h, z - 3.35, 1.83)
     }

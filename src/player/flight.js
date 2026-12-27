@@ -1,7 +1,7 @@
-import { wingArms } from '../cosmetics/flight-gear.js'
 import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
 import { mechanics } from '../core/mechanics.js'
 import { OPEN_SUIT, OPEN_CHUTE, gravityFor } from './flight-limits.js'
+import { createHanging } from './hanging.js'
 import * as T from 'three'
 
 export function createFlight({
@@ -17,6 +17,7 @@ export function createFlight({
   dome,
   ready,
   spread,
+  gear,
   equipment,
   abilities,
   session,
@@ -37,7 +38,7 @@ export function createFlight({
   const { clearFlight, wreck } = recovery
   const { gateAt, gateLanding } = gates
   const { height } = surface
-  const { runner, body, limbs } = avatar
+  const { runner, body, poses } = avatar
   const { waterAt, deepWater } = water
   const { finishLanding } = landing
 
@@ -55,8 +56,8 @@ export function createFlight({
     player.flight = 'chute'
     player.deploy = 0
     suit.visible = false
-    canopy.scale.setScalar(0.01)
     canopy.visible = true
+    hanging.open(false)
   }
 
   function canFly() {
@@ -74,10 +75,18 @@ export function createFlight({
     )
   }
 
+  // Packed away in play, the canopy zips back into the backpack. Anything that moves the
+  // runner elsewhere hides it at once.
+  function packAway(stow, landed) {
+    const shown = canopy.visible ? canopy : dome.visible ? dome : null
+    stow()
+    if (shown && !player.crash && !player.flight) hanging.close(shown, landed)
+  }
+
   function releaseGear() {
     // Only a fully opened glider brakes a lethal fall.
     if (player.flight === 'land') player.apex = pos.y
-    clearFlight()
+    packAway(clearFlight)
     player.cutAway = true
     player.grace = player.wallTime = player.buffer = 0
   }
@@ -114,11 +123,14 @@ export function createFlight({
   // Drape the suit as a cape while it waits, pull it taut to fly, and let it
   // hang again under the parachute.
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
+  const hanging = createHanging({ body, canopy, dome, poses, calm })
   let taut = 0,
     trail = 0,
     flutter = 0,
     moved = false
   function shapeSuit(dt) {
+    flutter += dt
+    if (!player.flight) hanging.settle(dt)
     ready.visible = player.prepared
     if (!player.flight) suit.visible = player.prepared
     if (!suit.visible) return
@@ -127,16 +139,17 @@ export function createFlight({
     const wind = flying ? 0 : Math.min(1.05, speed * 0.045 + Math.max(0, -player.vy) * 0.05)
     trail = T.MathUtils.damp(trail, wind, 7, dt)
     taut = flying ? Math.min(1, taut + dt / OPEN_SUIT) : Math.max(0, taut - dt * 3)
-    flutter += dt
     moved = true
   }
   // The cloth is only for show, so it is shaped once for each picture.
   function drawSuit() {
+    const speed = Math.hypot(player.vx, player.vz)
+    if (canopy.visible || dome.visible) gear.stir(flutter, ...hanging.stir(speed))
+    gear.tie(!hanging.closing)
     if (!moved || !suit.visible) return
     moved = false
-    const speed = Math.hypot(player.vx, player.vz)
     const ripple = calm.matches ? 0 : Math.min(1, Math.hypot(speed, player.vy) / 24)
-    spread(taut * taut * (3 - 2 * taut), trail, ripple, flutter)
+    spread(taut, trail, ripple, flutter, hanging.fill)
   }
 
   // Whether a deck is still within reach: close ahead and just below, or under
@@ -184,6 +197,7 @@ export function createFlight({
     player.deploy = 0
     suit.visible = true
     canopy.visible = dome.visible = false
+    hanging.begin()
     if (Math.hypot(player.vx, player.vz) > 2) player.yaw = Math.atan2(-player.vx, -player.vz)
   }
 
@@ -192,8 +206,8 @@ export function createFlight({
     player.dome = true
     player.flight = 'chute'
     player.deploy = 0
-    dome.scale.setScalar(0.01)
     dome.visible = true
+    hanging.open(true)
     feedback('Parachute', 0.6)
   }
 
@@ -274,30 +288,19 @@ export function createFlight({
     let surface = fieldFloor
     for (const p of localPlatforms()) if (inside(p) && from >= p.y && p.y > surface.y) surface = p
     runner.rotation.y = player.yaw
-    body.rotation.x = fromSuit ? -1.33 * open * (1 - brake) : 0
-    body.position.y = fromSuit ? 1.05 * open * (1 - brake) : 0
-    body.rotation.z = -roll * 0.35
-    for (const { leg, arm, k } of limbs) {
-      arm.rotation.set(0, 0, k * (wingArms + brake * 0.92))
-      leg.rotation.set(0.2, 0, k * 0.18)
-    }
-    // The gathered canopy stays visibly narrow until the landing check switches.
-    if (player.dome) {
-      const t = Math.min(1, player.flight === 'land' ? 1 : player.deploy / OPEN_CHUTE)
-      dome.scale.set(0.12 + 0.88 * t * t, 0.3 + 0.7 * Math.sqrt(t), 0.12 + 0.88 * t * t)
-    } else if (player.flight === 'land') canopy.scale.setScalar(1)
-    else if (player.flight === 'chute') {
-      const t = player.deploy / OPEN_CHUTE,
-        spread = 0.07 + 0.52 * t * t
-      canopy.scale.set(spread, 0.34 + 0.63 * Math.sqrt(t), spread)
-    }
+    if (fromSuit && !brake && !player.dome) hanging.glide(dt, open, roll, z)
+    else hanging.hang(dt, roll, z, brake ? pos.y - surface.y : 99)
     player.camY = T.MathUtils.damp(player.camY, pos.y, 12, dt)
     if (surface.y < pos.y) surface = gateLanding(from) || surface
     const level = waterAt(pos.x, pos.z)
     if (pos.y <= level && surface.y < level && deepWater(pos.x, pos.z)) {
       // An open parachute or glider has already broken the fall.
       const speedDrop = (player.vy * player.vy) / (2 * mechanics.gravity.normal)
-      splash(player.flight === 'land' ? speedDrop : Math.max(player.apex - level, speedDrop))
+      packAway(
+        () =>
+          splash(player.flight === 'land' ? speedDrop : Math.max(player.apex - level, speedDrop)),
+        true,
+      )
       return
     }
     if (mechanics.lava.burns && region.isles && atLava(pos.x, pos.z) && pos.y <= lavaY) return
@@ -308,7 +311,7 @@ export function createFlight({
         wreck()
         return
       }
-      clearFlight(true)
+      packAway(() => clearFlight(true), true)
       player.apex = pos.y
       finishLanding(surface)
     }

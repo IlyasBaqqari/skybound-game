@@ -19,7 +19,7 @@
     "fov": 56,
     "count": 300,
     "collectibles": "a0eb66da17e937892a4fd177be13676b7711a114b24a44f041699ddb9c2cca03",
-    "png": "637d02b565abc86ceb53cd85a8606bc852b6309ec2dbaf25554bf90ddb51c61a"
+    "png": "decd2ad5f5718bf6cd9911dbfb6c9ff03cde572719f887b391bd8955536a2fe2"
   },
   "saffron-rift": {
     "spawn": [
@@ -41,7 +41,7 @@
     "fov": 56,
     "count": 300,
     "collectibles": "ace6723427e5a86c2c9bfeba348cd2328665c72bc735cb098a304a4eaa650665",
-    "png": "7b4078d91817fce8a938ddef2241c5aead188214f6b5117f651eca7a9f9e3467"
+    "png": "1c4b0dfd78ef241636f9963c6892381b26b1096abcd1fd3917a8cad8d2f73296"
   },
   "solara-isles": {
     "spawn": [
@@ -63,6 +63,6 @@
     "fov": 56,
     "count": 500,
     "collectibles": "9e7b0a719a48fa887aa134b63e9a90d7a6c460f94ff67375ded8bf687deaafb2",
-    "png": "5ff2e215000d1a6a265dae14ea17bf47f0b3a1fa29ae46ec3de2561aff6a351a"
+    "png": "e74ad34f3e5ae826de98f48bd2bc9bd82bf71aa85d9f81fb7c8cc6c1152f4eb0"
   }
 }

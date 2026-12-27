@@ -1,7 +1,9 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { mechanics } from '../core/mechanics.js'
 import { createBadges } from './badges.js'
+import { createOrb } from '../effects/orb.js'
+import { drawFlowBar } from '../ui/flow-bar.js'
+import { flowInFlight } from '../ui/flow-text.js'
 
 export const sliceSlotCost = 450
 export const types = {
@@ -15,7 +17,7 @@ export const types = {
 const $ = (id) => document.getElementById(id)
 const meter = $('bank')
 // Front faces of the pickups. Two chevrons or three angular wake stripes.
-const glyphs = {
+export const glyphs = {
   jump: 'M4.5 10.6 12 4.5l7.5 6.1M4.5 19.5l7.5-6.1 7.5 6.1',
   dash: 'M4.5 4.5l6.1 7.5-6.1 7.5M13.4 4.5l6.1 7.5-6.1 7.5',
   surf: 'M3 5l6 3.4 6-3.4 6 3.4M3 10.3l6 3.4 6-3.4 6 3.4M3 15.6l6 3.4 6-3.4 6 3.4',
@@ -39,37 +41,8 @@ function drawSlot(slot, power, next) {
   )
   slot.innerHTML = power ? powerIcon(power) : ''
 }
-const cells = $('cells').children
-// Every Jump and Dash pickup shares these shapes: a disc, and its ring and
-// chevrons as one mesh.
-const tokenShell = new T.CylinderGeometry(0.78, 0.78, 0.19, 6).rotateX(Math.PI / 2)
-const tokenInk = Object.fromEntries(
-  ['jump', 'dash'].map((kind) => {
-    const up = kind === 'jump'
-    const parts = [new T.TorusGeometry(0.93, 0.046, 6, 32)]
-    for (const offset of [-0.19, 0.19])
-      for (const side of [-1, 1])
-        parts.push(
-          new T.BoxGeometry(0.54, 0.13, 0.08)
-            .rotateZ(-side * (up ? 0.68 : 0.89))
-            .translate(up ? side * 0.2 : offset, up ? offset : side * 0.2, 0.13),
-        )
-    return [kind, mergeGeometries(parts)]
-  }),
-)
 // Playground pickups are only a few pixels tall beyond this many metres.
 const viewRange = 180
-// One the player has no room for starts to grey at the far distance and is fully
-// grey by the near one.
-const greyNear = 45,
-  greyFar = 75
-const dullShell = new T.Color('#646e79'),
-  dullInk = new T.Color('#aeb7c2'),
-  white = new T.Color('white'),
-  black = new T.Color('black')
-const tints = Object.fromEntries(
-  Object.entries(types).map(([kind, { color }]) => [kind, new T.Color(color)]),
-)
 export class Abilities {
   constructor(world) {
     this.world = world
@@ -94,18 +67,12 @@ export class Abilities {
     this.flowing = false
     this.stack = []
     this.charge = null
-    for (const item of this.items) {
-      item.root.removeFromParent()
-      for (const copy of item.copies?.values() ?? []) copy.dispose()
-      if (item.shared) continue
-      item.shell.dispose()
-      item.ink.dispose()
-    }
+    for (const item of this.items) item.root.removeFromParent()
     this.items.length = 0
   }
   link(n) {
     const { chainStart, chainNext } = mechanics.flow
-    if (n >= 3) this.gain(n === 3 ? chainStart : chainNext)
+    return n >= 3 ? this.gain(n === 3 ? chainStart : chainNext) : 0
   }
   get solved() {
     return Number(this.has('jump')) + Number(this.has('dash')) + Number(this.has('surf'))
@@ -142,9 +109,16 @@ export class Abilities {
     return power ? (this.twoStage ? power.chargeTime : power.stageOneTime) : 1
   }
   // Points banked while Flow Charge runs would start the next one early.
+  // Returns how many of them fitted.
   gain(n) {
-    if (this.flowing) return
-    this.points = Math.min(mechanics.flow.gaugeSize, this.points + n)
+    if (this.flowing) return 0
+    const before = this.points
+    this.points = Math.min(mechanics.flow.gaugeSize, before + n)
+    return this.points - before
+  }
+  // Whether a chain has anywhere to put its Flow.
+  get hasRoom() {
+    return !this.flowing && !this.full
   }
   get full() {
     return this.points >= mechanics.flow.gaugeSize
@@ -212,64 +186,25 @@ export class Abilities {
     return superRun.duration
   }
   place(kind, x, y, z, levelPad = null) {
-    const root = new T.Group()
-    const shell = new T.MeshBasicMaterial({ color: types[kind].color })
-    const ink = new T.MeshBasicMaterial({ color: 0xffffff })
-    root.add(new T.Mesh(tokenShell, shell), new T.Mesh(tokenInk[kind], ink))
-    this.world.add(root)
-    this.items.push({ kind, x, y: y + 1.55, z, root, shell, ink, pad: levelPad, cooldown: 0 })
+    this.add({ kind, x, y: y + 1.55, z, pad: levelPad })
   }
-  // These share the Solara token mesh and materials. The player must
-  // move into the pickup, even when spawning on its launch deck.
-  placeRun(x, y, z, root, refill = false) {
-    this.world.add(root)
-    this.items.push({ kind: 'surf', x, y: y + 1.95, z, root, shared: true, refill, cooldown: 0 })
+  // The player must move into these, even when spawning on their launch deck.
+  placeRun(x, y, z, refill = false) {
+    this.add({ kind: 'surf', x, y: y + 1.95, z, refill })
   }
-  // How grey a pickup looks, from 0 to 1. One the player has no room for fades
-  // in with distance, and every change eases over a few frames.
-  shade(item, distance) {
-    const refused =
-      !this.inLevel && this.owns(item.kind ?? 'surf') && this.refuses(item.kind ?? 'surf')
-    const missing = item.after && !this.stack.includes(item.after)
-    const goal =
-      item.cooldown > 0 || missing
-        ? 1
-        : refused
-          ? 1 - T.MathUtils.smoothstep(distance, greyNear, greyFar)
-          : 0
-    const grey = T.MathUtils.damp(item.grey ?? goal, goal, 7, this.frame)
-    item.grey = Math.abs(goal - grey) < 0.004 ? goal : grey
-    return item.grey
+  add(item) {
+    const orb = createOrb(item.kind, types[item.kind].color)
+    this.world.add(orb.mesh)
+    this.items.push({ ...item, orb, root: orb.mesh, cooldown: 0 })
   }
-  // Super Run tokens share lit materials. One that is greying borrows copies.
-  fade(item, distance) {
-    const before = item.grey,
-      grey = this.shade(item, distance)
-    if (grey === before || (!grey && !item.copies)) return
-    if (!item.copies) {
-      item.copies = new Map()
-      item.root.traverse((part) => {
-        if (!part.isMesh) return
-        const lit = (part.userData.lit ??= part.material)
-        if (!item.copies.has(lit)) item.copies.set(lit, lit.clone())
-      })
-    }
-    item.root.traverse((part) => {
-      const { lit } = part.userData
-      if (lit) part.material = grey ? item.copies.get(lit) : lit
-    })
-    for (const [lit, copy] of item.copies) {
-      if (!lit.emissive) {
-        copy.color.lerpColors(lit.color, dullInk, grey)
-        continue
-      }
-      // Grey pickups ignore the light, so the colour moves into the glow.
-      copy.color.lerpColors(lit.color, black, grey)
-      copy.emissive.lerpColors(lit.emissive, dullShell, grey)
-      copy.emissiveIntensity = T.MathUtils.lerp(lit.emissiveIntensity, 1, grey)
-      copy.metalness = lit.metalness * (1 - grey)
-      copy.roughness = T.MathUtils.lerp(lit.roughness, 1, grey)
-    }
+  // The Playground turns away a power there's no room for. Courses always make room.
+  turnsAway(kind) {
+    return !this.inLevel && this.owns(kind) && this.refuses(kind)
+  }
+  // Whether touching a pickup now would do anything.
+  ready(item) {
+    if (item.cooldown > 0 || (item.pad && item.claimed)) return false
+    return !(item.after && !this.stack.includes(item.after)) && !this.turnsAway(item.kind)
   }
   // Course pads lend their power. Leftovers are cleared unless the pad adds to
   // a marked sequence.
@@ -324,7 +259,7 @@ export class Abilities {
       }
     }
   }
-  draw(yaw, chain = 0, remaining = 0, span = 20, grade = 0, flowTime = 0, banked = 0, pos = null) {
+  draw(yaw, remaining = 0, span = 20, grade = 0, flowTime = 0, banked = 0, pos = null) {
     const now = performance.now(),
       time = now * 0.003
     this.frame = Math.min(0.1, (now - this.drawn) / 1000)
@@ -332,20 +267,21 @@ export class Abilities {
     for (const p of this.items) {
       const distance = pos ? Math.hypot(pos.x - p.x, pos.y - p.y, pos.z - p.z) : 0
       const far = !this.inLevel && distance > viewRange
-      p.root.visible = !far && (!(p.pad || this.inLevel) || !(p.cooldown > 0 || p.claimed))
-      if (far) continue
-      if (p.shared) this.fade(p, distance)
-      else this.shade(p, distance)
-      p.root.position.set(p.x, p.y + 0.18 * (1 - p.grey) * Math.sin(time + p.x), p.z)
-      p.root.rotation.y = yaw
-      if (p.shared) {
-        p.root.rotation.y += 0.55 * Math.sin(time * 0.8)
+      p.open = this.ready(p)
+      if (far) {
+        p.root.visible = false
         continue
       }
-      p.shell.color.lerpColors(tints[p.kind], dullShell, p.grey)
-      p.ink.color.lerpColors(white, dullInk, p.grey)
+      p.root.position.set(p.x, p.y + 0.18 * Math.sin(time + p.x), p.z)
+      p.orb.show(p.open, p.cooldown === Infinity, now * 0.001, this.frame)
     }
-    const full = this.full && !flowTime,
+    // A Flow Charge drains the bar smoothly. Points still flying in from a jump don't show yet.
+    const size = mechanics.flow.gaugeSize,
+      stored = flowTime
+        ? (size * flowTime) / mechanics.flow.chargeTime
+        : this.points - flowInFlight()
+    drawFlowBar(stored, flowTime > 0, this.frame)
+    const full = stored >= size && !flowTime,
       running = remaining > 0 && this.charge === null && !banked,
       kind = running ? 'surf' : this.armed
     meter.classList.toggle('full', full)
@@ -354,6 +290,7 @@ export class Abilities {
     const slots = this.inLevel ? this.trialSlots : this.capacity
     $('ready').hidden = !kind && !slots
     $('ready').classList.toggle('charging', this.charge !== null || banked > 0)
+    $('ready').classList.toggle('banked', banked > 0)
     const active =
       this.charge !== null || banked ? kind : this.flash ? this.last : running ? 'surf' : null
     $('aura').hidden = !active
@@ -368,58 +305,45 @@ export class Abilities {
             ? 0.6
             : this.flash * 1.72
     }
-    const size = mechanics.flow.gaugeSize
-    $('amount').textContent = flowTime
-      ? flowTime.toFixed(1) + ' s'
-      : Math.round(this.points * 10) / 10 + '/' + size
-    const pending = !flowTime && chain < 3 ? chain : 0
-    // One block for each point the gauge holds.
-    while (cells.length < size) $('cells').append(document.createElement('i'))
-    while (cells.length > size) cells[size].remove()
-    const filled = flowTime
-        ? Math.ceil((size * flowTime) / mechanics.flow.chargeTime)
-        : Math.round(this.points),
-      reaching = Math.round(this.points + pending)
-    for (let i = 0; i < size; i++) {
-      cells[i].classList.toggle('on', i < filled)
-      cells[i].classList.toggle('pending', i >= filled && i < reaching)
-    }
     if (kind || slots) {
       const info = types[kind] || { color: '#b5c8db' }
       meter.style.setProperty('--ability', info.color)
       $('ready').style.setProperty('--next', types[this.stack[0]]?.color || info.color)
-      const burn = T.MathUtils.clamp(grade, 0, 1)
-      $('charge').style.background = running
-        ? 'hsl(' + (49 - 33 * burn) + ' 100% ' + (56 - 12 * burn) + '%)'
-        : ''
-      $('charge').style.boxShadow = running ? '0 0 ' + (3 + 7 * burn) + 'px currentColor' : ''
+      // A steep climb burns through a run faster, and turns it redder.
+      const burn = Math.round(T.MathUtils.clamp(grade, 0, 1) * 20) / 20
+      $('ready').style.setProperty(
+        '--live',
+        running ? `hsl(${48 - 34 * burn} 100% ${56 - 6 * burn}%)` : info.color,
+      )
       $('ready').classList.toggle('running', running)
 
       // Collection order from the left. The oldest is next and stands out.
       const icons = $('stack').children
+      const shown = Math.max(1, slots, this.stack.length)
+      $('ready').style.setProperty('--slots', shown)
       for (let i = 0; i < icons.length; i++) {
         const stored = this.stack[i]
-        icons[i].hidden = !stored && i >= slots
+        icons[i].hidden = i >= shown
         drawSlot(icons[i], stored, i === 0)
       }
       const pending = this.charge === null
       $('ready').style.setProperty('--stage-one', this.stageOneAt * 100 + '%')
       $('ready').dataset.stage = banked ? 2 : pending ? '' : this.chargeStage
-      $('chargeStage').textContent = banked
+      const label = banked
         ? Math.ceil(banked) + ' s'
         : pending
           ? ''
           : ['Hold', 'I', 'II'][this.chargeStage]
-      $('charge').style.transform =
-        'scaleX(' +
-        (running
-          ? remaining / span
-          : banked
-            ? banked / mechanics.superJump.bankTime
-            : pending
-              ? 0
-              : this.charge / this.duration) +
-        ')'
+      // The last reading stays while the case closes over it.
+      if (label) $('chargeStage').textContent = label
+      const fill = running
+        ? remaining / span
+        : banked
+          ? banked / mechanics.superJump.bankTime
+          : pending
+            ? 0
+            : this.charge / this.duration
+      $('charge').firstChild.style.transform = `translateX(${(fill - 1) * 100}%)`
     }
   }
 }
