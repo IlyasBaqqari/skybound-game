@@ -23,6 +23,8 @@ export function createAvatar({ geometry, scene }) {
     body,
     chest,
     limbs,
+    head,
+    trunk,
     wear,
     paint,
     articulate,

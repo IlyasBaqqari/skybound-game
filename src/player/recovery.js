@@ -1,5 +1,6 @@
 import { OPEN_SUIT, OPEN_CHUTE } from './flight-limits.js'
 import { hideFlow } from '../ui/flow-text.js'
+import { createRagdoll } from './ragdoll.js'
 import { mechanics } from '../core/mechanics.js'
 import { chime } from '../effects/sound.js'
 import * as T from 'three'
@@ -27,7 +28,8 @@ export function createRecovery({
   park,
   abilities,
   chargeFX,
-  below,
+  collision,
+  height,
   session,
   controls,
   trials,
@@ -36,6 +38,9 @@ export function createRecovery({
   portal,
 }) {
   const { body, limbs, runner } = avatar
+  const { below } = collision
+  const ragdoll = createRagdoll({ avatar, pos, collision, height }),
+    hit = new T.Vector3()
   const { peakX, peakZ } = mountain
 
   // A landing keeps the wingsuit readied. Crashes and respawns pack it away.
@@ -63,10 +68,6 @@ export function createRecovery({
         ? Math.hypot(x, z) < 116
         : Math.hypot(x - peakX, z - peakZ) < 144
   }
-  // How high the pelvis sits when the runner stands.
-  const HIP = 0.93
-
-  // Verlet particles for pelvis, head, hands and feet, constrained to the torso.
 
   // Falls tumble, lava sinks, and a Super Run into a wall goes off like a bomb.
   function wreck(cause = 'fall', facing = null) {
@@ -83,26 +84,15 @@ export function createRecovery({
     powerState.dash = null
     powerState.boostJump = powerState.autoChute = false
     hideFlow()
-    const speed = Math.hypot(player.vx, player.vz)
+    if (!burst) ragdoll.start(hit.set(player.vx, burning ? 0 : player.vy, player.vz))
     clearFlight()
     resetInput()
     // An explosion goes off away from the wall, over whatever they were standing on.
     const out = facing ?? new T.Vector3(-player.vx, 0, -player.vz).normalize(),
       floor = below()
     player.ground = null
-    const nodes = [
-      [0, HIP, 0],
-      [0, 1.8, 0],
-      [-0.6, 1.02, 0],
-      [0.6, 1.02, 0],
-      [-0.2, 0.1, 0],
-      [0.2, 0.1, 0],
-    ].map(([x, y, z], i) => {
-      const p = new T.Vector3(x, y, z)
-      const v = new T.Vector3((i % 2 ? 1 : -1) * 1.5, 1.5 + i * 0.3, -(speed * 0.14 + y * 2))
-      return { p, old: p.clone().addScaledVector(v, -1 / 120) }
-    })
-    player.crash = { nodes, time: 0, burning, burst, out, floor }
+    player.crash = { time: 0, burning, burst, out, floor }
+    if (!burst) ragdoll.pose()
     if (burst) {
       body.visible = false
       chime(196, 131, 98)
@@ -115,75 +105,33 @@ export function createRecovery({
   // Long enough to see the wall, the blast and the fires it leaves behind.
   const BLAST = 2.2
 
+  // How far lava takes them down, and over how long.
+  const LAVA = { depth: 1.58, time: 1.91, over: 2.02 }
+
   function tumble(dt) {
-    const { nodes } = player.crash
-    if (player.crash.burst) {
-      player.crash.time += dt
-      if (player.crash.time > BLAST) transition.wipe = dt
+    const { crash } = player
+    crash.time += dt
+    if (crash.burst) {
+      if (crash.time > BLAST) transition.wipe = dt
       return
     }
-    for (const { p, old } of nodes) {
-      const delta = p.clone().sub(old).multiplyScalar(0.99)
-      old.copy(p)
-      p.add(delta)
-      p.y -= mechanics.gravity.normal * dt * dt
+    const sunk = crash.burning
+      ? crash.floor - LAVA.depth * T.MathUtils.smoothstep(crash.time, 0.12, LAVA.time)
+      : null
+    ragdoll.step(dt, sunk)
+    if (!crash.burning) {
+      // The camera and the shadow go with them.
+      ragdoll.hips(hit)
+      pos.x = hit.x
+      pos.z = hit.z
+      pos.y = Math.min(pos.y, hit.y)
     }
-    for (let i = 0; i < 6; i++) {
-      for (const [a, b, length] of [
-        [0, 1, 1.8 - HIP],
-        [1, 2, 0.94],
-        [1, 3, 0.94],
-        [0, 2, 0.65],
-        [0, 3, 0.65],
-        [0, 4, 0.84],
-        [0, 5, 0.84],
-        [4, 5, 0.5],
-        [2, 3, 1.16],
-      ]) {
-        const u = nodes[a].p,
-          v = nodes[b].p,
-          d = v.clone().sub(u)
-        d.multiplyScalar(0.5 * (1 - length / Math.max(0.001, d.length())))
-        u.add(d)
-        v.sub(d)
-      }
-      nodes.forEach(({ p, old }, j) => {
-        const min = j < 2 ? 0.2 : 0.09
-        if (p.y < min) {
-          p.y = min
-          old.x += (p.x - old.x) * 0.18
-          old.z += (p.z - old.z) * 0.18
-        }
-      })
-    }
-    const up = nodes[1].p.clone().sub(nodes[0].p).normalize()
-    body.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), up)
-    body.position.copy(nodes[0].p).addScaledVector(up, -HIP)
-    const inv = body.quaternion.clone().invert(),
-      rest = new T.Vector3()
-    limbs.forEach(({ arm, leg, shin, fore }, i) => {
-      for (const [joint, end] of [
-        [arm, i + 2],
-        [leg, i + 4],
-      ]) {
-        const dir = nodes[end].p
-          .clone()
-          .sub(body.position)
-          .applyQuaternion(inv)
-          .sub(rest.fromArray(joint.userData.pivot))
-          .normalize()
-        joint.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), dir)
-      }
-      // Limp knees and elbows.
-      const loose = Math.sin(player.crash.time * 9 + i * 2)
-      shin.rotation.x = -0.65 - 0.35 * loose
-      fore.rotation.x = 0.6 + 0.4 * loose
-    })
+    ragdoll.pose()
     player.camY = T.MathUtils.damp(player.camY, pos.y, 10, dt)
-    player.crash.time += dt
-    if (player.crash.burning)
-      body.position.y -= 1.58 * T.MathUtils.smoothstep(player.crash.time, 0.12, 1.91)
-    if (player.crash.time > (player.crash.burning ? 2.02 : 0.95)) transition.wipe = dt
+    const { least, most, still } = mechanics.falling.tumble,
+      settled = crash.time > least && ragdoll.speed(dt) < still
+    if (crash.time > (crash.burning ? LAVA.over : most) || (settled && !crash.burning))
+      transition.wipe = dt
   }
 
   function calmFlow() {
