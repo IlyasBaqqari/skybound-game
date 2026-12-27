@@ -932,7 +932,7 @@ function build(value) {
 
 let previous = performance.now(),
   acc = 0,
-  drawn = 0,
+  warmed = false,
   settle = 0,
   still = ''
 // Something covers the game and nothing behind it is moving.
@@ -947,14 +947,6 @@ for (const type of ['input', 'click', 'keyup'])
   addEventListener(type, () => closet.active || (settle = Math.max(settle, 12)), true)
 
 function frame(now) {
-  // One frame of the game is ready under the loading screen. Get the wardrobe ready there
-  // too, or its first visit would stall.
-  if (++drawn === 2) {
-    closet.warm()
-    previous = now
-    requestAnimationFrame(frame)
-    return
-  }
   if (loading.holding(now)) {
     previous = now
     requestAnimationFrame(frame)
@@ -996,6 +988,10 @@ function frame(now) {
   settle--
   still = picture
   loading.wipe(dt)
+  // Get the wardrobe ready while the loading screen still covers everything, or its first
+  // visit would stall.
+  if (!warmed) closet.warm()
+  warmed = true
   requestAnimationFrame(frame)
 }
 

@@ -472,7 +472,12 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
   return {
     // Get the wardrobe ready while the loading screen is up.
     warm() {
-      preview ??= studio(rows)
+      try {
+        preview ??= studio(rows)
+      } catch {
+        // The browser won't draw a second picture. The game doesn't need this one to start.
+        return
+      }
       // Lay the page out unseen for a moment, so the preview can be given its real size.
       dialog.classList.add('measuring')
       preview.warm(equipped, areas[0])
