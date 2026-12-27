@@ -69,7 +69,10 @@ export function createRiftSite(
     const worked = color === gilt || color === tile
     const cut = (worked ? drop : crystal).map(([u, v]) => new T.Vector2(u * r, v * r))
     const stone = new T.LatheGeometry(cut, worked ? 16 : 7)
-    return mesh(g, worked ? stone : toCreasedNormals(stone, 0.3), color, x, y, z)
+    return of(
+      worked ? 'metal' : 'crystal',
+      mesh(g, worked ? stone : toCreasedNormals(stone, 0.3), color, x, y, z),
+    )
   }
   const hoop = (color, x, y, z, r, t) => mesh(g, new T.TorusGeometry(r, t, 8, 48), color, x, y, z)
   function bridgeSupport(wood, u, v, y) {
@@ -118,7 +121,7 @@ export function createRiftSite(
   }
   // A wind-cut column with its colours laid down in bands.
   function pillar(x, y, z, size, d, h, salt) {
-    const bands = salt ? [0x8d7ba6, 0x7fa9ba, 0xa594b8] : [0xb35c40, 0xd07f55, 0xa14e3a, 0xdc9a66]
+    const bands = salt ? [0x9482ab, 0x86aab6, 0xab9abb] : [0xb35c40, 0xd07f55, 0xa14e3a, 0xdc9a66]
     const deep = h,
       n = max(1, min(7, Math.round(deep / 3.6))),
       cap = min(0.7, h)
@@ -132,10 +135,10 @@ export function createRiftSite(
           g,
           crag(size * waist, tall, d * waist, {
             seed: x + j * 1.7,
-            rough: 0.3 + 0.012 * h,
+            rough: (salt ? 0.42 : 0.3) + 0.012 * h,
             spread: 0.03,
             lip: 0.2,
-            step: 4.2,
+            step: salt ? 1.6 : 4.2,
           }),
           bands[(j + Math.abs(Math.round(x))) % bands.length],
           x,
@@ -148,13 +151,36 @@ export function createRiftSite(
       'stone',
       mesh(
         g,
-        crag(size, cap, d, { seed: z, rough: 0.16 }),
+        crag(size, cap, d, { seed: z, rough: salt ? 0.24 : 0.16 }),
         salt ? 0xdfeaea : 0xf0c48c,
         x,
         y - cap / 2,
         z,
       ),
     )
+    if (salt) crust(x, y - cap, z, size * 0.49, d * 0.49, h)
+  }
+  // A few small crystals growing out of the rock, below the ledge and round the foot.
+  function crust(x, y, z, w, d, h) {
+    for (let i = 0; i < 5; i++) {
+      const turn = (i / 5 + dice() * 0.12) * 2 * PI,
+        low = i % 2 ? h - 0.9 : h * (0.25 + 0.3 * dice())
+      for (const k of [0, 1]) {
+        const r = (0.75 + 0.4 * dice()) * (k ? 0.6 : 1),
+          a = turn + k * 0.09
+        // Follows the squared outline of the column.
+        const out = min(1 / max(abs(cos(a)), 0.01), 1 / max(abs(sin(a)), 0.01))
+        const shard = gem(
+          [0x9a78c4, 0x7fd3d6][(i + k) % 2],
+          x + cos(a) * w * out,
+          y - low,
+          z + sin(a) * d * out,
+          r,
+        )
+        shard.scale.x = shard.scale.z = 0.42
+        shard.rotation.set(sin(a) * 0.9, 0, -cos(a) * 0.9)
+      }
+    }
   }
   function masonry(x, y, z, size, d, h, roof) {
     if (!roof) {

@@ -16,6 +16,7 @@ export const matter = {
   metal: 7,
   blade: 8,
   grass: 9,
+  crystal: 10,
 }
 
 // Colour is a good guess at material across the kits: browns are timber, greys
@@ -201,7 +202,7 @@ vMatter=matter;
  if(matter>4.5&&matter<5.5)vFacing.xyz*=grow;
  float bend=transformed.y*transformed.y*(matter>4.5?1.:.5);
  float gust=sin(artMood.x*1.1+root.x*.045+root.z*.06)*.6+sin(artMood.x*2.3+seed*6.3+transformed.x*4.)*.4;
- if(matter>8.5)bend*=9.;
+ if(matter>8.5)bend*=matter>9.5?0.:9.;
  transformed.xz+=vec2(.8,.6)*bend*gust*.022*artMood.y;
  if(matter>4.5&&matter<5.5||matter>7.5&&matter<8.5){
   vColor.rgb*=.86+.28*seed;
@@ -281,10 +282,10 @@ if(artCast[0].w>0.)artShadow(artWorld);
   along=normalize((dx*dv.y-dy*du.y)*sign(det));
   across=normalize((dy*du.x-dx*dv.x)*sign(det));
  }
- if(!boxed&&kind<4.5){
-  vec3 n=abs(artNormal);
-  p=n.y>.72?artWorld.xz:vec2(n.x>n.z?artWorld.z:artWorld.x,artWorld.y);
- }
+ // Stains and weathering lie across the world, so no two copies of a wall match.
+ vec3 facingUp=abs(artNormal);
+ vec2 land=facingUp.y>.72?artWorld.xz:vec2(facingUp.x>facingUp.z?artWorld.z:artWorld.x,artWorld.y);
+ if(!boxed&&(kind<4.5||kind>9.5))p=land;
  vec2 push=vec2(0.);
  float shade=1.;
  #ifdef ART_LEAVES
@@ -319,6 +320,26 @@ if(artCast[0].w>0.)artShadow(artWorld);
   vec2 q=flip?p.yx:p.xy,s=flip?halfSize.yx:halfSize.xy;
   float seam=0.;
   float id=floor(dot(vFacing.zw,vec2(17.3,9.1)));
+ }else if(kind>9.5){
+  // Cut crystal, polished, with cloudy layers further in that slide
+  // about as the eye moves, and colours that turn towards the edges.
+  vec3 eye=normalize(vViewPosition);
+  vec3 inward=(vec4(refract(-eye,normal,.68),0.)*viewMatrix).xyz;
+  vec3 n=abs(artNormal),q=artWorld+inward*1.1;
+  vec2 deep=n.y>.72?q.xz:vec2(n.x>n.z?q.z:q.x,q.y);
+  float layers=texture2D(artDetail,deep*vec2(.12,.05)).r;
+  float rim=pow(1.-saturate(dot(normal,eye)),2.5);
+  vec3 turn=.5+.5*cos(6.283*(vec3(.02,.36,.68)+dot(eye,normal)*.7+layers*.35));
+  diffuseColor.rgb*=.5+.62*layers;
+  diffuseColor.rgb=mix(diffuseColor.rgb,turn,.08+.2*rim);
+  // Bright bars slide across each face like light through a window.
+  vec3 bounce=(vec4(reflect(-eye,normal),0.)*viewMatrix).xyz;
+  float bars=smoothstep(.72,.8,sin(dot(bounce,vec3(5.1,8.3,4.3))+layers*.9));
+  bars+=.5*smoothstep(.93,.97,sin(dot(bounce,vec3(5.1,8.3,4.3))+layers*.9+1.5));
+  totalEmissiveRadiance+=diffuseColor.rgb*(.05+.26*layers*layers+.35*rim)+bars*(.12+.2*diffuseColor.rgb);
+  roughnessFactor=.12;
+  metalnessFactor=.5;
+  artRim=1.;
   if(boxed&&s.y>.42){
    float rows=max(1.,floor(s.y*2./.42));
    float r=(q.y+s.y)/(2.*s.y)*rows;
@@ -336,7 +357,7 @@ if(artCast[0].w>0.)artShadow(artWorld);
  }else if(kind>1.5&&kind<2.5){
   // Dressed stone on walls, chipped faces on anything small or natural.
   float show=1.-smoothstep(.05,.22,pixel);
-  float chips=texture2D(artDetail,p*.31).a,soft=texture2D(artDetail,p*.085).r;
+  float chips=texture2D(artDetail,land*.31).a,soft=texture2D(artDetail,land*.085).r;
   shade=.8+.24*soft+.14*chips*show;
   if(boxed&&min(halfSize.x,halfSize.y)>.62){
    float rows=max(1.,floor(halfSize.y*2./.72+.5));
@@ -352,12 +373,12 @@ if(artCast[0].w>0.)artShadow(artWorld);
   }
  }else if(kind>2.5&&kind<3.5){
   // Limewash with faint patches, and brick showing where it has worn away.
-  float soft=texture2D(artDetail,p*.07).r,fine=texture2D(artDetail,p*.33+.37).r;
+  float soft=texture2D(artDetail,land*.07).r,fine=texture2D(artDetail,land*.33+.37).r;
   shade=.88+.12*soft+.08*fine;
   float show=1.-smoothstep(.03,.12,pixel);
-  if(boxed&&min(halfSize.x,halfSize.y)>1.4){
+  if(boxed&&facingUp.y<.4&&min(halfSize.x,halfSize.y)>1.4){
    float low=smoothstep(.4,-1.,p.y/halfSize.y);
-   float worn=smoothstep(.735,.76,soft*.8+fine*.2+.07*low);
+   float worn=smoothstep(.76,.785,soft*.8+fine*.2+.07*low);
    float r=(p.y+halfSize.y)/.21,c=p.x/.52+.5*mod(floor(r),2.);
    vec2 e=vec2(min(fract(c),1.-fract(c))*.52,min(fract(r),1.-fract(r))*.21);
    float gap=1.-smoothstep(.01,.024,min(e.x,e.y));
@@ -378,7 +399,7 @@ if(artCast[0].w>0.)artShadow(artWorld);
   roughnessFactor=min(roughnessFactor,.45);
   shade=.95+.1*texture2D(artDetail,p*.3).b;
  }else{
-  float soft=texture2D(artDetail,p*.13).r,grain=texture2D(artDetail,p*vec2(.21,.5)).b;
+  float soft=texture2D(artDetail,land*.13).r,grain=texture2D(artDetail,p*vec2(.21,.5)).b;
   shade=.9+.13*soft+.07*grain;
  }
  if(boxed){
@@ -430,7 +451,15 @@ if(artCast[0].w>0.)artShadow(artWorld);
   float beds=textureGrad(artDetail,vec2(wall.x,wall.y+warp)*bedScale,gx*bedScale,gy*bedScale).b;
   float chips=textureGrad(artDetail,wall*chipScale+warp*.013,gx*chipScale,gy*chipScale).a;
   float fine=textureGrad(artDetail,wall*fineScale+warp*.02,gx*fineScale,gy*fineScale).b;
-  vec3 rock=base*(.82+.26*beds)*(.92+.1*chips*middle+.1*fine*middle);
+  vec3 rock=vCliff;
+  #ifdef ART_STRATA
+  // Pale and dark beds laid through the rock, dipping a little across the land.
+  float layer=sin(artWorld.y*.57+warp*.5+.35*sin(dot(artWorld.xz,vec2(.026,-.034))));
+  float shown=.35+.65*middle;
+  rock*=mix(vec3(1.),vec3(1.36,1.95,1.7),smoothstep(.52,.86,layer)*shown);
+  rock*=mix(vec3(1.),vec3(.7,.62,.88),smoothstep(-.5,-.8,layer)*shown);
+  #endif
+  rock*=(.82+.26*beds)*(.92+.1*chips*middle+.1*fine*middle);
   rock=mix(rock,rock*vec3(1.16,1.04,.9),smoothstep(.55,.8,beds));
   flatTone=mix(flatTone,rock,steep*(1.-paved));
   bump+=(chips*.16+fine*.05+beds*.13)*steep*.8*(1.-smoothstep(70.,260.,artFar));

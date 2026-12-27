@@ -528,7 +528,7 @@ export function createFlora({ mesh, group, leaves, of, shape }) {
       const a = j * 2.4,
         k = j ? 0.62 - 0.05 * j : 1
       const o = of(
-        'metal',
+        'crystal',
         mesh(
           g,
           crystal(level > 1 ? 4 : 6),
