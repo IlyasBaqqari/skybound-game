@@ -8,7 +8,7 @@ const look = {
   // The square reaches this many radii, which leaves room for the flares.
   reach: 2.15,
   // Seconds to shrink to an ember once taken, and to grow back.
-  shrink: 0.34,
+  shrink: 0.11,
   grow: 0.5,
 }
 const emblems = { jump: 0, dash: 1, surf: 2 }
@@ -142,10 +142,10 @@ export function createOrb(kind, color) {
     show(ready, spent, time, dt) {
       grown ??= ready ? 1 : 0
       grown = T.MathUtils.clamp(grown + (ready ? dt / look.grow : -dt / look.shrink), 0, 1)
-      glow = T.MathUtils.damp(glow, ready || spent ? 0 : 1, 6, dt)
-      // Goes a little past full size both ways, so it swells before it bursts.
+      glow = T.MathUtils.damp(glow, ready || spent ? 0 : 1, 14, dt)
+      // Gone at a touch, and a little past full size on the way back.
       const back = grown - 1
-      state.x = Math.max(0, 1 + back * back * (2.7 * back + 1.7))
+      state.x = ready ? Math.max(0, 1 + back * back * (2.7 * back + 1.7)) : grown
       state.y = glow * (0.8 + 0.2 * Math.sin(time * 2.2))
       state.z = time % 1000
       mesh.visible = state.x > 0.01 || state.y > 0.01
