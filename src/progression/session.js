@@ -84,7 +84,7 @@ export function createSession({
   const tour = worldTour()
 
   function updateAccess() {
-    for (const id of ['modes', 'progress', 'outfits']) $(id).hidden = !journey.ready
+    $('outfits').hidden = !journey.ready
   }
 
   function beginGuide() {

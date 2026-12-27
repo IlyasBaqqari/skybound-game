@@ -39,13 +39,13 @@ html {
 #loading.covered > :not(canvas) {
   visibility: hidden;
 }
-/* style.css sets this too, but it arrives later and would resize the screen. */
+/* theme.css sets this too, but it arrives later and would resize the screen. */
 #loading,
 #loading * {
   box-sizing: border-box;
 }
 
-/* Each svg needs a class here to outrank the game's icon rule in style.css. */
+/* Each svg needs a class here to outrank the game's icon rule in theme.css. */
 #loading svg.scenery,
 #loading svg.cloud,
 #loading svg.balloon,

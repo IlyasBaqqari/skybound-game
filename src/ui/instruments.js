@@ -1,5 +1,6 @@
 import { gravityFor } from '../player/flight-limits.js'
 import { placeFlow } from './flow-text.js'
+import { createIdle } from './idle.js'
 import { hasLagoon } from '../worlds/solara-isles/wave-park.js'
 import { drawPowerButton, drawPractice, drawTarget, drawFlight, drawFeedback } from './hud.js'
 
@@ -31,6 +32,8 @@ export function createInstruments({
   const { canFly } = flightGearControls
   const { height } = surface
 
+  const updateIdle = createIdle(player)
+
   function showAltitude(context, pull) {
     const floor = below()
     const surfaceLevel = waterAt(pos.x, pos.z)
@@ -60,6 +63,7 @@ export function createInstruments({
 
   function hud() {
     placeFlow(camera, pos)
+    updateIdle(Math.hypot(player.vx, player.vz) > 0.2)
     document.body.classList.toggle('aiming', !!powerState.hover)
     abilities.draw(
       player.yaw,

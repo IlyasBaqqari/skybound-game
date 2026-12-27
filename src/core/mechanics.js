@@ -105,6 +105,8 @@ export const mechanics = {
     secondLift: 1.128,
     fullLift: 1.2,
   },
+  // Seconds without any input before the HUD fades out.
+  hud: { hideAfter: 6 },
   storage: { extraSlots: 0, maxSlots: 3, powersAreSpent: true, needsPuzzle: true },
   // Charges have two stages, reached at stageOneTime and at the full chargeTime.
   // Letting go before the first cancels. The launch factor turns height into

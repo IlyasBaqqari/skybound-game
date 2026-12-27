@@ -291,30 +291,31 @@ export class Abilities {
             : this.flash * 1.72
     }
     const size = mechanics.flow.gaugeSize
-    $('amount').textContent = flowTime
-      ? flowTime.toFixed(1) + ' s'
-      : Math.round(this.points * 10) / 10 + '/' + size
     const pending = !flowTime && chain < 3 ? chain : 0
     // One block for each point the gauge holds.
     while (cells.length < size) $('cells').append(document.createElement('i'))
     while (cells.length > size) cells[size].remove()
-    const filled = flowTime
-        ? Math.ceil((size * flowTime) / mechanics.flow.chargeTime)
-        : Math.round(this.points),
-      reaching = Math.round(this.points + pending)
+    // Points can be part of a block, and a Flow Charge drains through them smoothly.
+    const filled = flowTime ? (size * flowTime) / mechanics.flow.chargeTime : this.points
     for (let i = 0; i < size; i++) {
-      cells[i].classList.toggle('on', i < filled)
-      cells[i].classList.toggle('pending', i >= filled && i < reaching)
+      const fill = T.MathUtils.clamp(filled - i, 0, 1).toFixed(2)
+      if (cells[i].dataset.fill !== fill) {
+        cells[i].dataset.fill = fill
+        cells[i].style.setProperty('--fill', fill)
+      }
+      cells[i].classList.toggle('on', +fill > 0)
+      cells[i].classList.toggle('pending', i >= filled && i < Math.round(filled + pending))
     }
     if (kind || slots) {
       const info = types[kind] || { color: '#b5c8db' }
       meter.style.setProperty('--ability', info.color)
       $('ready').style.setProperty('--next', types[this.stack[0]]?.color || info.color)
       const burn = T.MathUtils.clamp(grade, 0, 1)
-      $('charge').style.background = running
-        ? 'hsl(' + (49 - 33 * burn) + ' 100% ' + (56 - 12 * burn) + '%)'
+      const bar = $('charge').firstChild
+      // A steep climb burns through a run faster, and turns it redder.
+      bar.style.background = running
+        ? 'hsl(' + (49 - 33 * burn) + ' 100% ' + (56 - 12 * burn) + '% / .62)'
         : ''
-      $('charge').style.boxShadow = running ? '0 0 ' + (3 + 7 * burn) + 'px currentColor' : ''
       $('ready').classList.toggle('running', running)
 
       // Collection order from the left. The oldest is next and stands out.
@@ -332,7 +333,7 @@ export class Abilities {
         : pending
           ? ''
           : ['Hold', 'I', 'II'][this.chargeStage]
-      $('charge').style.transform =
+      bar.style.transform =
         'scaleX(' +
         (running
           ? remaining / span

@@ -1,3 +1,245 @@
+/* Everything drawn over the game while it's being played. */
+body{--hud-row:calc(var(--pad) + 60px);--edge:max(12px,env(safe-area-inset-right));--foot:max(var(--pad),env(safe-area-inset-bottom))}
+#boost,#aura,#wind{position:fixed;inset:0;pointer-events:none}
+
+/* The HUD steps back while nobody is playing, and returns at the first input. */
+header,#route,#help,#bank,#meter,#map,#puzzleButton,#touch,#practice{transition:opacity .22s}
+.idle :is(header,#route,#help,#bank,#meter,#map:not(.large),#puzzleButton,#touch,#practice){opacity:0;transition-duration:.9s}
+/* Leave a clear sightline to the landing ghost while a Dash is aimed. */
+.aiming :is(#map:not(.large),#help,#practice,#brand,#puzzleButton){opacity:0;pointer-events:none}
+
+/* Along the top. */
+header{position:absolute;top:var(--pad);left:var(--pad);right:var(--pad);display:flex;align-items:center;justify-content:space-between}
+#brand svg{display:block;height:36px;width:auto;filter:drop-shadow(0 1px 1px #17313a99) drop-shadow(0 2px 10px #17313a55)}
+.right{display:flex;gap:10px}
+#clock{position:absolute;left:50%;transform:translateX(-50%)}
+#clock svg{color:var(--accent)}
+#clock,#score{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+#time{width:106px;text-align:center}
+.free :is(#clock,#route){display:none}
+:is(#outfits,#pause,#score){box-shadow:var(--shade)}
+header .right :is(#outfits,#pause){width:48px;padding:0}
+#score:disabled{color:white}
+#score:enabled:hover{background:var(--control-hot)}
+#score i{width:22px;height:25px;border-radius:100%;border:5px solid #f0bc35;box-shadow:inset -2px -1px #e27d11,2px 1px #e27d11;transform:rotate(25deg)}
+@media(max-width:830px){
+ body:not(.free) #clock{position:static;transform:none;margin:0 auto 0 0}
+ body:not(.free) #brand{display:none}
+}
+@media(max-width:650px){
+ body{--hud-row:calc(var(--pad) + 50px)}
+ header .right{gap:6px}
+ header .right :is(#outfits,#pause){width:40px}
+ header :is(#outfits,#pause) svg{width:20px;height:20px}
+ #brand svg{height:27px}
+ #clock,#score{font-size:17px}
+ #time{width:74px}
+ #clock svg{width:19px}
+ #score i{width:15px;height:18px;border-width:3px}
+ #score small{font-size:12px}
+}
+@media(max-width:380px){#brand svg{height:22px}#score i{display:none}}
+
+/* One chart, square whatever its caption says. */
+#map{position:absolute;top:var(--hud-row);right:var(--pad);display:flex;flex-direction:column;align-items:stretch;width:148px;height:auto;padding:6px;gap:5px;overflow:hidden;box-shadow:var(--shade)}
+#radar{width:100%;height:auto;aspect-ratio:1;flex:none;border-radius:var(--round-s)}
+#place{min-width:0;line-height:1.18;font-size:13px;padding-bottom:2px;text-wrap:balance;font-variant-numeric:tabular-nums}
+#map.large{position:fixed;top:50%;left:50%;right:auto;transform:translate(-50%,-50%);z-index:4;width:min(var(--max-chart,570px),96vw,calc(100dvh - 56px));box-shadow:0 15px 60px #12282e90,0 0 0 100vmax #0f222850}
+.isles #map.large{--max-chart:770px}
+#map.large #place{font-size:clamp(12px,3dvh,15px);white-space:nowrap;word-spacing:2px}
+#puzzleButton{position:absolute;left:var(--pad);top:var(--hud-row);display:flex;gap:7px;padding:0 12px;height:38px;color:var(--gold);font-size:14px;box-shadow:var(--shade)}
+#puzzleButton svg{width:20px;height:20px}
+
+/* The course, and how far through it the runner is. */
+#route{position:absolute;left:var(--pad);top:var(--hud-row);display:block;height:auto;width:210px;padding:12px 15px 11px}
+#route div{display:flex;align-items:center;gap:8px;font:var(--title);font-size:21px;letter-spacing:.03em}
+#route svg{width:20px;height:20px;color:var(--accent)}
+#route .segments{gap:4px;margin:10px 0 7px}
+.segments b{flex:1;height:6px;border-radius:3px;background:#ffffff26;transition:background-color .3s}
+.segments b.active{background:var(--accent)}
+#status{font-size:13px;color:var(--soft)}
+
+/* The keys, for as long as the player wants them. */
+#help{position:absolute;left:var(--pad);bottom:var(--foot);display:grid;grid-template-columns:auto auto;align-items:center;justify-items:start;gap:6px 11px;height:auto;padding:12px 15px;font-size:14px;color:var(--soft)}
+#help>span{display:flex;gap:3px;justify-self:end}
+#help b{font-weight:600}
+body:has(#ready[hidden]) #help .needsPower,.bare #help{display:none}
+
+/* Along the bottom: stored powers, Flow, then what Q does. Flow keeps the middle. */
+#bank{position:absolute;left:0;right:0;bottom:var(--foot);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;pointer-events:none}
+#ready{grid-column:1;justify-self:end}
+#points{grid-column:2}
+#gearChip{grid-column:3}
+#gearChip{justify-self:start}
+:is(#ready,#points){position:relative;display:flex;align-items:center;border-radius:var(--round-full);background:var(--dark);box-shadow:var(--shade)}
+
+/* Stored powers sit in a round case as small orbs. The next to go is larger and flares. */
+#ready{--slot:30px;--next-slot:38px;gap:8px;min-height:calc(var(--next-slot) + 10px);padding:5px;isolation:isolate}
+#stack{display:flex;align-items:center;gap:6px}
+#stack i{position:relative;display:grid;place-items:center;flex:none;width:var(--slot);height:var(--slot);margin-block:calc((var(--next-slot) - var(--slot))/2);border-radius:50%;color:white;
+ background:radial-gradient(circle at 33% 26%,#ffffffe0 0 5%,#fff0 24%),radial-gradient(circle at 50% 118%,color-mix(in srgb,var(--tint) 55%,white) 0,transparent 52%),radial-gradient(circle,color-mix(in srgb,var(--tint) 58%,#0d1f2c) 25%,var(--tint) 96%);
+ box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--tint) 55%,white),0 0 8px color-mix(in srgb,var(--tint) 50%,transparent)}
+#stack i:first-child{width:var(--next-slot);height:var(--next-slot);margin-block:0}
+#stack i[data-power=empty]{background:#ffffff0a;box-shadow:inset 0 0 0 1.5px #ffffff2b}
+#stack svg{position:relative;width:58%;height:58%;filter:drop-shadow(0 1px 1px color-mix(in srgb,var(--tint) 45%,#06121c))}
+#stack i[data-power=surf] svg{stroke-width:2.6}
+#stack i:first-child:not([data-power=empty])::before{content:'';position:absolute;inset:-7px;z-index:-1;border-radius:50%;
+ background:repeating-conic-gradient(from 8deg,var(--tint) 0 9deg,transparent 26deg 45deg);-webkit-mask:radial-gradient(circle,#000 56%,transparent 71%);mask:radial-gradient(circle,#000 56%,transparent 71%);opacity:.75;animation:flare 9s linear infinite}
+@keyframes flare{to{transform:rotate(1turn)}}
+/* A charge, or the time left on a run, fills the case from the left. */
+#charge{position:absolute;inset:0;z-index:-1;border-radius:inherit;overflow:hidden}
+#charge i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(90deg,color-mix(in srgb,var(--ability) 22%,transparent),color-mix(in srgb,var(--ability) 72%,transparent))}
+#ready.charging #charge::after{content:'';position:absolute;inset-block:0;left:var(--stage-one,50%);width:2px;background:#ffffffb0}
+#ready.aligned{box-shadow:0 0 0 2px var(--mint),0 0 14px #82e2bf80}
+#ready:is(.running,.charging){min-width:132px}
+#ready[data-stage='2']{box-shadow:0 0 0 2px var(--ability),0 0 20px var(--ability)}
+#chargeStage{flex:1;padding-right:12px;text-align:center;font:var(--title);font-size:19px;color:white}
+#chargeStage:empty{display:none}
+
+/* A pill cut into one segment for each point of Flow. */
+#points{padding:4px}
+#cells{display:flex;gap:3px}
+#cells i{position:relative;overflow:hidden;width:22px;height:18px;border-radius:3px;background:#ffffff17}
+#cells i:first-child{border-radius:10px 3px 3px 10px}
+#cells i:last-child{border-radius:3px 10px 10px 3px}
+#cells i::before{content:'';position:absolute;inset:0;transform:scaleX(var(--fill,0));transform-origin:left;background:linear-gradient(#a2f5bf,var(--flow) 46%,#37c98a);transition:transform .16s cubic-bezier(.3,1.5,.5,1)}
+#cells .pending{background:#f2cb5596;box-shadow:inset 0 0 0 1.5px var(--gold)}
+.full #points{box-shadow:0 0 0 1.5px var(--flow),0 0 16px #5fe39a8c}
+.flowing #points{box-shadow:0 0 0 1.5px #b9ffd0,0 0 20px #5fe39ab3}
+.flowing #cells i::before{transition:none}
+#flowKey{position:absolute;left:50%;bottom:calc(100% + 7px);translate:-50%;background:var(--flow);border-color:#c5ffd8;color:#0b2a1c;animation:nudge .7s ease-in-out infinite alternate}
+@keyframes nudge{to{transform:translateY(-3px)}}
+
+/* What Q does right now. The words appear once the gear is out. */
+#gearChip{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px 0 9px;border-radius:var(--round-m);background:var(--dark);box-shadow:var(--shade);color:var(--cream);font-size:14px;font-weight:700;white-space:nowrap}
+#gearChip svg{width:22px;height:22px}
+#gearChip span{display:none}
+#gearChip.on{color:var(--mint);box-shadow:0 0 0 1.5px var(--mint)}
+#gearChip.on span{display:inline}
+
+/* Speed, with the altimeter standing on it once there's height to show. */
+#meter{position:absolute;right:var(--pad);bottom:var(--foot);display:flex;flex-direction:column;align-items:flex-end;gap:12px;pointer-events:none}
+#pace{display:flex;align-items:baseline;justify-content:flex-end;gap:5px;width:98px;height:38px;padding:4px 12px;border-radius:var(--round-m);background:var(--dark);box-shadow:var(--shade)}
+#speed{font:var(--title);font-size:26px;line-height:1.12;font-variant-numeric:tabular-nums}
+#pace small{font-size:12px}
+#combo{position:absolute;right:110px;bottom:6px;font:var(--title);font-size:21px;white-space:nowrap;color:#ffb27a;-webkit-text-stroke:3px #10272fc2;paint-order:stroke fill}
+/* The scale is stretched near the ground, where every metre counts. */
+#gauge{position:relative;width:98px;height:clamp(110px,21vh,176px);opacity:0;transform:translateY(10px) scaleY(.92);transform-origin:bottom;transition:opacity .25s,transform .25s cubic-bezier(.3,1.3,.5,1)}
+#gauge.show{opacity:1;transform:none}
+#rail{position:absolute;right:10px;inset-block:0;width:12px;border-radius:6px;background:var(--dark);box-shadow:var(--shade);overflow:hidden}
+#rail i{position:absolute;inset:0;border-radius:inherit;transform:translateY(calc(100% - var(--fill)));background:linear-gradient(color-mix(in srgb,var(--tint) 70%,white),var(--tint) 22%,color-mix(in srgb,var(--tint) 45%,transparent))}
+.depth #rail i{transform:translateY(calc(var(--fill) - 100%)) scaleY(-1)}
+/* Notches at the heights that matter: enough to open gear, and too much to land. */
+#gauge .notch{position:absolute;right:3px;bottom:var(--at);width:26px;height:2px;margin-bottom:-1px;border-radius:1px;background:var(--mark);transition:opacity .2s}
+#gauge.depth .notch{opacity:0}
+.notch.open{--mark:var(--mint)}
+.notch.hard{--mark:var(--danger)}
+/* The reading rides up and down beside the rail. */
+#reading{position:absolute;right:31px;bottom:var(--fill);margin-bottom:-15px;display:flex;align-items:center;height:30px;padding:0 9px;border-radius:var(--round-s);background:var(--dark);box-shadow:var(--shade);white-space:nowrap}
+.depth #reading{bottom:calc(100% - var(--fill))}
+#reading::after{content:'';position:absolute;left:100%;border:6px solid transparent;border-left-color:var(--tint);border-right-width:0}
+#alt{font:var(--title);font-size:20px;font-variant-numeric:tabular-nums}
+#zone{margin-right:9px;font-size:13px;font-weight:700;color:var(--tint)}
+#zone:empty{display:none}
+
+/* Messages. */
+#air,#practice,#target{background:var(--dark);border-radius:var(--round-m);box-shadow:var(--shade);font-weight:700;pointer-events:none}
+#air{position:absolute;top:17%;left:50%;transform:translateX(-50%);padding:9px 16px;white-space:pre}
+#practice{position:absolute;top:var(--pad);left:50%;transform:translateX(-50%);color:#9beccd;padding:12px 16px;white-space:pre-wrap;text-align:center;max-width:42vw;width:max-content;font-variant-numeric:tabular-nums}
+body:not(.free) #practice{top:var(--hud-row)}
+#target{position:fixed;transform:translate(-50%,-100%);padding:6px 10px;border-bottom:3px solid var(--gold);color:#ffcf86;white-space:nowrap;font-size:clamp(12px,1.4vw,16px)}
+#toast{position:absolute;top:21%;left:50%;transform:translateX(-50%);font:var(--title);font-size:32px;white-space:nowrap;-webkit-text-stroke:4px #10272fa6;paint-order:stroke fill}
+
+/* Light round the edge of the screen: a power at work, a Flow Charge, a crash. */
+#aura{box-shadow:inset 0 0 11vmin 1.3vmin currentColor;opacity:.84}
+#boost{box-shadow:inset 0 0 12vmin 2vmin #5ed77ac9;background:#4dd2740a;opacity:0}
+#boost.injured{box-shadow:inset 0 0 14vmin 3vmin #f21a32d6;background:#ff203329}
+#boost.injured.burning{background:radial-gradient(ellipse at center,transparent 20%,#eb45265c 55%,#ef8d2a 100%);box-shadow:inset 0 -9vh 22vh #e93916;animation:scorch .25s ease-in-out infinite alternate}
+#boost.burning::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 55% 115%,#f4e573 12%,#eb682380 35%,transparent 70%) 0 0/11vw 100%;transform-origin:bottom;animation:scorch .39s infinite alternate}
+#boost.injured.blast{background:radial-gradient(circle at center,#fff6a8 0,#f0c23e 35%,#eb6323 90%);box-shadow:none}
+@keyframes scorch{to{filter:brightness(1.39);background-position:4vw 4vh}}
+
+/* Touch. The stick and buttons take the bottom corners, readings go beside the map. */
+#touch{display:none}
+@media(pointer:coarse),(max-width:650px){
+ body{--foot:max(12px,env(safe-area-inset-bottom));--stick:112px;--thumb:80px}
+ #touch{display:block}
+ :is(#help,#gearChip,#flowKey){display:none}
+ #stick,#jump,#activate{position:absolute;border-radius:50%;background:#14292f80;border:2px solid #ffffff70}
+ #stick{left:max(18px,env(safe-area-inset-left));bottom:34px;width:var(--stick);height:var(--stick);display:grid;place-items:center}
+ #stick div{width:46px;height:46px;border-radius:50%;background:var(--cream)}
+ #touch :is(#jump,#activate){display:grid;place-items:center;padding:0}
+ #jump{right:var(--edge);bottom:34px;width:var(--thumb);height:var(--thumb);background:var(--accent);border-color:#ffd9b8}
+ #activate{right:calc(var(--edge) + var(--thumb) + 10px);bottom:40px;width:62px;height:62px;border-color:var(--power);box-shadow:0 0 14px color-mix(in srgb,var(--power) 60%,transparent);
+  background:radial-gradient(circle at 34% 26%,#ffffffb8 0 4%,#fff0 22%),radial-gradient(circle,color-mix(in srgb,var(--power) 45%,#10242c) 30%,var(--power))}
+ #activate:active{filter:brightness(1.25)}
+ #touch .actionMark{width:55%;height:55%;filter:drop-shadow(0 2px 1px #0e222747)}
+ #touch #jump .actionMark{stroke-width:2.8}
+ #activate[data-power=surf] .actionMark{stroke-width:2.25}
+ #sprint{position:absolute;left:calc(max(18px,env(safe-area-inset-left)) + var(--stick)/2);bottom:calc(var(--stick) + 44px);transform:translateX(-50%);height:38px;font-size:14px;box-shadow:var(--shade)}
+ #sprint[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+ #flightButtons{position:absolute;right:var(--edge);bottom:calc(var(--thumb) + 44px);display:flex;flex-direction:row-reverse;gap:8px}
+ #flightButtons button{padding:0;width:46px;height:46px;box-shadow:var(--shade)}
+ #flightButtons .flightMark{display:block;width:29px;height:29px;pointer-events:none}
+ #flightButtons #useGear[aria-pressed=true]{background:var(--mint);color:#16323a}
+ #flowCharge{color:var(--flow)}
+
+ #map:not(.large){width:112px;padding:5px;right:var(--edge)}
+ #map:not(.large) #place{font-size:11px}
+ #ready{--slot:22px;--next-slot:28px}
+ #ready:is(.running,.charging){min-width:104px}
+ #stack{gap:4px}
+ #chargeStage{font-size:16px;padding-right:8px}
+ #cells{gap:2px}
+ #cells i{width:15px;height:13px;border-radius:2px}
+ #cells i:first-child{border-radius:7px 2px 2px 7px}
+ #cells i:last-child{border-radius:2px 7px 7px 2px}
+
+ #meter{right:calc(var(--edge) + 122px);bottom:auto;top:var(--hud-row);flex-direction:column-reverse;gap:9px}
+ #pace{width:76px;height:32px;padding:4px 9px}
+ #speed{font-size:20px}
+ #pace small{font-size:11px}
+ #gauge{width:76px;height:96px;transform-origin:top}
+ #alt{font-size:16px}
+ #reading{height:25px;margin-bottom:-12px;padding:0 7px}
+ #zone{display:none}
+ #combo{right:0;bottom:auto;top:38px;font-size:16px}
+ #meter:has(#gauge.show) #combo{right:86px;top:4px}
+ #route{width:150px;padding:9px 11px}
+ #route div{font-size:16px;gap:6px}
+ #route svg{width:16px;height:16px}
+ #route .segments{margin:7px 0 5px;gap:3px}
+ .segments b{height:5px}
+ #status{font-size:12px}
+ #air{font-size:13px;padding:8px 11px;top:30%}
+ #practice,body:not(.free) #practice{top:calc(var(--hud-row) + 150px);font-size:13px;padding:8px 11px;max-width:74vw}
+ #toast{font-size:21px;top:29%}
+}
+/* Held upright, the storage case stands over Jump and Flow has the gap between the thumbs. */
+@media(orientation:portrait) and (max-width:900px){
+ #bank{display:block;bottom:0}
+ #ready{position:absolute;right:var(--edge);bottom:calc(34px + var(--thumb,80px) + 12px)}
+ body:has(#flightButtons button:not([hidden])) #ready{bottom:calc(34px + var(--thumb,80px) + 68px)}
+ #points{position:absolute;left:50%;transform:translateX(-50%);bottom:max(8px,env(safe-area-inset-bottom))}
+}
+@media(max-width:540px){
+ body{--stick:104px;--thumb:74px}
+ #activate{width:58px;height:58px}
+}
+/* Held sideways there's little height, so the chart loses its caption. */
+@media(max-height:610px) and (orientation:landscape){
+ #map:not(.large) #place{display:none}
+ #map:not(.large){width:clamp(82px,25dvh,112px)}
+ #practice,body:not(.free) #practice{top:var(--pad);max-width:34vw}
+ body:not(.free) #practice{top:calc(var(--pad) + 50px)}
+}
+@media(max-height:610px) and (orientation:landscape) and (pointer:coarse){#meter{right:calc(var(--edge) + 25dvh + 14px)}}
+/* In a narrow window the key list sits above the bar instead of beside it. */
+@media(max-width:1000px){#help{bottom:calc(var(--foot) + 60px)}}
+@media(max-width:1000px) and (max-height:480px){#help{display:none}}
+@media(max-height:760px) and (pointer:fine){#help{font-size:13px;gap:4px 10px;padding:9px 12px}}
+@media(prefers-reduced-motion:reduce){#stack i::before,#flowKey{animation:none!important}}
+
 /* The Flow count over the runner's head. --heat runs from 0 to 1 as a chain grows. */
 #flow{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2;font:italic 800 26px 'Barlow Condensed'}
 #flow div{position:absolute;display:flex;align-items:baseline;gap:.42em;white-space:nowrap;paint-order:stroke fill;color:#a5e8ae}

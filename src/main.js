@@ -16,7 +16,6 @@ import { cutAhead } from './cosmetics/cutting.js'
 import { createFeedback } from './effects/feedback.js'
 
 import './worlds/shared/portal.js'
-import '../styles/progression.css'
 import { createTide } from './progression/tide.js'
 import { islandEffects, islandFlights } from './worlds/solara-isles/isles.js'
 import { riftFlights } from './worlds/saffron-rift/rift.js'
@@ -34,8 +33,10 @@ import { FollowCamera, baseFov } from './core/camera.js'
 import { createSession } from './progression/session.js'
 import '@fontsource/barlow/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
-import '../styles/style.css'
+import '../styles/theme.css'
+import '../styles/menu.css'
 import '../styles/hud.css'
+import '../styles/progression.css'
 import '../styles/tide.css'
 import { createRenderer } from './core/renderer.js'
 import { createResolution } from './core/resolution.js'
@@ -256,7 +257,7 @@ const practiceRuns = createPractice({
 const { runs, practiceRecords, practice, checkPracticeGates, practiceLanding } = practiceRuns
 const navigation = createNavigation({ terrain, platforms, collections, runs, race, fieldFloor })
 const input = createControls({ powerState, player, pos, abilities, $, session })
-const { cancelHold, resetInput, resume, keys, controls, showAutoRun, forwardPress } = input
+const { cancelHold, resetInput, resume, keys, controls, forwardPress } = input
 const {
   portal,
   closet,
@@ -353,7 +354,6 @@ const { changeMode, menu, openOutfits, openChart } = createMenu({
   race,
   effects,
   resetInput,
-  showAutoRun,
   closet,
   tide,
   abilities,

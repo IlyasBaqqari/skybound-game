@@ -61,9 +61,7 @@ export function drawPractice(
     return
   }
   const el = $('practice')
-  el.classList.toggle('launch', launch)
   if (mode === 13 && nextGate > 64) {
-    el.classList.add('launch')
     el.hidden = false
     el.textContent = launch
       ? armed !== 'surf'
@@ -77,7 +75,6 @@ export function drawPractice(
     return
   }
   if (mode === 16 && nextGate > 24) {
-    el.classList.add('launch')
     const key = compact ? 'Tap ≋' : 'Press Shift'
     el.hidden = false
     if (park.flying) el.textContent = 'Land on the finish bridge'
@@ -110,7 +107,6 @@ export function drawPractice(
   const gearKey = compact ? 'Tap Wingsuit' : 'Press Q'
   if (mode && item === 'wingsuit' && ground?.takeoff && !flight) {
     el.hidden = false
-    el.classList.add('launch')
     el.textContent = prepared
       ? ground.launch
         ? 'Hold ' + (compact ? 'Power' : 'Shift') + ' to full charge · Suit opens at the top'
@@ -120,7 +116,6 @@ export function drawPractice(
   }
   if (mode && ground?.relay) {
     el.hidden = false
-    el.classList.add('launch')
     const seq = ground.relay.sequence
     const lastPad = ground.order + 1 === ground.relay.order
     const complete = seq.every((move, i) => move === stack[i])
@@ -133,13 +128,11 @@ export function drawPractice(
   }
   if (mode && ground?.launch) {
     el.hidden = false
-    el.classList.add('launch')
     el.textContent = ground.launch + ' · ' + (compact ? 'Hold Power' : 'Hold Shift')
     return
   }
   if (mode && (ground?.rail || ground?.railSide)) {
     el.hidden = false
-    el.classList.add('launch')
     el.textContent = ground.curve
       ? 'Sprint along the curve · Hold forward'
       : 'Sprint and jump beside the mint stripe'
@@ -148,7 +141,6 @@ export function drawPractice(
   if (mode === 5 && gate?.dive) {
     const pool = gate.pool
     el.hidden = !!flight && !pool
-    el.classList.add('launch')
     el.textContent = pool
       ? 'Dive into the chequered bay'
       : compact
@@ -157,7 +149,6 @@ export function drawPractice(
     return
   }
   if ((mode === 27 || mode === 28) && !flight) {
-    el.classList.add('launch')
     el.hidden = false
     el.textContent =
       mode === 27
@@ -300,6 +291,24 @@ function flightHint(context, state, canQueue, safeDrop) {
   return prepared && high ? 'Wingsuit opens as you fall' : ''
 }
 
+// How far up the rail a height sits, in percent. The scale is stretched near the ground, so
+// a hop shows and a climb of a few hundred metres still fits.
+const upRail = (metres) => 96 * (1 - 1 / (1 + metres / 16))
+const gauge = $('gauge')
+gauge.querySelector('.open').style.setProperty('--at', upRail(mechanics.flight.minHeight) + '%')
+gauge.querySelector('.hard').style.setProperty('--at', upRail(HARD_FALL) + '%')
+
+function drawAltitude({ value, depth, showing, color, note }) {
+  gauge.classList.toggle('show', showing)
+  // It keeps its last reading while it fades.
+  if (!showing) return
+  gauge.classList.toggle('depth', depth)
+  gauge.style.setProperty('--tint', color)
+  gauge.style.setProperty('--fill', upRail(value).toFixed(1) + '%')
+  $('alt').textContent = (value < 10 ? value.toFixed(1) : Math.round(value)) + ' m'
+  $('zone').textContent = note
+}
+
 export function drawFlight(context, state) {
   const { ground, flight, boostJump } = context
   const { autoChute, vy, gravity, swimming, canFly, y, clearance, surfaceLevel, afloat, terrain } =
@@ -307,33 +316,24 @@ export function drawFlight(context, state) {
   const { item, prepared, dome, flowReady } = state
   const elevated = terrain !== null
   const safeDrop = clearance < HARD_FALL || afloat
-  const goalHeight = flight ? HARD_FALL : mechanics.flight.minHeight
-  const gauge = $('gauge')
   const base = elevated ? terrain : y - clearance
   const value = swimming ? Math.max(0, surfaceLevel - y) : Math.max(0, y - base)
-  const color =
-    swimming || afloat
-      ? '#80d7e1'
+  drawAltitude({
+    value,
+    depth: !!swimming,
+    showing: !!swimming || !!flight || value > 1.5,
+    ...(swimming || afloat
+      ? { color: '#80d7e1', note: swimming ? 'Depth' : 'Over water' }
       : flight
         ? safeDrop
-          ? '#82e2bf'
-          : '#f08261'
-        : value > mechanics.flight.minHeight
-          ? '#86e3c5'
-          : '#f4c170'
-  gauge.style.setProperty('--tint', color)
-  gauge.style.setProperty('--fill', Math.min(100, (value / goalHeight) * 100) + '%')
-  $('alt').textContent = (value < 100 ? value.toFixed(1) : Math.round(value)) + ' m'
-  $('zone').textContent = swimming
-    ? 'DEPTH'
-    : afloat
-      ? 'WATER'
-      : flight
-        ? safeDrop
-          ? 'SAFE <16 m'
-          : 'RISK ≥16 m'
-        : 'FLY >10 m'
-  $('datum').textContent = swimming || afloat ? 'SURFACE' : elevated ? 'TERRAIN' : 'GROUND'
+          ? { color: '#82e2bf', note: 'Safe to land' }
+          : { color: '#f28a6b', note: 'Too high to land' }
+        : value > HARD_FALL && !ground
+          ? { color: '#f28a6b', note: 'Hard landing' }
+          : value > mechanics.flight.minHeight && item
+            ? { color: '#82e2bf', note: 'Glide ready' }
+            : { color: '#f6c46a', note: '' }),
+  })
   const suitOn = flight === 'opening' || flight === 'glide',
     chuteOn = flight === 'chute' || flight === 'land'
   const canQueue =

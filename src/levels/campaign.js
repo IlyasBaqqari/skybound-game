@@ -228,62 +228,6 @@ export function openedTrial(id) {
 }
 export const completed = () => order.filter((id) => best(id) > 0).length
 const $ = (id) => document.getElementById(id)
-export function levelList(enter, format) {
-  const list = $('choices')
-  for (const set of sets) {
-    const panel = document.createElement('div')
-    panel.className = 'series' + (set === masters ? ' trials' : '')
-    panel.style.setProperty('--ink', set.color)
-    panel.innerHTML =
-      '<h3>' +
-      set.title +
-      '<span>' +
-      set.ids.filter((id) => best(id)).length +
-      ' / ' +
-      set.ids.length +
-      '</span></h3>'
-    for (const id of set.ids) {
-      const m = courseInfo(id),
-        ok = canEnter(id),
-        time = best(id)
-      const btn = document.createElement('button')
-      const desc =
-        set === masters
-          ? id === 26
-            ? 'All five trials'
-            : (ok ? 'Trial · ' : 'Clear ') + m.skill
-          : m.outfit
-            ? 'Skill check · ' + (mastered(m.set) ? m.outfit : 'Master outfit')
-            : m.skill
-      btn.disabled = !ok
-      btn.dataset.level = id
-      btn.className = time ? 'cleared' : ok ? 'next' : ''
-      btn.style.setProperty('--ink', m.color)
-      btn.innerHTML =
-        '<i>' +
-        String(order.indexOf(id) + 1).padStart(2, '0') +
-        '</i><span>' +
-        m.title +
-        '<em>' +
-        desc +
-        '</em></span><small>' +
-        (time ? format(time) : ok ? 'Play ›' : 'Locked') +
-        '</small>'
-      btn.title =
-        m.set === 0
-          ? m.skill + ' · Four wraps and a master outfit at ' + gearCourse(m)
-          : m.skill +
-            ' · ' +
-            (earnedGear(m) ? m.name + ' wrap' : 'Wrap') +
-            (m.outfit ? ' + ' + (mastered(m.set) ? m.outfit : 'master outfit') : '')
-      btn.onclick = () => {
-        if (canEnter(id)) enter(id)
-      }
-      panel.append(btn)
-    }
-    list.append(panel)
-  }
-}
 export function progress(counts, puzzles, storage) {
   const el = $('progressView')
   const meter = (name, n, total, color) =>

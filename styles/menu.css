@@ -1,0 +1,186 @@
+/* The menu over the paused game: pause, results, the levels board and progress. */
+#overlay{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:#10272f73;backdrop-filter:blur(6px)}
+section{position:relative;width:min(92vw,410px);max-height:94dvh;padding:26px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;text-align:center;background:var(--deep);border-radius:var(--round-l);scrollbar-width:thin;scrollbar-color:#3b5961 transparent}
+#overlay :is(#choices,#progressView),#overlay :is(#choices,#progressView) *{touch-action:pan-y}
+#overlay strong{color:var(--accent);letter-spacing:.02em}
+#overlay h1{margin:4px 0}
+section>p{margin:6px 0 12px}
+section>p:empty{display:none}
+section button{width:100%;background:var(--control);display:flex;align-items:center;justify-content:center;gap:10px}
+section button:hover{background:var(--control-hot)}
+#resume{height:54px;margin-top:14px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:18px}
+#resume:hover{background:var(--accent-hot)}
+#resume svg{width:20px;height:20px;fill:currentColor}
+
+/* Pause. */
+#overlay .logo{display:none}
+#overlay .logo svg{display:block;width:min(244px,68%);height:auto;margin:2px auto 0}
+#overlay.pausing .logo{display:block}
+.pausing h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#overlay.pausing strong{display:block;margin-top:8px;color:var(--soft);font-size:15px;font-weight:600;letter-spacing:0}
+.pausing #resume svg{display:block}
+#overlay:not(.pausing) #resume svg{display:none}
+#modes{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:8px}
+#modes button{flex-direction:column;gap:7px;height:82px;padding:0 4px;font-size:15px}
+#modes svg{width:26px;height:26px;color:var(--gold)}
+#pauseRow{display:flex;gap:8px;margin-top:8px}
+#pauseRow button{flex:1 1 auto;padding:0 10px;font-size:15px;white-space:nowrap}
+#pauseRow svg{width:19px;height:19px;color:var(--soft)}
+#review{margin-top:8px;font-size:15px}
+#review svg{width:19px;height:19px;color:var(--soft)}
+#switches{margin-top:16px;padding-top:8px;border-top:1px solid var(--line)}
+section .switch{justify-content:flex-start;height:44px;padding:0 4px;background:none;font-size:15px;text-align:left}
+section .switch:hover{background:none}
+.switch svg{width:20px;height:20px;color:var(--soft)}
+.switch small{font-size:13px;font-weight:500}
+.switch i{position:relative;flex:none;width:44px;height:26px;margin-left:auto;border-radius:var(--round-s);background:var(--well);box-shadow:inset 0 0 0 1px var(--edge-line);transition:background-color .16s}
+.switch i::after{content:'';position:absolute;left:4px;top:4px;width:18px;height:18px;border-radius:5px;background:var(--soft);transition:transform .16s cubic-bezier(.3,1.4,.5,1),background-color .16s}
+.switch[aria-pressed=true] i{background:var(--mint)}
+.switch[aria-pressed=true] i::after{transform:translateX(18px);background:var(--deep)}
+@media(pointer:coarse),(max-width:650px){#keys{display:none}}
+@media(max-width:420px){#modes button{font-size:14px}#pauseRow button{font-size:14px;gap:7px;padding:0 6px}}
+@media(max-height:560px) and (min-width:600px){
+ .pausing section{display:grid;grid-template-columns:1fr 1.25fr;gap:8px 20px;width:min(94vw,680px);padding:18px 20px}
+ .pausing section>*{grid-column:2;margin:0}
+ .pausing :is(.logo,strong,#resume){grid-column:1}
+ #overlay .logo{grid-row:1;align-self:end}
+ #overlay .logo svg{width:92%}
+ #overlay.pausing strong{grid-row:2;margin:0}
+ .pausing #resume{grid-row:3/5;align-self:start}
+ .pausing #modes{margin-top:0}
+ #modes button{height:66px}
+ #switches{margin-top:8px;padding-top:4px}
+ section .switch{height:38px}
+}
+
+/* Results. */
+#finishTimes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 8px}
+#finishTimes div{padding:8px 10px;border-radius:var(--round-m);background:var(--raised)}
+#finishTimes small{display:block;font-size:13px}
+#finishTimes b{font:700 25px Barlow;font-variant-numeric:tabular-nums}
+#finishTimes strong{grid-column:1/-1;display:flex;justify-content:center;align-items:baseline;gap:10px;padding:6px 10px;border-radius:var(--round-m);font:var(--title);font-size:27px;color:#ffc98f;background:#ef7e4f1c}
+#finishTimes strong i{font:700 14px Barlow;color:#ede9df}
+#finishTimes.improved strong{color:var(--mint);background:#6dddb424;box-shadow:inset 0 0 0 1px #7ce0bb66;animation:popTime .45s cubic-bezier(.2,1.5,.4,1)}
+@keyframes popTime{from{transform:scale(.8);opacity:0}}
+@media(max-height:480px){
+ #finishTimes{gap:5px;margin:5px 0}
+ #finishTimes div{padding:4px 7px}
+ #finishTimes b{font-size:18px}
+ #finishTimes strong{font-size:20px;padding:3px 7px}
+ .results section{padding:14px 18px}
+ .results h1{font-size:30px}
+ .results section>p{margin:2px 0 4px}
+ .results #resume{height:42px;margin-top:4px}
+ .results #modes button{flex-direction:row;height:40px}
+ .results #modes svg{width:20px;height:20px}
+ .results #pauseRow button{height:38px}
+}
+
+/* The levels board and the progress page share a wide sheet, with the way back in its corner. */
+:is(.selecting,.tracking) section{width:min(1180px,96vw);padding:20px 24px 24px;text-align:left}
+.tracking section{width:min(860px,96vw)}
+:is(.selecting,.tracking) strong,.tracking section>p{display:none}
+:is(.selecting,.tracking) h1{margin:0;padding-left:60px;font-size:36px;line-height:44px}
+:is(.selecting,.tracking) #resume{position:absolute;top:20px;left:24px;width:44px;height:44px;margin:0;padding:0;font-size:0;background:var(--control);color:var(--cream)}
+:is(.selecting,.tracking) #resume:hover{background:var(--control-hot)}
+:is(.selecting,.tracking) #resume::before{content:'';width:11px;height:11px;margin-left:5px;border:solid;border-width:0 0 3px 3px;border-radius:2px;transform:rotate(45deg)}
+.selecting section{display:flex;flex-direction:column;height:min(760px,94dvh);overflow:hidden}
+.selecting section>p{position:absolute;right:26px;top:22px;margin:0;line-height:40px;color:var(--soft);font-size:15px}
+.selecting p b{color:white;font-size:18px}
+
+#choices{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:18px;flex:1;min-height:0;margin-top:16px}
+/* A timber frame round a felt board, with a card pinned up for each set. */
+#board{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:clamp(14px,2.4vw,30px) clamp(12px,2vw,26px);padding:clamp(20px,2.6vw,34px);min-height:0;border-radius:var(--round-m);
+ border:9px solid #a8683a;box-shadow:inset 0 0 0 2px #6d3f22,inset 0 7px 22px #06161c99,0 0 0 1px #5a331b;
+ background:radial-gradient(circle at 1px 1px,#ffffff0d 1px,transparent 1.4px) 0 0/7px 7px,radial-gradient(ellipse at 40% 20%,#3f7a72,#265650 80%)}
+#board>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;fill:none;stroke:#ef6a41;stroke-width:2.5;filter:drop-shadow(0 3px 2px #0a1f2280)}
+section .pinned{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:0;min-height:0;height:100%;padding:8px 8px 0;border-radius:6px;background:var(--cream);color:#233f45;text-align:left;box-shadow:0 7px 14px #0a202659;transform:rotate(var(--tilt));transition:transform .2s cubic-bezier(.3,1.5,.5,1),box-shadow .2s}
+section .pinned:hover{background:#fffaf0;transform:rotate(0) translateY(-4px);box-shadow:0 14px 22px #0a202666}
+section .pinned[aria-pressed=true]{transform:rotate(0) scale(1.03);box-shadow:0 0 0 3px var(--ink),0 14px 24px #0a202673}
+.pinned::before{content:'';position:absolute;top:-9px;left:50%;z-index:1;width:19px;height:19px;margin-left:-9px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff 0 9%,#fff0 26%),radial-gradient(circle at 45% 40%,var(--ink) 40%,color-mix(in srgb,var(--ink) 55%,#142a2f));box-shadow:2px 5px 4px #0a202670}
+.pinned .view{flex:1;min-height:0;border-radius:3px;background-size:cover;background-position:50% 32%}
+.pinned.shut .view{filter:grayscale(1) brightness(.62) contrast(.85)}
+.pinned h3{margin:7px 3px 0;font:var(--title);font-size:clamp(18px,1.7vw,24px);line-height:1;text-transform:uppercase}
+.pinned .ticks{display:flex;align-items:center;gap:4px;height:26px;margin:0 3px}
+.ticks i{width:15px;height:7px;border-radius:3px;background:#233f4526}
+.ticks i.done{background:color-mix(in srgb,var(--ink) 72%,#1b5a4c)}
+.ticks em{margin-left:auto;font-style:normal;font-size:13px;font-weight:700;color:#5b7377}
+.pinned .badge{position:absolute;right:13px;top:13px;padding:3px 8px;border-radius:5px;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700}
+
+/* The set that's open, beside the board. */
+#levelSet{display:flex;flex-direction:column;min-height:0;overflow:hidden;border-radius:var(--round-m);background:var(--raised);box-shadow:inset 0 0 0 1px var(--line)}
+#levelSet .view{position:relative;flex:none;height:clamp(110px,24%,170px);background-size:cover;background-position:50% 32%}
+#levelSet .view::after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 35%,var(--raised))}
+#levelSet h2{position:relative;margin:-26px 18px 0;font:var(--title);font-size:32px;line-height:1;text-transform:uppercase}
+#levelSet>p{margin:7px 18px 0;font-size:14px;line-height:1.4}
+#levelSet .prize{display:flex;align-items:center;gap:7px;margin:9px 18px 11px;font-size:13px;color:var(--ink)}
+.prize svg{width:17px;height:17px;flex:none}
+#levelSet .levels{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 12px 12px;scrollbar-width:thin;scrollbar-color:#4d6a72 transparent}
+section [data-level]{height:52px;margin-top:6px;padding:0 13px 0 12px;justify-content:flex-start;gap:12px;font-size:16px;text-align:left}
+section [data-level]>i{min-width:22px;font:var(--title);font-size:19px;color:var(--ink)}
+[data-level] span{min-width:0;line-height:1.2}
+[data-level] em{display:block;font-style:normal;font-size:12.5px;color:var(--soft)}
+[data-level]>small{display:flex;align-items:center;gap:5px;margin-left:auto;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+[data-level]>small svg{width:15px;height:15px}
+[data-level].cleared>small{color:var(--mint)}
+section [data-level].next{background:color-mix(in srgb,var(--ink) 20%,var(--control));box-shadow:inset 0 0 0 1.5px var(--ink)}
+section [data-level].next>small{padding:4px 9px;border-radius:6px;background:var(--ink);color:#10272f;font-weight:700}
+section [data-level]:disabled{background:#ffffff08;color:#a9b5ab}
+section [data-level]:disabled>i{opacity:.5}
+#closeSet{display:none}
+/* With no room beside the board, the open set comes up over it. */
+@media(max-width:940px),(max-height:520px){
+ #choices:not(.choosing) #levelSet{display:none}
+ :is(.selecting,.tracking) section{padding:14px}
+ :is(.selecting,.tracking) #resume{top:14px;left:14px;width:40px;height:40px}
+ :is(.selecting,.tracking) h1{padding-left:52px;font-size:28px;line-height:40px}
+ .selecting section>p{right:16px;top:14px;font-size:13px}
+ .selecting section{height:94dvh}
+ #choices{display:block;margin-top:12px;overflow:hidden}
+ #board{height:100%;grid-template-columns:repeat(2,minmax(0,1fr));padding:22px 14px 16px;gap:20px 14px;border-width:7px}
+ .pinned h3{font-size:18px}
+ .ticks i{width:10px}
+ .ticks em{font-size:12px}
+ #levelSet{position:absolute;inset:auto 0 0;z-index:3;max-height:90%;border-radius:var(--round-l);background:var(--deep);box-shadow:0 0 0 1px var(--line),0 -18px 50px #06161cb3;animation:raiseSet .28s cubic-bezier(.2,1.1,.4,1)}
+ #levelSet .view{height:130px}
+ #levelSet .view::after{background:linear-gradient(transparent 35%,var(--deep))}
+ .choosing::after{content:'';position:absolute;inset:0;z-index:2;background:#08191fa6}
+ section #closeSet{position:absolute;right:12px;top:12px;z-index:1;display:grid;place-items:center;width:40px;height:40px;padding:0;background:var(--dark)}
+}
+@keyframes raiseSet{from{transform:translateY(40px);opacity:0}}
+@media(max-height:520px) and (min-width:600px){
+ #board{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 16px}
+ .pinned{padding:5px 5px 0!important}
+ .pinned h3{font-size:16px;margin-top:5px}
+ .pinned .ticks{height:20px}
+ #levelSet{inset:10px 10px 10px auto;width:min(420px,60vw);max-height:none}
+ #levelSet .view{height:74px}
+ section [data-level]{height:44px}
+}
+
+/* Progress. */
+#progressView h3{display:flex;align-items:center;justify-content:space-between;margin:20px 0 9px;font-size:17px}
+#progressView h3:first-child{margin-top:16px}
+#progressView h3 span,.measure span{color:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}
+.worldStats,.seriesStats{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#progressView article{padding:14px 15px;border-radius:var(--round-m);background:var(--raised)}
+#progressView h4{margin:0 0 11px;font-size:16px}
+#progressView em{display:block;font-size:12.5px;color:var(--soft);font-style:normal}
+.measure>div:first-child{display:flex;justify-content:space-between;font-size:14px;color:var(--ink);font-weight:700}
+.bar{height:7px;margin:6px 0 11px;background:var(--well);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px;background:var(--ink)}
+.nextCourse{margin:18px 0 0;text-align:center;font-size:14px;color:var(--mint)}
+#progressView .undiscovered{background:repeating-linear-gradient(135deg,var(--raised) 0 12px,#182f35 12px 24px)}
+#progressView .undiscovered h4{color:#cac2b0}
+section #resetProgress{width:max-content;height:34px;margin:12px auto 0;padding:0 12px;gap:7px;background:none;color:#ffc0b2;font-size:14px}
+section #resetProgress:is(:hover,:focus-visible){background:#f1846d21;color:white}
+#resetProgress svg{width:17px;height:17px}
+@media(max-width:759px){
+ .worldStats{grid-template-columns:1fr}
+ .worldStats article{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
+ .seriesStats{grid-template-columns:1fr 1fr}
+ #progressView :is(h4,em){grid-column:1/-1}
+ #progressView article{padding:10px 12px}
+ .measure>div:first-child{font-size:13px}
+ .measure span{font-size:12px!important}
+}

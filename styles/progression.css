@@ -1,77 +1,5 @@
-#overlay{z-index:9}
-#overlay section{box-shadow:0 26px 70px #0b1a1e70;border:1px solid #ffffff1c}
-#overlay p{line-height:1.36}
-#overlay.selecting section,#overlay.tracking section{width:min(810px,96vw);padding:clamp(15px,3vmin,28px);scrollbar-width:thin;scrollbar-color:#3b5961 transparent}
-#overlay :is(.series,h3,article,em,i){font-family:Barlow,sans-serif}
-#choices .series,#progressView article{background:#1c363d;border:1px solid #ffffff13;border-radius:15px;padding:10px;text-align:left}
-#overlay h3{display:flex;align-items:center;justify-content:space-between;margin:5px 5px 10px;font-size:17px;color:var(--ink,#fff)}
-#overlay h3 span,#progressView .measure span{color:#dcd5c6;font-size:13px;font-variant-numeric:tabular-nums}
-#choices .series button{background:#254149;display:flex;text-align:left;height:48px;gap:10px;font-size:16px;box-shadow:none;margin:4px 0 0;padding:3px 10px;border:1px solid transparent;justify-content:start;border-radius:9px}
-#choices .series button:disabled{cursor:default;color:#cec6b4;background:#162d34}
-#choices .series button:enabled:hover,#choices .series button.next{border-color:var(--ink);background:#2e4e57}
-#choices .series i{font-size:14px;color:var(--ink);font-weight:700}
-#choices .series small{margin-left:auto;font-size:12px}
-#choices .series .cleared small{color:#7cd7b8}
-#overlay em{display:block;font-size:12px;color:#d0c8b4;font-weight:600;font-style:normal;margin-top:2px}
-#progressView{text-align:left}
-#progressView h3{margin:16px 0 9px}
-#progressView .worldStats,#progressView .seriesStats{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
-#progressView .seriesStats{grid-template-columns:repeat(2,minmax(0,1fr))}
-#progressView h4{margin:0 0 12px;color:#fff;font-size:16px}
-#progressView article{padding:15px}
-.measure>div:first-child{display:flex;justify-content:space-between;font-size:14px;color:var(--ink);font-weight:700}
-.bar{height:7px;margin:6px 0 11px;background:#102328;border-radius:4px;overflow:hidden}
-.bar i{display:block;background:var(--ink);height:100%}
-.nextCourse{text-align:center;color:#8be4ca;font-size:14px;margin:18px 0 0}
-#progress{color:#8be4c8}
-#overlay.tracking :is(p,#choices){display:none}
-#choices .series,#choices .series *,#progressView,#progressView *{touch-action:pan-y}
-#wardrobe.campaign .tally i{display:none}
-#wardrobe.campaign #looks{grid-template-rows:repeat(6,minmax(46px,1fr));overflow-y:auto;touch-action:pan-y}
-@media(max-width:759px){
- #choices{display:grid;grid-template-columns:1fr;gap:8px}
- #progressView .worldStats{grid-template-columns:1fr}
- #progressView .worldStats article{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
- #progressView :is(h4,em){grid-column:1/-1}
- #progressView article{padding:10px}
- .measure>div:first-child{font-size:12px}
- #overlay h3{font-size:15px}
- #progressView .measure span{font-size:11px}
-}
-@media(max-height:720px){#overlay h1{font-size:30px;margin:2px}#overlay p{margin:5px 0 10px;font-size:14px}#choices .series button{height:42px}}
-@keyframes armedPulse{0%,100%{box-shadow:0 0 6px color-mix(in srgb,var(--ability) 34%,transparent)}50%{box-shadow:0 0 19px color-mix(in srgb,var(--ability) 86%,transparent),inset 0 0 9px color-mix(in srgb,var(--ability) 30%,transparent)}}
-#ready.stored{outline:1px solid var(--ability);animation:armedPulse 1.75s ease-in-out infinite}
-@media(prefers-reduced-motion:reduce){#ready.stored{animation:none}}
-
-/* Keep course instructions below the race timer. */
-@media(min-width:821px){body:not(.free) #practice{top:calc(var(--pad) + 58px);max-width:42vw;text-align:center}}
-/* Keep the yellow pickup clear of the prompt and minimap. */
-@media(max-width:540px){
- #practice.launch{left:var(--pad);transform:none;top:174px;font-size:12px}
-}
-@media(min-width:541px) and (max-width:970px){
- body:not(.free) #practice.launch{top:calc(var(--pad) + 54px);font-size:12px;padding:7px 9px}
- body:not(.free) #route{top:calc(var(--pad) + 64px);bottom:auto;transform:scale(.59);transform-origin:top left;left:var(--pad)}
-}
-
-@media(min-width:541px) and (max-width:970px) and (max-height:380px){
- body:not(.free) #sprint{left:148px;bottom:118px}
-}
-
-#choices .trials{background:linear-gradient(145deg,#332b49,#1b3137);border-color:#b59664}
-#choices .trials h3{color:#ffe2a4}
-#choices .series button span{min-width:0}
-#choices .series em{line-height:1.12}
-@media(min-width:1050px){
- #overlay.selecting section{width:min(1140px,96vw)}
- #overlay.selecting #choices{grid-template-columns:repeat(3,minmax(0,1fr))}
-}
-@media(max-width:540px){
- #choices .series button{gap:6px;font-size:14px}
- #choices .series button small,#choices .series button em{font-size:11px}
-}
-#lesson{width:min(428px,92vw);max-height:92dvh;padding:0;overflow:auto;touch-action:pan-y;border-radius:23px;background:#152d33;color:#fff;border:1px solid #b9e2f342;box-shadow:0 24px 80px #0d1f2470}
-#lesson::backdrop{background:#10262ca8;backdrop-filter:blur(4px)}
+/* Lessons, and the flight over a world on the first visit. */
+#lesson{width:min(428px,92vw);max-height:92dvh;padding:0;overflow:auto;}
 #lesson svg{display:block;width:100%;height:auto;color:var(--ink);background:linear-gradient(#1e3c44,#48899e)}
 #lesson article{padding:24px}
 #lesson *{touch-action:pan-y}
@@ -82,7 +10,7 @@
 #lesson button{background:var(--ink);color:#14292f;font-weight:800;margin-top:20px;width:100%;height:44px}
 /* Keep the drawing above the copy, including on landscape phones. */
 @media(max-height:530px){
- #lesson{width:min(73dvh,306px,92vw);max-height:96dvh;border-radius:17px}
+ #lesson{width:min(73dvh,306px,92vw);max-height:96dvh}
  #lesson article{padding:16px 17px 18px}
  #lesson small{display:block;font-size:12px}
  #lesson h2{font-size:26px;margin:4px 0 9px}
@@ -111,21 +39,3 @@ body.touring::after{content:"";position:fixed;inset:0;border-block:5vh solid #0b
 #worldIntro{text-transform:uppercase;position:fixed;z-index:13;bottom:12%;left:6%;font:italic 800 clamp(38px,7vw,96px)/1 'Barlow Condensed';text-shadow:0 3px 4px #10252a80,0 4px 28px #0f242aa8;pointer-events:none}
 #worldIntro span{display:flex;align-items:center;gap:12px;margin:0 0 5px 4px;font:700 clamp(13px,1.45vw,22px) Barlow;letter-spacing:3px}
 #worldIntro span::before{content:"";width:2.6em;height:5px;transform:skew(-28deg);background:#ec6437}
-#progressView .undiscovered{background:repeating-linear-gradient(135deg,#1c363d 0 12px,#182f35 12px 24px)}
-#progressView .undiscovered h4{color:#cac2b0}
-
-/* Finish times. */
-#finishTimes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 8px}
-#finishTimes div{background:#1c363d;border-radius:12px;padding:8px 10px}
-#finishTimes small{display:block;margin:0;font-size:13px;color:#d0c8b5}
-#finishTimes b{font:700 25px Barlow;font-variant-numeric:tabular-nums}
-#finishTimes strong{grid-column:1/-1;display:flex;justify-content:center;align-items:baseline;gap:10px;border-radius:12px;padding:6px 10px;letter-spacing:0;font:italic 800 27px 'Barlow Condensed';color:#ffc98f;background:#ef7e4f1c}
-#finishTimes strong i{font:700 14px Barlow;color:#ede9df}
-#finishTimes.improved strong{color:#87e3c1;background:#6dddb424;box-shadow:inset 0 0 0 1px #7ce0bb66;animation:popTime .45s cubic-bezier(.2,1.5,.4,1)}
-@keyframes popTime{from{transform:scale(.8);opacity:0}}
-@media(max-height:480px){
- #finishTimes{gap:5px;margin:5px 0}
- #finishTimes div{padding:4px 7px}
- #finishTimes b{font-size:18px}
- #finishTimes strong{font-size:20px;padding:3px 7px}
-}
