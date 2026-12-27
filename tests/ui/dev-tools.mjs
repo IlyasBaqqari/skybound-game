@@ -108,7 +108,8 @@ const parts={
    both('timeScale',.5,()=>{run(20);session.paused=false;frames_(1,1000);const from=powerState.surfTime;frames_(10,1000);return from-powerState.surfTime})
    both('jumpPowerScale',1.5,()=>rise(()=>{at();charging.pressJump()}))
    both('speedScale',1.5,()=>{at();keys.add('KeyW');controls.touchSprint=true;for(let i=0;i<360;i++)step(dt);const v=Math.hypot(player.vx,player.vz);keys.clear();return v})
-   both('chainWindowScale',2,()=>{at();player.vz=-14;player.contact=.4;player.chain=0;keys.add('KeyW');controls.touchSprint=true;charging.pressJump();step(dt);keys.clear();return player.chain})
+   both('chainWindowScale',2,()=>{at();player.vz=-14;player.airTime=1;player.contact=.4;player.chain=0;keys.add('KeyW');controls.touchSprint=true;charging.pressJump();step(dt);keys.clear();return player.chain})
+   both('chainAirTime',.1,()=>{at();player.vz=-14;player.airTime=.2;player.contact=.05;player.chain=0;keys.add('KeyW');controls.touchSprint=true;charging.pressJump();step(dt);keys.clear();return player.chain})
    both('jumpHeightScale',.5,()=>rise(()=>power('jump')))
    both('dashDistanceScale',.5,()=>{power('dash');const z=pos.z;for(let i=0;i<240&&powerState.dash;i++)step(dt);return Math.abs(pos.z-z)})
    for(const [key,kind] of [['jumpChargeScale','jump'],['dashChargeScale','dash']])both(key,.5,()=>{at();abilities.stack.push(kind);charging.pressPower();let n=0;while(abilities.fraction<1&&n<400){step(dt);n++}charging.releasePower();return n*dt})
@@ -189,7 +190,7 @@ const parts={
   near('wallRunDurationScale',1.3,.65)
   assert(result.timeScale[0]>.3);near('timeScale',result.timeScale[0],result.timeScale[0]/2)
   for(const key of ['anyAltitudeFlight','pickupRadiusScale'])assert.deepEqual(result[key],[false,true],key)
-  assert.deepEqual(result.chainWindowScale,[0,1])
+  assert.deepEqual(result.chainWindowScale,[0,1]);assert.deepEqual(result.chainAirTime,[0,1])
   assert.deepEqual(result.flowGainScale,[4,8]);assert.deepEqual(result.flowBoltGain,[4,9]);assert.deepEqual(result.flowMax,[0,1])
   assert.deepEqual(result.alwaysFullFlow,[0,9]);assert.deepEqual(result.extraSlots,[2,3]);assert.deepEqual(result.flowAlwaysEnabled,[0,1])
   near('cameraFov',56,76);near('cameraSpeedZoom',74,56);near('cameraDistance',result.cameraDistance[0],result.cameraDistance[0]*2)
@@ -206,7 +207,7 @@ const parts={
   assert.deepEqual(lava,[true,false],'lava')
   const total=await page.evaluate(()=>{const bad=[];for(const [k,v] of [['nope',1],['gravityScale','2'],['gravityScale',NaN]])try{skyboundDev.switches.set(k,v);bad.push(k)}catch{}return bad})
   assert.deepEqual(total,[],'invalid switches are refused')
-  assert.equal(result.names+1,48,'every switch is covered')
+  assert.equal(result.names+1,49,'every switch is covered')
   await page.context().close()
  },
 
@@ -526,7 +527,7 @@ const parts={
   const find=page.locator('.dtSearch'),owns=()=>page.evaluate(()=>game.equipment.owns('wingsuit')),had=await owns()
   await find.fill('wingsuit gear');await page.locator('.dtToggleCard',{hasText:'Wingsuit'}).click()
   assert.equal(await owns(),!had,'wingsuit switch in search')
-  for(const [query,label] of [['flow gravity','Flow Charge Gravity'],['super run gravity','Super Run Gravity'],['fall damage','Light Gravity Fall Limit'],['flow super jump','Flow Charge Lifts Super Jump']]){
+  for(const [query,label] of [['jump spam','Shortest Chain Jump'],['flow uphill','Shortest Chain Jump'],['flow gravity','Flow Charge Gravity'],['super run gravity','Super Run Gravity'],['fall damage','Light Gravity Fall Limit'],['flow super jump','Flow Charge Lifts Super Jump']]){
    await find.fill(query);assert(await page.locator('#devTools').getByText(label,{exact:true}).count(),query+' finds '+label)
   }
   const lift=page.locator('.dtToggleCard',{hasText:'Flow Charge Lifts Super Jump'});await lift.click()

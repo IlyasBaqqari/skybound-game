@@ -21,6 +21,7 @@ export const DEFAULTS = Object.freeze({
   flowGainScale: 1,
   flowBoltGain: mechanics.flow.boltPoints,
   chainWindowScale: 1,
+  chainAirTime: mechanics.jump.chainAirTime,
   extraSlots: 0,
   // Physics and player
   timeScale: 1,
@@ -109,6 +110,7 @@ function fill(m, s) {
   m.flow.boltPoints = s.flowBoltGain * s.flowGainScale
   scale('flow', s.flowGainScale, ['chainStart', 'chainNext'])
   scale('jump', s.chainWindowScale, ['chainContact', 'fastChainContact', 'chainEnds'])
+  m.jump.chainAirTime = s.chainAirTime
 
   m.time.scale = s.timeScale
   m.falling.canCrash = !s.noCrash
