@@ -20,10 +20,17 @@ try{
  await page.locator('#levels').tap()
  assert.equal(await page.locator('#choices').isVisible(),true)
  const check=await page.evaluate(()=>{
- const canPlay=id=>!document.querySelector('[data-level="'+id+'"]').disabled
- return [document.querySelectorAll('#choices button').length,...[17,22,23,24,25,13,26].map(canPlay)]
+ // Whether each level can be played, taking the sets one at a time.
+ const levels={}
+ const sets=[...document.querySelectorAll('#board .pinned')]
+ for(const set of sets){
+ set.click()
+ for(const level of document.querySelectorAll('[data-level]'))levels[level.dataset.level]=!level.disabled
+ }
+ sets[0].click()
+ return [sets.length,...[17,22,23,24,25,13,26].map(id=>!!levels[id])]
  })
- assert.deepEqual(check,[28,true,true,true,false,false,false,false])
+ assert.deepEqual(check,[6,true,true,true,false,false,false,false])
  await page.evaluate(()=>{
  document.querySelector('[data-level="1"]').click()
  let at=performance.now()

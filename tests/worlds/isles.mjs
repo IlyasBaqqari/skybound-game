@@ -17,7 +17,7 @@ try{
  player.camY=player.apex=pos.y;player.vx=player.vz=player.vy=0
  },
  travel(){
- this.pad(7);this.tick(5);this.pad();this.tick(360)
+ this.pad(7);this.tick(5);this.pad();this.tick(380)
  },
  earn(n){for(const r of rings){if(race.score>=n)break;takeRing(r)}},
  fast(){
@@ -25,13 +25,15 @@ try{
  region.selectedWorld=1;build(0);this.earn(199)
  },
  clearance(){
+ // Gear stays packed until the portal has finished setting them down.
+ this.tick(120)
  const roof=region.islandRoutes[2][9]
  for(const [x,y,z] of [[roof.x,roof.y,roof.z],[464,waterline,445],[-276,lavaY,-278]]){
  for(const h of [10,10.01]){
  clearFlight();player.ground=null;player.grace=0;pos.set(x,y+h,z)
  if(Math.abs(below()-y)>.001)throw Error('Incorrect surface height '+below()+' '+y)
  openGlider()
- if(!!player.flight!==(h>10))throw Error('Incorrect flight threshold')
+ if(!!player.flight!==(h>10))throw Error('Incorrect flight threshold '+JSON.stringify([y,h,player.flight,!!player.crash,session.paused,portal.busy,transition.wipe,player.swimming,powerState.dash,powerState.hover]))
  }
  }
  clearFlight();this.pad()
@@ -104,21 +106,26 @@ try{
  await run('lava')
  console.log('lava respawn passed')
  const open=async()=>{await page.click('#outfits');await page.click('#lookTab')},close=async()=>{await page.click('#closeLooks');await page.waitForTimeout(65)}
- const choose=i=>page.locator('#looks button').nth(i).click()
+ const shelf=(id,world)=>page.locator('#'+id+' > div').filter({hasText:world})
+ const looks=shelf('looks','Solara Isles').locator('button')
+ const choose=i=>looks.nth(i).click()
  for(const [i,n] of [0,50,100,150,200,250,300,400,500].entries()){
- if(n){await run('earn',n-1);await open();await choose(i);assert(await page.textContent('#lookNote'),'says what is missing');await close()}
+ if(n){await run('earn',n-1);await open();assert.equal(await looks.count(),i,'locked outfits are not listed');await close()}
  await run('earn',n);await open();await choose(i)
- assert(!await page.textContent('#lookNote'))
+ assert.equal(await page.textContent('#lookNote'),n?'Collect '+n+' slices in Solara Isles':'Visit Solara Isles')
  console.log(n,await page.textContent('#lookName'))
  await page.click('#wardrobe :is(#looks,#patterns) button[aria-pressed=true]:visible')
  if(i===8)await shot('suit')
  await close()
  }
  await open();await page.click('#gearTab')
- const designs=await page.evaluate(()=>[...document.querySelectorAll('#patterns canvas')].map(canvas=>canvas.toDataURL()))
- assert.equal(new Set(designs).size,24)
- assert.equal(await page.locator('#patterns .lock svg').count(),1)
- await page.locator('#patterns button').nth(5).click()
+ const wraps=shelf('patterns','Solara Isles').locator('button')
+ assert.equal(await wraps.count(),23)
+ assert.equal(await shelf('patterns','Solara Isles').locator('[data-locked]').count(),0)
+ await page.waitForFunction(()=>{window.frame?.(performance.now());return [...document.querySelectorAll('#patterns .kitPick:not([data-locked])')].every(b=>b.dataset.painted)},null,{polling:30})
+ const designs=await wraps.locator('canvas').evaluateAll(all=>all.map(canvas=>canvas.toDataURL()))
+ assert.equal(new Set(designs).size,23)
+ await wraps.nth(4).click()
 await shot('gear');await close()
  await run('travel');await page.click('[data-world="0"]');await run('tick',105)
  assert.deepEqual(await run('stats'),[0,200,300,300,200,200,500])

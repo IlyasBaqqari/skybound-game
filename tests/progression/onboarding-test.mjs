@@ -75,8 +75,9 @@ try{
  await click('#pause')
  await click('#progress')
  assert.match(await page.textContent('#progressView'),/0 \/ 28 wraps/)
- await click('#resume')
+ await click('#back')
  await click('#levels')
+ await page.locator('#board .pinned').first().click()
  assert(await page.isEnabled('[data-level="3"]'))
  await click('[data-level="3"]')
  await run('frames',12)
@@ -90,14 +91,12 @@ try{
  for(const i of [1,2,0,2,1]){
  const fresh=i>0&&!watched.includes(i)
  const outfit=i===1?'Dune Scout':'Island Skipper'
+ const world=i===1?'Saffron Rift':'Solara Isles'
  if(fresh){
  await run('earn')
  assert(!await page.isVisible('#unlocked'))
  await click('#outfits');await click('#lookTab')
- await page.selectOption('#collection',String(i))
- assert.equal(await page.textContent('#lookName'),'Locked outfit')
- assert(await page.textContent('#lookNote'),'says what is missing')
- assert.match(await page.textContent('#lookNote'),/Visit/)
+ assert(!(await page.textContent('#looks')).includes(world),'no hint of a world before the first visit')
  await click('#closeLooks')
  await page.waitForFunction(()=>!window.qa.state()[1],null,{polling:30})
  }
@@ -109,7 +108,8 @@ try{
  assert.equal(await page.textContent('#reward b'),outfit)
  await click('#unlocked')
  assert.equal(await page.textContent('#lookName'),outfit)
- assert(!await page.textContent('#lookNote'))
+ assert.equal(await page.textContent('#lookNote'),'Visit '+world)
+ assert((await page.textContent('#looks')).includes(world))
  await click('#wardrobe :is(#looks,#patterns) button[aria-pressed=true]:visible')
  await click('#closeLooks')
  await page.waitForFunction(()=>!window.qa.state()[1],null,{polling:30})

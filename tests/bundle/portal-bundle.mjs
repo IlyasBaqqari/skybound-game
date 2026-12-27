@@ -30,7 +30,8 @@ try{
  assert(!await page.isVisible('#worlds'))
  if(!await page.isVisible('#portalHint'))await page.screenshot({path:(process.env.SKYBOUND_ARTIFACTS||'test-artifacts')+'/portal-bundle-check.png'})
  assert(await page.isVisible('#portalHint'))
- await advance(10)
+ // Two and a half seconds to charge, then the wave goes out.
+ await advance(33)
  assert(await page.isVisible('#worlds'))
  await page.click('#travel')
  await advance(8)

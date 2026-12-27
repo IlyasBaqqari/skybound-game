@@ -42,7 +42,7 @@ try{
  assert.equal((await state()).at(-1),1)
  await advance(1)
  const result=await state()
- assert.deepEqual([...result.slice(0,3),...result.slice(6,9)],[1,0,true,0xf0592b,false,false])
+ assert.deepEqual([...result.slice(0,3),...result.slice(6,9)],[1,0,true,0xff570d,false,false])
  assert.equal(await advance(6),-1)
  assert.equal(await page.textContent('#lessonName'),'Welcome to Skybound')
  assert(!await page.isVisible('#outfits'))
@@ -53,7 +53,7 @@ try{
  await page.click('#outfits');await page.click('#lookTab')
  await page.locator('#looks button').nth(1).click()
  await page.click('#gearTab')
- await page.locator('#patterns button').nth(3).click()
+ await page.locator('#patterns button').filter({hasText:'Pine Ridge'}).click()
  await page.click('#closeLooks')
  await page.waitForFunction(()=>!window.state()[8],null,{polling:25})
  await page.evaluate(()=>window.enterLevel())
@@ -82,10 +82,11 @@ try{
  await page.evaluate(()=>localStorage.removeItem('skybound-onboarding-v1'))
  await page.reload()
  await page.click('#outfits');await page.click('#lookTab')
- assert.equal(await page.textContent('#worldCount'),'0')
- assert.equal(await page.locator('#looks .lock svg').count(),5)
+ assert.equal(await page.locator('#looks [data-locked] .lock svg').count(),1,'only the first master outfit is still to come')
+ assert.equal(await page.locator('#looks button').count(),2)
  await page.locator('#looks button').nth(1).click()
- assert(await page.textContent('#lookNote'),'says what is missing')
+ assert.equal(await page.textContent('#lookName'),'Locked outfit')
+ assert.match(await page.textContent('#lookNote'),/^Clear every level in /,'says what is missing')
  assert(!await page.isVisible('#gearTab'),'no wraps without gear')
  assert.equal(await page.locator('.newLook').count(),0)
  await page.click('#lookTab')
@@ -101,8 +102,8 @@ try{
  await openReset()
  await shot('phone')
  await confirm()
- // A save from an incompatible version starts a new game, once. The auto-run
- // choice, other sites' data and the developer tools' backup stay.
+ // A save from an incompatible version starts a new game, once. How they
+ // like to play, other sites' data and the developer tools' backup stay.
  for(const version of [null,'0']){
  const old=await browser.newPage()
  old.on('pageerror',e=>errors.push(e.message))
@@ -111,12 +112,12 @@ try{
  await old.goto(baseURL+'/seed')
  await old.evaluate(({save,version})=>{
  for(const [k,v] of Object.entries(save))localStorage.setItem(k,v)
- localStorage.setItem('skybound-auto-run','on');localStorage.setItem('skybound-dev-backup','{}')
+ localStorage.setItem('skybound-auto-run','on');localStorage.setItem('skybound-swap-sides','on');localStorage.setItem('skybound-dev-backup','{}')
  if(version)localStorage.setItem('skybound-save-version',version);else localStorage.removeItem('skybound-save-version')
  },{save,version})
  await old.goto(baseURL)
  assert.equal(await old.textContent('#lessonName'),'Welcome to Skybound')
- const fresh={'other-save':'keep','skybound-auto-run':'on','skybound-dev-backup':'{}','skybound-save-version':'1','skybound-onboarding-v1':'{"phase":"welcome","seen":0}'}
+ const fresh={'other-save':'keep','skybound-auto-run':'on','skybound-swap-sides':'on','skybound-dev-backup':'{}','skybound-save-version':'1','skybound-onboarding-v1':'{"phase":"welcome","seen":0}'}
  assert.deepEqual(await old.evaluate(()=>({...localStorage})),fresh,'reset from version '+version)
  await old.evaluate(()=>localStorage.setItem('skybound-badges-v1','{"dash":3}'))
  await old.reload()

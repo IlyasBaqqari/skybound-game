@@ -396,13 +396,13 @@ const parts={
  async tuning(){
   const page=await tools({arg:{puzzles:'all'},size:[1280,820]})
   await page.evaluate(()=>{window.copied='';Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{copied=t}}});frames_(2)})
-  const flow=()=>page.evaluate(()=>{frames_(1);return {blocks:document.querySelectorAll('#cells i').length,on:document.querySelectorAll('#cells .on').length,wide:document.querySelector('#points').offsetWidth,amount:document.querySelector('#amount').textContent}})
+  const flow=()=>page.evaluate(()=>{frames_(120);return {blocks:document.querySelectorAll('#cells>i').length,on:document.querySelectorAll('#lit .set').length,wide:document.querySelector('#points').offsetWidth}})
   // The Flow bar has one block a point, and shrinking it drops the extra points.
   const normal=await flow();assert.equal(normal.blocks,9)
   await page.evaluate(()=>{skyboundDev.switches.set('flowMax',20);game.abilities.points=20});const big=await flow()
   assert.deepEqual([big.blocks,big.on],[20,20]);assert(big.wide>normal.wide)
   await page.evaluate(()=>{skyboundDev.switches.set('flowMax',5);ticks(1)});const small=await flow()
-  assert.deepEqual([small.blocks,small.on,small.amount],[5,5,'5/5']);assert(small.wide<normal.wide)
+  assert.deepEqual([small.blocks,small.on],[5,5]);assert(small.wide<normal.wide)
   // C flips between the normal game and your settings, and changes nothing you set.
   await page.evaluate(()=>{const s=skyboundDev.switches;s.reset();s.set('gravityScale',1.5);s.set('noCrash',true);s.set('alwaysFullFlow',true)})
   const feel=()=>page.evaluate(()=>({g:game.mechanics.gravity.normal,crash:game.mechanics.falling.canCrash,kept:skyboundDev.switches.get('gravityScale'),pill:document.querySelector('#devCompare').textContent}))

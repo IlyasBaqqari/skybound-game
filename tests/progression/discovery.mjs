@@ -22,7 +22,7 @@ try{
  await shot('columns'+i)
  await page.click('#puzzleButton')
  assert(await page.locator('#puzzleTip').isVisible())
- assert.match(await page.textContent('#puzzleTip'),/Green bolts/)
+ assert.match(await page.textContent('#puzzleTip'),/Flow Charge/)
  await shot('hint'+i)
  await page.click('#closePuzzle')
  await page.waitForTimeout(100)
