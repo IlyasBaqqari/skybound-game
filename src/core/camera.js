@@ -2,6 +2,12 @@ import { MathUtils, Vector3 } from 'three'
 import { mechanics } from './mechanics.js'
 
 const { damp, lerp, smoothstep } = MathUtils
+const corners = [
+  [-1, 0.6],
+  [1, 0.6],
+  [-1, -0.7],
+  [1, -0.7],
+]
 export const baseFov = (aspect) =>
   aspect < 1 ? mechanics.camera.portraitFov : mechanics.camera.fov
 
@@ -77,7 +83,26 @@ export class FollowCamera {
     if (settings.avoidsWalls) this.avoidObstructions(dt)
     camera.position.y = Math.max(camera.position.y, this.driest(camera.position))
     camera.rotation.set(-angle, yaw + aimTurn, 0, 'YXZ')
+    this.setNear()
     return aim
+  }
+
+  // Looks for walls and ground just in front of the lens, out to the corners of the view.
+  setNear() {
+    const { camera, sample } = this
+    const { open, tight } = mechanics.camera.near
+    let near = this.reach > 0.999 ? open : tight
+    for (const [x, y] of corners)
+      if (
+        near === open &&
+        this.obstructed(
+          sample.set(x, y, -1).applyQuaternion(camera.quaternion).add(camera.position),
+        )
+      )
+        near = tight
+    if (camera.near === near) return
+    camera.near = near
+    camera.updateProjectionMatrix()
   }
 
   // The lowest the camera can be at a point without going under water.

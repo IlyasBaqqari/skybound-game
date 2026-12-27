@@ -115,7 +115,7 @@ export function blueLocks(kit) {
     for (let j = 0; j < 4; j++) stone(umber, x, 14, 231.3, 0.33, 8, 0.35).rotation.z = (j * PI) / 4
   }
   solid(-82, 16.625, 229, 25, 4, 'bridge', 15.375)
-  stone(teal, -82, 16, 229, 25, 1.25, 4)
+  stone(teal, -82, 16, 229, 25.05, 1.25, 4.05)
 }
 
 export function prismBeds(kit) {

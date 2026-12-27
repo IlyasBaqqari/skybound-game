@@ -214,6 +214,9 @@ export const mechanics = {
     height: 1.73,
     side: 0,
     avoidsWalls: true,
+    // Nothing closer than this is drawn. The further it is, the better distant
+    // surfaces keep their order, so it only comes in when something is close by.
+    near: { open: 0.5, tight: 0.17 },
     // It keeps this far above water, and follows a diver only `dips` below it.
     overWater: 0.4,
     dips: 1.6,

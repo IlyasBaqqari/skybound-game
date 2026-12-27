@@ -72,7 +72,7 @@ export function starwatch(kit) {
   function balcony(x, y, z, size, i) {
     const foot = i < 5 ? height(x, z) - 0.7 : i < 9 ? 95.5 : i < 12 ? 127.5 : 159.5
     stone(indigo, x, y - 0.52, z, size, 0.83, size)
-    stone(ivory, x, y - 0.14, z, size, 0.28, size)
+    stone(ivory, x, y - 0.14, z, size + 0.05, 0.28, size + 0.05)
     stone(gilt, x, y - 0.79, z, size + 0.1, 0.18, size + 0.1)
     const angle = i < 5 ? 0 : i < 9 ? PI / 2 : i < 12 ? PI : -PI / 2
     const blk = group(g, x, y, z)
@@ -100,7 +100,7 @@ export function starwatch(kit) {
     const runway = { x: 64, y: 194, z: -248, w: 22, d: 6, kind: 'bridge', sailRun: 'Starlight' }
     platforms.push(runway)
     stone(indigo, 64, 193.4, -248, 22, 1.1, 6)
-    stone(ivory, 64, 193.87, -248, 22, 0.26, 6)
+    stone(ivory, 64, 193.87, -248, 22.05, 0.26, 6.05)
     for (const s of [-1, 1]) {
       stone(gilt, 64, 194, -248 + s * 2.83, 22, 0.12, 0.34)
       for (let j = 0; j < 5; j++)

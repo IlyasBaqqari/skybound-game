@@ -76,10 +76,10 @@ export function brasaClimbs(kit) {
       beam(
         0x4c3438,
         x + (alongX ? k * span * 0.4 : 0),
-        p.y + 1,
+        p.y + 0.3,
         z + (alongX ? 0 : k * span * 0.4),
         1.4,
-        14,
+        12.6,
         1.4,
       )
   }

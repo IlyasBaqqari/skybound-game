@@ -86,6 +86,8 @@ export function createRiftSite(
     of('stone', mesh(g, hip(1, 1, 1.7, 1.7, 0.7), 0xe3bd8b, u, y - 0.92, v))
   }
   function bridge(x, y, z, size, d, wood) {
+    // Decks overlap their neighbours, so each sits a shade lower than the last.
+    y -= (platforms.length % 3) * 0.014
     if (wood) {
       const n = max(3, Math.round(d / 1.05))
       for (let j = 0; j < n; j++) {
@@ -304,7 +306,7 @@ export function createRiftSite(
     const gap = width - 1.6,
       rise = min(2.3, gap * 0.34)
     of('plaster', mesh(a, gateway(width + 1.5, 7, gap, 4.2, rise, 1.8), 0xefc797, 0, 0, 0))
-    of('stone', mesh(a, archivolt(gap, 4.2, rise, 0.62, 2.06), color, 0, 0, 0))
+    of('stone', mesh(a, archivolt(gap - 0.08, 4.2, rise - 0.04, 0.7, 2.06), color, 0, 0, 0))
     of('stone', box(a, ivory, 0, 7.12, 0, width + 2.1, 0.3, 2.3))
     of('tiles', mesh(a, hip(width + 3, 2.9, width + 2.2, 2.2, 0.42), color, 0, 7.45, 0))
     for (const k of [-1, 1]) {
