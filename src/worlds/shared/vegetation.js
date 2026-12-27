@@ -121,17 +121,12 @@ export function createVegetation({
       }
       order.length = 0
       for (let k = 0; k < count; k++) {
-        const o = k * 16
-        squares[k] = (data[o + 12] - x) ** 2 + (data[o + 13] - y) ** 2 + (data[o + 14] - z) ** 2
-        if (squares[k] < reach * reach) order.push(k)
-      }
-      order.sort((a, b) => squares[a] - squares[b])
-      for (const k of order) {
         const o = k * 16,
           dx = data[o + 12] - x,
           dy = data[o + 13] - y,
           dz = data[o + 14] - z,
-          square = squares[k]
+          square = dx * dx + dy * dy + dz * dz
+        if (square >= reach * reach) continue
         const along = dx * forward.x + dy * forward.y + dz * forward.z
         const side = Math.sqrt(Math.max(0, square - along * along))
         const visible = along > -9 && side < Math.max(0, along) * slope + 17
@@ -139,10 +134,15 @@ export function createVegetation({
           if (tree && square < 12000) put(1, o)
           continue
         }
-        const distance = Math.sqrt(square)
+        squares[k] = square
+        order.push(k)
+      }
+      order.sort((a, b) => squares[a] - squares[b])
+      for (const k of order) {
+        const distance = Math.sqrt(squares[k])
         for (let i = 0; i < steps.length; i++)
           if ((!i || distance > steps[i - 1][0] - slack) && distance < steps[i][1] + slack)
-            put(i, o)
+            put(i, k * 16)
       }
       levels.forEach((m, i) => {
         const n = used[i]
