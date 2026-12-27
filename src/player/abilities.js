@@ -328,9 +328,8 @@ export class Abilities {
       const pending = this.charge === null
       $('ready').style.setProperty('--stage-one', this.stageOneAt * 100 + '%')
       $('ready').dataset.stage = banked ? 2 : pending ? '' : this.chargeStage
-      const left = running ? remaining : banked
-      const label = left
-        ? Math.ceil(left) + ' s'
+      const label = banked
+        ? Math.ceil(banked) + ' s'
         : pending
           ? ''
           : ['Hold', 'I', 'II'][this.chargeStage]

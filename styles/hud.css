@@ -96,7 +96,7 @@ body{--bar:36px}
 /* Stored powers sit in a round case as small orbs. The next to go is larger and flares. */
 #ready{--slot:22px;--next-slot:28px;--space:5px;--rim:4px;--room:0px;--live:var(--ability);isolation:isolate;
  width:calc(var(--next-slot) + (var(--slots,1) - 1)*(var(--slot) + var(--space)) + 2*var(--rim) + var(--room));padding:0 var(--rim);transition:width .38s cubic-bezier(.3,1.2,.4,1),box-shadow .25s}
-/* At work it always opens by the same amount, to make room for its reading. */
+/* At work it always opens by the same amount, for a charge's reading or a longer bar on a run. */
 #ready:is(.running,.charging){--room:52px}
 #stack{display:flex;align-items:center;gap:var(--space)}
 #stack i{position:relative;display:grid;place-items:center;flex:none;width:var(--slot);height:var(--slot);border-radius:50%;color:white;
@@ -122,7 +122,7 @@ body{--bar:36px}
 #ready.running{box-shadow:0 0 0 1.5px var(--live),0 0 16px color-mix(in srgb,var(--live) 55%,transparent)}
 #ready[data-stage='2']{box-shadow:0 0 0 2px var(--ability),0 0 20px var(--ability)}
 #chargeStage{position:absolute;right:var(--rim);width:48px;text-align:center;font:var(--title);font-size:21px;color:white;-webkit-text-stroke:2.5px #10272fd9;paint-order:stroke fill;opacity:0;transition:opacity .15s}
-#ready:is(.running,.charging) #chargeStage{opacity:1;transition-delay:.12s}
+#ready.charging #chargeStage{opacity:1;transition-delay:.12s}
 
 /* Flow is dark glass with a row of slits, lit the way the runner's eyes are: nearly white, with
    their colour spilling onto the glass around them. The whole bar breathes together. */
