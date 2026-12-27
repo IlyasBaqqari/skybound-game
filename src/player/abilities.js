@@ -290,6 +290,7 @@ export class Abilities {
     const slots = this.inLevel ? this.trialSlots : this.capacity
     $('ready').hidden = !kind && !slots
     $('ready').classList.toggle('charging', this.charge !== null || banked > 0)
+    $('ready').classList.toggle('banked', banked > 0)
     const active =
       this.charge !== null || banked ? kind : this.flash ? this.last : running ? 'surf' : null
     $('aura').hidden = !active
