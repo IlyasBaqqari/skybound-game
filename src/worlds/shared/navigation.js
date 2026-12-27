@@ -1,7 +1,7 @@
 import { portals } from './portal.js'
 import { isleSites, islandPaths, atLava } from '../solara-isles/isles.js'
 import { riftSites, paths } from '../saffron-rift/rift.js'
-import { buildAtlas } from '../../ui/map.js'
+import { buildAtlas } from '../../ui/atlas.js'
 import { roads as routes } from '../highland-park/valley.js'
 
 export function createNavigation({ terrain, platforms, collections, runs, race, fieldFloor }) {

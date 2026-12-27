@@ -36,17 +36,25 @@ header .right :is(#outfits,#pause){width:48px;padding:0}
  #time{width:74px}
  #clock svg{width:19px}
  #score i{width:15px;height:18px;border-width:3px}
- #score small{font-size:12px}
+ #score small{font-size:12px;white-space:nowrap}
 }
 @media(max-width:380px){#brand svg{height:22px}#score i{display:none}}
 
-/* One chart, square whatever its caption says. */
-#map{position:absolute;top:var(--hud-row);right:var(--pad);display:flex;flex-direction:column;align-items:stretch;width:148px;height:auto;padding:6px;gap:5px;overflow:hidden;box-shadow:var(--shade)}
+/* One chart, square whatever its caption says. Opened, it's a window with the caption on top. */
+#map{position:absolute;top:var(--hud-row);right:var(--pad);display:flex;flex-direction:column;align-items:stretch;width:156px;height:auto;padding:5px;gap:5px;overflow:hidden;box-shadow:var(--shade)}
 #radar{width:100%;height:auto;aspect-ratio:1;flex:none;border-radius:var(--round-s)}
-#place{min-width:0;line-height:1.18;font-size:13px;padding-bottom:2px;text-wrap:balance;font-variant-numeric:tabular-nums}
-#map.large{position:fixed;top:50%;left:50%;right:auto;transform:translate(-50%,-50%);z-index:4;width:min(var(--max-chart,570px),96vw,calc(100dvh - 56px));box-shadow:0 15px 60px #12282e90,0 0 0 100vmax #0f222850}
-.isles #map.large{--max-chart:770px}
-#map.large #place{font-size:clamp(12px,3dvh,15px);white-space:nowrap;word-spacing:2px}
+#place{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0;padding:0 4px 2px;font-size:13px;line-height:1.2;text-align:left;font-variant-numeric:tabular-nums}
+#place b{min-width:0;overflow:hidden;font-weight:700;color:color-mix(in srgb,var(--area) 45%,var(--cream));text-overflow:ellipsis;white-space:nowrap}
+#place span{flex:none;color:var(--soft)}
+.shutMap{display:none}
+#map.large{--chart:680px;position:fixed;top:50%;left:50%;right:auto;z-index:4;width:min(var(--chart),96vw,100dvh - 92px);padding:14px;gap:12px;transform:translate(-50%,-50%);background:var(--deep);border-radius:var(--round-l);box-shadow:0 0 0 1px var(--line),0 30px 90px #0a1f27a6,0 0 0 100vmax #10272f8c}
+.isles #map.large{--chart:820px}
+#map.large #radar{border-radius:var(--round-m)}
+#map.large #place{order:-1;align-items:center;height:40px;padding:0 54px 0 4px;font-size:16px;font-weight:700}
+#map.large #place b{font:var(--title);font-size:32px;line-height:1.1;color:var(--cream);text-transform:uppercase}
+#map.large #place span{color:var(--cream)}
+#map.large .shutMap{position:absolute;top:14px;right:14px;display:grid;place-items:center;width:40px;height:40px;background:var(--control);border-radius:var(--round-m)}
+.shutMap svg{width:20px;height:20px}
 #puzzleButton{position:absolute;left:var(--pad);top:var(--hud-row);display:flex;gap:7px;padding:0 12px;height:38px;color:var(--gold);font-size:14px;box-shadow:var(--shade)}
 #puzzleButton svg{width:20px;height:20px}
 
@@ -213,6 +221,8 @@ body:not(.free) #practice{top:var(--hud-row)}
 
  #map:not(.large){width:112px;padding:5px;right:var(--edge)}
  #map:not(.large) #place{font-size:11px}
+ #map.large #place{font-size:14px}
+ #map.large #place b{font-size:25px}
  #bank{--bar:32px}
  #ready{--slot:20px;--next-slot:25px;--space:4px;--rim:3.5px}
  #ready:is(.running,.charging){--room:42px}
