@@ -2,3 +2,4 @@ dist/
 test-artifacts/
 .playwright/
 src/worlds/files/
+*.md

@@ -281,7 +281,9 @@ export function progress(counts, puzzles, storage) {
           worldName(i, counts) +
           '</h4>' +
           meter(token[0].toUpperCase() + token.slice(1) + 's', counts[i], total, '#ff9852') +
-          (p.total ? meter('Puzzle pieces', p.count, p.total, '#' + p.tint.toString(16).padStart(6, '0')) : '') +
+          (p.total
+            ? meter('Puzzle pieces', p.count, p.total, '#' + p.tint.toString(16).padStart(6, '0'))
+            : '') +
           '<em>' +
           (!p.total ? '' : p.count < p.total ? 'Find the puzzle pieces' : 'Puzzle complete') +
           '</em></article>'
