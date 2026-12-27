@@ -1,63 +1,57 @@
-#puzzle,#puzzleProgress{padding:20px;text-align:center;}
-#puzzle{width:min(92vw,76dvh,650px);max-height:96dvh;overflow:auto;margin:auto;touch-action:pan-y}
-#puzzle small{font-size:13px;color:#f3cd5f;letter-spacing:2px}
-#puzzle h2{text-transform:uppercase;font:italic 800 35px 'Barlow Condensed';margin:1px 0 12px}
-#puzzle p{margin:11px 0 0;font-size:15px;color:#e8f8fa}
-#puzzleTip{display:block;margin-top:5px;color:#92e0b1;font-size:.94em;line-height:1.35;font-weight:700;text-wrap:balance}
-#puzzleTip::before{content:"";display:inline-block;width:.72em;height:1.12em;margin-right:.35em;vertical-align:-.16em;background:currentColor;clip-path:polygon(78% 0,0 54%,42% 54%,21% 100%,100% 41%,61% 41%)}
-#puzzle canvas,#puzzleProgress canvas{width:100%;border-radius:12px}
-#closePuzzle{position:absolute;right:14px;top:14px}
-#puzzleProgress{position:fixed;top:12%;left:50%;transform:translateX(-50%);pointer-events:none;width:164px;padding:7px;z-index:3}
-#puzzleProgress b{display:block;height:auto;margin:6px 0;background:none;font-size:15px;color:#f2ce55}
-@media(max-width:540px){
- #puzzle{padding:12px}
- #puzzle h2{font-size:24px}
- #puzzle p{font-size:13px}
-}
-@media(min-width:541px) and (max-height:610px){
- #puzzle{padding:10px;width:min(85vw,85dvh,calc(128dvh - 184px))}
- #puzzle h2{font-size:22px;line-height:40px;margin:0 0 8px}
- #closePuzzle{width:40px;height:40px;right:10px;top:10px}
- #puzzle p{font-size:12px;line-height:1.25;margin:4px 0}
- #puzzle small{display:none}
- #puzzleProgress{width:125px}
-}
-
-#puzzleArt{position:relative;overflow:hidden;border-radius:12px;isolation:isolate}
-#puzzleArt canvas{display:block}
+/* The puzzle: the board, a clue under it, and what the finished picture unlocks. */
+#puzzle{width:min(92vw,104dvh - 190px,680px);max-height:96dvh;overflow:auto;margin:auto;padding:18px;touch-action:pan-y}
+#puzzle header{position:static;display:flex;align-items:center;gap:14px;margin-bottom:14px}
+#puzzle h2{flex:1;min-width:0;margin:0;font:var(--title);font-size:32px;line-height:1;text-transform:uppercase;text-align:left}
+#puzzle small{font-size:15px;font-weight:700;color:var(--cream);white-space:nowrap}
+#puzzle.whole small{color:var(--prize)}
+#puzzleArt{position:relative;overflow:hidden;border-radius:var(--round-m);background:var(--well);isolation:isolate}
+#puzzleArt canvas{display:block;width:100%;height:auto}
+#puzzleArt:before{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;box-shadow:inset 0 0 0 2px #0a1a1ea6,inset 0 6px 18px #04101366;pointer-events:none}
 #lastTile,#sparks,#puzzleArt:after{position:absolute;inset:0;pointer-events:none}
 #puzzle:not(.celebrate) :is(#lastTile,#sparks,#puzzleDone){display:none}
-#puzzlePrize{margin:12px auto 4px;width:max-content;border-radius:14px;background:color-mix(in srgb,var(--prize) 14%,#0f2329);color:var(--prize);padding:6px 14px;font-size:15px;font-weight:800}
-#puzzle.celebrate{border-color:var(--prize);width:min(94vw,61dvh,508px);box-shadow:0 18px 80px #0008,0 0 50px color-mix(in srgb,var(--prize) 36%,transparent)}
-#puzzle.celebrate small{display:block;letter-spacing:1.2px;margin:7px 24px 4px;font-size:12px}
-#puzzleDone{margin:12px auto 0;width:100%;height:42px;color:#14292f;background:var(--prize);font-size:17px;font-weight:800}
-#puzzleDone:focus{outline:none}
-#puzzleDone:focus-visible{outline:2px solid white;outline-offset:2px}
+#puzzleHint{margin:14px 0 0;color:var(--cream);font-size:17px;line-height:1.4;text-align:center;text-wrap:balance}
+#puzzle:not(.whole) #puzzleHint{font-weight:700}
+#puzzleTip{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px;color:var(--soft);font-size:14px;line-height:1.35}
+#puzzleTip svg{flex:none;width:18px;height:18px;stroke:none;color:var(--flow)}
+#puzzlePrize{width:max-content;margin:14px auto 0;padding:7px 14px;border-radius:var(--round-s);background:color-mix(in srgb,var(--prize) 16%,var(--well));color:color-mix(in srgb,var(--prize) 80%,white);font-size:15px;font-weight:800}
+#puzzlePrize+#puzzleHint{margin-top:10px;font-size:15px}
+#puzzleDone{width:100%;height:46px;margin-top:16px;color:var(--on-accent);background:var(--accent);font-size:17px;font-weight:800}
+#puzzleDone:hover{background:var(--accent-hot)}
+#puzzleDone:focus:not(:focus-visible){outline:none}
+#puzzle.celebrate{border-color:color-mix(in srgb,var(--prize) 60%,transparent)}
+/* A quick look at the board after picking up a piece. */
+#puzzleProgress{position:fixed;top:12%;left:50%;z-index:3;width:164px;padding:7px;transform:translateX(-50%);border-radius:var(--round-m);text-align:center;pointer-events:none}
+#puzzleProgress canvas{width:100%;border-radius:var(--round-s)}
+#puzzleProgress b{display:block;height:auto;margin:5px 0 3px;background:none;font-size:15px;color:var(--cream)}
 #sparks i{position:absolute;left:50%;top:50%;width:6px;height:13px;background:var(--prize);border-radius:3px;opacity:0;box-shadow:0 0 10px var(--prize)}
 #sparks i:nth-child(2n){background:white}
-#sparks i:nth-child(3n){background:#f1a146}
+#sparks i:nth-child(3n){background:var(--gold)}
 @media(prefers-reduced-motion:no-preference){
  .celebrate #lastTile{animation:snapTile .95s cubic-bezier(.35,.01,.16,1) both}
  .celebrate #puzzleArt:after{content:"";background:linear-gradient(110deg,transparent 25%,#ffffffaf 50%,transparent 75%);animation:puzzleSweep .85s .72s both}
- .celebrate :is(#puzzleTitle,#puzzlePrize,p,#puzzleDone){animation:prizeReveal .46s .82s both}
+ .celebrate :is(#puzzleTitle,#puzzlePrize,#puzzleHint,#puzzleDone){animation:prizeReveal .46s .82s both}
  .celebrate #sparks i{animation:prizeSpark 1.15s ease-out}
 }
 @keyframes snapTile{0%,18%{transform:translate(var(--entry),-38%) scale(1.6) rotate(-18deg);opacity:0}45%{opacity:1;filter:drop-shadow(0 0 16px white)}80%{transform:scale(.97)}100%{transform:none;filter:none}}
 @keyframes prizeReveal{from{opacity:0;transform:translateY(12px) scale(.95)}}
 @keyframes puzzleSweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 @keyframes prizeSpark{0%{opacity:0}9%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(305deg)}}
-@media(max-width:520px){
- #puzzle.celebrate{width:93vw;padding:13px}
- #puzzle.celebrate h2{font-size:27px}
- #puzzle.celebrate p{font-size:14px}
+@media(max-width:540px){
+ #puzzle{padding:14px}
+ #puzzle h2{font-size:26px}
+ #puzzleHint{font-size:15px}
+ #puzzleTip{font-size:13px}
 }
-@media(max-height:555px) and (min-aspect-ratio:5/4){
- #puzzle.celebrate{width:min(94vw,770px);display:grid;grid-template-columns:45% 1fr;align-content:center;column-gap:16px;padding:14px 18px}
- #puzzle.celebrate:not([open]){display:none}
- .celebrate #puzzleArt{grid-column:1;grid-row:1/6;align-self:center}
- #puzzle.celebrate h2{font-size:25px;margin:2px}
- #puzzle.celebrate small{font-size:10px}
- #puzzle.celebrate p{margin:5px 0;font-size:13px}
- #puzzle.celebrate #puzzlePrize{margin-top:5px;font-size:13px}
+/* Short screens put the words beside the board. */
+@media(max-height:610px) and (min-aspect-ratio:5/4){
+ #puzzle{width:min(94vw,760px);padding:14px}
+ #puzzle[open]{display:grid;grid-template-columns:min(56%,133dvh - 130px) 1fr;grid-template-rows:auto 1fr repeat(3,auto) 1fr;column-gap:18px}
+ #puzzle header{grid-column:1/-1;margin-bottom:12px}
+ #puzzle h2{font-size:26px}
+ #puzzleArt{grid-column:1;grid-row:2/-1;align-self:center}
+ #puzzle>:is(#puzzlePrize,#puzzleHint,#puzzleTip,#puzzleDone){grid-column:2}
+ #puzzleHint{grid-row:4;font-size:15px}
+ #puzzlePrize{grid-row:3;margin-top:0}
+ #puzzleTip,#puzzleDone{grid-row:5}
+ #puzzleProgress{width:125px}
 }
-
