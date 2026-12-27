@@ -450,19 +450,36 @@ section {
   position: absolute;
   inset: 0;
   z-index: 10;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 16px;
-  background: radial-gradient(circle at 50% 42%, #2c5560, var(--deep) 60%, var(--well));
-  font: var(--title);
-  font-size: 34px;
-  text-transform: uppercase;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+  background: radial-gradient(circle at 50% 42%, #2c5560, #14292f 60%, #0e2227);
+  font-weight: 700;
+  font-size: 16px;
+}
+#busy .grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--gold);
+  opacity: 0.16;
+}
+#busy .logo {
+  width: clamp(280px, 56vw, 760px);
+  height: auto;
+  stroke: none;
+}
+#busyText {
+  margin-top: -12px;
 }
 #busy i {
-  width: 40px;
-  height: 40px;
-  border: 6px solid #ffffff2b;
+  width: 34px;
+  height: 34px;
+  border: 5px solid #ffffff2b;
   border-top-color: #ec6336;
   border-right-color: #f0bc35;
   border-radius: 50%;

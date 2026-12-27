@@ -6,13 +6,16 @@ import { createScrub } from './scrub.js'
 export function panel() {
   const host = document.createElement('div')
   host.id = 'studio'
+  host.className = 'starting'
   document.body.append(host)
   const ui = host.attachShadow({ mode: 'open' }),
     $ = (id) => ui.getElementById(id)
-  // The loading screen already holds the logo, with Studio's name beside it.
+  // The loading screen already holds the logo, with Studio's name beside it. The screen
+  // between scenes looks the same.
   const logo = document.querySelector('#loading .logo'),
+    grid = document.querySelector('#loading .grid'),
     mark = `<svg class="mark" viewBox="0 0 39 35" aria-hidden="true">${logo.querySelector('g').outerHTML}</svg>`
-  ui.innerHTML = `<style>${css}</style>` + layout(logo.outerHTML, mark)
+  ui.innerHTML = `<style>${css}</style>` + layout(logo.outerHTML, mark, grid.outerHTML)
   const work = $('work')
 
   let onTool = () => {},

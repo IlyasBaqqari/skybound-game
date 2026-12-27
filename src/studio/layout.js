@@ -488,7 +488,7 @@ const windows = (logo) => `
    )
    .join('')}</div></dialog>`
 
-export const layout = (logo, mark) => `
+export const layout = (logo, mark, grid) => `
  <div id="work">
  <div id="viewport"></div>
  ${bar(mark)}
@@ -503,6 +503,6 @@ export const layout = (logo, mark) => `
  ${assets}${terrain}${water}${pathPage}${areaPage}${routePage}${puzzlePage}${scenePage}${worldPage}${skyPage}${musicPage}
  </aside></div>
  ${inspector}${over}${windows(logo)}
- <div id="busy" hidden><i></i><span id="busyText"></span></div>
+ <div id="busy" hidden>${grid}${logo}<i></i><span id="busyText"></span></div>
  </div>
  <div id="testing" hidden><button id="back" class="accent">Back to Studio ${key('Esc')}</button>${iconButton('restart', 'restart', 'Start again', 'Retry')}<button id="devOpen" class="withIcon" title="Developer tools">${icon('tools')}<span>Dev tools</span>${key('`')}</button><span id="run"></span></div>`

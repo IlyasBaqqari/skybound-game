@@ -436,5 +436,6 @@ export async function createStudio(game) {
       studio.dev.arrive()
     }
   } else await studio.scenes.menu(true)
+  chrome.host.classList.remove('starting')
   return { frame }
 }

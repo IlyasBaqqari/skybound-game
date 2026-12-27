@@ -22,6 +22,11 @@
   scrollbar-width: thin;
   scrollbar-color: #4d6a72 transparent;
 }
+/* The editor sits above everything, so keep it out of sight until the first scene
+   is open. Until then the page shows the loading screen. */
+:host(.starting) {
+  visibility: hidden;
+}
 [hidden] {
   display: none !important;
 }

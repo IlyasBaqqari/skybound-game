@@ -32,7 +32,8 @@ html{background:#14292f}
 #loading .tip{min-height:0;padding:0;background:none;box-shadow:none}
 #loading #loadingTip{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #loading.failed .tip{padding:14px 24px;background:#1c363d}
-#loading .error small{display:block;margin-top:6px;color:#f28a6b;font-size:15px}`
+#loading .error small{display:block;margin-top:6px;color:#f28a6b;font-size:15px}
+#overlay .logo svg{width:min(330px,88%)}`
 
 // Lines that meet at the horizon, like the ground of an empty scene.
 const grid = () => {
@@ -56,15 +57,21 @@ export function studioLoading(html) {
   const start = html.indexOf('<div id="loading"'),
     end = html.indexOf('</script>', start) + '</script>'.length,
     [, skybound] = html.match(/<svg class="logo" viewBox="0 0 222 38"[^>]*>(.*?)<\/svg>/s)
+  const named = (tag) =>
+    `<svg ${tag} viewBox="0 0 346 38" ${tag ? 'aria-hidden="true"' : 'role="img" aria-label="Skybound Studio"'}>${skybound}${wordmark}</svg>`
+  // Playtests show the same name, in the corner and in the pause menu.
+  const rest = html
+    .slice(end)
+    .replace(/(<div id="brand">)<svg.*?<\/svg>/s, (_, div) => div + named(''))
   return (
     html.slice(0, start).replace('Skybound — Highland Park', 'Skybound Studio') +
     `<style>${css}</style>
 <div id="loading" role="status">
 <svg class="grid" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="${grid()}"/></svg>
-<svg class="logo" viewBox="0 0 346 38" aria-hidden="true">${skybound}${wordmark}</svg>
+${named('class="logo"')}
 <div class="tip"><span class="spinner"></span><span id="loadingTip">Loading</span><span class="error">Studio couldn’t start. Try reloading, or check that your browser supports WebGL 2.<small></small></span></div>
 </div>
 ${watch}` +
-    html.slice(end)
+    rest
   )
 }
