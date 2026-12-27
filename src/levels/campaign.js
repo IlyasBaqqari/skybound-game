@@ -226,6 +226,9 @@ export function openedTrial(id) {
   const m = courseInfo(id)
   return m?.outfit && m.set < 5 && mastered(m.set) ? courseInfo(masters.ids[m.set]) : null
 }
+export const setOpen = (set) => sets[set].ids.some(canEnter)
+// The set to clear before this one opens. Any of them opens the last, so it names the first.
+export const setBefore = (set) => (sets[set] === masters ? 0 : set - 1)
 export const completed = () => order.filter((id) => best(id) > 0).length
 const $ = (id) => document.getElementById(id)
 export function progress(counts, puzzles, storage) {

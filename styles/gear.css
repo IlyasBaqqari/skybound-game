@@ -1,12 +1,12 @@
 /* Gear page of the wardrobe. */
-.kitMode .podium,.kitMode .tally{display:none}
-.kitMode #closeLooks{margin-left:auto}
+.kitMode .podium{display:none}
+#closeLooks{margin-left:auto}
 #kitPanel{display:flex;flex-direction:column;gap:13px;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#5c7478 transparent}
 #kitPanel[hidden]{display:none}
 #kitEmpty{margin:auto;max-width:15em;text-align:center;font-size:17px;color:var(--soft)}
 #kitPowers,#kitGear{flex:none}
 #kitPanel [hidden]{display:none}
-#kitItems,#kitBadges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:8px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:8px}
 /* Square cards, with a question mark that opens the guide. */
 .kitCard{position:relative;aspect-ratio:1;min-width:0}
 #wardrobe .kitPick{position:absolute;inset:0;display:block;width:100%;height:100%;padding:0;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#618b92,#23424b 78%);border:2px solid transparent;border-radius:15px;box-shadow:none;color:white}
@@ -39,7 +39,7 @@
 .badgeArt .face{fill:color-mix(in srgb,var(--tint) 80%,#12324a);stroke:color-mix(in srgb,var(--tint) 80%,#12324a)}
 .emblem{display:grid;place-items:center;width:36%;height:36%;color:#fffdf4;filter:drop-shadow(0 1.5px 0 color-mix(in srgb,var(--tint) 45%,#0a1c26))}
 #wardrobe .emblem svg,.emblem svg{width:100%;height:100%}
-.kitBadge:not(.earned) :is(.under,.lip,.face){filter:saturate(.35) brightness(.72)}
+:is(.kitBadge:not(.earned),.kitPick) :is(.under,.lip,.face){filter:saturate(.35) brightness(.72)}
 /* The level sits beside the badge. */
 .badgeLevel{position:absolute;right:-9px;bottom:-4px;width:27px;height:27px}
 #wardrobe .badgeLevel svg{display:block;width:100%;height:100%;color:white;stroke-width:2.2}

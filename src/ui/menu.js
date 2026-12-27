@@ -206,8 +206,7 @@ export function createMenu({
     session.paused = true
     resetInput()
     // Always the Gear page, unless the player clicked the notice for a new reward.
-    const looks = event?.currentTarget === $('unlocked')
-    closet.open(looks, region.selectedWorld, looks ? 'looks' : 'kit')
+    closet.open('kit', event?.currentTarget === $('unlocked'))
   }
 
   function openChart() {

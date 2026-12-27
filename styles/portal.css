@@ -27,9 +27,9 @@
  #worldCards small{font-size:12px}
 }
 @media(max-height:480px){#worlds{padding:12px}#worldCards button{height:124px}#worldCards #islandCard{height:140px}#worlds h2{margin:0 0 8px;font-size:28px}}
-.isles #score i,.slices .tally i,#milestones[data-region="2"] #rewardsCount i{display:block;background:transparent url(../assets/icons/slice.svg) center/contain no-repeat;width:35px;height:29px;box-shadow:none;border:0;transform:none;border-radius:0}
+.isles #score i,#milestones[data-region="2"] #rewardsCount i{display:block;background:transparent url(../assets/icons/slice.svg) center/contain no-repeat;width:35px;height:29px;box-shadow:none;border:0;transform:none;border-radius:0}
 @media(max-width:650px){
- .isles #score i,.slices .tally i,#milestones[data-region="2"] #rewardsCount i{width:24px;height:21px}
+ .isles #score i,#milestones[data-region="2"] #rewardsCount i{width:24px;height:21px}
 }
 .rift #score i,#milestones[data-region="1"] #rewardsCount i{background:#ee9623;border:3px solid #f4d26d;transform:none;width:22px;height:22px;display:grid;place-items:center}
 .rift #score i:after,#milestones[data-region="1"] #rewardsCount i:after{content:'';background:#fff29d;width:8px;height:10px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
