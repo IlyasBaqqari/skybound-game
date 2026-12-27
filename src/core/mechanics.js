@@ -71,8 +71,37 @@ export const mechanics = {
     trailReach: 3.2,
     trailDepth: 5,
   },
-  // Drops that cause a crash, and the longer one allowed under light gravity.
-  falling: { hardLanding: 16, lightLanding: 25, canCrash: true },
+  // Drops that cause a crash, and the longer one allowed under light gravity. The warning
+  // comes this many metres before the drop is long enough.
+  falling: {
+    hardLanding: 16,
+    lightLanding: 25,
+    warnAhead: 7,
+    canCrash: true,
+    // How a crash throws the runner. They keep `carry` of their speed along the ground, at
+    // least `shove`. `kick` of the fall and `leap` of their speed throw them back up, so the
+    // harder they come in the further they fly. They pitch and roll over in the air, in
+    // radians a second, and `whirl` more for each metre a second they were going.
+    tumble: {
+      carry: 0.85,
+      shove: 2.6,
+      kick: 0.14,
+      leap: 0.28,
+      pitch: 5,
+      whirl: 0.25,
+      roll: 1.8,
+      bounce: 0.35,
+      // The ground holds them with `grip`, less the steeper it is and not at all at `sheer`,
+      // the sine of its slope. From `rolls` upwards they start to roll down it as well.
+      grip: 0.9,
+      sheer: 0.6,
+      rolls: 0.18,
+      // It ends once they've slowed to `still`, within these limits in seconds.
+      least: 1.1,
+      most: 2.3,
+      still: 0.6,
+    },
+  },
   lava: { burns: true },
   flight: {
     minHeight: 10,
@@ -105,8 +134,15 @@ export const mechanics = {
     secondLift: 1.128,
     fullLift: 1.2,
   },
-  // Seconds without any input before the HUD fades out.
-  hud: { hideAfter: 6 },
+  // Seconds of standing still before an outfit's own idle movement, and between one and the next.
+  idle: { habitAfter: 10, habitGap: 15 },
+  hud: {
+    // Seconds without any input before the HUD fades out.
+    hideAfter: 6,
+    // Tips about the gear in hand, near the top of the screen. Off until there are tips
+    // worth interrupting for.
+    hints: false,
+  },
   storage: { extraSlots: 0, maxSlots: 3, powersAreSpent: true, needsPuzzle: true },
   // Charges have two stages, reached at stageOneTime and at the full chargeTime.
   // Letting go before the first cancels. The launch factor turns height into

@@ -10,7 +10,7 @@ import { footfall } from './gait.js'
 import * as T from 'three'
 
 // How the body swings out from a wall as a wall run starts and ends.
-const wallSpring = { stiff: 190, loose: 19 }
+const wallSpring = { stiff: 320, loose: 28, plant: 0.13 }
 
 export function createLocomotion({
   actor,
@@ -218,16 +218,28 @@ export function createLocomotion({
   // deep water catches everyone. Above a half-pipe the ramp can still catch the
   // runner, so nothing stirs until they drop below its lip.
   function alarm() {
+    const past = fallen() - hardFall(powerState)
+    return past < -5 ? 0 : past < 0 ? 0.4 * (1 + past / 5) : 1
+  }
+  // How far this fall has gone so far, or nothing if whatever's below would soften it.
+  function fallen() {
     if (player.ground || player.vy >= 0 || !mechanics.falling.canCrash) return 0
     if (powerState.airCharge || player.wallTime > 0 || park.flying || softLanding()) return 0
-    const past = player.apex - pos.y - hardFall(powerState)
-    if (past < -5) return 0
     const caught = powerState.surfTime > 0 ? wet(pos.x, pos.z) : deepWater(pos.x, pos.z)
-    if (caught && below() <= waterAt(pos.x, pos.z)) return 0
-    return past < 0 ? 0.4 * (1 + past / 5) : 1
+    return caught && below() <= waterAt(pos.x, pos.z) ? 0 : player.apex - pos.y
+  }
+  // The whole drop, once it's clear that it ends in a crash. A jump across a chasm is
+  // nothing to warn about until the runner has fallen well short.
+  function checkDrop() {
+    const limit = hardFall(powerState)
+    player.badDrop = 0
+    if (fallen() < limit - mechanics.falling.warnAhead) return
+    const drop = player.apex - below()
+    if (drop >= limit) player.badDrop = drop
   }
   // Panic, on top of the falling pose.
   function flail(dt) {
+    checkDrop()
     player.flail = player.ground ? 0 : T.MathUtils.damp(player.flail, alarm(), 9, dt)
     if (player.flail < 0.01) {
       player.flail = player.flailTime = 0
@@ -302,7 +314,10 @@ export function createLocomotion({
     poses.wallRun({
       ...wallPose,
       phase: player.phase,
-      plant: wallSide || time < 0.2 ? Math.sin(Math.PI * Math.min(1, time / 0.24)) : 0,
+      plant:
+        wallSide || time < wallSpring.plant
+          ? Math.sin(Math.PI * Math.min(1, time / wallSpring.plant))
+          : 0,
     })
   }
   // In the air the run's own stride slows to a single huge step, so it leaves and meets the
@@ -391,6 +406,9 @@ export function createLocomotion({
       player.stood = velocity < 0.1 ? player.stood + dt : 0
       poses.rest(player.stood, dt)
     } else {
+      // A jump counts as moving, so the next habit waits its full time again.
+      player.stood = 0
+      poses.stir()
       const { leap } = player
       leap.time += dt
       poses.jump({
@@ -432,7 +450,7 @@ export function createLocomotion({
     abilities.tick(dt, pos, player.ground, !player.swimming && !player.flight && !powerState.hover)
     if (stepSpecial(dt, x, z, dx, dz)) {
       if (!park.riding) powerState.tip.pitch = powerState.tip.roll = 0
-      player.flail = 0
+      player.flail = player.badDrop = 0
       player.sliding = player.slipping = false
       player.slopeKick = null
       player.slidePose = T.MathUtils.damp(player.slidePose, 0, 12, dt)

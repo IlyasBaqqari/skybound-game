@@ -279,17 +279,17 @@ const fabrics = new Map([
 ])
 // What the runner does while standing about. See idles.js.
 const habits = new Map([
-  [trailblazer, 'stretch'],
+  [trailblazer, 'loosen'],
   [aviator, 'scout'],
   [duneScout, 'dust'],
   [guardian, 'guard'],
   [islander, 'sway'],
   [diver, 'breathe'],
-  [macaw, 'flap'],
+  [macaw, 'perch'],
   [rebel, 'groove'],
   [knight, 'salute'],
   [stardust, 'float'],
-  [fox, 'pounce'],
+  [fox, 'listen'],
   [deepCurrent, 'current'],
   [ronin, 'stance'],
 ])

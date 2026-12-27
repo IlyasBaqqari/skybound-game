@@ -59,6 +59,8 @@ function follow(now, speed, target, pull, loose, dt) {
 const feel = {
   ground: { arm: [36, 0.72], leg: [75, 0.95], elbow: [30, 0.62], knee: [80, 0.95] },
   air: { arm: [15, 0.62], leg: [21, 0.76], elbow: [15, 0.52], knee: [21, 0.72] },
+  // Along a wall, where every step still has to land.
+  wall: { arm: [32, 0.8], leg: [75, 0.95], elbow: [30, 0.75], knee: [80, 0.95] },
   surf: { arm: [42, 0.6], leg: [100, 0.6], elbow: [40, 0.55], knee: [100, 0.6] },
   charge: { arm: [34, 0.8], leg: [48, 0.9], elbow: [32, 0.75], knee: [48, 0.9] },
   climb: { arm: [32, 0.85], leg: [30, 0.85], elbow: [30, 0.8], knee: [32, 0.85] },
@@ -175,7 +177,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
   }
 
   // A ragdoll already has its own weight, so only the pose shows.
-  function limp() {
+  function limp(dt) {
     rig.position.set(0, 0, 0)
     rig.rotation.set(0, 0, 0)
     rig.scale.setScalar(1)
@@ -197,12 +199,16 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     for (const s of [squash, sway, pitch, turnLean, look, dip, trunk]) s.set()
     settled = 0
     shown = false
+    // Loose cloth drops against the body.
+    lift = damp(lift, 0, 7, dt)
+    flutter = damp(flutter, 0.1, 7, dt)
+    wind.set(clock * 2.2, lift, flutter, 0)
   }
 
   // `speed` is along the ground and `rise` is vertical, in metres a second. `mode` names
   // what the runner is doing, so a change of mode eases across instead of snapping.
   return function articulate(dt, state = {}) {
-    if (state.limp) return limp()
+    if (state.limp) return limp(dt)
     if (dt <= 0) return
     const { speed = 0, rise = 0, yaw = 0, wide = false, mode = 'ground', charge = 0 } = state
     const still = state.still ?? false
@@ -248,7 +254,11 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     const loose = feel.air,
       firm = feel[mode] ?? feel.other,
       ease = mode === 'air' ? 1 : lerp(0.35, 1, smoothstep(settled, 0, 0.75)),
-      give = (part) => [lerp(loose[part][0], firm[part][0], ease), firm[part][1]]
+      brisk = (pose?.kind === mode && !still && pose.brisk) || 0,
+      give = (part) =>
+        [lerp(loose[part][0], firm[part][0], ease), firm[part][1]].map((v, i) =>
+          lerp(v, feel.wall[part][i], brisk),
+        )
     const feelArm = give('arm'),
       feelLeg = give('leg'),
       feelElbow = give('elbow'),

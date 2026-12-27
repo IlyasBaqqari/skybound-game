@@ -28,6 +28,7 @@ export function createPoses({ body, limbs, pose }) {
       give = 0,
       look = 0,
       sway = 0,
+      brisk = 0,
     },
   ) {
     limbs.forEach(({ leg, arm, k }, i) => {
@@ -37,7 +38,7 @@ export function createPoses({ body, limbs, pose }) {
       arm.rotation.set(ax, k * ay, k * az)
     })
     Object.assign(pose, { kind, knees, elbows, twist, coil, fold, stretch, gaze })
-    Object.assign(pose, { soles, hips, give, look, sway, grips: null })
+    Object.assign(pose, { soles, hips, give, look, sway, brisk, grips: null })
   }
   // Add up several poses, each counting for its share.
   const sum = (poses, shares) =>
@@ -122,8 +123,13 @@ export function createPoses({ body, limbs, pose }) {
       // The feet stay where they are while the hips lean over them.
       habit.legs = habit.legs.map(([x, z, y], i) => [x, z - ((i ? 1 : -1) * habit.sway) / 0.7, y])
     }
-    shown = next ? 1 : max(0, shown - dt * 6)
+    shown = next ? 1 : max(0, shown - dt * 3)
     if (shown) cover('ground', habit, smoothstep(shown, 0, 1))
+  }
+
+  // Drops a habit at once. What comes next eases in by itself.
+  function stir() {
+    shown = 0
   }
 
   const mirror = (lead, [near, far]) => (lead < 0 ? [near, far] : [far, near])
@@ -654,27 +660,29 @@ export function createPoses({ body, limbs, pose }) {
     const swing = sin(phase),
       on = side > 0 ? 1 : 0,
       steps = [-1, 1].map((k) => gaits.sprint.leg(beat(phase, k)))
-    body.position.y += (0.09 * abs(swing) ** 1.4 - 0.1 * plant) * amount
+    body.position.y += (0.09 * abs(swing) ** 1.4 - 0.05 * plant) * amount
     body.position.x += 0.16 * lean
-    body.rotation.x -= (0.2 - 0.12 * plant) * amount
+    body.rotation.x -= (0.2 - 0.06 * plant) * amount
     body.rotation.z += 0.52 * lean + 0.03 * swing * side * amount
     const pair = (wall, free) => (on ? [free, wall] : [wall, free])
     cover(
       'air',
       {
         legs: steps.map(([thigh], i) => [
-          thigh + 0.3 * plant,
+          thigh + 0.14 * plant,
           0.05 + 0.16 * side * (i ? 1 : -1),
           0,
         ]),
-        knees: steps.map(([, knee]) => knee + 0.5 * plant),
+        knees: steps.map(([, knee]) => knee + 0.26 * plant),
         arms: pair(
-          [0.75 + 0.22 * sin(phase - 0.4) + 0.5 * plant, 0.72 + 0.2 * plant, 0],
+          [0.75 + 0.22 * sin(phase - 0.4) + 0.2 * plant, 0.72 + 0.1 * plant, 0],
           [0.15 + 0.75 * swing * side, 1.22 + 0.12 * sin(phase * 2), 0],
         ),
-        elbows: pair(0.35 + 0.5 * plant, 0.45),
+        elbows: pair(0.35 + 0.2 * plant, 0.45),
         twist: 0.14 * side,
-        stretch: -0.2 * plant,
+        // Taken by the quick give of a footfall, as the landing spring is too slow for this.
+        give: -0.05 * plant,
+        brisk: 1,
       },
       amount,
     )
@@ -991,6 +999,7 @@ export function createPoses({ body, limbs, pose }) {
     superLeap,
     wallRun,
     rest,
+    stir,
     climb,
     swim,
     flail,
