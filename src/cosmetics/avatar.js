@@ -1,5 +1,5 @@
 import { makeRunner } from './outfits.js'
-import { dashGhost } from '../effects/charge.js'
+import { dashGhost } from '../effects/dash-ghost.js'
 import { createSpeedAura } from '../effects/speed-aura.js'
 import { castShadow } from './shadow.js'
 import { createPoses } from '../player/poses.js'
