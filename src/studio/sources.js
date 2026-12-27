@@ -86,10 +86,12 @@ export function sources(game, placeName = () => '') {
         r.style = species?.id
       }
     library = Array.from(entries.values())
-    if (session.studioBlank) {
+    // Everything in a world file is a placed piece, so there are no originals.
+    if (game.terrain.region.file) {
       entries.clear()
-      built.length = stands.length = 0
       areas.clear()
+      built.length = 0
+      stands = []
       return
     }
     rings.forEach((m, i) =>
@@ -111,7 +113,6 @@ export function sources(game, placeName = () => '') {
   }
   // The original piece under a ray, and where it was met.
   function pick(caster) {
-    if (session.studioBlank) return null
     const [found] = caster.intersectObjects([...areas.keys(), ...interactive.keys()], false)
     let best = found && {
       point: found.point,

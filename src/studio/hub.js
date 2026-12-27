@@ -1,12 +1,8 @@
 import { markers } from '../worlds/format/format.js'
 import { groundOf, surfaces } from '../worlds/format/surfaces.js'
 import { checkLevel, checkWorld } from './checks.js'
+import { node } from './dom.js'
 
-export const node = (tag, props = {}, ...children) => {
-  const element = Object.assign(document.createElement(tag), props)
-  element.append(...children.filter(Boolean))
-  return element
-}
 const signs = { done: '✓', note: '–', missing: '!' }
 
 // Everything a world needs in one place: what is there, what is missing, and

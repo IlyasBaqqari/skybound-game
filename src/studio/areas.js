@@ -74,8 +74,7 @@ export function createAreas(game, helpers, tools) {
   const isNative = (id) => id?.startsWith('area:')
   const edited = (id) => zones().some((p) => p.id === id)
   function capture() {
-    const blank = session.studioBlank || bounds()
-    native = blank ? [] : navigation.zones.map((z) => ({ ...z }))
+    native = region.file || bounds() ? [] : navigation.zones.map((z) => ({ ...z }))
     places = []
     cancel()
   }
@@ -98,7 +97,7 @@ export function createAreas(game, helpers, tools) {
       places = list().map((zone) => ({ ...zone, zone, native: false, total: 0 }))
       return
     }
-    const base = session.studioBlank ? [] : navigation.placeList()
+    const base = region.file ? [] : navigation.placeList()
     const { style } = getDraft()
     const unplaced = base.find((a) => !a.radius)
     rest = {

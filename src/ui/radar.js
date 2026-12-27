@@ -74,7 +74,7 @@ export function createRadar({
             attempt: trials.attempt,
             summitStage: race.summitStage,
             items: abilities.items,
-            rings: navigation.markers ?? rings,
+            rings,
             score: race.score,
             portalActive: portal.active,
           },

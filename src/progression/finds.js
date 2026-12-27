@@ -33,8 +33,7 @@ export function createFinds({
   }
   return {
     place() {
-      const id =
-        session.mode || session.studioBlank ? null : ['glider', 'wingsuit'][region.worldIndex]
+      const id = session.mode ? null : ['glider', 'wingsuit'][region.worldIndex]
       const top = id && spot()
       waiting = top && !equipment.owns(id) ? id : null
       root.visible = !!waiting

@@ -304,14 +304,7 @@ export function createFlight({
       )
       return
     }
-    if (
-      mechanics.lava.burns &&
-      region.isles &&
-      !region.studioBlank &&
-      atLava(pos.x, pos.z) &&
-      pos.y <= lavaY
-    )
-      return
+    if (mechanics.lava.burns && region.isles && atLava(pos.x, pos.z) && pos.y <= lavaY) return
     if (pos.y <= surface.y) {
       pos.y = surface.y
       // Touching down before the suit is fully open is still an ordinary landing.

@@ -1,5 +1,5 @@
 import { emptyWorld, print, read, slug, write } from '../worlds/format/format.js'
-import { starterCourse } from './templates.js'
+import { starterCourse } from './starter-course.js'
 import { registerWorld, setOrder, worlds } from '../worlds/registry.js'
 
 export const fileKey = (id) => 'file:' + id

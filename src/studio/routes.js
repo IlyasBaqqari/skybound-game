@@ -21,7 +21,6 @@ export function trainingRoute(point, heading, gap, rise) {
       y,
       z,
       yaw: (heading * 180) / Math.PI,
-      parts: 12,
     }
     if (kind !== 'Collectible') o.y -= o.h
     result.push(o)

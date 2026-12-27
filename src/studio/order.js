@@ -2,7 +2,7 @@ import { read, tokens } from '../worlds/format/format.js'
 import { legacyCount, worlds } from '../worlds/registry.js'
 import { problemsIn } from './checks.js'
 import { fileKey, testWorld } from './files.js'
-import { node } from './hub.js'
+import { node } from './dom.js'
 
 const powerNames = { jump: 'Super Jump', dash: 'Super Dash', surf: 'Super Run' }
 

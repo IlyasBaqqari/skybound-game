@@ -589,14 +589,7 @@ export function createLocomotion({
       if (player.crash) return
     }
     let floor = platformFloor(lastY)
-    if (
-      mechanics.lava.burns &&
-      region.isles &&
-      !region.studioBlank &&
-      atLava(pos.x, pos.z) &&
-      pos.y <= lavaY
-    )
-      return
+    if (mechanics.lava.burns && region.isles && atLava(pos.x, pos.z) && pos.y <= lavaY) return
     if (!floor && !player.ground) floor = gateLanding(lastY)
     if (player.vy <= 0 && (pos.y <= level || grip) && (!floor || floor.y < level) && overWater) {
       if (powerState.surfTime > 0) {

@@ -1,5 +1,5 @@
 import { contains } from '../worlds/shared/areas.js'
-import { node } from './hub.js'
+import { node } from './dom.js'
 
 // What a level needs, in the same rows a world file uses. A level's own start
 // and gates count until the draft adds others.

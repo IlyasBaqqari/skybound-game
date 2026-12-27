@@ -31,6 +31,8 @@ export function createSkyTool($, { getDraft, change, apply, climate }) {
     apply()
     render()
   }
+  const strength = (k) =>
+    ($(k + 'Out').textContent = $(k).value > 0 ? Math.round($(k).value * 100) + '%' : 'None')
   function label(key) {
     const value = +$(id(key)).value
     $(id(key) + 'Out').textContent =
@@ -114,7 +116,10 @@ export function createSkyTool($, { getDraft, change, apply, climate }) {
       $(id(key) + '-reset').hidden = chosen(key) === undefined
     }
     $('skyClouds').hidden = !draft.sky.clouds
-    for (const k of ['sun', 'fill', 'mist']) $(k).value = draft.light[k]
+    for (const k of ['sun', 'fill', 'mist']) {
+      $(k).value = draft.light[k]
+      strength(k)
+    }
   }
-  return { render }
+  return { render, strength }
 }

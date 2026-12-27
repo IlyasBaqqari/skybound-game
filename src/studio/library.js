@@ -21,7 +21,7 @@ const kindNames = {
 }
 
 // Category, then type, then variants. Every list uses the same three levels.
-export function createLibrary($, native, thumbnail, game, storage, tools) {
+export function createLibrary($, native, thumbnail, game, store, tools) {
   const { session, terrain } = game
   const { choose, chooseGameplay, notify } = tools
   const level = () => !!session.mode || terrain.region.file?.type === 'level'
@@ -29,32 +29,6 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
   let tab = 'kitTab',
     category = 'Blank',
     ticket = 0
-  const pending = []
-  let working = false
-  // Draw a few previews per frame, and only for cards in view.
-  function work() {
-    const job = pending.shift()
-    if (!job) {
-      working = false
-      return
-    }
-    if (job.card.isConnected) job.run()
-    requestAnimationFrame(work)
-  }
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const { isIntersecting, target } of entries) {
-        if (!isIntersecting) continue
-        observer.unobserve(target)
-        pending.push({ card: target, run: target.preview })
-      }
-      if (!working && pending.length) {
-        working = true
-        requestAnimationFrame(work)
-      }
-    },
-    { root: $('left'), rootMargin: '160px' },
-  )
   const landItems = () =>
     Object.entries(shapes).map(([id, { name, size }]) => ({
       category: 'Terrain',
@@ -62,6 +36,7 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
       name,
       note: size[0] + ' × ' + size[2] + ' m',
       asset: 'land-' + id,
+      picture: 'land-' + id,
       load: () => variant('Terrain', id),
     }))
   function card(item) {
@@ -72,10 +47,6 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
     b.children[2].textContent = item.note ?? ''
     b.title = item.name + (item.note ? ' · ' + item.note : '')
     if (item.asset) b.dataset.asset = item.asset
-    b.preview = async () => {
-      const o = await item.load()
-      if (o && b.isConnected) thumbnail(o, b.firstChild)
-    }
     b.onclick = async () => {
       const o = await item.load()
       if (!o) return notify('This piece is too large to copy')
@@ -83,7 +54,7 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
       else choose(o, o.kind)
       mark(b)
     }
-    observer.observe(b)
+    thumbnail(b.firstChild, item.load, item.picture)
     return b
   }
   function mark(b) {
@@ -106,6 +77,7 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
           name: s.name,
           note: s.world,
           asset: id,
+          picture: id,
           load: () => variant('Platform', id),
         })
     for (const [id, s] of Object.entries(propStyles))
@@ -116,6 +88,7 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
           name: s.name,
           note: s.world,
           asset: id,
+          picture: id,
           load: () => variant('Prop', id),
         })
     for (const kind of gameplay) {
@@ -137,6 +110,7 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
         name,
         note: 'Any platform can use it',
         asset: 'material-' + id,
+        picture: 'material-' + id,
         load: () => variant('Platform', 'block', id),
       })
     if (level())
@@ -206,13 +180,13 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
   }
   const size = (o) => [o.w, o.d].map((n) => Math.round(n * 10) / 10).join(' × ') + ' m'
   async function savedItems() {
-    const keys = (await storage?.keys()) ?? [],
+    const keys = await store.keys(),
       prefix = 'kit:' + scope() + ':'
     // World files are built from kit pieces only, not copied meshes.
     const fits = async (k) => {
       if (!k.startsWith(prefix)) return false
       return (
-        !terrain.region.file || ['Platform', 'Prop', 'Terrain'].includes((await storage(k))?.kind)
+        !terrain.region.file || ['Platform', 'Prop', 'Terrain'].includes((await store.get(k))?.kind)
       )
     }
     const usable = await Promise.all(keys.map(async (k) => (await fits(k)) && k))
@@ -221,7 +195,7 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
       type: level() ? 'Saved for levels' : 'Saved for worlds',
       name: k.slice(prefix.length),
       load: async () => {
-        const o = await storage(k)
+        const o = await store.get(k)
         return { ...o, kind: o.kind ?? 'Replica' }
       },
     }))
@@ -247,8 +221,6 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
     const query = $('search').value.trim().toLowerCase()
     const items = await { kitTab: kitItems, nativeTab: sceneItems, savedTab: savedItems }[tab]()
     if (mine !== ticket) return
-    observer.disconnect()
-    pending.length = 0
     chips([...new Set(items.map((i) => i.category))])
     const visible = items.filter((i) =>
       query
@@ -304,9 +276,9 @@ export function createLibrary($, native, thumbnail, game, storage, tools) {
   for (const b of $('assetTabs').children) b.onclick = () => openTab(b.id)
   async function save(o) {
     const value = o.native ? native.replica(native.entries.get(o.id)) : o
-    if (!storage || !value) return notify('Cannot save this piece')
+    if (!value) return notify('Cannot save this piece')
     try {
-      await storage('kit:' + scope() + ':' + o.name, { ...value, name: o.name })
+      await store.set('kit:' + scope() + ':' + o.name, { ...value, name: o.name })
       notify('Saved to Assets › Saved · ' + o.name)
       if (tab === 'savedTab') filter()
     } catch {

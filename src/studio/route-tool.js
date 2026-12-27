@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { dispose, variant } from '../worlds/format/assets.js'
 import { buildGate, gateColours, gateStyles, layoutSteps, roleOf } from '../worlds/format/gates.js'
-import { node } from './hub.js'
+import { node } from './dom.js'
 
 // Routes are the short named courses in a world. A level has one, its course.
 // Each lists its steps in order. A step is a platform, a prop, or a spot on the
@@ -279,7 +279,6 @@ export function createRouteTool($, helpers, tools) {
           pitch: 0,
           yaw: 0,
           roll: 0,
-          parts: 12,
           id: step,
         })
       }

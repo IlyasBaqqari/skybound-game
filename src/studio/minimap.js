@@ -153,7 +153,8 @@ export function createMinimap(game, tools) {
             portalActive: false,
           },
     )
-    if (session.mode) $('mapCount').textContent = title()
+    // A course only has its name, which the window already shows.
+    $('mapCount').hidden = !!session.mode
   }
   function travel(e, canvas, { x, z, metres }) {
     const box = canvas.getBoundingClientRect()

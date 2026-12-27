@@ -174,15 +174,15 @@ export function createKit(game) {
     $('routesNote').textContent = level
       ? 'The order players run the level in. The clock starts with them, checkpoints save their place and the last step is the finish.'
       : 'Short named courses with a start, steps and an end. They appear on the map and keep best times.'
-    $('spawn').textContent = level ? 'Play from level start' : 'Play from world start'
+    $('spawn').title = level
+      ? 'Play from the start of the level'
+      : 'Play from the start of the world'
     const empty = Object.values(draft.edits).filter(
       (e) => e.kind === 'Collectible' && e.removed,
     ).length
     $('quota').textContent = level
       ? 'Course rings · Reset each run · No world rewards'
-      : (session.studioBlank
-          ? draft.objects.filter((o) => o.kind === 'Collectible').length
-          : worlds[i].total) -
+      : (file ? draft.objects.filter((o) => o.kind === 'Collectible').length : worlds[i].total) -
         empty +
         ' / ' +
         (file ? rules[file.rules] : worlds[i].total) +

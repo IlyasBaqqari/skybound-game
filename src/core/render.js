@@ -52,7 +52,7 @@ export function createRender({
     resolution.watch(now)
     const normalFov = followPlayer(dt)
     drawSuit()
-    drawEruption(region.isles && !session.studioBlank, now * 0.001)
+    drawEruption(region.isles, now * 0.001)
     if (player.crash && !session.paused) tide.drift(dt, pos)
     tide.draw(
       now * 0.001,

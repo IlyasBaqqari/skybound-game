@@ -8,8 +8,8 @@ import dash from '../../assets/levels/dash.webp'
 import run from '../../assets/levels/run.webp'
 import trials from '../../assets/levels/trials.webp'
 
-// What each set looks like on the board, in the order of `sets`.
-const cards = [
+// What each set looks like on the board, in the order of `sets`. Studio's menu uses the same views.
+export const cards = [
   {
     view: footwork,
     tilt: -1.6,

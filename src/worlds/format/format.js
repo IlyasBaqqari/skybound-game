@@ -229,7 +229,7 @@ export function read(file) {
   }
 
   const objects = []
-  const add = (kind, o) => objects.push({ kind, pitch: 0, yaw: 0, roll: 0, parts: 12, ...o })
+  const add = (kind, o) => objects.push({ kind, pitch: 0, yaw: 0, roll: 0, ...o })
   const named = (item, fallback) => (typeof item.name === 'string' ? item.name : fallback)
   for (const kind of ['Start', 'Portal']) {
     const key = kind.toLowerCase(),
@@ -498,7 +498,6 @@ function readTerrain(item, where, tools) {
     shape,
     ...body({ size, ...item, turn: undefined }, where, 900),
     yaw: amount(item.yaw, where + ' "yaw"', 0),
-    parts: 12,
     color: colour(item.color, where + ' "color"', '#ffffff'),
     sideColor: colour(item.sideColor, where + ' "sideColor"', null),
     effect: effectOf(item, where, false),

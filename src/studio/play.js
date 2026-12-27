@@ -4,7 +4,7 @@ import { items as equipmentList } from '../player/equipment.js'
 import { colliders, dispose, role } from '../worlds/format/assets.js'
 import { contains } from '../worlds/shared/areas.js'
 
-export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, music, onCollect) {
+export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, music) {
   const {
     actor,
     session,
@@ -44,13 +44,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
       race.score = worldProgress.size
     }
     game.update()
-    document.querySelector('#score small').textContent =
-      '/ ' +
-      (session.studioBlank && !session.mode
-        ? game.terrain.region.isles
-          ? 500
-          : 300
-        : game.rings.length)
+    document.querySelector('#score small').textContent = '/ ' + game.rings.length
   }
   function toggle(play) {
     active = play
@@ -85,7 +79,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
       Object.assign(abilities, owned)
       owned = null
     }
-    if (!session.mode && !session.studioBlank && !away) game.spares.refresh()
+    if (!session.mode && !away) game.spares.refresh()
   }
   // A world file is already built by the game itself, so nothing is added here.
   // Open ground is a place to stand here, not a fall.
@@ -222,10 +216,6 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
         if (kind === 'Checkpoint') {
           checkpoint = standing({ x: pos.x, y: pos.y, z: pos.z, heading: player.yaw })
           race.checkpoint = { ...checkpoint }
-        } else if (kind === 'Collectible' && session.studioBlank && !session.mode) {
-          race.score++
-          onCollect(o)
-          game.update()
         } else if (kind === 'Finish' && session.mode) ended = true
         else if (['Jump', 'Dash', 'Run'].includes(kind))
           abilities.store(kind === 'Run' ? 'surf' : kind.toLowerCase())

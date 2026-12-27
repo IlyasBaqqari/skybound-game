@@ -282,7 +282,7 @@ export function createShapes($, thumbnail, files, tools) {
           if (!next) return (name.value = p.name)
           store(mine.with(i, { ...p, name: next }), 'Renamed to ' + next)
         }
-        requestAnimationFrame(() => shot.isConnected && thumbnail(pieceOf(p), shot))
+        thumbnail(shot, () => pieceOf(p))
         return el(
           'div',
           { className: 'presetRow' },
