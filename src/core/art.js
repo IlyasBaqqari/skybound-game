@@ -217,22 +217,12 @@ const fragmentSetup = /* glsl */ `
 uniform sampler2D artDetail;
 uniform vec4 artMood;
 float artRim=1.;
-float artShade=1.;
 float artSun=1.;
 #ifndef ART_RUNNER
 uniform vec4 artCast[17];
 const float artGirth[13]=float[13](.27,.2,.18,.12,.115,.14,.115,.09,.12,.115,.14,.115,.09);
-void artShadow(vec3 world,vec3 face){
+void artShadow(vec3 world){
  vec3 q=world-artCast[0].xyz;
- // Directly below: a soft pool that marks where they'll land.
- float drop=-q.y;
- if(drop>-.3&&dot(q.xz,q.xz)<1.&&face.y>.2){
-  float reach=.46+.4*smoothstep(0.,6.,drop);
-  float pool=(1.-smoothstep(.12,reach,length(q.xz)))*smoothstep(-.3,-.12,drop)*smoothstep(.2,.6,face.y);
-  pool*=mix(.72,.42,smoothstep(0.,2.5,drop))*(1.-smoothstep(28.,46.,drop));
-  artShade*=1.-.7*pool;
-  artSun*=1.-.8*pool;
- }
  // Along the light: their own shape, crisp at the feet and softer with distance.
  float away=-dot(q,artCast[3].xyz);
  vec2 p=vec2(dot(q,artCast[1].xyz),dot(q,artCast[2].xyz));
@@ -272,7 +262,7 @@ float artFar=length(vViewPosition);
 artSun=1.-.2*smoothstep(.5,.78,texture2D(artDetail,artWorld.xz*.0021-artMood.x*vec2(.004,.0016)).r);
 #endif
 #ifndef ART_RUNNER
-if(artCast[0].w>0.)artShadow(artWorld,artNormal);
+if(artCast[0].w>0.)artShadow(artWorld);
 #endif
 #endif
 #ifdef ART_MATTER
@@ -478,7 +468,7 @@ void RE_Direct_Art(const in IncidentLight light,const in vec3 position,const in 
  }
 }
 void RE_IndirectDiffuse_Art(const in vec3 irradiance,const in vec3 position,const in vec3 n,const in vec3 v,const in vec3 cc,const in PhysicalMaterial m,inout ReflectedLight r){
- r.indirectDiffuse+=irradiance*RECIPROCAL_PI*m.diffuseColor*artShade;
+ r.indirectDiffuse+=irradiance*RECIPROCAL_PI*m.diffuseColor;
  vec3 up=viewMatrix[1].xyz;
  #if NUM_HEMI_LIGHTS > 0
  float edge=pow(1.-saturate(dot(n,v)),3.5)*smoothstep(-.35,.55,dot(n,up));
