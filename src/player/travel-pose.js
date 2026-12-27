@@ -9,8 +9,8 @@ const track = (keys) => ({
 })
 
 export const travels = {
-  // From 0 to 1 as the portal charges. It feels the light underfoot, looks about as the
-  // sparks close in, goes light on its feet, then gathers itself.
+  // From 0 to 1 as the portal charges. It lifts its chin as the light starts, looks
+  // about as the sparks close in, goes light on its feet, then gathers itself.
   wait: track([
     [0, {}],
     [0.14, { gaze: 0.24, fold: 0.05, arms: pair([0.08, 0.2, 0]), elbows: pair(0.4) }],
@@ -36,7 +36,7 @@ export const travels = {
         elbows: pair(0.5),
       },
     ],
-    // The pull lifts its arms and draws it up on to its toes.
+    // The pull lifts its arms and draws it up on to its toes, looking down.
     [
       0.74,
       {

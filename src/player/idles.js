@@ -12,12 +12,13 @@ export const rest = {
   soles: pair(0),
   arms: pair([0, 0.08, 0]),
   elbows: pair(0.22),
-  // Hips and waist turn, the chest folds forward and the whole body shortens or lengthens.
+  // Hips and waist turn, the chest leans back (forward below zero) and the whole body
+  // lengthens or shortens.
   twist: 0,
   coil: 0,
   fold: 0,
   stretch: 0,
-  // The head nods and looks round.
+  // The head tips up (down below zero) and looks round.
   gaze: 0,
   look: 0,
   // The hips drop or rise, and lean over one foot.
@@ -53,7 +54,7 @@ const habits = {
       [4.4, { arms: [hip, loose], elbows: [1.5, 0.22], sway: 0.02, look: -0.34, coil: -0.06 }],
     ],
   },
-  // Looks down and brushes the sand off its hands.
+  // Brushes the sand off its hands with its chin up.
   dust: {
     keys: [
       [0.8, { arms: pair([0.5, 0.12, 0.42]), elbows: pair(1.15), gaze: 0.18, fold: 0.04 }],
@@ -96,7 +97,7 @@ const habits = {
       },
     ],
   },
-  // Takes one deep breath, then checks the gauge on its wrist.
+  // Takes one deep breath, then raises the gauge on its wrist with its chin up.
   breathe: {
     keys: [
       [1.2, { arms: pair([0.02, 0.17, 0]), fold: -0.07, stretch: 0.014, gaze: -0.08 }],
@@ -131,7 +132,7 @@ const habits = {
       },
     ],
   },
-  // Brings a fist to its chest and bows its head.
+  // Brings a fist to its chest and stands tall, chin up.
   salute: {
     keys: [
       [0.7, { arms: [loose, [0.4, 0.4, 0.5]], elbows: [0.22, 1.2] }],

@@ -328,4 +328,3 @@ These were built on 27 December 2026. He called the branch "the graphics release
 - **Super Run respawn:** the leftover slope tilt described in [Transitions](#transitions) is cleared.
 - **Wingsuit rings:** already in place on respawn.
 - **Camera:** eases round walls. Fix jitter only: "Don't do a camera system overhaul".
-- **Idles and the portal wait:** some `gaze` and `fold` values in `idles.js` and `travel-pose.js` have the wrong sign, so poses meant to look down tip slightly up. Found on 27 December 2026 and left alone until he decides.
