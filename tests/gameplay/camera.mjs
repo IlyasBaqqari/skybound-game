@@ -7,7 +7,7 @@ for(const aspect of [1.6,.48]){
  const camera=new PerspectiveCamera(baseFov(aspect),aspect,.17,940)
  const platforms=[{kind:'tree',y:10},{kind:'bridge',y:6},{kind:'deck',bottom:4,y:5}]
  const chase=new FollowCamera(camera,{
-  height:()=>0,localPlatforms:()=>platforms,inside:(_,point)=>point.z>2
+  height:()=>0,solid:()=>null,localPlatforms:()=>platforms,inside:(_,point)=>point.z>2
  })
  const pose={pos:new Vector3(),camY:0,yaw:0,pitch:0,impact:0,flight:'',pull:0,incline:0}
  chase.follow(0,pose)

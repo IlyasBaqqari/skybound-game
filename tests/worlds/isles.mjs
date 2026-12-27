@@ -39,7 +39,8 @@ try{
  clearFlight();this.pad()
  },
  view(x,y,z,a,b){if(x!=null){pos.set(x,y,z);player.camY=y;player.yaw=a;runner.rotation.y=a;player.pitch=b;player.ground=null}frame(previous)},
- stats(){return [region.worldIndex,race.score,rings.length,new Set(rings.map(r=>r.ringId)).size,...closet.counts]},
+ // The three original worlds. World files add their own totals after them.
+ stats(){return [region.worldIndex,race.score,rings.length,new Set(rings.map(r=>r.ringId)).size,...closet.counts.slice(0,3)]},
  check(){
  const issues=[]
  let bankSlices=0

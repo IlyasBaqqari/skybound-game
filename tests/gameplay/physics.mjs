@@ -352,7 +352,8 @@ function run(){
  results.push(['landing',pos.toArray()])
  for(let l=1;l<=3;l++){
  build(l)
- pos.set(280,0,280);tick(35)
+ // Leaving only counts once they've been on the course.
+ tick();pos.set(280,0,280);tick(35)
  assert(transition.wipe&&pos.x===280,'bounds wipe')
  tick(25);assert(transition.wipe&&pos.x===0&&player.ground===race.start,'bounds reset')
  tick(70);assert(!transition.wipe,'bounds reveal');setTouchSprint(true)

@@ -263,7 +263,7 @@ const parts={
    const page=await tools()
    for(const id of ids.filter((_,i)=>i%3===n)){
     await refreshing(page,()=>page.evaluate(id=>skyboundDev.loadPreset(id),id))
-    const state=await page.evaluate(()=>({mode:game.session.mode,world:game.region.worldIndex,counts:[...game.closet.counts],tour:!!game.tour.active,lesson:!!document.querySelector('#lesson[open]'),crash:!!game.player.crash}))
+    const state=await page.evaluate(()=>({mode:game.session.mode,world:game.region.worldIndex,counts:game.closet.counts.slice(0,3),tour:!!game.tour.active,lesson:!!document.querySelector('#lesson[open]'),crash:!!game.player.crash}))
     const want={mode:0,world:0,tour:false,...expected[id]}
     for(const key of Object.keys(want))assert.deepEqual(state[key],want[key],id+' '+key)
     assert(!state.crash,id)
@@ -292,12 +292,12 @@ const parts={
   await showTools(page)
   const was=await page.evaluate(()=>was)
   await tab(page,'Collectibles')
-  await page.getByRole('button',{name:'One before Portal, 199 rings'}).click()
+  await page.getByRole('button',{name:'One before Portal, 199 rings'}).first().click()
   assert.match(await page.textContent('.dtStats'),/Rings 199\/300/)
   assert.deepEqual(await saveOf(page),real,'edits wait for Apply')
   await page.getByRole('button',{name:'Discard'}).click()
   assert.match(await page.textContent('.dtStats'),/Rings [1-9]\/300/)
-  await page.getByRole('button',{name:'One before Portal, 199 rings'}).click()
+  await page.getByRole('button',{name:'One before Portal, 199 rings'}).first().click()
   await tab(page,'Campaign & Jigsaws')
   await page.getByRole('button',{name:'Complete All 28'}).click()
   assert.match(await page.textContent('.dtStats'),/Levels 28\/28/)
