@@ -2,6 +2,8 @@ import * as T from 'three'
 import { mechanics } from '../core/mechanics.js'
 import { createBadges } from './badges.js'
 import { createOrb } from '../effects/orb.js'
+import { drawFlowBar } from '../ui/flow-bar.js'
+import { flowInFlight } from '../ui/flow-text.js'
 
 export const sliceSlotCost = 450
 export const types = {
@@ -39,7 +41,6 @@ function drawSlot(slot, power, next) {
   )
   slot.innerHTML = power ? powerIcon(power) : ''
 }
-const cells = $('cells').children
 // Playground pickups are only a few pixels tall beyond this many metres.
 const viewRange = 180
 export class Abilities {
@@ -71,7 +72,7 @@ export class Abilities {
   }
   link(n) {
     const { chainStart, chainNext } = mechanics.flow
-    if (n >= 3) this.gain(n === 3 ? chainStart : chainNext)
+    return n >= 3 ? this.gain(n === 3 ? chainStart : chainNext) : 0
   }
   get solved() {
     return Number(this.has('jump')) + Number(this.has('dash')) + Number(this.has('surf'))
@@ -108,9 +109,16 @@ export class Abilities {
     return power ? (this.twoStage ? power.chargeTime : power.stageOneTime) : 1
   }
   // Points banked while Flow Charge runs would start the next one early.
+  // Returns how many of them fitted.
   gain(n) {
-    if (this.flowing) return
-    this.points = Math.min(mechanics.flow.gaugeSize, this.points + n)
+    if (this.flowing) return 0
+    const before = this.points
+    this.points = Math.min(mechanics.flow.gaugeSize, before + n)
+    return this.points - before
+  }
+  // Whether a chain has anywhere to put its Flow.
+  get hasRoom() {
+    return !this.flowing && !this.full
   }
   get full() {
     return this.points >= mechanics.flow.gaugeSize
@@ -251,7 +259,7 @@ export class Abilities {
       }
     }
   }
-  draw(yaw, chain = 0, remaining = 0, span = 20, grade = 0, flowTime = 0, banked = 0, pos = null) {
+  draw(yaw, remaining = 0, span = 20, grade = 0, flowTime = 0, banked = 0, pos = null) {
     const now = performance.now(),
       time = now * 0.003
     this.frame = Math.min(0.1, (now - this.drawn) / 1000)
@@ -267,7 +275,13 @@ export class Abilities {
       p.root.position.set(p.x, p.y + 0.18 * Math.sin(time + p.x), p.z)
       p.orb.show(p.open, p.cooldown === Infinity, now * 0.001, this.frame)
     }
-    const full = this.full && !flowTime,
+    // A Flow Charge drains the bar smoothly. Points still flying in from a jump don't show yet.
+    const size = mechanics.flow.gaugeSize,
+      stored = flowTime
+        ? (size * flowTime) / mechanics.flow.chargeTime
+        : this.points - flowInFlight()
+    drawFlowBar(stored, flowTime > 0, this.frame)
+    const full = stored >= size && !flowTime,
       running = remaining > 0 && this.charge === null && !banked,
       kind = running ? 'surf' : this.armed
     meter.classList.toggle('full', full)
@@ -290,59 +304,46 @@ export class Abilities {
             ? 0.6
             : this.flash * 1.72
     }
-    const size = mechanics.flow.gaugeSize
-    const pending = !flowTime && chain < 3 ? chain : 0
-    // One block for each point the gauge holds.
-    while (cells.length < size) $('cells').append(document.createElement('i'))
-    while (cells.length > size) cells[size].remove()
-    // Points can be part of a block, and a Flow Charge drains through them smoothly.
-    const filled = flowTime ? (size * flowTime) / mechanics.flow.chargeTime : this.points
-    for (let i = 0; i < size; i++) {
-      const fill = T.MathUtils.clamp(filled - i, 0, 1).toFixed(2)
-      if (cells[i].dataset.fill !== fill) {
-        cells[i].dataset.fill = fill
-        cells[i].style.setProperty('--fill', fill)
-      }
-      cells[i].classList.toggle('on', +fill > 0)
-      cells[i].classList.toggle('pending', i >= filled && i < Math.round(filled + pending))
-    }
     if (kind || slots) {
       const info = types[kind] || { color: '#b5c8db' }
       meter.style.setProperty('--ability', info.color)
       $('ready').style.setProperty('--next', types[this.stack[0]]?.color || info.color)
-      const burn = T.MathUtils.clamp(grade, 0, 1)
-      const bar = $('charge').firstChild
       // A steep climb burns through a run faster, and turns it redder.
-      bar.style.background = running
-        ? 'hsl(' + (49 - 33 * burn) + ' 100% ' + (56 - 12 * burn) + '% / .62)'
-        : ''
+      const burn = Math.round(T.MathUtils.clamp(grade, 0, 1) * 20) / 20
+      $('ready').style.setProperty(
+        '--live',
+        running ? `hsl(${48 - 34 * burn} 100% ${56 - 6 * burn}%)` : info.color,
+      )
       $('ready').classList.toggle('running', running)
 
       // Collection order from the left. The oldest is next and stands out.
       const icons = $('stack').children
+      const shown = Math.max(1, slots, this.stack.length)
+      $('ready').style.setProperty('--slots', shown)
       for (let i = 0; i < icons.length; i++) {
         const stored = this.stack[i]
-        icons[i].hidden = !stored && i >= slots
+        icons[i].hidden = i >= shown
         drawSlot(icons[i], stored, i === 0)
       }
       const pending = this.charge === null
       $('ready').style.setProperty('--stage-one', this.stageOneAt * 100 + '%')
       $('ready').dataset.stage = banked ? 2 : pending ? '' : this.chargeStage
-      $('chargeStage').textContent = banked
-        ? Math.ceil(banked) + ' s'
+      const left = running ? remaining : banked
+      const label = left
+        ? Math.ceil(left) + ' s'
         : pending
           ? ''
           : ['Hold', 'I', 'II'][this.chargeStage]
-      bar.style.transform =
-        'scaleX(' +
-        (running
-          ? remaining / span
-          : banked
-            ? banked / mechanics.superJump.bankTime
-            : pending
-              ? 0
-              : this.charge / this.duration) +
-        ')'
+      // The last reading stays while the case closes over it.
+      if (label) $('chargeStage').textContent = label
+      const fill = running
+        ? remaining / span
+        : banked
+          ? banked / mechanics.superJump.bankTime
+          : pending
+            ? 0
+            : this.charge / this.duration
+      $('charge').firstChild.style.transform = `translateX(${(fill - 1) * 100}%)`
     }
   }
 }

@@ -16,8 +16,7 @@ export function createJumps({ actor, progress, practiceRuns, feedback, terrain }
     }
     player.chain = fast ? player.chain + 1 : 0
     if (player.chain) {
-      showFlow(player.chain)
-      abilities.link(player.chain)
+      showFlow(player.chain, abilities.link(player.chain), abilities.hasRoom)
     }
   }
   function nextCourseDeck() {

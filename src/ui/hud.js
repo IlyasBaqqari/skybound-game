@@ -311,34 +311,28 @@ function drawAltitude({ value, depth, showing, color, note }) {
 
 export function drawFlight(context, state) {
   const { ground, flight, boostJump } = context
-  const { autoChute, vy, gravity, swimming, canFly, y, clearance, surfaceLevel, afloat, terrain } =
-    state
-  const { item, prepared, dome, flowReady } = state
-  const elevated = terrain !== null
+  const { autoChute, vy, gravity, swimming, canFly, y, clearance, surfaceLevel, afloat } = state
+  const { item, prepared, dome, flowReady, badDrop } = state
   const safeDrop = clearance < HARD_FALL || afloat
-  const base = elevated ? terrain : y - clearance
-  const value = swimming ? Math.max(0, surfaceLevel - y) : Math.max(0, y - base)
   drawAltitude({
-    value,
+    value: Math.max(0, swimming ? surfaceLevel - y : clearance),
     depth: !!swimming,
-    showing: !!swimming || !!flight || value > 1.5,
+    showing: !!swimming || !!flight,
     ...(swimming || afloat
       ? { color: '#80d7e1', note: swimming ? 'Depth' : 'Over water' }
-      : flight
-        ? safeDrop
-          ? { color: '#82e2bf', note: 'Safe to land' }
-          : { color: '#f28a6b', note: 'Too high to land' }
-        : value > HARD_FALL && !ground
-          ? { color: '#f28a6b', note: 'Hard landing' }
-          : value > mechanics.flight.minHeight && item
-            ? { color: '#82e2bf', note: 'Glide ready' }
-            : { color: '#f6c46a', note: '' }),
+      : safeDrop
+        ? { color: '#82e2bf', note: 'Safe to land' }
+        : { color: '#f28a6b', note: 'Too high to land' }),
   })
+  // On foot, height only matters when a fall is going to hurt.
+  const falling = badDrop > 0 && !flight && !swimming
+  $('fall').classList.toggle('show', falling)
+  if (falling) $('fall').querySelector('b').textContent = Math.round(badDrop) + ' m'
   const suitOn = flight === 'opening' || flight === 'glide',
     chuteOn = flight === 'chute' || flight === 'land'
   const canQueue =
     boostJump && vy > 0 && clearance + (vy * vy) / (2 * gravity) > mechanics.flight.minHeight
-  const label = flightHint(context, state, canQueue, safeDrop)
+  const label = mechanics.hud.hints ? flightHint(context, state, canQueue, safeDrop) : ''
   $('air').hidden = !label
   $('air').textContent = !label
     ? ''
@@ -360,6 +354,8 @@ export function drawFlight(context, state) {
   flightButton(button, on, on && !suitOn ? 'Stow ' + name.toLowerCase() : name)
   $('gearChip').hidden = !item
   $('gearChip').classList.toggle('on', on)
+  // There's still room to open it and be saved.
+  $('gearChip').classList.toggle('saves', falling && !on && clearance > mechanics.flight.minHeight)
   $('gearChip').querySelector('span').textContent = dome
     ? 'Parachute open'
     : prepared && !flight
