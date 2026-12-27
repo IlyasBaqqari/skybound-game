@@ -611,6 +611,7 @@ const { step } = createSimulation({
   gates,
   checkPracticeGates,
   groundTint: (x, z, out) => tint(x, z, out),
+  poses: avatar.poses,
 })
 
 // Layouts supply geometry. Gate and practice checks run in the simulation.

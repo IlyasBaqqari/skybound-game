@@ -405,6 +405,7 @@ export function createLocomotion({
       poses.stride(player.phase, velocity)
       player.stood = velocity < 0.1 ? player.stood + dt : 0
       poses.rest(player.stood, dt)
+      poses.beckon(player.beckoned, dt)
     } else {
       // A jump counts as moving, so the next habit waits its full time again.
       player.stood = 0

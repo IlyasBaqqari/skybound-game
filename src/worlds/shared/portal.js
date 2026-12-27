@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { kinds, particlePool } from '../../effects/particles.js'
 import { createLightning, createRibbons } from '../../effects/energy.js'
 import { portalLight } from './portal-light.js'
+import { portalTravel, travelTime } from './portal-travel.js'
+import { beatCount, portalPrompt } from '../../ui/portal-prompt.js'
 import '../../../styles/portal.css'
 
 const $ = (id) => document.getElementById(id)
@@ -162,13 +164,14 @@ void main(){
   )
   beam.position.y = 2.78
   root.add(beam)
-  const sparks = particlePool(root, 72, 3)
+  const sparks = particlePool(root, 108, 3)
   // Hoops of light climb the beam, and arcs jump to the runner as it charges.
   const HOOPS = 4,
     STEPS = 49
   const hoops = createRibbons(root, HOOPS, STEPS)
   const loop = Array.from({ length: STEPS }, () => new T.Vector3())
   const arcs = createLightning(root, 7)
+  const travelFX = portalTravel(root)
   function arc(from, to) {
     const a = Math.random() * 2 * Math.PI,
       b = a + 1.4 * (Math.random() - 0.5)
@@ -187,7 +190,7 @@ void main(){
   const anchor = new T.Vector3()
   const waitSeconds = 2.5
   const menu = $('worlds'),
-    hint = $('portalHint'),
+    prompt = portalPrompt($('portalHint'), waitSeconds),
     glow = $('zap')
   let current = 0,
     block = false,
@@ -205,7 +208,8 @@ void main(){
     beam.scale.y = 1
     beam.position.y = 2.78
     glow.style.opacity = 0
-    hint.hidden = readout.hidden = true
+    readout.hidden = true
+    prompt.hide()
   }
   function arrive() {
     phase = 'in'
@@ -301,7 +305,7 @@ void main(){
       phase = 'reveal'
       time = 0
       charge = 0
-      hint.hidden = true
+      prompt.hide()
       document.body.classList.add('reveal')
     },
     get cinematic() {
@@ -345,6 +349,14 @@ void main(){
     get busy() {
       return !!phase
     },
+    // How far it has charged under the runner, from 0 to 1.
+    get charge() {
+      return phase ? 0 : charge
+    },
+    // Taken and brought back, the runner is posed by the portal alone.
+    pose(poses) {
+      if (phase === 'out' || phase === 'in') poses.travel(phase, time)
+    },
     get zoom() {
       return charge * 21
     },
@@ -380,26 +392,27 @@ void main(){
       const near = Math.abs(pos.y - root.position.y) < 3
       if (d > 5.6) block = false
       if (phase === 'out') {
-        if ((time += dt) >= 0.28) {
+        if ((time += dt) >= travelTime.out) {
           phase = 'menu'
+          prompt.hide()
           select(counts)
         }
       } else if (phase === 'in') {
-        charge = Math.max(0, 1 - (time += dt) / 0.68)
-        if (!charge) phase = ''
+        time += dt
+        charge = Math.max(0, 1 - time / 0.5)
+        if (time >= travelTime.in) phase = ''
       } else if (!phase) {
         const inside = eligible && near && d < 4 && ready && !block
         charge = inside ? Math.min(1, charge + dt / waitSeconds) : 0
-        hint.hidden = !inside
-        if (inside) hint.textContent = 'Travel in ' + ((1 - charge) * waitSeconds).toFixed(1) + ' s'
         if (charge >= 1 - 1e-8) {
           phase = 'out'
           time = 0
-          hint.hidden = true
-        }
+          prompt.launch()
+        } else if (inside) prompt.show(charge)
+        else prompt.hide()
       }
     },
-    draw(dt, runner, shadow, camera) {
+    draw(dt, { runner, body, shadow }, camera) {
       runner.scale.setScalar(1)
       if (!root.visible) return
       // Project the locked portal's marker from a point above its hub.
@@ -424,23 +437,21 @@ void main(){
         }
       }
       clock += dt
-      const zap =
-        phase === 'out'
-          ? Math.min(1, time / 0.19)
-          : phase === 'menu'
-            ? 1
-            : phase === 'in'
-              ? Math.max(0, 1 - time / 0.29)
-              : 0
-      runner.scale.set(maxScale(zap), 1 + zap * 1.8, maxScale(zap))
-      if (zap >= 1 || this.cutaway) {
+      const beat = ((charge * beatCount) % 1) * (waitSeconds / beatCount),
+        [tall, wide, lift] = travelFX.shape(phase, time, phase ? 0 : charge, beat)
+      runner.scale.set(wide, tall, wide)
+      if (phase) body.position.y = lift / tall
+      // Gone once it's a thread, and wherever another camera has taken over.
+      const zap = T.MathUtils.clamp((1 - wide) / 0.96, 0, 1)
+      if (phase === 'menu' || zap >= 1 || this.cutaway) {
         runner.visible = false
         shadow.visible = false
-      }
-      glow.style.opacity = charge
+      } else if (lift > 1) shadow.visible = false
+      // Slow to build, so the runner stays clear until the end.
+      glow.style.opacity = charge ** 2
       const flash = this.cinematic ? Math.max(0, 1 - Math.abs(time - reveal.ignite - 0.14) * 5) : 0
       if (flash) glow.style.opacity = flash * 0.81
-      glow.style.setProperty('--flash', flash || Math.sin(zap * Math.PI) * 0.92)
+      glow.style.setProperty('--flash', flash || travelFX.flash() * 0.5)
       beam.material.uniforms.fade.value = this.cutaway
         ? 1
         : 0.26 +
@@ -454,6 +465,7 @@ void main(){
         beam.material.uniforms.fade.value *= Math.exp(
           -((scene.fog.density * root.position.distanceTo(camera.position)) ** 2),
         )
+      beam.scale.x = beam.scale.z = travelFX.girth(phase, time)
       beam.material.uniforms.time.value = clock
       beam.material.uniforms.charge.value = charge
       const seen = Math.exp(-((scene.fog.density * root.position.distanceTo(camera.position)) ** 2))
@@ -483,6 +495,23 @@ void main(){
       sparks.begin()
       if (ready)
         sparks.put(kinds.pool, 0, 0.4, 0, 9.5, 0xff8a1e, (0.26 + 0.3 * charge) * seen, 0, 0, 1)
+      travelFX.draw(dt, phase, time, sparks, seen)
+      // A ring closes in on the runner with each beat.
+      if (charge && !phase) {
+        const t = (charge * beatCount) % 1
+        sparks.put(
+          kinds.wave,
+          0,
+          0.42,
+          0,
+          3.7 - 2.9 * t * t,
+          0xffd98a,
+          Math.sin(Math.PI * t),
+          0.3,
+          0,
+          1,
+        )
+      }
       if (this.cinematic)
         waves.forEach(({ delay, length, reach, color }, i) => {
           const start = reveal.ignite + delay,
@@ -529,4 +558,3 @@ void main(){
     },
   }
 }
-const maxScale = (t) => Math.max(0.001, 1 - t)

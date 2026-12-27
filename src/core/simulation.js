@@ -33,6 +33,7 @@ export function createSimulation({
   gates,
   checkPracticeGates,
   groundTint,
+  poses,
 }) {
   const { releasePower } = charging
   const { waterAt, wet } = water
@@ -98,11 +99,13 @@ export function createSimulation({
           ? keys.has('KeyS') || keys.has('ArrowDown') || controls.stickZ > 0.3
           : !controls.stickZ && !['KeyW', 'KeyS', 'ArrowUp', 'ArrowDown'].some((k) => keys.has(k)))
       portal.tick(dt, pos, still, closet.counts)
+      player.beckoned = portal.charge
       if (portal.busy) {
         resetInput()
+        portal.pose(poses)
         return
       }
-    }
+    } else player.beckoned = 0
     movePlayer(dt)
     kickDust(dt)
     takeoff.step(dt)

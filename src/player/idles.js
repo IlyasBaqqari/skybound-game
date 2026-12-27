@@ -6,7 +6,7 @@ import { mechanics } from '../core/mechanics.js'
 const { sin, max, min, PI } = Math
 const pair = (a, b = a) => [a, b]
 // Limbs are listed left then right. Legs and arms are [forward, out, turned in].
-const rest = {
+export const rest = {
   legs: pair([0, 0.03, 0]),
   knees: pair(0.1),
   soles: pair(0),

@@ -81,7 +81,7 @@ export function createView({
     })
     runner.visible = camera.position.distanceTo(aim) > 1.18
     shadow.visible = !player.crash?.burst
-    portal.draw(session.paused ? 0 : dt, runner, shadow, camera)
+    portal.draw(session.paused ? 0 : dt, avatar, camera)
     if (tour.active) tour.frame(camera, aim, runner, shadow)
     else if (portal.cutaway) portal.frameCamera(camera)
     else if (portal.pull) {

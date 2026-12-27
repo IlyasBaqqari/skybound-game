@@ -56,6 +56,8 @@ export function createPlayer(avatar, abilities) {
     // holds anyway, and the last jump off a slide.
     sliding: false,
     slipping: false,
+    // How far a portal underfoot has charged, from 0 to 1.
+    beckoned: 0,
     loose: 0,
     wedge: null,
     // Slid back down a hill they are still beside, so it won't be climbed again.

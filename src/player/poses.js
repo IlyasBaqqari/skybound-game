@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { idlePose } from './idles.js'
+import { travels } from './travel-pose.js'
 import { suitOpening } from './suit-opening.js'
 import { gaits, beat, bounce, weights } from './gait.js'
 
@@ -125,6 +126,21 @@ export function createPoses({ body, limbs, pose }) {
     }
     shown = next ? 1 : max(0, shown - dt * 3)
     if (shown) cover('ground', habit, smoothstep(shown, 0, 1))
+  }
+
+  // Reacting to a portal as it charges, from 0 to 1. Stepping off lets it go.
+  let lured = 0,
+    lure = 0
+  function beckon(charge, dt) {
+    if (charge) lured = charge
+    lure = charge ? min(1, lure + dt * 5) : max(0, lure - dt * 4)
+    if (lure) cover('ground', flow(travels.wait, lured), smoothstep(lure, 0, 1))
+  }
+
+  // Being taken by a portal, `out` or `in`, so many seconds after it starts.
+  function travel(way, seconds) {
+    lure = 0
+    hold('ground', flow(travels[way], seconds))
   }
 
   // Drops a habit at once. What comes next eases in by itself.
@@ -999,6 +1015,8 @@ export function createPoses({ body, limbs, pose }) {
     superLeap,
     wallRun,
     rest,
+    beckon,
+    travel,
     stir,
     climb,
     swim,

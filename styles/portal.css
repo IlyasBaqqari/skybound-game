@@ -1,5 +1,19 @@
 #zap{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;box-shadow:inset 0 0 24vmin 8vmin #ea531a;background:rgba(255,213,120,var(--flash,0))}
-#portalHint{position:fixed;left:50%;transform:translateX(-50%);top:21%;z-index:2;border:1px solid #f3b05e;color:#f7d492;background:#14292feb;border-radius:18px;font-weight:700;white-space:nowrap;padding:8px 16px;pointer-events:none}
+/* The count as a portal charges: a ring that fills, a number that bounces and a short line. */
+#portalHint{position:fixed;left:50%;top:max(9%,18px);z-index:2;translate:-50% 0;display:grid;justify-items:center;gap:8px;pointer-events:none;transform-origin:50% 40%;animation:hintIn .42s cubic-bezier(.2,1.5,.4,1)}
+#portalHint div{position:relative;display:grid;place-items:center;width:104px;height:104px;border-radius:50%;background:var(--dark);box-shadow:var(--shade)}
+#portalHint svg{position:absolute;inset:0;width:100%;height:100%;stroke-width:7;rotate:-90deg}
+#portalHint circle{stroke:var(--control)}
+#portalHint circle+circle{stroke:var(--gold);stroke-dasharray:1;animation:hintFill var(--wait) linear both}
+#portalHint b{font:var(--title);font-size:66px;line-height:1;color:var(--cream);padding-right:.1em}
+#portalHint span{font:var(--title);font-size:25px;line-height:1;text-transform:uppercase;color:var(--cream);padding:7px 14px 8px;border-radius:var(--round-m);background:var(--dark);box-shadow:var(--shade)}
+#portalHint.away{animation:hintAway .34s cubic-bezier(.5,-.4,.8,.5) both}
+#portalHint.away circle+circle{animation:none}
+@keyframes hintIn{from{transform:translateY(-30px) scale(.5);opacity:0}}
+@keyframes hintFill{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes hintAway{45%{transform:translateY(8px) scale(1.12,.84)}100%{transform:translateY(-150px) scale(.5,1.7);opacity:0}}
+@media(max-height:480px){#portalHint{top:12px;gap:5px}#portalHint div{width:74px;height:74px}#portalHint b{font-size:46px}#portalHint span{font-size:19px}}
+@media(prefers-reduced-motion:reduce){#portalHint,#portalHint.away{animation:none}#portalHint.away{opacity:0}}
 #worlds{margin:auto;width:min(800px,94vw);padding:24px;text-align:center;max-height:96dvh;overflow:auto;}
 #worlds h2{text-transform:uppercase;font:italic 800 39px 'Barlow Condensed';margin:4px 0 18px;}
 #portalStatus{color:#f5bb73}
