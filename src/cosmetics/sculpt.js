@@ -33,6 +33,9 @@ for (const k of [-1, 1]) {
   pivots['fore' + k] = [k * 0.415, 0.99, 0]
 }
 
+// Whatever floats round the head, such as a halo, and anything in orbit about that.
+pivots.charm = pivots.orb = [0, 1.9, 0]
+
 // The order the whole runner's bones are listed in.
 export const bones = Object.keys(pivots)
 

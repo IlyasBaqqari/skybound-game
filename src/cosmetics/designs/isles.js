@@ -90,7 +90,9 @@ export function diver(s) {
   legs(s, { shaft: 'shell' })
   s.on('head')
   s.block('helm', [0, 1.62, 0], [0.82, 0.77, 0.76], { r: 0.29, power: 3, seg: 40, bulge: 0.04 })
-  s.block('glass', [0, 1.612, -0.335], [0.55, 0.54, 0.2], { r: 0.095, power: 2.7, seg: 32 })
+  // Domed glass, with a collar behind the rim to seat it in the helmet.
+  s.ball('glass', [0, 1.612, -0.33], [0.276, 0.276, 0.13], { seg: 40 })
+  s.ring('plate', [0, 1.612, -0.345], 0.29, [0.044, 0.05], [0, 0, 0], { step: 3, seg: 10 })
   s.ring('plate', [0, 1.612, -0.392], 0.293, [0.05, 0.042], [0, 0, 0], { step: 3, seg: 12 })
   for (let i = 0; i < 8; i++) {
     const a = ((i + 0.5) * PI) / 4
@@ -275,7 +277,7 @@ export function macaw(s, index) {
 }
 
 function sun(s) {
-  s.on('head')
+  s.on('charm')
   s.ring('plate', [0, 1.89, 0.371], 0.505, [0.042, 0.03], [0, 0, 0], { step: 4, seg: 10 })
   for (let j = 0; j < 11; j++) {
     const a = (j * PI) / 10,
@@ -287,6 +289,7 @@ function sun(s) {
       [0, 0, a - PI / 2],
     )
   }
+  s.on('head')
   s.block('light', [0, 1.86, -0.385], [0.14, 0.14, 0.07], {
     r: 0.024,
     power: 6,

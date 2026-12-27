@@ -72,14 +72,29 @@ const feel = {
 // Play sets a target pose on the body, legs and arms. This turns it into movement:
 // limbs swing through to it, the chest counters the hips, landings squash, jumps
 // stretch, and the head and eyes keep watching where the runner is going.
-export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride, pose }) {
+export function createMotion({
+  body,
+  rig,
+  chest,
+  head,
+  charm,
+  orb,
+  eyes,
+  limbs,
+  wind,
+  stride,
+  pose,
+}) {
   const squash = spring(260, 17),
     sway = spring(90, 13),
     pitch = spring(120, 15),
     turnLean = spring(70, 12),
     dip = spring(210, 19),
     trunk = spring(150, 15),
-    look = spring(110, 16)
+    look = spring(110, 16),
+    hover = spring(62, 7.5),
+    trail = spring(46, 8.5),
+    tip = spring(40, 6)
   // `clock` hurries in a wind, for loose cloth. `real` keeps time for the visor.
   let clock = 0,
     real = 0,
@@ -106,7 +121,9 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     glanceTo = 0,
     nextGlance = 3,
     wideEyes = 0,
-    hurry = 12
+    hurry = 12,
+    circling = 0
+  const charmAt = charm.position.clone()
   const goal = new T.Vector3(),
     palm = new T.Vector3(),
     turned = new T.Quaternion(),
@@ -203,6 +220,26 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     lift = damp(lift, 0, 7, dt)
     flutter = damp(flutter, 0.1, 7, dt)
     wind.set(clock * 2.2, lift, flutter, 0)
+    levitate(dt, 0, 0, 0, 0)
+  }
+
+  // A halo or a sun hangs in the air by itself, so it lags a little behind every jump and
+  // sprint, swings past when they end, and is never quite still.
+  function levitate(dt, rise, speed, lean, calm) {
+    const bob = calm * (0.011 * sin(real * 1.7) + 0.004 * sin(real * 2.9 + 1))
+    charm.position.set(
+      charmAt.x,
+      charmAt.y + bob + hover.step(clamp(-rise * 0.0065, -0.045, 0.06), dt),
+      charmAt.z + max(-0.008, trail.step(clamp(speed * 0.0042, 0, 0.05), dt)),
+    )
+    charm.rotation.x = trail.value * 1.5 + calm * 0.012 * sin(real * 1.3)
+    charm.rotation.z = tip.step(clamp(lean * 0.3, -0.09, 0.09), dt) + calm * 0.016 * sin(real * 1.1)
+    if (!pose.orbit) return
+    circling = (circling + calm * dt * (0.7 + min(speed, 20) * 0.05)) % (2 * PI)
+    const { centre, axis } = pose.orbit
+    orb.quaternion.setFromAxisAngle(waist.fromArray(axis), circling)
+    orb.position.fromArray(centre).sub(waist.fromArray(charm.userData.pivot))
+    orb.position.sub(waist.copy(orb.position).applyQuaternion(orb.quaternion))
   }
 
   // `speed` is along the ground and `rise` is vertical, in metres a second. `mode` names
@@ -461,6 +498,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
       stride.setComponent(i * 2, max(0, push_))
       stride.setComponent(i * 2 + 1, max(0, -push_))
     })
+    levitate(dt, rise, speed, lean, still ? 0 : 1)
     // Air and gravity pull loose cloth one way. Find it in the body's own frame.
     const tilt = -body.rotation.x,
       down = -1 - rise * 0.085,

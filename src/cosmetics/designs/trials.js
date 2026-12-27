@@ -252,8 +252,15 @@ export function stardust(s) {
   s.block('glass', [0, 1.665, -0.215], [0.76, 0.6, 0.55], { r: 0.26, power: 2.8, seg: 40 })
   s.rim('trim', [0, 1.665, -0.385], [0.375, 0.3], [0.045, 0.026], { shape: 2.9, wrap: 0.13 })
   eyes(s, { x: 0.14, y: 1.655, z: -0.487, size: [0.085, 0.13] })
-  s.ring('plate', [0, 1.735, 0.05], 0.6, 0.024, [1.22, 0, 0], { step: 4, seg: 8 })
+  // The ring floats, and a small moon goes slowly round it.
+  const centre = [0, 1.735, 0.05],
+    tilt = 1.22
+  s.on('charm')
+  s.ring('plate', centre, 0.6, 0.024, [tilt, 0, 0], { step: 4, seg: 8 })
+  s.on('orb')
   s.ball('light', [0.45, 1.875, 0.42], [0.055, 0.055, 0.055], { seg: 14 })
+  s.notes.orbit = { centre, axis: [0, -sin(tilt), cos(tilt)] }
+  s.on('head')
   for (const k of sides) {
     s.block('trim', [k * 0.425, 1.66, 0.03], [0.1, 0.36, 0.29], { r: 0.045, power: 3 })
     s.block('light', [k * 0.476, 1.66, 0.03], [0.016, 0.18, 0.045], { r: 0.007 })

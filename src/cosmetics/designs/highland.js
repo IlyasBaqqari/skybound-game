@@ -209,6 +209,7 @@ function royal(s) {
     turn: [0, 0, PI / 4],
     power: 6,
   })
+  s.on('charm')
   s.ring('plate', [0, 2.18, 0.025], 0.4, [0.03, 0.02], [1.41, 0, 0], { step: 3 })
   s.ring('light', [0, 2.18, 0.025], 0.372, 0.008, [1.41, 0, 0], { step: 3, seg: 5 })
 }

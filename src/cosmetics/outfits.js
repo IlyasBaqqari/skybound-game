@@ -346,7 +346,9 @@ export function makeRunner() {
     return group
   }
   const chest = joint('torso', rig),
-    head = joint('head', chest)
+    head = joint('head', chest),
+    charm = joint('charm', head),
+    orb = joint('orb', charm)
   // Flight gear is worn on the chest, drawn from the feet up like the body.
   const back = new T.Group()
   back.position.set(...pivots.torso.map((v) => -v))
@@ -407,12 +409,25 @@ export function makeRunner() {
     dye(colors, cloth)
     showDesign(body, index)
     pose.habit = habits.get(designs[index])
+    pose.orbit = suit.geometry.userData.orbit
     face.draw(suit.geometry.userData.eyes)
   }
 
   // Filled in by the poses in play. See poses.js.
   const pose = { kind: '', knees: null, elbows: null, spin: 0, twist: 0, coil: 0 }
-  const articulate = createMotion({ body, rig, chest, head, eyes: face, limbs, wind, stride, pose })
+  const articulate = createMotion({
+    body,
+    rig,
+    chest,
+    head,
+    charm,
+    orb,
+    eyes: face,
+    limbs,
+    wind,
+    stride,
+    pose,
+  })
   wear(0)
   return {
     body,

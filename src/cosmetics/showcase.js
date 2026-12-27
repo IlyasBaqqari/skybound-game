@@ -117,7 +117,9 @@ export function createShowcase(gl, stage, paint) {
     }
     sheet.computeVertexNormals()
     const drumUv = drum.geometry.attributes.uv
-    for (let i = 0; i < drumUv.count; i++) drumUv.setXY(i, drumUv.getY(i), drumUv.getX(i) * 2)
+    // Only round the side. The ends come after it and keep a whole spiral each.
+    const side = 2 * (drum.geometry.parameters.radialSegments + 1)
+    for (let i = 0; i < side; i++) drumUv.setXY(i, drumUv.getY(i), drumUv.getX(i) * 2)
     // A stitched hem weighs down the loose end.
     const hem = new T.Mesh(new T.CapsuleGeometry(0.024, width, 4, 10), ends)
     hem.rotation.z = Math.PI / 2
