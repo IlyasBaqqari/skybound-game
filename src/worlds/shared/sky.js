@@ -314,6 +314,8 @@ export function createSky({ geometry, scene, getFocus }) {
     const gores = 12
     for (let i = 0; i < gores; i++) {
       const profile = [
+        // Closed at the mouth, since nothing is drawn inside.
+        [0, -2.05],
         [0.44, -2.2],
         [0.72, -1.7],
         [1.2, -1.05],

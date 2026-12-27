@@ -107,7 +107,8 @@ export function turned(profile, sides = 16) {
 }
 
 // A weathered block with a level top. Its plan is a rounded rectangle and the
-// sides wander in and out, spreading slightly towards the foot.
+// sides wander in and out, spreading slightly towards the foot. It has an underside too,
+// since a cap often overhangs what holds it up.
 export function crag(
   w,
   h,
@@ -150,6 +151,9 @@ export function crag(
   for (let i = 0; i <= around; i++)
     position.push(position[(rim + i) * 3], h / 2, position[(rim + i) * 3 + 2])
   for (let i = 0; i < around; i++) index.push(start, start + i + 2, start + i + 1)
+  const foot = position.length / 3
+  position.push(...position.slice(0, around * 3))
+  for (let i = 2; i < around; i++) index.push(foot, foot + i - 1, foot + i)
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(position, 3))
   g.setIndex(index)

@@ -332,6 +332,7 @@ export function createIslandKit({
             [0.56, -1.2],
             [0.5, -1.7],
             [0.3, -1.95],
+            [0, -1.95],
           ].map(([r, h]) => [r * w, h]),
           26,
         ),
