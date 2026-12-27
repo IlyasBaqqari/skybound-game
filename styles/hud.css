@@ -2,16 +2,18 @@
 body{--hud-row:calc(var(--pad) + 60px);--edge:max(12px,env(safe-area-inset-right));--foot:max(var(--pad),env(safe-area-inset-bottom))}
 #boost,#aura,#wind{position:fixed;inset:0;pointer-events:none}
 
-/* The HUD steps back while nobody is playing, and returns at the first input. */
+/* The HUD steps back for the title while nobody is playing, and returns at the first input. */
 header,#route,#help,#bank,#meter,#map,#puzzleButton,#touch,#practice{transition:opacity .22s}
 .idle :is(header,#route,#help,#bank,#meter,#map:not(.large),#puzzleButton,#touch,#practice){opacity:0;transition-duration:.9s}
 /* Leave a clear sightline to the landing ghost while a Dash is aimed. */
-.aiming :is(#map:not(.large),#help,#practice,#brand,#puzzleButton){opacity:0;pointer-events:none}
+.aiming :is(#map:not(.large),#help,#practice,#puzzleButton){opacity:0;pointer-events:none}
 
 /* Along the top. */
 header{position:absolute;top:var(--pad);left:var(--pad);right:var(--pad);display:flex;align-items:center;justify-content:space-between}
+#brand{position:absolute;top:var(--pad);left:var(--pad);opacity:0;pointer-events:none;transition:opacity .22s}
+.idle #brand{opacity:1;transition:opacity .9s .5s}
 #brand svg{display:block;height:36px;width:auto;filter:drop-shadow(0 1px 1px #17313a99) drop-shadow(0 2px 10px #17313a55)}
-.right{display:flex;gap:10px}
+.right{display:flex;gap:10px;margin-left:auto}
 #clock{position:absolute;left:50%;transform:translateX(-50%)}
 #clock svg{color:var(--accent)}
 #clock,#score{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -24,7 +26,7 @@ header .right :is(#outfits,#pause){width:48px;padding:0}
 #score i{width:22px;height:25px;border-radius:100%;border:5px solid #f0bc35;box-shadow:inset -2px -1px #e27d11,2px 1px #e27d11;transform:rotate(25deg)}
 @media(max-width:830px){
  body:not(.free) #clock{position:static;transform:none;margin:0 auto 0 0}
- body:not(.free) #brand{display:none}
+ body:not(.free) #route{top:var(--hud-row)}
 }
 @media(max-width:650px){
  body{--hud-row:calc(var(--pad) + 50px)}
@@ -55,11 +57,11 @@ header .right :is(#outfits,#pause){width:48px;padding:0}
 #map.large #place span{color:var(--cream)}
 #map.large .shutMap{position:absolute;top:14px;right:14px;display:grid;place-items:center;width:40px;height:40px;background:var(--control);border-radius:var(--round-m)}
 .shutMap svg{width:20px;height:20px}
-#puzzleButton{position:absolute;left:var(--pad);top:var(--hud-row);display:flex;gap:7px;padding:0 12px;height:38px;color:var(--gold);font-size:14px;box-shadow:var(--shade)}
+#puzzleButton{position:absolute;left:var(--pad);top:var(--pad);display:flex;gap:7px;padding:0 12px;height:38px;color:var(--gold);font-size:14px;box-shadow:var(--shade)}
 #puzzleButton svg{width:20px;height:20px}
 
 /* The course, and how far through it the runner is. */
-#route{position:absolute;left:var(--pad);top:var(--hud-row);display:block;height:auto;width:210px;padding:12px 15px 11px}
+#route{position:absolute;left:var(--pad);top:var(--pad);display:block;height:auto;width:210px;padding:12px 15px 11px}
 #route div{display:flex;align-items:center;gap:8px;font:var(--title);font-size:21px;letter-spacing:.03em}
 #route svg{width:20px;height:20px;color:var(--accent)}
 #route .segments{gap:4px;margin:10px 0 7px}
