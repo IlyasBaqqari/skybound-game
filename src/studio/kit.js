@@ -5,7 +5,7 @@ import { markers, rules, tokens } from '../worlds/format/format.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { milestones } from '../progression/rewards.js'
 import { createBolts } from '../progression/bolts.js'
-import { sliceGeometry } from '../worlds/solara-isles/isles.js'
+import { createTokens } from '../worlds/format/tokens.js'
 
 export function createKit(game) {
   const { collections: c, session, terrain } = game
@@ -21,25 +21,18 @@ export function createKit(game) {
     Jump: templates.items[0].root,
     Dash: templates.items[1].root,
   }
+  const token = createTokens(c)
   const shapes = {
     Ring: [c.ringGeometry, c.gold],
-    Coin: [c.coinGeometry, c.coinAreas[0].material],
+    Coin: [c.coinAreas[0].geometry, c.gold],
     Slice: [c.sliceAreas[0].geometry, c.sliceAreas[0].material],
   }
-  const built = new Map()
   let style = { shape: 'Original', tint: '#ffffff', size: 1 }
   const native = () => tokens[terrain.region.token]
   function shape() {
     return session.mode ? 'Ring' : style.shape === 'Original' ? native() : style.shape
   }
   let placeFor = () => null
-  const slices = new Map()
-  const makeSlice = sliceGeometry()
-  // Slices carry their colour in the mesh, so make one per colour.
-  function slice(color) {
-    if (!slices.has(color)) slices.set(color, makeSlice(color))
-    return slices.get(color)
-  }
   // An area's own colour wins, then the world tint, then the original.
   function look(area, geometry, material) {
     if (session.mode) return [geometry, material]
@@ -50,22 +43,17 @@ export function createKit(game) {
         : area && !area.material
           ? area.color
           : null
-    if (!tint) return [geometry, material]
-    const isSlice = geometry.userData.slice || material.vertexColors
-    const key = material.uuid + tint
-    if (!built.has(key)) {
-      const next = material.clone()
-      if (shape() !== 'Slice') next.color.set(tint)
-      next.emissive.set(tint)
-      next.emissiveIntensity = Math.max(material.emissiveIntensity, 0.12)
-      built.set(key, next)
-    }
-    return [isSlice && shape() === 'Slice' ? slice(tint) : geometry, built.get(key)]
+    return tint ? token(shape().toLowerCase(), tint) : [geometry, material]
+  }
+  // A copy that can be thrown away with its piece. Cloning drops the shader's own touches.
+  function copy(material) {
+    const { onBeforeCompile } = material
+    return Object.assign(material.clone(), { onBeforeCompile })
   }
   function model(kind, point) {
     if (kind === 'Collectible') {
       const [geo, mat] = look(point?.id ? placeFor(point) : null, ...shapes[shape()])
-      const m = new T.Mesh(geo.clone(), mat.clone())
+      const m = new T.Mesh(geo.clone(), copy(mat))
       m.scale.setScalar(session.mode ? 1 : style.size)
       return m
     }
@@ -73,7 +61,7 @@ export function createKit(game) {
     obj.traverse((n) => {
       if (n.isMesh) {
         n.geometry = n.geometry.clone()
-        n.material = n.material.clone()
+        n.material = copy(n.material)
       }
     })
     return obj
@@ -133,10 +121,6 @@ export function createKit(game) {
   }
   function sync(next, entries, areaFor) {
     placeFor = areaFor
-    if (next.tint !== style.tint || built.size > 100) {
-      for (const m of built.values()) m.dispose()
-      built.clear()
-    }
     style = { ...next }
     for (const r of entries.values())
       if (r.ring) {

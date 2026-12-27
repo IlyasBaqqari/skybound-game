@@ -1,23 +1,17 @@
 import { sliceGeometry } from '../solara-isles/isles.js'
+import { coinMaker, ringMaker } from '../shared/tokens.js'
 
-// The game's own rings, coins and slices, in any colour.
-export function createTokens({ ringGeometry, gold, coinGeometry, coinAreas, sliceAreas }) {
-  const makeSlice = sliceGeometry(),
+// The game's own rings, coins and slices, in any colour. The colour is dyed into the
+// shape, so rings and coins all share one material. Slices also glow in their colour.
+export function createTokens({ gold, sliceAreas }) {
+  const dye = { ring: ringMaker(), coin: coinMaker(), slice: sliceGeometry() },
     made = new Map()
-  const base = {
-    ring: [ringGeometry, gold],
-    coin: [coinGeometry, coinAreas[0].material],
-    slice: [sliceAreas[0].geometry, sliceAreas[0].material],
-  }
   return (token, color) => {
     const key = token + color
     if (!made.has(key)) {
-      const [geometry, source] = base[token],
-        material = source.clone()
-      if (token !== 'slice') material.color.set(color)
-      material.emissive.set(color)
-      material.emissiveIntensity = Math.max(source.emissiveIntensity, 0.12)
-      made.set(key, [token === 'slice' ? makeSlice(color) : geometry, material])
+      const material = token === 'slice' ? sliceAreas[0].material.clone() : gold
+      if (token === 'slice') material.emissive.set(color)
+      made.set(key, [dye[token](color), material])
     }
     return made.get(key)
   }
