@@ -15,6 +15,9 @@ const size = [0.17, 0.17, 0.16, 0.16, 0.08, 0.08, 0.09, 0.09, 0.1, 0.1, 0.09, 0.
 // Where the points sit on a standing runner that aren't joints of their own.
 const ends = { hand: [0, -0.27, 0], foot: [0, -0.31, 0], head: [0, 0.29, 0], core: [0, 0.25, 0] }
 
+// How far the hips are above the feet of a standing runner.
+export const HIP_HEIGHT = 0.7
+
 // Rods between points: from, to, length and how stiff. The neck gives a little.
 const HIPS = 0.33,
   SHOULDERS = 0.83,
@@ -79,9 +82,10 @@ export function createRagdoll({ avatar, pos, collision, height, water, onSplash 
   const points = vectors(COUNT),
     // Where each was a step ago, which is also how fast it's going.
     last = vectors(COUNT),
-    ground = new Float32Array(COUNT),
-    // Which way the ground under each one faces, and how well it holds.
+    // Which way the ground under each one faces, how far along that it lies and how well it
+    // holds.
     slopes = vectors(COUNT),
+    planes = new Float32Array(COUNT),
     holds = new Float32Array(COUNT),
     // How hard each came down this step.
     fall = new Float32Array(COUNT),
@@ -89,7 +93,10 @@ export function createRagdoll({ avatar, pos, collision, height, water, onSplash 
   // How many points were on the ground a step ago. They carry the whole body between them.
   let bearing = COUNT,
     // The fastest anything goes up, so being squeezed out of a corner can't launch them.
-    lift = 0,
+    highest = 0,
+    // The most speed and height any part set off with, as energy. Nothing goes faster than
+    // that and its fall allow, however hard a cliff face pushes the body back out.
+    energy = 0,
     // How long they've been on the ground and in the water, in seconds.
     down = 0,
     soaked = 0
@@ -132,7 +139,7 @@ export function createRagdoll({ avatar, pos, collision, height, water, onSplash 
     const middle = hips(bent),
       thrown = leap * speed - kick * velocity.y,
       spin = pitch + whirl * speed
-    lift = down = soaked = 0
+    highest = energy = down = soaked = 0
     points.forEach((p, i) => {
       // Turning about the hips: what's above goes forward, and what's in front goes down.
       const high = p.y - middle.y,
@@ -140,7 +147,8 @@ export function createRagdoll({ avatar, pos, collision, height, water, onSplash 
         side = i < HEAD ? (i % 2) - 0.5 : 0
       b.copy(a).multiplyScalar(Math.max(shove, speed * carry) + spin * high + roll * side)
       b.y = thrown - spin * ahead + roll * side
-      lift = Math.max(lift, b.y)
+      highest = Math.max(highest, b.y)
+      energy = Math.max(energy, b.lengthSq() / 2 + mechanics.gravity.normal * p.y)
       last[i].copy(p).addScaledVector(b, -1 / 120)
     })
     bearing = COUNT
@@ -171,19 +179,32 @@ export function createRagdoll({ avatar, pos, collision, height, water, onSplash 
     points[end].addScaledVector(back, way * wrong * 0.25)
   }
 
+  // Being lifted clear isn't a jump.
+  function lift(i, rise) {
+    points[i].y += rise
+    last[i].y += rise
+    return true
+  }
+  // Out through the side of a wall, coming off it slower than it went in.
+  function eject(i, x, z, depth) {
+    const at = points[i],
+      was = last[i],
+      going = (at.x - was.x) * x + (at.z - was.z) * z,
+      back = depth + going - Math.max(going, -0.25 * going)
+    at.x += x * depth
+    at.z += z * depth
+    was.x += x * back
+    was.z += z * back
+  }
   // Keep a point out of one platform. It comes to rest on top, or stops against the side.
   function keepOut(p, i) {
     const at = points[i],
-      r = size[i]
-    if (at.y > p.y + r) return
+      r = size[i],
+      rise = p.y + r - at.y
+    if (rise < 0) return
     const from = last[i].y >= p.y + r - 0.12
     if (p.kind === 'bend' ? !inCurve(p, at) || !from : from && !inside(p, at)) return
-    if (from) {
-      // Being lifted clear isn't a jump.
-      last[i].y += p.y + r - at.y
-      at.y = p.y + r
-      return true
-    }
+    if (from) return lift(i, rise)
     if (p.kind === 'ramp' || at.y < (p.bottom ?? (p.kind === 'bridge' ? p.y - 0.6 : -Infinity)) - r)
       return
     const x = at.x - p.x,
@@ -191,18 +212,16 @@ export function createRagdoll({ avatar, pos, collision, height, water, onSplash 
     if (p.radius) {
       const d = Math.hypot(x, z) || 0.001
       if (d >= p.radius + r) return
-      at.x = p.x + (x / d) * (p.radius + r)
-      at.z = p.z + (z / d) * (p.radius + r)
-      return
+      if (rise < p.radius + r - d) return lift(i, rise)
+      return eject(i, x / d, z / d, p.radius + r - d)
     }
     const deepX = p.w / 2 + r - Math.abs(x),
       deepZ = p.d / 2 + r - Math.abs(z)
     if (deepX <= 0 || deepZ <= 0) return
-    const axis = deepX < deepZ ? 'x' : 'z',
-      push = axis === 'x' ? Math.sign(x) * deepX : Math.sign(z) * deepZ
-    at[axis] += push
-    // It comes off the wall slower than it went in.
-    last[i][axis] = at[axis] + 0.25 * (at[axis] - push - last[i][axis])
+    // Out by the nearest way. Going right through to the far side would drag the rest along.
+    if (rise < Math.min(deepX, deepZ)) return lift(i, rise)
+    if (deepX < deepZ) eject(i, Math.sign(x), 0, deepX)
+    else eject(i, 0, Math.sign(z), deepZ)
   }
 
   // Which way the ground faces at a point, measured across twice `reach`.
@@ -255,17 +274,19 @@ export function createRagdoll({ avatar, pos, collision, height, water, onSplash 
     points.forEach((p, i) => {
       a.subVectors(p, last[i]).multiplyScalar(0.997)
       last[i].copy(p)
-      a.y = Math.min(a.y, lift * dt) - gravity.normal * dt * dt
+      a.clampLength(0, Math.sqrt(2 * Math.max(0, energy - gravity.normal * p.y)) * dt)
+      a.y = Math.min(a.y, highest * dt) - gravity.normal * dt * dt
       wade(i, a, level, dt)
       p.add(a)
-      ground[i] = sunk ?? height(p.x, p.z)
+      const ground = sunk ?? height(p.x, p.z)
       fall[i] = Math.max(0, -a.y)
       // Each part lies on its own bit of ground, so a dip cradles them instead of carrying
       // them along it.
-      if (sunk === null && p.y < ground[i] + 0.6) incline(slopes[i], p, 0.15)
+      if (sunk === null && p.y < ground + 0.6) incline(slopes[i], p, 0.15)
       else slopes[i].set(0, 1, 0)
       const lean = Math.hypot(slopes[i].x, slopes[i].z)
       holds[i] = grip * Math.max(settled, 1 - lean / sheer)
+      planes[i] = slopes[i].dot(p) + (ground + size[i] - p.y) * slopes[i].y
     })
     let landed = 0
     for (let round = 0; round < ROUNDS; round++) {
@@ -277,9 +298,11 @@ export function createRagdoll({ avatar, pos, collision, height, water, onSplash 
       points.forEach((p, i) => {
         // How well whatever it's touching holds it.
         let held = -1
-        const deep = (ground[i] + size[i] - p.y) * slopes[i].y
+        const deep = planes[i] - slopes[i].dot(p)
         if (deep > 0) {
           p.addScaledVector(slopes[i], deep)
+          // One that began the step in the ground comes out without being thrown.
+          last[i].addScaledVector(slopes[i], Math.max(0, planes[i] - slopes[i].dot(last[i])))
           held = holds[i]
         }
         for (const deck of nearby) if (keepOut(deck, i)) held = grip
@@ -333,7 +356,7 @@ export function createRagdoll({ avatar, pos, collision, height, water, onSplash 
     body.quaternion.multiplyQuaternions(inverse, facing)
     hips(a).sub(pos)
     body.position.copy(a).applyQuaternion(inverse)
-    body.position.sub(a.set(0, 0.7, 0).applyQuaternion(body.quaternion))
+    body.position.sub(a.set(0, HIP_HEIGHT, 0).applyQuaternion(body.quaternion))
     inverse.copy(facing).invert()
     limbs.forEach(({ leg, arm, shin, fore }, k) => {
       fold(leg, shin, HIP + k, KNEE + k, FOOT + k, -1)

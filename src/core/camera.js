@@ -136,6 +136,11 @@ export class FollowCamera {
     // Ease in and out, or grazing the edge of a wall makes it flicker between the two.
     open = Math.max(0.07, open)
     this.reach = damp(this.reach, open, open < this.reach ? 18 : 6, dt)
+    // Easing in can't leave it under the ground, as when they tumble past the foot of a hill.
+    if (open < this.reach) {
+      const { x, y, z } = sample.copy(aim).lerp(camera.position, this.reach)
+      if (y < this.height(x, z) + mechanics.camera.near.tight) this.reach = open
+    }
     if (this.reach > 0.999) return
     camera.position.lerpVectors(aim, camera.position, this.reach)
     // In a tight space, keep the runner from filling the entire view.

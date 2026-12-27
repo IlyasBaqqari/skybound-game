@@ -1,6 +1,6 @@
 import { OPEN_SUIT, OPEN_CHUTE } from './flight-limits.js'
 import { hideFlow } from '../ui/flow-text.js'
-import { createRagdoll } from './ragdoll.js'
+import { createRagdoll, HIP_HEIGHT } from './ragdoll.js'
 import { mechanics } from '../core/mechanics.js'
 import { chime } from '../effects/sound.js'
 import * as T from 'three'
@@ -128,7 +128,7 @@ export function createRecovery({
       ragdoll.hips(hit)
       pos.x = hit.x
       pos.z = hit.z
-      pos.y = soaked ? hit.y : Math.min(pos.y, hit.y)
+      pos.y = soaked ? hit.y : T.MathUtils.clamp(pos.y, hit.y - HIP_HEIGHT, hit.y)
     }
     ragdoll.pose()
     player.camY = T.MathUtils.damp(player.camY, Math.max(pos.y, dips), 10, dt)
