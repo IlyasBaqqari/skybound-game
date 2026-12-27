@@ -96,6 +96,13 @@ export const mechanics = {
       grip: 0.9,
       sheer: 0.6,
       rolls: 0.18,
+      // Any ground takes a full hold once they've been on it a while, from and to in seconds.
+      settles: [0.3, 0.9],
+      // Water takes the speed off them at `drag` a second. It bears more than the weight
+      // of the body and less than the limbs', so they float with their arms and legs
+      // hanging. A swell this high, passing `pace` radians a second, rocks them for the
+      // `afloat` seconds they're in it.
+      water: { drag: 4, body: 1.45, limbs: 0.9, swell: 0.22, pace: 4, afloat: 2.6 },
       // It ends once they've slowed to `still`, within these limits in seconds.
       least: 1.1,
       most: 2.3,
@@ -207,6 +214,9 @@ export const mechanics = {
     height: 1.73,
     side: 0,
     avoidsWalls: true,
+    // It keeps this far above water, and follows a diver only `dips` below it.
+    overWater: 0.4,
+    dips: 1.6,
     // Radians for each pixel dragged.
     turnSpeed: 0.006,
     tiltSpeed: 0.004,

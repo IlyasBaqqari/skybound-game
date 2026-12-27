@@ -8,11 +8,12 @@ export const baseFov = (aspect) =>
 // The game loop advances the lens and follow pose separately. Portal cinematics
 // can hold the lens while the bank still settles towards the ground slope.
 export class FollowCamera {
-  constructor(camera, { height, localPlatforms, inside }) {
+  constructor(camera, { height, localPlatforms, inside, water }) {
     this.camera = camera
     this.height = height
     this.localPlatforms = localPlatforms
     this.inside = inside
+    this.water = water
     this.zoomPose = 0
     this.shoulder = 0
     this.bankPitch = 0
@@ -70,10 +71,18 @@ export class FollowCamera {
     camera.position.x += (shoulder + settings.side) * Math.cos(yaw)
     camera.position.z -= (shoulder + settings.side) * Math.sin(yaw)
     camera.position.y -= zoomPose * 0.715
-    aim.set(pos.x, pos.y + 1.4, pos.z)
+    // Looking at the surface over a diver keeps the bed and banks out of the way.
+    aim.set(pos.x, Math.max(pos.y + 1.4, this.driest(pos)), pos.z)
     if (settings.avoidsWalls) this.avoidObstructions()
+    camera.position.y = Math.max(camera.position.y, this.driest(camera.position))
     camera.rotation.set(-angle, yaw + aimTurn, 0, 'YXZ')
     return aim
+  }
+
+  // The lowest the camera can be at a point without going under water.
+  driest({ x, z }) {
+    const { water } = this
+    return water?.wet(x, z) ? water.waterAt(x, z) + mechanics.camera.overWater : -Infinity
   }
 
   obstructed(point) {

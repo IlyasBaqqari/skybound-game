@@ -30,6 +30,7 @@ export function createRecovery({
   chargeFX,
   collision,
   height,
+  water,
   session,
   controls,
   trials,
@@ -39,7 +40,7 @@ export function createRecovery({
 }) {
   const { body, limbs, runner } = avatar
   const { below } = collision
-  const ragdoll = createRagdoll({ avatar, pos, collision, height }),
+  const ragdoll = createRagdoll({ avatar, pos, collision, height, water, onSplash: spray.impact }),
     hit = new T.Vector3()
   const { peakX, peakZ } = mountain
 
@@ -119,19 +120,25 @@ export function createRecovery({
       ? crash.floor - LAVA.depth * T.MathUtils.smoothstep(crash.time, 0.12, LAVA.time)
       : null
     ragdoll.step(dt, sunk)
+    const { least, most, still, water: pool } = mechanics.falling.tumble,
+      soaked = ragdoll.soaked(),
+      dips = soaked ? water.waterAt(pos.x, pos.z) - mechanics.camera.dips : -Infinity
     if (!crash.burning) {
-      // The camera and the shadow go with them.
+      // The camera and the shadow go with them, and back up if they float.
       ragdoll.hips(hit)
       pos.x = hit.x
       pos.z = hit.z
-      pos.y = Math.min(pos.y, hit.y)
+      pos.y = soaked ? hit.y : Math.min(pos.y, hit.y)
     }
     ragdoll.pose()
-    player.camY = T.MathUtils.damp(player.camY, pos.y, 10, dt)
-    const { least, most, still } = mechanics.falling.tumble,
-      settled = crash.time > least && ragdoll.speed(dt) < still
-    if (crash.time > (crash.burning ? LAVA.over : most) || (settled && !crash.burning))
-      transition.wipe = dt
+    player.camY = T.MathUtils.damp(player.camY, Math.max(pos.y, dips), 10, dt)
+    const settled = crash.time > least && ragdoll.speed(dt) < still,
+      over = crash.burning
+        ? crash.time > LAVA.over
+        : soaked
+          ? soaked > pool.afloat
+          : settled || crash.time > most
+    if (over) transition.wipe = dt
   }
 
   function calmFlow() {

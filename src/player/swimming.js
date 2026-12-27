@@ -110,7 +110,12 @@ export function createSwimming({
     player.vy = Math.min(5.6, player.vy + ((surface - pos.y) * 17 - player.vy * drag) * dt)
     pos.y = Math.max(bed, pos.y + player.vy * dt)
     if (pos.y <= bed) player.vy = Math.max(0, player.vy)
-    player.camY = T.MathUtils.damp(player.camY, Math.max(pos.y, waterline - 1.6), 7, dt)
+    player.camY = T.MathUtils.damp(
+      player.camY,
+      Math.max(pos.y, waterline - mechanics.camera.dips),
+      7,
+      dt,
+    )
     if (dx || dz) {
       // Beside a bank, turn partly along it.
       const x = dx * WALK * dt + pos.x - lastX,

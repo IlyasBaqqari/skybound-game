@@ -72,20 +72,27 @@ const ROUNDS = 6,
   { clamp, smoothstep } = T.MathUtils,
   vectors = (n) => Array.from({ length: n }, () => new T.Vector3())
 
-export function createRagdoll({ avatar, pos, collision, height }) {
+// `onSplash` hears where they went into the water, its level and the drop that would match.
+export function createRagdoll({ avatar, pos, collision, height, water, onSplash }) {
   const { runner, body, limbs, head, trunk } = avatar,
     { localPlatforms, inside } = collision
   const points = vectors(COUNT),
     // Where each was a step ago, which is also how fast it's going.
     last = vectors(COUNT),
     ground = new Float32Array(COUNT),
+    // Which way the ground under each one faces, and how well it holds.
+    slopes = vectors(COUNT),
+    holds = new Float32Array(COUNT),
     // How hard each came down this step.
     fall = new Float32Array(COUNT),
     nearby = []
   // How many points were on the ground a step ago. They carry the whole body between them.
   let bearing = COUNT,
     // The fastest anything goes up, so being squeezed out of a corner can't launch them.
-    lift = 0
+    lift = 0,
+    // How long they've been on the ground and in the water, in seconds.
+    down = 0,
+    soaked = 0
   const [right, up, back, slope, a, b, c, bent] = vectors(8),
     basis = new T.Matrix4(),
     facing = new T.Quaternion(),
@@ -125,7 +132,7 @@ export function createRagdoll({ avatar, pos, collision, height }) {
     const middle = hips(bent),
       thrown = leap * speed - kick * velocity.y,
       spin = pitch + whirl * speed
-    lift = 0
+    lift = down = soaked = 0
     points.forEach((p, i) => {
       // Turning about the hips: what's above goes forward, and what's in front goes down.
       const high = p.y - middle.y,
@@ -198,28 +205,67 @@ export function createRagdoll({ avatar, pos, collision, height }) {
     last[i][axis] = at[axis] + 0.25 * (at[axis] - push - last[i][axis])
   }
 
+  // Which way the ground faces at a point, measured across twice `reach`.
+  function incline(target, { x, z }, reach) {
+    target
+      .set(
+        height(x - reach, z) - height(x + reach, z),
+        2 * reach,
+        height(x, z - reach) - height(x, z + reach),
+      )
+      .normalize()
+  }
+  // Water bears a point up and carries it along, more the further under it is. The swell
+  // reaches each part in turn, and every limb at its own moment, so a body never lies still.
+  function wade(i, move, level, dt) {
+    const { drag, body, limbs, swell, pace } = mechanics.falling.tumble.water,
+      { x, y, z } = points[i],
+      limb = i >= ELBOW && i < HEAD,
+      wave = x * 1.7 + z * 1.3 - soaked * pace + (limb ? i : 0),
+      under = clamp((level + swell * Math.sin(wave) - y) / 0.3, 0, 1)
+    if (!under) return
+    const { gravity } = mechanics,
+      caught = 1 - Math.exp(-drag * under * dt),
+      sway = swell * pace * Math.sin(wave) * dt
+    move.x += (sway * 0.8 - move.x) * caught
+    move.y += (-swell * pace * Math.cos(wave) * dt - move.y) * caught
+    move.z += (sway * 0.6 - move.z) * caught
+    move.y += (limb ? limbs : body) * under * gravity.normal * dt * dt
+  }
+
   // `sunk` lowers the ground for lava, which takes the runner in slowly.
   function step(dt, sunk = null) {
     const { gravity } = mechanics,
-      { bounce, grip, sheer, rolls } = mechanics.falling.tumble,
-      hip = points[HIP]
-    // Everything within reach lies on much the same slope.
-    if (sunk === null)
-      slope
-        .set(height(hip.x - 0.3, hip.z) - height(hip.x + 0.3, hip.z), 0.6, 0)
-        .setZ(height(hip.x, hip.z - 0.3) - height(hip.x, hip.z + 0.3))
-        .normalize()
+      { bounce, grip, sheer, rolls, settles } = mechanics.falling.tumble,
+      core = points[CORE],
+      settled = smoothstep(down, ...settles),
+      level = sunk === null && water.wet(core.x, core.z) ? water.waterAt(core.x, core.z) : -Infinity
+    if (bearing) down += dt
+    // The lie of the land under the whole body.
+    if (sunk === null) incline(slope, core, 0.5)
     else slope.set(0, 1, 0)
-    const steep = Math.hypot(slope.x, slope.z),
-      hold = grip * Math.max(0, 1 - steep / sheer)
-    if (steep > rolls && bearing) roll(dt, steep, smoothstep(steep, rolls, sheer))
+    const steep = Math.hypot(slope.x, slope.z)
+    if (steep > rolls && bearing && core.y > level)
+      roll(dt, steep, smoothstep(steep, rolls, sheer) * (1 - settled))
+    if (core.y < level) {
+      if (!soaked)
+        onSplash(core, level, core.distanceToSquared(last[CORE]) / (dt * dt * 2 * gravity.normal))
+      soaked += dt
+    }
     points.forEach((p, i) => {
       a.subVectors(p, last[i]).multiplyScalar(0.997)
       last[i].copy(p)
       a.y = Math.min(a.y, lift * dt) - gravity.normal * dt * dt
+      wade(i, a, level, dt)
       p.add(a)
       ground[i] = sunk ?? height(p.x, p.z)
       fall[i] = Math.max(0, -a.y)
+      // Each part lies on its own bit of ground, so a dip cradles them instead of carrying
+      // them along it.
+      if (sunk === null && p.y < ground[i] + 0.6) incline(slopes[i], p, 0.15)
+      else slopes[i].set(0, 1, 0)
+      const lean = Math.hypot(slopes[i].x, slopes[i].z)
+      holds[i] = grip * Math.max(settled, 1 - lean / sheer)
     })
     let landed = 0
     for (let round = 0; round < ROUNDS; round++) {
@@ -231,10 +277,10 @@ export function createRagdoll({ avatar, pos, collision, height }) {
       points.forEach((p, i) => {
         // How well whatever it's touching holds it.
         let held = -1
-        const deep = (ground[i] + size[i] - p.y) * slope.y
+        const deep = (ground[i] + size[i] - p.y) * slopes[i].y
         if (deep > 0) {
-          p.addScaledVector(slope, deep)
-          held = hold
+          p.addScaledVector(slopes[i], deep)
+          held = holds[i]
         }
         for (const deck of nearby) if (keepOut(deck, i)) held = grip
         if (!final || held < 0) return
@@ -307,12 +353,13 @@ export function createRagdoll({ avatar, pos, collision, height }) {
     lower.rotation.set(way * Math.acos(clamp(-a.dot(b), -1, 1)), 0, 0)
   }
 
-  // Where the hips are, how far they are from the ground, and how fast the body still moves.
+  // Where the hips are, how fast the body still moves and how long it's been in water.
   return {
     start,
     step,
     pose,
     hips,
+    soaked: () => soaked,
     speed: (dt) => points[CORE].distanceTo(last[CORE]) / dt,
   }
 }

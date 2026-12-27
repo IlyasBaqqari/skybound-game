@@ -68,7 +68,7 @@ Before you finish the matching puzzle, Highland's blue pickups launch you 13 m i
 
 **Flow Charge:** chains and green bolts fill the nine-point gauge. Reach ×3 to bank the chain's first points. With a full gauge, press E for four seconds of lighter gravity. If it runs out in the air, it lasts until you land. This works on every jump, and a Super Jump rises about 40% higher.
 
-**Falls:** a drop of 16 m or more is fatal. The lighter gravity of a Flow Charge or Super Run raises that to 25 m. Your arms start to stir just before that point, and flail once you've fallen too far to land safely. A crash throws you with the speed you came in at, over whatever's around you.
+**Falls:** a drop of 16 m or more is fatal. The lighter gravity of a Flow Charge or Super Run raises that to 25 m. Your arms start to stir just before that point, and flail once you've fallen too far to land safely. A crash throws you with the speed you came in at, over whatever's around you. If you tumble into water, you float there until you respawn.
 
 **Storage:** the Playground holds one of each power. The oldest fires first and its slot is slightly larger. A pickup you can't use yet, because you've just taken it or have no room, shrinks to a small glowing ball. The orb grows back there as soon as you can take it. Step off a pickup before collecting it a second time.
 
