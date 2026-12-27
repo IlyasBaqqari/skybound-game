@@ -265,6 +265,10 @@ body:not(.free) #practice{top:var(--hud-row)}
 }
 /* Held sideways there's little height, so the chart loses its caption. */
 @media(max-height:610px) and (orientation:landscape){
+ #map.large{width:min(var(--chart),100dvh - 66px);padding:10px;gap:8px}
+ #map.large #place{height:30px;padding-right:38px;font-size:12px}
+ #map.large #place b{font-size:20px}
+ #map.large .shutMap{top:10px;right:10px;width:30px;height:30px}
  #map:not(.large) #place{display:none}
  #map:not(.large){width:clamp(82px,25dvh,112px)}
  #practice,body:not(.free) #practice{top:var(--pad);max-width:34vw}
