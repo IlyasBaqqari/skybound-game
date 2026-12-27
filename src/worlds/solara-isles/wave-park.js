@@ -10,12 +10,13 @@ export const hasLagoon = (level) => [8, 13, 16, 20, 21, 26].includes(level)
 // water plane from the sea even on the coarsest part of the terrain mesh.
 const lake = 184,
   shore = -272
+export const tarn = { from: 29, to: 155, shore, reach: 26 }
 const { smoothstep: fade, lerp } = T.MathUtils
 function basinRadius(x, z) {
-  return Math.hypot(Math.max(0, 29 - x, x - 155), z - shore)
+  return Math.hypot(Math.max(0, tarn.from - x, x - tarn.to), z - shore)
 }
 export function inTarn(x, z) {
-  return basinRadius(x, z) < 26
+  return basinRadius(x, z) < tarn.reach
 }
 export const lakeLevel = lake
 function lineX(z) {

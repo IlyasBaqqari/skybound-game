@@ -12,8 +12,10 @@ export const climates = [
     above: 0xc4d6ff,
     below: 0xa09a78,
     fill: 1.42,
-    // Water over sand, at swimming depth and out of its depth.
+    // Water over sand, at swimming depth and out of its depth. It takes about
+    // `clarity` metres of it to hide most of what lies behind.
     water: [0x7fcfae, 0x1c8a80, 0x125a66],
+    clarity: 3.4,
     from: [-46, 60, 36],
     disc: [-0.5, 0.42, -0.76],
     ridge: [0x6f93b4, 0x9dbccf],
@@ -29,6 +31,7 @@ export const climates = [
     below: 0xc07a58,
     fill: 1.36,
     water: [0x8ed89a, 0x1f8f6b, 0x14524f],
+    clarity: 3.4,
     from: [48, 54, 18],
     disc: [0.39, 0.25, -0.93],
     ridge: [0xb0707a, 0xdc9e8c],
@@ -44,6 +47,7 @@ export const climates = [
     below: 0xb5a680,
     fill: 1.46,
     water: [0x5fe6d2, 0x12a3bd, 0x0d56a0],
+    clarity: 5.5,
     from: [-44, 64, 34],
     disc: [-0.42, 0.55, -0.72],
     ridge: [0x5fa3b4, 0x97cfd4],

@@ -1,11 +1,15 @@
-import { inTarn, lakeLevel } from '../solara-isles/wave-park.js'
+import { inTarn, lakeLevel, tarn } from '../solara-isles/wave-park.js'
 import { waterline } from '../highland-park/valley.js'
 import * as T from 'three'
-import { climates } from '../../core/climate.js'
+import { sea } from '../../core/art.js'
+import { climates, display } from '../../core/climate.js'
 import { joinCells, tileSurface } from '../../core/tiles.js'
 
 // Water at least this deep is swum in rather than waded through.
 export const SWIM_DEPTH = 0.93
+
+// How deep the sea lies beyond the edge of the terrain.
+const OPEN_DEPTH = 17
 
 export function createWater({ scene, session, region, surface }) {
   const { flooded, grid, heights, axisIndex, wideGrid, height } = surface
@@ -31,16 +35,17 @@ export function createWater({ scene, session, region, surface }) {
       glow: { value: new T.Color() },
       ...hues,
     },
-    vertexShader: `attribute float depth;varying float v;varying vec2 p;
-  void main(){v=depth;p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying float v; varying vec2 p;uniform float time;uniform bool ocean;uniform float mist;
+    vertexShader: `attribute float depth;varying float v;varying vec3 at;
+  void main(){v=depth;at=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying float v;varying vec3 at;uniform float time;uniform bool ocean;uniform float mist;
  uniform vec3 sky,horizon,sun,glow,shoal,pool,deep;
  vec2 wave(vec2 q,vec2 way,float size,float pace){return way*cos(dot(q,way)*size+time*pace)*size;}
  float cell(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);
  vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1.,0.),vec2(127.1,311.7)),dot(i+vec2(0.,1.),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.5);
  return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}
  void main(){
- vec3 toEye=vec3(cameraPosition.x-p.x,cameraPosition.y-5.,cameraPosition.z-p.y);
+ vec2 p=at.xz;
+ vec3 toEye=cameraPosition-at;
  float d=length(toEye);
  vec3 look=toEye/d;
  float near=1.-smoothstep(12.,110.,d);
@@ -61,7 +66,6 @@ export function createWater({ scene, session, region, surface }) {
  }
  vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
  // v measures depth to the bed in metres, including interpolated shores.
- float depth=smoothstep(.1,5.6,v);
  vec3 color=mix(shoal,pool,smoothstep(.05,2.6,v));
  color=mix(color,deep,smoothstep(2.2,ocean?13.:6.5,v-(ocean?cell(p*.045)*5.+cell(p*.13+7.)*2.:0.)));
  // Light comes through the thin top of a wave.
@@ -69,8 +73,9 @@ export function createWater({ scene, session, region, surface }) {
  // Sun on the bed, drawn as a drifting net of bright lines.
  vec2 net=p*.62+.5*vec2(cell(p*.9+time*.22),cell(p*.9-time*.19+5.));
  float lines=1.-abs(2.*cell(net*1.7+time*.09)-1.);
- color+=glow*shoal*.36*pow(lines,7.)*near*(1.-smoothstep(.6,4.2,v));
- float fresnel=.03+.72*pow(1.-max(dot(n,look),0.),4.);
+ float glint=pow(lines,7.)*near*smoothstep(0.,.5,v)*(1.-smoothstep(.6,4.2,v));
+ color+=glow*shoal*.8*glint;
+ float fresnel=.03+.72*pow(1.-abs(dot(n,look)),4.);
  vec3 away=reflect(-look,n);
  color=mix(color,mix(horizon,sky,smoothstep(0.,.55,away.y)),fresnel);
  float spark=pow(max(dot(away,sun),0.),220.);
@@ -89,8 +94,11 @@ export function createWater({ scene, session, region, surface }) {
   foam=max(foam,.5*near*smoothstep(1.02,1.3,crest+.5*(lace-.5))*smoothstep(2.,4.,v));
  }
  color=mix(color,vec3(.93,.96,.92),foam*.9);
- float body=mix(ocean?.42:.4,ocean?.62:.56,depth);
- float alpha=max(max(body,fresnel),foam*.85);
+ // The water itself hides what is below, so the surface is a thin film. It thickens
+ // over deeper water and at a low angle, where there is more to look through.
+ float low=1.-abs(look.y);
+ float body=(1.-exp(-.32*v/max(.12,1.-low)))*mix(.2,1.,pow(low,2.6));
+ float alpha=max(max(body,fresnel),max(foam*.85,.2*glint));
  if(ocean){
  float haze=max(1.-exp(-pow(d*mist,2.)),smoothstep(418.,717.,d));
  color=mix(color,horizon,haze);alpha=mix(alpha,1.,haze);
@@ -101,31 +109,26 @@ export function createWater({ scene, session, region, surface }) {
   })
   const waterMesh = new T.Group()
   waterMesh.geometry = new T.BufferGeometry()
-  // The surface stays translucent over a swimmer or a jetty. Tint objects
-  // below it in two passes, fading the bed out completely by 5.6 m.
-  // All three draws share the clipped shoreline and test against scene depth.
-  const waterLayers = [1.45, 3.65].map((level, i) => {
-    const material = new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { level: { value: level }, ...hues },
-      vertexShader: waterMaterial.vertexShader,
-      fragmentShader: `varying float v;uniform float level;uniform vec3 shoal,pool,deep;
+  // Past the edge of the terrain there is no bed, only the deepest colour.
+  const { horizon, mist } = waterMaterial.uniforms
+  const abyss = new T.Mesh(
+    new T.BufferGeometry(),
+    new T.ShaderMaterial({
+      uniforms: { deep: hues.deep, horizon, mist },
+      vertexShader: `varying vec3 at;void main(){at=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec3 at;uniform vec3 deep,horizon;uniform float mist;
  void main(){
- float depth=smoothstep(level,5.6,v);
- vec3 color=mix(mix(shoal,pool,.6),pool*.8,smoothstep(1.45,5.6,v));
- color=mix(color,deep*.7,smoothstep(4.,13.,v));
- gl_FragColor=vec4(color,depth*(level<2.?.65:1.));
- #include <colorspace_fragment>
-  }`,
-    })
-    const layer = new T.Group()
-    layer.userData = { material, order: -2 - i }
-    layer.position.y = -level
-    return layer
-  })
+ // Only the stretch in the open air is hazy, mixed on screen like everything else.
+ vec3 way=vec3(at.x,at.y-${OPEN_DEPTH}.,at.z)-cameraPosition;
+ float eye=max(0.,cameraPosition.y-at.y),d=length(way)*eye/(eye+${OPEN_DEPTH}.)*mist;
+ vec4 near=linearToOutputTexel(vec4(deep,1.)),far=linearToOutputTexel(vec4(horizon,1.));
+ gl_FragColor=mix(near,far,1.-exp(-d*d));
+ }`,
+    }),
+  )
+  abyss.position.y = -OPEN_DEPTH
   waterMesh.userData = { material: waterMaterial, order: -1 }
-  scene.add(waterMesh, ...waterLayers)
+  scene.add(waterMesh, abyss)
 
   function waterAt(x, z) {
     if (session.mode > 0 && session.mode < 4) return -0.65
@@ -141,7 +144,7 @@ export function createWater({ scene, session, region, surface }) {
   // Colour hardly follows the bed once the water is deep.
   const slip = (depth) => 0.1 + 0.06 * Math.max(0, depth - 5.6)
 
-  // A bed this deep is lost under the tint, so only a diver sees it, and dimly.
+  // A bed this deep is lost in the water, so only a diver sees it, and dimly.
   function seabed(k) {
     const depth = bedDepth(k)
     return depth > 8 ? depth : undefined
@@ -156,7 +159,12 @@ export function createWater({ scene, session, region, surface }) {
     sun.value.fromArray(air.from).normalize()
     glow.value.set(air.light)
     ;['shoal', 'pool', 'deep'].forEach((name, i) => hues[name].value.set(air.water[i]))
-    for (const layer of [waterMesh, ...waterLayers]) layer.visible = true
+    // Everything under water fades towards these, worked out in art.js.
+    const level = waterAt(Infinity, 0)
+    sea.set([level, session.mode === 16 ? lakeLevel : level, 1 / air.clarity, 0])
+    sea.set([tarn.from, tarn.to, tarn.shore, tarn.reach], 4)
+    air.water.forEach((hue, i) => display(hue).toArray(sea, 8 + i * 4))
+    waterMesh.visible = true
     // Flood only connected triangles from known water sources, never isolated
     // low meadows. Edges use the exact intersections with the terrain mesh.
     flooded.fill(0)
@@ -213,20 +221,20 @@ export function createWater({ scene, session, region, surface }) {
         : flooded[indices[i + 1]]
           ? indices[i + 1]
           : indices[i + 2]
-      const level = waterAt(coords.getX(source), coords.getZ(source))
+      const height = waterAt(coords.getX(source), coords.getZ(source))
       for (let j = 0; j < 3; j++) {
         const a = indices[i + j],
           b = indices[i + ((j + 1) % 3)]
         const x = coords.getX(a),
           z = coords.getZ(a)
-        if (flooded[a]) poly.push(put(a, x, level, z, level - heights[a]))
+        if (flooded[a]) poly.push(put(a, x, height, z, height - heights[a]))
         if (flooded[a] !== flooded[b]) {
-          const t = (level - heights[a]) / (heights[b] - heights[a])
+          const t = (height - heights[a]) / (heights[b] - heights[a])
           poly.push(
             put(
               (Math.min(a, b) + 1) * coords.count + Math.max(a, b),
               T.MathUtils.lerp(x, coords.getX(b), t),
-              level,
+              height,
               T.MathUtils.lerp(z, coords.getZ(b), t),
               0,
             ),
@@ -235,6 +243,7 @@ export function createWater({ scene, session, region, surface }) {
       }
       for (let j = 2; j < poly.length; j++) index.push(poly[0], poly[j - 1], poly[j])
     }
+    const wide = []
     if (region.isles || session.mode) {
       // Carry open sea past the playable bounds to the hazy horizon.
       function openSea(x, z, u, v) {
@@ -248,34 +257,36 @@ export function createWater({ scene, session, region, surface }) {
         ]) {
           index.push(depth.length)
           points.push(a, waterAt(a, b), b)
-          depth.push(17)
+          depth.push(OPEN_DEPTH)
         }
       }
       const edge = region.isles ? wideGrid.at(-1) : 400
+      // The deep runs in under the terrain, whose own edge rises and falls.
+      const under = edge - 20
+      for (const [x, z, u, v] of [
+        [-1400, -1400, 1400, -under],
+        [-1400, under, 1400, 1400],
+        [-1400, -under, -under, under],
+        [under, -under, 1400, under],
+      ])
+        wide.push(x, level, z, x, level, v, u, level, z, x, level, v, u, level, v, u, level, z)
       openSea(-1400, -1400, 1400, -edge)
       openSea(-1400, edge, 1400, 1400)
       openSea(-1400, -edge, -edge, edge)
       openSea(edge, -edge, 1400, edge)
     }
+    abyss.geometry.dispose()
+    abyss.geometry = new T.BufferGeometry()
+    abyss.geometry.setAttribute('position', new T.Float32BufferAttribute(wide, 3))
+    abyss.visible = wide.length > 0
     waterMesh.geometry = new T.BufferGeometry()
     waterMesh.geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3))
     waterMesh.geometry.setAttribute('depth', new T.Float32BufferAttribute(depth, 1))
     waterMesh.geometry.setIndex(index)
-    for (const layer of [waterMesh, ...waterLayers]) {
-      const { material, order } = layer.userData,
-        level = material.uniforms.level?.value ?? -1,
-        shape = new T.BufferGeometry()
-      shape.attributes = waterMesh.geometry.attributes
-      // A tint has nothing to show where the bed is above it.
-      const seen = []
-      for (let i = 0; i < index.length; i += 3)
-        if (Math.max(depth[index[i]], depth[index[i + 1]], depth[index[i + 2]]) > level)
-          seen.push(index[i], index[i + 1], index[i + 2])
-      shape.setIndex(seen)
-      // The sea is cheap to draw but wide, so larger squares save more than they waste.
-      tileSurface(layer, shape, material, 300)
-      for (const tile of layer.children) tile.renderOrder = order
-    }
+    // The sea is cheap to draw but wide, so larger squares save more than they waste.
+    const { material, order } = waterMesh.userData
+    tileSurface(waterMesh, waterMesh.geometry, material, 300)
+    for (const tile of waterMesh.children) tile.renderOrder = order
   }
 
   function wet(x, z) {

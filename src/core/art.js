@@ -49,6 +49,10 @@ export const mood = new Float32Array([0, 1, 0, 0])
 // light, then thirteen strokes seen from it. Filled in by shadow.js.
 export const cast = new Float32Array(17 * 4)
 
+// The water: its level, the tarn's level and how fast it hides things, then where
+// the tarn lies, then its three colours as display values. Filled in by water.js.
+export const sea = new Float32Array(5 * 4)
+
 const size = 512
 
 // A small deterministic source, separate from the one that lays out the world.
@@ -224,6 +228,7 @@ const fragmentSetup = /* glsl */ `
 #ifdef STANDARD
 uniform sampler2D artDetail;
 uniform vec4 artMood;
+uniform vec4 artSea[5];
 float artRim=1.;
 float artSun=1.;
 #ifndef ART_RUNNER
@@ -538,10 +543,30 @@ const grade = /* glsl */ `
 // Air thickens with distance and glows towards the sun.
 const air = /* glsl */ `
 #ifdef USE_FOG
+ float artAir=vFogDepth;
+ #ifdef STANDARD
+ {
+  // Water hides things by how much of it lies in the way, so there is no layer to
+  // see: clear at the edge, richer with depth and thicker at a low angle.
+  vec4 tarn=artSea[1];
+  vec2 bowl=vec2(max(0.,max(tarn.x-artWorld.x,artWorld.x-tarn.y)),artWorld.z-tarn.z);
+  float level=dot(bowl,bowl)<tarn.w*tarn.w?artSea[0].y:artSea[0].x;
+  float under=level-artWorld.y;
+  if(under>0.){
+   float path=artFar*under/(under+max(0.,cameraPosition.y-level));
+   vec3 clear=exp(-path*artSea[0].z*vec3(1.5,.85,.75));
+   artAir*=1.-path/artFar;
+   float low=under+.2*path;
+   vec3 tone=mix(artSea[2].rgb,artSea[3].rgb,smoothstep(0.,4.,low));
+   tone=mix(tone,artSea[4].rgb,1.-exp(-.2*max(0.,low-3.)));
+   gl_FragColor.rgb=mix(tone,gl_FragColor.rgb,clear);
+  }
+ }
+ #endif
  #ifdef FOG_EXP2
- float fogFactor=1.-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);
+ float fogFactor=1.-exp(-fogDensity*fogDensity*artAir*artAir);
  #else
- float fogFactor=smoothstep(fogNear,fogFar,vFogDepth);
+ float fogFactor=smoothstep(fogNear,fogFar,artAir);
  #endif
  vec3 airTone=fogColor;
  #if defined(STANDARD)&&NUM_DIR_LIGHTS>0
@@ -567,6 +592,7 @@ export function paintWorld() {
     artDetail: { value: detail },
     artMood: { value: mood },
     artCast: { value: cast },
+    artSea: { value: sea },
   })
   ShaderChunk.color_pars_vertex += vertexSetup
   ShaderChunk.begin_vertex += vertexMove
