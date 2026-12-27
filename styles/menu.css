@@ -103,7 +103,7 @@ section .pinned:hover{background:#fffaf0;transform:rotate(0) translateY(-4px);bo
 section .pinned[aria-pressed=true]{transform:rotate(0) scale(1.03);box-shadow:0 0 0 3px var(--ink),0 14px 24px #0a202673}
 .pinned::before{content:'';position:absolute;top:-9px;left:50%;z-index:1;width:19px;height:19px;margin-left:-9px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff 0 9%,#fff0 26%),radial-gradient(circle at 45% 40%,var(--ink) 40%,color-mix(in srgb,var(--ink) 55%,#142a2f));box-shadow:2px 5px 4px #0a202670}
 .pinned .view{flex:1;min-height:0;border-radius:3px;background-size:cover;background-position:50% 32%}
-.pinned.shut .view{filter:grayscale(1) brightness(.62) contrast(.85)}
+:is(.pinned,#levelSet).shut .view{filter:grayscale(1) brightness(.62) contrast(.85)}
 .pinned h3{margin:7px 3px 0;font:var(--title);font-size:clamp(18px,1.7vw,24px);line-height:1;text-transform:uppercase}
 .pinned .ticks{display:flex;align-items:center;gap:4px;height:26px;margin:0 3px}
 .ticks i{width:15px;height:7px;border-radius:3px;background:#233f4526}
@@ -131,6 +131,10 @@ section [data-level].next{background:color-mix(in srgb,var(--ink) 20%,var(--cont
 section [data-level].next>small{padding:4px 9px;border-radius:6px;background:var(--ink);color:#10272f;font-weight:700}
 section [data-level]:disabled{background:#ffffff08;color:#a9b5ab}
 section [data-level]:disabled>i{opacity:.5}
+/* A set that's still locked keeps its levels to itself. */
+#levelSet.shut h2{color:#cfcabf}
+#levelSet .seal{flex:1;display:grid;place-items:center;min-height:96px;margin:14px 18px 18px;border-radius:var(--round-m);background:repeating-linear-gradient(135deg,var(--well) 0 12px,#12282e 12px 24px);color:#7d9498}
+#levelSet .seal svg{width:42px;height:42px}
 #closeSet{display:none}
 /* With no room beside the board, the open set comes up over it. */
 @media(max-width:940px),(max-height:520px){
@@ -174,7 +178,6 @@ section [data-level]:disabled>i{opacity:.5}
 .measure>div:first-child{display:flex;justify-content:space-between;font-size:14px;color:var(--ink);font-weight:700}
 .bar{height:7px;margin:6px 0 11px;background:var(--well);border-radius:4px;overflow:hidden}
 .bar i{display:block;height:100%;border-radius:4px;background:var(--ink)}
-.nextCourse{margin:18px 0 0;text-align:center;font-size:14px;color:var(--mint)}
 #progressView .undiscovered{background:repeating-linear-gradient(135deg,var(--raised) 0 12px,#182f35 12px 24px)}
 #progressView .undiscovered h4{color:#cac2b0}
 section #resetProgress{width:max-content;height:34px;margin:12px auto 0;padding:0 12px;gap:7px;background:none;color:#ffc0b2;font-size:14px}

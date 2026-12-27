@@ -1,5 +1,5 @@
 import { best, canEnter, completed, courseInfo, mastered, names } from '../levels/campaign.js'
-import { nextLevel, order, sets } from '../levels/campaign.js'
+import { nextLevel, setBefore, setName, setOpen, sets } from '../levels/campaign.js'
 import { formatTime } from './hud.js'
 import footwork from '../../assets/levels/footwork.webp'
 import flight from '../../assets/levels/flight.webp'
@@ -39,9 +39,15 @@ const prizeIcon =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 3 7l2 5 2-1v9h10v-9l2 1 2-5-5-3a4 4 0 0 1-8 0"/></svg>'
 
 const cleared = (set) => set.ids.filter((id) => best(id)).length
-const isOpen = (set) => set.ids.some(canEnter)
+// What opens a set, unless that would give away the name of another one.
+const howToOpen = (i) => {
+  const before = setBefore(i)
+  return setOpen(before)
+    ? `Clear every level in ${sets[before].title} to unlock this set.`
+    : 'Keep playing to unlock this set.'
+}
 
-function levelButton(id, enter) {
+function levelButton(id, number, enter) {
   const course = courseInfo(id)
   const open = canEnter(id)
   const time = best(id)
@@ -50,7 +56,7 @@ function levelButton(id, enter) {
   button.disabled = !open
   button.className = time ? 'cleared' : open ? 'next' : ''
   button.innerHTML =
-    `<i>${order.indexOf(id) + 1}</i><span>${course.title}<em>${course.skill}</em></span>` +
+    `<i>${number}</i><span>${course.title}<em>${course.skill}</em></span>` +
     `<small>${time ? formatTime(time) : open ? 'Play' : lockIcon}</small>`
   if (!open) button.setAttribute('aria-label', course.title + ', locked')
   button.onclick = () => enter(id)
@@ -90,17 +96,21 @@ export function createLevelsBoard(root, enter) {
   }
 
   function open(i) {
-    const set = sets[i]
+    const set = sets[i],
+      locked = !setOpen(i)
     pins.forEach((pin, n) => pin.setAttribute('aria-pressed', String(n === i)))
     panel.style.setProperty('--ink', set.color)
-    panel.setAttribute('aria-label', set.title)
+    panel.setAttribute('aria-label', setName(i))
+    panel.classList.toggle('shut', locked)
     panel.innerHTML =
       `<div class="view" style="background-image:url(${cards[i].view})"></div>` +
       `<button id="closeSet" aria-label="Back to the board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>` +
-      `<h2>${set.title}</h2><p>${cards[i].about}</p>` +
-      `<div class="prize">${prizeIcon}<span>${mastered(i) ? `${set.reward} outfit earned` : 'Clear them all for a master outfit'}</span></div>` +
-      '<div class="levels"></div>'
-    panel.querySelector('.levels').append(...set.ids.map((id) => levelButton(id, enter)))
+      `<h2>${setName(i)}</h2><p>${locked ? howToOpen(i) : cards[i].about}</p>` +
+      (locked
+        ? `<div class="seal">${lockIcon}</div>`
+        : `<div class="prize">${prizeIcon}<span>${mastered(i) ? `${set.reward} outfit earned` : 'Clear them all for a master outfit'}</span></div>` +
+          '<div class="levels"></div>')
+    panel.querySelector('.levels')?.append(...set.ids.map((id, n) => levelButton(id, n + 1, enter)))
     panel.querySelector('#closeSet').onclick = () => {
       close()
       pins[i].focus({ preventScroll: true })
@@ -128,17 +138,17 @@ export function createLevelsBoard(root, enter) {
     const next = nextLevel(mode)
     const due = courseInfo(next)?.set
     sets.forEach((set, i) => {
-      const done = cleared(set)
-      pins[i].classList.toggle('shut', !isOpen(set))
+      const isOpen = setOpen(i)
+      pins[i].classList.toggle('shut', !isOpen)
       pins[i].innerHTML =
         `<div class="view" style="background-image:url(${cards[i].view})"></div>` +
-        `<h3>${set.title}</h3><div class="ticks">` +
+        `<h3>${setName(i)}</h3><div class="ticks">` +
         set.ids.map((id) => `<i${best(id) ? ' class="done"' : ''}></i>`).join('') +
-        `<em>${isOpen(set) ? done + ' / ' + set.ids.length : 'Locked'}</em></div>` +
+        `<em>${isOpen ? cleared(set) + ' / ' + set.ids.length : 'Locked'}</em></div>` +
         (i === due ? '<div class="badge">Next up</div>' : '')
     })
     close()
     open(courseInfo(mode)?.set ?? due ?? 0)
-    return `${completed()} / ${names.length} cleared`
+    return `${Math.floor((100 * completed()) / names.length)}% cleared`
   }
 }
