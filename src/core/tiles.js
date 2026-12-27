@@ -5,18 +5,18 @@ import * as T from 'three'
 export function tileSurface(group, geometry, material, size = 130) {
   for (const tile of group.children) tile.geometry.dispose()
   group.clear()
-  const { position } = geometry.attributes,
+  const spots = geometry.attributes.position.array,
     source = geometry.index.array,
     tiles = new Map(),
     point = new T.Vector3()
   for (let i = 0; i < source.length; i += 3) {
     const a = source[i]
-    const key = Math.floor(position.getX(a) / size) * 4096 + Math.floor(position.getZ(a) / size)
+    const key = Math.floor(spots[a * 3] / size) * 4096 + Math.floor(spots[a * 3 + 2] / size)
     let tile = tiles.get(key)
     if (!tile) tiles.set(key, (tile = { index: [], box: new T.Box3() }))
     for (let j = i; j < i + 3; j++) {
       tile.index.push(source[j])
-      tile.box.expandByPoint(point.fromBufferAttribute(position, source[j]))
+      tile.box.expandByPoint(point.fromArray(spots, source[j] * 3))
     }
   }
   const index = new T.BufferAttribute(new Uint32Array(source.length), 1)

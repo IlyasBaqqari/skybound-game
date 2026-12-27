@@ -178,7 +178,11 @@ export function createGeometry() {
     geom.setAttribute('position', position)
     if (geometry.attributes.normal) geom.setAttribute('normal', geometry.attributes.normal.clone())
     geom.setIndex(
-      geometry.index ? [...geometry.index.array] : Array.from({ length: count }, (_, i) => i),
+      geometry.index?.clone() ??
+        new T.BufferAttribute(
+          Uint32Array.from({ length: count }, (_, i) => i),
+          1,
+        ),
     )
     if (!geometry.attributes.normal) geom.computeVertexNormals()
     const kind = o.userData.matter ?? matterOf(o.material.color.getHex())
@@ -194,10 +198,10 @@ export function createGeometry() {
         const side = Math.floor(i / 4),
           across = side < 2 ? d : w,
           up = side === 2 || side === 3 ? d : h
-        facing.set(
-          [(uv.getX(i) - 0.5) * across, (uv.getY(i) - 0.5) * up, across / 2, up / 2],
-          i * 4,
-        )
+        facing[i * 4] = (uv.getX(i) - 0.5) * across
+        facing[i * 4 + 1] = (uv.getY(i) - 0.5) * up
+        facing[i * 4 + 2] = across / 2
+        facing[i * 4 + 3] = up / 2
       }
     }
     const placed = new T.Matrix4().multiplyMatrices(inverse, o.matrixWorld)
@@ -205,15 +209,22 @@ export function createGeometry() {
     // A mirrored piece comes out inside out, so wind its faces the other way.
     if (placed.determinant() < 0) {
       const index = geom.index.array
-      for (let i = 0; i < index.length; i += 3) [index[i], index[i + 1]] = [index[i + 1], index[i]]
+      for (let i = 0; i < index.length; i += 3) {
+        const first = index[i]
+        index[i] = index[i + 1]
+        index[i + 1] = first
+      }
     }
     const colors = new Float32Array(count * 3)
-    const tints = geometry.attributes.shade
+    const tints = geometry.attributes.shade,
+      { color } = o.material
     for (let i = 0; i < count; i++) {
-      o.material.color.toArray(colors, i * 3)
-      if (tints) for (let k = 0; k < 3; k++) colors[i * 3 + k] *= tints.getX(i)
+      const tint = tints ? tints.getX(i) : 1
+      colors[i * 3] = color.r * tint
+      colors[i * 3 + 1] = color.g * tint
+      colors[i * 3 + 2] = color.b * tint
       if (kind === matter.leaf)
-        facing.set([position.getX(i), position.getY(i), position.getZ(i), 0], i * 4)
+        for (let k = 0; k < 3; k++) facing[i * 4 + k] = position.array[i * 3 + k]
     }
     geom.setAttribute('color', new T.BufferAttribute(colors, 3))
     geom.setAttribute('facing', new T.BufferAttribute(facing, 4))
