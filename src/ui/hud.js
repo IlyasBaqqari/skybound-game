@@ -27,28 +27,6 @@ export function drawProgress(score, elapsed, passed, total) {
     .forEach((b, i) => b.classList.toggle('active', i <= passed))
 }
 
-const flow = $('flow')
-let popup
-export function hideFlow() {
-  popup?.cancel()
-  flow.hidden = true
-}
-export function showFlow(n) {
-  hideFlow()
-  flow.hidden = false
-  flow.textContent = '×' + n + '  FLOW'
-  flow.style.color = 'hsl(' + ((n * 47 + 128) % 360) + ' 100% 72%)'
-  popup = flow.animate(
-    [
-      { opacity: 0, transform: 'translate(-50%,8px) scale(.75)' },
-      { opacity: 1, transform: 'translate(-50%,-2px) scale(1.08)', offset: 0.14 },
-      { opacity: 1, transform: 'translate(-50%,-5px)', offset: 0.63 },
-      { opacity: 0, transform: 'translate(-50%,-18px)' },
-    ],
-    { duration: 950, easing: 'ease-out', fill: 'forwards' },
-  )
-}
-
 export function drawPowerButton(kind, flight, auto) {
   const actionButton = $('activate')
   actionButton.hidden = !kind || !!flight || !!auto

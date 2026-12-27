@@ -115,7 +115,7 @@ body.free #clock,body.free #route{display:none}
 
 #aura{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 11vmin 1.3vmin currentColor;opacity:.84}
 #bank{position:absolute;bottom:calc(var(--pad) + 57px);left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:6px;pointer-events:none}
-#points,#ready,#flow{background:var(--dark);border-radius:12px;white-space:nowrap;box-shadow:0 3px 12px #0a171a30}
+#points,#ready{background:var(--dark);border-radius:12px;white-space:nowrap;box-shadow:0 3px 12px #0a171a30}
 #points{display:flex;align-items:center;gap:9px;font:italic 800 15px 'Barlow Condensed';padding:8px 12px;color:#ecf8fb}
 #cells{display:flex;gap:3px;transform:skew(-12deg)}
 #cells i{width:9px;height:10px;background:#536c70;border-radius:2px}
@@ -131,9 +131,8 @@ body.free #clock,body.free #route{display:none}
 #ready.aligned #stack i:first-child{outline:2px solid #85e2c0}
 #charge.priming{background:#fff;box-shadow:0 0 7px var(--ability)}
 #charge{position:absolute;inset:0 0 auto;height:5px;background:var(--ability);transform-origin:left}
-#flow{position:absolute;left:50%;bottom:calc(100% + 6px);padding:5px 15px;font:italic 800 20px 'Barlow Condensed';letter-spacing:1px;white-space:pre}
 @media(max-width:1089px){#bank{bottom:24px}}
-@media(max-width:650px),(pointer:coarse){#bank{bottom:12px}#flow{font-size:17px}#points{font-size:13px;padding:6px 9px}#cells i{width:7px;height:8px}#ready{font-size:12px}}
+@media(max-width:650px),(pointer:coarse){#bank{bottom:12px}#points{font-size:13px;padding:6px 9px}#cells i{width:7px;height:8px}#ready{font-size:12px}}
 @media(max-width:540px){#points{padding:5px 8px}#stick,#jump{bottom:32px}}
 @media(max-height:500px) and (min-width:541px){#bank{bottom:62px}}
 @media(max-height:500px) and (min-width:541px) and (pointer:coarse){#bank{bottom:10px;left:43%}}
@@ -209,7 +208,6 @@ body.free #clock,body.free #route{display:none}
 #ready.running,#ready.charging{padding-top:13px;padding-bottom:6px}
 @media(pointer:coarse),(max-width:650px){
  #bank #charge{height:6px}
- #flow{font-size:15px;padding:4px 10px}
 }
 @media(min-width:541px) and (max-width:740px){
  #bank{left:45%}
@@ -301,7 +299,6 @@ body{--hud-row:calc(var(--pad) + 65px)}
  body{--slot-bottom:121px;--readout:clamp(78px,10dvh,94px);--edge:max(10px,env(safe-area-inset-right))}
  body:has(#flightButtons button:not([hidden])){--slot-bottom:171px}
  #bank{transform:none;width:44px;left:auto;right:var(--edge);bottom:max(calc(50% - 73px),calc(var(--slot-bottom) + 52px))}
- #bank #flow{position:fixed;left:min(50%,calc(100% - 188px));bottom:198px}
  #bank #ready{position:fixed;right:var(--edge);bottom:var(--slot-bottom);transform:none;left:auto;justify-content:center;padding:7px}
  #bank #ready:is(.charging,.running){padding-top:13px}
  #bank #stack{--slot:22px;--next-slot:27px}
@@ -344,7 +341,7 @@ body{--hud-row:calc(var(--pad) + 65px)}
 }
 
 /* The look: dark teal glass with a hairline edge, cream type and one warm accent. */
-:is(.panel,#map,#gauge,#points,#ready,#gearChip,#puzzleButton,#score,#pause,#outfits,#target,#practice,#air,#flow,#toast:not(:empty)){box-shadow:0 0 0 1px var(--line),0 6px 22px #0d25301f}
+:is(.panel,#map,#gauge,#points,#ready,#gearChip,#puzzleButton,#score,#pause,#outfits,#target,#practice,#air,#toast:not(:empty)){box-shadow:0 0 0 1px var(--line),0 6px 22px #0d25301f}
 #map{border:0}
 button{color:inherit;transition:background-color .14s,transform .14s}
 button:hover{background:#2b464b}

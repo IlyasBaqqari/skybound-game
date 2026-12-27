@@ -10,6 +10,7 @@ import { createSpecialMoves } from './player/special-moves.js'
 import { createTerrain } from './worlds/shared/terrain.js'
 import { createPlayer } from './player/state.js'
 import { waterSpray } from './effects/spray.js'
+import { createTakeoff } from './effects/takeoff.js'
 import { createDamp } from './effects/damp.js'
 import { cutAhead } from './cosmetics/cutting.js'
 import { createFeedback } from './effects/feedback.js'
@@ -34,6 +35,7 @@ import { createSession } from './progression/session.js'
 import '@fontsource/barlow/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import '../styles/style.css'
+import '../styles/hud.css'
 import '../styles/tide.css'
 import { createRenderer } from './core/renderer.js'
 import { createResolution } from './core/resolution.js'
@@ -151,6 +153,7 @@ const { race, route, airSchool, gateCount, checkpoints, update } = progress
 const { waterMaterial } = water
 
 const spray = waterSpray(scene)
+const takeoff = createTakeoff({ scene, spray, surface, fieldFloor })
 
 const { paving, roads } = createPaving({ region, session, mountain, collections })
 
@@ -325,6 +328,7 @@ const recovery = createRecovery({
   pos,
   transition,
   spray,
+  takeoff,
   chase,
   park,
   abilities,
@@ -593,6 +597,7 @@ const { step } = createSimulation({
   movePlayer,
   water,
   spray,
+  takeoff,
   damp: createDamp({ scene, spray, avatar, pos, player, fieldFloor, surface, water }),
   fieldFloor,
   region,

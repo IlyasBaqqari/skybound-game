@@ -12,7 +12,8 @@ import {
   progress,
   completed,
 } from '../levels/campaign.js'
-import { formatTime, hideFlow } from './hud.js'
+import { formatTime } from './hud.js'
+import { hideFlow } from './flow-text.js'
 
 // The finish time, the record and the difference between them.
 function showTimes(el, time, record, previous) {

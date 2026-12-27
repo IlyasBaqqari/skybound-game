@@ -18,6 +18,8 @@ export const mechanics = {
     // An edge jump adds this much launch speed upwards, and this much forwards.
     edgeBonus: 1.4,
     edgeSpeed: 1.2,
+    // The ring an edge jump leaves, in metres and seconds.
+    edgeEffect: { ringSize: 0.95, ringTime: 0.42 },
     wallKick: 13.2,
     // Launch speeds that don't come from a run: spring pads and leaving water.
     pad: 18.4,
@@ -91,6 +93,8 @@ export const mechanics = {
     gaugeSize: 9,
     chainStart: 3,
     chainNext: 1,
+    // The chain at which its sparks and count are at their liveliest.
+    liveliest: 9,
     boltPoints: 4,
     // Seconds of light gravity from a full gauge.
     chargeTime: 4,

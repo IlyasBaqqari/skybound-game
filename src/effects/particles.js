@@ -16,6 +16,9 @@ export const kinds = {
   glow: 8,
   // Ripples running out over water.
   ripple: 9,
+  // A spark and a wave that keep their colour in full sun, where light would wash out.
+  spark: 10,
+  pulse: 11,
 }
 
 const vertexShader = `attribute vec4 spot,look,form;
@@ -34,7 +37,7 @@ void main(){
  kind=int(form.x+.5);
  vec3 at=spot.xyz;
  float size=spot.w;
- if(kind==4||kind==5||kind==7||kind==9){
+ if(kind==4||kind==5||kind==7||kind==9||kind==11){
   // These lie on the surface, stretched along a heading.
   float s=sin(way.y),k=cos(way.y);
   vec2 q=c*size*vec2(1.,way.x);
@@ -43,12 +46,12 @@ void main(){
  vec4 p=modelViewMatrix*vec4(at,1.);
  // Light on the ground is brought a little nearer, so a slope doesn't cut it in half.
  if(kind==7)p.xyz*=1.-min(.3,.14*size/length(p.xyz));
- if(kind==2||kind==3||kind==6){
+ if(kind==2||kind==3||kind==6||kind==10){
   vec2 d=(modelViewMatrix*vec4(way,0.)).xy;
   float l=length(d);
   vec2 up=l>1e-4?d/l:vec2(0.,1.);
   p.xy+=up*c.y*(l+size)+vec2(up.y,-up.x)*c.x*size;
- }else if(kind!=4&&kind!=5&&kind!=7&&kind!=9){
+ }else if(kind!=4&&kind!=5&&kind!=7&&kind!=9&&kind!=11){
   float s=sin(form.z),k=cos(form.z);
   p.xy+=mat2(k,s,-s,k)*c*size;
  }
@@ -99,14 +102,20 @@ void main(){
   a=min(1.,hot+.45*pow(max(0.,1.-abs(c.x)),2.6)*along);
   tint=mix(tint,vec3(1.),hot*along);
   add=.6;
- }else if(kind==4){
+ }else if(kind==10){
+  // Rounded at the head, drawn out to a point behind.
+  float y=c.y*.5+.5,w=abs(c.x)/max(.02,.62*sqrt(y)*sqrt(max(0.,1.-y*y*y)));
+  a=smoothstep(1.,.62,w)+.3*max(0.,1.-length(c));
+  tint=mix(tint,vec3(.93,1.,.9),smoothstep(.6,.1,w)*y*.8);
+  add=.15;
+ }else if(kind==4||kind==11){
   float n=noise(vec2(atan(c.y,c.x)*3.,wear*3.)+o);
   float back=max(0.,.94-d);
   float line=exp(-pow((d-.94)*26.,2.));
   a=line+.55*exp(-back*mix(5.,11.,n))*step(d,.94);
   a*=smoothstep(1.,.985,d)*(.75+.5*n)*(1.-wear*wear);
-  tint=mix(tint,vec3(1.),line*.8);
-  add=.6;
+  tint=mix(tint,vec3(1.),line*(kind==4?.8:.35));
+  add=kind==4?.6:.1;
  }else if(kind==5){
   float n=.6*noise(c*3.2+o)+.4*noise(c*7.+o);
   float w=mix(.2,.035,wear);

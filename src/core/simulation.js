@@ -22,6 +22,7 @@ export function createSimulation({
   movePlayer,
   water,
   spray,
+  takeoff,
   damp,
   fieldFloor,
   region,
@@ -42,17 +43,22 @@ export function createSimulation({
   const dust = new T.Color(),
     grit = new T.Color(0xe9dcc4)
   let stood = null
+  function dustFrom(ground, x, z) {
+    if (ground === fieldFloor) groundTint(x, z, dust).lerp(grit, 0.45)
+    else dust.copy(grit)
+    return dust
+  }
   function kickDust(dt) {
-    const { ground } = player
+    const { ground, sprung } = player
+    player.sprung = null
+    if (sprung) takeoff.jump(sprung, dustFrom(sprung.ground, sprung.x, sprung.z).clone())
     const landed = ground && !stood
     stood = ground
     if (!ground || player.crash || player.swimming) return
     const speed = Math.hypot(player.vx, player.vz)
     if (!landed && speed < 6) return
-    if (ground === fieldFloor) {
-      if (wet(pos.x, pos.z) && pos.y < waterAt(pos.x, pos.z)) return
-      groundTint(pos.x, pos.z, dust).lerp(grit, 0.45)
-    } else dust.copy(grit)
+    if (ground === fieldFloor && wet(pos.x, pos.z) && pos.y < waterAt(pos.x, pos.z)) return
+    dustFrom(ground, pos.x, pos.z)
     if (landed) spray.land(pos, player.impact, dust)
     else spray.run(pos, speed * dt, player.vx, player.vz, dust)
   }
@@ -99,6 +105,7 @@ export function createSimulation({
     }
     movePlayer(dt)
     kickDust(dt)
+    takeoff.step(dt)
     const water = waterAt(pos.x, pos.z)
     spray.step(
       dt,

@@ -138,6 +138,16 @@ export function waterSpray(scene) {
     }
     stride = 0
   }
+  // Dust thrown out low and even by a push off the ground.
+  function kick(p, n, wide, tint) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.4,
+        x = Math.sin(a),
+        z = Math.cos(a),
+        v = wide * (0.8 + 0.4 * Math.random())
+      puff(p.x + 0.14 * x, p.y + 0.08, p.z + 0.14 * z, v * x, 0.5, v * z, 0.15, 0.42, tint, 0.7)
+    }
+  }
   function run(p, distance, vx, vz, tint) {
     stride += distance
     if (stride < 1.75) return
@@ -282,6 +292,7 @@ export function waterSpray(scene) {
     drip,
     step,
     land,
+    kick,
     run,
     clear() {
       drops.length = ripples.length = puffs.length = delay = stride = 0

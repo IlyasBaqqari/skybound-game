@@ -1,6 +1,6 @@
 import { WALK } from './speeds.js'
 import { mechanics } from '../core/mechanics.js'
-import { hideFlow } from '../ui/hud.js'
+import { hideFlow } from '../ui/flow-text.js'
 import { waterline } from '../worlds/highland-park/valley.js'
 import * as T from 'three'
 import { SWIM_DEPTH } from '../worlds/shared/water.js'

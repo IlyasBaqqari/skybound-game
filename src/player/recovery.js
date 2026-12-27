@@ -1,5 +1,5 @@
 import { OPEN_SUIT, OPEN_CHUTE } from './flight-limits.js'
-import { hideFlow } from '../ui/hud.js'
+import { hideFlow } from '../ui/flow-text.js'
 import { mechanics } from '../core/mechanics.js'
 import { chime } from '../effects/sound.js'
 import * as T from 'three'
@@ -22,6 +22,7 @@ export function createRecovery({
   pos,
   transition,
   spray,
+  takeoff,
   chase,
   park,
   abilities,
@@ -200,6 +201,7 @@ export function createRecovery({
   function spawn(afterCrash = false) {
     effects.victoryLeft = 0
     spray.clear()
+    takeoff.clear()
     calmFlow()
     chase.bankPitch = 0
     park.reset()

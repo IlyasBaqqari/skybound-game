@@ -1,4 +1,5 @@
 import { gravityFor } from '../player/flight-limits.js'
+import { placeFlow } from './flow-text.js'
 import { hasLagoon } from '../worlds/solara-isles/wave-park.js'
 import { drawPowerButton, drawPractice, drawTarget, drawFlight, drawFeedback } from './hud.js'
 
@@ -58,6 +59,7 @@ export function createInstruments({
   }
 
   function hud() {
+    placeFlow(camera, pos)
     document.body.classList.toggle('aiming', !!powerState.hover)
     abilities.draw(
       player.yaw,

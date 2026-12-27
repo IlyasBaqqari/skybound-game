@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { WALK, RUN } from './speeds.js'
 import { mechanics } from '../core/mechanics.js'
-import { showFlow } from '../ui/hud.js'
+import { showFlow } from '../ui/flow-text.js'
 
 export function createJumps({ actor, progress, practiceRuns, feedback, terrain }) {
   const { pos, player, powerState, abilities } = actor
@@ -78,6 +78,16 @@ export function createJumps({ actor, progress, practiceRuns, feedback, terrain }
     aimFastJump(alignment, speed, dx, dz)
     if (edge) feedback('Edge jump')
     player.takeoff = { edge, chain: player.chain }
+    player.sprung = {
+      edge,
+      chain: player.chain,
+      ground: player.ground,
+      x: pos.x,
+      y: pos.y,
+      z: pos.z,
+      vx: player.vx,
+      vz: player.vz,
+    }
     player.ground = null
     player.grace = player.buffer = player.edgeTime = 0
   }

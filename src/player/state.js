@@ -40,6 +40,8 @@ export function createPlayer(avatar, abilities) {
     // runner has leaned into it.
     // Seconds since they last moved.
     stood: 0,
+    // The jump that just left the ground, for the marks it leaves there.
+    sprung: null,
     wallSide: 0,
     wallPose: { side: 1, amount: 0, lean: 0, tilt: 0, time: 0 },
     // A jump out of a Super Run: which leg leads, how far through it is and how much shows.
