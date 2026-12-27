@@ -27,6 +27,29 @@ export function createLighting({ scene, renderer }) {
       vertexShader:
         'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
       fragmentShader: `uniform vec3 zenith,middle,horizon,cloud,shade,toLight,disc;uniform float dusk,time;uniform sampler2D noise;varying vec3 dir;
+ // A disc with an edge one pixel wide, however large it's drawn.
+ float disk(float r,float size){float w=fwidth(r);return 1.-smoothstep(size-w,size+w,r);}
+ // The moon's seas and craters, as centre and size across its face.
+ const vec3 marks[7]=vec3[7](vec3(-.3,.34,.36),vec3(.02,.46,.22),vec3(.34,-.3,.27),vec3(.5,.24,.12),vec3(-.44,-.36,.15),vec3(-.06,-.62,.1),vec3(.14,.02,.1));
+ vec3 paintMoon(vec3 sky,vec3 d){
+  const float size=.15;
+  const vec3 at=vec3(-.7937,.3402,.5044);
+  vec3 across=normalize(vec3(-at.z,0.,at.x)),up=cross(across,at);
+  vec2 q=vec2(dot(d,across),dot(d,up))/size;
+  float r=distance(d,at),w=fwidth(q.x)+fwidth(q.y);
+  if(r>.3)return sky;
+  float dark=0.;
+  for(int i=0;i<7;i++){
+   vec2 o=q-marks[i].xy;
+   dark=max(dark,(1.-.5*marks[i].z)*(1.-smoothstep(marks[i].z-w,marks[i].z+w,length(o*vec2(1.,1.12)))));
+  }
+  vec3 face=mix(vec3(1.,.86,.74),vec3(.95,.7,.63),.62*dark);
+  // The far side falls into the colour of the sky.
+  float turned=dot(vec3(q,sqrt(max(0.,1.-dot(q,q)))),normalize(vec3(.62,-.3,.6)));
+  face=mix(sky,face,.3+.6*smoothstep(-.12,.5,turned));
+  sky=mix(sky,face,disk(r,size));
+  return sky+vec3(.34,.2,.17)*(1.-smoothstep(.0014-.5*fwidth(r),.0014+fwidth(r),abs(r-.187)));
+ }
  void main(){
  vec3 d=normalize(dir);
  float h=d.y;
@@ -49,13 +72,12 @@ export function createLighting({ scene, renderer }) {
  vec3 glow=mix(vec3(1.,.95,.8),vec3(1.,.72,.42),dusk);
  sky=mix(sky,glow,.55*exp(-r*mix(9.,4.6,dusk)));
  float size=mix(.034,.088,dusk);
- sky=mix(sky,mix(vec3(1.,.99,.93),vec3(1.,.93,.72),dusk),1.-smoothstep(size,size+.006,r));
- if(dusk>.5){
-  float moon=distance(d,normalize(vec3(-.91,.39,.57)));
-  float crater=texture2D(noise,d.zy*.9).r;
-  sky=mix(sky,mix(vec3(.96,.7,.62),vec3(1.,.84,.72),crater),.72*(1.-smoothstep(.15,.156,moon)));
-  sky+=vec3(.3,.18,.16)*(1.-smoothstep(.002,.006,abs(moon-.185)));
- }
+ // Two crisp steps of light round a disc that warms towards its edge.
+ sky=mix(sky,glow,.16*disk(r,size*1.72)+.24*disk(r,size*1.3));
+ float inside=min(1.,r/size);
+ vec3 core=mix(vec3(1.,.995,.95),vec3(1.,.97,.83),dusk),edge=mix(vec3(1.,.95,.74),vec3(1.,.82,.5),dusk);
+ sky=mix(sky,mix(core,edge,inside*inside*inside),disk(r,size));
+ if(dusk>.5)sky=paintMoon(sky,d);
  gl_FragColor=vec4(sky,1.);
  }`,
     }),
