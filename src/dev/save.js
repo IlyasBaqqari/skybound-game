@@ -2,6 +2,7 @@ import { levelKey, medals, order, sets } from '../levels/campaign.js'
 import { hasLesson } from '../levels/lessons.js'
 import { worlds } from '../worlds/shared/portal.js'
 import { sliceSlotCost } from '../player/abilities.js'
+import { equipmentKey } from '../player/equipment.js'
 import { SAVE_VERSION, autoRunKey, isChoice, isGameKey, versionKey } from '../core/save.js'
 import { backup, readSave, writeSave } from './backup.js'
 
@@ -158,6 +159,8 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
     }
     clear((key) => !isChoice(key))
     set(WARDROBE, JSON.stringify(saved))
+    const owned = preset.kit ?? []
+    if (owned.length) set(equipmentKey, JSON.stringify({ owned, selected: owned.at(-1) }))
     preset.clearedLevels.forEach((id, i) => setTime(id, 32 + (i % 9) * 4.5))
     const read = preset.lessons
     setLessons(read === 'all' ? lessonIds : read === 'none' ? [] : read)
