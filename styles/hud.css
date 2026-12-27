@@ -93,7 +93,7 @@ body:has(#ready[hidden]) #help .needsPower,.bare #help{display:none}
 @keyframes flare{to{transform:rotate(1turn)}}
 /* A charge, or the time left on a run, fills the case from the left. */
 #charge{position:absolute;inset:0;z-index:-1;border-radius:inherit;overflow:hidden}
-#charge i{position:absolute;inset:0;transform:translateX(-100%);border-radius:inherit;background:linear-gradient(color-mix(in srgb,var(--live) 62%,white),var(--live) 38%,color-mix(in srgb,var(--live) 78%,#06202c));box-shadow:0 0 12px var(--live),inset -3px 0 4px -1px #ffffffb0}
+#charge i{position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(color-mix(in srgb,var(--live) 62%,white),var(--live) 38%,color-mix(in srgb,var(--live) 78%,#06202c))}
 /* Orbs keep a dark rim while the case is lit up behind them. */
 #ready:not(.running,.charging) #charge{opacity:0;transition:opacity .3s}
 #ready:is(.running,.charging) #stack i:not([data-power=empty]){outline:2px solid #0b2026b8}
