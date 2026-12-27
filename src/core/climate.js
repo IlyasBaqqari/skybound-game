@@ -58,3 +58,8 @@ export const climates = [
 // Raw channel values, for shaders that write straight to the screen.
 export const display = (hex, out = new T.Vector3()) =>
   out.set((hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255)
+
+// Where the sun is and the colour of the water, for effects that light themselves. Lighting
+// sets both with the climate, so every effect matches the world it's in.
+export const sunWay = { value: new T.Vector3(0.42, 0.76, 0.5) }
+export const waterHue = { value: new T.Color(0x2c93a0) }

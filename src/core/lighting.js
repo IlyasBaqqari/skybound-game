@@ -1,8 +1,7 @@
 import * as T from 'three'
 import { quality } from './quality.js'
 import { detail } from './art.js'
-import { climates, display } from './climate.js'
-import { sunWay, waterHue } from '../effects/particles.js'
+import { climates, display, sunWay, waterHue } from './climate.js'
 
 export function createLighting({ scene, renderer }) {
   scene.fog = new T.FogExp2(0xd6ecec, 0.0034)

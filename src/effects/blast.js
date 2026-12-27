@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { createFlame, createLightning, createShell, lit, noiseBlock } from './energy.js'
-import { kinds, particlePool, sunWay } from './particles.js'
+import { sunWay } from '../core/climate.js'
+import { kinds, particlePool } from './particles.js'
 
 const { smoothstep } = T.MathUtils
 const UP = new T.Vector3(0, 1, 0)

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { detail } from '../../core/art.js'
-import { sunWay, waterHue } from '../../effects/particles.js'
+import { sunWay, waterHue } from '../../core/climate.js'
 
 // Flowing town fountains. Purely visual: the basin and plinth colliders stay
 // with their towns. Everything moves on the GPU from the shared water clock.

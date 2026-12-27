@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { sunWay, waterHue } from './particles.js'
+import { sunWay, waterHue } from '../core/climate.js'
 import { noiseBlock } from './energy.js'
 
 const COUNT = 7
