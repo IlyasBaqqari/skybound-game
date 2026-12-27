@@ -386,8 +386,11 @@ export function createLocomotion({
       player.leap = null
     } else if (!player.leap || player.takeoff) takeOff()
     if (surfing && velocity > 4) poseSuperRun(dt)
-    else if (grounded) poses.stride(player.phase, velocity)
-    else {
+    else if (grounded) {
+      poses.stride(player.phase, velocity)
+      player.stood = velocity < 0.1 ? player.stood + dt : 0
+      poses.rest(player.stood, dt)
+    } else {
       const { leap } = player
       leap.time += dt
       poses.jump({

@@ -98,6 +98,7 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
     fold = 0,
     tread = 0,
     gazing = 0,
+    leaned = 0,
     blink = 2,
     glance = 0,
     glanceTo = 0,
@@ -355,7 +356,12 @@ export function createMotion({ body, rig, chest, head, eyes, limbs, wind, stride
 
     const hips = sway.step(grounded || mode === 'surf' ? split * 0.1 * min(1, pace) : 0, dt)
     const shift = sin(clock * 0.85) * idle
-    rig.position.set(hips * 0.16 + shift * 0.014, -0.012 * idle * (1 + sin(clock * 2.1)) * 0.5, 0)
+    leaned = damp(leaned, held?.sway ?? 0, 14, dt)
+    rig.position.set(
+      hips * 0.16 + shift * 0.014 + leaned,
+      -0.012 * idle * (1 + sin(clock * 2.1)) * 0.5,
+      0,
+    )
     const bow = trunk.step(0, dt)
     rig.rotation.set(push, hips * 0.6 + (held?.twist ?? 0), lean + hips * 0.2)
     // The hips rise and fall on one arc, and the legs find the ground beneath them.

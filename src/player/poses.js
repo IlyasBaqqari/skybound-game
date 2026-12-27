@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { idlePose } from './idles.js'
 import { suitOpening } from './suit-opening.js'
 import { gaits, beat, bounce, weights } from './gait.js'
 
@@ -26,6 +27,7 @@ export function createPoses({ body, limbs, pose }) {
       hips = 0,
       give = 0,
       look = 0,
+      sway = 0,
     },
   ) {
     limbs.forEach(({ leg, arm, k }, i) => {
@@ -35,7 +37,7 @@ export function createPoses({ body, limbs, pose }) {
       arm.rotation.set(ax, k * ay, k * az)
     })
     Object.assign(pose, { kind, knees, elbows, twist, coil, fold, stretch, gaze })
-    Object.assign(pose, { soles, hips, give, look, grips: null })
+    Object.assign(pose, { soles, hips, give, look, sway, grips: null })
   }
   // Add up several poses, each counting for its share.
   const sum = (poses, shares) =>
@@ -108,6 +110,20 @@ export function createPoses({ body, limbs, pose }) {
       hips:
         go * between(({ hips: [base, sway, hop] }) => base + sway * wave + hop * air, run, sprint),
     })
+  }
+
+  // Standing still for a while brings out the outfit's own habit. Moving off fades it away.
+  let habit = null,
+    shown = 0
+  function rest(seconds, dt) {
+    const next = idlePose(pose.habit, seconds, flow)
+    if (next) {
+      habit = next
+      // The feet stay where they are while the hips lean over them.
+      habit.legs = habit.legs.map(([x, z, y], i) => [x, z - ((i ? 1 : -1) * habit.sway) / 0.7, y])
+    }
+    shown = next ? 1 : max(0, shown - dt * 6)
+    if (shown) cover('ground', habit, smoothstep(shown, 0, 1))
   }
 
   const mirror = (lead, [near, far]) => (lead < 0 ? [near, far] : [far, near])
@@ -974,6 +990,7 @@ export function createPoses({ body, limbs, pose }) {
     superRun,
     superLeap,
     wallRun,
+    rest,
     climb,
     swim,
     flail,

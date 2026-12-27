@@ -277,6 +277,22 @@ const fabrics = new Map([
   [deepCurrent, { shell: 'rubber', helm: 'paint', trim: 'satin', plate: 'satin' }],
   [ronin, { shell: 'enamel', helm: 'enamel', trim: 'wool', plate: 'satin' }],
 ])
+// What the runner does while standing about. See idles.js.
+const habits = new Map([
+  [trailblazer, 'stretch'],
+  [aviator, 'scout'],
+  [duneScout, 'dust'],
+  [guardian, 'guard'],
+  [islander, 'sway'],
+  [diver, 'breathe'],
+  [macaw, 'flap'],
+  [rebel, 'groove'],
+  [knight, 'salute'],
+  [stardust, 'float'],
+  [fox, 'pounce'],
+  [deepCurrent, 'current'],
+  [ronin, 'stance'],
+])
 // The two completion suits, and the dark-shelled divers.
 const swaps = {
   4: { trim: 'gold', plate: 'gold' },
@@ -390,6 +406,7 @@ export function makeRunner() {
     for (const role in colors) colors[role] = new T.Color(colors[role])
     dye(colors, cloth)
     showDesign(body, index)
+    pose.habit = habits.get(designs[index])
     face.draw(suit.geometry.userData.eyes)
   }
 
