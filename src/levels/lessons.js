@@ -228,13 +228,27 @@ function diagram(type) {
       art += ring(337, 106, 26, '#ed7642', 7) + ring(337, 106, 18, cream, 2)
     }
   } else if (type === 'modes') {
+    // A small copy of the pause menu, using its own icons and names.
+    const tile = (x, y, w, h, fill) =>
+      `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="var(--${fill})"/>`
+    const label = (x, y, words, fill, size) =>
+      `<text x="${x}" y="${y}" fill="var(--${fill})" font-size="${size}">${words}</text>`
     art +=
-      deck(0, 146, 428) +
-      '<circle cx="214" cy="38" r="24" fill="#162e35"/>' +
-      stroke('M208 32v14M220 32v14', cream, 5)
-    art +=
-      '<rect x="46" y="73" width="336" height="55" rx="16" fill="#162e35"/><rect x="52" y="79" width="161" height="43" rx="11" fill="#eb532a"/><g fill="white" text-anchor="middle" font-family="Barlow,sans-serif" font-size="19"><text x="132" y="107">Playground</text><text x="298" y="107">Levels</text></g>'
-    art += path('M328 107l35 22-16 2 6 14-7 4-7-15-10 11Z', cream)
+      tile(66, 14, 296, 142, 'deep') +
+      tile(78, 26, 272, 40, 'accent') +
+      path('M172 39l12 7-12 7Z', 'var(--on-accent)')
+    let names = label(222, 52, 'Resume', 'on-accent', 17)
+    document.querySelectorAll('#modes button').forEach((button, i) => {
+      const x = 78 + i * 69,
+        pick = i < 2
+      art +=
+        tile(x, 76, 65, 68, pick ? 'control-hot' : 'control') +
+        `<g transform="translate(${x + 20.5} 86)" color="var(--gold)" opacity="${pick ? 1 : 0.5}">` +
+        stroke(button.querySelector('path').getAttribute('d'), 'currentColor', 2) +
+        '</g>'
+      names += label(x + 32.5, 131, button.textContent, pick ? 'cream' : 'soft', 11.5)
+    })
+    art += `<g text-anchor="middle" font-family="Barlow,sans-serif" font-weight="700">${names}</g>`
   } else if (type === 'glider' || type === 'dive') {
     art += deck(0, 55, 64) + arc('M48 40Q182 81 343 130')
     if (type === 'glider') {
