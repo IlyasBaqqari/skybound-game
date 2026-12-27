@@ -29,7 +29,7 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 | Wardrobe, runner models and flight gear | [Wardrobe](../src/ui/wardrobe.js), [its preview](../src/ui/studio.js), [cosmetics](../src/cosmetics/) and [gear patterns](../src/cosmetics/patterns/) |
 | Dash ghost, charging, water spray and finish celebration | [Effects](../src/effects/) |
 | World files: loading, land shapes, materials and progression | [Format guide](../src/worlds/format/README.md), [registry](../src/worlds/registry.js) and [world order](../src/worlds/progression.json) |
-| Local world editor | [Studio](../src/studio/), with [platform and prop styles](../src/worlds/format/styles.js), [liquids](../src/worlds/format/liquids.js) and [areas](../src/studio/areas.js) |
+| Local world editor | [Studio](../src/studio/). [index.js](../src/studio/index.js) sets up one shared `studio` object, and each file in [editor](../src/studio/editor/) adds one job to it, such as [history](../src/studio/editor/history.js), [brushes](../src/studio/editor/brushes.js) or [drawing the view](../src/studio/editor/view.js). [layout.js](../src/studio/layout.js) and [css](../src/studio/css/) hold the interface. See also [platform and prop styles](../src/worlds/format/styles.js), [liquids](../src/worlds/format/liquids.js) and [areas](../src/studio/areas.js) |
 | Studio's changes to original pieces | [World edits](#world-edits) |
 | Presets, warps, save editing and sliders for testing | [Developer tools](#developer-tools) |
 

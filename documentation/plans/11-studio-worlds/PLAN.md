@@ -1,14 +1,14 @@
 ---
 id: 11
 status: in-progress
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Studio worlds
 
 ## Resume here
 
-- **State:** All parts, including the third round, are built on `perplexity/world-edit`. Main at `1ba892a` is merged.
+- **State:** All parts, including the fourth round, are built on `perplexity/world-edit`. Main at `3ec48ad`, with the new graphics, is merged. Nothing is pushed.
 - **Next:** The test pass. Start with the list below, then run the suites in AGENTS.md.
 - **Blockers:** None.
 - **Unverified:** Test suites are skipped until the work is complete, at the owner's request.
@@ -42,6 +42,13 @@ Third round:
 - [x] 14. Brush shapes, targets and sizes. Numbers scroll and drag.
 - [x] 15. Blank pieces, shape settings, presets, and collision that follows an outline. Land shapes and materials in the original scenes.
 
+Fourth round:
+
+- [x] 16. Merge the graphics overhaul, and draw Studio, new worlds and their pieces with it.
+- [x] 17. Studio in the game's style: menu, tools, inspector, map, windows and loading screen.
+- [x] 18. Old and new formats kept apart. Browser drafts start again and are only for legacy scenes.
+- [x] 19. The editor split into `src/studio/editor/`, and less redrawn after a brush stroke.
+
 ## Test pass
 
 - **Land shapes:** seams between blended shapes, Super Run and wall runs on them, flying under islands and arches, and the camera in tight spaces.
@@ -58,7 +65,9 @@ Third round:
 - **Presets:** save, update, rename, delete and restore, an edited or broken `presets.json`, and two Studio tabs saving at once.
 - **Numbers:** scroll, label drag and typing, each with one undo step, and scrolling a panel past a number.
 - **Brushes:** each shape and target on ground and shapes, at the smallest and largest sizes.
-- **Suites that need updating:** level creation, the edge setting (`edgeSea`, `edgeLand`), the Style list (now `preset`), and the Terrain page, which opens on Shapes everywhere. Also Studio tests that expect the old View menu, camera controls, loading screen, New scene button, or Highland open at the start. Music and light are now pages of World, and Scatter moved to the top of Assets.
+- **Light in world files:** `light` now multiplies the game's own light, so files made before the graphics merge need new numbers.
+- **Brush strokes:** holes and land shapes beside a stroke, after painting, undo and redo.
+- **Suites that need updating:** `tests/studio.mjs` and `tests/studio-authoring.mjs` expect an older Studio. They wait for a `status` line and open on Highland, where Studio now opens on the menu. They also use `newScene`, `viewMenu`, `quota`, `style` and select boxes in the New world window. Creating a world now writes a file, so they need somewhere else to write and must clean up.
 
 ## Decisions
 
@@ -81,3 +90,5 @@ Third round:
 | 2026-12-26 | Shaped collision is made of straight strips, because the runner only collides with upright boxes and circles. |
 | 2026-12-26 | Highland still loads behind the main menu, as the developer tools read its rings at the start. |
 | 2026-12-26 | One shader draws every material in metres. Materials change looks, not movement. |
+| 2026-12-27 | Browser drafts from before the redesign are cleared, not upgraded. Only legacy scenes use them, and world files are untouched. |
+| 2026-12-27 | The parts of the editor share one `studio` object, as they all work on the same draft and selection. |

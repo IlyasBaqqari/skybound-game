@@ -30,7 +30,7 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `goal` | Collectibles needed to open the next world |
 | `ground` | `height` of the flat ground, `sea` level or `null`, and an optional `surface`, `color` and `effect` |
 | `look` | Collectible `shape` (`ring`, `coin`, `slice`), `tint` and `size` |
-| `light` | `sun`, `fill` and `mist` |
+| `light` | `sun`, `fill` and `mist`, each a share of the usual amount. `1` is normal and can be left out |
 | `sky` | Sky colours, clouds and the scenery around the edge. See [sky](#sky) |
 | `start`, `portal` | One each: `id`, `at`, `yaw` |
 | `places` | Named areas on the map: `name`, `color`, `shape` (`box`, `circle`, `polygon`), `at`, `size` |
