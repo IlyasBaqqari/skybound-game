@@ -397,7 +397,8 @@ const parts={
  async tuning(){
   const page=await tools({arg:{puzzles:'all'},size:[1280,820]})
   await page.evaluate(()=>{window.copied='';Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{copied=t}}});frames_(2)})
-  const flow=()=>page.evaluate(()=>{frames_(120);return {blocks:document.querySelectorAll('#cells>i').length,on:document.querySelectorAll('#lit .set').length,wide:document.querySelector('#points').offsetWidth}})
+  // The bar fills in real time, so give it two seconds.
+  const flow=()=>page.evaluate(async()=>{for(let i=0;i<20;i++){await new Promise(r=>setTimeout(r,100));frames_(1)}return {blocks:document.querySelectorAll('#cells>i').length,on:document.querySelectorAll('#lit .set').length,wide:document.querySelector('#points').offsetWidth}})
   // The Flow bar has one block a point, and shrinking it drops the extra points.
   const normal=await flow();assert.equal(normal.blocks,9)
   await page.evaluate(()=>{skyboundDev.switches.set('flowMax',20);game.abilities.points=20});const big=await flow()

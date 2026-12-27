@@ -39,7 +39,7 @@ try{
  const card=page.locator('#lesson')
  assert.ok(await card.isVisible())
  assert.match(await card.innerText(),/stick/)
- assert.ok(await card.evaluate(el=>el.clientHeight>el.clientWidth&&el.querySelector('svg').getBoundingClientRect().height>90))
+ assert.ok(await card.evaluate(el=>el.clientHeight>el.clientWidth&&el.querySelector('img').getBoundingClientRect().height>90))
  await card.locator('button').tap({timeout:20000})
  assert.equal(await card.isVisible(),false)
  assert.deepEqual(errors,[])

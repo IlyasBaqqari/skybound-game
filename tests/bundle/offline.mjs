@@ -125,7 +125,8 @@ try{
  await page.keyboard.down('a')
  await frames(23)
  await page.keyboard.up('a')
- await frames(34)
+ // The portal charges for two and a half seconds first.
+ await frames(60)
  await click('#travel')
  await frames(141)
  assert.equal(await page.title(),'Skybound — Saffron Rift')
