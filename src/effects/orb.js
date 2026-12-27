@@ -50,9 +50,13 @@ float emblem(vec2 p,float kind){
   p.x=abs(p.x);
   return min(line(p,vec2(0.,.4),vec2(.36,.1)),line(p,vec2(0.,.0),vec2(.36,-.3)));
  }
- p.y-=.27*round(clamp(p.y/.27,-1.,1.));
- float wave=.068*(2.*abs(fract(p.x/.42)*2.-1.)-1.);
- return max(abs(p.y-wave)*1.12,abs(p.x)-.4);
+ // Three waves, each a zigzag from high on the left to low on the right.
+ float across=clamp(p.x,-.4,.4);
+ float wave=.0756*(2.*abs(2.*fract((across+.4)/.5333)-1.)-1.);
+ float up=(p.y-wave)*.87;
+ up=min(abs(up),abs(abs(up)-.2175));
+ // A little thinner than the other emblems, so the gaps stay open.
+ return length(vec2(p.x-across,up))+.017;
 }
 // The flat faces of a cut stone. Returns the face's own tone and how close its edge is.
 vec2 facet(vec3 n){
