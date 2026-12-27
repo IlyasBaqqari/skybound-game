@@ -310,7 +310,7 @@ body{--bar:36px}
  .swapped #sprint{inset-inline-start:calc(var(--stick-edge) + var(--stick) + 10px);bottom:calc(11px + var(--stick)/2)}
  .swapped #meter{right:calc(var(--stick-edge) + var(--stick) + 10px)}
 }
-@media(max-width:680px) and (max-height:380px) and (orientation:landscape){.swapped #ready{grid-column:2;justify-self:center}}
+@media(max-width:780px) and (max-height:380px) and (orientation:landscape){.swapped #ready{grid-column:2;justify-self:center}}
 /* In a narrow window the key list sits above the bar instead of beside it. */
 @media(max-width:1000px){#help{bottom:calc(var(--foot) + 60px)}}
 @media(max-width:1000px) and (max-height:480px){#help{display:none}}
