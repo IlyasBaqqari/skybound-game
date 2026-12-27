@@ -231,7 +231,7 @@ function drawWorld(
     )
   for (const p of items) {
     dot(ctx, p.x, p.z, large ? 9 : 3.6, '#14292f')
-    dot(ctx, p.x, p.z, large ? 6 : 2.6, p.cooldown ? '#919caa' : types[p.kind].color)
+    dot(ctx, p.x, p.z, large ? 6 : 2.6, types[p.kind].color + (p.open ? '' : '66'))
   }
   if (!large)
     for (const r of rings) {

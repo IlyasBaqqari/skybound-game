@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mechanics } from '../core/mechanics.js'
 import { createBadges } from './badges.js'
-import { enamel, tokenInk, tokenShell } from '../worlds/shared/tokens.js'
+import { createOrb } from '../effects/orb.js'
 
 export const sliceSlotCost = 450
 export const types = {
@@ -42,17 +42,6 @@ function drawSlot(slot, power, next) {
 const cells = $('cells').children
 // Playground pickups are only a few pixels tall beyond this many metres.
 const viewRange = 180
-// One the player has no room for starts to grey at the far distance and is fully
-// grey by the near one.
-const greyNear = 45,
-  greyFar = 75
-const dullShell = new T.Color('#646e79'),
-  dullInk = new T.Color('#aeb7c2'),
-  cream = new T.Color('#fffdf4'),
-  black = new T.Color('black')
-const tints = Object.fromEntries(
-  Object.entries(types).map(([kind, { color }]) => [kind, new T.Color(color)]),
-)
 export class Abilities {
   constructor(world) {
     this.world = world
@@ -77,13 +66,7 @@ export class Abilities {
     this.flowing = false
     this.stack = []
     this.charge = null
-    for (const item of this.items) {
-      item.root.removeFromParent()
-      for (const copy of item.copies?.values() ?? []) copy.dispose()
-      if (item.shared) continue
-      item.shell.dispose()
-      item.ink.dispose()
-    }
+    for (const item of this.items) item.root.removeFromParent()
     this.items.length = 0
   }
   link(n) {
@@ -195,61 +178,25 @@ export class Abilities {
     return superRun.duration
   }
   place(kind, x, y, z, levelPad = null) {
-    const root = new T.Group()
-    const shell = enamel(types[kind].color, 0.42)
-    const ink = enamel(0xfffdf4, 0.45)
-    root.add(new T.Mesh(tokenShell, shell), new T.Mesh(tokenInk[kind], ink))
-    this.world.add(root)
-    this.items.push({ kind, x, y: y + 1.55, z, root, shell, ink, pad: levelPad, cooldown: 0 })
+    this.add({ kind, x, y: y + 1.55, z, pad: levelPad })
   }
-  // These share the Solara token mesh and materials. The player must
-  // move into the pickup, even when spawning on its launch deck.
-  placeRun(x, y, z, root, refill = false) {
-    this.world.add(root)
-    this.items.push({ kind: 'surf', x, y: y + 1.95, z, root, shared: true, refill, cooldown: 0 })
+  // The player must move into these, even when spawning on their launch deck.
+  placeRun(x, y, z, refill = false) {
+    this.add({ kind: 'surf', x, y: y + 1.95, z, refill })
   }
-  // How grey a pickup looks, from 0 to 1. One the player has no room for fades
-  // in with distance, and every change eases over a few frames.
-  shade(item, distance) {
-    const refused =
-      !this.inLevel && this.owns(item.kind ?? 'surf') && this.refuses(item.kind ?? 'surf')
-    const missing = item.after && !this.stack.includes(item.after)
-    const goal =
-      item.cooldown > 0 || missing
-        ? 1
-        : refused
-          ? 1 - T.MathUtils.smoothstep(distance, greyNear, greyFar)
-          : 0
-    const grey = T.MathUtils.damp(item.grey ?? goal, goal, 7, this.frame)
-    item.grey = Math.abs(goal - grey) < 0.004 ? goal : grey
-    return item.grey
+  add(item) {
+    const orb = createOrb(item.kind, types[item.kind].color)
+    this.world.add(orb.mesh)
+    this.items.push({ ...item, orb, root: orb.mesh, cooldown: 0 })
   }
-  // Super Run tokens share lit materials. One that is greying borrows copies.
-  fade(item, distance) {
-    const before = item.grey,
-      grey = this.shade(item, distance)
-    if (grey === before || (!grey && !item.copies)) return
-    if (!item.copies) {
-      item.copies = new Map()
-      item.root.traverse((part) => {
-        if (!part.isMesh) return
-        const lit = (part.userData.lit ??= part.material)
-        if (!item.copies.has(lit)) item.copies.set(lit, lit.clone())
-      })
-    }
-    item.root.traverse((part) => {
-      const { lit } = part.userData
-      if (lit) part.material = grey ? item.copies.get(lit) : lit
-    })
-    for (const [lit, copy] of item.copies) {
-      const dull = lit.userData.pale ? dullInk : dullShell
-      // Grey pickups ignore the light, so the colour moves into the glow.
-      copy.color.lerpColors(lit.color, black, grey)
-      copy.emissive.lerpColors(lit.emissive, dull, grey)
-      copy.emissiveIntensity = T.MathUtils.lerp(lit.emissiveIntensity, 1, grey)
-      copy.metalness = lit.metalness * (1 - grey)
-      copy.roughness = T.MathUtils.lerp(lit.roughness, 1, grey)
-    }
+  // The Playground turns away a power there's no room for. Courses always make room.
+  turnsAway(kind) {
+    return !this.inLevel && this.owns(kind) && this.refuses(kind)
+  }
+  // Whether touching a pickup now would do anything.
+  ready(item) {
+    if (item.cooldown > 0 || (item.pad && item.claimed)) return false
+    return !(item.after && !this.stack.includes(item.after)) && !this.turnsAway(item.kind)
   }
   // Course pads lend their power. Leftovers are cleared unless the pad adds to
   // a marked sequence.
@@ -312,20 +259,13 @@ export class Abilities {
     for (const p of this.items) {
       const distance = pos ? Math.hypot(pos.x - p.x, pos.y - p.y, pos.z - p.z) : 0
       const far = !this.inLevel && distance > viewRange
-      p.root.visible = !far && (!(p.pad || this.inLevel) || !(p.cooldown > 0 || p.claimed))
-      if (far) continue
-      if (p.shared) this.fade(p, distance)
-      else this.shade(p, distance)
-      p.root.position.set(p.x, p.y + 0.18 * (1 - p.grey) * Math.sin(time + p.x), p.z)
-      p.root.rotation.y = yaw
-      if (p.shared) {
-        p.root.rotation.y += 0.55 * Math.sin(time * 0.8)
+      p.open = this.ready(p)
+      if (far) {
+        p.root.visible = false
         continue
       }
-      p.shell.color.lerpColors(tints[p.kind], dullShell, p.grey)
-      p.ink.color.lerpColors(cream, dullInk, p.grey)
-      p.shell.emissive.copy(p.shell.color)
-      p.ink.emissive.copy(p.ink.color)
+      p.root.position.set(p.x, p.y + 0.18 * Math.sin(time + p.x), p.z)
+      p.orb.show(p.open, p.cooldown === Infinity, now * 0.001, this.frame)
     }
     const full = this.full && !flowTime,
       running = remaining > 0 && this.charge === null && !banked,

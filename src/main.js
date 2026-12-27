@@ -200,11 +200,11 @@ const tide = createTide(
   },
   () => abilities.capacity,
   () => spares.refresh(),
-  (item, distance) => abilities.fade(item, distance),
+  (kind) => abilities.turnsAway(kind),
   avatar.light,
   avatar.speedAura,
 )
-const spares = createSpares({ region: terrain.region, session, abilities, tide })
+const spares = createSpares({ region: terrain.region, session, abilities })
 const chargeFX = chargeEffect(runner, avatar.body, avatar.light, createBoom(scene))
 
 const decks = createPlatforms({
@@ -877,7 +877,6 @@ const layout = createLayout({
   course,
   playground,
   markers,
-  tide,
   progress,
 })
 const landscape = createLandscapePass({

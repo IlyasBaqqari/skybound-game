@@ -16,7 +16,6 @@ export function createLayout({
   course,
   playground,
   markers,
-  tide,
   progress,
 }) {
   const { region, mountain, surface, park } = terrain
@@ -112,7 +111,7 @@ export function createLayout({
         abilities.place('dash', x, y, z)
         abilities.items.at(-1).after = 'surf'
       },
-      runPickup: (x, y, z, refill) => abilities.placeRun(x, y, z, tide.runToken(), refill),
+      runPickup: (x, y, z, refill) => abilities.placeRun(x, y, z, refill),
       token: (x, z, y = 5) => {
         region.area = sliceAreas[22]
         collectible(x, y, z)

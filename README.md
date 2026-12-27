@@ -68,7 +68,7 @@ Before you finish the matching puzzle, Highland's blue pickups launch you 13 m i
 
 **Falls:** a drop of 16 m or more is fatal. The lighter gravity of a Flow Charge or Super Run raises that to 25 m. Your arms start to stir just before that point, and flail once you've fallen too far to land safely.
 
-**Storage:** the Playground holds one of each power. The oldest fires first and its slot is slightly larger. Full storage turns pickups away, and they fade to grey as you approach. The colour returns as soon as you have room again. Step off a pickup before collecting it a second time.
+**Storage:** the Playground holds one of each power. The oldest fires first and its slot is slightly larger. A pickup you can't use yet, because you've just taken it or have no room, shrinks to a small glowing ball. The orb grows back there as soon as you can take it. Step off a pickup before collecting it a second time.
 
 ### Power badges
 

@@ -42,66 +42,10 @@ export function cushion(
   return shaded(toCreasedNormals(geometry, 0.75), shade)
 }
 
-// A bar with fully rounded ends, for chevrons and waves.
-function bar(length, width, thick, shade = 1) {
-  const l = length / 2,
-    w = width / 2
-  const shape = rounded(
-    [
-      [-l, -w],
-      [l, -w],
-      [l, w],
-      [-l, w],
-    ],
-    w,
-  )
-  return cushion(shape, thick, 0.03, shade, { curves: 3, layers: 2 })
-}
-
-const hoop = (r, t, shade = 1, sides = 40) => shaded(new T.TorusGeometry(r, t, 10, sides), shade)
-
-// A deep-coloured hexagon panel inside its own raised lip.
-function medallion(r) {
-  const lip = rounded(polygon(6, r), 0.16)
-  lip.holes.push(rounded(polygon(6, r * 0.82), 0.12))
-  return mergeGeometries([
-    cushion(rounded(polygon(6, r * 0.9), 0.14), 0.2, 0.04, 0.72),
-    cushion(lip, 0.3, 0.055, 1),
-  ])
-}
-
-export const tokenShell = medallion(0.82)
-export const tokenInk = Object.fromEntries(
-  ['jump', 'dash'].map((kind) => {
-    const up = kind === 'jump'
-    const parts = [hoop(0.95, 0.062)]
-    for (const offset of [-0.17, 0.17])
-      for (const side of [-1, 1])
-        parts.push(
-          bar(0.5, 0.15, 0.32)
-            .rotateZ(-side * (up ? 0.68 : 0.89))
-            .translate(up ? side * 0.15 : offset, up ? offset : side * 0.15, 0),
-        )
-    return [kind, mergeGeometries(parts)]
-  }),
-)
-
-export const runShell = medallion(0.88)
-export function runInk(token, forEachWake) {
-  const parts = [hoop(token.ring, 0.062)]
-  forEachWake((x, y, angle) =>
-    parts.push(
-      bar(token.width * 0.96, 0.115, 0.32)
-        .rotateZ(angle)
-        .translate(x * 0.9, y * 0.9, 0),
-    ),
-  )
-  return mergeGeometries(parts)
-}
-
 // Spin a closed profile of [radius, z] points round the z axis.
-function spun(profile, sides, shade) {
-  const points = [...profile, profile[0]].map(([r, z]) => new T.Vector2(r, z))
+const spun = (profile, sides, shade) => turned([...profile, profile[0]], sides, shade)
+function turned(profile, sides, shade) {
+  const points = profile.map(([r, z]) => new T.Vector2(r, z))
   const geometry = new T.LatheGeometry(points, sides).rotateX(PI / 2)
   return shaded(toCreasedNormals(geometry, 0.7), shade)
 }
@@ -129,34 +73,19 @@ function dyeable(parts) {
   }
 }
 
-// The Highland ring: a coloured enamel band between two gilt rims, set with
-// eight ivory studs.
+// The Highland ring: a round band in its trail's colour, lined with gold on the inside.
+const ring = { radius: 0.46, thick: 0.088, lining: PI * 0.74, sides: 40 }
 export function ringMaker() {
-  const parts = [
-    [
-      spun(
-        [
-          [0.372, -0.045],
-          [0.45, -0.07],
-          [0.528, -0.045],
-          [0.528, 0.045],
-          [0.45, 0.07],
-          [0.372, 0.045],
-        ],
-        36,
-        1,
-      ),
-      'tint',
-    ],
-    [hoop(0.527, 0.04, 1, 36), 'gilt'],
-    [hoop(0.374, 0.034, 1, 36), 'gilt'],
-  ]
-  for (let i = 0; i < 8; i++) {
-    const a = (i * PI) / 4
-    const stud = new T.IcosahedronGeometry(0.034, 1).scale(1, 1, 2.6)
-    parts.push([shaded(stud.translate(0.45 * sin(a), 0.45 * cos(a), 0)), 'ivory'])
-  }
-  return dyeable(parts)
+  const arc = (from, to, steps) =>
+    Array.from({ length: steps + 1 }, (_, i) => {
+      const a = from + ((to - from) * i) / steps
+      return [ring.radius + ring.thick * cos(a), ring.thick * sin(a)]
+    })
+  const edge = PI - ring.lining / 2
+  return dyeable([
+    [turned(arc(-edge, edge, 9), ring.sides), 'tint'],
+    [turned(arc(edge, 2 * PI - edge, 6), ring.sides), 'gilt'],
+  ])
 }
 
 // The Rift coin: a dished enamel face, a rolled gilt rim and a desert star.

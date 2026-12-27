@@ -2,7 +2,8 @@ import * as T from 'three'
 import { createFlame, createTrail } from '../effects/energy.js'
 import { kinds, particlePool } from '../effects/particles.js'
 import { column } from '../effects/column.js'
-import { cushion, enamel, runInk, runShell } from '../worlds/shared/tokens.js'
+import { createOrb } from '../effects/orb.js'
+import { cushion, enamel } from '../worlds/shared/tokens.js'
 const $ = (id) => document.getElementById(id)
 const { sin, cos, PI, hypot } = Math
 const puzzles = [
@@ -243,7 +244,7 @@ function sprite(t, color, size) {
   s.scale.setScalar(size)
   return s
 }
-export function createTide(scene, pause, capacity, onComplete, dull, light, speedAura) {
+export function createTide(scene, pause, capacity, onComplete, turnsAway, light, speedAura) {
   const group = new T.Group()
   scene.add(group)
   const stats = puzzles.map((p) => {
@@ -397,16 +398,6 @@ export function createTide(scene, pause, capacity, onComplete, dull, light, spee
     c.fillStyle = g
     c.fillRect(0, 0, 64, 64)
   })
-  // An enamel medallion like the other powers, with a raised triple wake.
-  const lemon = enamel(gold, 0.4),
-    pearl = enamel(0xfffdf4, 0.45)
-  pearl.userData.pale = true
-  const trim = runInk(token, forEachWake)
-  function runToken() {
-    const root = new T.Group()
-    root.add(new T.Mesh(runShell, lemon), new T.Mesh(trim, pearl))
-    return root
-  }
   const outline = new T.Shape()
   outline.moveTo(-0.62, -0.62)
   outline.lineTo(0.62, -0.62)
@@ -429,21 +420,25 @@ export function createTide(scene, pause, capacity, onComplete, dull, light, spee
     const root = new T.Group(),
       puzzle = i < 12
     group.add(root)
-    const icon = puzzle ? new T.Mesh(piece, tinted) : runToken()
-    const halo = sprite(glow, gold, 3.2)
-    root.add(halo, icon)
-    let beam
-    if (puzzle) {
-      icon.add(new T.Mesh(inlay, face))
-      beam = column(gold)
-      root.add(beam)
+    if (!puzzle) {
+      const orb = createOrb('surf', gold)
+      root.add(orb.mesh)
+      return { root, icon: orb.mesh, orb, i, rest: 0 }
     }
-    return { root, icon, halo, beam, i, piece: puzzle, rest: 0 }
+    const icon = new T.Mesh(piece, tinted)
+    icon.add(new T.Mesh(inlay, face))
+    const halo = sprite(glow, gold, 3.2),
+      beam = column(gold)
+    root.add(halo, icon, beam)
+    return { root, icon, halo, beam, i, piece: true, rest: 0 }
   })
   const fx = effects(scene, glow, light, speedAura)
+  // A borrowed run has to end before the next one, except at the buoys that top it up.
+  const ready = (o, running) =>
+    o.rest <= 0 && !(running && !o.charger && !complete()) && !turnsAway('surf')
+  let drawn = 0
   return {
     items,
-    runToken,
     stats,
     has(kind) {
       return complete(stats.find((p) => p.kind === kind))
@@ -521,7 +516,6 @@ export function createTide(scene, pause, capacity, onComplete, dull, light, spee
       for (const o of items) {
         if (o.rest > 0) {
           o.rest -= dt
-          if (o.rest <= 0) o.root.visible = true
           continue
         }
         if (!canCollect || !o.root.visible) continue
@@ -534,13 +528,9 @@ export function createTide(scene, pause, capacity, onComplete, dull, light, spee
           } catch {
             $('saveWarning').hidden = false
           }
+          o.root.visible = false
           refresh(o.i)
-        } else {
-          if (running && !o.charger && !complete()) continue
-          if (!start(8)) continue
-          o.rest = o.charger ? 9 : 38
-        }
-        o.root.visible = false
+        } else if (ready(o, running) && start(8)) o.rest = o.charger ? 9 : 38
       }
     },
     // Play stops for a crash, but whatever was left in the air goes on and fades.
@@ -552,26 +542,29 @@ export function createTide(scene, pause, capacity, onComplete, dull, light, spee
     // and `heading` which way they face.
     draw(time, pos, yaw, surf, burn, gone, effort, tip, heading) {
       fx.draw(playTime, pos, surf, burn, gone, effort, tip, heading)
+      const frame = Math.min(0.1, time - drawn)
+      drawn = time
       if (!group.visible) return
       for (const o of items) {
         if (!o.root.visible) continue
-        const dist = pos.distanceTo(o.root.position)
-        if (!o.piece) dull(o, dist)
         o.icon.position.y = 0.19 * sin(time * 2.7 + o.i)
-        o.halo.material.opacity = 0.76 + 0.16 * sin(time * 3 + o.i)
-        o.icon.rotation.y = yaw + (o.piece ? 0.42 : 0.89) * sin(time * 2 + o.i)
-        if (o.beam) {
-          const lit = scan > 0
-          o.beam.material.color.set(lit ? 0x36ff70 : theme.tint)
-          o.halo.material.color.set(lit ? 0x4dff80 : theme.tint)
-          o.beam.material.opacity = lit
-            ? 0.87 + 0.11 * sin(playTime * 8)
-            : 0.34 *
-              T.MathUtils.smoothstep(dist, 50, 100) *
-              (1 - T.MathUtils.smoothstep(dist, 195, 435))
-          o.beam.scale.x = o.beam.scale.z = lit ? 2.9 : 1.65
-          o.beam.visible = lit || (dist > 50 && dist < 435)
+        if (o.orb) {
+          o.orb.show(ready(o, surf > 0), false, time, frame)
+          continue
         }
+        const dist = pos.distanceTo(o.root.position)
+        o.halo.material.opacity = 0.76 + 0.16 * sin(time * 3 + o.i)
+        o.icon.rotation.y = yaw + 0.42 * sin(time * 2 + o.i)
+        const lit = scan > 0
+        o.beam.material.color.set(lit ? 0x36ff70 : theme.tint)
+        o.halo.material.color.set(lit ? 0x4dff80 : theme.tint)
+        o.beam.material.opacity = lit
+          ? 0.87 + 0.11 * sin(playTime * 8)
+          : 0.34 *
+            T.MathUtils.smoothstep(dist, 50, 100) *
+            (1 - T.MathUtils.smoothstep(dist, 195, 435))
+        o.beam.scale.x = o.beam.scale.z = lit ? 2.9 : 1.65
+        o.beam.visible = lit || (dist > 50 && dist < 435)
       }
     },
   }
