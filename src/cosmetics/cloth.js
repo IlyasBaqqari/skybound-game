@@ -53,7 +53,7 @@ const dry = new T.Data3DTexture(new Uint8Array(2), 1, 1, 1)
 dry.format = T.RGFormat
 dry.needsUpdate = true
 
-export function dressCloth(shader, uniforms) {
+function dressCloth(shader, uniforms) {
   Object.assign(shader.uniforms, uniforms)
   shader.vertexShader =
     `attribute vec4 suit;

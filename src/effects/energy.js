@@ -341,7 +341,6 @@ export function createTrail(parent, lines, points, order = 3) {
   const ribbons = createRibbons(parent, lines, points, order)
   const past = Array.from({ length: lines }, () => [])
   ribbons.mesh.visible = false
-  let clock = 0
   return {
     mesh: ribbons.mesh,
     reset() {
@@ -350,7 +349,6 @@ export function createTrail(parent, lines, points, order = 3) {
     },
     // `heads` are where the lines start now, or null once the light has stopped.
     draw(dt, heads, { tints, width = 0.1, life = 0.4, alpha = 1 }) {
-      clock += dt
       let live = false
       past.forEach((line, l) => {
         for (const p of line) p.age += dt

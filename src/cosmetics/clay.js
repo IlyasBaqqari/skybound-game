@@ -2,7 +2,7 @@
 // from its surface, then skinned with one continuous mesh, so a sleeve grows out of a
 // jacket and fingers grow out of a palm with no joins.
 
-const { abs, cbrt, floor, hypot, max, min } = Math
+const { abs, cbrt, hypot, max, min } = Math
 
 // The nearer of two shapes, melted together over `k` metres.
 export function join(a, b, k) {
@@ -166,6 +166,3 @@ export function skin(field, [x0, y0, z0], [x1, y1, z1], cell) {
       }
   return { points, normals, bends, faces }
 }
-
-// Repeatable bumps for creases, from 0 to 1.
-export const ridge = (t) => 1 - abs(2 * (t - floor(t)) - 1)

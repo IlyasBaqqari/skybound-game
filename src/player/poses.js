@@ -7,6 +7,9 @@ import { gaits, beat, bounce, weights } from './gait.js'
 const { lerp, smoothstep } = T.MathUtils
 const { sin, cos, abs, max, min, PI } = Math
 
+// How far the arms lift to hold the wingsuit open.
+const wingArms = 1.4
+
 // How the runner holds themselves in every kind of movement. Each pose sets the body, legs
 // and arms. `pose` carries the rest for motion.js: how far each knee and elbow folds, and
 // how the figure twists. Pairs are listed left then right.
@@ -1026,6 +1029,3 @@ export function createPoses({ body, limbs, pose }) {
     canopy,
   }
 }
-
-// How far the arms lift to hold the wingsuit open.
-export const wingArms = 1.4

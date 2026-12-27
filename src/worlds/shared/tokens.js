@@ -6,14 +6,8 @@ import { rounded } from '../../core/shapes.js'
 // raised rim, with a rounded emblem standing proud of both faces.
 const { PI, sin, cos } = Math
 
-const polygon = (sides, r, turn = 0) =>
-  Array.from({ length: sides }, (_, i) => {
-    const a = turn + (i * 2 * PI) / sides
-    return [r * sin(a), r * cos(a)]
-  })
-
 // Give a shape one vertex shade, ready to merge. Shades multiply the material.
-export function shaded(geometry, shade = 1) {
+function shaded(geometry, shade = 1) {
   const part = geometry.index ? geometry.toNonIndexed() : geometry
   part.deleteAttribute('uv')
   const tone = new T.Color(shade.isColor || shade > 1 ? shade : 0xffffff)

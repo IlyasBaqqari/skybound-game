@@ -224,8 +224,7 @@ export function flightGear(chest, runner, paint, limbs = []) {
   // Shape the cloth, always behind the runner. At 0 it hangs from the shoulders
   // as a pleated cape that trails behind a run. At 1 its top edge is pulled out
   // along the backs of the arms. A stiff edge runs down each side throughout.
-  const top = new T.Vector3(),
-    held = new T.Quaternion()
+  const top = new T.Vector3()
   // Where each wrist and heel is now, so the cloth stays fixed to them.
   const ends = sides.map((k) => ({
     wrist: new T.Vector3(k * 0.86, 1.22, 0),

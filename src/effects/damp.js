@@ -2,7 +2,7 @@ import * as T from 'three'
 import { SOAK } from '../cosmetics/cloth.js'
 import { bones, pivots } from '../cosmetics/sculpt.js'
 
-const { damp, smoothstep, lerp } = T.MathUtils
+const { smoothstep, lerp } = T.MathUtils
 
 // Marks on the ground at once, and how long a footprint takes to dry, in seconds.
 const MARKS = 180,

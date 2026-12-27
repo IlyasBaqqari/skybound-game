@@ -17,7 +17,7 @@ import { armBand, cuirass, gorget, legBand, pauldron, wound } from '../armour.js
 const { PI, abs, hypot } = Math
 
 // A scarf wound round the neck, with loose ends that stream out behind.
-export function scarf(s, tails, { role = 'trim', stripe = 'plate' } = {}) {
+function scarf(s, tails, { role = 'trim', stripe = 'plate' } = {}) {
   s.on('torso')
   wound(s, role)
   s.block(role, [0.15, 1.32, 0.325], [0.16, 0.13, 0.1], { r: 0.045, power: 2.6, turn: [0, 0, 0.5] })
