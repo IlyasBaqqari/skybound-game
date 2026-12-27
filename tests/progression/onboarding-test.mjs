@@ -46,6 +46,11 @@ try{
  await page.keyboard.press('Escape')
  await hidden()
  assert(await page.isVisible('#resume'))
+ // Settings open before training is done, and lead back to the pause menu.
+ await click('#settings')
+ assert(await page.isVisible('#settingsView'))
+ await click('#back')
+ assert(await page.isVisible('#resume'))
  await page.keyboard.press('Escape')
  if(id===2){
  await page.reload()

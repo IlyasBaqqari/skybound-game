@@ -76,7 +76,9 @@ export function createMenu({
   const showLevels = createLevelsBoard($('choices'), changeMode)
 
   function menu(type) {
-    if (tour.active || $('lesson').open || (type && !journey.ready)) return
+    if (tour.active || $('lesson').open) return
+    // Levels and progress wait for the end of training. Settings are always there.
+    if (type && type !== 'settings' && !journey.ready) return
     if (race.won) effects.victoryLeft = 0
     session.paused = true
     resetInput()
