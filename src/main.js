@@ -23,6 +23,7 @@ import { flightGear } from './cosmetics/flight-gear.js'
 import { createBlast } from './effects/blast.js'
 import { createBoom } from './effects/boom.js'
 import { chargeEffect, flowAura } from './effects/charge.js'
+import { warmSound } from './effects/sound.js'
 import { createEquipment } from './player/equipment.js'
 import { createFinds } from './progression/finds.js'
 import { createSpares } from './progression/spares.js'
@@ -917,9 +918,11 @@ const { build: buildWorld } = createWorldBuilder({
 })
 
 // Compile every shader while the screen is covered, including those of effects
-// that are still hidden. Otherwise each one stalls the run it first appears in.
+// that are still hidden, and start up the sound. Otherwise each one stalls the run it
+// first appears in.
 function build(value) {
   buildWorld(value)
+  warmSound()
   renderer.compileAsync(scene, camera).then(() => {
     for (const program of renderer.info.programs) program.getUniforms()
   })
