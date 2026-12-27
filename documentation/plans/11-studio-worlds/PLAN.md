@@ -9,10 +9,10 @@ updated: 2026-12-27
 ## Resume here
 
 - **State:** All parts, including the fourth round, are built on `perplexity/world-edit`. Main at `3ec48ad`, with the new graphics, is merged. Nothing is pushed.
-- **Next:** The test pass. Start with the list below, then run the suites in AGENTS.md.
+- **Next:** Work through the test pass below by hand, then a code review and `npm run verify:full` before pushing.
 - **Blockers:** None.
-- **Unverified:** Test suites are skipped until the work is complete, at the owner's request.
-- **Last checked commit:** None yet. Each part was opened in Studio and the game before its commit.
+- **Unverified:** The full check, which compares movement and frame times with `main`, and the list under Test pass.
+- **Last checked:** 2026-12-27. `npm run check`, every script in `npm test`, the refinements, views, chains and developer tools suites, and the four Studio tests pass.
 
 ## Goal and limits
 
@@ -67,7 +67,6 @@ Fourth round:
 - **Brushes:** each shape and target on ground and shapes, at the smallest and largest sizes.
 - **Light in world files:** `light` now multiplies the game's own light, so files made before the graphics merge need new numbers.
 - **Brush strokes:** holes and land shapes beside a stroke, after painting, undo and redo.
-- **Suites that need updating:** `tests/studio.mjs` and `tests/studio-authoring.mjs` expect an older Studio. They wait for a `status` line and open on Highland, where Studio now opens on the menu. They also use `newScene`, `viewMenu`, `quota`, `style` and select boxes in the New world window. Creating a world now writes a file, so they need somewhere else to write and must clean up.
 
 ## Decisions
 

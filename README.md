@@ -55,7 +55,7 @@ New worlds and levels live in [src/worlds/files](src/worlds/files/), one readabl
 
 For original worlds and levels, the editor saves overrides, not rewritten world generators. In drafts, original piece IDs depend on generation order, so keep an export and recheck placement if a generator changes. Limits per draft: 10,000 objects, 4,000 height stamps, 800 Dig and Grow stamps, 500 paths, 150 areas and 100 pools. Exported projects do not change the game.
 
-After browser setup, run `npm run test:studio` for editing, saving and playing, and `node tests/studio-authoring.mjs` for scenes, areas, arrows, pools and paths. `node tests/studio-geometry.mjs` checks brushes, liquids and extrusion. `node tests/studio-performance.mjs` times 50 picks and height stamps on both grid layouts, without GPU work.
+After browser setup, run `npm run test:studio` for editing, saving and playing, and `node tests/studio-authoring.mjs` for scenes, areas, arrows, pools and paths. `node tests/studio-geometry.mjs` checks brushes, liquids and extrusion. `node tests/studio-performance.mjs` times 50 picks and height stamps on both grid layouts, without GPU work. These start their own server and keep any worlds they make in memory, so your files are safe.
 
 ### Developer tools
 
