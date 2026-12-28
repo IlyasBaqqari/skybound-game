@@ -48,6 +48,8 @@ export function createCameraTools(game) {
     camera.updateProjectionMatrix()
   }
 
+  // These views take the place of the player's own first person view.
+  Object.defineProperty(chase, 'held', { get: () => free.on || view !== 'normal' })
   const follow = chase.follow
   chase.follow = function (...args) {
     const aim = follow.apply(this, args)

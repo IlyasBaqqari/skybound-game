@@ -219,7 +219,7 @@ export const mechanics = {
     avoidsWalls: true,
     // Nothing closer than this is drawn. The further it is, the better distant
     // surfaces keep their order, so it only comes in when something is close by.
-    near: { open: 0.5, tight: 0.17 },
+    near: { open: 0.5, tight: 0.17, eyes: 0.1 },
     // It keeps this far above water, and follows a diver only `dips` below it.
     overWater: 0.4,
     dips: 1.6,
@@ -227,5 +227,45 @@ export const mechanics = {
     turnSpeed: 0.006,
     tiltSpeed: 0.004,
     haze: 1,
+    // Seen through the runner's eyes. Heights are in metres from the feet.
+    firstPerson: {
+      fov: 74,
+      portraitFov: 86,
+      // The narrowest view while charging a power, and how much further a full charge goes.
+      chargeFov: 58,
+      fullChargeFov: 10,
+      // How much of the usual widening at speed is used. The lens starts out wider here.
+      widen: 0.62,
+      height: 1.62,
+      // While treading water.
+      afloat: 1.34,
+      aboveNeck: 0.27,
+      ahead: 0.06,
+      // How far looking down brings the eyes forward.
+      crane: 0.44,
+      lookDown: 0.4,
+      hillCrane: 0.5,
+      overWater: 0.18,
+      stepUp: 0.4,
+      landingDip: 0.2,
+      // How far each step moves the view up and down, walking and at a sprint, and how much
+      // of that it sways from foot to foot. It's still when the runner is.
+      walkBob: 0.022,
+      sprintBob: 0.05,
+      // A Super Run takes ten steps a second, each one a short sharp jolt with a nod to it.
+      superRunBob: 0.062,
+      superRunNod: 0.01,
+      sway: 0.6,
+      bobRoll: 0.006,
+      // The pitch that looks straight ahead.
+      level: 0.13,
+      // How far the body can point away from the view, in radians.
+      standingTurn: 0.6,
+      movingTurn: 0.85,
+      // How much of the body's lean tips the view.
+      roll: 0.3,
+      // The eyes in a crash, up and forward from the neck.
+      crashEyes: [0.17, 0.15],
+    },
   },
 }

@@ -1,4 +1,4 @@
-import { autoRunKey, showKeysKey, swapSidesKey } from './save.js'
+import { autoRunKey, firstPersonKey, showKeysKey, swapSidesKey } from './save.js'
 
 export function createControls({ powerState, player, pos, abilities, $, session }) {
   const keys = new Set()
@@ -14,6 +14,7 @@ export function createControls({ powerState, player, pos, abilities, $, session 
     showKeys: true,
     // On touch, the stick on the right and the buttons on the left.
     swapSides: false,
+    firstPerson: false,
   }
 
   function cancelHold() {
@@ -57,6 +58,7 @@ export function createControls({ powerState, player, pos, abilities, $, session 
     controls.autoRun = localStorage.getItem(autoRunKey) === 'on'
     controls.showKeys = localStorage.getItem(showKeysKey) !== 'off'
     controls.swapSides = localStorage.getItem(swapSidesKey) === 'on'
+    controls.firstPerson = localStorage.getItem(firstPersonKey) === 'on'
   } catch {}
 
   function autoAdvancing() {
@@ -67,6 +69,7 @@ export function createControls({ powerState, player, pos, abilities, $, session 
     $('sprintKeyHint').textContent = controls.autoRun ? 'W' : 'W W'
     $('autorun').setAttribute('aria-pressed', String(controls.autoRun))
     $('keys').setAttribute('aria-pressed', String(controls.showKeys))
+    $('firstPerson').setAttribute('aria-pressed', String(controls.firstPerson))
     $('swapSides').setAttribute('aria-pressed', String(controls.swapSides))
     document.body.classList.toggle('bare', !controls.showKeys)
     document.body.classList.toggle('swapped', controls.swapSides)
@@ -82,6 +85,7 @@ export function createControls({ powerState, player, pos, abilities, $, session 
   }
   $('autorun').onclick = () => flip('autoRun', autoRunKey)
   $('keys').onclick = () => flip('showKeys', showKeysKey)
+  $('firstPerson').onclick = () => flip('firstPerson', firstPersonKey)
   $('swapSides').onclick = () => flip('swapSides', swapSidesKey)
 
   function setTouchSprint(active) {

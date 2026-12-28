@@ -89,10 +89,8 @@ section .switch:hover{background:none}
 #overlay.sheet h1{margin:0;padding-bottom:.1em;font-size:36px;line-height:1}
 #menuNote{margin-left:auto;color:var(--soft);font-size:15px}
 #settingsView{display:grid;align-items:center;margin-top:18px;padding:6px 14px;border-radius:var(--round-m);background:var(--raised)}
-#settingsView>span{padding:min(130px,18dvh) 0;text-align:center;color:var(--soft)}
 #swapSides{display:none}
 @media(pointer:coarse),(max-width:650px){
- #settingsView>span{display:none}
  #swapSides{display:flex}
 }
 #settingsView[hidden]{display:none}
