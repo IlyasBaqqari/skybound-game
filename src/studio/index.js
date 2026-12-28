@@ -376,6 +376,15 @@ export async function createStudio(game) {
     picture,
     current: () => studio.level,
     unsaved: () => studio.dirty,
+    draft: () => studio.draft,
+    renamed(name) {
+      studio.draft.world.name = name
+      $('sceneTitle').textContent = name
+      document.title = 'Skybound Studio · ' + name
+      studio.files.preview(studio.draft)
+      studio.hub.render()
+    },
+    closed: () => studio.setDirty(false),
     notify,
   })
   studio.volume = volumes(game, () => studio.draft)

@@ -1,4 +1,6 @@
+import { islandDefaults } from '../../worlds/format/islands.js'
 import { layerDefaults, layerSettings } from '../../worlds/format/landscape.js'
+import { setAround } from './surroundings.js'
 
 // Ready-made landscapes. Each is only a starting point: a set of the same sliders. `sea` is
 // metres above the ground's own height, and `cover` the surfaces laid over the land.
@@ -275,6 +277,26 @@ export const landscapes = {
     cover: { sides: 'rock' },
   },
 }
+// Lay one over a draft. Heights are written for ground at 14 metres.
+export function dressLand(draft, { layer, sea, around, cover = {} }, seed = 7) {
+  const { ground } = draft.world,
+    { land } = draft
+  if (sea !== undefined) setAround(draft, 'sea', ground.height + sea)
+  if (around) setAround(draft, around[0], ground.height + around[1])
+  ground.open = !layer
+  if (!layer && ground.sea === null && !ground.below) ground.open = false
+  land.layers = layer ? [{ seed, ...layer }] : []
+  const lift = (band) => band && { ...band, at: band.at + ground.height - 14 }
+  land.cover = { low: lift(cover.low), high: lift(cover.high), sides: cover.sides }
+}
+export const skyIslands = (some, seed) => ({
+  ...islandDefaults,
+  layout: 'scatter',
+  surface: 'ground',
+  ...some,
+  seed,
+})
+
 // ---- Changing one at random
 
 const steps = ([, least, most, , step], value) => {

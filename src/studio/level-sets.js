@@ -62,7 +62,12 @@ export function createLevelSets(files, { notify, changed }) {
         edit(next)
         await files.saveOrder(next)
         sets = next.levelSets
-        before = was
+        // Only the lists go back, so nothing else saved since is lost.
+        before = () =>
+          save((value) => {
+            value.levelSets = was.levelSets
+            value.worlds = was.worlds
+          }, 'Undone')
         said = message
       } catch (e) {
         notify('Not saved · ' + e.message)
@@ -75,16 +80,34 @@ export function createLevelSets(files, { notify, changed }) {
   return {
     said: () => said,
     canUndo: () => !!before,
-    // Only the lists go back, so nothing else saved since is lost.
-    undo() {
-      const back = before
-      return save((value) => {
-        value.levelSets = back.levelSets
-        value.worlds = back.worlds
-      }, 'Undone').then(() => {
+    async undo() {
+      try {
+        await before()
+        said = 'Undone'
         before = null
-        changed()
-      })
+      } catch (e) {
+        notify('Not undone · ' + e.message)
+      }
+      changed()
+    },
+    // Say what else was done from the menu, and how to undo it if it can be.
+    note(message, back = null) {
+      said = message
+      before = back
+      changed()
+    },
+    joinGame(id) {
+      return save(({ worlds: list }) => list.push({ id }), nameOf(id) + ' is in the game')
+    },
+    leaveGame(id) {
+      return save(
+        ({ worlds: list }) =>
+          list.splice(
+            list.findIndex((w) => w.id === id),
+            1,
+          ),
+        nameOf(id) + ' is out of the game',
+      )
     },
     place(level, to, at = Infinity) {
       const why = whyNot(level, to)

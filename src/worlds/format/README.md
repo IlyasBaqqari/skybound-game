@@ -6,7 +6,7 @@ Each file in `src/worlds/files/` is one world or level. The game builds it direc
 - [world.js](world.js) builds a world from it in the game.
 - [progression.json](../progression.json) lists the worlds players see, in order, and the sets levels come in. A file that isn't listed is a draft: it opens in development and Studio, and builds leave it out.
 
-To try one, run `npm run dev` and open `/?world=test-world`.
+To try one, run `npm run dev` and open `/?world=` followed by its ID.
 
 ## Rules
 
@@ -174,4 +174,4 @@ Everything is optional, and a world without `sky` looks like the originals.
 | `clouds` | `amount`, `height` in metres, `size`, `flat` and `color` |
 | `edge` | The far scenery: `kind`, `amount`, `height`, `fade` and `color`. It is only decoration, beyond where players can go |
 
-[test-world.json](../files/test-world.json) has every platform, prop, material and land shape laid out by type, with steps, gaps, slopes and walls to try moves on.
+[test-world.json](../../studio/templates/test-world.json), which Studio offers as a start for new worlds, has every platform, prop, material and land shape laid out by type, with steps, gaps, slopes and walls to try moves on.

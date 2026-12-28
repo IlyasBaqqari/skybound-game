@@ -170,7 +170,7 @@ export function createSession({
   }
 
   function startGame() {
-    // Developers can open any world file, even a draft: ?world=test-world
+    // Developers can open any world file, even a draft: ?world=its-id
     if (import.meta.env.DEV) {
       const id = new URLSearchParams(location.search).get('world'),
         index = worlds.findIndex((world) => world.id === id)

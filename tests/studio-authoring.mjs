@@ -171,7 +171,7 @@ try {
   console.log('Hilltop pool passed')
 
   // A level has its own tools, and starts with a course when asked.
-  await create('Level', 'Sprint', { newLayout: 'starter' })
+  await create('Level', 'Sprint', { newStart: 'course' })
   assert.ok(written('sprint').routes.length > 0)
   assert.equal(await get('areasTab').locator('span').textContent(), 'Bounds')
   await click('library')

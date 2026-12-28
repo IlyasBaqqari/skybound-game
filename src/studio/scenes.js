@@ -2,7 +2,7 @@ import { levelTraits } from '../levels/campaign.js'
 import { levelView } from '../ui/levels-board.js'
 import { legacyCount, order, worlds } from '../worlds/registry.js'
 import { iconNode, node } from './dom.js'
-import { fileId, fileKey, testWorld } from './files.js'
+import { fileId, fileKey, freeName, liveWorlds } from './files.js'
 import {
   canRemove,
   createLevelSets,
@@ -14,11 +14,18 @@ import {
   staysPut,
   whyNot,
 } from './level-sets.js'
+import { createSceneMenu } from './scene-menu.js'
 import highland from './pictures/highland.webp'
 import desert from './pictures/desert.webp'
 import tropical from './pictures/tropical.webp'
+import { templates } from './templates/index.js'
 
 export const environments = { highland: 'Highland', rift: 'Desert', isles: 'Tropical' }
+const templateViews = Object.fromEntries(
+  Object.entries(
+    import.meta.glob('./templates/*.webp', { eager: true, query: '?url', import: 'default' }),
+  ).map(([path, url]) => [path.match(/([^/]+)\.webp$/)[1], url]),
+)
 const views = { highland, rift: desert, isles: tropical }
 const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's')
 const two = (n) => String(n).padStart(2, '0')
@@ -41,7 +48,7 @@ export function sceneInfo(id) {
       legacy: true,
     }
   }
-  const at = own === null ? id : worlds.findIndex((w) => w.id === own),
+  const at = own === null ? id : worlds.findIndex((w) => w.id === own && !w.gone),
     world = worlds[at]
   if (!world) return null
   const place = order.indexOf(at),
@@ -50,14 +57,11 @@ export function sceneInfo(id) {
   return {
     title: world.name,
     kind: world.level ? 'level' : 'world',
-    tag:
-      id === testWorld
-        ? 'Test world'
-        : world.level
-          ? (where ?? 'Your level')
-          : place < 0
-            ? 'Not in the game yet'
-            : 'World ' + (place + 1),
+    tag: world.level
+      ? (where ?? 'Your level')
+      : place < 0
+        ? 'Not in the game yet'
+        : 'World ' + (place + 1),
     text:
       (world.level ? plural(steps, 'step') : plural(world.total, 'collectible')) + ' · ' + climate,
     view: views[world.climate],
@@ -67,12 +71,13 @@ export function sceneInfo(id) {
 
 // Every scene in the order the menu lists them.
 const sequence = () => [
-  ...worlds.map((w, i) => (i < legacyCount ? i : fileKey(w.id))).filter((id) => id !== testWorld),
+  ...liveWorlds().map((w, i) => (i < legacyCount ? i : fileKey(w.id))),
   ...levelSets().flatMap(({ levels }) => levels.filter((n) => typeof n === 'number').map(sceneOf)),
 ]
 
 // The main menu, and the same list as a quick switcher over the editor.
-export function createScenes($, { store, files, load, current, unsaved, picture, notify }) {
+export function createScenes($, tools) {
+  const { store, files, load, current, unsaved, picture, notify } = tools
   const dialog = $('browser'),
     list = $('catalogue'),
     search = $('sceneSearch')
@@ -132,6 +137,7 @@ export function createScenes($, { store, files, load, current, unsaved, picture,
         { className: 'sceneCard ' + info.kind + 'Card ' + className },
         open,
         pin(id),
+        more(id),
       )
     view.style.backgroundImage = `url("${pictures.get(id) ?? info.view}")`
     root.dataset.scene = id
@@ -139,6 +145,53 @@ export function createScenes($, { store, files, load, current, unsaved, picture,
   }
   // ---- Level sets
   const manage = createLevelSets(files, { notify, changed: () => dialog.open && render() })
+  // What this browser keeps with a world made in Studio: its music and its picture.
+  const keptWith = (id) => ['scene:' + id, 'picture:' + id]
+  const isOpen = (id) => started && id === current()
+  const more = createSceneMenu($, {
+    files,
+    manage,
+    notify,
+    open: choose,
+    draft: (id) => (isOpen(id) ? tools.draft() : null),
+    unsaved: (id) => isOpen(id) && unsaved(),
+    renamed: (id, name) => isOpen(id) && tools.renamed(name),
+    async copyKept(from, to) {
+      const [music, look] = keptWith(to)
+      for (const [i, key] of keptWith(from).entries()) {
+        const value = await store.get(key)
+        if (value) await keep([music, look][i], value)
+      }
+      if (pictures.has(from)) pictures.set(to, pictures.get(from))
+    },
+    // Clear up after a deleted world, so another with its name starts afresh.
+    async forget(id) {
+      const kept = [],
+        was = { pins, recent }
+      for (const key of keptWith(id)) {
+        const value = await store.get(key)
+        if (value) kept.push([key, value])
+        await store.remove(key)
+      }
+      pins = pins.filter((other) => other !== id)
+      recent = recent.filter((other) => other !== id)
+      await Promise.all([keep('pins', pins), keep('recent', recent)])
+      if (isOpen(id)) {
+        // Nothing is open any more, so the menu fills the page until something is.
+        started = false
+        tools.closed()
+        await menu(true)
+      }
+      return async () => {
+        ;({ pins, recent } = was)
+        await Promise.all([
+          keep('pins', pins),
+          keep('recent', recent),
+          ...kept.map(([key, value]) => keep(key, value)),
+        ])
+      }
+    },
+  })
   // What is being dragged: a level, a set or a world.
   let held = null
   const lift = (kind, id) => (e) => {
@@ -232,6 +285,7 @@ export function createScenes($, { store, files, load, current, unsaved, picture,
             }),
         editable && move,
         pin(id),
+        more(id),
       )
     move.value = from
     move.disabled = from === 'master-trials'
@@ -327,7 +381,11 @@ export function createScenes($, { store, files, load, current, unsaved, picture,
   function levels(wanted, editable) {
     const shown = (list) =>
         list.filter((level) => sceneInfo(sceneOf(level)) && wanted(sceneOf(level))),
-      loose = shown(worlds.filter((w) => w.level && !setWith(w.id)).map((w) => w.id)),
+      loose = shown(
+        liveWorlds()
+          .filter((w) => w.level && !setWith(w.id))
+          .map((w) => w.id),
+      ),
       panels = levelSets()
         .map((set) => [set, shown(set.levels)])
         .filter(([, found]) => editable || found.length)
@@ -401,10 +459,8 @@ export function createScenes($, { store, files, load, current, unsaved, picture,
     const all = sequence(),
       isFile = (id) => fileId(id) !== null,
       inGame = (id) => order.includes(worlds.findIndex((w) => w.id === fileId(id)))
-    // The first screen offers the way back in, with the test world beside it.
-    if (scope === 'All' && !query && recent.length)
-      group('Continue', [...recent.filter((id) => id !== testWorld).slice(0, 3), testWorld])
-    else group('Test world', [testWorld])
+    // The first screen offers the way back in.
+    if (scope === 'All' && !query) group('Continue', recent.slice(0, 4))
     const game = group(
       'Worlds in the game',
       order.map((i) => (i < legacyCount ? i : fileKey(worlds[i].id))),
@@ -524,22 +580,14 @@ export function createScenes($, { store, files, load, current, unsaved, picture,
 function createNew($, files, open) {
   const dialog = $('newDialog')
   const chosen = {}
-  // "New world", or "New world (1)" and so on when that name is taken.
-  function freeName(mode) {
-    const base = 'New ' + mode,
-      taken = new Set(worlds.map((w) => w.name.toLowerCase()))
-    let name = base
-    for (let n = 1; taken.has(name.toLowerCase()); n++) name = base + ' (' + n + ')'
-    return name
-  }
   let suggested = ''
   // Leave a name alone once it has been typed.
   function suggest() {
     const input = $('newName')
     if (input.value.trim() && input.value !== suggested) return
-    input.value = suggested = freeName(chosen.newMode)
+    input.value = suggested = freeName('New ' + chosen.newMode)
   }
-  // Buttons in a row that share one choice.
+  // Buttons that share one choice.
   function pickOne(id, set = () => {}) {
     const buttons = [...$(id).children]
     function choose(b) {
@@ -553,21 +601,39 @@ function createNew($, files, open) {
     for (const b of buttons) b.onclick = () => choose(b)
     choose(buttons[0])
   }
+  // Ask only what the template leaves open.
+  function ask() {
+    const { about, plain, fixed } = templates[chosen.newStart]
+    $('newAbout').textContent = about
+    $('newLook').hidden = !plain
+    $('newSizes').hidden = !!fixed
+    $('newRules').hidden = !!fixed || chosen.newMode === 'level'
+  }
+  for (const b of $('newStart').children)
+    b.querySelector('.view').style.backgroundImage = `url("${templateViews[b.dataset.value]}")`
+  pickOne('newSize')
+  // More collectibles want more room, unless you say otherwise.
+  pickOne('newType', (rules) =>
+    $('newSize')
+      .querySelector(`[data-value=${rules === 'checkpoint' ? 'large' : 'standard'}]`)
+      .click(),
+  )
+  pickOne('newEnv')
   pickOne('newMode', (mode) => {
     $('newTitle').textContent = 'New ' + mode
-    $('newRules').hidden = mode === 'level'
-    // A world always starts as open ground.
-    $('newStart').hidden = mode === 'world'
+    for (const b of $('newStart').children)
+      b.hidden = (templates[b.dataset.value].only ?? mode) !== mode
+    // Keep the template unless this kind doesn't have it.
+    const on = $('newStart').querySelector('.on:not([hidden])') ?? $('newStart').children[0]
+    on.click()
     suggest()
   })
-  for (const id of ['newType', 'newLayout', 'newSize']) pickOne(id)
-  for (const [id, view] of Object.entries(views))
-    $('newEnv').querySelector(`[data-value=${id}] .view`).style.backgroundImage = `url("${view}")`
-  pickOne('newEnv')
+  pickOne('newStart', ask)
   // The set a new level goes in, when it was started from one.
   let into = null
   const create = (mode, set = null) => {
     into = set
+    $('newStart').firstElementChild.click()
     $('newMode').querySelector(`[data-value=${mode}]`).click()
     $('createStatus').textContent = ''
     dialog.showModal()
@@ -578,16 +644,16 @@ function createNew($, files, open) {
   $('cancelNew').onclick = () => dialog.close()
   $('newForm').onsubmit = async (e) => {
     e.preventDefault()
-    const name = $('newName').value.trim() || freeName(chosen.newMode),
+    const name = $('newName').value.trim() || freeName('New ' + chosen.newMode),
       world = chosen.newMode === 'world'
     try {
       const id = await files.create({
         name,
-        climate: chosen.newEnv,
         type: chosen.newMode,
+        template: chosen.newStart,
+        climate: chosen.newEnv,
         rules: world ? chosen.newType : 'regular',
-        size: chosen.newSize || undefined,
-        starter: !world && chosen.newLayout === 'starter',
+        size: chosen.newSize,
       })
       dialog.close()
       $('newName').value = ''

@@ -113,6 +113,14 @@ async function keepFiles(page) {
       progression = JSON.stringify(value)
       return route.fulfill({ body: progression })
     }
+    if (name === 'remove') {
+      const { id, was } = request.postDataJSON()
+      if (JSON.parse(progression).worlds.some((w) => w.id === id))
+        return route.fulfill({ status: 500, body: 'Remove it from the game first' })
+      if (files[id] !== was) return route.fulfill({ status: 409, body: 'Changed on disk' })
+      delete files[id]
+      return route.fulfill({ body: '' })
+    }
     if (name !== 'worlds') return route.fulfill({ status: 405, body: 'Not kept in this test' })
     const { id, text, was } = request.postDataJSON()
     if ((files[id] ?? null) !== was)

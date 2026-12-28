@@ -21,7 +21,6 @@ try {
   assert.equal(await cards.locator('.sceneCard .legacy').count(), 3)
   assert.equal(await root.locator('.levelRow').count(), 28)
   assert.equal(await root.locator('.levelRow .legacy').filter({ hasText: 'Legacy' }).count(), 28)
-  assert.equal(await root.locator('[data-scene="file:test-world"] .legacy').count(), 0)
   assert.equal(await page.locator('#brand svg').getAttribute('aria-label'), 'Skybound Studio')
   await shot('menu')
   await get('filters').getByText('Levels', { exact: true }).click()
@@ -33,6 +32,37 @@ try {
   await open('Highland Park')
   assert.equal(await page.evaluate(() => window.localStorage === window.sessionStorage), true)
 
+  // Every asset is in one category, and the categories are one row that scrolls.
+  const chips = get('category').locator('button'),
+    names = await chips.allTextContents(),
+    listed = []
+  assert.deepEqual(names, [
+    'Platforms',
+    'Gameplay',
+    'Land',
+    'Plants',
+    'Buildings',
+    'Decoration',
+    'Blocks',
+  ])
+  await shot('assets')
+  const tops = await chips.evaluateAll((all) => all.map((b) => b.offsetTop))
+  assert.equal(new Set(tops).size, 1)
+  assert.match(await get('category').getAttribute('class'), /after/)
+  for (const name of names) {
+    await get('category').getByText(name, { exact: true }).click()
+    const cards = get('tiles').locator('.card')
+    assert.ok((await cards.count()) > 3, name)
+    listed.push(...(await cards.evaluateAll((all) => all.map((b) => b.dataset.asset))))
+    await shot('assets-' + name.toLowerCase())
+  }
+  assert.equal(new Set(listed).size, listed.length)
+  assert.equal(await get('tiles').getByText('undefined').count(), 0)
+  await page.waitForFunction(
+    () =>
+      document.querySelector('#studio').shadowRoot?.querySelector('#category.before:not(.after)') ??
+      document.querySelector('#category.before:not(.after)'),
+  )
   // Types group their variants, and each category holds several types.
   await get('category').getByText('Platforms', { exact: true }).click()
   const groups = await get('tiles').locator('summary').allTextContents()

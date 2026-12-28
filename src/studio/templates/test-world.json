@@ -68,7 +68,7 @@
     { "id": "style-speed-log", "style": "speed-log", "at": [-70, 14, -81], "size": [8, 3, 12] },
     { "id": "style-speed-arch", "style": "speed-arch", "at": [-50, 14, -81], "size": [8, 7, 12] },
     { "id": "style-rock", "style": "rock", "at": [-30, 14, -81], "size": [6, 3, 6] },
-    { "id": "style-desert", "style": "desert", "at": [-10, 14, -81], "size": [6, 3, 6] },
+    { "id": "style-desert", "style": "desert", "at": [-10, 14, -81], "size": [6, 3, 6], "material": "crystal", "effect": "gloss" },
     { "id": "style-snow", "style": "snow", "at": [10, 14, -81], "size": [6, 3, 6] },
     { "id": "style-alpine", "style": "alpine", "at": [30, 14, -81], "size": [6, 7, 6] },
     { "id": "style-lake", "style": "lake", "at": [50, 14, -81], "size": [5.2, 3.5, 5.2] },

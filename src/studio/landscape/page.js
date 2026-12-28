@@ -1,7 +1,6 @@
 import * as T from 'three'
 import {
   arrangements,
-  islandDefaults,
   islandGroups,
   islandSettings,
   isMade,
@@ -23,8 +22,16 @@ import { objectLimit } from '../../worlds/format/format.js'
 import { surfaces } from '../../worlds/format/surfaces.js'
 import { iconNode, node } from '../dom.js'
 import { drawLand } from './picture.js'
-import { favourites, anySeed, landscapes, surprise, vary } from './presets.js'
-import { createSurroundings, setAround } from './surroundings.js'
+import {
+  anySeed,
+  dressLand,
+  favourites,
+  landscapes,
+  skyIslands,
+  surprise,
+  vary,
+} from './presets.js'
+import { createSurroundings } from './surroundings.js'
 
 const percent = (v) => Math.round(v * 100) + '%',
   // Settings that aren't a share of something.
@@ -262,28 +269,9 @@ export function createLandscape(studio) {
         world: { ...world, ground: { ...world.ground } },
         land: { cover: land?.cover ?? {}, layers: [] },
       }
-    dress(next, preset)
-    if (preset.islands) next.land.islands = sky(preset.islands, 4)
+    dressLand(next, preset)
+    if (preset.islands) next.land.islands = skyIslands(preset.islands, 4)
     return imagine(next.land, next.world)
-  }
-  const sky = (some, seed) => ({
-    ...islandDefaults,
-    layout: 'scatter',
-    surface: 'ground',
-    ...some,
-    seed,
-  })
-  // Heights in a preset are written for ground at 14 metres.
-  function dress(draft, { layer, sea, around, cover = {} }) {
-    const { ground } = draft.world,
-      land = draft.land
-    if (sea !== undefined) setAround(draft, 'sea', ground.height + sea)
-    if (around) setAround(draft, around[0], ground.height + around[1])
-    ground.open = !layer
-    if (!layer && ground.sea === null && !ground.below) ground.open = false
-    land.layers = layer ? [{ seed: 7, ...layer }] : []
-    const lift = (band) => band && { ...band, at: band.at + ground.height - 14 }
-    land.cover = { low: lift(cover.low), high: lift(cover.high), sides: cover.sides }
   }
   function use(preset) {
     const seed = anySeed()
@@ -297,14 +285,14 @@ export function createLandscape(studio) {
         return
       }
       const rest = land.layers.slice(1)
-      dress(studio.draft, preset)
+      dressLand(studio.draft, preset)
       if (preset.layer) {
         land.layers[0] = { ...full(preset.layer), id: studio.uid('Land'), mix: 'blend', seed }
         land.clearing ??= { at: [0, 0], radius: 14 }
         // The land comes back to where it was, so this only replaces the base.
         land.layers.push(...rest)
       }
-      if (preset.islands) land.islands = sky(preset.islands, seed)
+      if (preset.islands) land.islands = skyIslands(preset.islands, seed)
       else delete land.islands
       chosen = 0
     })
@@ -470,7 +458,7 @@ export function createLandscape(studio) {
   }
   function addSky() {
     edit(() => {
-      need().islands = sky({}, anySeed())
+      need().islands = skyIslands({}, anySeed())
       chosen = 'sky'
     })
   }

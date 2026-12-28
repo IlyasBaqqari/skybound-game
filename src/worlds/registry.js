@@ -37,6 +37,12 @@ export function registerWorld(file) {
   return at
 }
 for (const file of Object.values(files)) if (file) registerWorld(file)
+// Studio deleted this world's file. It keeps its place in the list until the next visit,
+// because the worlds after it are known by theirs.
+export function dropWorld(id) {
+  const at = worlds.findIndex((w) => w.id === id)
+  if (at >= legacyCount) worlds[at] = { ...worlds[at], gone: true }
+}
 
 // The order players unlock worlds in. Reaching a world's goal opens the next.
 export const order = []
@@ -44,7 +50,7 @@ export function setOrder({ worlds: list }) {
   order.length = 0
   for (const { id, goal } of list) {
     const i = worlds.findIndex((w) => w.id === id)
-    if (i < 0 || worlds[i].level) continue
+    if (i < 0 || worlds[i].level || worlds[i].gone) continue
     order.push(i)
     // A file keeps its own goal, so it plays the same wherever it is placed.
     if (i < legacyCount) worlds[i].goal = goal

@@ -35,7 +35,8 @@ dialog.small {
   height: 40px;
 }
 .small > .row,
-#newForm > .row {
+#newForm > .row,
+#renameForm > .row {
   margin: 18px 0 0;
 }
 .small .row button {
@@ -221,6 +222,30 @@ dialog.small {
 :is(.sceneCard, .levelRow):hover .pin,
 .pin:is(.on, :focus-visible) {
   opacity: 1;
+}
+/* Managing a world is always in reach. Its pin sits beside it. */
+.pin.more {
+  opacity: 1;
+}
+.sceneCard .pin:not(.more) {
+  right: 46px;
+}
+#sceneMenu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 1px solid var(--line);
+  color: var(--cream);
+}
+#sceneMenu small {
+  display: block;
+  font-weight: 500;
+}
+#sceneMenu .note {
+  margin: 4px 11px 6px;
+}
+#deleteTitle {
+  overflow-wrap: anywhere;
 }
 #catalogue .rowHead {
   display: flex;
@@ -477,23 +502,44 @@ dialog.small {
   width: 290px;
   margin: 0;
 }
-.envs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-top: 12px;
+/* Places to start from, as pictures. */
+#newDialog {
+  width: min(760px, 94vw);
 }
-.envs button {
+#newForm h3 {
+  margin: 14px 0 8px;
+}
+#newStart {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+#newStart button {
+  min-width: 0;
   padding: 5px 5px 7px;
 }
-.envs .view {
+#newStart [hidden] {
+  display: none;
+}
+#newStart .view {
   aspect-ratio: 4 / 3;
   margin-bottom: 5px;
   border-radius: 6px;
 }
-.envs button.on {
+#newStart b {
+  font-size: 13px;
+}
+#newStart button.on {
   background: var(--control);
   box-shadow: inset 0 0 0 2px var(--accent);
+}
+#newAbout {
+  margin: 8px 0 0;
+}
+@media (max-width: 640px) {
+  #newStart {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 /* World order and presets: a row each. */

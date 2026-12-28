@@ -1,4 +1,4 @@
-import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { readdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { format, resolveConfig } from 'prettier'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import { studioLoading } from './src/studio/loading-screen.js'
@@ -25,6 +25,15 @@ const writers = {
     if (!worldFiles.test(path) || JSON.parse(text).id !== id) throw Error('Unknown world')
     await replace(path, text, was)
   },
+  // Never one that players can reach.
+  async remove(root, { id, was }) {
+    const path = root + '/src/worlds/files/' + id + '.json'
+    if (!worldFiles.test(path)) throw Error('Unknown world')
+    const { worlds } = JSON.parse(await readFile(root + orderFile, 'utf8'))
+    if (worlds.some((w) => w.id === id)) throw Error('Remove it from the game first')
+    await unchanged(path, was)
+    await unlink(path)
+  },
   async progression(root, { value, was }) {
     if (!Array.isArray(value?.worlds)) throw Error('The world order is not valid')
     if (!value.levelSets?.every((set) => set.id && set.title && Array.isArray(set.levels)))
@@ -40,9 +49,12 @@ const writers = {
     return text
   },
 }
-async function replace(path, text, was) {
+async function unchanged(path, was) {
   const now = await readFile(path, 'utf8').catch(() => null)
   if (now !== was) throw Object.assign(Error('This file has changed on disk'), { status: 409 })
+}
+async function replace(path, text, was) {
+  await unchanged(path, was)
   await writeFile(path, text)
 }
 async function readWorlds(root) {
@@ -76,8 +88,8 @@ const studioFiles = (root) => async (req, res) => {
     reply(e.status ?? 500, e.message)
   }
 }
-// World files that progression.json doesn't list are drafts, such as the test
-// world. Leave them out of the game players get.
+// World files that progression.json doesn't list are drafts. Leave them out of the
+// game players get.
 const draftWorlds = {
   name: 'draft-worlds',
   apply: 'build',

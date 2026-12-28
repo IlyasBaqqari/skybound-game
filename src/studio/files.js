@@ -1,11 +1,18 @@
-import { emptyWorld, print, read, slug, write } from '../worlds/format/format.js'
-import { starterCourse } from './starter-course.js'
-import { registerWorld, setOrder, worlds } from '../worlds/registry.js'
+import { print, read, slug, write } from '../worlds/format/format.js'
+import { fromTemplate } from './templates/index.js'
+import { dropWorld, registerWorld, setOrder, worlds } from '../worlds/registry.js'
 
 export const fileKey = (id) => 'file:' + id
 export const fileId = (level) => (String(level).startsWith('file:') ? level.slice(5) : null)
-// Studio's own playground. It has a place of its own, apart from the real worlds.
-export const testWorld = fileKey('test-world')
+// Every world and level that hasn't been deleted since Studio opened.
+export const liveWorlds = () => worlds.filter((w) => !w.gone)
+// The name itself, or with (1), (2) and so on when it is taken.
+export function freeName(base) {
+  const taken = new Set(liveWorlds().map((w) => w.name.toLowerCase()))
+  let name = base
+  for (let n = 1; taken.has(name.toLowerCase()); n++) name = base + ' (' + n + ')'
+  return name
+}
 
 // World files on disk. Studio opens and saves them directly, and refuses to
 // overwrite a file that changed since it was opened.
@@ -29,6 +36,14 @@ export function createFiles() {
     if (!response.ok)
       throw Object.assign(Error(text || 'Could not save'), { status: response.status })
     return text
+  }
+  async function freeId(name) {
+    const base = slug(name) || 'world',
+      { files: taken } = await refresh(),
+      used = (id) => taken[id] || liveWorlds().some((w) => w.id === id)
+    let id = base
+    for (let n = 2; used(id); n++) id = base + '-' + n
+    return id
   }
   const files = {
     async open(id) {
@@ -67,17 +82,42 @@ export function createFiles() {
     // Use the open draft in the game before it is saved.
     preview: (draft) => registerWorld(JSON.parse(print(write(draft)))),
     async create(options) {
-      const base = slug(options.name) || 'world',
-        { files: taken } = await refresh(),
-        used = (id) => taken[id] || worlds.some((w) => w.id === id)
-      let id = base
-      for (let n = 2; used(id); n++) id = base + '-' + n
-      const file = emptyWorld({ ...options, id })
-      await files.save(read(options.starter ? starterCourse(file) : file))
+      const id = await freeId(options.name)
+      await files.save(fromTemplate(options.template, { ...options, id }))
       return fileKey(id)
     },
+    // A copy of the file, or of the draft when the world is open.
+    async duplicate(from, draft) {
+      const file = draft ? write(draft) : JSON.parse((await refresh()).files[from]),
+        name = freeName(file.name.replace(/ \(\d+\)$/, '').slice(0, 42)),
+        id = await freeId(name)
+      seen.delete(id)
+      await files.save(read({ ...file, id, name }))
+      return fileKey(id)
+    },
+    // Only the name changes. The file and its id stay, so nothing that points to it breaks.
+    async rename(id, name) {
+      const text = (await refresh()).files[id]
+      if (seen.has(id) && seen.get(id) !== text)
+        throw Error('The file was changed outside Studio. Reopen it first')
+      const draft = await files.open(id)
+      draft.world.name = name
+      await files.save(draft)
+    },
+    // Gives back a way to undo it.
+    async remove(id) {
+      const text = (await refresh()).files[id]
+      await send('remove', { id, was: text })
+      seen.delete(id)
+      dropWorld(id)
+      return async () => {
+        await send('worlds', { id, text, was: null })
+        seen.set(id, text)
+        registerWorld(JSON.parse(text))
+      }
+    },
     async add(file) {
-      if (worlds.some((w) => w.id === file.id))
+      if (liveWorlds().some((w) => w.id === file.id))
         throw Error('There is already a world called ' + file.id)
       seen.delete(file.id)
       await files.save(read(file))

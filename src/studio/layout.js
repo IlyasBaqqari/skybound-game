@@ -1,5 +1,6 @@
 import { guideStyles } from '../worlds/format/assets.js'
 import { tips } from '../worlds/format/brush.js'
+import { pickupName } from '../worlds/format/format.js'
 import { gateStyles } from '../worlds/format/gates.js'
 import { discs, edges, skies, skyLimits } from '../worlds/format/sky.js'
 import { effects, surfaces } from '../worlds/format/surfaces.js'
@@ -7,6 +8,7 @@ import { bumpy, limits, seeds, shapes } from '../worlds/format/terrain.js'
 import { icon } from './dom.js'
 import { landGroups, landStep } from './land-controls.js'
 import { environments } from './scenes.js'
+import { templates } from './templates/index.js'
 
 // Everything on Studio's page, written out once. panel.js brings it to life.
 
@@ -91,7 +93,7 @@ const assets = `
    ['nativeTab', 'In scene'],
    ['savedTab', 'Saved'],
  ])}
- <div class="chips" id="category"></div>
+ <div class="chips" id="category" role="group" aria-label="Categories"></div>
  <div id="tiles"></div><p class="note" id="assetHelp"></p></section>`
 
 const brushIcons = {
@@ -237,7 +239,7 @@ const worldPage = `
  <label id="goalField">Goal to open the next world<input id="worldGoal" type="number" min="1" max="500"></label>
  <label>Environment<select id="worldClimate"><option value="highland">Highland</option><option value="rift">Desert</option><option value="isles">Tropical</option></select></label>
  <label id="rulesField">Rules<select id="worldRules"><option value="regular">Regular · 300</option><option value="checkpoint">Checkpoint · 500</option></select></label>
- <label>Size<select id="worldSize"><option value="standard">Standard · 640 m</option><option value="large">Large · 960 m</option></select></label>
+ <label>Size<select id="worldSize"><option value="standard">640 m across</option><option value="large">960 m across</option></select></label>
  <h3>Ground</h3>
  <label>Height (m)<input id="groundHeight" type="number" step="1" min="-50" max="200" data-slow="1"></label>
  <label>Surface<select id="groundSurface"><option value="">Match the environment</option>${choices(surfaces)}</select></label>
@@ -261,7 +263,7 @@ const worldPage = `
  <p class="note">Built above the view centre, with a checkpoint and a finish.</p></div>
  <h3>Playtest</h3>
  <label>Player<select id="player">${options(['Everything unlocked', 'Test save'])}</select></label>
- <label>Starting power<select id="power">${options(['None', 'Jump', 'Dash', 'Run'])}</select></label>
+ <label>Starting power<select id="power"><option>None</option>${['Jump', 'Dash', 'Run'].map((kind) => `<option value="${kind}">${pickupName(kind)}</option>`).join('')}</select></label>
  <p class="note">The developer tools edit the test save. Press ${key('`')} in a playtest to open them.</p></section>`
 
 const skyId = (k) => 'sky-' + k.replace('.', '-')
@@ -462,22 +464,42 @@ const shortcuts = [
 const mac = /Mac|iP/.test(navigator.platform)
 const keys = (text) =>
   (mac ? text : text.replace('⌘', 'Ctrl').replace('⇧', 'Shift')).split(' ').map(key).join('')
+const pick = (id, all) =>
+  `<div class="segmented" id="${id}">${all
+    .map(([value, name]) => `<button type="button" data-value="${value}">${name}</button>`)
+    .join('')}</div>`
 const newChoices = `
- <div class="choice"><span>Make a</span><div class="segmented" id="newMode"><button type="button" data-value="world">World</button><button type="button" data-value="level">Level</button></div></div>
- <div class="envs" id="newEnv" role="group" aria-label="Environment">${Object.entries(environments)
+ <div class="choice"><span>Make a</span>${pick('newMode', [
+   ['world', 'World'],
+   ['level', 'Level'],
+ ])}</div>
+ <h3>Start with</h3>
+ <div id="newStart" role="group" aria-label="Start with">${Object.entries(templates)
    .map(
-     ([id, name]) =>
+     ([id, { name }]) =>
        `<button type="button" data-value="${id}"><span class="view"></span><b>${name}</b></button>`,
    )
    .join('')}</div>
- <div class="choice" id="newRules"><span>Rules</span><div class="segmented" id="newType"><button type="button" data-value="regular">Regular · 300</button><button type="button" data-value="checkpoint">Checkpoint · 500</button></div></div>
- <div class="choice" id="newStart"><span>Start with</span><div class="segmented" id="newLayout"><button type="button" data-value="blank">Open ground</button><button type="button" data-value="starter">Starter course</button></div></div>
- <div class="choice"><span>Size</span><div class="segmented" id="newSize"><button type="button" data-value="">Usual</button><button type="button" data-value="standard">640 m</button><button type="button" data-value="large">960 m</button></div></div>`
+ <p class="note" id="newAbout"></p>
+ <div class="choice" id="newLook"><span>Environment</span>${pick('newEnv', Object.entries(environments))}</div>
+ <div class="choice" id="newRules"><span>Collectibles</span>${pick('newType', [
+   ['regular', 'Up to 300'],
+   ['checkpoint', 'Up to 500'],
+ ])}</div>
+ <div class="choice" id="newSizes"><span>Size</span>${pick('newSize', [
+   ['standard', '640 m across'],
+   ['large', '960 m across'],
+ ])}</div>`
 const windows = (logo) => `
  <dialog id="browser"><div class="dialogHead"><span id="menuLogo">${logo}</span><h2 id="menuTitle">Worlds and levels</h2><span class="spacer"></span>${iconButton('newLevel', 'add', 'Make a new level', 'New level')}<button id="newWorld" class="accent withIcon">${icon('add')}<span>New world</span></button><button id="fullMenu">Main menu</button>${iconButton('closeBrowser', 'close', 'Close this window (Esc)', 'Back to editor')}</div>
  <div class="menuTools"><label class="searchBox">${icon('search')}<input type="search" id="sceneSearch" placeholder="Search worlds, levels and skills" aria-label="Search scenes"></label>
  <div class="segmented" id="filters">${['All', 'Worlds', 'Levels', 'Edited', 'Pinned'].map((t, i) => `<button${i ? '' : ' class="on"'}>${t}</button>`).join('')}</div></div>
- <div id="catalogue"></div><div id="menuUndo" role="status" hidden><span></span><button>Undo</button></div></dialog>
+ <div id="catalogue"></div><div id="menuUndo" role="status" hidden><span></span><button>Undo</button></div><div id="sceneMenu" class="popover" popover role="menu"></div></dialog>
+ <dialog id="renameDialog" class="small"><form id="renameForm"><div class="dialogHead"><h2 id="renameTitle"></h2></div>
+ <input id="sceneName" maxlength="48" aria-label="Name" autocomplete="off"><p id="renameStatus" class="warn"></p>
+ <div class="row"><button type="button" id="renameCancel">Cancel</button><button class="accent">Rename</button></div></form></dialog>
+ <dialog id="deleteDialog" class="small"><div class="dialogHead"><h2 id="deleteTitle"></h2></div><p id="deleteInfo" class="note"></p>
+ <div class="row"><button id="deleteCancel" autofocus>Cancel</button><button id="deleteConfirm" class="danger">Delete</button></div></dialog>
  <dialog id="newDialog" class="small"><form id="newForm"><div class="dialogHead"><h2 id="newTitle">New world</h2></div>
  <input id="newName" maxlength="48" placeholder="Give it a name" aria-label="Name" autocomplete="off">
  ${newChoices}
