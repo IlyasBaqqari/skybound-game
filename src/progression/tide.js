@@ -268,10 +268,20 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
       }
     },
     clearTrail: fx.reset,
-    showPieces(show) {
+    // Studio edits every piece, so it shows the ones already found too.
+    showPieces(show, found = false) {
       for (const o of items)
         if (o.piece)
-          o.root.visible = show && o.i < theme.sites?.length && !(theme.bits & (1 << o.i))
+          o.root.visible =
+            show && o.i < theme.sites?.length && (found || !(theme.bits & (1 << o.i)))
+    },
+    // Take those away again for a playtest. Returns how to put them back.
+    hideFound() {
+      const found = items.filter((o) => o.piece && o.root.visible && theme.bits & (1 << o.i))
+      for (const o of found) o.root.visible = false
+      return () => {
+        for (const o of found) o.root.visible = true
+      }
     },
     // A world file's puzzle. Pieces are saved by id, so their order can change.
     loadWorld(world, { name, reward }, pieces) {

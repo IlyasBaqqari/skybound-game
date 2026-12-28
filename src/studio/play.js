@@ -31,6 +31,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
   const collected = new Set()
   const worldProgress = new Set()
   let originals = [],
+    showFound = null,
     begun = null
   function resetCollectibles() {
     if (session.mode) {
@@ -77,7 +78,11 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     if (active) return
     real = built
     away = built
-    if (!session.mode && !built) game.spares.refresh()
+    showFound = null
+    if (!session.mode && !built) {
+      game.spares.refresh()
+      showFound = game.tide.hideFound()
+    }
     initial = standing({ ...point, heading })
     // Levels measure the course from its start, so move that for the test too.
     begun = race.start
@@ -131,6 +136,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     // Another world was opened from the developer tools, so none of this is left.
     if (!away) {
       race.start = begun
+      showFound?.()
       while (game.bolts.at(-1)?.studio) game.bolts.pop().o.removeFromParent()
       if (!session.mode) {
         for (const r of originals)

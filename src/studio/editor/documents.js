@@ -93,6 +93,9 @@ export function createDocuments(studio) {
       // The parts below ask what kind of scene is open, so this one has to be in place.
       studio.draft = next.draft
       studio.music = next.music
+      // List what the world was built with, not what a finished save adds or takes away.
+      studio.game.spares.clear()
+      if (!file && n < 3) studio.game.tide.showPieces(true, true)
       native.capture()
       studio.areas.capture()
       studio.sourcePage = 0
@@ -112,7 +115,6 @@ export function createDocuments(studio) {
       studio.selected = studio.measuring = studio.gliding = null
       if (!kept?.history) past.length = future.length = 0
       test.clear(studio.simulated)
-      studio.game.spares.clear()
       if (eye) {
         camera.position.copy(eye[0])
         orbit.target.copy(eye[1])
