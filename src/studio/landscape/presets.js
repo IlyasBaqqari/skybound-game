@@ -277,17 +277,17 @@ export const landscapes = {
 }
 // ---- Changing one at random
 
-const steps = (key, value) => {
-  const [, least, most, , step] = layerSettings[key],
-    at = Math.max(least, Math.min(most, Math.round(value / step) * step))
+const steps = ([, least, most, , step], value) => {
+  const at = Math.max(least, Math.min(most, Math.round(value / step) * step))
   return +at.toFixed(3)
 }
 export const anySeed = () => Math.floor(Math.random() * 1e6)
 // Move every setting that matters a little, or a lot. Settings that are off mostly stay off,
 // so a hill stays a hill until you ask for something wilder.
-export function vary(layer, amount) {
+export function vary(layer, amount, settings = layerSettings) {
   const next = { ...layer, seed: anySeed() }
-  for (const [key, [, least, most]] of Object.entries(layerSettings)) {
+  for (const [key, setting] of Object.entries(settings)) {
+    const [, least, most] = setting
     const now = layer[key] ?? layerDefaults[key],
       off = ['terraces', 'river', 'crater', 'rough', 'centre', 'rim', 'floor', 'top'].includes(key)
     if (off && !now && Math.random() > amount * 0.35) continue
@@ -298,7 +298,7 @@ export function vary(layer, amount) {
         : key === 'turn'
           ? now + spread * 180
           : now + spread * (most - least) * 0.45
-    next[key] = steps(key, value)
+    next[key] = steps(setting, value)
   }
   return next
 }

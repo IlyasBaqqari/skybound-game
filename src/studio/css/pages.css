@@ -120,6 +120,76 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* One row that scrolls sideways, with the next picture showing at the edge. */
+.scapes.strip {
+  grid: auto / auto-flow 76px;
+  padding-bottom: 4px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+}
+.scapeActs {
+  gap: 6px;
+}
+.scapeActs button {
+  padding-inline: 4px;
+  font-size: 13px;
+}
+#scapeFields > .pageHead {
+  margin-top: 0;
+}
+.pageHead .withIcon {
+  gap: 4px;
+  padding-inline: 7px 9px;
+}
+.pageHead .withIcon svg {
+  width: 14px;
+  height: 14px;
+}
+/* A page of settings with each slider on one line. */
+.lines .slide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 98px 60px;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  margin: 0;
+  white-space: nowrap;
+}
+.lines .slide > span {
+  display: contents;
+}
+.lines .slide input {
+  margin: 0;
+}
+.lines .slide :is(output, .exact) {
+  order: 1;
+  width: auto;
+  text-align: right;
+}
+.lines > label:not(.slide) {
+  margin: 4px 0;
+}
+.tabs.two {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.tabs {
+  margin-top: 8px;
+}
+.tabs button {
+  position: relative;
+}
+/* Something in this group is switched on. */
+.tabs .used::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold);
+}
 .layers {
   display: grid;
   gap: 4px;
@@ -128,11 +198,12 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 3px;
+  padding: 2px;
   border-radius: 10px;
   background: var(--raised);
 }
 .layer > button {
+  min-height: 28px;
   background: none;
 }
 .layer > button:first-child {

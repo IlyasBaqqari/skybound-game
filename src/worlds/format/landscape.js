@@ -36,7 +36,7 @@ export const layerGroups = [
     },
   ],
   [
-    'Character',
+    'Detail',
     {
       detail: ['Detail', 0, 1, 0.45, 0.01],
       erode: ['Weathering', 0, 1, 0.3, 0.01],
@@ -47,29 +47,29 @@ export const layerGroups = [
     },
   ],
   [
-    'Flats and terraces',
+    'Steps',
     {
       floor: ['Flat valleys', 0, 0.95, 0, 0.01],
       top: ['Flat tops', 0, 0.95, 0, 0.01],
       terraces: ['Terraces', 0, 20, 0, 1],
-      tread: ['Terrace sharpness', 0, 1, 0.8, 0.01],
+      tread: ['Sharpness', 0, 1, 0.8, 0.01],
     },
   ],
   [
-    'Middle and edges',
+    'Outline',
     {
-      centre: ['Bowl or peak', -1, 1, 0, 0.01],
-      crater: ['Hollow the peak', 0, 1, 0, 0.01],
-      rim: ['Edges fall or rise', -1, 1, 0, 0.01],
+      centre: ['Middle', -1, 1, 0, 0.01],
+      crater: ['Crater', 0, 1, 0, 0.01],
+      rim: ['Edges', -1, 1, 0, 0.01],
       rimWidth: ['Edge width', 0.05, 0.9, 0.35, 0.01],
     },
   ],
   [
-    'Rivers and canyons',
+    'Rivers',
     {
       river: ['Depth', 0, 80, 0, 1],
       riverWidth: ['Width', 3, 120, 18, 1],
-      riverGap: ['Distance apart', 40, 600, 240, 5],
+      riverGap: ['Spacing', 40, 600, 240, 5],
       riverBank: ['Bank slope', 0, 1, 0.5, 0.01],
       riverBend: ['Bends', 0, 1, 0.4, 0.01],
     },

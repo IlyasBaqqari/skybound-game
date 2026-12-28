@@ -113,10 +113,12 @@ const terrain = `
  ])}
  <div id="scapePage"><p class="note" id="scapeLegacy">Landscapes are for worlds made in Studio. This original keeps its own ground, which you can still sculpt.</p>
  <div id="scapeFields">
- <div class="pageHead"><h3>Start from</h3><button id="scapeShuffle" title="The same kind of land, laid out differently">Shuffle</button><button id="scapeSurprise" title="Something new altogether">Surprise me</button></div>
- <div id="scapePresets" class="scapes"></div><button id="scapeMore" class="wide"></button>
- <h3>Around the world</h3><div id="scapeAround"></div>
- <div id="scapeLayers"></div><div id="scapeIslands"></div><div id="scapeRest"></div>
+ <div class="pageHead"><h3 id="scapeTitle"></h3><button id="scapeClear" title="Remove the landscape">Clear</button><button id="scapeMore"></button></div>
+ <div id="scapePresets" class="scapes"></div><div id="scapeSpread" class="lines"></div>
+ <div class="row scapeActs"><button id="scapeShuffle" title="The same settings, laid out differently">Shuffle</button><button id="scapeVary" title="Six more like the one you have">Variations</button><button id="scapeSurprise" title="Something new altogether">Surprise me</button></div>
+ <div id="scapeLayers" class="lines"></div>
+ <h3>Around the world</h3><div id="scapeAround" class="lines"></div>
+ <label id="scapeFollow" class="check" title="Keep what you placed standing on the land as it changes"><span>Pieces follow the ground</span><input id="scapeKeep" type="checkbox" checked></label>
  <input hidden id="scapeFile" type="file" accept="image/*"></div></div>
  <div id="shapePage"><p class="note">Place a shape, then move, turn and resize it like anything else. Shapes that touch can blend together.</p><div id="shapeCards" class="cards"></div></div>
  <div id="brushPage">

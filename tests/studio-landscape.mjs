@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { layerSettings } from '../src/worlds/format/landscape.js'
 import { openStudio } from './helpers/studio.mjs'
 
 // The landscape generator, what lies around the land, and sky islands, through to a saved file.
@@ -34,9 +35,63 @@ try {
   await click('worldTab')
   assert.equal(await get('panel').getByText('Nothing is under it yet').count(), 0)
   await click('terrainTab')
+  // Settings come in groups, one at a time, and hide what has no effect yet.
+  const tab = (name) => root.locator(`#scapeLayers [data-tab="${name}"]`)
+  const setting = (key) => root.locator(`#scapeLayers [data-setting="${key}"]`)
+  const slide = async (key, value) => {
+    await setting(key).evaluate((input, value) => {
+      input.value = value
+      for (const type of ['input', 'change'])
+        input.dispatchEvent(new Event(type, { bubbles: true }))
+    }, value)
+    await settle()
+  }
+  const settings = new Set()
+  for (const name of ['Shape', 'Detail', 'Steps', 'Outline', 'Rivers', 'Surface']) {
+    await tab(name).click()
+    for (const input of await root.locator('#scapeLayers [data-setting]').all())
+      settings.add(await input.getAttribute('data-setting'))
+    const [all, seen] = await get('left').evaluate((o) => [o.scrollHeight, o.clientHeight])
+    assert.ok(all <= seen, name + ' should fit without scrolling')
+  }
+  for (const key of Object.keys(layerSettings)) assert.ok(settings.has(key), key + ' has a slider')
+  await tab('Rivers').click()
+  assert.equal(await setting('riverWidth').isVisible(), false)
+  await slide('river', 30)
+  assert.equal(await setting('riverWidth').isVisible(), true)
+  assert.equal(await tab('Rivers').evaluate((o) => o.classList.contains('used')), true)
+  const river = await print()
+  assert.notEqual(river, mountains)
   await undo()
   await settle()
-  near(await print(), plain, 0.01, 'A landscape should undo')
+  near(await print(), mountains, 0.01, 'A slider should undo in one step')
+  assert.equal(await setting('riverWidth').isVisible(), false)
+  // Variations replace the sliders until one is picked and you go back.
+  await click('scapeVary')
+  assert.equal(await get('scapeLayers').isVisible(), false)
+  await root.locator('[data-option="2"]').click()
+  await settle()
+  assert.notEqual(await print(), mountains)
+  await click('scapeVary')
+  await undo()
+  // Everything in the landscape is in one list.
+  await click('islandsAdd')
+  await settle()
+  assert.equal(await root.locator('.layer').count(), 2)
+  for (const name of ['Size', 'Top', 'Sides', 'Layout']) await tab(name).click()
+  await slide('island-count', 5)
+  await click('scapeArea')
+  await settle()
+  await tab('Area').click()
+  await slide('radius', 60)
+  await shot('layers')
+  await save()
+  assert.equal(written().land.layers[1].area.radius, 60)
+  assert.equal(written().land.islands.count, 5)
+  await click('scapeClear')
+  await settle()
+  near(await print(), plain, 0.01, 'Clear should bring back flat ground')
+  assert.equal(await get('scapeClear').isVisible(), false)
   await root.locator('[data-preset="skyIslands"]').click()
   await settle()
   await shot('islands')

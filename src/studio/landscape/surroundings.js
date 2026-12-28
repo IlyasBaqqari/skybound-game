@@ -26,8 +26,8 @@ export function setAround(draft, kind, at) {
 
 export function createSurroundings(hosts, { getDraft, edit }) {
   const all = hosts.map((host) => {
-    const buttons = Object.entries(kinds).map(([kind, [name]]) => {
-      const b = node('button', { textContent: name })
+    const buttons = Object.entries(kinds).map(([kind, [name, title]]) => {
+      const b = node('button', { textContent: name, title })
       b.dataset.around = kind
       b.onclick = () => {
         const draft = getDraft()
@@ -83,11 +83,11 @@ export function createSurroundings(hosts, { getDraft, edit }) {
       level.value = ground.sea ?? ground.below?.at ?? 0
       out.textContent = level.value + ' m'
       bare.checked = ground.open
-      note.textContent = ground.open
-        ? kind === 'sea'
+      note.textContent = !ground.open
+        ? ''
+        : kind === 'sea'
           ? 'Only sea, with whatever you place in it.'
           : 'No ground at all. Add sky islands or platforms to stand on.'
-        : kinds[kind][1]
     }
   })
   return () => all.forEach((render) => render())
