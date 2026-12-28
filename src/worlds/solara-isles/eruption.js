@@ -45,7 +45,7 @@ export function shadeBrasa(shader, clock) {
 }
 
 // The colour of molten rock, from a dull red skin to a white-hot heart.
-const molten = `vec3 molten(float heat){
+export const molten = `vec3 molten(float heat){
  vec3 c=mix(vec3(.2,.006,.002),vec3(.86,.06,.004),smoothstep(0.,.32,heat));
  c=mix(c,vec3(1.,.33,.012),smoothstep(.26,.56,heat));
  c=mix(c,vec3(1.,.72,.1),smoothstep(.52,.8,heat));

@@ -365,13 +365,15 @@ export function drawFlight(context, state) {
   $('flowCharge').hidden = !flowReady || !!flight || swimming
 }
 
-export function drawFeedback({ crash, flowFlash, action, actionTime, surfTime, runMessage }) {
+export function drawFeedback(state) {
+  const { crash, flowFlash, action, actionTime, surfTime, runMessage, firstPerson } = state
   $('boost').classList.toggle('injured', !!crash)
   $('boost').classList.toggle('burning', !!crash?.burning)
   // A wall hit flashes yellow before the usual red.
   $('boost').classList.toggle('blast', !!crash?.burst && crash.time < 0.16)
+  // Lava covers the first person view itself.
   $('boost').style.opacity = crash
-    ? 1
+    ? Number(!(firstPerson && crash.burning))
     : flowFlash > 0
       ? Math.sin(Math.PI * (flowFlash / 0.78) ** 3)
       : 0

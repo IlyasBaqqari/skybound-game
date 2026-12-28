@@ -16,6 +16,7 @@ export function createView({
   firstPerson,
   visor,
   lensWater,
+  lensLava,
   $,
 }) {
   const { player, powerState, pos, avatar, abilities } = actor
@@ -44,8 +45,8 @@ export function createView({
       touring: tour.active,
     })
     chase.unseen = firstPerson.settled
-    updateSpeed(dt)
     firstPerson.turnView(session.paused ? 0 : dt)
+    updateSpeed(dt)
     const normalFov = camera.fov
     const aim = chase.follow(session.paused ? 0 : dt, {
       pos,
@@ -107,6 +108,7 @@ export function createView({
     }
     visor(session.paused ? 0 : dt, inside)
     lensWater(session.paused ? 0 : dt, inside)
+    lensLava(inside)
     return normalFov
   }
 

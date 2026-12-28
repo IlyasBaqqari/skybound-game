@@ -115,6 +115,7 @@ export function createInstruments({
     })
     showAltitude(context, pull)
     drawFeedback({
+      firstPerson: chase.firstPerson,
       crash: player.crash,
       flowFlash: effects.flowFlash,
       action: effects.action,
