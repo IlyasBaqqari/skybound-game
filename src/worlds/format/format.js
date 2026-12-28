@@ -1,10 +1,12 @@
-import { brushLimits, readTip, writeTip } from './brush.js'
+import { depths } from './below.js'
+import { brushLimits, readPath, readTip, strokeModes, writePath, writeTip } from './brush.js'
 import { gateStyles } from './gates.js'
 import { readForm, trimForm } from './generic.js'
+import { readLand, writeLand } from './land-file.js'
 import { platformStyles, propStyles } from './styles.js'
 import { discs, edges, skies, skyLimits } from './sky.js'
 import { effects, surfaces } from './surfaces.js'
-import { bumpsOf, bumpy, limits, seedOf, seeds, shapes, strokeModes } from './terrain.js'
+import { bumpsOf, bumpy, limits, seedOf, seeds, shapes } from './terrain.js'
 
 // The world file. Studio and the game both read it through this module, and it
 // is the only place that knows the layout on disk. See README.md beside it.
@@ -20,7 +22,7 @@ export const tokens = { ring: 'Ring', coin: 'Coin', slice: 'Slice' }
 export const pickups = ['Jump', 'Dash', 'Run', 'Flow bolt']
 export const types = ['world', 'level']
 export const pathStyles = ['Road', 'Trail', 'Gravel', 'Sand', 'Stone', 'Dirt']
-const strokes = ['Raise', 'Lower', 'Flatten', 'Smooth', 'Restore', 'Plateau', 'Excavate']
+const strokes = [...strokeModes, 'Excavate']
 const guides = ['None', 'Sides', 'Border', 'Launch', 'Wall run']
 const nativeToken = { highland: 'ring', rift: 'coin', isles: 'slice' }
 
@@ -189,6 +191,15 @@ export function read(file) {
     ground: {
       height: amount(ground.height, 'ground.height', 14, -50, 200),
       sea: ground.sea == null ? null : amount(ground.sea, 'ground.sea', 5, -50, 200),
+      // What lies around and under the land when it isn't a sea.
+      below: ground.below
+        ? {
+            kind: one(ground.below.kind, Object.keys(depths), 'ground.below.kind'),
+            at: amount(ground.below.at, 'ground.below.at', -20, -150, 200),
+          }
+        : null,
+      // True leaves out the ground itself.
+      open: ground.open === true,
       surface:
         ground.surface == null
           ? null
@@ -199,6 +210,11 @@ export function read(file) {
     // What sends the player back in a level.
     falls: { ground: file.falls?.ground === true, water: file.falls?.water === true },
   }
+
+  if (world.ground.below && world.ground.sea !== null)
+    bad('ground', 'can have a "sea" or something "below", not both')
+  if (world.ground.open && !world.ground.below && world.ground.sea === null)
+    bad('ground.open', 'needs a "sea" or something "below"')
 
   function readSky(item) {
     const sky = {}
@@ -228,6 +244,7 @@ export function read(file) {
     return sky
   }
 
+  const land = readLand(file.land, { each, one, amount, point, bad })
   const objects = []
   const add = (kind, o) => objects.push({ kind, pitch: 0, yaw: 0, roll: 0, ...o })
   const named = (item, fallback) => (typeof item.name === 'string' ? item.name : fallback)
@@ -413,10 +430,12 @@ export function read(file) {
       reward: puzzle.reward == null ? null : one(puzzle.reward, powers, 'puzzle.reward'),
     },
     edits: {},
+    land,
     brushes: each('strokes', (item, where) => ({
       id: item.id,
       mode: one(item.mode, strokes, where + ' "mode"'),
-      ...place(item, where),
+      ...(item.path === undefined && place(item, where)),
+      ...readPath(item, where, { point, amount, bad }),
       ...readTip(item, where, { one, amount }),
       radius: amount(item.radius, where + ' "radius"', undefined, ...brushLimits.radius),
       strength: amount(item.strength, where + ' "strength"', 1, -60, 60),
@@ -527,14 +546,13 @@ function readTerrain(item, where, tools) {
   else if (item.strokes?.length)
     o.strokes = item.strokes.map((b, i) => {
       const at = where + ' strokes[' + i + ']',
-        [x, z] = point(b.at, at + ' "at"', 2)
+        [x, z] = b.path === undefined ? point(b.at, at + ' "at"', 2) : []
       claim(b.id, at)
       return {
         id: b.id,
         mode: one(b.mode, strokeModes, at + ' "mode"'),
-        x,
-        z,
-        y: amount(b.level, at + ' "level"', 0),
+        ...(b.path === undefined && { x, z, y: amount(b.level, at + ' "level"', 0) }),
+        ...readPath(b, at, { point, amount, bad }),
         ...readTip(b, at, { one, amount }),
         radius: amount(b.radius, at + ' "radius"', undefined, 0.1, 200),
         strength: amount(b.strength, at + ' "strength"', 1, -60, 60),
@@ -587,6 +605,10 @@ export function write(draft) {
     ground: {
       height: num(world.ground.height),
       sea: world.ground.sea === null ? null : num(world.ground.sea),
+      below: world.ground.below
+        ? { kind: world.ground.below.kind, at: num(world.ground.below.at) }
+        : undefined,
+      open: world.ground.open || undefined,
       surface: world.ground.surface ?? undefined,
       color: world.ground.color ?? undefined,
       effect: world.ground.effect ?? undefined,
@@ -677,10 +699,12 @@ export function write(draft) {
       form: trimForm(propStyles[o.style].type, o.form),
     })),
     terrain: of('Terrain').map((o) => writeTerrain(o, { xyz, size, turn, num })),
+    land: writeLand(draft.land, num),
     strokes: draft.brushes.map((b) => ({
       id: b.id,
       mode: b.mode,
-      at: xyz(b),
+      at: b.path ? undefined : xyz(b),
+      ...writePath(b, num),
       radius: num(b.radius),
       strength: num(b.strength),
       hardness: num(b.hardness) || undefined,
@@ -738,8 +762,9 @@ function writeTerrain(o, { xyz, size }) {
     item.strokes = o.strokes.map((b) => ({
       id: b.id,
       mode: b.mode,
-      at: [num(b.x), num(b.z)],
-      level: b.mode === 'Flatten' || b.mode === 'Plateau' ? num(b.y) : undefined,
+      at: b.path ? undefined : [num(b.x), num(b.z)],
+      level: !b.path && ['Flatten', 'Plateau'].includes(b.mode) ? num(b.y) : undefined,
+      ...writePath(b, num),
       radius: num(b.radius),
       strength: num(b.strength),
       hardness: num(b.hardness) || undefined,

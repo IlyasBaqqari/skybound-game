@@ -124,10 +124,10 @@ export function createLandscape({
         heights[i] = y
         coords.setY(i, y)
         fileWorlds()
-          .color()
+          .color(x, y, z)
           .toArray(colors, i * 3)
         fileWorlds()
-          .cliff()
+          .cliff(x, y, z)
           .toArray(cliffs, i * 3)
         continue
       }

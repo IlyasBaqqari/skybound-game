@@ -8,8 +8,9 @@ import { drawPaths } from './paths.js'
 import { createPools } from './pools.js'
 import { recordKey, worldProgress } from './progress.js'
 import { createScenery } from './scenery.js'
+import { coverGround, coverOf, landOf } from './landscape.js'
 import { sculpt } from './sculpt.js'
-import { groundOf, surfaces } from './surfaces.js'
+import { groundOf } from './surfaces.js'
 import { createTokens } from './tokens.js'
 import { volumes } from './volume.js'
 
@@ -20,7 +21,9 @@ export function createFileWorlds(game) {
     game
   const { collections, abilities, lightning, tide, practiceRuns, paving, navigation } = game
   const { region, surface, fieldFloor } = terrain
-  let draft = null
+  let draft = null,
+    land,
+    cover
   const volume = volumes(game, () => draft),
     pools = createPools(game, volume, () => draft),
     scenery = createScenery(display.scene, stands),
@@ -48,6 +51,8 @@ export function createFileWorlds(game) {
     stands.clear()
     region.wide = draft.world.size === 'large'
     region.limit = sizes[draft.world.size]
+    land = landOf(draft, region.limit)
+    cover = coverOf(draft)
     if (region.editing) return
     if (draft.world.type === 'level') region.level = { falls: draft.world.falls, bounds: draft.oob }
     region.light = draft.light
@@ -55,32 +60,17 @@ export function createFileWorlds(game) {
     region.sky = draft.sky
   }
 
-  // The flat ground a world starts from. With a sea, the edges fold under it.
-  function height(x, z) {
-    const { height, sea } = draft.world.ground
-    if (sea === null) return height
-    const edge =
-      Math.max(Math.abs(x), Math.abs(z)) +
-      0.19 * Math.min(Math.abs(x), Math.abs(z)) +
-      8 * Math.sin(0.051 * x + 0.039 * z)
-    return T.MathUtils.lerp(
-      height,
-      sea - 19,
-      T.MathUtils.smoothstep(edge, region.limit + 9, region.limit + 60),
-    )
-  }
-  // One colour for level ground and one for wherever it is too steep to be.
-  const tone = new T.Color()
-  const color = () => tone.set(draft.world.ground.color ?? surfaces[groundOf(draft.world)].color)
-  function cliff() {
-    const { sides } = surfaces[groundOf(draft.world)]
-    return sides ? tone.set(surfaces[sides].color) : color()
-  }
+  const top = new T.Color(),
+    side = new T.Color()
 
   // Runs once the ground mesh exists and before anything stands on it.
   function shape() {
     pools.capture()
-    sculpt(surface, landscapeSource.ground, surface.heights.slice(), draft.brushes)
+    if (draft.brushes.length) {
+      sculpt(surface, landscapeSource.ground, surface.heights.slice(), draft.brushes)
+      coverGround(draft, surface, landscapeSource.ground)
+      pools.repaint()
+    }
     volume.rebuild()
     pools.rebuild(true)
     volume.play(true)
@@ -94,11 +84,13 @@ export function createFileWorlds(game) {
       { ground } = landscapeSource,
       { array } = ground.geometry.attributes.color,
       { stride, cutMask } = grid,
+      differ = (a, b) =>
+        Math.abs(array[a * 3] - array[b * 3]) + Math.abs(array[a * 3 + 1] - array[b * 3 + 1]) >
+        0.004,
       sea = draft.world.ground.sea ?? -Infinity,
       busy = new Uint8Array(heights.length)
-    color()
-    for (let k = 0; k < busy.length; k++)
-      if (Math.abs(array[k * 3] - tone.r) + Math.abs(array[k * 3 + 1] - tone.g) > 0.004) busy[k] = 1
+    for (let k = 0; k < stride * grid.zGrid.length - stride; k++)
+      for (const n of [k + 1, k + stride]) if (differ(k, n)) busy[k] = busy[n] = 1
     for (const k of cutMask ?? []) for (const n of [0, 1, stride, stride + 1]) busy[k + n] = 1
     ground.settle(
       (k) => (busy[k] ? undefined : heights[k]),
@@ -270,9 +262,12 @@ export function createFileWorlds(game) {
   }
   return {
     select,
-    height,
-    color,
-    cliff,
+    height: (x, z) => land(x, z),
+    color(x, y, z) {
+      cover.paint(x, y, z, top, side)
+      return top
+    },
+    cliff: () => side,
     paint,
     // Studio wants only the settings and the untouched ground.
     shape: () => region.editing || shape(),

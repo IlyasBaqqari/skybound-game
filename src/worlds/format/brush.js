@@ -1,3 +1,5 @@
+import { noise } from './noise.js'
+
 // The shapes a brush can have. The game, the land shapes and Studio's cursor
 // all measure strokes with this, so what you see is what gets carved.
 export const tips = {
@@ -21,7 +23,7 @@ export const brushLimits = {
   stretch: [0.1, 10],
   tall: [0.1, 10],
 }
-const { abs, atan2, cos, hypot, max, min, PI, sin, sqrt } = Math
+const { abs, atan2, ceil, cos, hypot, max, min, PI, sin, sqrt } = Math
 
 // How far a point is from the middle, where 1 is the edge. Doubling the point
 // doubles the answer for every tip but the ring.
@@ -176,3 +178,158 @@ export const tipShader = `
   if(brushTip==9) return q/(.84+.09*sin(3.*t+1.1)+.06*sin(5.*t+2.3)+.05*sin(9.*t+.4));
   return q;
  }`
+
+// ---- Strokes
+// A stroke drawn in one go has a `path` of [x, z] points. However it was drawn, the land
+// under it moves once and evenly, by as much as the nearest part of the path says.
+export const strokeModes = [
+  'Raise',
+  'Lower',
+  'Flatten',
+  'Smooth',
+  'Restore',
+  'Plateau',
+  'Slope',
+  'Roughen',
+  'Terrace',
+]
+export function readPath(item, where, { point, amount, bad }) {
+  if (item.path === undefined) {
+    if (['Slope', 'Roughen', 'Terrace'].includes(item.mode)) bad(where, 'needs a "path"')
+    return {}
+  }
+  if (!Array.isArray(item.path) || !item.path.length) {
+    bad(where, '"path" must be a list of points')
+    return {}
+  }
+  const op = { path: item.path.map((p, i) => [...point(p, where + ' path[' + i + ']', 2)]) }
+  // The height it levels to, or where a slope starts.
+  if (['Flatten', 'Plateau', 'Slope'].includes(item.mode))
+    op.y = amount(item.level, where + ' "level"', 0)
+  // Where a slope ends.
+  if (item.end !== undefined) op.end = amount(item.end, where + ' "end"')
+  return op
+}
+export const writePath = (op, num) => ({
+  path: op.path?.map((p) => p.map(num)),
+  level: op.path && op.y !== undefined ? num(op.y) : undefined,
+  end: op.end === undefined ? undefined : num(op.end),
+})
+const closest = (find, at, value) => {
+  const n = find(value)
+  return at(n + 1) - value < value - at(n) ? n + 1 : n
+}
+const falloff = (r, hard) => {
+  const edge = max(0, (r - hard) / (1 - hard))
+  return 1 - edge * edge * (3 - 2 * edge)
+}
+// Works a stroke into a grid of heights, all at once or as it is being drawn. `grid` finds
+// columns and rows, and reads and writes the height of a point.
+export function strokeOn(grid, op) {
+  const { at, reach } = tipOf(op),
+    { wide, deep, X, Z, column, row, read, write, start } = grid,
+    hard = op.hardness || 0,
+    round = (!op.tip || op.tip === 'round') && (op.stretch ?? 1) === 1,
+    // The height each point had, and how much of the stroke it has had so far.
+    before = new Map(),
+    share = new Map(),
+    was = (k) => before.get(k) ?? read(k)
+  let last = null
+  const aims = {
+    Raise: (h) => h + op.strength,
+    Lower: (h) => h - op.strength,
+    Flatten: () => op.y,
+    Plateau: () => op.y + op.strength,
+    Restore: (h, k) => h + (start(k) - h) * min(1, op.strength),
+    Roughen: (h, k, x, z) => {
+      const size = max(2.5, op.radius * 0.3)
+      return (
+        h +
+        op.strength *
+          (noise(x / size, z / size, 41) + 0.4 * noise(x / size / 0.45, z / size / 0.45, 42))
+      )
+    },
+    Terrace(h) {
+      const n = Math.floor(h / op.strength),
+        t = min(1, max(0, (h / op.strength - n - 0.62) / 0.38))
+      return (n + t * t * (3 - 2 * t)) * op.strength
+    },
+    Slope(h, k, x, z) {
+      const [[ax, az], [bx, bz]] = [op.path[0], op.path.at(-1)],
+        dx = bx - ax,
+        dz = bz - az,
+        t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)
+      return op.y + ((op.end ?? op.y) - op.y) * min(1, max(0, t))
+    },
+    Smooth(h, k, x, z) {
+      const i = k % wide,
+        j = (k - i) / wide,
+        gap = max(1, op.radius * 0.16)
+      let sum = 0,
+        count = 0
+      for (let b = -2; b <= 2; b++)
+        for (let a = -2; a <= 2; a++) {
+          if (a * a + b * b > 5) continue
+          const u = a ? closest(column, X, x + a * gap) : i,
+            v = b ? closest(row, Z, z + b * gap) : j
+          sum += was(min(wide - 1, max(0, u)) + min(deep - 1, max(0, v)) * wide)
+          count++
+        }
+      return h + (sum / count - h) * min(1, op.strength)
+    },
+  }
+  const aim = aims[op.mode]
+  const set = (k, w) => {
+    const h = before.get(k)
+    write(k, h + (aim(h, k, X(k % wide), Z((k / wide) | 0)) - h) * w)
+  }
+  // Take the stroke on to a new point.
+  function to([x, z]) {
+    const [px, pz] = last ?? [x, z],
+      dx = x - px,
+      dz = z - pz,
+      long = dx * dx + dz * dz,
+      steps = round ? 1 : max(1, ceil(sqrt(long) / (op.radius * min(1, op.stretch ?? 1) * 0.12)))
+    last = [x, z]
+    const i0 = max(1, column(min(x, px) - reach)),
+      i1 = min(wide - 2, column(max(x, px) + reach) + 1),
+      j0 = max(1, row(min(z, pz) - reach)),
+      j1 = min(deep - 2, row(max(z, pz) + reach) + 1),
+      fresh = []
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const u = X(i) - px,
+          v = Z(j) - pz
+        let r = Infinity
+        if (round) {
+          const t = long ? min(1, max(0, (u * dx + v * dz) / long)) : 0
+          r = at(u - t * dx, v - t * dz)
+        } else
+          for (let n = 0; n <= steps; n++)
+            r = min(r, at(u - (dx * n) / steps, v - (dz * n) / steps))
+        if (r >= 1) continue
+        const k = j * wide + i,
+          w = falloff(r, hard)
+        if (w <= (share.get(k) ?? 0)) continue
+        if (!before.has(k)) before.set(k, read(k))
+        share.set(k, w)
+        fresh.push(k)
+      }
+    for (const k of fresh) set(k, share.get(k))
+    return [i0, j0, i1, j1]
+  }
+  return {
+    to,
+    // The same path with a new strength or end.
+    again() {
+      for (const [k, w] of share) set(k, w)
+    },
+    // Put everything back.
+    undo() {
+      for (const [k, h] of before) write(k, h)
+      before.clear()
+      share.clear()
+      last = null
+    },
+  }
+}

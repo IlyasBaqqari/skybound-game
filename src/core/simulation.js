@@ -37,7 +37,7 @@ export function createSimulation({
 }) {
   const { releasePower } = charging
   const { waterAt, wet } = water
-  const { wreck } = recovery
+  const { fallAway, wreck } = recovery
   const { checkProgress } = gates
 
   // Dust takes the colour of the ground, or a pale grit on built surfaces.
@@ -127,6 +127,9 @@ export function createSimulation({
       player.camY = pos.y
       wreck('lava')
     }
+    // Nobody lands in clouds or open sky, so put them back where they last stood.
+    const below = region.file?.ground.below
+    if (below && pos.y < below.at - 9) fallAway()
     if (!transition.wipe && !player.crash && !race.won) {
       if (region.worldIndex && !region.file)
         trials.descent.step(

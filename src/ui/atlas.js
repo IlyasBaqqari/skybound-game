@@ -66,10 +66,13 @@ function palette(stops) {
 }
 for (const climate in lands) lands[climate] = palette(lands[climate])
 
+// What a world can have below it instead of land.
+const airs = { clouds: '#eaf3f7', sky: '#8cc7e8', void: '#141a2e' }
 const small = document.createElement('canvas')
 // `own` ground belongs to one of the original worlds. Anything else could be any shape.
 function paintGround(ctx, { climate, own, dim = 1, samples = 690, ...world }, scale) {
-  const { height, wet, lavaAt, colourAt } = world
+  const { height, wet, lavaAt, colourAt, below } = world,
+    air = below && rgb(airs[below.kind])
   const isles = own && climate === 'isles',
     highland = own && climate === 'highland'
   const n = samples,
@@ -97,7 +100,11 @@ function paintGround(ctx, { climate, own, dim = 1, samples = 690, ...world }, sc
           ? colourAt((i + 1 - side / 2) * step, (j + 1 - side / 2) * step)
           : land(y),
         light = 1
-      if (water[k] === 2) colour = hot
+      if (air && y < below.at) {
+        // A touch of shape, so clouds don't read as snow.
+        colour = air
+        light = 1 + 0.03 * Math.sin(i * 0.21 + 3 * Math.sin(j * 0.07)) * Math.sin(j * 0.16)
+      } else if (water[k] === 2) colour = hot
       else if (water[k]) {
         // Paler beside the bank.
         const near = [k - 1, k + 1, k - side, k + side].some((q) => !water[q])

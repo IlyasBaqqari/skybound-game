@@ -67,11 +67,20 @@ export function createPools(game, volume, getDraft) {
     color.needsUpdate = true
     stained = bodies.length > 0
   }
+  // The ground has new colours, so beds are stained from those.
+  function repaint() {
+    ground = landscapeSource.ground.geometry.attributes.color.array.slice()
+    stained = false
+  }
+  // The land of a world file was laid out again, so find its sea again.
+  function reseed(heights) {
+    const { sea } = region.file.ground
+    for (let k = 0; k < heights.length; k++) seeds[k] = sea !== null && heights[k] < sea ? 1 : 0
+  }
   // Remember the scene's own water before any edits are applied.
   function capture() {
     seeds = surface.flooded.slice()
-    ground = landscapeSource.ground.geometry.attributes.color.array.slice()
-    stained = false
+    repaint()
     surface.liquidAt = (x, z) => bodyAt(x, z, playing ? actor.pos.y : undefined)
     region.lavaAt = (x, z) => {
       const body = surface.liquidAt(x, z)
@@ -105,6 +114,8 @@ export function createPools(game, volume, getDraft) {
   }
   return {
     capture,
+    repaint,
+    reseed,
     rebuild,
     clear,
     levelAt,

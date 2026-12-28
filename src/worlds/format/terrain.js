@@ -1,5 +1,6 @@
+import { noise as slowNoise } from './noise.js'
 import * as T from 'three'
-import { tipOf } from './brush.js'
+import { strokeOn, tipOf } from './brush.js'
 import { angles } from '../shared/pieces.js'
 import { flatten, landCode, own, STEEP } from './materials.js'
 import { crease } from './shading.js'
@@ -36,6 +37,7 @@ const base = {
   leanX: 0,
   leanZ: 0,
   dome: 0,
+  hills: 0,
   tiltX: 0,
   tiltZ: 0,
   cap: 0,
@@ -135,6 +137,7 @@ export const limits = {
   leanX: [-0.9, 0.9],
   leanZ: [-0.9, 0.9],
   dome: [-1, 1],
+  hills: [0, 1],
   tiltX: [-35, 35],
   tiltZ: [-35, 35],
   cap: [0, 1],
@@ -163,6 +166,7 @@ export function controls({ shape, float }) {
     ...(shape === 'crater' ? ['hollow', 'rim'] : []),
     ...(arch ? ['gap', 'rise', 'square'] : []),
     ...(shape === 'island' ? ['belly', 'drip'] : []),
+    ...(['island', 'plateau', 'mesa'].includes(shape) ? ['hills'] : []),
     ...['dome', 'tiltX', 'tiltZ', 'seed'],
     ...(arch ? [] : ['rough']),
     ...['bumps', 'scale', 'crag', 'cap'],
@@ -290,6 +294,13 @@ function compile(item) {
     let y = o.h * f - bumps * f * noise(lx * 1.7 + 9, lz * 1.7)
     if (o.dome) y += o.h * 0.5 * o.dome * f * (1 - (1 - clamp(d / half, 0, 1)) ** 2)
     if (slopeX || slopeZ) y += f * (slopeX * lx + slopeZ * lz)
+    if (o.hills) {
+      const u = lx / half / 0.85,
+        v = lz / half / 0.85,
+        rolling = slowNoise(u, v, seed) + 0.4 * slowNoise(u * 2.3, v * 2.3, seed + 7)
+      y +=
+        o.hills * half * 0.75 * smoothstep(d, run * 0.4, half * 0.75) * max(0, 0.45 + 0.7 * rolling)
+    }
     return y
   }
   const carved = item.strokes?.length
@@ -360,13 +371,12 @@ function detailOf(o, half) {
     step = min(step, max(0.9, b.radius * min(1, b.stretch ?? 1) * 0.4))
   if (o.crag) step = min(step, 2.2, half * 0.14)
   if (o.scale < 1 && (o.rough || bumpsOf(o))) step = min(step, max(1.1, 4 * o.scale))
-  if (o.dome || o.leanX || o.leanZ) step = min(step, 2.6)
+  if (o.dome || o.hills || o.leanX || o.leanZ) step = min(step, 2.6)
   return max(step, half / 45, 0.6)
 }
 
 // Brush strokes on a shape. They are kept as shares of its footprint, so they
 // move, turn and stretch with it, and are worked into a fine grid of offsets.
-export const strokeModes = ['Raise', 'Lower', 'Flatten', 'Plateau', 'Smooth', 'Restore']
 const carvings = new Map()
 function carve(o, { ex, hd, half }, topAt) {
   const plainShape = { ...o }
@@ -375,11 +385,17 @@ function carve(o, { ex, hd, half }, topAt) {
   const key = JSON.stringify(plainShape),
     { strokes } = o
   let grid = carvings.get(o.id)
-  const reuse =
-    grid?.key === key &&
-    grid.done.length <= strokes.length &&
-    grid.done.every((b, i) => b === strokes[i])
-  if (!reuse) {
+  const same = (count) =>
+    count <= strokes.length && grid.done.slice(0, count).every((b, i) => b === strokes[i])
+  if (grid?.key !== key) grid = null
+  else if (!same(grid.done.length)) {
+    // Only the last stroke changes while it is being drawn, so go back to before it.
+    if (grid.prior && same(grid.done.length - 1)) {
+      grid.offset.set(grid.prior)
+      grid.done.pop()
+    } else grid = null
+  }
+  if (!grid) {
     const step = max(0.5, half / 60),
       nx = clamp(ceil((ex * 2) / step), 8, 240) + 1,
       nz = clamp(ceil((hd * 2) / step), 8, 240) + 1,
@@ -394,6 +410,26 @@ function carve(o, { ex, hd, half }, topAt) {
   }
   const { nx, nz, sx, sz, from, offset } = grid
   for (const b of strokes.slice(grid.done.length)) {
+    if (b === strokes.at(-1)) grid.prior = offset.slice()
+    if (b.path) {
+      const path = b.path.map(([x, z]) => [x * o.w, z * o.d]),
+        stroke = strokeOn(
+          {
+            wide: nx,
+            deep: nz,
+            X: (i) => i * sx - ex,
+            Z: (j) => j * sz - hd,
+            column: (x) => clamp(floor((x + ex) / sx), 0, nx - 1),
+            row: (z) => clamp(floor((z + hd) / sz), 0, nz - 1),
+            read: (k) => from[k] + offset[k],
+            write: (k, y) => (offset[k] = max(y - from[k], -from[k] - 40)),
+            start: (k) => from[k],
+          },
+          { ...b, path },
+        )
+      for (const p of path) stroke.to(p)
+      continue
+    }
     const cx = b.x * o.w,
       cz = b.z * o.d,
       { at, reach: r } = tipOf(b),

@@ -74,7 +74,7 @@ export function createEdges({
       transition.wipe += dt
       if (before < 0.47 && transition.wipe >= 0.47) {
         const time = transition.wipe
-        spawn(!!player.crash)
+        spawn(!!player.crash || !!transition.fell)
         transition.wipe = time
       }
       if (transition.wipe >= 0.95) {

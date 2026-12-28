@@ -3,6 +3,7 @@ import { waterline } from '../highland-park/valley.js'
 import * as T from 'three'
 import { sea } from '../../core/art.js'
 import { climates, display } from '../../core/climate.js'
+import { createBelow } from '../format/below.js'
 import { joinCells, tileSurface } from '../../core/tiles.js'
 
 // Water at least this deep is swum in rather than waded through.
@@ -140,6 +141,8 @@ export function createWater({ scene, session, region, surface }) {
   abyss.position.y = -OPEN_DEPTH
   waterMesh.userData = { material: waterMaterial, order: -1 }
   scene.add(waterMesh, abyss)
+  const { time, sky, sun, glow } = waterMaterial.uniforms,
+    showBelow = createBelow(scene, { time, sky, horizon, sun, glow, mist })
 
   function waterAt(x, z) {
     const body = surface.liquidAt?.(x, z)
@@ -221,6 +224,7 @@ export function createWater({ scene, session, region, surface }) {
   function fillWater(geo) {
     setLook()
     waterMesh.visible = true
+    showBelow(region.file?.ground)
     // Studio decides what stays connected after the ground has been edited.
     if (!surface.liquidAt) floodNatural()
     const points = [],

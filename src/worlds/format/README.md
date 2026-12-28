@@ -4,7 +4,7 @@ Each file in `src/worlds/files/` is one world or level. The game builds it direc
 
 - [format.js](format.js) reads, checks and writes the file. It is the only code that knows this layout.
 - [world.js](world.js) builds a world from it in the game.
-- [progression.json](../progression.json) lists the worlds players see, in order. A file that isn't listed is a draft: it opens in development and Studio, and builds leave it out.
+- [progression.json](../progression.json) lists the worlds players see, in order, and the sets levels come in. A file that isn't listed is a draft: it opens in development and Studio, and builds leave it out.
 
 To try one, run `npm run dev` and open `/?world=test-world`.
 
@@ -28,7 +28,8 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `rules` | `regular` (up to 300 collectibles) or `checkpoint` (up to 500) |
 | `size` | `standard` is 640 m across, `large` is 960 m |
 | `goal` | Collectibles needed to open the next world |
-| `ground` | `height` of the flat ground, `sea` level or `null`, and an optional `surface`, `color` and `effect` |
+| `ground` | `height` of the flat ground, `sea` level or `null`, and an optional `surface`, `color` and `effect`. Instead of a sea, `below` can be `{ "kind": "clouds", "at": -8 }`, or `sky` or `void`. `"open": true` takes the ground away and leaves only what is below |
+| `land` | The landscape the ground is shaped into. See [landscape](#landscape) |
 | `look` | Collectible `shape` (`ring`, `coin`, `slice`), `tint` and `size` |
 | `light` | `sun`, `fill` and `mist`, each a share of the usual amount. `1` is normal and can be left out |
 | `sky` | Sky colours, clouds and the scenery around the edge. See [sky](#sky) |
@@ -39,7 +40,7 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `collectibles`, `pickups` | `id` and `at`. Pickups also have a `kind`: `Jump`, `Dash`, `Run` or `Flow bolt` |
 | `platforms`, `props` | `style` is a key in [styles.js](styles.js). Both can have a `material`, `color`, `sideColor`, `effect` and [`form`](#form). Platforms can also have `guides`, `ink`, `arrows` and `paint`, and props `"solid": true` and `"repeat": true`, which fills their size with whole copies |
 | `terrain` | Land shapes. See [terrain](#terrain) and [materials](#materials) |
-| `strokes`, `dug` | Brush strokes on the ground, applied in order, and balls that hollow out or add to the ground and land shapes |
+| `strokes`, `dug` | Brush [strokes](#strokes) on the ground, applied in order, and balls that hollow out or add to the ground and land shapes |
 | `pools` | Water or lava. Each fills the hollow around it up to `at[1]` |
 | `paths` | Ground paths: `style`, `width` and `[x, z]` `points` |
 | `views` | Camera views. The first five become the arrival tour |
@@ -62,7 +63,7 @@ A level has `"type": "level"` and exactly one route, which is its course. The cl
 | `bounds` | Areas that send players back to their last checkpoint, written like `places` |
 | `falls` | `"ground": true` and `"water": true` count touching either as a fall |
 
-Levels are never listed in `progression.json`, so they stay out of builds.
+A level can be in one of the `levelSets` in `progression.json`, by its `id`. The game can't open these from its level board yet, so they stay out of builds. Numbers in those lists are the original levels.
 
 ## Form
 
@@ -121,6 +122,33 @@ A land shape is described by a few numbers, so it stays sharp at any size and th
 - Runners can climb a slope of about 1.1 metres up for each metre along, and step up 0.8 metres. Steeper land slides them back down.
 - `dug` cuts land shapes as well as the ground. The hole stays where it is if the shape moves.
 - A stroke can have a `tip` from [brush.js](brush.js), with `turn` in degrees and `stretch`. Dug balls also take `tall`. `target` is `ground` or `shapes` when a stroke only applies to one.
+
+## Landscape
+
+`land` is a recipe, not a list of heights, so it stays small and gives the same land every time. [landscape.js](landscape.js) turns it into ground and lists every setting with its limits.
+
+```json
+"land": {
+  "clearing": { "at": [0, 0], "radius": 14 },
+  "cover": { "high": { "surface": "snow", "at": 70, "fade": 0.3 }, "sides": "stone" },
+  "layers": [{ "id": "land-1", "pattern": "ridges", "seed": 7, "height": 110, "size": 260 }]
+}
+```
+
+| Key | What it does |
+| --- | --- |
+| `layers` | Up to 12, laid over each other in order. Each has a `pattern`, a `seed` and any settings that differ from the usual. `mix` is `blend`, `add`, `highest` or `lowest`. `area` keeps it to a circle, with `at`, `radius` and `fade` |
+| `clearing` | Level ground to start from, whatever the land does around it |
+| `cover` | A second surface `low` down, another `high` up, and one for steep `sides` |
+| `islands` | The settings the sky islands were made with: `layout`, `seed`, `surface` and those in [islands.js](islands.js). The islands themselves are in `terrain`, so they can be edited. Their IDs start with `sky-island-` |
+
+## Strokes
+
+```json
+{ "id": "stroke-1", "mode": "Raise", "path": [[10, 4], [18, 6]], "radius": 14, "strength": 4 }
+```
+
+A stroke with a `path` of `[x, z]` points moves the land under it once, however it was drawn. `mode` is `Raise`, `Lower`, `Flatten`, `Smooth`, `Restore`, `Plateau`, `Slope`, `Roughen` or `Terrace`. `level` is the height `Flatten` and `Plateau` work to, and where a `Slope` starts. `end` is where the slope finishes. Strokes with an `at` instead of a `path` are single stamps.
 
 ## Materials
 

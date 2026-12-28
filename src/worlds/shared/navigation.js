@@ -118,6 +118,7 @@ export function createNavigation({
     return {
       wide: region.wide,
       own: !file,
+      below: file?.ground.below,
       colourAt: file && groundColour,
       name: file?.name ?? name,
       token: region.token ?? token,

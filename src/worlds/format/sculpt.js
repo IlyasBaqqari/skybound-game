@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { tipOf } from './brush.js'
+import { strokeOn, tipOf } from './brush.js'
 
 // Traverse the non-uniform grid in ray order, testing the two real triangles
 // in each cell. Unlike a fixed-step height march, this won't skip a ridge.
@@ -64,6 +64,25 @@ export function terrainHit({ grid, heights }, ray) {
   return null
 }
 
+// The ground as something a stroke can be drawn on.
+export function strokeOnGround({ grid, heights }, original, op) {
+  const { xGrid, zGrid, stride } = grid
+  return strokeOn(
+    {
+      wide: stride,
+      deep: zGrid.length,
+      X: (i) => xGrid[i],
+      Z: (j) => zGrid[j],
+      column: (x) => cell(xGrid, x),
+      row: (z) => cell(zGrid, z),
+      read: (k) => heights[k],
+      write: (k, y) => (heights[k] = y),
+      start: (k) => original[k],
+    },
+    op,
+  )
+}
+
 // Shape the ground with every stroke in turn. Give `incremental` while painting,
 // to add strokes to the ground as it is and redraw only what they touch.
 export function sculpt(surface, ground, original, brushes, incremental = false) {
@@ -73,6 +92,11 @@ export function sculpt(surface, ground, original, brushes, incremental = false) 
   if (!incremental) heights.set(original)
   for (const b of brushes) {
     if (b.target === 'shapes') continue
+    if (b.path) {
+      const stroke = strokeOnGround(surface, original, b)
+      for (const p of b.path) stroke.to(p)
+      continue
+    }
     const { at, reach } = tipOf(b)
     const i0 = Math.max(1, cell(xGrid, b.x - reach)),
       i1 = Math.min(stride - 2, cell(xGrid, b.x + reach) + 1)

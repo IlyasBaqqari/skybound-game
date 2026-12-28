@@ -155,7 +155,17 @@ export function createRecovery({
     transition.wipe = 1 / 120
   }
 
+  // Out of the bottom of a world with nothing under it. It counts as a fall, not a crash,
+  // and ends where they last stood.
+  function fallAway() {
+    if (transition.wipe || player.crash || race.won) return
+    feedback('Fell too far', 1.2)
+    requestRespawn(true)
+    transition.fell = true
+  }
+
   function spawn(afterCrash = false) {
+    transition.fell = false
     effects.victoryLeft = 0
     spray.clear()
     takeoff.clear()
@@ -266,5 +276,5 @@ export function createRecovery({
       player.vy = -7
     }
   }
-  return { clearFlight, nearSummit, wreck, tumble, requestRespawn, spawn }
+  return { clearFlight, nearSummit, wreck, tumble, requestRespawn, fallAway, spawn }
 }
