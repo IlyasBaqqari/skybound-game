@@ -21,6 +21,9 @@ export const kinds = {
   // A spark and a wave that keep their colour in full sun, where light would wash out.
   spark: 10,
   pulse: 11,
+  // The wake of a Super Run: broken foam lying on the surface, and fine spray in the air.
+  froth: 12,
+  spray: 13,
 }
 
 const vertexShader = `${lensFade}
@@ -32,7 +35,9 @@ varying vec2 age;
 flat varying int kind;
 uniform vec3 sunWay;
 varying vec3 sun;
+varying float span;
 void main(){
+ span=spot.w;
  sun=mat3(viewMatrix)*sunWay;
  c=position.xy;
  ink=look;
@@ -40,7 +45,7 @@ void main(){
  kind=int(form.x+.5);
  vec3 at=spot.xyz;
  float size=spot.w;
- if(kind==4||kind==5||kind==7||kind==9||kind==11){
+ if(kind==4||kind==5||kind==7||kind==9||kind==11||kind==12){
   // These lie on the surface, stretched along a heading.
   float s=sin(way.y),k=cos(way.y);
   vec2 q=c*size*vec2(1.,way.x);
@@ -50,12 +55,12 @@ void main(){
  ink.a*=clearOfLens(length(p.xyz));
  // Light on the ground is brought a little nearer, so a slope doesn't cut it in half.
  if(kind==7)p.xyz*=1.-min(.3,.14*size/length(p.xyz));
- if(kind==2||kind==3||kind==6||kind==10){
+ if(kind==2||kind==3||kind==6||kind==10||kind==13){
   vec2 d=(modelViewMatrix*vec4(way,0.)).xy;
   float l=length(d);
   vec2 up=l>1e-4?d/l:vec2(0.,1.);
   p.xy+=up*c.y*(l+size)+vec2(up.y,-up.x)*c.x*size;
- }else if(kind!=4&&kind!=5&&kind!=7&&kind!=9&&kind!=11){
+ }else if(kind!=4&&kind!=5&&kind!=7&&kind!=9&&kind!=11&&kind!=12){
   float s=sin(form.z),k=cos(form.z);
   p.xy+=mat2(k,s,-s,k)*c*size;
  }
@@ -72,6 +77,9 @@ float noise(vec2 p){
  return mix(mix(hash(i),hash(i+vec2(1.,0.)),u.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),u.x),u.y);
 }
 varying vec3 sun;
+varying float span;
+// Thin threads round open bubbles.
+float lace(vec2 p){return 1.-abs(2.*noise(p+.7*noise(p*1.7+9.))-1.);}
 void main(){
  float d=length(c),wear=age.x,a=0.,add=0.;
  vec3 tint=ink.rgb;
@@ -149,6 +157,25 @@ void main(){
   float up=max(0.,crest);
   a=max(foam,up*(.12+.42*side*side)*(.5+n)+max(0.,-crest)*.22)*smoothstep(1.,.96,d)*(1.-wear);
   tint=mix(tint*.35,vec3(.9,.97,1.),smoothstep(-.1,.25,crest+foam));
+ }else if(kind==12){
+  // Measured in metres, so the foam tears apart as it spreads instead of growing.
+  vec2 q=c*span*1.6+o;
+  float web=.5*lace(q*1.5)+.32*lace(q*3.7+5.)+.18*lace(q*9.+2.);
+  float band=exp(-pow((d-.8)*(d>.8?9.:3.2),2.))*(.55+.75*noise(q*.8+20.));
+  float thin=.46+.4*wear;
+  a=smoothstep(thin,thin+.3,web*(.35+band))*band*smoothstep(1.,.93,d)*(1.-wear);
+  tint*=mix(.8,1.,web);
+ }else if(kind==13){
+  // Dozens of droplets too small and quick to make out, in a breath of mist.
+  float near=max(0.,1.-d);
+  for(int i=0;i<2;i++){
+   vec2 g=c*(i==0?4.5:8.)+o*float(i+1),cell=floor(g);
+   float r=mix(.06,.3,pow(hash(cell+3.),3.));
+   vec2 at=fract(g)-.5-(vec2(hash(cell),hash(cell+31.))-.5)*.5;
+   a+=smoothstep(r,r*.2,length(at))*step(.55,hash(cell+71.))*(i==0?.75:.5);
+  }
+  a=(min(1.,a)*smoothstep(0.,.45,near)+.2*near*near*(.4+noise(c*2.4+o)))*(1.-wear);
+  add=.25;
  }else if(kind==7){
   a=pow(max(0.,1.-d),1.6);
   add=.75;
