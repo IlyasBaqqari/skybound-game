@@ -83,12 +83,12 @@ export function createStands({ geometry, scene, runner }) {
     squares = []
   const seen = { x: 1e9, y: 0, z: 0, dx: 0, dy: 0, dz: 0, fov: 0 }
   const forward = new T.Vector3()
-  function sort(camera, force) {
+  function sort(camera) {
     camera.getWorldDirection(forward)
     const { x, y, z } = camera.position
     const moved = Math.hypot(x - seen.x, y - seen.y, z - seen.z)
     const turned = forward.x * seen.dx + forward.y * seen.dy + forward.z * seen.dz
-    if (!force && moved < 4 && turned > 0.9962 && Math.abs(camera.fov - seen.fov) < 3) return
+    if (moved < 4 && turned > 0.9962 && Math.abs(camera.fov - seen.fov) < 3) return
     Object.assign(seen, { x, y, z, dx: forward.x, dy: forward.y, dz: forward.z, fov: camera.fov })
     const slope = Math.tan((camera.fov * Math.PI) / 360) * Math.hypot(1, camera.aspect) + 0.12
     for (const stand of list) {

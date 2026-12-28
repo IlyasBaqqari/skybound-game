@@ -42,6 +42,7 @@ import '../styles/hud.css'
 import '../styles/progression.css'
 import '../styles/tide.css'
 import { createRenderer } from './core/renderer.js'
+import { createPace } from './core/pace.js'
 import { createResolution } from './core/resolution.js'
 import { createLighting } from './core/lighting.js'
 import { createGeometry } from './core/geometry.js'
@@ -106,12 +107,14 @@ const $ = (id) => document.getElementById(id)
 const display = createRenderer()
 const { scene, camera, renderer } = display
 const resolution = createResolution(renderer)
+const pace = createPace()
 
 function resize() {
   camera.aspect = innerWidth / innerHeight
   camera.fov = baseFov(camera.aspect)
   camera.updateProjectionMatrix()
   resolution.apply()
+  pace.reset()
   renderer.setSize(innerWidth, innerHeight)
 }
 window.onresize = resize
@@ -1005,6 +1008,7 @@ const { build: buildWorld } = createWorldBuilder({
 // first appears in.
 function build(value) {
   buildWorld(value)
+  pace.reset()
   if (session.studio) return
   warmSound()
   renderer.compileAsync(scene, camera).then(() => {
@@ -1087,6 +1091,7 @@ function frame(now) {
     previous = now
     return
   }
+  if (pace.skip(now)) return
   waterMaterial.uniforms.time.value = now * 0.001
   // The first frame can be stamped slightly before the clock started.
   const dt = Math.min(0.1, Math.max(0, now - previous) / 1000)

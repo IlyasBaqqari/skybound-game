@@ -26,6 +26,7 @@ export const suites = {
     'node tests/gameplay/academy.mjs',
     'node tests/gameplay/course-test.mjs',
     'node tests/gameplay/audit-dash.mjs',
+    'node tests/gameplay/pace.mjs',
     'node tests/gameplay/physics.mjs',
     'node tests/gameplay/crashes.mjs',
     'node tests/gameplay/slopes.mjs',

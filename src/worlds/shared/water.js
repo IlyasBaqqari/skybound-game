@@ -3,6 +3,7 @@ import { waterline } from '../highland-park/valley.js'
 import * as T from 'three'
 import { sea } from '../../core/art.js'
 import { climates, display } from '../../core/climate.js'
+import { cell, ripples } from '../../core/ripples.js'
 import { createBelow } from '../format/below.js'
 import { joinCells, tileSurface } from '../../core/tiles.js'
 
@@ -35,6 +36,7 @@ export function createWater({ scene, session, region, surface }) {
       sun: { value: new T.Vector3() },
       glow: { value: new T.Color() },
       murk: { value: 0 },
+      ripples,
       ...hues,
     },
     vertexShader: `attribute float depth;varying float v;varying vec3 at;
@@ -42,9 +44,7 @@ export function createWater({ scene, session, region, surface }) {
     fragmentShader: `varying float v;varying vec3 at;uniform float time;uniform bool ocean;uniform float mist,murk;
  uniform vec3 sky,horizon,sun,glow,shoal,pool,deep;
  vec2 wave(vec2 q,vec2 way,float size,float pace){return way*cos(dot(q,way)*size+time*pace)*size;}
- float cell(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);
- vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1.,0.),vec2(127.1,311.7)),dot(i+vec2(0.,1.),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.5);
- return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}
+ ${cell}
  void main(){
  vec2 p=at.xz;
  vec3 toEye=cameraPosition-at;
@@ -73,17 +73,21 @@ export function createWater({ scene, session, region, surface }) {
  // Light comes through the thin top of a wave.
  color=mix(color,mix(pool,shoal,.55),clamp(crest*.42,0.,.6));
  // Sun on the bed, drawn as a drifting net of bright lines.
- vec2 net=p*.62+.5*vec2(cell(p*.9+time*.22),cell(p*.9-time*.19+5.));
- float lines=1.-abs(2.*cell(net*1.7+time*.09)-1.);
- float glint=pow(lines,7.)*near*smoothstep(0.,.5,v)*(1.-smoothstep(.6,4.2,v));
- color+=glow*shoal*.8*glint;
+ float glint=near*smoothstep(0.,.5,v)*(1.-smoothstep(.6,4.2,v));
+ if(glint>0.){
+  vec2 net=p*.62+.5*vec2(cell(p*.9+time*.22),cell(p*.9-time*.19+5.));
+  glint*=pow(1.-abs(2.*cell(net*1.7+time*.09)-1.),7.);
+  color+=glow*shoal*.8*glint;
+ }
  float fresnel=.03+.72*pow(1.-abs(dot(n,look)),4.);
  vec3 away=reflect(-look,n);
  color=mix(color,mix(horizon,sky,smoothstep(0.,.55,away.y)),fresnel);
  float spark=pow(max(dot(away,sun),0.),220.);
  color+=glow*smoothstep(.12,.5,spark)*.8;
  // Foam laps at the shore in two broken bands and thins with depth.
- float lace=cell(p*2.1+time*.12)*.6+cell(p*5.3-time*.2)*.4;
+ // Deep water has none, except where a crest breaks close by.
+ float lace=0.;
+ if(v<2.4||near>0.)lace=cell(p*2.1+time*.12)*.6+cell(p*5.3-time*.2)*.4;
  float lap=v+.16*sin(time*.9+p.x*.31+p.y*.27)+.3*(lace-.5);
  float foam=1.-smoothstep(.1,.2,lap);
  foam=max(foam,.55*smoothstep(.36,.42,lap)*(1.-smoothstep(.48,.56,lap)));

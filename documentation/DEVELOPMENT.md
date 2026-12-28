@@ -15,7 +15,7 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 | How animation should look and feel, and how to code it | [Animation playbook](ANIMATION.md) |
 | Flight, swimming and Super Run | [Flight](../src/player/flight.js), [swimming](../src/player/swimming.js) and [surf](../src/player/surf.js) |
 | World construction and local runs | [Build order](../src/worlds/shared/build.js), [route layout](../src/worlds/shared/layout.js), [practice gates](../src/worlds/shared/practice.js) and [Highland landmarks](../src/worlds/highland-park/landmarks.js) |
-| Light, materials and detail levels | [Climate](../src/core/climate.js), [art](../src/core/art.js) and [quality](../src/core/quality.js) |
+| Light, materials and detail levels | [Climate](../src/core/climate.js), [art](../src/core/art.js), [quality](../src/core/quality.js) and [frame pacing](../src/core/pace.js) |
 | World terrain and routes | [Highland Park](../src/worlds/highland-park/), [Saffron Rift](../src/worlds/saffron-rift/) and [Solara Isles](../src/worlds/solara-isles/) |
 | Portals, first visits and timed flight trials | [Shared world modules](../src/worlds/shared/) |
 | HUD prompts, gauges and navigation | [Instruments](../src/ui/instruments.js), [radar](../src/ui/radar.js), [HUD](../src/ui/hud.js), [Flow bar](../src/ui/flow-bar.js), [Flow counts](../src/ui/flow-text.js), [idle fade](../src/ui/idle.js) and [map](../src/ui/map.js) |

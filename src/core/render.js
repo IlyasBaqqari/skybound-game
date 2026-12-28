@@ -2,6 +2,7 @@ import { formatTime } from '../ui/hud.js'
 import { drawCelebration } from '../effects/finish.js'
 import { cast } from './art.js'
 import { drawWipe } from './boundaries.js'
+import { fullShape, showDetail } from '../worlds/shared/tokens.js'
 
 export function createRender({
   actor,
@@ -35,6 +36,31 @@ export function createRender({
   const { guide } = avatar
   const { followPlayer, updateLight } = view
 
+  // Send a new world to the graphics card while the screen is still covered. Otherwise each
+  // part stalls the run the first time it's seen or casts a shadow.
+  function sendWorld() {
+    const { shadowMap } = renderer,
+      culled = []
+    for (const o of blocks.children) o.visible = true
+    scene.traverse((o) => {
+      if (!o.frustumCulled || !o.geometry) return
+      culled.push(o)
+      o.frustumCulled = false
+    })
+    shadowMap.needsUpdate = true
+    // Every colour of collectible also has simpler shapes for further away.
+    for (const step of [0, 1, 2]) {
+      for (const r of rings) {
+        const full = fullShape(r.geometry)
+        r.geometry = [full, ...(full.userData.simpler ?? [])][step] ?? full
+      }
+      renderer.render(scene, camera)
+    }
+    for (const o of culled) o.frustumCulled = true
+    shadowMap.needsUpdate = true
+    if (session.studio) renderer.compileAsync(scene, camera)
+  }
+
   function animate(now) {
     if (session.mode) $('time').textContent = formatTime(race.elapsed)
     rings.forEach(
@@ -67,9 +93,12 @@ export function createRender({
     )
     drawBlast(session.paused ? 0 : dt, pos, player.crash)
     updateLight()
+    if (blocks.userData.fresh) sendWorld()
+    blocks.userData.fresh = false
+    for (const r of rings) showDetail(r, camera.position)
     trimAreas(blocks, camera, renderer.domElement.height, scene.fog.density)
     skyLayers.gather(camera)
-    sortPlants(camera, renderer.shadowMap.needsUpdate)
+    sortPlants(camera)
     grass.follow(tour.active ? camera.position : pos, camera)
     hud()
     if (portal.cutaway) dashTrail.visible = guide.visible = false

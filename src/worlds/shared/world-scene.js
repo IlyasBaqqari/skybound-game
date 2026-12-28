@@ -61,6 +61,7 @@ export function createWorldScene({
     showFountains(session.mode, region.worldIndex)
     for (const area of blocks.children) area.castShadow = area.receiveShadow = true
     shadowCenter.set(999, 999, 999)
+    blocks.userData.fresh = true
     renderer.shadowMap.needsUpdate = true
   }
   return { setClimate, setLook, clearObjects, finishScene, showFountains, rings }

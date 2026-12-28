@@ -2,6 +2,7 @@ import * as T from 'three'
 import { createPieces, angles } from '../worlds/shared/pieces.js'
 import { positionAsset } from '../worlds/format/assets.js'
 import { propStyles } from '../worlds/format/styles.js'
+import { fullShape } from '../worlds/shared/tokens.js'
 import { matter } from '../core/art.js'
 import { hitCopies } from './instances.js'
 
@@ -98,7 +99,7 @@ export function sources(game, placeName = () => '') {
       pieces.register('collectible:' + (m.ringId ?? i), 'collectible', m, {
         label: 'Collectible',
         ring: true,
-        geometry: m.geometry,
+        geometry: fullShape(m.geometry),
         material: m.material,
       }),
     )

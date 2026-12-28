@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { showDetail } from '../../worlds/shared/tokens.js'
 import { dispose, colliders } from '../../worlds/format/assets.js'
 import { groundPads } from '../../worlds/format/gates.js'
 import { followSun, hazeAt } from '../../core/view.js'
@@ -145,7 +146,8 @@ export function createView(studio) {
     game.geometry.trimAreas(blocks, camera, renderer.domElement.height, scene.fog.density)
     skyLayers.gather(camera)
     stands.focus.value = camera.position
-    stands.sort(camera, renderer.shadowMap.needsUpdate)
+    for (const r of game.rings) showDetail(r, camera.position)
+    stands.sort(camera)
     if (studio.bare && !studio.painting && !studio.dragging) {
       grass.plant([
         ...studio.draft.objects.filter((o) => o.kind === 'Platform' && o.solid !== false),

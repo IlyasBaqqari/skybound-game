@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cell, ripples } from '../../core/ripples.js'
 
 // What a world can have around and under it instead of land or sea. Land sinks into it, so
 // peaks can rise out of clouds, or there can be nothing but sky below the platforms.
@@ -7,12 +8,10 @@ const kinds = Object.keys(depths)
 
 const shared = `
  uniform float time,kind,level;uniform vec2 middle;
- float puff(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);
-  vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1.,0.),vec2(127.1,311.7)),dot(i+vec2(0.,1.),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.5);
-  return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}
+ ${cell}
  // Rounded heaps of cloud, from 0 to about 1.
  float heap(vec2 p){p+=time*vec2(.9,.35);
-  float a=1.-abs(2.*puff(p*.018)-1.),b=1.-abs(2.*puff(p*.043+7.)-1.);
+  float a=1.-abs(2.*cell(p*.018)-1.),b=1.-abs(2.*cell(p*.043+7.)-1.);
   return a*.62+b*b*.38;}
 `
 // Rings that spread out from the camera, so there is detail nearby and reach far away.
@@ -41,6 +40,7 @@ function rings() {
 export function createBelow(scene, air) {
   const uniforms = {
     ...air,
+    ripples,
     kind: { value: 0 },
     level: { value: 0 },
     middle: { value: new T.Vector2() },
@@ -74,7 +74,7 @@ export function createBelow(scene, air) {
    float e=3.,x=heap(at.xz+vec2(e,0.))-up,z=heap(at.xz+vec2(0.,e))-up;
    vec3 n=normalize(vec3(-x*7.,1.2,-z*7.));
    float light=clamp(dot(n,normalize(sun))*.5+.5,0.,1.);
-   float wisp=puff(at.xz*.21+time*.12)*.6+puff(at.xz*.6-time*.1)*.4;
+   float wisp=cell(at.xz*.21+time*.12)*.6+cell(at.xz*.6-time*.1)*.4;
    vec3 shade=mix(horizon,sky,.45)*.82,bright=mix(vec3(1.),glow,.25);
    color=mix(shade,bright,smoothstep(.15,.95,light*.6+up*.62+(wisp-.5)*.16));
    alpha=smoothstep(.2+.17*tier,.75+.1*tier,up*.7+wisp*.5)*.62;
@@ -82,7 +82,7 @@ export function createBelow(scene, air) {
    color=mix(horizon,sky,.75*smoothstep(.12,1.,down));
    alpha=.34;
   }else{
-   color=mix(vec3(.012,.016,.035),vec3(.03,.04,.085),puff(at.xz*.012+time*.02)*(1.-down*.6));
+   color=mix(vec3(.012,.016,.035),vec3(.03,.04,.085),cell(at.xz*.012+time*.02)*(1.-down*.6));
    alpha=.34;
   }
   // The far edge melts into the sky, whatever is below.

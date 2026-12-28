@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { matter as kinds, of, randomFrom } from '../../core/art.js'
 import { crown as crownFull, crownFar, crownBlock, bead, boulder, limb } from '../../core/shapes.js'
 
@@ -589,7 +589,11 @@ export function createFlora({ mesh, group, leaves, shape }) {
     const key = world * 10 + t
     if (!made.has(key)) {
       const make = [highlands, rift, isles][world][t]
-      made.set(key, [make(0), make(1), make(2)])
+      // Matching corners are stored once, so the graphics card works each one out once.
+      made.set(
+        key,
+        [make(0), make(1), make(2)].map((g) => (g.index ? g : mergeVertices(g, 1e-5))),
+      )
     }
     return made.get(key)
   }
