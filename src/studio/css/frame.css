@@ -3,7 +3,8 @@
 #work {
   --gap: 10px;
   --top: calc(var(--gap) * 2 + 52px);
-  --rail: 66px;
+  --rail: 68px;
+  --inset: 6px;
   --l: 366px;
   --r: 0px;
   position: absolute;
@@ -228,21 +229,33 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   width: var(--rail);
-  padding: 8px 6px;
+  padding: var(--inset);
   background: var(--well);
-  overflow: auto;
+  overflow: hidden auto;
+  scrollbar-width: none;
 }
 #rail button {
   display: flex;
   flex-direction: column;
   align-items: center;
+  flex: none;
   gap: 3px;
   padding: 8px 0 6px;
+  /* The panel's own corner, less the space between them, so the curves run parallel. */
+  border-radius: calc(var(--round-l) - var(--inset));
   background: none;
   color: var(--soft);
   font-size: 12px;
+}
+#rail hr {
+  flex: none;
+  margin: 6px 8px;
+}
+#rail hr:last-of-type {
+  margin-top: auto;
+  border-color: transparent;
 }
 #rail svg {
   width: 23px;
@@ -253,14 +266,27 @@
   color: white;
 }
 #rail button.on {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--control);
+  color: white;
 }
-#rail #sceneTab {
-  margin-top: auto;
+#rail button.on svg {
+  color: var(--accent);
 }
-.fileWorld:not(.fileLevel) #rail #areasTab {
-  display: none;
+/* A short window keeps every tool in view with less room round each. */
+@media (max-height: 800px) {
+  #rail button {
+    gap: 1px;
+    padding: 5px 0 3px;
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  #rail svg {
+    width: 20px;
+    height: 20px;
+  }
+  #rail hr {
+    margin-block: 3px;
+  }
 }
 #left {
   flex: 1;

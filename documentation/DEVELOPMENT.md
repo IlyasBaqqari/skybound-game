@@ -29,7 +29,7 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 | Wardrobe, runner models and flight gear | [Wardrobe](../src/ui/wardrobe.js), [its preview](../src/ui/studio.js), [cosmetics](../src/cosmetics/) and [gear patterns](../src/cosmetics/patterns/) |
 | Dash ghost, charging, water spray and finish celebration | [Effects](../src/effects/) |
 | World files: loading, land shapes, materials and progression | [Format guide](../src/worlds/format/README.md), [registry](../src/worlds/registry.js) and [world order](../src/worlds/progression.json) |
-| Local world editor | [Studio](../src/studio/). [index.js](../src/studio/index.js) sets up one shared `studio` object, and each file in [editor](../src/studio/editor/) adds one job to it, such as [history](../src/studio/editor/history.js), [brushes](../src/studio/editor/brushes.js) or [drawing the view](../src/studio/editor/view.js). [layout.js](../src/studio/layout.js) and [css](../src/studio/css/) hold the interface. See also [platform and prop styles](../src/worlds/format/styles.js), [liquids](../src/worlds/format/liquids.js) and [areas](../src/studio/areas.js) |
+| Local world editor | [Studio](../src/studio/). [index.js](../src/studio/index.js) sets up one shared `studio` object, and each file in [editor](../src/studio/editor/) adds one job to it, such as [history](../src/studio/editor/history.js), [brushes](../src/studio/editor/brushes.js), [strokes](../src/studio/editor/strokes.js) or [drawing the view](../src/studio/editor/view.js). [layout.js](../src/studio/layout.js) and [css](../src/studio/css/) hold the interface. [landscape](../src/studio/landscape/) is the landscape page and [level-sets.js](../src/studio/level-sets.js) manages the menu's level sets. See also [platform and prop styles](../src/worlds/format/styles.js), [liquids](../src/worlds/format/liquids.js) and [areas](../src/studio/areas.js) |
 | Studio's changes to original pieces | [World edits](#world-edits) |
 | Presets, warps, save editing and sliders for testing | [Developer tools](#developer-tools) |
 
@@ -93,7 +93,7 @@ Expect 300, 300 and 500 unique collectibles, travel and reset assertions, and 35
 
 ## Change a course
 
-Wall Garden is third in Footwork but has **ID 14**. Keep that ID in [campaign.js](../src/levels/campaign.js), where `series` controls display order and `levelKey` selects the saved time. To move the first wall, follow `course(14)` to `lesson(false)` and `wallLane` in [levels/layout.js](../src/levels/layout.js). The first transfer is step 4. Scope the edit to the ground lesson because First Flight shares this generator. Preserve route order, the checkpoint at 8 and finish at 16.
+Wall Garden is third in Footwork but has **ID 14**. Keep that ID in [campaign.js](../src/levels/campaign.js), where `levelKey` selects the saved time. `levelSets` in [progression.json](../src/worlds/progression.json) controls the sets and display order. To move the first wall, follow `course(14)` to `lesson(false)` and `wallLane` in [levels/layout.js](../src/levels/layout.js). The first transfer is step 4. Scope the edit to the ground lesson because First Flight shares this generator. Preserve route order, the checkpoint at 8 and finish at 16.
 
 [Markers](../src/levels/markers.js) draw gates. [Gates](../src/levels/gates.js) decide when they count. Check [lessons](../src/levels/lessons.js) if the technique changes. For a Master Trial, follow the earlier branch into [trials.js](../src/levels/trials.js).
 

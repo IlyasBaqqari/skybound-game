@@ -165,14 +165,15 @@ export function createPointer(studio) {
       return
     }
     if (studio.brush || studio.liquid) {
-      const { point, shape } = studio.liquid || studio.brush === 'Paths' ? {} : landHit(),
+      const drawn = { Paths: studio.paths, Region: studio.landscape }[studio.brush],
+        { point, shape } = studio.liquid || drawn ? {} : landHit(),
         p = studio.liquid
           ? studio.basins.hit(ray, studio.volume.hit(ray))
           : (point ?? studio.volume.hit(ray)),
         own = shape && studio.volume.terrain.find(shape)
       if (!p) mask.hide()
-      if (studio.brush === 'Paths') {
-        if (studio.painting) studio.paths.move(p)
+      if (drawn) {
+        if (studio.painting) drawn.move(p)
         return
       }
       ring.visible = !!p && !ball()
@@ -189,7 +190,8 @@ export function createPointer(studio) {
           p,
           size,
           ball(),
-          studio.liquid === 'Lava' || studio.brush === 'Dig'
+          studio.liquid === 'Lava' ||
+            ['Dig', 'Tunnel', 'Lower'].includes(studio.brush && using(e).id)
             ? 0xff7640
             : studio.liquid
               ? 0x45baff
@@ -256,21 +258,23 @@ export function createPointer(studio) {
     if (studio.brush && down) {
       cast(e.clientX, e.clientY)
       studio.painting = true
-      studio.flat = null
+      studio.stroking = studio.strokeFor(e)
       studio.lastStamp = null
       viewport.setPointerCapture(e.pointerId)
-      if (studio.brush === 'Paths') {
-        studio.paths.down(studio.volume.hit(ray))
-        return
-      }
+      if (studio.brush === 'Paths') return studio.paths.down(studio.volume.hit(ray))
+      if (studio.brush === 'Region') return studio.landscape.down(studio.volume.hit(ray))
       cursor(e)
     }
   })
+  // The tool a press would use now, or the one being used.
+  const using = (e) => (studio.painting ? studio.stroking : studio.strokeFor(e))
   function endStroke() {
+    if (studio.painting && studio.stroking) studio.lift()
     if (studio.areas.armed && studio.painting) studio.areas.up()
     studio.held = null
     studio.pointer = null
     if (studio.painting && studio.brush === 'Paths') studio.paths.up()
+    if (studio.painting && studio.brush === 'Region') studio.landscape.up()
     if (studio.painting && studio.lastStamp) {
       renderer.shadowMap.needsUpdate = true
       if (studio.stroke) settle(studio.stroke)
@@ -283,6 +287,7 @@ export function createPointer(studio) {
       studio.minimap.refresh()
     }
     studio.painting = false
+    studio.stroking = null
     studio.lastStamp = null
   }
   viewport.addEventListener('pointercancel', endStroke)
@@ -297,7 +302,7 @@ export function createPointer(studio) {
     }
     if (studio.painting) {
       if (
-        studio.brush === 'Paths' ||
+        ['Paths', 'Region'].includes(studio.brush) ||
         (studio.held && (e.clientX !== studio.held.clientX || e.clientY !== studio.held.clientY))
       )
         cursor(e)

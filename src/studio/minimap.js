@@ -38,6 +38,8 @@ export function createMinimap(game, tools) {
       // Original labels stay put until their area moves.
       labels: list.map((a) => (a.index >= 0 && !a.moved ? details.labels?.[a.index] : undefined)),
       platforms: [...platforms, ...placed],
+      // Land in the air counts too, which the ground's own height leaves out.
+      height: (x, z) => tools.top(x, z),
       ...(region.file || getDraft().paths.length ? { paths: paths.lines(), summit: [] } : {}),
     })
     const { chart, atlasScale } = navigation.atlas

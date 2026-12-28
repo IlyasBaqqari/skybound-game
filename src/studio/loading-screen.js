@@ -21,7 +21,7 @@ const word = [
 ]
   .map(([path, x]) => `<path transform="translate(${x})" d="${path}"/>`)
   .join('')
-const wordmark = `<g fill="#f6c46a" transform="translate(230 34) scale(1.12)">${word}</g>`
+const wordmark = `<g fill="#f6c46a" transform="translate(227.5 34) scale(1.12)">${word}</g>`
 
 const css = `
 html{background:#14292f}
@@ -58,7 +58,7 @@ export function studioLoading(html) {
     end = html.indexOf('</script>', start) + '</script>'.length,
     [, skybound] = html.match(/<svg class="logo" viewBox="0 0 222 38"[^>]*>(.*?)<\/svg>/s)
   const named = (tag) =>
-    `<svg ${tag} viewBox="0 0 346 38" ${tag ? 'aria-hidden="true"' : 'role="img" aria-label="Skybound Studio"'}>${skybound}${wordmark}</svg>`
+    `<svg ${tag} viewBox="0 0 344 38" ${tag ? 'aria-hidden="true"' : 'role="img" aria-label="Skybound Studio"'}>${skybound}${wordmark}</svg>`
   // Playtests show the same name, in the corner and in the pause menu.
   const rest = html
     .slice(end)

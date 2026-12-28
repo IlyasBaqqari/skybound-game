@@ -67,8 +67,7 @@ try {
   await page.mouse.click(...middle)
   await get('inspector').waitFor()
   // Places are drawn from above, and count what is inside.
-  await click('worldTab')
-  await get('worldPages').getByText('Places').click()
+  await click('areasTab')
   await click('area-circle')
   await drag(middle, [790, 430])
   await set('rename', 'Harbour')

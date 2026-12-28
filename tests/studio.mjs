@@ -13,17 +13,14 @@ assert.deepEqual(
 )
 
 const studio = await openStudio()
-const { page, root, get, click, open, opened, said, save, set, drag, shot, errors } = studio
+const { page, root, get, click, open, opened, said, save, set, drag, slide, shot, errors } = studio
 const middle = [695, 430]
 try {
   // The menu comes first. Everything built in code is marked, and nothing else is.
   const cards = get('catalogue').locator('.sceneRow').filter({ hasText: 'Worlds in the game' })
   assert.equal(await cards.locator('.sceneCard .legacy').count(), 3)
   assert.equal(await root.locator('.levelRow').count(), 28)
-  assert.equal(
-    await root.locator('.levelSet .legacy').count(),
-    await root.locator('.levelSet').count(),
-  )
+  assert.equal(await root.locator('.levelRow .legacy').filter({ hasText: 'Legacy' }).count(), 28)
   assert.equal(await root.locator('[data-scene="file:test-world"] .legacy').count(), 0)
   assert.equal(await page.locator('#brand svg').getAttribute('aria-label'), 'Skybound Studio')
   await shot('menu')
@@ -49,7 +46,9 @@ try {
   await click('terrainTab')
   await click('landBrushes')
   await click('top')
-  await get('presets').getByText('Basin').click()
+  await get('brushes').getByText('Lower', { exact: true }).click()
+  await slide('worldRadius', 22)
+  await slide('strength', 7)
   const point = [860, 485]
   await page.mouse.click(...point)
   await click('waterTab')
@@ -115,8 +114,7 @@ try {
   await click('undo')
 
   // Music, then save, export and reload.
-  await click('worldTab')
-  await get('worldPages').getByText('Music').click()
+  await click('audioTab')
   const wav = Buffer.alloc(16044)
   wav.write('RIFF')
   wav.writeUInt32LE(wav.length - 8, 4)

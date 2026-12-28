@@ -201,7 +201,7 @@ export function createOrder($, files, tools) {
         await files.save(draft)
       }
       goals = new Map()
-      await files.saveOrder({ worlds: list })
+      await files.saveOrder({ ...(await files.order()), worlds: list })
       changed = false
       render()
       $('orderState').textContent = 'Saved. The game uses it from the next load'

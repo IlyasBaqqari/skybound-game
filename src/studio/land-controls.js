@@ -18,6 +18,7 @@ export const landGroups = [
   [
     'Top',
     {
+      hills: 'Hills on top',
       dome: 'Dome or dish',
       tiltX: 'Tilt sideways',
       tiltZ: 'Tilt front to back',

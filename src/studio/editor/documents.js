@@ -101,6 +101,7 @@ export function createDocuments(studio) {
       actor.avatar.runner.visible = false
       studio.original = surface.heights.slice()
       studio.basins.capture()
+      studio.landOpened()
       surface.waterCeiling = Math.max(terrain.water.waterAt(0, 0), n === 18 ? 100 : 6)
       // Without a saved draft, start from the edits the game already has.
       const shipped = !data && n < 3 ? fromEdits(native, n) : null
@@ -120,6 +121,7 @@ export function createDocuments(studio) {
       }
       refresh(!!(studio.draft.brushes.length || studio.draft.volumes.length))
       studio.variants.reset()
+      studio.landscape.reset()
       setDirty(!!kept?.dirty)
       studio.minimap.refresh()
       $('report').textContent = ''

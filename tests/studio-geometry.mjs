@@ -1,10 +1,15 @@
 import './helpers/no-screen.mjs'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { strokeModes } from '../src/worlds/format/brush.js'
 import { liquidSolver } from '../src/worlds/format/liquids.js'
 import { terrainHit, sculpt } from '../src/worlds/format/sculpt.js'
 import { createGrid } from '../src/worlds/shared/grid.js'
 import { createGround } from '../src/worlds/shared/ground.js'
+import { landscapes } from '../src/studio/landscape/presets.js'
+import { emptyWorld, print, read, write } from '../src/worlds/format/format.js'
+import { makeIslands } from '../src/worlds/format/islands.js'
+import { landOf } from '../src/worlds/format/landscape.js'
 import { pullFace } from '../src/studio/extrude.js'
 import { collider } from '../src/worlds/format/assets.js'
 import { createScenery } from '../src/worlds/format/scenery.js'
@@ -218,15 +223,29 @@ for (const tip of ['round', 'square', 'cross', 'star']) {
   }))
   const { position } = carved(surface, { geometry: { attributes } }, cells, ops).attributes,
     at = (i) => [position.getX(i), position.getZ(i)],
-    faces = Array.from({ length: position.count / 3 }, (_, i) => [0, 1, 2].map((n) => at(i * 3 + n)))
+    faces = Array.from({ length: position.count / 3 }, (_, i) =>
+      [0, 1, 2].map((n) => at(i * 3 + n)),
+    )
+  // Faces by the square metres they lie over, so each ray only meets the few near it.
+  const near = new Map(),
+    square = (n) => Math.floor(n / 2)
+  for (const face of faces) {
+    const [u, v] = [0, 1].map((n) => face.map((q) => q[n]))
+    for (let i = square(Math.min(...u)); i <= square(Math.max(...u)); i++)
+      for (let j = square(Math.min(...v)); j <= square(Math.max(...v)); j++) {
+        const k = i + ',' + j
+        if (!near.has(k)) near.set(k, [])
+        near.get(k).push(face)
+      }
+  }
   let leaks = 0
-  for (let i = 0; i < faces.length; i += 11) {
+  for (let i = 0; i < faces.length; i += 3) {
     const [a, b] = faces[i],
       x = (a[0] + b[0]) / 2 + 0.002,
       z = (a[1] + b[1]) / 2 - 0.003
     if (Math.abs(x) > 19 || Math.abs(z) > 15) continue
     let net = 0
-    for (const [p, q, r] of faces) {
+    for (const [p, q, r] of near.get(square(x) + ',' + square(z)) ?? []) {
       const [u, v, w] = [
         [p, q],
         [q, r],
@@ -271,7 +290,72 @@ for (let axis = 0; axis < 3; axis++)
   for (let i = 0; i < cliff.count; i++)
     assert.ok(cliff.getX(i) + cliff.getY(i) + cliff.getZ(i) > 0.01, 'a side with no colour')
 }
+// Every ready-made landscape keeps its shape through a file, with whatever lies around it.
+for (const [id, { layer, islands, cover }] of Object.entries(landscapes)) {
+  const file = emptyWorld({ id: 'land', name: 'Land' })
+  file.ground.sea = null
+  file.ground.below = { kind: 'clouds', at: -8 }
+  file.ground.open = !layer
+  file.land = {
+    clearing: { at: [0, 0], radius: 14 },
+    cover,
+    layers: layer ? [{ id: 'l1', seed: 7, ...layer }] : [],
+    ...(islands && { islands: { seed: 3, ...islands } }),
+  }
+  const draft = read(file),
+    again = read(JSON.parse(print(write(draft)))),
+    [one, two] = [draft, again].map((d) => landOf(d, 320))
+  assert.deepEqual(again, draft, id)
+  for (let x = -300; x <= 300; x += 75) {
+    assert.ok(Number.isFinite(one(x, x / 2)), id)
+    assert.equal(one(x, x / 2), two(x, x / 2), id)
+  }
+  if (islands) {
+    const made = () => makeIslands(draft.land.islands, draft.world.ground, 320)
+    assert.ok(made().length > 3, id + ' should make islands')
+    assert.deepEqual(made(), made(), id + ' should make the same islands each time')
+  }
+}
+
+// Every kind of stroke keeps its path, height and end through a file, on the ground and on a
+// shape, and changes the ground the same way afterwards.
+{
+  const strokes = strokeModes.map((mode, i) => ({
+      id: 's' + i,
+      mode,
+      path: [
+        [i * 4 - 20, 0],
+        [i * 4 - 14, 8],
+      ],
+      radius: 9,
+      strength: mode === 'Smooth' || mode === 'Restore' ? 0.6 : 3,
+      ...(['Flatten', 'Plateau', 'Slope'].includes(mode) && { level: 17.5 }),
+      ...(mode === 'Slope' && { end: 24 }),
+    })),
+    file = emptyWorld({ id: 'strokes', name: 'Strokes' })
+  file.strokes = strokes
+  file.terrain = [
+    {
+      id: 'hill',
+      shape: 'hill',
+      at: [60, 14, 0],
+      strokes: strokes.map((s) => ({
+        ...s,
+        id: 'h' + s.id,
+        path: [
+          [0, 0.1],
+          [0.2, 0.1],
+        ],
+      })),
+    },
+  ]
+  const draft = read(file),
+    again = read(JSON.parse(print(write(draft))))
+  assert.deepEqual(again, draft)
+  assert.equal(draft.brushes.find((b) => b.mode === 'Flatten').y, 17.5)
+  assert.equal(draft.brushes.find((b) => b.mode === 'Slope').end, 24)
+}
 
 console.log(
-  'Studio geometry passed: both grids, connected and separate basins, rim clipping, ray parity, all six local face drags, packed land, holes without gaps',
+  'Studio geometry passed: both grids, connected and separate basins, rim clipping, ray parity, all six local face drags, packed land, holes without gaps, landscapes',
 )

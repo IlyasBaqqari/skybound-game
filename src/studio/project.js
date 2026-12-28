@@ -2,7 +2,7 @@ import { catalog, guideStyles } from '../worlds/format/assets.js'
 import { readForm } from '../worlds/format/generic.js'
 import { platformStyles, propStyles, settingsType } from '../worlds/format/styles.js'
 import { objectLimit } from '../worlds/format/format.js'
-import { brushLimits, tipNames } from '../worlds/format/brush.js'
+import { brushLimits, tipNames, strokeModes } from '../worlds/format/brush.js'
 import { effects, surfaces } from '../worlds/format/surfaces.js'
 import { limits, shapes } from '../worlds/format/terrain.js'
 export function blank() {
@@ -186,13 +186,19 @@ export function validate({ draft, music }) {
   check(Array.isArray(draft.brushes) && draft.brushes.length <= 4000)
   for (const b of draft.brushes)
     check(
-      xyz(b) &&
+      (b.path
+        ? Array.isArray(b.path) &&
+          b.path.length > 0 &&
+          b.path.every((p) => num(p[0]) && num(p[1])) &&
+          num(b.y ?? 0) &&
+          num(b.end ?? 0)
+        : xyz(b)) &&
         num(b.radius, 200) &&
         b.radius >= 0.5 &&
         num(b.strength, 60) &&
         tipped(b) &&
         (b.hardness === undefined || (num(b.hardness, 0.95) && b.hardness >= 0)) &&
-        ['Raise', 'Lower', 'Flatten', 'Smooth', 'Restore', 'Plateau', 'Excavate'].includes(b.mode),
+        [...strokeModes, 'Excavate'].includes(b.mode),
     )
   check(
     Array.isArray(draft.bookmarks) &&

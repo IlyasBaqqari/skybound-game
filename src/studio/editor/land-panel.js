@@ -87,7 +87,7 @@ export function createLandPanel(studio) {
     Object.assign(o, shapes[o.shape].options, { surface, sides })
   })
   $('landSculpt').onclick = () => {
-    studio.shapeMode = false
+    studio.landPageName = 'brushes'
     chrome.open('terrainTab')
   }
   function clearShape(o) {

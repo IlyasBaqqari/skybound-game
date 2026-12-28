@@ -5,7 +5,8 @@ const plural = (n, one, many = one + 's') => n + ' ' + (n === 1 ? one : many)
 
 // What a world still needs. Problems should be fixed before players see it.
 // Notes are only worth knowing.
-export function checkWorld(draft) {
+// `landUnder` says how high the land is under a point, or nothing where there is none.
+export function checkWorld(draft, landUnder = () => 0) {
   const { world, objects, routes, pois, puzzle } = draft
   const of = (kind) => objects.filter((o) => o.kind === kind)
   const rings = of('Collectible').length,
@@ -19,12 +20,30 @@ export function checkWorld(draft) {
     notes,
     state: problems.length ? 'missing' : notes.length ? 'note' : 'done',
   })
-  const single = (key, label, why) => {
+  const single = (key, label, why, note) => {
     const found = of(label)[0]
-    return row(key, label, found ? 'Placed' : 'Missing', found ? [] : [why])
+    return row(
+      key,
+      label,
+      found ? 'Placed' : 'Missing',
+      found ? [] : [why],
+      found && note ? note(found) : [],
+    )
   }
+  // Something solid a short way down, whether that is land or a platform.
+  const stands = (o) =>
+    landUnder(o.x, o.z, o.y) !== null ||
+    objects.some(
+      (p) =>
+        p.solid &&
+        p.kind !== 'Terrain' &&
+        Math.hypot(p.x - o.x, p.z - o.z) < Math.max(p.w, p.d) / 2 &&
+        p.y <= o.y + 1,
+    )
   const rows = [
-    single('start', 'Start', 'Place a start, so players know where they arrive.'),
+    single('start', 'Start', 'Place a start, so players know where they arrive.', (o) =>
+      stands(o) ? [] : ['Nothing is under it yet, so players would fall.'],
+    ),
     single('portal', 'Portal', 'Place a portal, so players can leave for the next world.'),
   ]
 

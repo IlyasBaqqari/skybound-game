@@ -1,6 +1,8 @@
 import css from './css/studio.css?inline'
-import { layout, tools, worldPages } from './layout.js'
+import { layout, tools as rail } from './layout.js'
 import { createScrub } from './scrub.js'
+
+const tools = rail.filter(([key]) => key)
 
 // Studio's page: one tool open at a time, menus, windows and the short messages.
 export function panel() {
@@ -19,22 +21,13 @@ export function panel() {
   const work = $('work')
 
   let onTool = () => {},
-    fileWorld = false,
-    fileLevel = false,
     tool
-  // A world file keeps routes, puzzle and places together under World.
   function setKind(isFile, isLevel = false) {
-    fileWorld = isFile
-    fileLevel = isFile && isLevel
+    const fileLevel = isFile && isLevel
     work.classList.toggle('fileLevel', fileLevel)
     work.classList.toggle('fileWorld', isFile)
-    for (const b of $('worldPages').children)
-      b.hidden = isFile
-        ? fileLevel && ['puzzleTab', 'areasTab'].includes(b.dataset.page)
-        : worldPages.find(([key]) => key === b.dataset.page)[2]
-    $('worldPages').querySelector('[data-page=routesTab]').textContent = fileLevel
-      ? 'Course'
-      : 'Routes'
+    for (const [key, , , , only] of tools)
+      $(key).hidden = !!only && (!isFile || (only === 'world' && isLevel))
     $('goalField').hidden = $('rulesField').hidden = fileLevel
     $('fallRules').hidden = !fileLevel
     $('seaBox').hidden = $('hub').hidden = !isFile
@@ -45,12 +38,6 @@ export function panel() {
       $(id).hidden = key !== other
       $(other).classList.toggle('on', key === other)
     }
-    const world =
-      worldPages.some(([page, , fileOnly]) => page === key && (fileWorld || !fileOnly)) &&
-      !(fileLevel && key === 'areasTab')
-    $('worldPages').hidden = !world
-    for (const b of $('worldPages').children) b.classList.toggle('on', b.dataset.page === key)
-    $('worldTab').classList.toggle('on', world)
     showPanels(true)
     $('left').scrollTop = 0
     tool = key
@@ -63,8 +50,6 @@ export function panel() {
       if (narrow.matches) $('deselect').click()
       open(key)
     }
-  for (const key of ['skyTab', 'routesTab', 'puzzleTab', 'audioTab']) $(key).hidden = true
-  for (const b of $('worldPages').children) b.onclick = () => open(b.dataset.page)
   function showPanels(on) {
     work.classList.toggle('minimal', !on)
     $('hidePanels').textContent = on ? 'Hide panels' : 'Show panels'
@@ -109,7 +94,6 @@ export function panel() {
   $('pad').onchange = () => ($('fly').hidden = !$('pad').checked)
   $('showMap').onchange = () => ($('nav').hidden = !$('showMap').checked)
   const scrub = createScrub(ui)
-  $('seaLevel').dataset.slow = 1
   for (const id of ['yaw', 'arrowAngle', 'brushTurn']) $(id).dataset.round = 1
   for (const id of ['x', 'y', 'z', 'w', 'h', 'd']) $(id).dataset.step = 0.5
   for (const id of ['pitch', 'yaw', 'roll']) $(id).dataset.step = $(id).step = 5
@@ -121,6 +105,8 @@ export function panel() {
     worldRadius: metres,
     strength: metres,
     hardness: percent,
+    amount: percent,
+    lift: metres,
     depth: metres,
     poolRadius: metres,
     brushTurn: turn,

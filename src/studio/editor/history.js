@@ -70,6 +70,13 @@ export function createHistory(studio) {
     studio.music = entry.music
     setDirty(past.length > 0)
   }
+  // The land, its height and what surrounds it change in place. The rest doesn't.
+  const fixed = (world) =>
+    world &&
+    JSON.stringify({
+      ...world,
+      ground: { ...world.ground, height: 0, sea: 0, below: 0, open: 0 },
+    })
   function restore(from, to) {
     if (!from.length) return
     const entry = from.pop()
@@ -87,10 +94,10 @@ export function createHistory(studio) {
       renderer.shadowMap.needsUpdate = true
     } else {
       const activeTool = studio.brush || studio.liquid
-      const before = JSON.stringify(studio.draft.world)
+      const before = fixed(studio.draft.world)
       ;({ draft: studio.draft, music: studio.music, selected: studio.selected } = revive(entry))
-      // Settings such as the sea or climate need the world built again.
-      if (JSON.stringify(studio.draft.world) !== before)
+      // Settings such as the climate need the world built again.
+      if (fixed(studio.draft.world) !== before)
         return studio.load(studio.level, true, {
           draft: studio.draft,
           music: studio.music,
@@ -98,6 +105,7 @@ export function createHistory(studio) {
           history: true,
         })
       studio.refresh(true)
+      studio.landscape.render()
       if (activeTool) studio.landTool(activeTool)
     }
     setDirty(true)

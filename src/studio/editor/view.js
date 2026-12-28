@@ -154,8 +154,9 @@ export function createView(studio) {
       studio.bare = false
     }
     if (grass.follow(orbit.target, camera)) invalidate()
-    // Clouds would hide the ground when working from above.
-    const clouds = down ? skyLayers.drifting.filter((c) => c.visible) : []
+    // Clouds would hide the ground when working from above, or on the land itself.
+    const clouds =
+      down || chrome.tool === 'terrainTab' ? skyLayers.drifting.filter((c) => c.visible) : []
     for (const c of clouds) c.visible = false
     renderer.render(scene, camera)
     for (const c of clouds) c.visible = true

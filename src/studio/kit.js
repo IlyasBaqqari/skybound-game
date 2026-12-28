@@ -142,8 +142,9 @@ export function createKit(game) {
     $('practice').hidden = !session.mode
     $('worldTab').querySelector('span').textContent = level ? 'Level' : 'World'
     $('worldHeading').textContent = level ? 'Level settings' : 'World settings'
-    $('areasTab').querySelector('span').textContent = level ? 'Bounds' : 'Areas'
-    $('areasTitle').textContent = level ? 'Out of bounds' : file ? 'Places' : 'Areas'
+    $('areasTab').querySelector('span').textContent = level ? 'Bounds' : 'Places'
+    $('routesTab').querySelector('span').textContent = level ? 'Course' : 'Routes'
+    $('areasTitle').textContent = level ? 'Out of bounds' : 'Places'
     $('areasNote').textContent = level
       ? 'Players who enter one of these go back to their last checkpoint. Move, turn, scale or extrude them like anything else.'
       : 'Named places on the map. Each one colours the collectibles inside it.'

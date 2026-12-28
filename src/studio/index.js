@@ -8,6 +8,7 @@ import { createThumbnails } from './thumbnails.js'
 import { createFiles } from './files.js'
 import { createGroups } from './groups.js'
 import { createHub } from './hub.js'
+import { createLandscape } from './landscape/page.js'
 import { createLevelHub } from './level-hub.js'
 import { createOrder } from './order.js'
 import { createRouteTool } from './route-tool.js'
@@ -178,7 +179,8 @@ export async function createStudio(game) {
     relocate: null,
     brush: '',
     liquid: '',
-    shapeMode: true,
+    // The page of the terrain tool: scape, brushes or shapes.
+    landPageName: 'scape',
 
     // The stroke being painted.
     pointer: null,
@@ -186,7 +188,8 @@ export async function createStudio(game) {
     held: null,
     lastStamp: null,
     nextStamp: 0,
-    flat: null,
+    // The tool this stroke uses, which Shift can make the opposite of the one in hand.
+    stroking: null,
     shorelineDirty: false,
 
     // The ground before any brushwork, and what changed since land was last drawn.
@@ -282,7 +285,16 @@ export async function createStudio(game) {
     selected: () => studio.selected,
     isOpen: () => chrome.tool === 'routesTab',
   })
+  // The solid land at a spot, from the bottom up, with any that floats.
+  const landAt = (x, z) => {
+    const y = surface.baseHeight(x, z)
+    return studio.volume.spans(x, z, y) ?? [[-Infinity, y]]
+  }
+  studio.landTop = (x, z) => landAt(x, z).at(-1)?.[1] ?? surface.baseHeight(x, z)
+  studio.landUnder = (x, z, y) =>
+    landAt(x, z).findLast(([, top]) => top <= y + 1 && top > y - 6)?.[1] ?? null
   studio.hub = createHub($, {
+    landUnder: studio.landUnder,
     getDraft: () => studio.draft,
     change,
     show,
@@ -291,6 +303,7 @@ export async function createStudio(game) {
     open: chrome.open,
     selected: () => studio.selected,
     isOutside: (o) => Math.max(Math.abs(o.x), Math.abs(o.z)) > region.limit,
+    reland: (apply) => studio.landscape.edit(apply),
     renamed() {
       $('sceneTitle').textContent = studio.draft.world.name
       studio.files.preview(studio.draft)
@@ -358,6 +371,7 @@ export async function createStudio(game) {
     picture,
     current: () => studio.level,
     unsaved: () => studio.dirty,
+    notify,
   })
   studio.volume = volumes(game, () => studio.draft)
   studio.minimap = createMinimap(game, {
@@ -368,6 +382,7 @@ export async function createStudio(game) {
     camera,
     orbit,
     title: () => $('sceneTitle').textContent,
+    top: (x, z) => studio.landTop(x, z),
     climate: () => navigation.climateFor(session.mode),
     invalidate,
     vector: () => new T.Vector3(),
@@ -389,6 +404,7 @@ export async function createStudio(game) {
     focus,
     excavate: rebuildTerrain,
   })
+  studio.landscape = createLandscape(studio)
   studio.skyTool = createSkyTool($, {
     getDraft: () => studio.draft,
     change,

@@ -247,6 +247,8 @@ export function createBasins(game, volume, tools) {
   }
   return {
     capture: liquids.capture,
+    repaint: liquids.repaint,
+    reseed: liquids.reseed,
     rebuild,
     clear,
     fill,

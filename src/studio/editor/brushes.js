@@ -1,29 +1,11 @@
-import { brushLimits, tipOf } from '../../worlds/format/brush.js'
-import { fitTerrain } from '../../worlds/format/assets.js'
-import { sculpt } from '../../worlds/format/sculpt.js'
+import { brushLimits } from '../../worlds/format/brush.js'
+import { createStrokes } from './strokes.js'
 
-const vec = (v) => ({ x: v.x, y: v.y, z: v.z })
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 
 // The terrain brushes and the water tool.
 export function createBrushes(studio) {
-  const {
-    $,
-    change,
-    grass,
-    isArea,
-    lands,
-    landscapeSource,
-    layer,
-    models,
-    motion,
-    notify,
-    number,
-    orbit,
-    refitLand,
-    select,
-    surface,
-    tool,
-  } = studio
+  const { $, isArea, lands, layer, models, number, orbit, select, tool } = studio
   function pour(way) {
     for (const k of ['carve', 'hollow']) $(k).classList.toggle('on', k === way)
     $('poolRadius').parentElement.hidden = way === 'hollow'
@@ -35,15 +17,75 @@ export function createBrushes(studio) {
   $('carve').onclick = () => pour('carve')
   $('hollow').onclick = () => pour('hollow')
   pour('carve')
-  const brushHelp = {
-    Dig: 'Hollow out the surface along your view. Aim into a bank to tunnel.',
-    Grow: 'Build outwards from any face. Aim underneath a ledge to extend it downwards.',
-    Raise: 'Lift the ground to form hills and ridges.',
-    Lower: 'Carve a hollow. Use Water to fill it.',
-    Smooth: 'Soften sharp changes without flattening the landscape.',
-    Flatten: 'Paint at the elevation of your first click.',
-    Plateau: 'Create a raised shelf above your first click.',
-    Restore: 'Blend the ground back towards its original elevation.',
+  // Each tool: what it does, the sliders it uses with their starting values, and the tool
+  // Shift turns it into while you hold it.
+  const sculpting = {
+    Raise: {
+      help: 'Drag to lift the land. One drag lifts it evenly. Hold still to keep going up.',
+      use: { worldRadius: 14, strength: 4, hardness: 0.1 },
+      strength: 'Height',
+      flip: 'Lower',
+    },
+    Lower: {
+      help: 'Drag to sink the land. Hold still to keep going down.',
+      use: { worldRadius: 14, strength: 4, hardness: 0.1 },
+      strength: 'Depth',
+      flip: 'Raise',
+    },
+    Level: {
+      mode: 'Flatten',
+      help: 'Makes everything as high as the spot where you start. Raise it to build a plateau.',
+      use: { worldRadius: 16, lift: 0, hardness: 0.6 },
+    },
+    Slope: {
+      help: 'Drag from one place to another for a smooth ramp between them.',
+      use: { worldRadius: 8, hardness: 0.5 },
+    },
+    Smooth: {
+      help: 'Softens bumps and sharp edges.',
+      use: { worldRadius: 14, amount: 0.7, hardness: 0 },
+    },
+    Roughen: {
+      help: 'Adds natural bumps. Hold still to make them bigger.',
+      use: { worldRadius: 20, strength: 1.5, hardness: 0.2 },
+      strength: 'Bump height',
+      flip: 'Smooth',
+    },
+    Terrace: {
+      help: 'Cuts slopes into steps.',
+      use: { worldRadius: 24, strength: 4, hardness: 0.5 },
+      strength: 'Step height',
+    },
+    Erase: {
+      mode: 'Restore',
+      help: 'Takes your sculpting away and brings back the landscape underneath.',
+      use: { worldRadius: 14, amount: 1, hardness: 0.3 },
+    },
+    Dig: {
+      help: 'Hollows out whatever you point at. Hold it on a bank to dig a cave.',
+      use: { worldRadius: 5 },
+      flip: 'Grow',
+      ball: true,
+    },
+    Grow: {
+      help: 'Adds land to any side, even underneath a ledge.',
+      use: { worldRadius: 5 },
+      flip: 'Dig',
+      ball: true,
+    },
+    Tunnel: {
+      help: 'Drag from one side of a hill to the other to cut straight through.',
+      use: { worldRadius: 5 },
+      ball: true,
+    },
+  }
+  const modeOf = (id) => sculpting[id]?.mode ?? id,
+    sliders = ['worldRadius', 'strength', 'lift', 'amount', 'hardness']
+  // Which tool this press uses. Shift gives the opposite, and Cmd or Ctrl smooths.
+  function strokeFor(e = {}) {
+    const { flip } = sculpting[studio.brush] ?? {},
+      id = e.metaKey || e.ctrlKey ? 'Smooth' : e.shiftKey && flip ? flip : studio.brush
+    return { id, mode: modeOf(id), ball: !!sculpting[id]?.ball }
   }
   let lastBrush = 'Raise'
   let lastLiquid = 'Water'
@@ -51,7 +93,7 @@ export function createBrushes(studio) {
     select(null)
     orbit.mouseButtons.LEFT = null
     $('select').classList.remove('on')
-    if (id === 'Paths') {
+    if (id === 'Paths' || id === 'Region') {
       studio.brush = id
       return
     }
@@ -62,17 +104,30 @@ export function createBrushes(studio) {
       $('hint').textContent = 'Click the ground to add ' + id.toLowerCase()
       return
     }
-    const ball = ['Dig', 'Grow'].includes(id)
-    $('worldRadius').limit(...(ball ? brushLimits.dig : brushLimits.radius))
-    $('worldRadius').oninput()
-    $('strength').parentElement.hidden = ['Smooth', 'Flatten', 'Restore'].includes(id) || ball
-    $('hardness').parentElement.hidden = ball
-    $('brushTall').parentElement.hidden = !ball
+    const { help, use, strength: title, ball } = sculpting[id]
+    // Every tool keeps its own settings.
+    for (const key of sliders)
+      if (key in (sculpting[studio.brush]?.use ?? {}))
+        sculpting[studio.brush].use[key] = +$(key).value
     studio.brush = lastBrush = id
-    $('brushInfo').textContent = brushHelp[id]
+    $('worldRadius').limit(...(ball ? brushLimits.dig : brushLimits.radius))
+    for (const key of sliders) {
+      $(key).parentElement.hidden = !(key in use)
+      if (key in use) $(key).value = use[key]
+      $(key).oninput()
+    }
+    if (title) $('strengthName').textContent = title
+    $('brushTall').parentElement.hidden = !ball
+    $('brushInfo').textContent = help
     tipButtons()
-    for (const b of $('brushes').children) b.classList.toggle('on', b.textContent === id)
-    $('hint').textContent = id + ' · Hold to repeat · [ ] size · Shift [ ] turn · Alt-drag to orbit'
+    for (const b of $('brushes').querySelectorAll('button'))
+      b.classList.toggle('on', b.textContent === id)
+    const { flip } = sculpting[id]
+    $('hint').textContent =
+      id +
+      ' · [ ] size' +
+      (flip ? ' · Shift ' + flip.toLowerCase() + 's' : '') +
+      ' · ⌘ smooths · Alt-drag to orbit'
   }
   // The brush's outline, and whether it works on the ground, on shapes or both.
   let tip = 'round'
@@ -117,26 +172,28 @@ export function createBrushes(studio) {
     if (ball() && tall !== 1) op.tall = tall
     return op
   }
-  function landPage(brushes) {
-    $('shapePage').hidden = brushes
-    $('brushPage').hidden = !brushes
-    $('landShapes').classList.toggle('on', !brushes)
-    $('landBrushes').classList.toggle('on', brushes)
-    if (brushes) return landTool(lastBrush)
-    studio.variants.fillShapes()
+  // The three pages of the terrain tool: its tab, and what it shows.
+  const landPages = {
+    scape: ['landScape', 'scapePage'],
+    brushes: ['landBrushes', 'brushPage'],
+    shapes: ['landShapes', 'shapePage'],
+  }
+  function landPage(name) {
+    studio.landPageName = name
+    for (const [key, [tab, page]] of Object.entries(landPages)) {
+      $(page).hidden = key !== name
+      $(tab).classList.toggle('on', key === name)
+    }
+    studio.landscape.outline()
+    if (name === 'brushes') return landTool(lastBrush)
+    if (name === 'shapes') studio.variants.fillShapes()
     if (studio.brush || studio.liquid) select(null)
   }
-  $('landShapes').onclick = () => {
-    studio.shapeMode = true
-    landPage(false)
-  }
-  $('landBrushes').onclick = () => {
-    studio.shapeMode = false
-    landPage(true)
-  }
+  for (const [name, [tab]] of Object.entries(landPages)) $(tab).onclick = () => landPage(name)
   function openTool(key) {
     studio.routes.draw()
-    if (key === 'terrainTab') landPage(!studio.shapeMode)
+    studio.landscape.outline()
+    if (key === 'terrainTab') landPage(studio.landPageName)
     else if (key === 'waterTab') landTool(lastLiquid)
     else if (key === 'pathsTab') studio.paths.open()
     else if (key === 'areasTab') select(isArea() ? studio.selected : null)
@@ -156,17 +213,6 @@ export function createBrushes(studio) {
   $('brushes').onclick = (e) => {
     if (e.target.tagName === 'BUTTON') landTool(e.target.textContent)
   }
-  $('presets').onclick = (e) => {
-    const preset = { Detail: [4, 0.6, 0.15], Hills: [28, 4, 0.12], Basin: [18, 7, 0.47] }[
-      e.target.textContent
-    ]
-    if (!preset) return
-    ;['worldRadius', 'strength', 'hardness'].forEach((k, i) => {
-      $(k).value = preset[i]
-      $(k).oninput()
-    })
-    landTool(e.target.textContent === 'Basin' ? 'Lower' : 'Raise')
-  }
   // The ground or a land shape, whichever the pointer meets first.
   function landHit() {
     const ground = studio.volume.hit(studio.ray)
@@ -183,115 +229,25 @@ export function createBrushes(studio) {
     while (root.parent !== layer) root = root.parent
     return { point: shape.point, shape: root.userData.id }
   }
-  const ball = () => studio.brush === 'Dig' || studio.brush === 'Grow'
-  // The shapes this brush reaches. One in the air only counts when it is the
-  // one you point at, and then the ground below it is left alone.
-  function under(p, shape, op) {
-    if (target === 'ground') return []
-    const { reach } = tipOf(op),
-      own = shape && studio.volume.terrain.find(shape)
-    if (own?.floating) return [own]
-    return studio.volume.terrain.list.filter((part) => {
-      if (part.floating || Math.hypot(part.o.x - p.x, part.o.z - p.z) > part.reach + reach)
-        return false
-      if (part.o.id === shape || part.depthAt(...part.local(p.x, p.z)) > 0) return true
-      for (let i = 0; i < 32; i++) {
-        const a = (i * Math.PI) / 8,
-          r = reach * (i < 16 ? 0.5 : 0.92)
-        if (part.depthAt(...part.local(p.x + r * Math.cos(a), p.z + r * Math.sin(a))) > 0)
-          return true
-      }
-      return false
-    })
-  }
-  function paint(p, shape) {
-    const radius = number('worldRadius', ...(ball() ? brushLimits.dig : brushLimits.radius)),
-      settings = tipSettings()
-    const now = performance.now()
-    if (
-      !p ||
-      (ball() ? studio.draft.volumes.length >= 800 : studio.draft.brushes.length >= 4000) ||
-      (studio.lastStamp &&
-        now < studio.nextStamp &&
-        (ball() || Math.hypot(p.x - studio.lastStamp.x, p.z - studio.lastStamp.z) < radius * 0.32))
-    )
-      return
-    const parts = ball() ? [] : under(p, shape, { ...settings, radius })
-    if (target === 'shapes' && !parts.length && !ball()) return
-    if (!studio.lastStamp) change(true)
-    studio.lastStamp = p
-    if (ball()) {
-      const op = { ...vec(p), radius, mode: studio.brush, ...settings }
-      if (studio.brush === 'Dig' && target !== 'both') op.target = target
-      studio.draft.volumes.push(op)
-      studio.volume.update(op)
-      studio.volume.land()
-      grass.touch(p.x, p.z, radius)
-      refitLand(
-        lands().filter((o) =>
-          studio.volume.terrain.holes(studio.volume.terrain.find(o.id)).includes(op),
-        ),
-      )
-      motion()
-      // Big holes take longer to draw, so leave the page room to breathe.
-      const spent = performance.now() - now
-      studio.nextStamp = now + Math.max(230, spent * 2.5)
-      return
-    }
-    studio.flat ??= p.y
-    const stamp = {
-      ...vec(p),
-      y: studio.flat,
-      radius,
-      strength: number('strength', ...brushLimits.strength),
-      mode: studio.brush,
-      hardness: number('hardness', 0, 0.95),
-      ...settings,
-    }
-    if (target !== 'shapes' && !parts[0]?.floating) {
-      cover(stamp)
-      studio.draft.brushes.push(stamp)
-      studio.shorelineDirty =
-        sculpt(surface, landscapeSource.ground, studio.original, [stamp], true) ||
-        studio.shorelineDirty
-    }
-    paintShapes(p, parts, stamp)
-    grass.touch(p.x, p.z, radius)
-    studio.nextStamp = now + Math.max(115, (performance.now() - now) * 2)
-    motion()
-  }
-  // Grow the box around this stroke. The slope changes a little past the brush too.
-  function cover(stamp) {
-    const { x, z } = stamp,
-      r = tipOf(stamp).reach + 5,
-      b = studio.stroke
-    studio.stroke = {
-      x0: Math.min(x - r, b?.x0 ?? Infinity),
-      x1: Math.max(x + r, b?.x1 ?? -Infinity),
-      z0: Math.min(z - r, b?.z0 ?? Infinity),
-      z1: Math.max(z + r, b?.z1 ?? -Infinity),
+  const ball = () => !!(studio.painting ? studio.stroking : strokeFor(studio.pointer ?? {}))?.ball
+  // What the sliders say for the stroke in hand. A borrowed tool only brings settings that
+  // aren't on show.
+  function landSettings() {
+    const { id, ball } = studio.stroking,
+      shown = sculpting[studio.brush].use,
+      own = sculpting[id].use,
+      read = (key) => (key in shown || !(key in own) ? +$(key).value : own[key]),
+      limit = ball ? brushLimits.dig : brushLimits.radius
+    return {
+      radius: clamp(+$('worldRadius').value, ...limit),
+      strength: clamp(read('strength'), ...brushLimits.strength),
+      amount: clamp(read('amount'), 0, 1),
+      lift: read('lift'),
+      hardness: clamp(read('hardness'), 0, 0.95),
+      tip: tipSettings(),
+      target,
     }
   }
-  // Brush edits on a shape belong to it, so they follow it around.
-  function paintShapes(p, parts, stamp) {
-    const touched = []
-    for (const part of parts) {
-      const o = studio.draft.objects.find((item) => item.id === part.o.id),
-        [x, z] = part.local(p.x, p.z)
-      if ((o.strokes?.length ?? 0) >= 600) {
-        notify(o.name + ' has as many strokes as it can hold')
-        continue
-      }
-      const stroke = { ...stamp, x: x / o.w, z: z / o.d, y: studio.flat - o.y }
-      if (stroke.tip || stroke.stretch)
-        stroke.turn = ((((stroke.turn ?? 0) - o.yaw) % 360) + 360) % 360 || undefined
-      o.strokes = [...(o.strokes ?? []), stroke]
-      touched.push(o)
-    }
-    if (!touched.length) return
-    studio.volume.land()
-    for (const o of touched) fitTerrain(models.get(o.id), o)
-    studio.shorelineDirty = true
-  }
-  Object.assign(studio, { landTool, tipSettings, openTool, landHit, ball, paint })
+  Object.assign(studio, { landTool, tipSettings, openTool, landHit, ball, strokeFor, landSettings })
+  Object.assign(studio, createStrokes(studio))
 }

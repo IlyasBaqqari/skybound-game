@@ -1,8 +1,7 @@
 /* What each tool's page adds to the shared parts. */
 
 /* Assets: a type, then its variants. */
-.sticky,
-#worldPages {
+.sticky {
   position: sticky;
   top: 0;
   z-index: 2;
@@ -65,6 +64,90 @@
 }
 
 /* Terrain, water and paths. */
+.pageHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 20px 0 8px;
+}
+.pageHead h3 {
+  flex: 1;
+  margin: 0;
+}
+.pageHead button {
+  min-height: 28px;
+  padding: 2px 10px;
+  font-size: 13px;
+}
+.pageHead .iconOnly,
+.layer .iconOnly {
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+:is(.pageHead, .layer) .iconOnly svg {
+  width: 16px;
+  height: 16px;
+}
+.scapes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.scapes button {
+  display: block;
+  padding: 0 0 5px;
+  border-radius: 10px;
+  background: var(--raised);
+  font-size: 12px;
+  line-height: 1.25;
+  overflow: hidden;
+}
+.scapes button:hover {
+  background: var(--control-hot);
+}
+.scapes canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  margin-bottom: 5px;
+  background: var(--well);
+}
+.scapes span {
+  display: block;
+  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.layers {
+  display: grid;
+  gap: 4px;
+}
+.layer {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--raised);
+}
+.layer > button {
+  background: none;
+}
+.layer > button:first-child {
+  flex: 1;
+  text-align: left;
+}
+.layer > button:hover {
+  background: var(--control);
+}
+.layer.on {
+  background: #526e72;
+}
+.layer.off > button:first-child {
+  opacity: 0.5;
+}
 .tips {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -154,17 +237,7 @@
   padding-left: 26px;
 }
 
-/* World: one checklist, then a page per part. */
-#worldPages {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 10px;
-  border-radius: 0;
-  border-bottom: 1px solid var(--line);
-}
-#worldPages button {
-  font-size: 13px;
-}
+/* World: one checklist, then its settings. */
 .summary {
   margin: 0 0 6px;
   padding: 9px 12px;

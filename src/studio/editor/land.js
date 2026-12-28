@@ -2,11 +2,12 @@ import * as T from 'three'
 import { fitTerrain } from '../../worlds/format/assets.js'
 import { finish } from '../../worlds/format/materials.js'
 import { groundOf } from '../../worlds/format/surfaces.js'
+import { coverGround, landOf, layLand } from '../../worlds/format/landscape.js'
 import { sculpt } from '../../worlds/format/sculpt.js'
 
 // Tells each land shape what it stands on, and draws again only what that changes.
 export function createLand(studio) {
-  const { kit, lands, landscapeSource, models, region, surface } = studio
+  const { kit, lands, landscapeSource, models, region, renderer, surface } = studio
   // A short number for a list or hole that is replaced, never changed.
   const marks = new WeakMap()
   let marked = 0
@@ -23,6 +24,7 @@ export function createLand(studio) {
   // A brush stroke is over. Draw again whatever stands on the ground it moved.
   function settle(box) {
     studio.strokes.push(box)
+    recolour()
     studio.volume.refresh(box)
     refitLand()
   }
@@ -79,13 +81,68 @@ export function createLand(studio) {
   function refitLand(some = lands()) {
     for (const o of some) if (models.has(o.id)) fitTerrain(models.get(o.id), o)
   }
-  function rebuildTerrain() {
+  // The ground's colours follow its height, so they change with it.
+  function recolour() {
+    const { land, world } = studio.draft
+    if (!world || !(land?.cover.low || land?.cover.high || land?.cover.sides || tinted)) return
+    tinted = !!(land?.cover.low || land?.cover.high || land?.cover.sides)
+    coverGround(studio.draft, surface, landscapeSource.ground)
+    studio.basins.repaint()
+  }
+  let tinted = false
+  // Lay out the land of a world file from its settings. A `skip` above 1 is rougher but
+  // quick enough to follow a slider.
+  const landKey = () => {
+    const { land, world } = studio.draft,
+      { height, sea, below, open } = world.ground
+    return JSON.stringify([land?.layers, land?.clearing, height, sea, below, open])
+  }
+  let laid = ''
+  function layGround(skip = 1) {
+    const { world } = studio.draft
+    if (!world) return
+    const { height, sea, below, open } = world.ground
+    Object.assign(region.file.ground, { height, sea, below: below && { ...below }, open })
+    const key = landKey() + skip
+    if (key === laid) return
+    laid = key
+    layLand(landOf(studio.draft, region.limit), surface.grid, studio.original, skip)
+    studio.basins.reseed(studio.original)
+    surface.waterCeiling = Math.max(sea ?? -1000, 6)
+  }
+  // Follow a slider with the bare land and its water. Holes come back once it stops.
+  function sketchLand(skip) {
+    layGround(skip)
     studio.volume.reset()
     sculpt(surface, landscapeSource.ground, studio.original, studio.draft.brushes)
+    recolour()
+    studio.basins.rebuild(true)
+    renderer.shadowMap.needsUpdate = true
+  }
+  // A scene was opened, with its land laid out by the game.
+  function landOpened() {
+    tinted = !!studio.draft.world
+    laid = studio.draft.world ? landKey() + 1 : ''
+  }
+  function rebuildTerrain() {
+    layGround()
+    studio.volume.reset()
+    sculpt(surface, landscapeSource.ground, studio.original, studio.draft.brushes)
+    recolour()
     studio.soil++
     studio.strokes = []
     studio.volume.rebuild()
     studio.basins.rebuild(true)
   }
-  Object.assign(studio, { brief, settle, syncLand, refitLand, rebuildTerrain })
+  Object.assign(studio, {
+    brief,
+    settle,
+    syncLand,
+    refitLand,
+    rebuildTerrain,
+    layGround,
+    sketchLand,
+    recolour,
+    landOpened,
+  })
 }

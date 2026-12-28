@@ -97,9 +97,9 @@ export async function openStudio({ viewport = { width: 1390, height: 860 } } = {
 
 // Answers Studio's file requests as its server does.
 async function keepFiles(page) {
-  const files = {},
-    progression = await readFile('src/worlds/progression.json', 'utf8'),
-    presets = await readFile('src/worlds/presets.json', 'utf8')
+  const files = {}
+  let progression = await readFile('src/worlds/progression.json', 'utf8')
+  const presets = await readFile('src/worlds/presets.json', 'utf8')
   await page.route('**/__studio/**', (route) => {
     const request = route.request(),
       name = new URL(request.url()).pathname.split('/').pop()
@@ -107,6 +107,12 @@ async function keepFiles(page) {
       return route.fulfill({
         body: name === 'presets' ? presets : JSON.stringify({ files, progression }),
       })
+    if (name === 'progression') {
+      const { value, was } = request.postDataJSON()
+      if (progression !== was) return route.fulfill({ status: 409, body: 'Changed on disk' })
+      progression = JSON.stringify(value)
+      return route.fulfill({ body: progression })
+    }
     if (name !== 'worlds') return route.fulfill({ status: 405, body: 'Not kept in this test' })
     const { id, text, was } = request.postDataJSON()
     if ((files[id] ?? null) !== was)

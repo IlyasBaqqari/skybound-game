@@ -313,6 +313,9 @@ label > input:not([type]) {
   width: 100%;
   margin-top: 2px;
 }
+.slide i {
+  font-style: normal;
+}
 .slide output {
   cursor: text;
 }
@@ -349,6 +352,10 @@ label:has(> input[type='number']) {
   background: none;
   color: var(--soft);
   white-space: nowrap;
+}
+.segmented.tight button {
+  padding-inline: 2px;
+  font-size: 13px;
 }
 .segmented button:hover {
   color: white;

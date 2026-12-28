@@ -11,7 +11,7 @@ export function createHub($, tools) {
   const { getDraft, change, show, arm, open, reload } = tools
   const of = (kind) => getDraft().objects.filter((o) => o.kind === kind)
   const isLevel = () => getDraft().world?.type === 'level',
-    check = () => (isLevel() ? checkLevel : checkWorld)(getDraft())
+    check = () => (isLevel() ? checkLevel : checkWorld)(getDraft(), tools.landUnder)
   let last = 0
   // Step through items one at a time, such as every collectible in turn.
   function next(list) {
@@ -92,20 +92,6 @@ export function createHub($, tools) {
     $('groundColor').value = world.ground.color ?? surfaces[groundOf(world)].color
     $('groundReset').disabled = !world.ground.color
     $('groundEffect').value = world.ground.effect ?? 'standard'
-    const { sea, height } = world.ground,
-      scene = isLevel() ? 'level' : 'world'
-    $('edgeSea').classList.toggle('on', sea !== null)
-    $('edgeLand').classList.toggle('on', sea === null)
-    $('seaLevel').parentElement.hidden = sea === null
-    $('seaLevel').value = sea ?? height - 9
-    $('seaLevelOut').textContent = (sea ?? 0) + ' m'
-    $('edgeNote').textContent =
-      sea === null
-        ? 'The ground runs flat to the edge of the ' + scene + '.'
-        : 'The ground slopes under the water all the way round.'
-    $('seaInfo').textContent =
-      sea === null ? 'This ' + scene + ' has no sea.' : 'The sea is at ' + sea + ' m.'
-    $('seaSwitch').textContent = sea === null ? 'Surround it with sea' : 'Remove the sea'
     $('fallGround').checked = world.falls.ground
     $('fallWater').checked = world.falls.water
   }
@@ -129,7 +115,8 @@ export function createHub($, tools) {
     w.goal = Math.min(w.goal, tools.quota())
   })
   setting('worldSize', (w, { value }) => (w.size = value), true)
-  setting('groundHeight', (w, { value }) => (w.ground.height = clamp(value, -50, 200)), true)
+  $('groundHeight').onchange = () =>
+    tools.reland(() => (getDraft().world.ground.height = clamp($('groundHeight').value, -50, 200)))
   setting('groundSurface', (w, { value }) => (w.ground.surface = value || null), true)
   setting('groundColor', (w, { value }) => (w.ground.color = value), true)
   setting(
@@ -142,21 +129,8 @@ export function createHub($, tools) {
     getDraft().world.ground.color = null
     reload()
   }
-  // Sea or land around the edge. The ground folds under the water by itself.
-  function edge(on) {
-    const { world } = getDraft()
-    if (!world || (world.ground.sea !== null) === on) return
-    change()
-    world.ground.sea = on ? world.ground.height - 9 : null
-    reload()
-  }
-  $('edgeSea').onclick = () => edge(true)
-  $('edgeLand').onclick = () => edge(false)
-  $('seaSwitch').onclick = () => edge(getDraft().world?.ground.sea === null)
-  $('seaLevel').oninput = () => ($('seaLevelOut').textContent = $('seaLevel').value + ' m')
   setting('fallGround', (w, { checked }) => (w.falls.ground = checked))
   setting('fallWater', (w, { checked }) => (w.falls.water = checked))
-  setting('seaLevel', (w, { value }) => (w.ground.sea = clamp(value, -50, 200)), true)
 
   function puzzle() {
     if (isLevel()) return

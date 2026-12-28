@@ -35,30 +35,23 @@ const closeButton = (id) => iconButton(id, 'close', 'Close')
 const key = (text) => `<kbd>${text}</kbd>`
 
 // ---- The tools
-// Everything about the whole scene shares one panel. Only world files have the
-// pages marked true.
-export const worldPages = [
-  ['worldTab', 'Overview'],
-  ['skyTab', 'Sky'],
-  ['routesTab', 'Routes', true],
-  ['puzzleTab', 'Puzzle', true],
-  ['areasTab', 'Places', true],
-  ['audioTab', 'Music'],
-]
-// One entry per tool: its button, the page it opens, its name and its icon.
+// One entry per tool: its button, the page it opens, its name and its icon. Lines on the
+// rail part what you build with from the settings of the whole scene. The last part marks
+// tools that only world files have.
 export const tools = [
   ['library', 'palette', 'Assets', 'assets'],
   ['terrainTab', 'land', 'Terrain', 'terrain'],
   ['waterTab', 'liquids', 'Water', 'water'],
   ['pathsTab', 'pathTools', 'Paths', 'paths'],
-  ['areasTab', 'areaTools', 'Areas', 'areas'],
-  ['sceneTab', 'sceneList', 'Scene', 'scene'],
+  ['areasTab', 'areaTools', 'Areas', 'place'],
+  [],
+  ['routesTab', 'routeTools', 'Routes', 'route', 'file'],
+  ['puzzleTab', 'puzzleTools', 'Puzzle', 'puzzle', 'world'],
+  ['skyTab', 'skyTools', 'Sky', 'sky'],
+  ['audioTab', 'sound', 'Music', 'music'],
   ['worldTab', 'world', 'World', 'world'],
-  // These have no button of their own. They are pages of World.
-  ['skyTab', 'skyTools', 'Sky', 'world'],
-  ['routesTab', 'routeTools', 'Routes', 'world'],
-  ['puzzleTab', 'puzzleTools', 'Puzzle', 'world'],
-  ['audioTab', 'sound', 'Music', 'world'],
+  [],
+  ['sceneTab', 'sceneList', 'Scene', 'scene'],
 ]
 
 // ---- Along the top
@@ -108,18 +101,29 @@ const brushIcons = {
   ring: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   rough: 'M13 3q5 0 6 4t2 6-4 5-6 3-6-3-2-6 3-5 7-4',
 }
-const brushes = ['Raise', 'Lower', 'Dig', 'Grow', 'Smooth', 'Flatten', 'Plateau', 'Restore']
+const sculptTools = ['Raise', 'Lower', 'Level', 'Slope', 'Smooth', 'Roughen', 'Terrace', 'Erase'],
+  digTools = ['Dig', 'Grow', 'Tunnel'],
+  buttons = (names) => names.map((k) => `<button>${k}</button>`).join('')
 const terrain = `
  <section id="land"><h2>Terrain</h2>
  ${segmented('landMode', [
+   ['landScape', 'Landscape'],
+   ['landBrushes', 'Sculpt'],
    ['landShapes', 'Shapes'],
-   ['landBrushes', 'Brushes'],
  ])}
+ <div id="scapePage"><p class="note" id="scapeLegacy">Landscapes are for worlds made in Studio. This original keeps its own ground, which you can still sculpt.</p>
+ <div id="scapeFields">
+ <div class="pageHead"><h3>Start from</h3><button id="scapeShuffle" title="The same kind of land, laid out differently">Shuffle</button><button id="scapeSurprise" title="Something new altogether">Surprise me</button></div>
+ <div id="scapePresets" class="scapes"></div><button id="scapeMore" class="wide"></button>
+ <h3>Around the world</h3><div id="scapeAround"></div>
+ <div id="scapeLayers"></div><div id="scapeIslands"></div><div id="scapeRest"></div>
+ <input hidden id="scapeFile" type="file" accept="image/*"></div></div>
  <div id="shapePage"><p class="note">Place a shape, then move, turn and resize it like anything else. Shapes that touch can blend together.</p><div id="shapeCards" class="cards"></div></div>
  <div id="brushPage">
- <div id="brushes" class="tiles four">${brushes.map((k) => `<button>${k}</button>`).join('')}</div>
+ <div id="brushes"><div class="tiles four">${buttons(sculptTools)}</div><h3>Holes and overhangs</h3><div class="tiles three">${buttons(digTools)}</div></div>
  <p id="brushInfo" class="note"></p>
- ${wideSlider('worldRadius', 'Radius', 0.5, 200, 12)}${wideSlider('strength', 'Strength', 0.05, 60, 2)}${slider('hardness', 'Edge hardness', 0, 0.95, 0.25, 0.05)}
+ ${wideSlider('worldRadius', 'Size', 0.5, 200, 14)}${wideSlider('strength', '<i id="strengthName">Height</i>', 0.05, 60, 4)}${slider('lift', 'Raise by', -40, 80, 0, 0.5)}${slider('amount', 'Amount', 0.05, 1, 0.7, 0.05)}${slider('hardness', 'Edge hardness', 0, 0.95, 0.1, 0.05)}
+ <details class="fold"><summary>More</summary>
  <h3>Works on</h3>
  ${segmented('brushTarget', [
    ['targetBoth', 'Both'],
@@ -135,8 +139,7 @@ const terrain = `
    )
    .join('')}</div>
  ${slider('brushTurn', 'Turn', 0, 360, 0, 1)}${wideSlider('stretch', 'Stretch', 0.1, 10, 1)}${wideSlider('brushTall', 'Height', 0.1, 10, 1)}
- <h3>Quick settings</h3><div class="tiles three" id="presets"><button>Detail</button><button>Hills</button><button>Basin</button></div>
- ${toggle('isolate', 'Show only the ground')}</div></section>`
+ ${toggle('isolate', 'Show only the ground')}</details></div></section>`
 
 const water = `
  <section id="liquids"><h2>Water and lava</h2>
@@ -151,7 +154,7 @@ const water = `
  <p class="note" id="liquidInfo"></p>
  ${wideSlider('poolRadius', 'Radius', 2, 150, 12)}${wideSlider('depth', 'Depth', 0.1, 100, 3)}
  <h3>In this scene</h3><div id="pools"></div>
- <div id="seaBox"><h3>Sea around the edge</h3><p class="note" id="seaInfo"></p><button id="seaSwitch" class="wide"></button></div></section>`
+ <div id="seaBox"><h3>Around the world</h3><div id="waterAround"></div></div></section>`
 
 const pathPage = `
  <section id="pathTools"><h2>Paths</h2>
@@ -179,7 +182,7 @@ const areaPage = `
 const routePage = `
  <section id="routeTools"><h2 id="routesTitle">Routes</h2>
  <p class="note" id="routesNote"></p>
- <button id="routeNew" class="wide">New route</button>
+ <button id="routeNew" class="accent wide">New route</button>
  <div id="routeList" class="list"></div>
  <div id="routeEditor" hidden>
  <label>Name<input id="routeName" maxlength="45"></label>
@@ -223,13 +226,7 @@ const worldPage = `
  <label>Surface<select id="groundSurface"><option value="">Match the environment</option>${choices(surfaces)}</select></label>
  ${colour('groundColor', 'Colour', 'groundReset')}
  <label>Effect<select id="groundEffect">${choices(plainEffects)}</select></label>
- <h3 id="edgeTitle">Around the edge</h3>
- ${segmented('worldEdge', [
-   ['edgeSea', 'Sea'],
-   ['edgeLand', 'Land'],
- ])}
- ${slider('seaLevel', 'Sea level', -50, 100, 5, 0.5)}
- <p class="note" id="edgeNote"></p>
+ <h3>Around the world</h3><div id="worldAround"></div>
  <div id="fallRules"><h3>Falling off</h3>
  ${toggle('fallGround', 'Touching the ground sends you back')}${toggle('fallWater', 'Touching water sends you back')}
  <p class="note">Shapes and platforms are always safe. Draw other places to avoid with Bounds.</p></div></div>
@@ -427,6 +424,8 @@ const shortcuts = [
     [
       ['[ ]', 'Brush size'],
       ['⇧ [ ]', 'Turn the brush'],
+      ['Shift-drag', 'Do the opposite, such as lower instead of raise'],
+      ['⌘-drag', 'Smooth with any brush'],
       ['Alt-drag', 'Orbit while a brush is out'],
       ['Scroll', 'Change the number under the pointer'],
       ['Shift', 'Bigger steps'],
@@ -457,13 +456,12 @@ const newChoices = `
    .join('')}</div>
  <div class="choice" id="newRules"><span>Rules</span><div class="segmented" id="newType"><button type="button" data-value="regular">Regular · 300</button><button type="button" data-value="checkpoint">Checkpoint · 500</button></div></div>
  <div class="choice" id="newStart"><span>Start with</span><div class="segmented" id="newLayout"><button type="button" data-value="blank">Open ground</button><button type="button" data-value="starter">Starter course</button></div></div>
- <div class="choice"><span>Around the edge</span><div class="segmented" id="newEdge"><button type="button" data-value="sea">Sea</button><button type="button" data-value="land">Land</button></div></div>
  <div class="choice"><span>Size</span><div class="segmented" id="newSize"><button type="button" data-value="">Usual</button><button type="button" data-value="standard">640 m</button><button type="button" data-value="large">960 m</button></div></div>`
 const windows = (logo) => `
- <dialog id="browser"><div class="dialogHead"><span id="menuLogo">${logo}</span><h2 id="menuTitle">Worlds and levels</h2><span class="spacer"></span>${iconButton('menuOrder', 'order', 'Which worlds players see, and what opens them', 'World order')}${iconButton('newLevel', 'add', 'Make a new level', 'New level')}<button id="newWorld" class="accent withIcon">${icon('add')}<span>New world</span></button><button id="fullMenu">Main menu</button>${closeButton('closeBrowser')}</div>
+ <dialog id="browser"><div class="dialogHead"><span id="menuLogo">${logo}</span><h2 id="menuTitle">Worlds and levels</h2><span class="spacer"></span>${iconButton('newLevel', 'add', 'Make a new level', 'New level')}<button id="newWorld" class="accent withIcon">${icon('add')}<span>New world</span></button><button id="fullMenu">Main menu</button>${iconButton('closeBrowser', 'close', 'Close this window (Esc)', 'Back to editor')}</div>
  <div class="menuTools"><label class="searchBox">${icon('search')}<input type="search" id="sceneSearch" placeholder="Search worlds, levels and skills" aria-label="Search scenes"></label>
  <div class="segmented" id="filters">${['All', 'Worlds', 'Levels', 'Edited', 'Pinned'].map((t, i) => `<button${i ? '' : ' class="on"'}>${t}</button>`).join('')}</div></div>
- <div id="catalogue"></div></dialog>
+ <div id="catalogue"></div><div id="menuUndo" role="status" hidden><span></span><button>Undo</button></div></dialog>
  <dialog id="newDialog" class="small"><form id="newForm"><div class="dialogHead"><h2 id="newTitle">New world</h2></div>
  <input id="newName" maxlength="48" placeholder="Give it a name" aria-label="Name" autocomplete="off">
  ${newChoices}
@@ -493,13 +491,13 @@ export const layout = (logo, mark, grid) => `
  <div id="viewport"></div>
  ${bar(mark)}
  <div id="panel"><nav id="rail" aria-label="Tools">${tools
-   .map(
-     ([k, , title, picture]) =>
-       `<button id="${k}" title="${title}">${icon(picture)}<span>${title}</span></button>`,
+   .map(([k, , title, picture]) =>
+     k
+       ? `<button id="${k}" title="${title}">${icon(picture)}<span>${title}</span></button>`
+       : '<hr>',
    )
    .join('')}</nav>
  <aside id="left">
- <div id="worldPages" class="segmented" hidden>${worldPages.map(([k, name]) => `<button data-page="${k}">${name}</button>`).join('')}</div>
  ${assets}${terrain}${water}${pathPage}${areaPage}${routePage}${puzzlePage}${scenePage}${worldPage}${skyPage}${musicPage}
  </aside></div>
  ${inspector}${over}${windows(logo)}

@@ -1,8 +1,19 @@
-import { sets, courseInfo, names } from '../levels/campaign.js'
-import { cards } from '../ui/levels-board.js'
+import { levelTraits } from '../levels/campaign.js'
+import { levelView } from '../ui/levels-board.js'
 import { legacyCount, order, worlds } from '../worlds/registry.js'
 import { iconNode, node } from './dom.js'
 import { fileId, fileKey, testWorld } from './files.js'
+import {
+  canRemove,
+  createLevelSets,
+  isTrials,
+  levelOf,
+  levelSets,
+  sceneOf,
+  setWith,
+  staysPut,
+  whyNot,
+} from './level-sets.js'
 import highland from './pictures/highland.webp'
 import desert from './pictures/desert.webp'
 import tropical from './pictures/tropical.webp'
@@ -15,16 +26,18 @@ const two = (n) => String(n).padStart(2, '0')
 // A scene is an original world (0 to 2), an original level (3 and up) or a file.
 // This says what one is, for the menu, the header and the page title.
 export function sceneInfo(id) {
-  const own = fileId(id)
+  const own = fileId(id),
+    placed = setWith(levelOf(id)),
+    where = placed && placed.set.title + ' · ' + two(placed.at + 1)
   if (own === null && id >= legacyCount) {
-    const { title, skill, set, color } = courseInfo(id - legacyCount + 1)
+    const { title, skill, color } = levelTraits(levelOf(id))
     return {
       title,
       kind: 'level',
-      tag: sets[set].title + ' · ' + two(sets[set].ids.indexOf(id - legacyCount + 1) + 1),
+      tag: where ?? 'Level',
       text: skill,
       tone: color,
-      view: cards[set].view,
+      view: levelView(levelOf(id)),
       legacy: true,
     }
   }
@@ -41,7 +54,7 @@ export function sceneInfo(id) {
       id === testWorld
         ? 'Test world'
         : world.level
-          ? 'Your level'
+          ? (where ?? 'Your level')
           : place < 0
             ? 'Not in the game yet'
             : 'World ' + (place + 1),
@@ -55,11 +68,11 @@ export function sceneInfo(id) {
 // Every scene in the order the menu lists them.
 const sequence = () => [
   ...worlds.map((w, i) => (i < legacyCount ? i : fileKey(w.id))).filter((id) => id !== testWorld),
-  ...names.map((_, i) => i + legacyCount),
+  ...levelSets().flatMap(({ levels }) => levels.filter((n) => typeof n === 'number').map(sceneOf)),
 ]
 
 // The main menu, and the same list as a quick switcher over the editor.
-export function createScenes($, { store, files, load, current, unsaved, picture }) {
+export function createScenes($, { store, files, load, current, unsaved, picture, notify }) {
   const dialog = $('browser'),
     list = $('catalogue'),
     search = $('sceneSearch')
@@ -124,41 +137,237 @@ export function createScenes($, { store, files, load, current, unsaved, picture 
     root.dataset.scene = id
     return root
   }
-  // The original levels come in sets, so each set is one card that lists its own.
-  function setCard(i, ids) {
-    const { title } = sets[i],
-      root = node(
-        'section',
-        { className: 'levelSet' },
-        node('div', { className: 'view' }, legacy()),
-        node('h3', { textContent: title }),
-        ...ids.map((id) => {
-          const info = sceneInfo(id),
-            row = node(
-              'div',
-              { className: 'levelRow' },
-              node(
-                'button',
-                { className: 'openScene', onclick: () => choose(id) },
-                node('i', { textContent: sets[i].ids.indexOf(id - legacyCount + 1) + 1 }),
-                node(
-                  'span',
-                  {},
-                  node('b', { textContent: info.title }),
-                  node('small', { textContent: info.text }),
-                ),
-                badge(id),
-              ),
-              pin(id),
-            )
-          row.dataset.scene = id
-          row.style.setProperty('--tone', info.tone)
-          return row
-        }),
+  // ---- Level sets
+  const manage = createLevelSets(files, { notify, changed: () => dialog.open && render() })
+  // What is being dragged: a level, a set or a world.
+  let held = null
+  const lift = (kind, id) => (e) => {
+    held = { kind, id }
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', String(id))
+    e.stopPropagation()
+  }
+  function letGo() {
+    held = null
+    for (const el of list.querySelectorAll('.dropBefore,.dropAfter,.dropInto'))
+      el.classList.remove('dropBefore', 'dropAfter', 'dropInto')
+  }
+  list.addEventListener('dragend', letGo)
+  // Lets `kind` be dropped among the items in `root`, showing where it would land.
+  function drops(root, kind, items, drop, across = false) {
+    const place = (e) => {
+      const all = items()
+      const at = all.findIndex((el) => {
+        const r = el.getBoundingClientRect()
+        return across ? e.clientX < r.x + r.width / 2 : e.clientY < r.y + r.height / 2
+      })
+      return [all, at < 0 ? all.length : at]
+    }
+    root.addEventListener('dragover', (e) => {
+      if (held?.kind !== kind) return
+      e.preventDefault()
+      const [all, at] = place(e),
+        { kind: k, id } = held
+      letGo()
+      held = { kind: k, id }
+      if (!all.length) root.classList.add('dropInto')
+      else if (at < all.length) all[at].classList.add('dropBefore')
+      else all.at(-1).classList.add('dropAfter')
+    })
+    root.addEventListener('drop', (e) => {
+      if (held?.kind !== kind) return
+      e.preventDefault()
+      const [, at] = place(e),
+        { id } = held
+      letGo()
+      drop(id, at)
+    })
+  }
+  const small = (icon, title, onclick, disabled = false) =>
+    node(
+      'button',
+      { className: 'small', title, ariaLabel: title, onclick, disabled },
+      iconNode(icon),
+    )
+
+  function levelRow(level, number, editable) {
+    const id = sceneOf(level),
+      info = sceneInfo(id),
+      from = setWith(level)?.set.id ?? '',
+      move = node(
+        'select',
+        {
+          title: 'Move to another set',
+          ariaLabel: 'Move ' + info.title + ' to another set',
+          onchange: () => manage.place(level, move.value || null),
+        },
+        ...(typeof level === 'number'
+          ? []
+          : [node('option', { value: '', textContent: 'No set' })]),
+        ...levelSets().map((set) =>
+          node('option', {
+            value: set.id,
+            textContent: set.title,
+            disabled: !!whyNot(level, set.id),
+          }),
+        ),
+      ),
+      row = node(
+        'div',
+        { className: 'levelRow', draggable: editable },
+        node(
+          'button',
+          { className: 'openScene', onclick: () => choose(id) },
+          node('i', { textContent: number }),
+          node('b', { textContent: info.title }),
+          node('small', { textContent: info.text }),
+        ),
+        badge(id),
+        info.legacy
+          ? legacy()
+          : node('span', {
+              className: 'legacy',
+              textContent: 'Not in the game yet',
+              title: 'The game can’t open levels made in Studio from its own menu yet.',
+            }),
+        editable && move,
+        pin(id),
       )
-    root.firstChild.style.backgroundImage = `url("${cards[i].view}")`
+    move.value = from
+    move.disabled = from === 'master-trials'
+    row.dataset.scene = id
+    row.style.setProperty('--tone', info.tone ?? 'var(--soft)')
+    row.addEventListener('dragstart', lift('level', level))
+    return row
+  }
+  // One set, or with none, the levels that aren't in any.
+  function setPanel(set, levels, editable) {
+    const at = levelSets().indexOf(set),
+      fixed = !set || staysPut(set),
+      rows = node(
+        'div',
+        { className: 'levelRows' },
+        ...levels.map((level) =>
+          levelRow(level, set ? set.levels.indexOf(level) + 1 : '–', editable),
+        ),
+        !levels.length && node('p', { className: 'empty', textContent: 'Drag levels here' }),
+      )
+    const title = set
+        ? node('input', {
+            className: 'setTitle',
+            value: set.title,
+            maxLength: 32,
+            ariaLabel: 'Set name',
+            title: 'Click to rename',
+            disabled: !editable,
+            onchange: () => manage.rename(set.id, title.value),
+          })
+        : node('h3', { textContent: 'Not in a set' }),
+      grip =
+        editable &&
+        !fixed &&
+        node('span', { className: 'grip', draggable: true, title: 'Drag to reorder' })
+    if (grip) grip.addEventListener('dragstart', lift('set', set.id))
+    const about =
+      set &&
+      editable &&
+      node('input', {
+        className: 'setAbout',
+        value: set.about,
+        maxLength: 120,
+        placeholder: 'Describe this set',
+        ariaLabel: 'Description',
+        onchange: () => manage.describe(set.id, about.value),
+      })
+    for (const input of [title, about].filter(Boolean))
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') input.blur()
+      })
+    const root = node(
+      'section',
+      { className: 'levelSet' },
+      node(
+        'header',
+        {},
+        grip,
+        title,
+        set &&
+          editable &&
+          !isTrials(set) &&
+          small('add', 'New level in ' + set.title, () => create.level(set.id)),
+        !fixed &&
+          editable &&
+          small('up', 'Move earlier', () => manage.order(set.id, at - 1), at < 2),
+        !fixed &&
+          editable &&
+          small(
+            'down',
+            'Move later',
+            () => manage.order(set.id, at + 2),
+            at > levelSets().length - 3,
+          ),
+        set &&
+          editable &&
+          canRemove(set) &&
+          small('delete', 'Remove this set. Its levels are kept.', () => manage.remove(set.id)),
+      ),
+      about,
+      rows,
+    )
+    root.dataset.set = set?.id ?? ''
+    if (editable)
+      drops(
+        root,
+        'level',
+        () => [...rows.querySelectorAll('.levelRow')],
+        (level, to) => manage.place(level, set?.id ?? null, to),
+      )
     return root
   }
+  function levels(wanted, editable) {
+    const shown = (list) =>
+        list.filter((level) => sceneInfo(sceneOf(level)) && wanted(sceneOf(level))),
+      loose = shown(worlds.filter((w) => w.level && !setWith(w.id)).map((w) => w.id)),
+      panels = levelSets()
+        .map((set) => [set, shown(set.levels)])
+        .filter(([, found]) => editable || found.length)
+    if (!panels.length && !loose.length) return
+    const board = node(
+      'div',
+      { className: 'setBoard' },
+      loose.length > 0 && setPanel(null, loose, editable),
+      ...panels.map(([set, found]) => setPanel(set, found, editable)),
+    )
+    drops(
+      board,
+      'set',
+      () => [...board.querySelectorAll('.levelSet')].filter((el) => el.dataset.set),
+      (id, at) => manage.order(id, at),
+    )
+    list.append(
+      node(
+        'section',
+        { className: 'levelSets' },
+        heading(
+          'Levels',
+          editable &&
+            node('button', {
+              id: 'newSet',
+              textContent: 'New set',
+              async onclick() {
+                const id = await manage.add()
+                const input = list.querySelector(`[data-set="${id}"] .setTitle`)
+                input?.scrollIntoView({ block: 'center' })
+                input?.select()
+              },
+            }),
+        ),
+        board,
+      ),
+    )
+  }
+  const heading = (title, ...tools) =>
+    node('div', { className: 'rowHead' }, node('h2', { textContent: title }), ...tools)
   function render() {
     const query = search.value.trim().toLowerCase(),
       top = list.scrollTop
@@ -174,17 +383,19 @@ export function createScenes($, { store, files, load, current, unsaved, picture 
         .toLowerCase()
         .includes(query)
     }
-    const group = (title, ids, className = '') => {
+    // Everything can be moved while the whole list is on show.
+    const editable = !query && ['All', 'Worlds', 'Levels'].includes(scope)
+    const group = (title, ids, ...tools) => {
       const found = ids.filter(wanted)
-      if (found.length)
-        list.append(
-          node(
-            'section',
-            { className: 'sceneRow ' + className },
-            node('h2', { textContent: title }),
-            ...found.map((id) => card(id, sceneInfo(id))),
-          ),
-        )
+      if (!found.length) return
+      const root = node(
+        'section',
+        { className: 'sceneRow' },
+        heading(title, ...tools),
+        ...found.map((id) => card(id, sceneInfo(id))),
+      )
+      list.append(root)
+      return root
     }
     list.replaceChildren()
     const all = sequence(),
@@ -194,31 +405,36 @@ export function createScenes($, { store, files, load, current, unsaved, picture 
     if (scope === 'All' && !query && recent.length)
       group('Continue', [...recent.filter((id) => id !== testWorld).slice(0, 3), testWorld])
     else group('Test world', [testWorld])
-    group(
+    const game = group(
       'Worlds in the game',
       order.map((i) => (i < legacyCount ? i : fileKey(worlds[i].id))),
+      node('button', {
+        id: 'menuOrder',
+        textContent: 'Goals and rewards',
+        title: 'What opens each world, what it gives, and which worlds are in the game',
+        onclick: () => $('worldOrder').click(),
+      }),
     )
+    if (game && editable) {
+      const items = () => [...game.querySelectorAll('.sceneCard')],
+        idOf = (i) => worlds[order[i]].id
+      // The first levels lead into the first world, so it stays first.
+      items().forEach((el, i) => {
+        el.draggable = i > 0
+        if (i) el.addEventListener('dragstart', lift('world', idOf(i)))
+      })
+      drops(game, 'world', items, (id, at) => manage.orderWorlds(id, at), true)
+    }
     const yours = all.filter((id) => isFile(id) && !inGame(id))
     group(
       'Your worlds',
       yours.filter((id) => sceneInfo(id).kind === 'world'),
     )
-    group(
-      'Your levels',
-      yours.filter((id) => sceneInfo(id).kind === 'level'),
-    )
-    const found = sets
-      .map((set, i) => [i, set.ids.map((id) => id + legacyCount - 1).filter(wanted)])
-      .filter(([, ids]) => ids.length)
-    if (found.length)
-      list.append(
-        node(
-          'section',
-          { className: 'levelSets' },
-          node('h2', { textContent: 'Levels in the game' }),
-          ...found.map(([i, ids]) => setCard(i, ids)),
-        ),
-      )
+    if (scope !== 'Worlds') levels(wanted, editable)
+    const undo = $('menuUndo')
+    undo.hidden = !manage.said()
+    undo.querySelector('span').textContent = manage.said()
+    undo.querySelector('button').hidden = !manage.canUndo()
     if (!list.childElementCount)
       list.append(
         node('p', {
@@ -232,7 +448,7 @@ export function createScenes($, { store, files, load, current, unsaved, picture 
   async function menu(full) {
     dialog.classList.toggle('full', full)
     $('fullMenu').hidden = full
-    $('closeBrowser').hidden = !started
+    $('closeBrowser').hidden = full && !started
     if (started) await picture()
     if (dialog.open) dialog.close()
     if (!started) document.title = 'Skybound Studio'
@@ -260,11 +476,11 @@ export function createScenes($, { store, files, load, current, unsaved, picture 
     if (!full) search.focus()
   }
   dialog.addEventListener('cancel', (e) => {
-    if (!started) e.preventDefault()
+    if ($('closeBrowser').hidden) e.preventDefault()
   })
   $('browse').onclick = () => menu(false)
   $('mainMenu').onclick = $('fullMenu').onclick = () => menu(true)
-  $('menuOrder').onclick = () => $('worldOrder').click()
+  $('menuUndo').querySelector('button').onclick = () => manage.undo()
   $('closeBrowser').onclick = () => dialog.close()
   search.oninput = render
   $('filters').onclick = ({ target }) => {
@@ -280,7 +496,8 @@ export function createScenes($, { store, files, load, current, unsaved, picture 
   $('prevScene').onclick = () => step(-1)
   $('nextScene').onclick = () => step(1)
 
-  createNew($, files, (id) => {
+  const create = createNew($, files, async (id, set) => {
+    if (set) await manage.place(levelOf(id), set)
     dialog.close()
     load(id)
   })
@@ -343,18 +560,21 @@ function createNew($, files, open) {
     $('newStart').hidden = mode === 'world'
     suggest()
   })
-  for (const id of ['newType', 'newLayout', 'newEdge', 'newSize']) pickOne(id)
+  for (const id of ['newType', 'newLayout', 'newSize']) pickOne(id)
   for (const [id, view] of Object.entries(views))
     $('newEnv').querySelector(`[data-value=${id}] .view`).style.backgroundImage = `url("${view}")`
   pickOne('newEnv')
-  const create = (mode) => () => {
+  // The set a new level goes in, when it was started from one.
+  let into = null
+  const create = (mode, set = null) => {
+    into = set
     $('newMode').querySelector(`[data-value=${mode}]`).click()
     $('createStatus').textContent = ''
     dialog.showModal()
     $('newName').select()
   }
-  $('newWorld').onclick = create('world')
-  $('newLevel').onclick = create('level')
+  $('newWorld').onclick = () => create('world')
+  $('newLevel').onclick = () => create('level')
   $('cancelNew').onclick = () => dialog.close()
   $('newForm').onsubmit = async (e) => {
     e.preventDefault()
@@ -367,14 +587,14 @@ function createNew($, files, open) {
         type: chosen.newMode,
         rules: world ? chosen.newType : 'regular',
         size: chosen.newSize || undefined,
-        sea: chosen.newEdge === 'sea' ? 5 : null,
         starter: !world && chosen.newLayout === 'starter',
       })
       dialog.close()
       $('newName').value = ''
-      open(id)
+      open(id, world ? null : into)
     } catch (error) {
       $('createStatus').textContent = error.message
     }
   }
+  return { level: (set) => create('level', set) }
 }
