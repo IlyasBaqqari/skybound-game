@@ -1,8 +1,9 @@
 import css from './css/studio.css?inline'
-import { layout, tools as rail } from './layout.js'
+import { layout, tools as rail, worldPages } from './layout.js'
 import { createScrub } from './scrub.js'
 
-const tools = rail.filter(([key]) => key)
+const inWorld = new Set(worldPages.map(([key]) => key)),
+  tools = [...rail.filter(([key]) => key), ...worldPages]
 
 // Studio's page: one tool open at a time, menus, windows and the short messages.
 export function panel() {
@@ -30,7 +31,8 @@ export function panel() {
       $(key).hidden = !!only && (!isFile || (only === 'world' && isLevel))
     $('goalField').hidden = $('rulesField').hidden = fileLevel
     $('fallRules').hidden = !fileLevel
-    $('seaBox').hidden = $('hub').hidden = !isFile
+    $('seaBox').hidden = $('hub').hidden = $('fileSettings').hidden = !isFile
+    $('hubSummary').hidden = !isFile
     $('worldStat').hidden = $('tierFold').hidden = $('originalBox').hidden = isFile
   }
   function open(key) {
@@ -38,6 +40,8 @@ export function panel() {
       $(id).hidden = key !== other
       $(other).classList.toggle('on', key === other)
     }
+    // Its pages are part of World, so it stays lit.
+    if (inWorld.has(key)) $('worldTab').classList.add('on')
     showPanels(true)
     $('left').scrollTop = 0
     tool = key
@@ -50,6 +54,7 @@ export function panel() {
       if (narrow.matches) $('deselect').click()
       open(key)
     }
+  for (const b of ui.querySelectorAll('.back')) b.onclick = () => open('worldTab')
   function showPanels(on) {
     work.classList.toggle('minimal', !on)
     $('hidePanels').textContent = on ? 'Hide panels' : 'Show panels'

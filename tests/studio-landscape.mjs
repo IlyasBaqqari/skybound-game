@@ -100,6 +100,7 @@ try {
   assert.equal(written().ground.below.kind, 'clouds')
   // The same choice in the World tab.
   await click('worldTab')
+  await click('settingsTab')
   await root.locator('#worldAround [data-around="void"]').click()
   await settle()
   await click('terrainTab')

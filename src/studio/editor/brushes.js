@@ -199,6 +199,7 @@ export function createBrushes(studio) {
     else if (key === 'areasTab') select(isArea() ? studio.selected : null)
     else if (studio.brush || studio.liquid || isArea()) select(null)
     else tool('select')
+    if (key === 'worldTab') studio.hub.render()
     $('landReadout').textContent = ''
   }
   for (const shape of ['box', 'circle', 'polygon'])

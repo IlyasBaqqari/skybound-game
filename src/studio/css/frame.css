@@ -272,22 +272,6 @@
 #rail button.on svg {
   color: var(--accent);
 }
-/* A short window keeps every tool in view with less room round each. */
-@media (max-height: 800px) {
-  #rail button {
-    gap: 1px;
-    padding: 5px 0 3px;
-    font-size: 11px;
-    line-height: 1.3;
-  }
-  #rail svg {
-    width: 20px;
-    height: 20px;
-  }
-  #rail hr {
-    margin-block: 3px;
-  }
-}
 #left {
   flex: 1;
   min-width: 0;

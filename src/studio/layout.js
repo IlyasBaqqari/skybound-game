@@ -35,24 +35,29 @@ const closeButton = (id) => iconButton(id, 'close', 'Close')
 const key = (text) => `<kbd>${text}</kbd>`
 
 // ---- The tools
-// One entry per tool: its button, the page it opens, its name and its icon. Lines on the
-// rail part what you build with from the settings of the whole scene. The last part marks
-// tools that only world files have.
+// One entry per tool: its button, the page it opens, its name and its icon. A line on the
+// rail parts what you build with from the scene as a whole.
 export const tools = [
   ['library', 'palette', 'Assets', 'assets'],
   ['terrainTab', 'land', 'Terrain', 'terrain'],
   ['waterTab', 'liquids', 'Water', 'water'],
   ['pathsTab', 'pathTools', 'Paths', 'paths'],
-  ['areasTab', 'areaTools', 'Areas', 'place'],
   [],
-  ['routesTab', 'routeTools', 'Routes', 'route', 'file'],
-  ['puzzleTab', 'puzzleTools', 'Puzzle', 'puzzle', 'world'],
-  ['skyTab', 'skyTools', 'Sky', 'sky'],
-  ['audioTab', 'sound', 'Music', 'music'],
   ['worldTab', 'world', 'World', 'world'],
   [],
   ['sceneTab', 'sceneList', 'Scene', 'scene'],
 ]
+// The pages inside World, each a tile on its first page. The last part marks those that
+// only world files have.
+export const worldPages = [
+  ['settingsTab', 'worldSettings', 'Settings', 'settings'],
+  ['skyTab', 'skyTools', 'Sky', 'sky'],
+  ['routesTab', 'routeTools', 'Routes', 'route', 'file'],
+  ['puzzleTab', 'puzzleTools', 'Puzzle', 'puzzle', 'world'],
+  ['areasTab', 'areaTools', 'Places', 'place'],
+  ['audioTab', 'sound', 'Music', 'music'],
+]
+const back = `<button class="back" title="Back to the overview">${icon('left')}<span>World</span></button>`
 
 // ---- Along the top
 const bar = (mark) => `
@@ -173,7 +178,7 @@ const pathPage = `
  <div class="row"><button id="pathFocus">Go to</button><button id="pathDelete" class="danger">Remove</button></div></section>`
 
 const areaPage = `
- <section id="areaTools"><h2 id="areasTitle">Areas</h2>
+ <section id="areaTools">${back}<h2 id="areasTitle">Areas</h2>
  <p class="note" id="areasNote"></p>
  <h3>Draw from above</h3>
  <div class="tiles three tall" id="areaShapes">${iconButton('area-box', 'box', 'Draw a box', 'Box')}${iconButton('area-circle', 'circle', 'Draw a circle', 'Radius')}${iconButton('area-polygon', 'polygon', 'Draw any outline', 'Freeform')}</div>
@@ -182,7 +187,7 @@ const areaPage = `
  <h3 id="areasHere">In this world</h3><div id="areaList"></div><p class="note" id="areaRest"></p></section>`
 
 const routePage = `
- <section id="routeTools"><h2 id="routesTitle">Routes</h2>
+ <section id="routeTools">${back}<h2 id="routesTitle">Routes</h2>
  <p class="note" id="routesNote"></p>
  <button id="routeNew" class="accent wide">New route</button>
  <div id="routeList" class="list"></div>
@@ -198,7 +203,7 @@ const routePage = `
  <button id="routeDelete" class="danger wide">Delete route</button></div></section>`
 
 const puzzlePage = `
- <section id="puzzleTools"><h2>Puzzle</h2>
+ <section id="puzzleTools">${back}<h2>Puzzle</h2>
  <p id="puzzleState" class="summary"></p>
  <label>Name<input id="puzzleName" maxlength="45" placeholder="Puzzle name"></label>
  <label>Reward<select id="puzzleReward"><option value="">Nothing extra</option><option value="jump">Super Jump</option><option value="dash">Super Dash</option><option value="surf">Super Run</option></select></label>
@@ -215,9 +220,19 @@ const scenePage = `
 
 const plainEffects = Object.fromEntries(Object.entries(effects).filter(([, e]) => !e.pieces))
 const worldPage = `
- <section id="world"><h2 id="worldHeading">World settings</h2>
- <div id="hub" hidden><p id="hubSummary" class="summary"></p><div id="checks"></div>
- <h3>Settings</h3>
+ <section id="world"><h2 id="worldHeading">World</h2>
+ <div id="worldStat" class="stat"><b id="kind"></b><span id="quota"></span></div>
+ <p id="hubSummary" class="summary"></p>
+ <div class="places">${worldPages
+   .map(
+     ([id, , name, sign]) =>
+       `<button id="${id}">${icon(sign)}<span>${name}</span><small></small></button>`,
+   )
+   .join('')}</div>
+ <div id="hub" hidden><h3>To play it</h3><div id="checks"></div></div>
+ <div id="levelBox"><h3>To play it</h3><div id="levelChecks"></div></div></section>
+ <section id="worldSettings">${back}<h2>Settings</h2>
+ <div id="fileSettings">
  <label>Name<input id="worldName" maxlength="48"></label>
  <label id="goalField">Goal to open the next world<input id="worldGoal" type="number" min="1" max="500"></label>
  <label>Environment<select id="worldClimate"><option value="highland">Highland</option><option value="rift">Desert</option><option value="isles">Tropical</option></select></label>
@@ -232,7 +247,6 @@ const worldPage = `
  <div id="fallRules"><h3>Falling off</h3>
  ${toggle('fallGround', 'Touching the ground sends you back')}${toggle('fallWater', 'Touching water sends you back')}
  <p class="note">Shapes and platforms are always safe. Draw other places to avoid with Bounds.</p></div></div>
- <div id="worldStat" class="stat"><b id="kind"></b><span id="quota"></span></div>
  <div id="rules"><h3>Collectibles</h3>
  <label>Shape<select id="shape">${options(['Original', 'Ring', 'Coin', 'Slice'])}</select></label>
  <p id="nativeLabel" class="note"></p>
@@ -240,7 +254,7 @@ const worldPage = `
  <label>Scale<input id="size" type="number" min=".25" max="3" step=".1"></label>
  <button id="resetStyle" class="wide">Use area colours</button>
  <details class="fold" id="tierFold"><summary>Reward tiers</summary><div id="tiers" class="note"></div></details></div>
- <div id="practice"><h3>In this level</h3><div id="levelChecks"></div><h3>Practice route</h3>
+ <div id="practice"><h3>Practice route</h3>
  <label>Gap (m)<input id="gap" type="number" min="0" max="18" step=".5" value="4"></label>
  <label>Rise (m)<input id="rise" type="number" min="-4" max="4" step=".25" value=".5"></label>
  <button id="course" class="wide">Create six decks</button>
@@ -254,7 +268,7 @@ const skyId = (k) => 'sky-' + k.replace('.', '-')
 const skySlider = (k, name, step = 0.01) => slider(skyId(k), name, ...skyLimits[k], step)
 const skyColour = (k, name) => colour(skyId(k), name, skyId(k) + '-reset')
 const skyPage = `
- <section id="skyTools"><h2>Sky</h2>
+ <section id="skyTools" class="lines">${back}<h2>Sky</h2>
  <label>Preset<select id="skyPreset">${choices(skies)}</select></label>
  <h3>Light</h3>
  ${slider('sun', 'Sun', 0, 3, 1, 0.05)}${slider('fill', 'Ambient', 0, 3, 1, 0.05)}${slider('mist', 'Haze', 0, 4, 1, 0.05)}
@@ -272,7 +286,7 @@ const skyPage = `
  <button id="skyReset" class="wide danger">Reset the whole sky</button></section>`
 
 const musicPage = `
- <section id="sound"><h2>Music</h2>
+ <section id="sound">${back}<h2>Music</h2>
  <p class="note">Try a track while you build. It stays in this browser, and goes with an exported original.</p>
  <button id="upload" class="accent wide">Choose audio file</button>
  <input type="file" accept="audio/*" hidden id="track">

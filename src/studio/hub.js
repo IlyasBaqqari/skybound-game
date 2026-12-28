@@ -1,12 +1,23 @@
 import { markers } from '../worlds/format/format.js'
+import { skies } from '../worlds/format/sky.js'
 import { groundOf, surfaces } from '../worlds/format/surfaces.js'
 import { checkLevel, checkWorld } from './checks.js'
 import { node } from './dom.js'
 
 const signs = { done: '✓', note: '–', missing: '!' }
 
-// Everything a world needs in one place: what is there, what is missing, and
-// the settings that apply to the whole world.
+// Which page of World holds what a check is about.
+const pageOf = {
+    pieces: 'puzzleTab',
+    routes: 'routesTab',
+    course: 'routesTab',
+    places: 'areasTab',
+    bounds: 'areasTab',
+  },
+  climates = { highland: 'Highland', rift: 'Desert', isles: 'Tropical' }
+
+// World's first page: what each of its pages holds, and what is still missing. Then the
+// settings that apply to the whole world.
 export function createHub($, tools) {
   const { getDraft, change, show, arm, open, reload } = tools
   const of = (kind) => getDraft().objects.filter((o) => o.kind === kind)
@@ -23,58 +34,72 @@ export function createHub($, tools) {
     start: () => (of('Start').length ? show(of('Start')[0].id) : arm('Start')),
     portal: () => (of('Portal').length ? show(of('Portal')[0].id) : arm('Portal')),
     collectibles: () => (of('Collectible').length ? next(of('Collectible')) : arm('Collectible')),
-    pieces: () => open('puzzleTab'),
-    routes: () => open('routesTab'),
-    course: () => open('routesTab'),
-    finish: () => open('routesTab'),
-    bounds: () => open('areasTab'),
-    places: () => open('areasTab'),
     outside: () => next(getDraft().objects.filter((o) => tools.isOutside(o))),
   }
   const verbs = {
     start: ['Place', 'Show'],
     portal: ['Place', 'Show'],
     collectibles: ['Add', 'Next'],
-    pieces: ['Edit', 'Edit'],
-    routes: ['Edit', 'Edit'],
-    course: ['Edit', 'Edit'],
-    finish: ['Edit', 'Edit'],
-    bounds: ['Edit', 'Edit'],
-    places: ['Edit', 'Edit'],
     outside: ['Next', 'Next'],
   }
-  function checklist() {
-    const rows = check(),
-      problems = rows.flatMap((r) => r.problems)
+  // A line on each tile, so there is no need to open one to see what is in it.
+  function glance(rows) {
+    const { world, sky, light } = getDraft(),
+      { preset = 'auto', ...more } = sky ?? {},
+      // A preset brings its own light.
+      own =
+        Object.keys(more).length ||
+        (preset === 'auto' && Object.values(light).some((v) => v !== 1)),
+      tile = (id, text, problem = false) => {
+        $(id).querySelector('small').textContent = text
+        $(id).classList.toggle('missing', problem)
+      }
+    tile('settingsTab', world ? climates[world.climate] : 'Playtest')
+    tile('skyTab', own ? 'Custom' : preset === 'auto' ? 'Standard' : skies[preset].name)
+    tile('audioTab', tools.track() ?? 'None')
+    tile('areasTab', String(tools.places() || 'None'))
+    for (const { key, detail, problems } of rows)
+      if (pageOf[key]) tile(pageOf[key], detail, problems.length > 0)
+  }
+  function checklist(rows) {
+    const problems = rows.flatMap((r) => r.problems)
     $('hubSummary').textContent = problems.length
       ? problems.length + (problems.length === 1 ? ' thing' : ' things') + ' to fix'
       : 'This ' + (isLevel() ? 'level' : 'world') + ' has everything it needs'
     $('hubSummary').className = problems.length ? 'summary missing' : 'summary done'
     $('checks').replaceChildren(
-      ...rows.map(({ key, label, detail, state, problems, notes }) => {
-        const has = detail !== 'Missing' && detail !== 'None'
-        const row = node(
-          'div',
-          { className: 'check-row ' + state },
-          node('i', {
-            textContent: signs[state],
-            title: state === 'missing' ? 'Needs fixing' : '',
-          }),
-          node(
-            'div',
-            {},
-            node('b', { textContent: label }),
-            node('span', { textContent: detail }),
-            ...[...problems, ...notes].map((text) => node('small', { textContent: text })),
-          ),
-          key === 'collectibles' &&
-            has &&
-            node('button', { textContent: 'Add', onclick: () => arm('Collectible') }),
-          node('button', { textContent: verbs[key][+has], onclick: actions[key] }),
+      // What has a page of its own only needs a line here when something is wrong.
+      ...rows
+        .filter(
+          (r) => !pageOf[r.key] || r.problems.length || (r.key === 'bounds' && r.notes.length),
         )
-        row.dataset.check = key
-        return row
-      }),
+        .map(({ key, label, detail, state, problems, notes }) => {
+          const has = !/^(Missing|None|0 )/.test(detail)
+          const row = node(
+            'div',
+            { className: 'check-row ' + state },
+            node('i', {
+              textContent: signs[state],
+              title: state === 'missing' ? 'Needs fixing' : '',
+            }),
+            node(
+              'div',
+              {},
+              node('b', { textContent: label }),
+              node('span', { textContent: detail }),
+              ...[...problems, ...notes].map((text) => node('small', { textContent: text })),
+            ),
+            key === 'collectibles' &&
+              has &&
+              node('button', { textContent: 'Add', onclick: () => arm('Collectible') }),
+            node('button', {
+              textContent: verbs[key]?.[+has] ?? 'Open',
+              onclick: actions[key] ?? (() => open(pageOf[key])),
+            }),
+          )
+          row.dataset.check = key
+          return row
+        }),
     )
   }
 
@@ -155,7 +180,7 @@ export function createHub($, tools) {
             onchange: (e) => {
               change()
               getDraft().objects.find((p) => p.id === o.id).hint = e.target.value.trim()
-              checklist()
+              render()
             },
           }),
         ),
@@ -174,8 +199,11 @@ export function createHub($, tools) {
   }
 
   function render() {
-    if (!getDraft().world) return
-    checklist()
+    const { world } = getDraft(),
+      rows = world ? check() : []
+    glance(rows)
+    if (!world) return
+    checklist(rows)
     settings()
     puzzle()
   }

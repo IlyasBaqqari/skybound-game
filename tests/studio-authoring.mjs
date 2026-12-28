@@ -49,7 +49,32 @@ try {
   await root.locator('[data-asset="Collectible"]').click()
   await page.mouse.click(...middle)
   await get('inspector').waitFor()
+  // World's first page leads to the rest, and each leads back.
   await click('worldTab')
+  assert.equal(await get('rail').locator('button').count(), 6)
+  const tiles = root.locator('.places button')
+  assert.equal(await tiles.count(), 6)
+  for (const tile of await tiles.all()) {
+    await tile.click()
+    assert.equal(await get('world').isVisible(), false)
+    assert.match(await get('worldTab').getAttribute('class'), /on/)
+    await root.locator('.back:visible').click()
+    assert.equal(await get('world').isVisible(), true)
+  }
+  // Each tile says what is in it, and a problem shows up here too.
+  await click('skyTab')
+  await get('skyPreset').selectOption('sunset')
+  await root.locator('.back:visible').click()
+  assert.match(await get('skyTab').textContent(), /Sunset/)
+  await click('puzzleTab')
+  await get('puzzleReward').selectOption('jump')
+  await root.locator('.back:visible').click()
+  assert.equal(await root.locator('[data-check="pieces"]').count(), 1)
+  await click('puzzleTab')
+  await get('puzzleReward').selectOption('')
+  await root.locator('.back:visible').click()
+  assert.equal(await root.locator('[data-check="pieces"]').count(), 0)
+  await click('settingsTab')
   await get('tint').fill('#ff0088')
   await get('tint').press('Tab')
   await click('spawn')
@@ -67,6 +92,7 @@ try {
   await page.mouse.click(...middle)
   await get('inspector').waitFor()
   // Places are drawn from above, and count what is inside.
+  await click('worldTab')
   await click('areasTab')
   await click('area-circle')
   await drag(middle, [790, 430])
@@ -193,6 +219,7 @@ try {
   // Original worlds have their own areas, edited in the same way.
   await open('Highland Park')
   const tally = async (name) => (await probe('collectibles')).filter((c) => c.area === name).length
+  await click('worldTab')
   await click('areasTab')
   assert.equal(await get('areaList').locator('button').count(), 14)
   assert.equal(await tally('Red Canyon'), 36)

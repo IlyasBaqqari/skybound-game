@@ -295,6 +295,8 @@ export async function createStudio(game) {
     landAt(x, z).findLast(([, top]) => top <= y + 1 && top > y - 6)?.[1] ?? null
   studio.hub = createHub($, {
     landUnder: studio.landUnder,
+    track: () => studio.music?.name,
+    places: () => $('areaList').childElementCount,
     getDraft: () => studio.draft,
     change,
     show,

@@ -139,9 +139,11 @@ export function createKit(game) {
       // Levels are timed courses. New ones are files, like worlds.
       level = !!session.mode || file?.type === 'level'
     $('rules').hidden = !!session.mode
-    $('practice').hidden = !session.mode
-    $('worldTab').querySelector('span').textContent = level ? 'Level' : 'World'
-    $('worldHeading').textContent = level ? 'Level settings' : 'World settings'
+    $('practice').hidden = $('levelBox').hidden = !session.mode
+    const name = level ? 'Level' : 'World'
+    $('worldHeading').textContent = name
+    for (const b of $('worldTab').getRootNode().querySelectorAll('#worldTab span, .back span'))
+      b.textContent = name
     $('areasTab').querySelector('span').textContent = level ? 'Bounds' : 'Places'
     $('routesTab').querySelector('span').textContent = level ? 'Course' : 'Routes'
     $('areasTitle').textContent = level ? 'Out of bounds' : 'Places'

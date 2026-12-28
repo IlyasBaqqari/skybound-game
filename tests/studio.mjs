@@ -114,6 +114,7 @@ try {
   await click('undo')
 
   // Music, then save, export and reload.
+  await click('worldTab')
   await click('audioTab')
   const wav = Buffer.alloc(16044)
   wav.write('RIFF')
@@ -189,6 +190,7 @@ try {
     if (name !== 'Highland Park') await open(name)
     await click('worldTab')
     assert.match(await get('quota').textContent(), RegExp(total + ' / ' + total))
+    await click('settingsTab')
     await get('shape').selectOption('Coin')
     await click('sceneTab')
     await get('findOriginal').fill('collectible')
@@ -208,6 +210,7 @@ try {
   // The practice route in a level, measured and played.
   await open('Meadow Run')
   await click('worldTab')
+  await click('settingsTab')
   await click('course')
   assert.equal(await placed.count(), 9)
   await click('sceneTab')
