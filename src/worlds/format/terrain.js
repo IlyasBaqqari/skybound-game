@@ -696,7 +696,8 @@ export function buildTerrain(
         parts.color.push(tone.r, tone.g, tone.b)
         parts.cliff.push(tone.r, tone.g, tone.b)
       } else {
-        paint(parts.color, natural || flat, from, dim)
+        // The floor of a hole is bare, however level it is.
+        paint(parts.color, !inner && (natural || flat), from, dim)
         paint(parts.cliff, !natural && flat, from, dim)
       }
       parts.uv.push(0.5 + x / span, 0.5 - z / span)
@@ -706,17 +707,14 @@ export function buildTerrain(
   // Cut round holes out of a face. Split it until it is finer than the hole,
   // then trim it where it crosses the edge.
   function cut(a, b, c, near = holes, depth = 0) {
-    const at = [a, b, c].map(({ v }) => {
-      const [x, z] = world(v[0], v[2])
-      return [x, v[1], z]
-    })
+    const at = [a, b, c].map(spotOf)
     const far = max(...at.map((q, i) => dist(q, at[(i + 1) % 3])))
     near = near.filter((op) => away(op, at[0]) < far)
     if (!near.length) return draw(a, b, c)
     const within = near.some((op) => at.every((q) => away(op, q) < -far * 0.6))
     if (within) return
     if (
-      far > min(1, near[0].radius * min(1, near[0].stretch ?? 1, near[0].tall ?? 1) * 0.22) &&
+      far > min(0.8, near[0].radius * min(1, near[0].stretch ?? 1, near[0].tall ?? 1) * 0.22) &&
       depth < 6
     ) {
       const [ab, bc, ca] = [between(a, b), between(b, c), between(c, a)]
@@ -728,7 +726,7 @@ export function buildTerrain(
     }
     trim(
       [a, b, c],
-      at.map((q) => min(...near.map((op) => away(op, q)))),
+      near.map((op) => (q) => away(op, q)),
     )
   }
   const away = (op, [x, y, z]) => tipOf(op).away(x - op.x, y - op.y, z - op.z)
@@ -738,66 +736,94 @@ export function buildTerrain(
     covered: a.covered && b.covered,
     v: a.v.map((n, i) => lerp(n, b.v[i], t)),
   })
-  // Keep the part of a triangle where the value is above zero.
-  function trim(tri, value, inner = false) {
-    const kept = []
-    tri.forEach((q, i) => {
-      const n = (i + 1) % 3
-      if (value[i] > 0) kept.push(q)
-      if (value[i] > 0 !== value[n] > 0)
-        kept.push(between(q, tri[n], value[i] / (value[i] - value[n])))
-    })
-    for (let i = 2; i < kept.length; i++) draw(kept[0], kept[i - 1], kept[i], inner)
+  const spotOf = ({ v }) => {
+    const [x, z] = world(v[0], v[2])
+    return [x, v[1], z]
+  }
+  // Keep the part of a face where every test is above zero. The crossings are searched for
+  // along each edge, so faces that share one agree on where it ends and leave no gap.
+  function trim(face, tests, inner = false) {
+    for (const test of tests) {
+      const value = face.map((q) => test(spotOf(q)))
+      if (value.every((n) => n > 0)) continue
+      if (value.every((n) => n <= 0)) return
+      const kept = []
+      face.forEach((q, i) => {
+        const n = (i + 1) % face.length
+        if (value[i] > 0) kept.push(q)
+        if (value[i] > 0 === value[n] > 0) return
+        let [inside, outside] = value[i] > 0 ? [q, face[n]] : [face[n], q]
+        for (let step = 0; step < 11; step++) {
+          const middle = between(inside, outside)
+          if (test(spotOf(middle)) > 0) inside = middle
+          else outside = middle
+        }
+        kept.push(inside)
+      })
+      face = kept
+    }
+    for (let i = 2; i < face.length; i++) draw(face[0], face[i - 1], face[i], inner)
   }
   // The walls of a hole: the parts of its ball that lie inside this shape.
   function drawHoles() {
     for (const op of holes) {
       const { flat, reach, rise, wall } = tipOf(op),
         size = max(reach, rise),
-        ball = new T.IcosahedronGeometry(1, clamp(ceil(size * (flat ? 2.4 : 1.5)), 5, 26)),
+        ball = new T.IcosahedronGeometry(1, clamp(ceil(size * (flat ? 2.6 : 1.8)), 6, 28)),
         { position } = ball.attributes,
         others = holes.filter(
           (h) =>
             h !== op &&
             dist([h.x, h.y, h.z], [op.x, op.y, op.z]) <
               size * 1.5 + max(tipOf(h).reach, tipOf(h).rise) * 1.5,
-        )
+        ),
+        tests = [...inside(), ...others.map((h) => (q) => away(h, q) + 0.01)]
       const spots = []
       for (let i = 0; i < position.count; i++) {
         const dir = [position.getX(i), position.getY(i), position.getZ(i)],
           far = wall(...dir),
-          x = op.x + dir[0] * far,
-          y = op.y + dir[1] * far,
-          z = op.z + dir[2] * far,
-          [lx, lz] = p.local(x, z)
-        spots.push([{ v: [lx, y, lz] }, solidAt(x, y, z, lx, lz, others)])
+          [lx, lz] = p.local(op.x + dir[0] * far, op.z + dir[2] * far)
+        spots.push({ v: [lx, op.y + dir[1] * far, lz] })
       }
       for (let i = 0; i < spots.length; i += 3) {
         const [a, c, b] = spots.slice(i, i + 3)
-        if (a[1] > 0 || b[1] > 0 || c[1] > 0) trim([a[0], b[0], c[0]], [a[1], b[1], c[1]], true)
+        trim([a, b, c], tests, true)
       }
       ball.dispose()
     }
   }
-  // Metres inside this shape and outside every other hole.
-  function solidAt(x, y, z, lx, lz, others) {
-    let inside = p.depthAt(lx, lz)
-    if (inside > 0) {
-      const g = ground(x, z),
-        low = p.under(inside, lx, lz)
-      const high = low === null && !p.arch ? terrain.height(x, z, g) : p.top(inside, lx, lz)
-      // Just past the surface, to close the hairline where the two meshes meet.
-      inside = min(high - y, y - (low ?? g - 0.3)) + 0.25
-      // Where shapes overlap, only the first one draws the wall.
-      for (const q of terrain.near(x, z)) {
-        if (q === p) break
+  // What a spot has to pass to be inside this shape, each above zero there. They reach a
+  // hair past the surface, as its mesh is not quite as smooth as the shape.
+  function inside() {
+    const slack = 0.03,
+      depth = ([x, , z]) => p.depthAt(...p.local(x, z)),
+      // Land that grows from the ground is one piece with whatever it blends into.
+      joined = !p.floating && !p.arch,
+      margin = joined ? p.join : 0
+    const top = ([x, y, z]) => {
+      if (joined) return terrain.height(x, z, ground(x, z)) - y + slack
+      const [lx, lz] = p.local(x, z)
+      return p.top(max(p.depthAt(lx, lz), 1e-4), lx, lz) - y + slack
+    }
+    const bottom = ([x, y, z]) => {
+      const [lx, lz] = p.local(x, z)
+      return y - (p.under(max(p.depthAt(lx, lz), 1e-4), lx, lz) ?? ground(x, z)) + slack
+    }
+    // Where shapes overlap, only the first one draws the wall.
+    const earlier = []
+    for (const q of terrain.list) {
+      if (q === p) break
+      if (hypot(q.o.x - o.x, q.o.z - o.z) > q.reach + p.reach) continue
+      const grown = !q.floating && !q.arch
+      earlier.push(([x, y, z]) => {
         const [u, v] = q.local(x, z),
           d = q.depthAt(u, v)
-        if (d > 0 && y < q.top(d, u, v) && y > (q.under(d, u, v) ?? -Infinity)) return -1
-      }
+        if (grown) return -d - (joined ? q.join : 0)
+        if (d <= 0) return -d + 1e-6
+        return max(y - q.top(d, u, v), (q.under(d, u, v) ?? ground(x, z)) - y)
+      })
     }
-    for (const op of others) inside = min(inside, away(op, [x, y, z]) + 0.05)
-    return inside
+    return [(q) => depth(q) + margin, top, bottom, ...earlier]
   }
   if (p.arch) drawArch()
   else drawRings()

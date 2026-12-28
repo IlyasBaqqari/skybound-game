@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { tipOf } from './brush.js'
+import { carved, earth } from './carved.js'
 import { terrainHit } from './sculpt.js'
 import { groundOf } from './surfaces.js'
 import { createTerrain, topColor } from './terrain.js'
@@ -42,157 +43,6 @@ function join(a, b) {
     else merged.push([...s])
   return merged
 }
-// The bottom/top faces use the same diagonal as the underlying plane.
-const tets = [
-  [1, 0, 2, 6],
-  [1, 2, 3, 6],
-  [1, 3, 7, 6],
-  [1, 7, 5, 6],
-  [1, 5, 4, 6],
-  [1, 4, 0, 6],
-]
-const earth = new T.Color(0x786253)
-// Draw the squares that were dug or grown, in place of the flat ground there.
-function patch(surface, ground, cells, ops) {
-  const {
-    grid: { xGrid: X, zGrid: Z, stride: s },
-    heights,
-  } = surface
-  const { color, cliff, normal } = ground.geometry.attributes,
-    made = { position: [], normal: [], color: [], cliff: [], uv: [] },
-    tone = new T.Color(),
-    span = X.at(-1) * 2,
-    vertices = Array.from({ length: 8 }, () => new T.Vector3()),
-    f = new Float64Array(8),
-    middle = new T.Vector3(),
-    way = new T.Vector3(),
-    flat = new T.Vector3()
-  const shapes = ops.filter((o) => o.target !== 'shapes').map((o) => ({ ...o, ...tipOf(o) }))
-  const edge = (a, b) => vertices[a].clone().lerp(vertices[b], f[a] / (f[a] - f[b]))
-  for (const k of cells) {
-    const i = k % s,
-      j = Math.floor(k / s),
-      ids = [k, k + 1, k + s, k + s + 1]
-    const local = shapes.filter(
-      (o) =>
-        o.x + o.reach > X[i] &&
-        o.x - o.reach < X[i + 1] &&
-        o.z + o.reach > Z[j] &&
-        o.z - o.reach < Z[j + 1],
-    )
-    // Above nothing is solid. Also says which brush made the surface here, if any.
-    function solid(v, level) {
-      let value = v.y - level,
-        by = null
-      for (const op of local) {
-        const r = op.away(v.x - op.x, v.y - op.y, v.z - op.z),
-          next = op.mode === 'Dig' ? Math.max(value, -r) : Math.min(value, r)
-        if (next !== value) by = op
-        value = next
-      }
-      return [value, by]
-    }
-    const across = (v) => [(v.x - X[i]) / (X[i + 1] - X[i]), (v.z - Z[j]) / (Z[j + 1] - Z[j])]
-    // Something the ground knows at its corners, part of the way between them.
-    function between([u, w], read) {
-      const [a, b, c, d] = ids.map(read)
-      return (a * (1 - u) + b * u) * (1 - w) + (c * (1 - u) + d * u) * w
-    }
-    function vertex(v, by) {
-      const at = across(v)
-      if (by) {
-        // A curved wall takes its light from the brush that made it.
-        const e = 0.05,
-          x = v.x - by.x,
-          y = v.y - by.y,
-          z = v.z - by.z
-        way
-          .set(
-            by.away(x + e, y, z) - by.away(x - e, y, z),
-            by.away(x, y + e, z) - by.away(x, y - e, z),
-            by.away(x, y, z + e) - by.away(x, y, z - e),
-          )
-          .multiplyScalar(by.mode === 'Dig' ? -1 : 1)
-      } else
-        way.set(
-          between(at, (n) => normal.getX(n)),
-          between(at, (n) => normal.getY(n)),
-          between(at, (n) => normal.getZ(n)),
-        )
-      if (way.lengthSq() < 1e-12) way.copy(flat)
-      way.normalize()
-      made.position.push(v.x, v.y, v.z)
-      made.normal.push(way.x, way.y, way.z)
-      made.uv.push(0.5 + v.x / span, 0.5 - v.z / span)
-      for (const [name, source] of [
-        ['color', color],
-        ['cliff', cliff],
-      ]) {
-        if (by?.mode === 'Dig') tone.copy(earth)
-        else
-          tone.setRGB(
-            between(at, (n) => source.getX(n)),
-            between(at, (n) => source.getY(n)),
-            between(at, (n) => source.getZ(n)),
-          )
-        made[name].push(tone.r, tone.g, tone.b)
-      }
-    }
-    function tri(a, b, c, inward) {
-      flat.copy(b).sub(a).cross(way.copy(c).sub(a))
-      if (flat.lengthSq() < 1e-13) return
-      if (flat.dot(way.copy(vertices[inward]).sub(a)) > 0) {
-        flat.negate()
-        ;[b, c] = [c, b]
-      }
-      flat.normalize()
-      middle.copy(a).add(b).add(c).divideScalar(3)
-      const [, by] = solid(
-        middle,
-        between(across(middle), (n) => heights[n]),
-      )
-      for (const v of [a, b, c]) vertex(v, by)
-    }
-    let lo = Math.min(...ids.map((n) => heights[n])),
-      hi = Math.max(...ids.map((n) => heights[n]))
-    for (const op of local) {
-      lo = Math.min(lo, op.y - op.rise)
-      hi = Math.max(hi, op.y + op.rise)
-    }
-    const bottom = Math.floor(lo) - 1,
-      top = Math.ceil(hi) + 1
-    for (let y = bottom; y < top; y++) {
-      let negative = 0
-      for (let n = 0; n < 8; n++) {
-        const v = vertices[n].set(X[i + (n & 1)], y + (n >> 2) + 0.001, Z[j + ((n >> 1) & 1)])
-        f[n] = solid(v, heights[ids[n & 3]])[0]
-        if (f[n] < 0) negative++
-      }
-      if (!negative || negative === 8) continue
-      for (const tet of tets) {
-        const a = [],
-          b = []
-        for (const n of tet) (f[n] < 0 ? a : b).push(n)
-        if (!a.length || !b.length) continue
-        if (a.length === 2) {
-          const p = edge(a[0], b[0]),
-            q = edge(a[0], b[1]),
-            r = edge(a[1], b[0]),
-            v = edge(a[1], b[1])
-          tri(p, q, r, a[0])
-          tri(q, r, v, a[0])
-        } else {
-          const [single, many] = a.length === 1 ? [a, b] : [b, a]
-          tri(...many.map((n) => edge(single[0], n)), a[0])
-        }
-      }
-    }
-  }
-  const geometry = new T.BufferGeometry()
-  for (const name in made)
-    geometry.setAttribute(name, new T.Float32BufferAttribute(made[name], name === 'uv' ? 2 : 3))
-  return geometry
-}
 // Open air between the solid spans of one column, bottom to top.
 export function gaps(spans) {
   return spans.map(([, top], i) => [top, spans[i + 1]?.[0] ?? Infinity])
@@ -224,7 +74,7 @@ export function volumes(game, getDraft) {
     const { ground } = landscapeSource
     tile.obj?.geometry.dispose()
     tile.obj?.removeFromParent()
-    const obj = new T.Mesh(patch(surface, ground, tile.cells, tile.ops), ground.material)
+    const obj = new T.Mesh(carved(surface, ground, tile.cells, tile.ops), ground.material)
     obj.receiveShadow = true
     obj.castShadow = true
     tile.obj = obj

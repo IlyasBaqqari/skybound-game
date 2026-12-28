@@ -31,7 +31,12 @@ const polygon = (sides) => {
       const a = ((i + 0.5) * 2 * PI) / sides
       return [sin(a), -cos(a)]
     })
-  return (u, v) => max(...normals.map(([x, y]) => u * x + v * y)) / inner
+  const walls = normals.map(
+    ([x, y]) =>
+      (u, v) =>
+        (u * x + v * y) / inner,
+  )
+  return Object.assign((u, v) => max(...walls.map((wall) => wall(u, v))), { walls })
 }
 const measure = {
   round: hypot,
@@ -58,6 +63,22 @@ const corner = { square: Math.SQRT2, soft: 1.19, cross: 1.07, rough: 1.04 }
 // Keeps distances honest for the tips that rise faster than a circle does.
 const slope = { diamond: 0.7, star: 0.3, triangle: 0.5, cross: 0.34, hexagon: 0.86, rough: 0.6 }
 
+// The straight sides of the tips that have them, as one or more solids. Holes are cut along
+// each side in turn, which keeps their corners sharp.
+const bar = (long, wide) => [
+  (u) => u / long,
+  (u) => -u / long,
+  (u, v) => v / wide,
+  (u, v) => -v / wide,
+]
+const straight = {
+  square: [bar(1, 1)],
+  diamond: [[1, -1].flatMap((a) => [1, -1].map((b) => (u, v) => a * u + b * v))],
+  triangle: [measure.triangle.walls],
+  hexagon: [measure.hexagon.walls],
+  cross: [bar(1, 0.36), bar(0.36, 1)],
+}
+
 const known = new WeakMap()
 export function tipOf(op) {
   if (known.has(op)) return known.get(op)
@@ -75,6 +96,22 @@ export function tipOf(op) {
   const at = (fn) => (dx, dz) =>
     fn((dx * c - dz * s) / radius, (dx * s + dz * c) / (radius * stretch))
   const across = at(solid)
+  // Everything that bounds the hole, each below zero on the inside.
+  const away = (dx, dy, dz) => {
+      const k = across(dx, dz),
+        h = dy / (radius * tall)
+      return ((flat ? max(k, abs(h)) : hypot(k, h)) - 1) * radius * honest
+    },
+    caps = [(dx, dy) => dy / (radius * tall) - 1, (dx, dy) => -dy / (radius * tall) - 1],
+    solids = flat
+      ? (straight[tip] ?? [[solid]]).map((walls) => [
+          ...walls.map((wall) => {
+            const k = at(wall)
+            return (dx, dy, dz) => k(dx, dz) - 1
+          }),
+          ...caps,
+        ])
+      : [[away]]
   const result = {
     // Half the widest side, for finding what a stroke can reach.
     reach: radius * max(1, stretch) * (corner[tip] ?? 1),
@@ -86,11 +123,8 @@ export function tipOf(op) {
       return k >= 1 ? 0 : radius * tall * (flat ? 1 : sqrt(1 - k * k))
     },
     // Below zero inside the hole. At least as close as it says.
-    away(dx, dy, dz) {
-      const k = across(dx, dz),
-        h = dy / (radius * tall)
-      return ((flat ? max(k, abs(h)) : hypot(k, h)) - 1) * radius * honest
-    },
+    away,
+    solids,
     // From a direction to the wall of the hole.
     wall(dx, dy, dz) {
       const k = across(dx, dz),

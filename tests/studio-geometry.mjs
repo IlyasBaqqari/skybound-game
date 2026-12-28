@@ -10,6 +10,7 @@ import { collider } from '../src/worlds/format/assets.js'
 import { createScenery } from '../src/worlds/format/scenery.js'
 import { shapes } from '../src/worlds/format/terrain.js'
 import { angles } from '../src/worlds/shared/pieces.js'
+import { carved } from '../src/worlds/format/carved.js'
 import { column, gaps, volumes } from '../src/worlds/format/volume.js'
 
 assert.deepEqual(column(0, 0, 15, [{ x: 0, y: 6, z: 0, radius: 3, mode: 'Dig' }]), [
@@ -189,6 +190,55 @@ for (const isles of [false, true]) {
   solver.solve([], seeds, () => 5)
   console.log('Whole-map sea solve', (performance.now() - t).toFixed(1), 'ms')
 }
+// Holes are drawn without gaps. Straight down through any seam, a ray goes into the land
+// exactly once more than it comes out.
+for (const tip of ['round', 'square', 'cross', 'star']) {
+  const surface = createGrid({ region: { wide: true } }),
+    { grid, heights } = surface
+  grid.xGrid = grid.zGrid = surface.wideGrid
+  const s = (grid.stride = grid.xGrid.length),
+    X = grid.xGrid,
+    flat = () => new T.BufferAttribute(new Float32Array(s * s * 3).fill(1), 3),
+    attributes = { color: flat(), cliff: flat(), normal: flat() },
+    cells = new Set()
+  for (let k = 0; k < s * s; k++) {
+    const x = X[k % s],
+      z = X[Math.floor(k / s)]
+    heights[k] = 14 + 5 * Math.sin(x * 0.09) * Math.cos(z * 0.08)
+    if (Math.abs(x) < 22 && Math.abs(z) < 18) cells.add(k)
+  }
+  const ops = [0, 1, 2, 3, 4, 4].map((i) => ({
+    mode: i === 3 ? 'Grow' : 'Dig',
+    x: i * 4 - 8,
+    y: 13 + (i % 3),
+    z: (i % 2) * 4 - 2,
+    radius: 4.5,
+    turn: i * 17,
+    tip,
+  }))
+  const { position } = carved(surface, { geometry: { attributes } }, cells, ops).attributes,
+    at = (i) => [position.getX(i), position.getZ(i)],
+    faces = Array.from({ length: position.count / 3 }, (_, i) => [0, 1, 2].map((n) => at(i * 3 + n)))
+  let leaks = 0
+  for (let i = 0; i < faces.length; i += 11) {
+    const [a, b] = faces[i],
+      x = (a[0] + b[0]) / 2 + 0.002,
+      z = (a[1] + b[1]) / 2 - 0.003
+    if (Math.abs(x) > 19 || Math.abs(z) > 15) continue
+    let net = 0
+    for (const [p, q, r] of faces) {
+      const [u, v, w] = [
+        [p, q],
+        [q, r],
+        [r, p],
+      ].map(([m, n]) => (n[0] - m[0]) * (z - m[1]) - (n[1] - m[1]) * (x - m[0]))
+      if (u < 0 && v < 0 && w < 0) net++
+      else if (u > 0 && v > 0 && w > 0) net--
+    }
+    if (net !== 1) leaks++
+  }
+  assert.ok(leaks < 2, leaks + ' gaps round holes made with the ' + tip + ' brush')
+}
 const o = { x: 1, y: 2, z: 3, w: 4, h: 5, d: 6, pitch: 34, roll: 15, yaw: 80 }
 function face(o, axis, sign) {
   const point = new T.Vector3(0, o.h / 2, 0)
@@ -223,5 +273,5 @@ for (let axis = 0; axis < 3; axis++)
 }
 
 console.log(
-  'Studio geometry passed: both grids, connected and separate basins, rim clipping, ray parity, all six local face drags, packed land',
+  'Studio geometry passed: both grids, connected and separate basins, rim clipping, ray parity, all six local face drags, packed land, holes without gaps',
 )
