@@ -1,6 +1,12 @@
 import * as T from 'three'
 import { types } from '../player/abilities.js'
-import { createFlame, createLightning, createRibbons, createShell } from './energy.js'
+import {
+  createFlame,
+  createLightning,
+  createRibbons,
+  createShell,
+  firstPersonLens,
+} from './energy.js'
 import { kinds, particlePool } from './particles.js'
 
 const { damp } = T.MathUtils
@@ -152,9 +158,11 @@ function createCone(runner) {
         size = (0.02 + 0.022 * power) * Math.sin(Math.PI * s)
       sparks.put(kinds.streak, x, y, z, size, tints[0], 1, 0, 0, -x * 0.12, -y * 0.12, -0.3)
     }
-    const beat = 1 + 0.2 * Math.sin(clock * 30)
-    sparks.put(kinds.glow, 0, 0, 0.25 - long, 0.65 * power * beat, tints[0], 0.9 * power)
-    sparks.put(kinds.glint, 0, 0, 0.25 - long, 0.42 * power * beat, 0xf3dcff, power, 0, clock * 3)
+    // Seen through the runner's eyes the tip is right where they're aiming, so it dims.
+    const beat = 1 + 0.2 * Math.sin(clock * 30),
+      tip = power * (1 - 0.7 * firstPersonLens.value)
+    sparks.put(kinds.glow, 0, 0, 0.25 - long, 0.65 * power * beat, tints[0], 0.9 * tip)
+    sparks.put(kinds.glint, 0, 0, 0.25 - long, 0.42 * power * beat, 0xf3dcff, tip, 0, clock * 3)
     sparks.end()
   }
 }

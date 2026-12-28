@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { husk } from '../cosmetics/robot.js'
 import { sculptor } from '../cosmetics/sculpt.js'
-import { lit, noiseBlock } from './energy.js'
+import { firstPersonLens, lensFade, lit, noiseBlock } from './energy.js'
 
 const GHOSTS = 11
 const LIFE = 0.62
@@ -72,6 +72,7 @@ export function createSpeedAura(scene, body) {
         ...lit,
         side: T.BackSide,
         uniforms: {
+          lens: firstPersonLens,
           noise: { value: noiseBlock() },
           wash,
           time,
@@ -93,7 +94,8 @@ varying float far;`,
  at+=way*shape.x*(.7+.6*curl)*level+wash*shape.y*far*level;
  spot=at;`,
         ),
-        fragmentShader: `uniform highp sampler3D noise;
+        fragmentShader: `${lensFade}
+uniform highp sampler3D noise;
 uniform vec3 wash,shape;
 uniform float time,level,strain;
 varying vec3 n,v,spot;
@@ -103,7 +105,7 @@ void main(){
  // Fine threads run through the light in the direction it's flowing.
  vec3 q=spot-wash*dot(spot,wash)*.8-wash*time*1.6;
  float thread=smoothstep(.42,.75,texture(noise,q*1.15).r);
- float a=smoothstep(0.,.62,deep)*(1.-.72*far)*(.62+.5*thread)*shape.z*level;
+ float a=smoothstep(0.,.62,deep)*(1.-.72*far)*(.62+.5*thread)*shape.z*level*clearOfLens(length(v)*1.5);
  if(a<.004)discard;
  a=min(a,1.);
  vec3 edge=mix(vec3(1.,.55,.02),vec3(1.,.1,0.),strain),heart=mix(vec3(1.,.9,.42),vec3(1.,.42,.06),strain);

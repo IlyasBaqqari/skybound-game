@@ -324,4 +324,5 @@ body{--bar:36px}
 #flow b{font-size:calc(1.45em + .95em*var(--heat));line-height:.8;color:color-mix(in srgb,#2dff68 calc(var(--heat)*100%),#8fe59c);
  paint-order:inherit;-webkit-text-stroke:.13em #0c231af2;text-shadow:0 0 calc(.45em*var(--heat)) #2bff6e;transform-origin:92% 80%}
 #flow span{font-size:.72em;letter-spacing:.14em;paint-order:inherit;-webkit-text-stroke:.2em #0c231ad9}
-@media(max-width:650px),(max-height:500px){#flow{font-size:21px}}
+#flow.eyes{font-size:35px}
+@media(max-width:650px),(max-height:500px){#flow{font-size:21px}#flow.eyes{font-size:26px}}

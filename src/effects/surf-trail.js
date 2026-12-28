@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { createFlame, createTrail } from './energy.js'
+import { createFlame, createTrail, firstPersonLens } from './energy.js'
 import { kinds, particlePool } from './particles.js'
 
 const { sin, cos, PI, hypot } = Math
@@ -151,6 +151,8 @@ export function surfTrail(scene, light, speedAura) {
       slant.rise = Math.min(4, hypot(up.x, up.z) / Math.max(0.05, up.y))
       halo.visible = heat > 0.02 && !gone
       if (halo.visible) light(tones.glow.getHex(), 0.85 * heat, time)
+      // Its glow would wash out the view from inside it. The visor lights the edges instead.
+      if (firstPersonLens.value) halo.visible = false
       halo.position.copy(pos).add(up)
       halo.material.color.copy(tones.halo)
       halo.material.opacity = heat * (0.5 + 0.06 * sin(time * 10))

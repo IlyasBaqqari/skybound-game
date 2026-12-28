@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { sunWay } from '../core/climate.js'
-import { lit } from './energy.js'
+import { firstPersonLens, lensFade, lit } from './energy.js'
 
 // Every loose bit of dust, water, light and fire is one camera-facing square
 // whose shape is drawn in the shader. A pool draws all of its kinds in one call.
@@ -23,7 +23,8 @@ export const kinds = {
   pulse: 11,
 }
 
-const vertexShader = `attribute vec4 spot,look,form;
+const vertexShader = `${lensFade}
+attribute vec4 spot,look,form;
 attribute vec3 way;
 varying vec2 c;
 varying vec4 ink;
@@ -46,6 +47,7 @@ void main(){
   at+=vec3(q.x*k+q.y*s,q.y*way.z,q.y*k-q.x*s);
  }
  vec4 p=modelViewMatrix*vec4(at,1.);
+ ink.a*=clearOfLens(length(p.xyz));
  // Light on the ground is brought a little nearer, so a slope doesn't cut it in half.
  if(kind==7)p.xyz*=1.-min(.3,.14*size/length(p.xyz));
  if(kind==2||kind==3||kind==6||kind==10){
@@ -169,7 +171,7 @@ export function particlePool(parent, limit, order = 2) {
   material ??= new T.ShaderMaterial({
     vertexShader,
     fragmentShader,
-    uniforms: { sunWay },
+    uniforms: { sunWay, lens: firstPersonLens },
     ...lit,
     side: T.DoubleSide,
     forceSinglePass: true,
