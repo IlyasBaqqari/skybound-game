@@ -1,5 +1,6 @@
 // Flies the wingsuit into walls and hillsides in every world. A crash may slide a long way downhill,
 // but it can't throw the player, and neither they nor the camera may end up under the ground.
+// Then drops them from a height and checks they stand on flat feet again after respawning.
 import assert from 'node:assert/strict'
 import {baseURL,injectMain,launchBrowser} from '../helpers/browser.mjs'
 import {existingPlayer} from '../helpers/existing-player.mjs'
@@ -11,7 +12,7 @@ try{
  page.on('pageerror',e=>errors.push(e.message))
  await page.addInitScript(existingPlayer,{gear:true})
  await page.addInitScript(()=>window.requestAnimationFrame=f=>window.nextFrame=f)
- await injectMain(page,'window.crashes=('+harness.toString()+')()')
+ await injectMain(page,'window.crashes=('+harness.toString()+')();window.standing='+standing.toString())
  await page.goto(baseURL)
  for(const world of [0,1,2]){
  const runs=await page.evaluate(world=>window.crashes(world,120),world)
@@ -23,6 +24,9 @@ try{
  assert.deepEqual(runs.filter(r=>r.camera<0),[],'camera under the ground in world '+world)
  console.log('world',world,crashed.length,'crashes, furthest',Math.max(...runs.map(r=>r.thrown)).toFixed(1)+' m')
  }
+ const feet=await page.evaluate(()=>window.standing(60))
+ assert.deepEqual(feet.filter(f=>Math.abs(f.pitch)>5),[],'feet left bent after a crash')
+ console.log(feet.length/2,'respawns standing on flat feet')
  assert.deepEqual(errors,[])
 }finally{await browser.close()}
 
@@ -66,4 +70,25 @@ function harness(){
  return run
  })
  }
+}
+
+// How far each sole is tipped, in degrees, once they've stood still for a second after a crash.
+function standing(count){
+ let seed=7
+ const random=()=>(seed=seed*16807%2147483647)/2147483647
+ const run=frames=>{for(let t=0;t<frames;t++){step(1/120);step(1/120);view.followPlayer(1/60)}}
+ region.selectedWorld=0;build(0)
+ return Array.from({length:count},(_,i)=>{
+ spawn();run(10)
+ const yaw=random()*Math.PI*2,speed=random()*25
+ pos.y+=1+random()*3
+ Object.assign(player,{ground:null,yaw,vx:-Math.sin(yaw)*speed,vz:-Math.cos(yaw)*speed,vy:-10-random()*20})
+ recovery.wreck();run(90)
+ spawn(true);run(60)
+ runner.updateWorldMatrix(true,true)
+ return avatar.limbs.map(({foot,k})=>{
+ const toe=new T.Vector3(0,0,-1).transformDirection(foot.matrixWorld)
+ return {i,k,pitch:Math.round(T.MathUtils.radToDeg(Math.asin(toe.y)))}
+ })
+ }).flat()
 }
