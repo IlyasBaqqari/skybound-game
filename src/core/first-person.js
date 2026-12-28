@@ -34,7 +34,15 @@ export function createFirstPerson({ controls, chase, camera, actor, water }) {
     striding = 0,
     arriving = 0,
     thrown = false,
-    jolt = 0
+    jolt = 0,
+    // A turn the view is part way through: what's left, how fast it's going and how quick to be.
+    left = 0,
+    spin = 0,
+    quick = 0,
+    lastYaw = 0,
+    wasKicked = false,
+    lastKick = null,
+    downhill = null
 
   const speed = () => hypot(player.vx, player.vz)
 
@@ -50,6 +58,53 @@ export function createFirstPerson({ controls, chase, camera, actor, water }) {
     !player.slipping &&
     player.slidePose < 0.1 &&
     player.wallPose.amount < 0.1
+
+  // Kicking off a wall or sliding down a hill sends the runner somewhere the player isn't
+  // looking, so the view swings round to it. It only ever adds to the player's own looking:
+  // turning the same way gets there sooner, and turning against it calls it off.
+  function turnView(dt) {
+    const { kicked, slopeKick } = player
+    const kick = (kicked && !wasKicked) || (slopeKick && slopeKick !== lastKick)
+    wasKicked = kicked
+    lastKick = slopeKick
+    const { hover, dash, surfTime } = powerState
+    const { crash, climb, flight, swimming, pivot } = player
+    const taken = crash || climb || flight || swimming || pivot || hover || dash || surfTime
+    if (!on || fresh || taken) {
+      left = spin = 0
+      downhill = null
+      lastYaw = player.yaw
+      return
+    }
+    const own = wrap(player.yaw - lastYaw)
+    if (own && left) {
+      const rest = left - (own * left > 0 ? own : -own * settings.turnRefusal)
+      if (rest * left > 0) left = rest
+      else left = spin = 0
+    }
+    if (kick) {
+      left = wrap(atan2(-player.vx, -player.vz) - player.yaw)
+      quick = settings.kickTurn
+    }
+    // Down a hill it follows each bend, and keeps to one side if that's where they're looking.
+    // A slip of the foot isn't enough to start it.
+    if (player.sliding && player.slidePose > 0.5) {
+      const way = atan2(-player.fall.x, -player.fall.z)
+      left = wrap(left + wrap(way - (downhill ?? player.yaw + left)))
+      downhill = way
+      quick = settings.slideTurn
+    } else if (!player.sliding) downhill = null
+    if (left || spin) {
+      const push = (spin + quick * left) * dt,
+        fade = exp(-quick * dt),
+        rest = (left + push) * fade
+      spin = (spin - quick * push) * fade
+      player.yaw += left - rest
+      left = rest
+      if (abs(left) < 1e-3 && abs(spin) < 1e-2) left = spin = 0
+    }
+    lastYaw = player.yaw
+  }
 
   // The runner turns to face wherever they're going, which would leave the player looking out
   // of the back of their own neck. Here the body stays roughly square to the view, and runs
@@ -104,6 +159,14 @@ export function createFirstPerson({ controls, chase, camera, actor, water }) {
     return mechanics.camera.near.eyes * hypot(1, tall, tall * camera.aspect) + spare
   }
 
+  // Afloat, the eyes stay on top of the water. If the runner goes under, so do they.
+  function float() {
+    if (!water.wet(eye.x, eye.z)) return
+    const surface = water.waterAt(eye.x, eye.z),
+      above = Math.max(eye.y, surface + settings.overWater)
+    eye.y = lerp(eye.y, above, smoothstep(eye.y - surface, -0.2, 0))
+  }
+
   // In a crash the ragdoll has the view: it looks wherever the face does, whichever way up,
   // and the player gets it back when they respawn.
   function tumble(dt) {
@@ -154,14 +217,6 @@ export function createFirstPerson({ controls, chase, camera, actor, water }) {
     const height = player.swimming ? Math.max(settings.afloat, goal.y - 0.1) : settings.height
     from.set(-sin(yaw) * settings.ahead, height, -cos(yaw) * settings.ahead)
     goal.lerp(from, smoothstep(steady, 0, 1))
-  // Afloat, the eyes stay on top of the water. If the runner goes under, so do they.
-  function float() {
-    if (!water.wet(eye.x, eye.z)) return
-    const surface = water.waterAt(eye.x, eye.z),
-      above = Math.max(eye.y, surface + settings.overWater)
-    eye.y = lerp(eye.y, above, smoothstep(eye.y - surface, -0.2, 0))
-  }
-
     // Strides and trembling are smoothed away. Rolls, dives and tumbles are followed closely.
     const rate = powerState.hover
       ? 4
@@ -270,6 +325,7 @@ export function createFirstPerson({ controls, chase, camera, actor, water }) {
       if (!on) player.backwards = false
       return on
     },
+    turnView,
     turnBody,
     place,
     // Whether the view has finished moving in from the follow camera, and no longer needs it.

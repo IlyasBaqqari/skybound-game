@@ -262,6 +262,11 @@ export const mechanics = {
       // How far the body can point away from the view, in radians.
       standingTurn: 0.6,
       movingTurn: 0.85,
+      // How quickly the view swings round after a kick off a wall, and down a slide. Looking the
+      // other way takes this many times as much off the turn.
+      kickTurn: 17,
+      slideTurn: 7,
+      turnRefusal: 3,
       // How much of the body's lean tips the view.
       roll: 0.3,
       // The eyes in a crash, up and forward from the neck.

@@ -45,6 +45,7 @@ export function createView({
     })
     chase.unseen = firstPerson.settled
     updateSpeed(dt)
+    firstPerson.turnView(session.paused ? 0 : dt)
     const normalFov = camera.fov
     const aim = chase.follow(session.paused ? 0 : dt, {
       pos,
