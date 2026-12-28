@@ -153,7 +153,11 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     const looks = [0, 1, 2].map((world) =>
       rows.filter((_, i) => worldOf(i) === world && available(i)),
     )
-    looks.push(sets.filter((_, i) => setOpen(i)).map(({ design }) => rows[starts[3] + design]))
+    looks.push(
+      sets
+        .filter(({ reward }, i) => reward && setOpen(i))
+        .map(({ design }) => rows[starts[3] + design]),
+    )
     shelves($('looks'), looks)
 
     const wraps = groups.map((areas) => areas.filter((area) => unlocked(area) || partial(area)))
@@ -372,7 +376,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       const detail = gear ? 'Cleared ' + medal.title : 'Mastered ' + sets[medal.set].title
       const card = prizeCard(look, gear, detail, fresh)
       if (gear && medal.set === 0) {
-        card.querySelector('b').textContent = '4 Stripe wraps'
+        card.querySelector('b').textContent = sets[0].ids.length + ' Stripe wraps'
         card.querySelector('em').innerHTML =
           medals
             .filter((m) => m.set === 0)
@@ -393,7 +397,8 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       }
       panel.append(btn)
     }
-    if ((fresh || medal.outfit) && mastered(medal.set)) add(starts[3] + medal.design, null)
+    const { reward, design } = sets[medal.set]
+    if (reward && (fresh || medal.outfit) && mastered(medal.set)) add(starts[3] + design, null)
     add(equipped, medal)
   }
   function enter(page, fresh) {

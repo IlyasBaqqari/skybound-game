@@ -27,6 +27,8 @@ const writers = {
   },
   async progression(root, { value, was }) {
     if (!Array.isArray(value?.worlds)) throw Error('The world order is not valid')
+    if (!value.levelSets?.every((set) => set.id && set.title && Array.isArray(set.levels)))
+      throw Error('The level sets are not valid')
     const text = await pretty(root + orderFile, value)
     await replace(root + orderFile, text, was)
     return text

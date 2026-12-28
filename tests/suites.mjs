@@ -21,6 +21,7 @@ export const suites = {
   ],
   game: [
     'node tests/progression/onboarding-test.mjs',
+    'node tests/progression/level-sets.mjs',
     'node tests/ui/lesson-layout.mjs',
     'node tests/gameplay/academy.mjs',
     'node tests/gameplay/course-test.mjs',
@@ -44,6 +45,7 @@ export const suites = {
   isles,
   campaign: [
     'node tests/progression/onboarding-test.mjs',
+    'node tests/progression/level-sets.mjs',
     'node tests/gameplay/finish-test.mjs',
     'node tests/ui/lesson-layout.mjs',
     'node tests/gameplay/academy.mjs',
