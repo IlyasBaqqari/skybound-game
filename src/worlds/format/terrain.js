@@ -97,6 +97,7 @@ export const shapes = {
     surface: 'sand',
   }),
   boulder: shape('Boulder', [9, 6, 8], { edge: 0.8, join: 0.6, rough: 0.5, surface: 'stone' }),
+  sphere: shape('Sphere', [14, 14, 14], { edge: 1, float: true, join: 0, surface: 'stone' }),
   crater: shape('Crater', [40, 5.5, 40], { edge: 0.8, hollow: 0.8, rim: 0.5, surface: 'rock' }),
   arch: shape('Arch', [22, 14, 8], {
     edge: 0.3,
@@ -156,6 +157,7 @@ export const seedOf = (o) => o.seed ?? nameSeed(o.id)
 export const bumpsOf = (o) => o.bumps ?? o.rough ?? 0
 // Which controls a shape uses. Studio shows only these.
 export function controls({ shape, float }) {
+  if (shape === 'sphere') return ['corner', 'taper', 'bend', 'seed', 'rough', 'bumps', 'scale']
   const arch = shape === 'arch',
     steps = shape === 'steps'
   return [
@@ -203,13 +205,14 @@ function compile(item) {
     half = min(hw, hd),
     arch = o.shape === 'arch',
     island = o.shape === 'island',
+    sphere = o.shape === 'sphere',
     corner = arch ? 0 : o.corner * half,
     run = max(o.edge * half, 0.02),
     seed = seedOf(o),
     wave = 5.2 / half / o.scale,
     uneven = arch ? 0 : o.rough * half * 0.24 * min(1, o.scale ** 0.7),
     bumps = bumpsOf(o) * min(o.h * 0.14, 1.6),
-    floating = o.float || island,
+    floating = o.float || island || sphere,
     opening = hw * (o.gap ?? 0.62),
     // Bending and tapering move points sideways only, so they undo exactly.
     warped = !!(o.taper || o.bend),
@@ -288,7 +291,10 @@ function compile(item) {
       flat = (step + smoothstep(at - step, 0.6, 1)) / o.ledges
     return lerp(f, min(1, flat), o.ledge)
   }
+  // How high a round shape is above its middle, from 0 at its outline to 1.
+  const bow = (d) => sqrt(max(0, 1 - (1 - clamp(d / half, 0, 1)) ** 2))
   function smoothTop(d, lx, lz) {
+    if (sphere) return o.h * (0.5 + 0.5 * bow(d)) - bumps * bow(d) * noise(lx * 1.7 + 9, lz * 1.7)
     const x = plain(lx, lz),
       f = shelved(rise(d, x, lz))
     let y = o.h * f - bumps * f * noise(lx * 1.7 + 9, lz * 1.7)
@@ -325,6 +331,7 @@ function compile(item) {
           ? o.y
           : null
     }
+    if (sphere) return o.y + o.h * (0.5 - 0.5 * bow(d))
     if (island) {
       const t = clamp(d / half, 0, 1),
         drip = o.drip ?? 0.18
@@ -335,8 +342,8 @@ function compile(item) {
     }
     return floating ? o.y : null
   }
-  const bow = 2 + 10 * (o.square ?? 0)
-  const vault = (u) => (bow === 2 ? sqrt(1 - u * u) : (1 - u ** bow) ** (1 / bow))
+  const squared = 2 + 10 * (o.square ?? 0)
+  const vault = (u) => (squared === 2 ? sqrt(1 - u * u) : (1 - u ** squared) ** (1 / squared))
   return {
     o,
     c,
@@ -349,7 +356,7 @@ function compile(item) {
     run,
     uneven,
     arch,
-    island,
+    island: island || sphere,
     floating,
     opening,
     noise,
@@ -485,7 +492,9 @@ const cellOf = (x, z) => floor(x / CELL) * 4096 + floor(z / CELL)
 // All the shapes in a world, joined to the ground below and to each other.
 export function createTerrain() {
   let list = [],
-    digs = []
+    digs = [],
+    // Where strokes have dug, each with how far away it is.
+    strokes = []
   const cells = new Map(),
     none = []
   function set(objects, dug = []) {
@@ -583,9 +592,14 @@ export function createTerrain() {
   }
   // The holes that reach one shape.
   const holes = (p) =>
-    digs.filter((op) => hypot(op.x - p.o.x, op.z - p.o.z) < p.reach + tipOf(op).reach)
+    digs
+      .filter((op) => hypot(op.x - p.o.x, op.z - p.o.z) < p.reach + tipOf(op).reach)
+      .concat(strokes.filter(({ op }) => op.on?.includes(p.o.id)))
   return {
     set,
+    dig(list) {
+      strokes = list
+    },
     holes,
     near,
     height,
@@ -660,6 +674,34 @@ const topOf = (o, base) => surfaces[o.surface] ?? surfaces[base]
 export const topColor = (o, base, baseColor) =>
   own(o.color) ?? (surfaces[o.surface] ? null : own(baseColor)) ?? topOf(o, base).color
 
+// What a shape is covered with, on top and down its sides.
+export function coverOf(o, base, baseColor, baseEffect) {
+  const surface = topOf(o, base),
+    side = surfaces[o.sides] ?? surfaces[surface.sides] ?? surface,
+    upper = topColor(o, base, baseColor)
+  return {
+    surface,
+    side,
+    upper,
+    lower: own(o.sideColor) ?? (side === surface ? upper : side.color),
+    natural: surface.natural && side.natural,
+    effect: o.effect ?? (surfaces[o.surface] ? null : baseEffect),
+  }
+}
+// The same for a face of it that was dug or grown, facing any way.
+export function faceOf(o, facing, base, baseColor, baseEffect) {
+  const { surface, side, upper, lower, natural, effect } = coverOf(o, base, baseColor, baseEffect),
+    flat = facing.y > STEEP,
+    kind = flat ? surface : side,
+    code = landCode(kind, effect),
+    way = facing.clone()
+  return {
+    color: new T.Color(natural || flat ? upper : lower),
+    cliff: new T.Color(!natural && flat ? upper : lower),
+    finish: (at) => [...flatten(way, at, kind.pattern === 'planks'), code],
+  }
+}
+
 // Draw one shape in its own space, in metres, with its base at the origin.
 // Ground gives the land beneath it. Without a terrain it is drawn on its own.
 export function buildTerrain(
@@ -671,16 +713,12 @@ export function buildTerrain(
   const p = terrain?.find(o.id) ?? compile(o),
     solo = !terrain,
     parts = meshParts()
-  const sideOf = (o) => surfaces[o.sides] ?? surfaces[topOf(o, base).sides] ?? topOf(o, base),
-    upper = (o) => topColor(o, base, baseColor),
-    lower = (o) => own(o.sideColor) ?? (sideOf(o) === topOf(o, base) ? upper(o) : sideOf(o).color),
-    effect = o.effect ?? (surfaces[o.surface] ? null : baseEffect)
-  const surface = topOf(o, base),
-    side = sideOf(o),
-    // The ground's shading fades a natural top into natural sides. Anything made
-    // is coloured face by face.
-    natural = surface.natural && side.natural,
-    cap = p.o.cap ? surfaces[p.o.capSurface] : null,
+  const upper = (o) => coverOf(o, base, baseColor).upper,
+    lower = (o) => coverOf(o, base, baseColor).lower
+  // The ground's shading fades a natural top into natural sides. Anything made
+  // is coloured face by face.
+  const { surface, side, natural, effect } = coverOf(o, base, baseColor, baseEffect)
+  const cap = p.o.cap ? surfaces[p.o.capSurface] : null,
     capFrom = o.y + o.h * (1 - (p.o.cap ?? 0)),
     holes = terrain?.holes(p) ?? [],
     // A dug shape is drawn finely, so its faces meet the walls of the hole.
@@ -765,7 +803,8 @@ export function buildTerrain(
       near.map((op) => (q) => away(op, q)),
     )
   }
-  const away = (op, [x, y, z]) => tipOf(op).away(x - op.x, y - op.y, z - op.z)
+  const away = (op, [x, y, z]) =>
+    op.away ? op.away(x, y, z) : tipOf(op).away(x - op.x, y - op.y, z - op.z)
   const dist = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
   const between = (a, b, t = 0.5) => ({
     ...(t < 0.5 ? a : b),
@@ -803,6 +842,8 @@ export function buildTerrain(
   // The walls of a hole: the parts of its ball that lie inside this shape.
   function drawHoles() {
     for (const op of holes) {
+      // Dug by a stroke, which draws its own walls.
+      if (op.away) continue
       const { flat, reach, rise, wall } = tipOf(op),
         size = max(reach, rise),
         ball = new T.IcosahedronGeometry(1, clamp(ceil(size * (flat ? 2.6 : 1.8)), 6, 28)),
@@ -810,10 +851,15 @@ export function buildTerrain(
         others = holes.filter(
           (h) =>
             h !== op &&
+            !h.away &&
             dist([h.x, h.y, h.z], [op.x, op.y, op.z]) <
               size * 1.5 + max(tipOf(h).reach, tipOf(h).rise) * 1.5,
         ),
-        tests = [...inside(), ...others.map((h) => (q) => away(h, q) + 0.01)]
+        tests = [
+          ...inside(),
+          ...others.map((h) => (q) => away(h, q) + 0.01),
+          ...holes.filter((h) => h.away).map((h) => (q) => away(h, q)),
+        ]
       const spots = []
       for (let i = 0; i < position.count; i++) {
         const dir = [position.getX(i), position.getY(i), position.getZ(i)],
@@ -896,6 +942,12 @@ export function buildTerrain(
     const last = insets.at(-1),
       rows = max(1, ceil((reach - last) / detail))
     for (let i = 1; i <= rows; i++) insets.push(lerp(last, reach, i / rows))
+    // Rings close to the outline are close together, so a round shape stays round.
+    if (o.shape === 'sphere') {
+      const n = clamp(ceil(reach * 1.2), 8, 28)
+      insets.length = 0
+      for (let i = 0; i <= n; i++) insets.push(reach * (1 - cos((PI / 2) * (i / n))))
+    }
     // The outline is uneven, so look for the inset that gives the wanted depth.
     function spot(point, d) {
       let inset = d
@@ -946,7 +998,12 @@ export function buildTerrain(
     skin(rings, false)
     if (!p.floating) return
     const low = insets.filter((d) => d >= 0).filter((d, i, all) => !i || d - all[i - 1] > 0.5)
-    const rounds = p.island ? Array.from({ length: 7 }, (_, i) => (reach * i) / 6) : low
+    const rounds =
+      o.shape === 'sphere'
+        ? insets
+        : p.island
+          ? Array.from({ length: 7 }, (_, i) => (reach * i) / 6)
+          : low
     skin(
       rounds.map((d) =>
         points.map((point) => {

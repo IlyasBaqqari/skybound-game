@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { tipOf } from './brush.js'
+import { RISE, SPLIT } from './mould.js'
 
 // Draws the squares of ground that were dug or added to.
 //
@@ -7,8 +8,9 @@ import { tipOf } from './brush.js'
 // the ground and the side of every hole are treated as flat, so where they cross can be cut
 // exactly instead of guessed. Blocks that touch share their corners, so they agree on every
 // edge: no gaps, and a hole's rim is one clean line along the real surface.
-const SPLIT = 3
-const RISE = 0.75
+//
+// Where strokes have dug or grown the land, a `mould` has numbers of its own for every corner,
+// and the blocks they changed are drawn from those instead, wherever they are.
 // The bottom and top faces use the same diagonal as the ground's own triangles.
 const tets = [
   [1, 0, 2, 6],
@@ -94,7 +96,7 @@ function divide(faces, sides, own, past = false) {
   }
   return [outside, faces]
 }
-export function carved(surface, ground, cells, ops) {
+export function carved(surface, ground, cells, ops, mould, square) {
   const {
       grid: { xGrid: X, zGrid: Z, stride: s },
       heights,
@@ -106,7 +108,11 @@ export function carved(surface, ground, cells, ops) {
     out = new T.Vector3(),
     A = new T.Vector3(),
     B = new T.Vector3(),
-    points = Array.from({ length: 8 }, () => [0, 0, 0])
+    points = Array.from({ length: 8 }, () => [0, 0, 0]),
+    ways8 = Array.from({ length: 8 }, () => new T.Vector3())
+  if (mould) made.finish = []
+  // The block being drawn from the mould, with how its corners look.
+  let block = null
   // A brush made of several solids, such as a cross, is the same as several brushes.
   const solids = ops
     .filter((op) => op.target !== 'shapes')
@@ -134,6 +140,7 @@ export function carved(surface, ground, cells, ops) {
 
   // Add one face. A side of a brush takes its light from its true, curved shape.
   function put(k, i, j, face, tet, solid, side) {
+    if (block && !solid) return coat(k, i, j, face, tet)
     const spots = face.map((p) => {
       const at = [0, 0, 0]
       tet.forEach((n, c) => {
@@ -180,6 +187,65 @@ export function carved(surface, ground, cells, ops) {
             between(k, u, w, from, out)
             made[name].push(out.x, out.y, out.z)
           }
+        made.finish?.push(0, 0, 0)
+      }
+    }
+  }
+  // A face of dug or grown land. It looks like the land it came from, and bare earth shows
+  // further into a hole.
+  function coat(k, i, j, face, tet) {
+    const spots = face.map((p) => {
+        const at = [0, 0, 0]
+        tet.forEach((n, c) => {
+          for (let a = 0; a < 3; a++) at[a] += p[c] * points[n][a]
+        })
+        return at
+      }),
+      facing = face.map((p) => {
+        const n = new T.Vector3()
+        tet.forEach((c, m) => n.addScaledVector(ways8[c], p[m]))
+        return n
+      }),
+      bare = face.map((p) => tet.reduce((sum, c, m) => sum + p[m] * block.soil[c], 0))
+    // Air is the way the numbers rise. Where the corners disagree, a face goes by that alone.
+    const [p0, p1, p2, p3] = tet.map((n) => points[n]),
+      edges = [p1, p2, p3].map((p) => new T.Vector3(p[0] - p0[0], p[1] - p0[1], p[2] - p0[2])),
+      rises = [1, 2, 3].map((n) => block.values[tet[n]] - block.values[tet[0]]),
+      size = edges[0].dot(out.crossVectors(edges[1], edges[2]))
+    way.set(0, 0, 0)
+    for (let n = 0; n < 3; n++)
+      way.addScaledVector(out.crossVectors(edges[(n + 1) % 3], edges[(n + 2) % 3]), rises[n] / size)
+    way.normalize()
+    for (const n of facing) if (n.normalize().dot(way) < 0.2) n.copy(way)
+    const look = block.look?.(way)
+    for (let c = 2; c < spots.length; c++) {
+      let [a, b, d] = [0, c - 1, c]
+      A.fromArray(spots[b]).sub(out.fromArray(spots[a]))
+      B.fromArray(spots[d]).sub(out)
+      A.cross(B)
+      if (A.lengthSq() < 1e-12) continue
+      if (A.dot(way) < 0) [b, d] = [d, b]
+      for (const n of [a, b, d]) {
+        const [x, y, z] = spots[n],
+          u = (x - X[i]) / (X[i + 1] - X[i]),
+          w = (z - Z[j]) / (Z[j + 1] - Z[j]),
+          mud = T.MathUtils.smoothstep(bare[n], 0.5, 2.2)
+        made.position.push(x, y, z)
+        made.normal.push(facing[n].x, facing[n].y, facing[n].z)
+        made.uv.push(0.5 + x / span, 0.5 - z / span)
+        for (const [name, from] of [
+          ['color', color],
+          ['cliff', cliff],
+        ]) {
+          if (look) out.set(look[name].r, look[name].g, look[name].b)
+          else between(k, u, w, from, out)
+          made[name].push(
+            out.x + (earth.r - out.x) * mud,
+            out.y + (earth.g - out.y) * mud,
+            out.z + (earth.b - out.z) * mud,
+          )
+        }
+        made.finish.push(...(look ? look.finish({ x, y, z }) : [0, 0, 0]))
       }
     }
   }
@@ -260,7 +326,10 @@ export function carved(surface, ground, cells, ops) {
           op.z + reach > Z[j] &&
           op.z - reach < Z[j + 1],
       )
-    if (!local.length) {
+    const moulded =
+      !!mould &&
+      [0, 1, 2].some((b) => [0, 1, 2].some((a) => mould.levels(i * SPLIT + a, j * SPLIT + b)))
+    if (!local.length && !moulded) {
       flat(k, i, j)
       continue
     }
@@ -300,6 +369,7 @@ export function carved(surface, ground, cells, ops) {
       const here = layers.filter((l) => y >= l.first && y < l.last)
       for (let b = 0; b < SPLIT; b++)
         for (let a = 0; a < SPLIT; a++) {
+          if (moulded && mould.drawn(i * SPLIT + a, j * SPLIT + b, y)) continue
           let under = 0
           for (let n = 0; n < 8; n++) {
             const u = a + (n & 1),
@@ -334,6 +404,83 @@ export function carved(surface, ground, cells, ops) {
             )
         }
     }
+  }
+  if (mould) mouldBlocks()
+  function mouldBlocks() {
+    // Holes that came after the strokes keep their exact edges.
+    const later = solids.filter(({ op }) => !mould.baked(op)),
+      [i0, j0, i1, j1] = square.map((n) => n * SPLIT)
+    for (let b = j0; b < j1; b++)
+      for (let a = i0; a < i1; a++) {
+        const range = mould.levels(a, b)
+        if (!range) continue
+        const i = Math.floor(a / SPLIT),
+          j = Math.floor(b / SPLIT),
+          cols = mould.corners(a, b),
+          near = later.filter(
+            ({ op, reach }) =>
+              op.x + reach > cols[0].x &&
+              op.x - reach < cols[3].x &&
+              op.z + reach > cols[0].z &&
+              op.z - reach < cols[3].z,
+          )
+        for (let y = range[0]; y <= range[1]; y++) {
+          if (!mould.drawn(a, b, y)) continue
+          const v = new Float64Array(8)
+          let under = 0
+          for (let n = 0; n < 8; n++) {
+            v[n] = mould.value(cols[n & 3], y + (n >> 2))
+            if (v[n] < 0) under++
+          }
+          for (let n = 0; n < 8; n++) {
+            points[n][0] = cols[n & 3].x
+            points[n][1] = (y + (n >> 2)) * RISE
+            points[n][2] = cols[n & 3].z
+          }
+          const holes = near.flatMap((solid) => {
+            const { op } = solid,
+              values = solid.sides.map((side) =>
+                points.map(([x, h, z]) => side(x - op.x, h - op.y, z - op.z)),
+              )
+            return values.some((list) => list.every((n) => n >= 0)) ? [] : [{ solid, values }]
+          })
+          if (!holes.length && (!under || under === 8)) continue
+          const soil = [],
+            u = (a % SPLIT) / SPLIT,
+            w = (b % SPLIT) / SPLIT
+          for (let n = 0; n < 8; n++) {
+            const col = cols[n & 3],
+              level = y + (n >> 2)
+            soil.push(mould.soil(col, level))
+            mould.normal(col, level, ways8[n])
+            // Ease into the light of the ground around it.
+            const share = mould.reached(col, level)
+            if (share < 0.3 && Math.abs(points[n][1] - col.ground) < 1.5)
+              ways8[n].lerp(
+                between(
+                  j * s + i,
+                  Math.min(1, u + (n & 1) / SPLIT),
+                  Math.min(1, w + ((n >> 1) & 1) / SPLIT),
+                  normal,
+                  new T.Vector3(),
+                ),
+                1 - share / 0.3,
+              )
+          }
+          const owner = mould.owner(cols[0], (y + 0.5) * RISE)
+          block = { soil, values: v, look: owner && ((way) => mould.look(owner, way)) }
+          for (const tet of tets)
+            draw(
+              j * s + i,
+              i,
+              j,
+              tet,
+              tet.map((n) => v[n]),
+              holes,
+            )
+          block = null
+        }
+      }
   }
   const geometry = new T.BufferGeometry()
   for (const name in made)

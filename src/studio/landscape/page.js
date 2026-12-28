@@ -169,7 +169,7 @@ export function createLandscape(studio) {
     if (follow)
       for (const [o, y] of stood) {
         // Whatever is up in the air was put there on purpose.
-        if (o.shape === 'island' || o.float || Math.abs(o.y - y) > 2.5) continue
+        if (['island', 'sphere'].includes(o.shape) || o.float || Math.abs(o.y - y) > 2.5) continue
         o.y = +(o.y + surface.height(o.x, o.z) - y).toFixed(3)
       }
     // Make the islands again, leaving alone any that were changed by hand.
@@ -198,6 +198,12 @@ export function createLandscape(studio) {
       return next
     })
     draft.volumes = draft.volumes.map((b) => {
+      // Marks on a land shape move with it.
+      if (b.from) return b
+      if (b.path) {
+        const path = b.path.map(([x, y, z, ...facing]) => [x, y + by(x, z), z, ...facing])
+        return path.some((p, i) => p[1] !== b.path[i][1]) ? { ...b, path } : b
+      }
       const dy = by(b.x, b.z)
       return dy ? { ...b, y: b.y + dy } : b
     })

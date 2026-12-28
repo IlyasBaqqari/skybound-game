@@ -21,7 +21,7 @@ export function createLandPanel(studio) {
     $('landCap').value = o.capSurface ?? 'snow'
     $('capField').hidden = !o.cap
     $('landGrounded').checked = !o.float
-    $('floatField').hidden = o.shape === 'island'
+    $('floatField').hidden = ['island', 'sphere'].includes(o.shape)
     $('landClean').disabled = !o.strokes?.length
     for (const key of Object.keys(landControls)) {
       const input = $('land-' + key)

@@ -3,6 +3,7 @@ import { readForm } from '../worlds/format/generic.js'
 import { platformStyles, propStyles, readMaterials, settingsType } from '../worlds/format/styles.js'
 import { objectLimit } from '../worlds/format/format.js'
 import { brushLimits, tipNames, strokeModes } from '../worlds/format/brush.js'
+import { strokeLimits } from '../worlds/format/mould.js'
 import { effects, surfaces } from '../worlds/format/surfaces.js'
 import { limits, shapes } from '../worlds/format/terrain.js'
 export function blank() {
@@ -57,7 +58,13 @@ export function validate({ draft, music }) {
       draft.volumes.length <= 800 &&
       draft.volumes.every(
         (o) =>
-          xyz(o) &&
+          (o.path
+            ? o.path.length <= strokeLimits.points &&
+              o.path.every((p) => p.length === 6 && p.every((n) => num(n))) &&
+              num(o.strength, strokeLimits.strength[1]) &&
+              num(o.hardness ?? 0, 0.95) &&
+              (o.from === undefined || (o.from.length === 4 && o.from.every((v) => num(v))))
+            : xyz(o)) &&
           ['Dig', 'Grow'].includes(o.mode) &&
           num(o.radius, brushLimits.dig[1]) &&
           o.radius >= 0.5 &&

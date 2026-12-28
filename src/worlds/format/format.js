@@ -3,6 +3,7 @@ import { brushLimits, readPath, readTip, strokeModes, writePath, writeTip } from
 import { gateStyles } from './gates.js'
 import { readForm, trimForm } from './generic.js'
 import { readLand, writeLand } from './land-file.js'
+import { strokeLimits } from './mould.js'
 import { platformStyles, propStyles, readMaterials } from './styles.js'
 import { discs, edges, skies, skyLimits } from './sky.js'
 import { effects, surfaces } from './surfaces.js'
@@ -453,7 +454,23 @@ export function read(file) {
     volumes: each('dug', (item, where) => ({
       id: item.id,
       mode: one(item.mode, ['Dig', 'Grow'], where + ' "mode"'),
-      ...place(item, where),
+      ...(item.path === undefined
+        ? place(item, where)
+        : {
+            // Where the stroke went, and which way the land faced there.
+            path: Array.isArray(item.path)
+              ? item.path
+                  .slice(0, strokeLimits.points)
+                  .map((p, i) => [...point(p, where + ' path[' + i + ']', 6)])
+              : (bad(where, '"path" must be a list of points'), []),
+            strength: amount(item.strength, where + ' "strength"', 2, ...strokeLimits.strength),
+            hardness: amount(item.hardness, where + ' "hardness"', 0, 0, 0.95),
+            // The land shapes it was made on.
+            ...(Array.isArray(item.on) && { on: item.on.map(String) }),
+            // Where that shape stood then, and its turn, when there is only one.
+            ...(item.on?.length === 1 &&
+              item.from && { from: [...point(item.from, where + ' "from"', 4)] }),
+          }),
       ...readTip(item, where, { one, amount }),
       radius: amount(item.radius, where + ' "radius"', undefined, ...brushLimits.dig),
     })),
@@ -726,8 +743,13 @@ export function write(draft) {
     dug: draft.volumes.map((o) => ({
       id: o.id,
       mode: o.mode,
-      at: xyz(o),
+      at: o.path ? undefined : xyz(o),
+      path: o.path?.map((p) => p.map(num)),
       radius: num(o.radius),
+      strength: o.path && num(o.strength),
+      hardness: (o.path && num(o.hardness)) || undefined,
+      on: o.on,
+      from: o.from?.map(num),
       ...writeTip(o, num),
     })),
     pools: draft.pools.map((p) => ({

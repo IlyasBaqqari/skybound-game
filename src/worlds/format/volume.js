@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { tipOf } from './brush.js'
 import { carved, earth } from './carved.js'
+import { createMould, isStroke, RISE, SPLIT, strokeBox } from './mould.js'
 import { terrainHit } from './sculpt.js'
 import { groundOf } from './surfaces.js'
-import { createTerrain, topColor } from './terrain.js'
+import { createTerrain, faceOf, topColor } from './terrain.js'
 
 // Constructive brushes are evaluated in order. A column can have several
 // disjoint solid intervals, unlike the fast landscape height field.
@@ -55,7 +56,16 @@ export function volumes(game, getDraft) {
     actor,
   } = game
   const { grid, axisIndex } = surface
-  const terrain = createTerrain()
+  const terrain = createTerrain(),
+    // The land shapes strokes were made on, and all the others, which strokes leave alone.
+    worked = createTerrain(),
+    others = createTerrain(),
+    mould = createMould(surface, worked)
+  // The colours of a face that was dug from a land shape or grown on one.
+  mould.look = (o, facing) => {
+    const { world } = getDraft()
+    return faceOf(o, facing, groundOf(world), world?.ground.color, world?.ground.effect)
+  }
   const group = new T.Group(),
     regions = new Map(),
     hidden = new Set()
@@ -63,6 +73,11 @@ export function volumes(game, getDraft) {
   display.scene.add(group)
   function clear() {
     terrain.set([])
+    terrain.dig([])
+    worked.set([])
+    others.set([])
+    mould.clear()
+    standing = ''
     for (const g of group.children) g.geometry.dispose()
     group.clear()
     regions.clear()
@@ -74,7 +89,13 @@ export function volumes(game, getDraft) {
     const { ground } = landscapeSource
     tile.obj?.geometry.dispose()
     tile.obj?.removeFromParent()
-    const obj = new T.Mesh(carved(surface, ground, tile.cells, tile.ops), ground.material)
+    const { grid: g } = surface,
+      [i, j] = [(tile.key % 1024) * 8, (tile.key >> 10) * 8],
+      square = [i, j, Math.min(i + 8, g.stride - 1), Math.min(j + 8, g.zGrid.length - 1)]
+    const obj = new T.Mesh(
+      carved(surface, ground, tile.cells, tile.ops, tile.moulded ? mould : null, square),
+      ground.material,
+    )
     obj.receiveShadow = true
     obj.castShadow = true
     tile.obj = obj
@@ -94,7 +115,250 @@ export function volumes(game, getDraft) {
     tile.cells.add(k)
     landscapeSource.ground.cut(k, true)
   }
+  const tileOf = (key) => {
+    if (!regions.has(key)) regions.set(key, { key, cells: new Set(), ops: [] })
+    return regions.get(key)
+  }
+  // Strokes have reached these columns. Take the squares they change out of the flat ground.
+  function mark({ a0, a1, b0, b1 }) {
+    const { heights } = surface,
+      { stride: s } = grid,
+      touched = new Set(),
+      [i1, j1] = [
+        Math.min(s - 2, Math.floor(a1 / SPLIT)),
+        Math.min(grid.zGrid.length - 2, Math.floor(b1 / SPLIT)),
+      ]
+    for (let j = Math.floor(b0 / SPLIT); j <= j1; j++)
+      for (let i = Math.floor(a0 / SPLIT); i <= i1; i++) {
+        const k = j * s + i,
+          around = [heights[k], heights[k + 1], heights[k + s], heights[k + s + 1]],
+          [low, high] = [Math.min(...around), Math.max(...around)]
+        let some = false,
+          open = false
+        for (let n = 0; n < SPLIT * SPLIT; n++) {
+          const range = mould.levels(i * SPLIT + (n % SPLIT), j * SPLIT + Math.floor(n / SPLIT))
+          if (!range) continue
+          some = true
+          if (range[0] * RISE <= high && (range[1] + 1) * RISE >= low) open = true
+        }
+        if (!some) continue
+        const tile = tileOf((j >> 3) * 1024 + (i >> 3))
+        tile.moulded = true
+        touched.add(tile)
+        if (!open) continue
+        tile.cells.add(k)
+        if (hidden.has(k)) continue
+        hidden.add(k)
+        landscapeSource.ground.cut(k, true)
+      }
+    if (hidden.size) grid.cutMask = hidden
+    return touched
+  }
+  // A stroke made on one land shape goes wherever that shape goes. `from` is where the shape
+  // stood and how it was turned when the stroke was made.
+  const poseOf = ({ x, y, z, yaw = 0 }) => [x, y, z, yaw]
+  function placed(op) {
+    const o = op.from && getDraft().objects.find(({ id }) => id === op.on[0])
+    if (!o || poseOf(o).every((v, i) => Math.abs(v - op.from[i]) < 1e-6)) return op
+    const [x, y, z, yaw] = op.from,
+      turn = T.MathUtils.degToRad((o.yaw ?? 0) - yaw),
+      up = new T.Vector3(0, 1, 0),
+      at = new T.Vector3()
+    return {
+      ...op,
+      path: op.path.map(([a, b, c, ...way]) => [
+        ...at
+          .set(a - x, b - y, c - z)
+          .applyAxisAngle(up, turn)
+          .add(o),
+        ...at.fromArray(way).applyAxisAngle(up, turn),
+      ]),
+      turn: ((((op.turn ?? 0) + o.yaw - yaw) % 360) + 360) % 360,
+    }
+  }
+  // What strokes have dug, for the land shapes to be cut by.
+  function digStrokes() {
+    terrain.dig(
+      getDraft()
+        .volumes.filter((op) => isStroke(op) && op.mode === 'Dig')
+        .map((op) => {
+          const { path } = placed(op),
+            box = strokeBox({ ...op, path }),
+            at = new T.Vector3(),
+            honest = Math.min(1, op.radius / (op.strength * 1.5))
+          return {
+            op,
+            path,
+            box,
+            radius: op.radius,
+            away: (x, y, z) =>
+              box.distanceToPoint(at.set(x, y, z)) || (0.05 - mould.dug(x, y, z)) * honest,
+          }
+        }),
+    )
+  }
+  // Work every stroke in again, in order, with the land as it is now.
+  function remould(except) {
+    mould.clear()
+    share()
+    const volumes = getDraft()
+        .volumes.filter((op) => op !== except)
+        .map(placed),
+      touched = new Set(),
+      boxes = volumes.map((op) => (isStroke(op) ? strokeBox(op) : null))
+    volumes.forEach((op, n) => {
+      if (isStroke(op)) {
+        const box = mould.apply(op)
+        mould.finish()
+        if (box) for (const tile of mark(box)) touched.add(tile)
+      } else if (boxes.some((box, later) => later > n && box && touches(op, box))) mould.bake(op)
+    })
+    digStrokes()
+    standing = around()
+    return touched
+  }
+  const touches = (op, box) =>
+    box.distanceToPoint(new T.Vector3(op.x, op.y, op.z)) < Math.max(tipOf(op).reach, tipOf(op).rise)
+  // The land shapes that strokes were made on, as they were at the time.
+  let standing = ''
+  function around() {
+    const { objects, volumes } = getDraft(),
+      on = new Set(volumes.flatMap((op) => op.on ?? []))
+    return on.size
+      ? JSON.stringify(objects.filter((o) => o.kind === 'Terrain' && on.has(o.id)))
+      : ''
+  }
+  // Share the shapes out between those strokes were made on and the rest.
+  function share() {
+    const { objects, volumes } = getDraft(),
+      on = new Set(volumes.flatMap((op) => op.on ?? [])),
+      shapes = objects.filter((o) => o.kind === 'Terrain')
+    worked.set(shapes.filter((o) => on.has(o.id)))
+    others.set(volumes.some(isStroke) ? shapes.filter((o) => !on.has(o.id)) : [])
+  }
+  // The shapes a stroke at this point works on: any that grow from the ground within its
+  // reach, and one in the air only when it is the one pointed at.
+  function under([x, y, z], radius) {
+    return terrain.list
+      .filter((p) => {
+        const d = p.depthAt(...p.local(x, z))
+        if (!p.floating && !p.arch) return d > -radius
+        if (d < -0.4) return false
+        const inner = Math.max(d, 1e-4),
+          at = p.local(x, z)
+        return y < p.top(inner, ...at) + 0.4 && y > (p.under(inner, ...at) ?? -1e4) - 0.4
+      })
+      .map((p) => p.o.id)
+  }
+  const joinBoxes = (a, b) =>
+    a
+      ? {
+          a0: Math.min(a.a0, b.a0),
+          a1: Math.max(a.a1, b.a1),
+          b0: Math.min(a.b0, b.b0),
+          b1: Math.max(a.b1, b.b1),
+        }
+      : b
+  // Draw a stroke as it is made. `to` takes it to a new point, and `again` redoes it after
+  // its strength has changed. Both say which land shapes to draw again.
+  function draw(op) {
+    const holes = getDraft().volumes.filter((o) => !isStroke(o))
+    // Holes with exact edges become part of the land they are worked into.
+    const crisp = (part) => {
+      const box = strokeBox(part)
+      return holes.filter((o) => !mould.baked(o) && touches(o, box))
+    }
+    mould.start(op)
+    const show = (box) => {
+      if (!box) return
+      for (const tile of mark(box)) render(tile)
+      digStrokes()
+      if (!playing) hold()
+    }
+    return {
+      to(...points) {
+        op.path.push(...points)
+        const fresh = points
+          .flatMap((p) => under(p, op.radius))
+          .filter((id) => !op.on?.includes(id))
+        if (fresh.length) {
+          op.on = [...new Set([...(op.on ?? []), ...fresh])]
+          const { objects, volumes } = getDraft(),
+            [only] = objects.filter(({ id }) => id === op.on[0])
+          if (op.on.length === 1) op.from = poseOf(only)
+          else delete op.from
+          const known = new Set(volumes.flatMap((o) => (o === op ? [] : (o.on ?? []))))
+          if (fresh.some((id) => !known.has(id))) {
+            // The numbers have to hold this shape too, so work everything in again.
+            for (const tile of redraw(op)) render(tile)
+            for (const hole of crisp(op)) mould.bake(hole)
+            mould.start(op)
+            return show(mould.apply(op))
+          }
+        }
+        const more = crisp({ ...op, path: op.path.slice(-1 - points.length) })
+        if (!more.length) return show(points.map(mould.to).filter(Boolean).reduce(joinBoxes, null))
+        mould.undo()
+        for (const hole of more) mould.bake(hole)
+        show(mould.apply(op))
+      },
+      again: () => show(mould.again()),
+      end: () => mould.finish(),
+    }
+  }
+  // The solid stretches at one spot, or how they were before the stroke being drawn.
+  const solidAt = (x, z, before = false) => {
+    const y = surface.baseHeight(x, z)
+    return spans(x, z, y, before) ?? [[-Infinity, y]]
+  }
+  // Which way the land faces around a point, evened out over the size of a brush.
+  function facing(p, size) {
+    const n = new T.Vector3()
+    for (let j = -4; j <= 4; j++)
+      for (let i = -4; i <= 4; i++) {
+        const [dx, dz] = [(i / 4.4) * size, (j / 4.4) * size],
+          tall = Math.sqrt(size * size - dx * dx - dz * dz)
+        if (!(tall > 0)) continue
+        for (const [a, b] of solidAt(p.x + dx, p.z + dz, true)) {
+          const lo = Math.max(a - p.y, -tall),
+            hi = Math.min(b - p.y, tall)
+          if (hi <= lo) continue
+          n.x -= dx * (hi - lo)
+          n.y -= (hi * hi - lo * lo) / 2
+          n.z -= dz * (hi - lo)
+        }
+      }
+    return n.lengthSq() < 1e-6 ? n.set(0, 1, 0) : n.normalize()
+  }
+  // Where a line of sight meets the land as it was before the stroke being drawn.
+  function trace({ origin, direction }, near, far) {
+    const p = new T.Vector3(),
+      inside = (t) => {
+        p.copy(origin).addScaledVector(direction, t)
+        return solidAt(p.x, p.z, true).some(([a, b]) => p.y > a && p.y < b)
+      }
+    for (let t = Math.max(0, near); t < far; t += 0.3) {
+      if (!inside(t)) continue
+      let [lo, hi] = [Math.max(0, t - 0.3), t]
+      for (let i = 0; i < 8; i++) {
+        const middle = (lo + hi) / 2
+        if (inside(middle)) hi = middle
+        else lo = middle
+      }
+      return p.copy(origin).addScaledVector(direction, hi).clone()
+    }
+    return null
+  }
   function update(op, defer = false) {
+    if (isStroke(op)) {
+      const box = mould.apply(placed(op))
+      mould.finish()
+      if (!box) return
+      const tiles = mark(box)
+      digStrokes()
+      if (!defer) for (const tile of tiles) render(tile)
+      return
+    }
     const { xGrid: X, zGrid: Z, stride: s } = grid
     const { reach } = tipOf(op)
     const i0 = Math.max(0, Math.floor(axisIndex(op.x - reach, -164, 76)) - 1)
@@ -104,9 +368,7 @@ export function volumes(game, getDraft) {
     const touched = new Set()
     for (let j = j0; j <= j1; j++)
       for (let i = i0; i <= i1; i++) {
-        const key = (j >> 3) * 1024 + (i >> 3)
-        if (!regions.has(key)) regions.set(key, { cells: new Set(), ops: [] })
-        const tile = regions.get(key)
+        const tile = tileOf((j >> 3) * 1024 + (i >> 3))
         if (!touched.has(tile)) {
           tile.ops.push(op)
           touched.add(tile)
@@ -116,29 +378,53 @@ export function volumes(game, getDraft) {
     grid.cutMask = hidden
     if (!defer) for (const tile of touched) render(tile)
   }
+  // Strokes were worked in again, so everything they touched is drawn again.
+  function redraw(except) {
+    const old = [...regions.values()].filter((tile) => tile.moulded)
+    for (const tile of old) {
+      tile.moulded = false
+      reclaim(tile)
+    }
+    const all = new Set([...old, ...remould(except)])
+    if (!except) for (const tile of all) render(tile)
+    return all
+  }
+  // Take out only the squares its holes need.
+  function reclaim(tile) {
+    const { xGrid: X, zGrid: Z, stride: s } = grid,
+      i = (tile.key % 1024) * 8,
+      j = (tile.key >> 10) * 8,
+      iEnd = Math.min(i + 8, X.length - 1),
+      jEnd = Math.min(j + 8, Z.length - 1)
+    for (const k of tile.cells) {
+      hidden.delete(k)
+      landscapeSource.ground.cut(k, false)
+    }
+    tile.cells.clear()
+    for (const op of tile.ops) {
+      const { reach } = tipOf(op),
+        // The same squares update() gives this brush.
+        [u0, u1] = [op.x - reach, op.x + reach].map((x) => axisIndex(x, -164, 76)),
+        [v0, v1] = [op.z - reach, op.z + reach].map((z) => axisIndex(z, -320, -92))
+      for (let b = Math.max(j, Math.floor(v0) - 1); b < jEnd && b <= Math.ceil(v1); b++)
+        for (let a = Math.max(i, Math.floor(u0) - 1); a < iEnd && a <= Math.ceil(u1); a++)
+          claim(tile, op, b * s + a)
+    }
+  }
   // The ground moved inside this box, so draw the holes there again.
   function refresh({ x0, x1, z0, z1 }) {
-    const { xGrid: X, zGrid: Z, stride: s } = grid
+    const box = new T.Box3(new T.Vector3(x0, -1e4, z0), new T.Vector3(x1, 1e4, z1))
+    if (getDraft().volumes.some((op) => isStroke(op) && strokeBox(placed(op)).intersectsBox(box)))
+      redraw()
+    const { xGrid: X, zGrid: Z } = grid
     for (const [key, tile] of regions) {
+      if (tile.moulded) continue
       const i = (key % 1024) * 8,
         j = (key >> 10) * 8,
         iEnd = Math.min(i + 8, X.length - 1),
         jEnd = Math.min(j + 8, Z.length - 1)
       if (X[i] > x1 || X[iEnd] < x0 || Z[j] > z1 || Z[jEnd] < z0) continue
-      for (const k of tile.cells) {
-        hidden.delete(k)
-        landscapeSource.ground.cut(k, false)
-      }
-      tile.cells.clear()
-      for (const op of tile.ops) {
-        const { reach } = tipOf(op),
-          // The same squares update() gives this brush.
-          [u0, u1] = [op.x - reach, op.x + reach].map((x) => axisIndex(x, -164, 76)),
-          [v0, v1] = [op.z - reach, op.z + reach].map((z) => axisIndex(z, -320, -92))
-        for (let b = Math.max(j, Math.floor(v0) - 1); b < jEnd && b <= Math.ceil(v1); b++)
-          for (let a = Math.max(i, Math.floor(u0) - 1); a < iEnd && a <= Math.ceil(u1); a++)
-            claim(tile, op, b * s + a)
-      }
+      reclaim(tile)
       render(tile)
     }
     if (!playing) hold()
@@ -150,7 +436,8 @@ export function volumes(game, getDraft) {
   function rebuild() {
     reset()
     land()
-    for (const op of getDraft().volumes) update(op, true)
+    for (const op of getDraft().volumes) if (!isStroke(op)) update(op, true)
+    remould()
     for (const tile of regions.values()) render(tile)
     if (!playing) hold()
   }
@@ -164,12 +451,34 @@ export function volumes(game, getDraft) {
     const { objects, volumes } = getDraft()
     terrain.set(
       objects.filter((o) => o.kind === 'Terrain'),
-      volumes,
+      volumes.filter((op) => !isStroke(op)),
     )
+    // A shape with strokes on it moved, so they are worked into its new place.
+    if (mould.size && !mould.active && standing !== around()) redraw()
+    else if (mould.size) share()
     if (!playing) hold()
   }
-  function spans(x, z, y) {
+  function spans(x, z, y, before) {
     const tile = tileAt(x, z)
+    if (tile?.moulded) {
+      let shaped = mould.spans(x, z, solid(tile, x, z, y) ?? [[-Infinity, y]], before)
+      const rest = shaped && others.near(x, z).length ? others.add(x, z, y, []) : []
+      if (rest.length) shaped = join(shaped, rest)
+      if (shaped)
+        return tile.ops.length
+          ? column(
+              x,
+              z,
+              y,
+              tile.ops.filter((op) => !mould.baked(op)),
+              shaped,
+            )
+          : shaped
+    }
+    return solid(tile, x, z, y)
+  }
+  // The same without any strokes.
+  function solid(tile, x, z, y) {
     if (!terrain.near(x, z).length) return tile ? column(x, z, y, onGround(tile.ops)) : null
     const plain = [[-Infinity, y]],
       joined = terrain.add(x, z, y, plain)
@@ -195,6 +504,7 @@ export function volumes(game, getDraft) {
     )
   function cut(x, z, y) {
     const tile = tileAt(x, z)
+    if (tile?.moulded) return spans(x, z, y)
     return tile ? column(x, z, y, onGround(tile.ops)) : null
   }
   // Every cut vertex with its open gaps, so liquids can follow tunnels.
@@ -238,16 +548,22 @@ export function volumes(game, getDraft) {
     if (!tileAt(x, z) && !terrain.near(x, z).length) return false
     const base = surface.baseHeight(x, z),
       y = playing ? surface.height(x, z) : (spans(x, z, base)?.at(-1)[1] ?? base)
-    if (y < base - 0.3) return !!out.copy(earth)
-    const shape = terrain.owner(x, z, base, y),
+    if (y < base - 0.3 || (tileAt(x, z)?.moulded && mould.dug(x, y, z) > 0.5))
+      return !!out.copy(earth)
+    // Grown land keeps the look of whatever it grew from.
+    const shape = mould.under(x, y, z) ?? terrain.owner(x, z, base, y),
       { world } = getDraft()
     return !!shape && !!out.set(topColor(shape, groundOf(world), world.ground.color))
   }
   // While editing, the top of the land counts as the ground.
   function hold() {
     grid.volumeContact = grid.volumeSolid = undefined
-    surface.toneAt = hidden.size || terrain.size ? toneAt : undefined
-    grid.volumeFloor = terrain.size ? (x, z, y) => terrain.height(x, z, y) : undefined
+    surface.toneAt = hidden.size || terrain.size || mould.size ? toneAt : undefined
+    grid.volumeFloor =
+      terrain.size || mould.size
+        ? (x, z, y) =>
+            (tileAt(x, z)?.moulded && spans(x, z, y)?.at(-1)[1]) || terrain.height(x, z, y)
+        : undefined
   }
   const blocks = (rise, distance) => rise > 1.15 * distance + 0.001
   // Turn a step into a cliff into a step along it, so the runner slides past
@@ -305,7 +621,7 @@ export function volumes(game, getDraft) {
   function play(active) {
     playing = active
     hold()
-    if (!active || !(hidden.size || terrain.size)) return
+    if (!active || !(hidden.size || terrain.size || mould.size)) return
     // The camera asks about its own spot, not the runner's.
     grid.volumeSolid = (x, y, z) => {
       const ground = surface.baseHeight(x, z),
@@ -346,6 +662,9 @@ export function volumes(game, getDraft) {
     update,
     refresh,
     rebuild,
+    draw,
+    facing,
+    trace,
     land,
     stamp,
     terrain,

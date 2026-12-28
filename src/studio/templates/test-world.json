@@ -317,6 +317,7 @@
     { "id": "shape-steps", "shape": "steps", "at": [-90, 14, 155], "size": [34, 5.25, 34] },
     { "id": "shape-peak", "shape": "peak", "at": [-38, 14, 155], "size": [44, 34, 44] },
     { "id": "shape-boulder", "shape": "boulder", "at": [14, 14, 155], "size": [9, 6, 8] },
+    { "id": "shape-sphere", "shape": "sphere", "at": [14, 16, 128], "size": [14, 14, 14] },
     { "id": "shape-crater", "shape": "crater", "at": [66, 14, 155], "size": [40, 5.5, 40] },
     { "id": "shape-arch", "shape": "arch", "at": [-90, 14, 215], "size": [22, 14, 8] },
     { "id": "shape-island", "shape": "island", "at": [-38, 23, 215], "size": [26, 12, 22] },

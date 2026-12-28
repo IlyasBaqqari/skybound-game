@@ -12,6 +12,11 @@ export function createLand(studio) {
   const marks = new WeakMap()
   let marked = 0
   const mark = (item) => marks.get(item) ?? (marks.set(item, ++marked), marked)
+  // A stroke that digs changes while it is drawn.
+  const holeMark = (hole) =>
+    hole.op
+      ? [mark(hole.op), hole.path.length, hole.op.strength, hole.path[0]].join(':')
+      : mark(hole)
   const brief = (key, value) => (key === 'strokes' && value ? mark(value) : value)
   // Changes when the ground under a shape does, and not for brushwork elsewhere.
   function soilUnder({ o: { x, z }, reach }) {
@@ -55,7 +60,7 @@ export function createLand(studio) {
         soilUnder(own) +
         base +
         material.uuid +
-        JSON.stringify([o, around, studio.volume.terrain.holes(own).map(mark)], brief),
+        JSON.stringify([o, around, studio.volume.terrain.holes(own).map(holeMark)], brief),
       options: {
         terrain: studio.volume.terrain,
         ground: surface.baseHeight,

@@ -1,4 +1,5 @@
 import { brushLimits } from '../../worlds/format/brush.js'
+import { strokeLimits } from '../../worlds/format/mould.js'
 import { createStrokes } from './strokes.js'
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
@@ -62,16 +63,20 @@ export function createBrushes(studio) {
       use: { worldRadius: 14, amount: 1, hardness: 0.3 },
     },
     Dig: {
-      help: 'Hollows out whatever you point at. Hold it on a bank to dig a cave.',
-      use: { worldRadius: 5 },
+      help: 'Drag to push the land in, on the ground, a wall or a ceiling. Hold still to go deeper, so holding on a bank digs a cave.',
+      use: { worldRadius: 6, strength: 3, hardness: 0.4 },
+      strength: 'Depth',
       flip: 'Grow',
       ball: true,
+      solid: true,
     },
     Grow: {
-      help: 'Adds land to any side, even underneath a ledge.',
-      use: { worldRadius: 5 },
+      help: 'Drag to build the land out, the way it faces: up from the ground, sideways from a cliff or down from a ledge. Hold still to keep going.',
+      use: { worldRadius: 6, strength: 3, hardness: 0.2 },
+      strength: 'Height',
       flip: 'Dig',
       ball: true,
+      solid: true,
     },
     Tunnel: {
       help: 'Drag from one side of a hill to the other to cut straight through.',
@@ -79,13 +84,19 @@ export function createBrushes(studio) {
       ball: true,
     },
   }
+  const radiusOf = (id) =>
+    sculpting[id].solid
+      ? strokeLimits.radius
+      : sculpting[id].ball
+        ? brushLimits.dig
+        : brushLimits.radius
   const modeOf = (id) => sculpting[id]?.mode ?? id,
     sliders = ['worldRadius', 'strength', 'lift', 'amount', 'hardness']
   // Which tool this press uses. Shift gives the opposite, and Cmd or Ctrl smooths.
   function strokeFor(e = {}) {
     const { flip } = sculpting[studio.brush] ?? {},
       id = e.metaKey || e.ctrlKey ? 'Smooth' : e.shiftKey && flip ? flip : studio.brush
-    return { id, mode: modeOf(id), ball: !!sculpting[id]?.ball }
+    return { id, mode: modeOf(id), ball: !!sculpting[id]?.ball, solid: !!sculpting[id]?.solid }
   }
   let lastBrush = 'Raise'
   let lastLiquid = 'Water'
@@ -104,20 +115,21 @@ export function createBrushes(studio) {
       $('hint').textContent = 'Click the ground to add ' + id.toLowerCase()
       return
     }
-    const { help, use, strength: title, ball } = sculpting[id]
+    const { help, use, strength: title } = sculpting[id]
     // Every tool keeps its own settings.
     for (const key of sliders)
       if (key in (sculpting[studio.brush]?.use ?? {}))
         sculpting[studio.brush].use[key] = +$(key).value
     studio.brush = lastBrush = id
-    $('worldRadius').limit(...(ball ? brushLimits.dig : brushLimits.radius))
+    $('worldRadius').limit(...radiusOf(id))
+    $('strength').limit(...(sculpting[id].solid ? strokeLimits.strength : brushLimits.strength))
     for (const key of sliders) {
       $(key).parentElement.hidden = !(key in use)
       if (key in use) $(key).value = use[key]
       $(key).oninput()
     }
     if (title) $('strengthName').textContent = title
-    $('brushTall').parentElement.hidden = !ball
+    $('brushTall').parentElement.hidden = id !== 'Tunnel'
     $('brushInfo').textContent = help
     tipButtons()
     for (const b of $('brushes').querySelectorAll('button'))
@@ -143,11 +155,12 @@ export function createBrushes(studio) {
       // Nothing holds up the middle of a ring once it is dug.
       b.hidden = ball() && b.dataset.tip === 'ring'
     }
-    $('brushTarget').hidden = studio.brush === 'Grow'
+    const anywhere = !!sculpting[studio.brush]?.solid
+    $('brushTarget').hidden = anywhere
     for (const id of ['Both', 'Ground', 'Shapes'])
       $('target' + id).classList.toggle('on', id.toLowerCase() === target)
-    $('targetInfo').textContent =
-      studio.brush === 'Grow' ? 'Growing adds new land, so it works anywhere.' : targetHelp[target]
+    $('targetInfo').hidden = anywhere
+    $('targetInfo').textContent = targetHelp[target]
   }
   $('brushTips').onclick = (e) => {
     const b = e.target.closest('button')
@@ -169,7 +182,7 @@ export function createBrushes(studio) {
     if (tip !== 'round' && !(ball() && tip === 'ring')) op.tip = tip
     if (turn && (op.tip || stretch !== 1)) op.turn = turn
     if (stretch !== 1) op.stretch = stretch
-    if (ball() && tall !== 1) op.tall = tall
+    if (studio.brush === 'Tunnel' && tall !== 1) op.tall = tall
     return op
   }
   // The three pages of the terrain tool: its tab, and what it shows.
@@ -217,7 +230,8 @@ export function createBrushes(studio) {
   // The ground or a land shape, whichever the pointer meets first.
   function landHit() {
     const ground = studio.volume.hit(studio.ray)
-    if (target === 'ground' && studio.brush !== 'Grow') return { point: ground, shape: null }
+    if (target === 'ground' && !sculpting[studio.brush]?.solid)
+      return { point: ground, shape: null }
     const [shape] = studio.ray.intersectObjects(
       lands()
         .map((o) => models.get(o.id))
@@ -234,14 +248,16 @@ export function createBrushes(studio) {
   // What the sliders say for the stroke in hand. A borrowed tool only brings settings that
   // aren't on show.
   function landSettings() {
-    const { id, ball } = studio.stroking,
+    const { id } = studio.stroking,
       shown = sculpting[studio.brush].use,
       own = sculpting[id].use,
-      read = (key) => (key in shown || !(key in own) ? +$(key).value : own[key]),
-      limit = ball ? brushLimits.dig : brushLimits.radius
+      read = (key) => (key in shown || !(key in own) ? +$(key).value : own[key])
     return {
-      radius: clamp(+$('worldRadius').value, ...limit),
-      strength: clamp(read('strength'), ...brushLimits.strength),
+      radius: clamp(+$('worldRadius').value, ...radiusOf(id)),
+      strength: clamp(
+        read('strength'),
+        ...(sculpting[id].solid ? strokeLimits.strength : brushLimits.strength),
+      ),
       amount: clamp(read('amount'), 0, 1),
       lift: read('lift'),
       hardness: clamp(read('hardness'), 0, 0.95),

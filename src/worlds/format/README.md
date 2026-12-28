@@ -40,7 +40,7 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `collectibles`, `pickups` | `id` and `at`. Pickups also have a `kind`: `Jump`, `Dash`, `Run` or `Flow bolt` |
 | `platforms`, `props` | `style` is a key in [styles.js](styles.js). Both can have a `material`, `color`, `sideColor`, `effect` and [`form`](#form). Platforms can also have `guides`, `ink`, `arrows` and `paint`, and props `"solid": true` and `"repeat": true`, which fills their size with whole copies |
 | `terrain` | Land shapes. See [terrain](#terrain) and [materials](#materials) |
-| `strokes`, `dug` | Brush [strokes](#strokes) on the ground, applied in order, and balls that hollow out or add to the ground and land shapes |
+| `strokes`, `dug` | Brush [strokes](#strokes) on the ground, applied in order, and [digging and growing](#dug), which can make caves and overhangs |
 | `pools` | Water or lava. Each fills the hollow around it up to `at[1]` |
 | `paths` | Ground paths: `style`, `width` and `[x, z]` `points` |
 | `views` | Camera views. The first five become the arrival tour |
@@ -93,7 +93,7 @@ A land shape is described by a few numbers, so it stays sharp at any size and th
 
 | Key | What it does |
 | --- | --- |
-| `shape` | `hill`, `ridge`, `plateau`, `mesa`, `ramp`, `steps`, `peak`, `spire`, `dune`, `boulder`, `crater`, `arch` or `island` |
+| `shape` | `hill`, `ridge`, `plateau`, `mesa`, `ramp`, `steps`, `peak`, `spire`, `dune`, `boulder`, `sphere`, `crater`, `arch` or `island` |
 | `surface`, `sides` | Keys in [surfaces.js](surfaces.js). `surface` is `ground` unless set, which matches the world. `sides` is `auto`, which suits the surface |
 | `seed` | Any whole number up to `9999`. Each one gives a different uneven pattern. Without it, the pattern comes from the `id` |
 | `edge` | How much of the shape its sides take up. `0` is a sheer drop, `1` slopes all the way to the middle |
@@ -120,8 +120,8 @@ A land shape is described by a few numbers, so it stays sharp at any size and th
 
 - Shapes turn level, with `yaw`. They can't tip over.
 - Runners can climb a slope of about 1.1 metres up for each metre along, and step up 0.8 metres. Steeper land slides them back down.
-- `dug` cuts land shapes as well as the ground. The hole stays where it is if the shape moves.
-- A stroke can have a `tip` from [brush.js](brush.js), with `turn` in degrees and `stretch`. Dug balls also take `tall`. `target` is `ground` or `shapes` when a stroke only applies to one.
+- `dug` works on land shapes as well as the ground. See [dug](#dug).
+- A stroke can have a `tip` from [brush.js](brush.js), with `turn` in degrees and `stretch`. Balls in `dug` also take `tall`. `target` is `ground` or `shapes` when a stroke only applies to one.
 
 ## Landscape
 
@@ -149,6 +149,15 @@ A land shape is described by a few numbers, so it stays sharp at any size and th
 ```
 
 A stroke with a `path` of `[x, z]` points moves the land under it once, however it was drawn. `mode` is `Raise`, `Lower`, `Flatten`, `Smooth`, `Restore`, `Plateau`, `Slope`, `Roughen` or `Terrace`. `level` is the height `Flatten` and `Plateau` work to, and where a `Slope` starts. `end` is where the slope finishes. Strokes with an `at` instead of a `path` are single stamps.
+
+## Dug
+
+Each item in `dug` has an `id`, a `mode` of `Dig` or `Grow` and a `radius`, and is one of two kinds:
+
+- **A stroke** has a `path` of `[x, y, z, nx, ny, nz]` points: a place on the land's surface, then the way the land faces there. It moves that surface in or out by `strength` metres, evenly along the path, with `hardness` for its edges. `on` lists the land shapes it was made on. Shapes that aren't listed are left alone. A stroke on a single shape moves and turns with it, and `from` is the `[x, y, z, yaw]` that shape had when the stroke was made.
+- **A ball** has `at` instead, and cuts or adds a sphere with crisp edges. Studio's Tunnel makes a row of them.
+
+[mould.js](mould.js) works out the strokes and [volume.js](volume.js) draws and collides with the result.
 
 ## Materials
 

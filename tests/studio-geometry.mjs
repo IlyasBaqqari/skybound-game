@@ -318,6 +318,144 @@ for (const [id, { layer, islands, cover }] of Object.entries(landscapes)) {
   }
 }
 
+// Dig and Grow move the land's own surface the way it faces, evenly, and leave no gaps.
+{
+  // A 40 m high cliff over ground at 10 m, or an island in the air.
+  function land(high, objects = []) {
+    const surface = createGrid({ region: { wide: true } }),
+      { grid, heights } = surface,
+      X = (grid.xGrid = grid.zGrid = surface.wideGrid),
+      s = (grid.stride = X.length),
+      geometry = new T.PlaneGeometry(800, 800, s - 1, s - 1).rotateX(-Math.PI / 2),
+      { position } = geometry.attributes
+    for (let k = 0; k < s * s; k++) {
+      heights[k] = high(X[k % s])
+      position.setXYZ(k, X[k % s], heights[k], X[Math.floor(k / s)])
+    }
+    for (const name of ['color', 'cliff'])
+      geometry.setAttribute(name, new T.Float32BufferAttribute(position.count * 3, 3))
+    geometry.computeVertexNormals()
+    const material = new T.MeshBasicMaterial(),
+      ground = createGround(new T.Group(), { geometry, material, grid, heights }),
+      ground0 = { surface: 'grass', cover: 'grass' },
+      draft = { objects, volumes: [], world: { ground: ground0, climate: 'highland' } },
+      scene = new T.Scene()
+    ground.editable()
+    const volume = volumes(
+      {
+        terrain: { surface },
+        landscapeSource: { ground },
+        display: { scene },
+        actor: { pos: new T.Vector3(0, 10, 0) },
+      },
+      () => draft,
+    )
+    volume.land()
+    const spans = (x, z) => {
+        const y = surface.baseHeight(x, z)
+        return volume.spans(x, z, y) ?? [[-Infinity, y]]
+      },
+      draw = (mode, radius, strength, ...path) => {
+        const id = mode + draft.volumes.length,
+          op = { id, mode, path: [], radius, strength, hardness: 0.5 },
+          live = (draft.volumes.push(op), volume.draw(op))
+        for (const point of path) live.to(point)
+        live.end()
+        return op
+      }
+    return { surface, draft, volume, scene, spans, draw }
+  }
+  const near = (a, b, off = 0.25) => assert.ok(Math.abs(a - b) < off, a + ' is not ' + b)
+  {
+    const { surface, spans, draw, volume, scene, draft } = land((x) => (x < 0 ? 40 : 10))
+    draw('Grow', 5, 3, [30, 10, 0, 0, 1, 0], [32, 10, 0, 0, 1, 0], [30, 10, 0, 0, 1, 0])
+    for (const x of [29, 30.5, 32]) near(spans(x, 0)[0][1], 13)
+    near(surface.height(31, 0), 13)
+    const way = volume.facing(new T.Vector3(-1, 25, 0), 4),
+      out = way.toArray().map((v) => +v.toFixed(3) || 0)
+    assert.ok(way.x > 0.9, 'a cliff faces out')
+    draw('Dig', 5, 8, [-1, 25, 0, ...out])
+    const cave = spans(-4, 0)
+    assert.equal(cave.length, 2)
+    near(cave[1][1], 40)
+    assert.ok(cave[0][1] < 23 && cave[1][0] > 27)
+    draw('Grow', 5, 6, [-1, 25, 30, ...out])
+    assert.ok(spans(3, 30).length === 2 && spans(3, 30)[1][1] < 32, 'a shelf hangs from the wall')
+
+    // Straight down, a ray goes into the land once more than it comes out.
+    const faces = []
+    scene.updateMatrixWorld()
+    scene.traverse((mesh) => {
+      const at = mesh.geometry?.attributes.position
+      if (!at) return
+      for (let n = 0; n < at.count; n += 3)
+        faces.push([0, 1, 2].map((m) => new T.Vector3().fromBufferAttribute(at, n + m)))
+    })
+    let leaks = 0
+    for (let x = -11.03; x < 7; x += 0.71)
+      for (let z = -7.01; z < 37; z += 1.37) {
+        let net = 0
+        for (const [a, b, c] of faces) {
+          const [u, v, w] = [
+            [a, b],
+            [b, c],
+            [c, a],
+          ].map(([p, q]) => (q.x - p.x) * (z - p.z) - (q.z - p.z) * (x - p.x))
+          if (u < 0 && v < 0 && w < 0) net++
+          else if (u > 0 && v > 0 && w > 0) net--
+        }
+        // Squares nothing reached still belong to the ground itself.
+        if (net !== 1 && net !== 0) leaks++
+      }
+    assert.equal(leaks, 0)
+
+    // What is loaded from a file is what was drawn.
+    const spots = [-9, -4, -1.5, 2, 4, 30.5].flatMap((x) => [0, 1.7, 30].map((z) => [x, z])),
+      drawn = spots.map(([x, z]) => spans(x, z)),
+      file = write({ ...read(emptyWorld({ id: 'clay', name: 'Clay' })), volumes: draft.volumes }),
+      again = read(JSON.parse(print(file))).volumes
+    assert.deepEqual(
+      again.map(({ mode, path }) => [mode, path]),
+      draft.volumes.map(({ mode, path }) => [mode, path]),
+    )
+    draft.volumes = again
+    volume.rebuild()
+    spots.forEach(([x, z], i) =>
+      spans(x, z).forEach((span, n) => near(span[1], drawn[i][n][1], 0.01)),
+    )
+  }
+  {
+    // On thin land only the side being worked on moves, and the marks go where the land goes.
+    const island = {
+        ...{ kind: 'Terrain', id: 'i', shape: 'island', x: 0, y: 30, z: 0, w: 30, h: 12, d: 30 },
+        yaw: 0,
+      },
+      { spans, draw, volume } = land(() => 5, [island]),
+      [low, high] = spans(-6, 0)[1]
+    const dug = draw('Dig', 5, 3, [-6, high, 0, 0, 1, 0])
+    assert.deepEqual(dug.on, ['i'])
+    near(spans(-6, 0)[1][0], low, 0.6)
+    near(spans(-6, 0)[1][1], high - 3, 0.6)
+    const under = spans(3, 2)[1][0]
+    draw('Grow', 5, 4, [3, under, 2, 0, -1, 0])
+    near(spans(3, 2)[1][0], under - 4, 0.6)
+    // What was done to a shape moves and turns with it.
+    Object.assign(island, { x: 100, y: 33, yaw: 90 })
+    volume.land()
+    assert.deepEqual(spans(3, 2), [[-Infinity, 5]])
+    near(spans(102, -3)[1][0], under - 1, 0.7)
+    near(spans(100, 6)[1][1], high, 0.7)
+  }
+  {
+    const ball = { kind: 'Terrain', id: 'b', shape: 'sphere', x: 0, y: 20, z: 0, w: 14, h: 14 },
+      { spans } = land(() => 5, [{ ...ball, d: 14, yaw: 0, rough: 0, bumps: 0, corner: 1 }]),
+      [, [low, high]] = spans(0, 0)
+    near(low, 20, 0.5)
+    near(high, 34, 0.5)
+    const side = spans(5, 0)[1]
+    near(side[1] - side[0], 2 * Math.sqrt(49 - 25), 1)
+  }
+}
 // Every kind of stroke keeps its path, height and end through a file, on the ground and on a
 // shape, and changes the ground the same way afterwards.
 {
@@ -412,5 +550,5 @@ for (const [id, { layer, islands, cover }] of Object.entries(landscapes)) {
 }
 
 console.log(
-  'Studio geometry passed: both grids, connected and separate basins, rim clipping, ray parity, all six local face drags, packed land, holes without gaps, landscapes',
+  'Studio geometry passed: both grids, connected and separate basins, rim clipping, ray parity, all six local face drags, packed land, holes without gaps, landscapes, digging and growing, bent and tilted hitboxes',
 )

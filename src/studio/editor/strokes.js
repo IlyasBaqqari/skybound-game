@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { fitTerrain } from '../../worlds/format/assets.js'
 import { brushLimits, tipOf } from '../../worlds/format/brush.js'
+import { strokeLimits } from '../../worlds/format/mould.js'
 import { strokeOnGround } from '../../worlds/format/sculpt.js'
 
 const { lerp } = T.MathUtils
@@ -191,28 +192,68 @@ export function createStrokes(studio) {
     studio.shorelineDirty = true
   }
 
-  // ---- Holes and lumps
-  function ball(p, mode) {
-    const { radius, tip, target } = settings(),
+  // ---- Digging and growing
+  // The stroke follows the land as it was when you pressed, so going over a spot twice
+  // doesn't move it twice.
+  let mould = null
+  function press(p, mode) {
+    const { radius, strength, hardness, tip } = settings(),
       now = performance.now(),
-      { lastStamp } = studio
-    if (studio.draft.volumes.length >= 800) return full()
-    if (
-      lastStamp &&
-      (now < studio.nextStamp ||
-        // Holding still keeps going the way you look, a little deeper each time.
-        lastStamp.distanceTo(p) < radius * 0.12)
-    )
-      return
-    if (!lastStamp) change(true)
+      { ray } = studio.ray
+    if (mould) {
+      mould.missed = now < mould.next && p
+      if (mould.missed) return
+    }
+    if (!mould) {
+      if (studio.draft.volumes.length >= 800) return full()
+      const op = { mode, path: [], radius, strength, hardness, ...tip }
+      change(true)
+      studio.draft.volumes.push(op)
+      mould = { op, live: studio.volume.draw(op), base: strength, still: now, next: 0 }
+    }
+    const { op, live, base } = mould,
+      { clientX, clientY } = studio.held,
+      resting = mould.at?.[0] === clientX && mould.at[1] === clientY,
+      room = (op.strength + radius) * 2,
+      along = ray.origin.distanceTo(p),
+      spot = resting ? null : studio.volume.trace(ray, along - room, along + room),
+      last = op.path.at(-1),
+      far = spot && last ? Math.hypot(spot.x - last[0], spot.y - last[1], spot.z - last[2]) : 0
+    mould.at = [clientX, clientY]
+    if (spot && (!last || far > Math.max(0.3, radius * 0.2))) {
+      if (op.path.length >= strokeLimits.points) return
+      // A quick flick leaves a long gap, so follow the land between the two.
+      const steps = last ? Math.min(12, Math.ceil(far / (radius * 0.6))) : 1,
+        points = []
+      for (let i = 1; i <= steps; i++) {
+        const sight = ray.clone()
+        if (i < steps)
+          sight.direction.lerpVectors(mould.sight, ray.direction, i / steps).normalize()
+        const at = i < steps ? studio.volume.trace(sight, along - room, along + room) : spot
+        if (!at) continue
+        const way = studio.volume.facing(at, Math.max(1.5, radius * 0.7))
+        points.push([...at.toArray(), ...way.toArray()].map(tidy))
+      }
+      live.to(...points)
+      mould.sight = ray.direction.clone()
+      mould.still = now
+      mould.grew = null
+    } else if (last && now - mould.still > pause) {
+      const passed = Math.min(0.25, (now - (mould.grew ?? now)) / 1000)
+      mould.grew = now
+      if (!passed) return
+      op.strength = Math.min(strokeLimits.strength[1], op.strength + base * growth * passed)
+      op.strength = tidy(op.strength)
+      live.again()
+      $('landReadout').textContent =
+        (op.mode === 'Dig' ? 'In ' : 'Out ') + op.strength.toFixed(1) + ' m'
+    } else return
     studio.lastStamp = p.clone()
-    const op = { x: p.x, y: p.y, z: p.z, radius, mode, ...tip }
-    if (mode === 'Dig' && target !== 'both') op.target = target
-    add([op])
+    refit([op])
     grass.touch(p.x, p.z, radius)
     motion()
-    // Big holes take longer to draw, so leave the page room to breathe.
-    studio.nextStamp = now + Math.max(200, (performance.now() - now) * 2.5)
+    // Big strokes take longer to draw, so leave the page room to breathe.
+    mould.next = now + (performance.now() - now) * 1.5
   }
   function add(ops) {
     studio.draft.volumes.push(...ops)
@@ -224,7 +265,9 @@ export function createStrokes(studio) {
   function refit(ops) {
     const { terrain } = studio.volume
     studio.refitLand(
-      lands().filter((o) => terrain.holes(terrain.find(o.id)).some((op) => ops.includes(op))),
+      lands().filter((o) =>
+        terrain.holes(terrain.find(o.id)).some((hole) => ops.includes(hole.op ?? hole)),
+      ),
     )
   }
 
@@ -282,7 +325,7 @@ export function createStrokes(studio) {
     if (!p) return
     const { mode } = studio.stroking
     if (mode === 'Tunnel') return aim(p)
-    if (mode === 'Dig' || mode === 'Grow') return ball(p, mode)
+    if (mode === 'Dig' || mode === 'Grow') return press(p, mode)
     if (!stroke) {
       begin(mode, p, shape)
       stroke.grows = ['Raise', 'Lower', 'Roughen'].includes(mode)
@@ -291,6 +334,15 @@ export function createStrokes(studio) {
   }
   function lift() {
     if (bore) drill()
+    if (mould) {
+      if (mould.missed && studio.held) {
+        mould.next = 0
+        press(mould.missed, mould.op.mode)
+      }
+      mould.live.end()
+      if (!mould.op.path.length) studio.draft.volumes.pop()
+    }
+    mould = null
     stroke = null
   }
   return { paint, lift }
