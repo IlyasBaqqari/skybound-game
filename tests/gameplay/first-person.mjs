@@ -1,8 +1,10 @@
 // The first person view: its switch, a still camera while the runner fidgets, steps that show,
-// and the face leading the view in a crash.
+// the view turning with kicks and slides, going under with a dive, and following the face in a
+// crash.
 import { existingPlayer } from '../helpers/existing-player.mjs'
 import { baseURL, injectMain, launchBrowser } from '../helpers/browser.mjs'
 import assert from 'node:assert/strict'
+const { abs } = Math
 const browser = await launchBrowser()
 try {
   const page = await browser.newPage()
@@ -21,6 +23,7 @@ try {
   const run = (m, ...a) => page.evaluate(([m, a]) => window.qa[m](...a), [m, a])
   assert.equal((await run('go', 30)).on, false, 'third person to begin with')
   const outside = await run('go', 1)
+  assert(abs(await run('kick')) < 1e-6, 'a wall kick leaves the outside view alone')
   assert.equal(await run('flip'), 'true')
   const inside = await run('go', 30)
   assert(inside.on && inside.away < 0.6 && outside.away > 4, 'the view moves to the eyes')
@@ -35,14 +38,25 @@ try {
     'steps show: ' + JSON.stringify({ walk, superRun }),
   )
   assert(superRun.steps > walk.steps * 1.5, 'quicker in a Super Run')
+  // The view swings round to a kick or a slide, unless the player looks the other way.
+  assert(abs(await run('kick')) > 2.9, 'a wall kick turns the view round')
+  assert(abs(await run('kick', -0.1)) < 1.2, 'unless they turn against it')
+  const slides = await run('slides')
+  assert(slides.length > 4, 'enough slides: ' + slides.length)
+  for (const off of slides) assert(off < 0.35, 'a slide faces downhill: ' + slides)
   // Wading in only leaves droplets. Water runs down the view after a jump in, then stops.
   const wade = await run('swim', -0.9, 0)
   assert(wade.most === 0 && wade.drops === 1, 'droplets alone when wading: ' + JSON.stringify(wade))
+  assert(wade.lowest > 0, 'the view stays up when wading: ' + wade.lowest)
   const dive = await run('swim', 1, -9)
+  assert(dive.lowest < -0.15 && dive.height > 0.1, 'under with a dive: ' + JSON.stringify(dive))
   assert(
     dive.most > 0.9 && dive.wet === 0 && dive.drops === 1,
     'running water after a dive: ' + JSON.stringify(dive),
   )
+  // A Super Run throws spray at the view over water and none over land.
+  const spray = await run('spray')
+  assert(spray.sea > 0.9 && spray.land === 0, 'spray over water: ' + JSON.stringify(spray))
   // Each power tints the view for as long as it carries the runner.
   const tints = await run('tints')
   for (const [move, { during, after }] of Object.entries(tints))
@@ -60,6 +74,8 @@ try {
       gap > 0 && away < 0.6,
       'clear of the surface and with the head: ' + JSON.stringify({ spot, gap, away }),
     )
+  // Lava closes over the view, in place of the glow used from outside, and goes on respawning.
+  assert.deepEqual(await run('lava'), { early: false, covered: true, glow: '0', after: false })
   assert.equal(await run('flip'), 'false')
   assert.equal((await run('go', 2)).on, false)
   assert.equal(await run('headSize'), 1, 'the head is back')
@@ -136,6 +152,70 @@ function harness() {
       for (let i = 0; i < 60; i++) step()
       return { bob: range(heights), steps }
     },
+    // Straight into a tall wall and off it. Returns how far the view turned, less any looking
+    // the player did against it.
+    kick(own = 0) {
+      const wall = platforms.find(
+        (p) => p.kind === 'house' && p.y - height(p.x + p.w / 2 + 1, p.z) > 7,
+      )
+      const press = (code, on) =>
+        dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code }))
+      spawn()
+      step()
+      const x = wall.x + wall.w / 2 + 0.45
+      pos.set(x, min(wall.y - 3, height(x, wall.z) + 4), wall.z)
+      player.apex = player.camY = pos.y
+      player.ground = null
+      player.vx = player.vy = player.vz = player.grace = 0
+      const from = (player.yaw = Math.PI / 2 - 0.01)
+      press('KeyW', true)
+      for (let i = 0; i < 4; i++) step()
+      press('Space', true)
+      for (let i = 0; i < 30; i++) {
+        step()
+        if (i > 2 && i < 14) player.yaw -= own
+      }
+      press('Space', false)
+      press('KeyW', false)
+      const turned = player.yaw - from
+      if (!player.kicked) throw Error('no kick')
+      spawn()
+      for (let i = 0; i < 30; i++) step()
+      return turned
+    },
+    // Dropped onto steep hills facing up them. Returns how far off downhill the view ends up.
+    slides() {
+      const result = []
+      for (let i = 1; i < 40000 && result.length < 8; i++) {
+        const x = (((i * 0.754877) % 1) * 2 - 1) * 300,
+          z = (((i * 0.569841) % 1) * 2 - 1) * 300
+        const slope = (r) => [
+          (height(x + r, z) - height(x - r, z)) / 2 / r,
+          (height(x, z + r) - height(x, z - r)) / 2 / r,
+        ]
+        if (water.wet(x, z)) continue
+        if (![0.3, 1, 2, 4].every((r) => abs(hypot(...slope(r)) - 1.8) < 0.4)) continue
+        if (platforms.some((p) => hypot(p.x - x, p.z - z) < p.w / 2 + p.d / 2 + 6)) continue
+        spawn()
+        step()
+        pos.set(x, height(x, z) + 0.05, z)
+        player.apex = player.camY = pos.y
+        player.vx = player.vy = player.vz = 0
+        player.yaw = Math.atan2(-slope(1)[0], -slope(1)[1])
+        let held = 0,
+          off = 0
+        for (let k = 0; k < 150 && held < 60; k++) {
+          step()
+          held = player.sliding ? held + 1 : 0
+          const { x, z } = player.fall
+          off = Math.acos(min(1, -x * Math.sin(player.yaw) - z * Math.cos(player.yaw)))
+        }
+        if (held === 60) result.push(off)
+      }
+      spawn()
+      for (let i = 0; i < 30; i++) step()
+      return result
+    },
     // Into Mirror Lake from a height above the surface, then a few seconds of treading water.
     swim(above, vy) {
       const from = pos.clone()
@@ -149,18 +229,48 @@ function harness() {
       player.vy = vy
       player.apex = pos.y
       player.ground = null
-      let most = 0
+      let most = 0,
+        lowest = Infinity,
+        height = 0
       for (let i = 0; i < 400; i++) {
         step()
         most = max(most, lens.wet.value)
+        height = camera.position.y - water.waterAt(camera.position.x, camera.position.z)
+        lowest = min(lowest, height)
       }
       if (!player.swimming) throw Error('not swimming')
-      const result = { most, wet: lens.wet.value, drops: lens.drops.value }
+      const result = { most, lowest, height, wet: lens.wet.value, drops: lens.drops.value }
       pos.copy(from)
       player.vx = player.vy = player.vz = 0
       player.apex = pos.y
       for (let i = 0; i < 240; i++) step()
       if (lens.drops.value) throw Error('the droplets did not dry')
+      return result
+    },
+    spray() {
+      const from = pos.clone()
+      let lens
+      scene.traverse((m) => {
+        if (m.material?.uniforms?.rush) lens = m.material.uniforms
+      })
+      const most = (x, z) => {
+        pos.set(x, max(height(x, z), water.wet(x, z) ? water.waterAt(x, z) : -Infinity) + 0.1, z)
+        player.apex = player.camY = pos.y
+        player.vx = player.vy = player.vz = 0
+        startSurf(12)
+        let most = 0
+        for (let i = 0; i < 40; i++) {
+          step()
+          most = max(most, lens.drops.value)
+        }
+        powerState.surfTime = 0
+        return most
+      }
+      const result = { land: most(60, 60), sea: most(-250, 15) }
+      pos.copy(from)
+      player.vx = player.vy = player.vz = 0
+      player.apex = pos.y
+      for (let i = 0; i < 240; i++) step()
       return result
     },
     tints() {
@@ -283,6 +393,26 @@ function harness() {
         result.push({ spot: p.kind || 'deck', gap, away })
       }
       return result
+    },
+    lava() {
+      region.selectedWorld = 2
+      build(0)
+      for (let i = 0; i < 30; i++) step()
+      let lens
+      scene.traverse((m) => {
+        if (m.material?.uniforms?.dim && m.material.uniforms.open) lens = m
+      })
+      const early = lens.visible
+      pos.set(-262, 24, -270)
+      player.apex = pos.y
+      player.ground = null
+      for (let i = 0; i < 200 && !player.crash; i++) step()
+      if (!player.crash?.burning) throw Error('missed the lava')
+      for (let i = 0; i < 60; i++) step()
+      const covered = lens.visible && lens.material.uniforms.open.value < -1,
+        glow = $('boost').style.opacity
+      for (let i = 0; i < 300; i++) step()
+      return { early, covered, glow, after: lens.visible }
     },
     crash() {
       const y = pos.y
