@@ -830,7 +830,7 @@ const visor = createVisor({
   abilities,
   incline: runIncline,
 })
-const lensWater = createLensWater({ scene, camera, player, powerState, water, pos })
+const lensWater = createLensWater({ scene, camera, player, powerState, terrain })
 const view = createView({
   actor,
   terrain,

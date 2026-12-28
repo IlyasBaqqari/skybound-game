@@ -123,17 +123,12 @@ export function createFirstPerson({ controls, chase, camera, actor, water }) {
     jolt = fresh ? 0 : thrown ? Math.max(0, jolt - dt / 0.12) : 1
     eye.lerp(from.copy(pos).add(offset), jolt)
     // Face down, it stops just above whatever they've landed on. Rough rock and trim stand a
-    // little proud of the shapes used for this.
-    const { burning, floor } = player.crash,
-      space = room(0.1)
-    if (burning) eye.y = Math.max(eye.y, floor + space)
-    else if (water.wet(eye.x, eye.z)) {
-      // Afloat, it stays on top of the water. If they sink, it goes under with them.
-      const surface = water.waterAt(eye.x, eye.z),
-        above = Math.max(eye.y, surface + settings.overWater)
-      eye.y = lerp(eye.y, above, smoothstep(eye.y - surface, -0.5, -0.15))
+    // little proud of the shapes used for this. Lava takes the eyes down with the head, and has
+    // closed over the view by then.
+    if (!player.crash.burning) {
+      float()
+      chase.keepClear(eye, room(0.1))
     }
-    chase.keepClear(eye, space)
     camera.position.copy(eye)
     camera.near = mechanics.camera.near.eyes
     thrown = true
@@ -159,6 +154,14 @@ export function createFirstPerson({ controls, chase, camera, actor, water }) {
     const height = player.swimming ? Math.max(settings.afloat, goal.y - 0.1) : settings.height
     from.set(-sin(yaw) * settings.ahead, height, -cos(yaw) * settings.ahead)
     goal.lerp(from, smoothstep(steady, 0, 1))
+  // Afloat, the eyes stay on top of the water. If the runner goes under, so do they.
+  function float() {
+    if (!water.wet(eye.x, eye.z)) return
+    const surface = water.waterAt(eye.x, eye.z),
+      above = Math.max(eye.y, surface + settings.overWater)
+    eye.y = lerp(eye.y, above, smoothstep(eye.y - surface, -0.2, 0))
+  }
+
     // Strides and trembling are smoothed away. Rolls, dives and tumbles are followed closely.
     const rate = powerState.hover
       ? 4
@@ -226,8 +229,7 @@ export function createFirstPerson({ controls, chase, camera, actor, water }) {
     if (!player.climb)
       eye.y = Math.max(eye.y, chase.height(eye.x, eye.z) + mechanics.camera.near.tight * 1.5)
     chase.keepClear(eye, room())
-    if (water.wet(eye.x, eye.z))
-      eye.y = Math.max(eye.y, water.waterAt(eye.x, eye.z) + settings.overWater)
+    float()
 
     // Lean with the body in turns, along walls and in a fall.
     const side = wrap(runner.rotation.y - yaw)

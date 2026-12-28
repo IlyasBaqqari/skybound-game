@@ -8,11 +8,14 @@ const CLEAR = 2.8
 const FOAM = 0.6
 // Seconds for droplets to gather when the runner wades in.
 const GATHER = 1.2
+// A Super Run over water throws up spray, which lands sooner and is blown off faster.
+const SPRAY = 0.45
 
 // Water over the view in first person. It has no colour of its own: it bends and softens the
 // picture already drawn behind it, as a wet lens does. A dive washes over everything for a
 // moment, then drains off the edges. Droplets stay for the whole swim and dry on land. The picture is only copied while it's needed.
-export function createLensWater({ scene, camera, player, powerState, water, pos }) {
+export function createLensWater({ scene, camera, player, powerState, terrain }) {
+  const { water, seaFloor } = terrain
   const uniforms = {
     view: { value: null },
     aspect: { value: 1 },
@@ -21,8 +24,11 @@ export function createLensWater({ scene, camera, player, powerState, water, pos 
     bare: { value: 9 },
     // What's left of the running water, from 1 to 0.
     wet: { value: 0 },
-    // Droplets from swimming, from 0 to 1.
+    // Droplets from swimming or spray, from 0 to 1.
     drops: { value: 0 },
+    // How much of it is spray, and how many lives the droplets have been through.
+    rush: { value: 0 },
+    lives: { value: 0 },
     under: { value: 0 },
     foam: { value: 0 },
     sway: { value: 1 },
@@ -36,7 +42,7 @@ export function createLensWater({ scene, camera, player, powerState, water, pos 
       uniforms,
       vertexShader: 'varying vec2 c;void main(){c=position.xy;gl_Position=vec4(c,0.,1.);}',
       fragmentShader: `uniform sampler2D view;
-uniform float aspect,time,bare,wet,drops,under,foam,sway;
+uniform float aspect,time,bare,wet,drops,rush,lives,under,foam,sway;
 varying vec2 c;
 vec2 scale;
 float hash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -78,13 +84,15 @@ float beads(vec2 p){
 // Small drops that land nearer the middle, sit a moment and shrink away. The very centre stays clear.
 float specks(vec2 p){
  vec2 g=p*6.5+3.7,cell=floor(g);
- float life=time*.25+hash(cell+3.3),t=fract(life);
+ float life=lives+hash(cell+3.3),t=fract(life);
  vec2 seed=cell+floor(life)*7.7;
- float keep=step(.74,hash(seed+21.7))*smoothstep(.16,.34,edgeOf((cell+.5-3.7)/6.5));
+ float keep=step(.74-.3*rush,hash(seed+21.7))*smoothstep(.16,.34,edgeOf((cell+.5-3.7)/6.5));
  if(keep<=0.)return 0.;
  vec2 o=fract(g)-.5-(toss(seed)-.5)*.6;
- o.y+=.12*t*t;
- float r=mix(.07,.17,hash(seed+9.1))*smoothstep(0.,.05,t)*(1.-smoothstep(.55,1.,t))*drops;
+ o.y+=.12*t*t*(1.-rush);
+ // The wind pushes spray out towards the edges.
+ o-=normalize(p)*.35*t*t*rush;
+ float r=mix(.07,.17+.09*rush,hash(seed+9.1))*smoothstep(0.,.05,t)*(1.-smoothstep(.55,1.,t))*drops;
  o+=(vec2(noise(g*2.3),noise(g*2.3+40.))-.5)*r*.35;
  o.y*=o.y>0.?.8:1.;
  float k=max(0.,1.-dot(o,o)/max(r*r,1e-5));
@@ -124,7 +132,7 @@ void main(){
  if(under>.003||foam>.003){
   vec2 q=p*1.4+vec2(time*.12,-time*.2);
   vec2 roll=vec2(noise(q)+.4*noise(q*2.3),noise(q+31.)+.4*noise(q*2.3+13.))-.7;
-  bend+=roll*(.045*under+.1*foam)*sway;
+  bend+=roll*(.03*under+.1*foam)*sway;
   blur+=.005*under+.03*foam;
  }
  float a=max(film,max(under,min(1.,foam*3.)));
@@ -132,9 +140,9 @@ void main(){
  vec3 colour=behind(uv+bend/scale*.5,blur);
  colour*=1.+shine;
  colour+=max(0.,shine)*vec3(.5,.6,.65);
- // Water takes the red out first, and closes in with distance.
+ // The world is already lost in the water with distance. This only closes in the edges.
  vec3 deep=mix(vec3(.004,.05,.08),vec3(.03,.2,.25),smoothstep(-1.1,1.1,c.y));
- colour=mix(colour,mix(colour*vec3(.32,.78,.86),deep,.42+.3*smoothstep(.3,1.2,edge)),under);
+ colour=mix(colour,mix(colour*vec3(.8,.96,1.),deep,.06+.3*smoothstep(.4,1.4,edge)),under);
  if(foam>.003){
   // Air dragged down with the runner, streaming back up past them.
   vec2 q=p*vec2(1.7,1.1)-vec2(0.,time*2.2);
@@ -171,11 +179,12 @@ void main(){
     if (!on) {
       mesh.visible = false
       uniforms.under.value = uniforms.foam.value = uniforms.drops.value = 0
+      uniforms.rush.value = 0
       swam = null
       age = CLEAR
       return
     }
-    const { under, foam, wet, bare, drops } = uniforms
+    const { under, foam, wet, bare, drops, rush, lives } = uniforms
     foam.value = Math.max(0, foam.value - dt / FOAM)
     if (swam === false && player.swimming) {
       // Wading in doesn't splash.
@@ -184,16 +193,17 @@ void main(){
       if (force > 0.2) age = 0
     }
     swam = player.swimming
-    // The view stays above water while the runner dips below it, so the water comes to them.
-    const surface = water.wet(pos.x, pos.z) ? water.waterAt(pos.x, pos.z) : -Infinity
-    // In a crash it goes wherever their head does.
-    const over = player.crash ? camera.position.y - 0.1 : pos.y + 1.3
-    const sunk =
-      player.crash?.burning || powerState.surfTime ? 0 : smoothstep(surface - over, 0, 0.5)
-    under.value = damp(under.value, sunk, 14, dt)
+    const { x, y, z } = camera.position,
+      surface = water.wet(x, z) ? water.waterAt(x, z) : -Infinity
+    const sunk = player.crash?.burning ? 0 : smoothstep(surface - y, 0, 0.25)
+    under.value = damp(under.value, sunk, 22, dt)
     // Water only runs after a jump in, and waits for the eyes to come back up.
     age = sunk > 0.5 && age < CLEAR ? 0 : Math.min(CLEAR, age + dt)
-    drops.value = T.MathUtils.clamp(drops.value + (swam ? dt / GATHER : -dt / CLEAR), 0, 1)
+    const spray = powerState.surfTime > 0 && player.ground === seaFloor
+    const gather = spray ? dt / SPRAY : swam ? dt / GATHER : -dt / CLEAR
+    drops.value = T.MathUtils.clamp(drops.value + gather, 0, 1)
+    rush.value = damp(rush.value, spray ? 1 : 0, 5, dt)
+    lives.value = (lives.value + dt * (0.25 + 0.95 * rush.value)) % 160
     wet.value = 1 - age / CLEAR
     // It leaves the middle quickly, then lingers round the edges.
     bare.value = -0.6 + 1.42 * smoothstep(age, 0.1, 0.8) + 0.75 * smoothstep(age, 0.8, CLEAR)
