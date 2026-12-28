@@ -3,7 +3,7 @@ import { brushLimits, readPath, readTip, strokeModes, writePath, writeTip } from
 import { gateStyles } from './gates.js'
 import { readForm, trimForm } from './generic.js'
 import { readLand, writeLand } from './land-file.js'
-import { platformStyles, propStyles } from './styles.js'
+import { platformStyles, propStyles, readMaterials } from './styles.js'
 import { discs, edges, skies, skyLimits } from './sky.js'
 import { effects, surfaces } from './surfaces.js'
 import { bumpsOf, bumpy, limits, seedOf, seeds, shapes } from './terrain.js'
@@ -266,6 +266,18 @@ export function read(file) {
       color: '#ffffff',
     })
   }
+  const madeOf = (item, where, kind) => {
+    const made = (key) =>
+      item[key] == null ? null : one(item[key], Object.keys(surfaces), where + ' "' + key + '"')
+    if (item.material && item.materials) bad(where, 'has both "material" and "materials"')
+    return {
+      material: made('material'),
+      sides: made('sides') ?? undefined,
+      materials:
+        styleOf(kind, item) && readMaterials({ ...item, kind }, item.materials, where, bad),
+    }
+  }
+  const styleOf = (kind, { style }) => (kind === 'Platform' ? platformStyles : propStyles)[style]
   each('platforms', (item, where) => {
     const style = platformStyles[item.style]
     if (!style) bad(where, 'has an unknown style, ' + JSON.stringify(item.style))
@@ -279,10 +291,7 @@ export function read(file) {
       ...looks(item, where, style?.tint ? plainTint(item.material) : '#ffffff'),
       sideColor: colour(item.sideColor, where + ' "sideColor"', null),
       paint: item.paint ?? style?.paint,
-      material:
-        item.material == null
-          ? null
-          : one(item.material, Object.keys(surfaces), where + ' "material"'),
+      ...madeOf(item, where, 'Platform'),
       guides: one(item.guides, guides, where + ' "guides"', 'None'),
       form: readForm(style?.type, item.form, where, bad),
       ink: colour(item.ink, where + ' "ink"', '#fff3cd'),
@@ -313,10 +322,7 @@ export function read(file) {
       repeat: item.repeat === true,
       ...looks(item, where),
       sideColor: colour(item.sideColor, where + ' "sideColor"', null),
-      material:
-        item.material == null
-          ? null
-          : one(item.material, Object.keys(surfaces), where + ' "material"'),
+      ...madeOf(item, where, 'Prop'),
       form: readForm(style?.type, item.form, where, bad),
     })
   })
@@ -667,6 +673,8 @@ export function write(draft) {
         size: size(o),
         turn: turn(o),
         material: o.material || undefined,
+        materials: o.materials,
+        sides: (o.material && o.sides) || undefined,
         paint: o.paint === style.paint ? undefined : o.paint,
         color: o.color === (style.tint ? plainTint(o.material) : '#ffffff') ? undefined : o.color,
         sideColor: o.sideColor ?? undefined,
@@ -696,6 +704,8 @@ export function write(draft) {
       solid: o.solid === !!propStyles[o.style].solid ? undefined : o.solid,
       repeat: o.repeat || undefined,
       material: o.material || undefined,
+      materials: o.materials,
+      sides: (o.material && o.sides) || undefined,
       color: o.color === '#ffffff' ? undefined : o.color,
       sideColor: o.sideColor ?? undefined,
       effect: o.effect ?? undefined,

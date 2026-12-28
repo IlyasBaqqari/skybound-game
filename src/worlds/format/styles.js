@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { of } from '../../core/art.js'
+import { matter, of } from '../../core/art.js'
 import { createGeometry } from '../../core/geometry.js'
 import { createPlatforms } from '../shared/platforms.js'
 import { makeBalloon } from '../shared/balloon.js'
@@ -11,9 +11,17 @@ import { createRiftSite } from '../saffron-rift/construction.js'
 import { createIslandKit } from '../solara-isles/construction.js'
 import { hue } from '../solara-isles/palette.js'
 import { bent, deform } from './deform.js'
-import { buildGeneric, buildSolidPlatform, types } from './generic.js'
-import { coat } from './materials.js'
+import {
+  buildGeneric,
+  buildSolidPlatform,
+  dyedParts,
+  partKeys,
+  partsOfType,
+  types,
+} from './generic.js'
+import { coat, coatParts } from './materials.js'
 import { dress, join, paintFor } from './shading.js'
+import { surfaces } from './surfaces.js'
 
 // Every style calls the builder that made it in the game. A stand-in site at
 // the origin with level ground replaces the world, so new pieces and originals
@@ -300,6 +308,88 @@ function bake(blocks) {
   blocks.updateMatrix()
   return geometry.shape(blocks).applyMatrix4(blocks.matrix)
 }
+// The game's own models don't name their parts, but they do say what each is made of.
+const partOfMatter = {}
+for (const [name, n] of Object.entries(matter))
+  partOfMatter[n] = { blade: 'leaf', grass: 'turf' }[name] ?? name
+const keysByMatter =
+  ({ matter: kinds }) =>
+  (i) =>
+    partOfMatter[kinds.getX(i)]
+const partNames = {
+  wood: 'Timber',
+  stone: 'Stone',
+  plaster: 'Light parts',
+  tiles: 'Roof tiles',
+  paint: 'Painted parts',
+  metal: 'Metal',
+  leaf: 'Leaves',
+  turf: 'Details',
+  crystal: 'Crystal',
+}
+const partNamesIn = {
+  Rooftops: { plaster: 'Walls' },
+  Landmarks: { plaster: 'Walls' },
+  'Rocks and islands': { turf: 'Grass' },
+}
+const found = new Map()
+// What a model is made of, leaving out anything too small to notice.
+function partsOfModel(id, group, model) {
+  if (!found.has(id)) {
+    const { position, matter: kinds } = model.attributes,
+      { index } = model,
+      at = (n) => (index ? index.getX(n) : n),
+      areas = {},
+      [a, b, c] = [new T.Vector3(), new T.Vector3(), new T.Vector3()]
+    let whole = 0
+    for (let n = 0; n < (index ?? position).count; n += 3) {
+      a.fromBufferAttribute(position, at(n))
+      b.fromBufferAttribute(position, at(n + 1)).sub(a)
+      c.fromBufferAttribute(position, at(n + 2)).sub(a)
+      const area = b.cross(c).length(),
+        key = partOfMatter[kinds.getX(at(n))]
+      areas[key] = (areas[key] ?? 0) + area
+      whole += area
+    }
+    const names = { ...partNames, ...partNamesIn[group] },
+      parts = Object.keys(names).filter((key) => areas[key] > whole * 0.03)
+    found.set(id, parts.length > 1 ? parts.map((key) => ({ key, name: names[key] })) : [])
+  }
+  return found.get(id)
+}
+// The parts of a piece that can each have a material. There are none when it is all one thing.
+export function partsOf(o) {
+  if (o.kind === 'Platform') {
+    const { tint, group, w, h, d, paint } = platformStyles[o.style]
+    if (tint) return []
+    const id = 'platform ' + o.style
+    if (found.has(id)) return found.get(id)
+    const { geometry } = buildPlatform({ style: o.style, w, h, d, paint })
+    partsOfModel(id, group, geometry)
+    geometry.dispose()
+    return found.get(id)
+  }
+  const { type, group } = propStyles[o.style]
+  if (!type) return partsOfModel(o.style, group, original(o).geometry)
+  const parts = partsOfType(type, o.form)
+  return parts.length > 1 ? parts : []
+}
+// Check materials written by hand, and say exactly what is wrong.
+export function readMaterials(o, materials, where, bad) {
+  if (materials === undefined || materials === null) return undefined
+  const known = partsOf(o).map(({ key }) => key),
+    kept = {}
+  for (const [key, id] of Object.entries(materials))
+    if (!known.includes(key))
+      bad(
+        where + ' materials.' + key,
+        known.length ? 'is not a part of this piece. It has ' + known.join(', ') : 'has no parts',
+      )
+    else if (!Object.hasOwn(surfaces, id))
+      bad(where + ' materials.' + key, 'must be one of ' + Object.keys(surfaces).join(', '))
+    else kept[key] = id
+  return Object.keys(kept).length ? kept : undefined
+}
 // Built in metres with its base at the origin and its deck at o.h.
 export function buildPlatform(o) {
   const { build, tint, type } = platformStyles[o.style]
@@ -317,7 +407,7 @@ export function buildPlatform(o) {
     body = deform(body, o.form, true)
     body.scale(o.w, o.h, o.d)
   }
-  body = dress(coat(body, o, tint))
+  body = dress(o.materials ? coatParts(body, o, { keysOf: keysByMatter }) : coat(body, o, tint))
   if (o.arrows?.length || (o.guides ?? 'None') !== 'None') {
     const g = new T.Group()
     markings(o, g)
@@ -485,14 +575,16 @@ const unit = (o) => {
   const [{ w, d }] = copies(o)
   return [o.w * w, o.h, o.d * d].map(near)
 }
-const sized = (o) => o.material || types[propStyles[o.style]?.type]?.metric
+const sized = (o) => o.material || o.materials || types[propStyles[o.style]?.type]?.metric
 // What makes one prop's model different from another's.
 export function propKey(o) {
-  if (!o.form && !o.material && !o.effect && !propStyles[o.style]?.type) return ''
+  if (!o.form && !o.material && !o.materials && !o.effect && !propStyles[o.style]?.type) return ''
   return JSON.stringify([
     o.form,
     o.material,
     o.material && o.sideColor,
+    o.material && o.sides,
+    o.materials && Object.entries(o.materials).sort(),
     o.effect,
     sized(o) && unit(o).map((n) => +n.toFixed(3)),
   ])
@@ -502,13 +594,36 @@ function share(geometry) {
   geometry.userData.shared = true
   return dress(geometry)
 }
-function worn(o, source) {
-  const model = bent(o.form) ? deform(source.clone(), o.form) : source.clone()
-  if (!o.material) return share(coat(model, { effect: o.effect }))
+function worn(o, source, type) {
+  // An adjustable piece is bent as it is built.
+  const model = !type && bent(o.form) ? deform(source.clone(), o.form) : source.clone()
+  if (!o.material && !o.materials) return share(coat(model, { effect: o.effect }))
   const [w, h, d] = unit(o),
-    { material, sideColor, effect } = o
+    { material, sides, sideColor, effect } = o
+  if (o.materials) {
+    const names = type && partKeys(type)
+    return share(
+      coatParts(
+        model.scale(w, h, d),
+        { w, d, materials: o.materials, effect },
+        type
+          ? {
+              keysOf:
+                ({ part }) =>
+                (i) =>
+                  names[part.getX(i)],
+              dyed: dyedParts(type, o.form),
+            }
+          : { keysOf: keysByMatter },
+      ).scale(1 / w, 1 / h, 1 / d),
+    )
+  }
   return share(
-    coat(model.scale(w, h, d), { w, d, material, sideColor, effect }).scale(1 / w, 1 / h, 1 / d),
+    coat(model.scale(w, h, d), { w, d, material, sides, sideColor, effect }).scale(
+      1 / w,
+      1 / h,
+      1 / d,
+    ),
   )
 }
 // Props scale as a whole, so keep one unit-sized copy of each. Give a style on
@@ -524,9 +639,8 @@ export function propModel(o) {
   if (model) shaped.delete(id)
   else {
     const { type } = propStyles[o.style]
-    // Its own settings are bent into the model as it is built.
     const levels = type
-      ? [worn({ ...o, form: undefined }, buildGeneric(type, o.form, unit(o)))]
+      ? [worn(o, buildGeneric(type, o.form, unit(o)), type)]
       : usual.levels.map((level) => worn(o, level))
     model = { geometry: levels[0], levels, size: usual.size }
   }

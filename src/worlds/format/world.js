@@ -135,7 +135,7 @@ export function createFileWorlds(game) {
       for (const part of parts)
         platforms.push({ ...part, id: o.id, gate: o.style === 'check' && !region.level })
       // A step made of several parts counts from anywhere on the piece.
-      if (parts.length === 1) decks.set(o.id, platforms.at(-1))
+      if (parts.length === 1 || parts[0].deck) decks.set(o.id, platforms.at(-parts.length))
     }
     scenery.build(of('Platform', 'Prop'))
     scenery.shape(of('Terrain'), landscapeSource.ground.material, {

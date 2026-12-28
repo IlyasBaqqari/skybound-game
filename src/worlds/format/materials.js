@@ -176,11 +176,75 @@ export function flatten(normal, { x, y, z }, boards, across) {
   const along = Math.abs(normal.x) > Math.abs(normal.z) ? z : x
   return boards ? [y, along] : [along, y]
 }
-// Give a piece its material, colours and effect. Without a material it keeps
+// How light a point is, so a new colour can keep the light and dark parts of the old one.
+const brightness = (color, i) => color.getX(i) * 0.3 + color.getY(i) * 0.6 + color.getZ(i) * 0.1
+const shareOf = (bright, usual) => T.MathUtils.clamp(bright / (usual || 1), 0.72, 1.18)
+
+// Give each part of a piece its own material. `parts` says which part a point belongs to,
+// and which parts keep a colour that was chosen for them.
+export function coatParts(
+  source,
+  { w, d, materials, color: chosen, sideColor, effect },
+  { keysOf, dyed },
+) {
+  // A surface is laid out one face at a time, so its faces can't share points.
+  const geometry = source.index ? source.toNonIndexed() : source,
+    { attributes } = geometry,
+    { position, color, facing, matter: kinds } = attributes,
+    { count } = position,
+    keyAt = keysOf(attributes),
+    wash = own(chosen),
+    walls = own(sideColor) ?? wash,
+    plain = effectCode(effect),
+    laid = new Float32Array(count * 3),
+    usual = {}
+  geometry.setAttribute('finish', new T.BufferAttribute(laid, 3))
+  for (let i = 0; i < count; i++) {
+    const sum = (usual[keyAt(i)] ??= [0, 0])
+    sum[0] += brightness(color, i)
+    sum[1]++
+  }
+  for (let i = 0; i < count; i += 3) {
+    const key = keyAt(i),
+      surface = surfaces[materials[key]]
+    A.fromBufferAttribute(position, i)
+    B.fromBufferAttribute(position, i + 1)
+    C.fromBufferAttribute(position, i + 2)
+    N.copy(B).sub(A).cross(edge.copy(C).sub(A)).normalize()
+    const paint = N.y > STEEP ? wash : walls,
+      // Leaves keep their place in the plant there instead.
+      boxed = kinds.getX(i) !== matter.leaf && facing.getZ(i) > 0,
+      share = shareOf(brightness(color, i), usual[key][0] / usual[key][1])
+    let k = i
+    for (const v of [A, B, C]) {
+      laid[k * 3 + 2] = plain
+      if (surface) {
+        const at = flatten(
+          N,
+          { x: v.x + w / 2, y: v.y, z: v.z + d / 2 },
+          surface.pattern === 'planks',
+          w > d,
+        )
+        laid[k * 3] = at[0]
+        laid[k * 3 + 1] = at[1]
+        laid[k * 3 + 2] = code(surface, effect, boxed)
+        kinds.setX(k, matter[surface.matter])
+        if (!boxed) facing.setXYZW(k, 0, 0, 0, 0)
+      }
+      if (surface && !dyed?.has(key)) tone.set(surface.color).multiplyScalar(share)
+      else tone.fromBufferAttribute(color, k)
+      if (paint) tone.multiply(C2.set(paint))
+      color.setXYZ(k, tone.r, tone.g, tone.b)
+      k++
+    }
+  }
+  return geometry
+}
+// Give a piece one material, colours and an effect. Without a material it keeps
 // its own colours, washed with any you choose. Hands back the model to use.
-export function coat(source, { w, d, material, color: chosen, sideColor, effect }, tinted) {
+export function coat(source, { w, d, material, sides, color: chosen, sideColor, effect }, tinted) {
   const top = surfaces[material],
-    side = top && (surfaces[top.sides] ?? top),
+    side = top && (surfaces[sides] ?? surfaces[top.sides] ?? top),
     wash = tinted ? null : own(chosen),
     walls = own(sideColor),
     plain = effectCode(effect)
@@ -202,10 +266,8 @@ export function coat(source, { w, d, material, color: chosen, sideColor, effect 
     }
     return geometry
   }
-  // Keep the light and dark parts of the original, so its shape still reads.
-  const bright = (i) => color.getX(i) * 0.3 + color.getY(i) * 0.6 + color.getZ(i) * 0.1
   let usual = 0
-  for (let i = 0; i < count; i++) usual += bright(i) / count
+  for (let i = 0; i < count; i++) usual += brightness(color, i) / count
   for (let i = 0; i < count; i += 3) {
     A.fromBufferAttribute(position, i)
     B.fromBufferAttribute(position, i + 1)
@@ -214,7 +276,7 @@ export function coat(source, { w, d, material, color: chosen, sideColor, effect 
     const upper = N.y > STEEP,
       kind = upper ? top : side,
       boxed = facing.getZ(i) > 0,
-      share = tinted ? 1 : T.MathUtils.clamp(bright(i) / (usual || 1), 0.72, 1.18),
+      share = tinted ? 1 : shareOf(brightness(color, i), usual),
       paint = upper ? wash : (walls ?? (side === top ? wash : null)),
       kept = tinted && (upper || (kind === top && !walls))
     let k = i

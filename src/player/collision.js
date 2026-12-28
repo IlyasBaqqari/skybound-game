@@ -92,6 +92,7 @@ export function createCollision({
       player.ground &&
       player.vy <= 0 &&
       p.kind !== 'tree' &&
+      !p.steep &&
       p.y >= feet &&
       p.y <= feet + (p.autoStep ? 1.1 : STEP_HEIGHT) + 0.0001
     )
@@ -165,7 +166,8 @@ export function createCollision({
         Math.abs(axis === 'x' ? player.vz : player.vx) > 4.2
       if (inward < -0.2 || (!assist && (gap > 0.56 || (gap > 0.42 && inward < 0.2)))) continue
       // At a corner prefer a reachable lip to a closer sheer wall.
-      const reachable = p.y - pos.y <= HEAD_HEIGHT && player.apex - pos.y < hardFall(powerState)
+      const reachable =
+        !p.steep && p.y - pos.y <= HEAD_HEIGHT && player.apex - pos.y < hardFall(powerState)
       const rank = gap + (reachable ? 0 : 1)
       if (rank >= best) continue
       best = rank
@@ -184,6 +186,13 @@ export function createCollision({
       return ahead < pos.y - 0.7
     }
     if (player.ground.kind === 'start') return false
+    // A piece made of several boxes only ends where all of them do.
+    const { piece, y } = player.ground
+    if (
+      piece &&
+      localPlatforms().some((p) => p.piece === piece && p.y > y - 0.7 && inside(p, { x, z }))
+    )
+      return false
     return (
       Math.abs(x - player.ground.x) > player.ground.w / 2 ||
       Math.abs(z - player.ground.z) > player.ground.d / 2

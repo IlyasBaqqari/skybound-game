@@ -1,6 +1,13 @@
 import { readForm, trimForm, types } from './generic.js'
 import { own } from './materials.js'
-import { platformStyles, propModel, propStyles, settingsType, typeOf } from './styles.js'
+import {
+  platformStyles,
+  propModel,
+  propStyles,
+  readMaterials,
+  settingsType,
+  typeOf,
+} from './styles.js'
 import { effects, surfaces } from './surfaces.js'
 import { hex } from './hex.js'
 
@@ -336,7 +343,7 @@ export const presetSize = (p) => {
 }
 
 // The parts of a piece that make up its look, without its place or size.
-const parts = ['material', 'color', 'sideColor', 'effect', 'paint']
+const parts = ['material', 'materials', 'sides', 'color', 'sideColor', 'effect', 'paint']
 export function presetOf(o, name, id) {
   const type = typeOf(o),
     preset = { id, name, type, style: o.style, size: [o.w, o.h, o.d].map((n) => +n.toFixed(2)) }
@@ -354,6 +361,8 @@ export function applyPreset(o, preset, sized) {
     plain = style.tint ? (surfaces[preset.material]?.color ?? '#d5a578') : '#ffffff'
   o.style = preset.style
   o.material = preset.material ?? null
+  o.materials = preset.materials ? { ...preset.materials } : undefined
+  o.sides = preset.sides
   o.color = preset.color ?? plain
   o.sideColor = preset.sideColor ?? null
   o.effect = preset.effect ?? null
@@ -363,9 +372,19 @@ export function applyPreset(o, preset, sized) {
   return o
 }
 const look = (o) => {
-  const { type, style, material, color, sideColor, effect, form } = presetOf(o)
-  const order = Object.entries(form ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))
-  return JSON.stringify([type, style, material, color, sideColor, effect, order])
+  const { type, style, material, materials, sides, color, sideColor, effect, form } = presetOf(o),
+    sorted = (set) => Object.entries(set ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))
+  return JSON.stringify([
+    type,
+    style,
+    material,
+    sorted(materials),
+    sides,
+    color,
+    sideColor,
+    effect,
+    sorted(form),
+  ])
 }
 // Whether a piece still looks exactly like a preset.
 export const matches = (o, preset) => look(o) === look(applyPreset({ ...o }, preset))
@@ -384,7 +403,10 @@ export function readPresets(file) {
     else if (!Object.hasOwn(table(p.type), p.style)) bad(where, 'has an unknown style')
     else {
       readForm(table(p.type)[p.style].type, p.form, where, bad)
-      if (p.material && !Object.hasOwn(surfaces, p.material)) bad(where, 'has an unknown material')
+      for (const key of ['material', 'sides'])
+        if (p[key] && !Object.hasOwn(surfaces, p[key])) bad(where, 'has an unknown material')
+      const kind = p.type === 'platform' ? 'Platform' : 'Prop'
+      readMaterials({ kind, style: p.style, form: p.form }, p.materials, where, bad)
       if (p.effect && !Object.hasOwn(effects, p.effect)) bad(where, 'has an unknown effect')
       for (const key of ['color', 'sideColor'])
         if (p[key] && !hex.test(p[key])) bad(where, 'has a colour that is not like #ffaa00')

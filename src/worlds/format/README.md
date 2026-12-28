@@ -75,7 +75,7 @@ A level can be in one of the `levelSets` in `progression.json`, by its `id`. The
 
 - **Any piece** takes `taper`, `bulge`, `twist` (degrees), `bend`, `leanX`, `leanZ`, `rough`, `roughSize` and `seed`.
 - **Blank pieces** have styles that start with `any-`, such as `any-platform` or `any-tree`. Each has settings of its own, listed with their limits in [generic.js](generic.js). A setting the piece doesn't have is reported with the ones it does.
-- Blank platforms, solids, buildings, arches and stairs collide along their outline. Collision ignores bends.
+- Collision follows the shape a piece is given, including bends and tilts. Players run through leaves.
 
 [presets.json](../presets.json) holds the presets saved in Studio, as `id`, `name`, `type`, `style`, `size` and the same look and `form` keys. The ready-made ones are in [presets.js](presets.js). Presets are copied into a piece, so a world file never depends on them.
 
@@ -155,6 +155,8 @@ A stroke with a `path` of `[x, z]` points moves the land under it once, however 
 `ground.surface`, a shape's `surface` and `sides`, and a platform's `material` all use the keys in [surfaces.js](surfaces.js), such as `grass`, `brick` or `ice`. Their patterns are drawn in metres by [materials.js](materials.js), so bricks stay brick sized however far a piece is stretched.
 
 To add one, give it a name, colour and pattern in `surfaces.js`. For a new pattern, name it there and draw it in `materials.js`. Studio's lists pick both up. Materials change how a piece looks, not how it plays.
+
+A platform's `sides` is a second material for its sides. A prop made of several parts can have `materials` instead of `material`, with one for each part, such as `{ "wall": "brick", "roof": "tile", "glass": "crystal" }`. Parts that aren't listed keep their own look. `partsOf` in [styles.js](styles.js) gives the parts of a piece.
 
 `color` changes the main colour and `sideColor` the sides. `effect` is how the piece catches the light: `matte`, `satin`, `gloss`, `metallic`, `glow`, `pearl`, `sparkle` or `glass`. It works over any material. Land and the ground can't be `glass`.
 

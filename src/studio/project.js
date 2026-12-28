@@ -1,6 +1,6 @@
 import { catalog, guideStyles } from '../worlds/format/assets.js'
 import { readForm } from '../worlds/format/generic.js'
-import { platformStyles, propStyles, settingsType } from '../worlds/format/styles.js'
+import { platformStyles, propStyles, readMaterials, settingsType } from '../worlds/format/styles.js'
 import { objectLimit } from '../worlds/format/format.js'
 import { brushLimits, tipNames, strokeModes } from '../worlds/format/brush.js'
 import { effects, surfaces } from '../worlds/format/surfaces.js'
@@ -163,6 +163,10 @@ export function validate({ draft, music }) {
     if (o.kind === 'Prop') check(Object.hasOwn(propStyles, o.style))
     if (o.form) o.form = readForm(settingsType(o), o.form, 'piece', () => check(false))
     check(o.material == null || Object.hasOwn(surfaces, o.material))
+    if (['Platform', 'Prop'].includes(o.kind)) {
+      check(o.sides == null || Object.hasOwn(surfaces, o.sides))
+      o.materials = readMaterials(o, o.materials, 'piece', () => check(false))
+    }
     if (o.kind === 'Terrain') {
       check(Object.hasOwn(shapes, o.shape))
       for (const key of ['surface', 'sides', 'capSurface'])

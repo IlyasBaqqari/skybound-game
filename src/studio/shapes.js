@@ -9,7 +9,8 @@ import {
   readPresets,
   startersOf,
 } from '../worlds/format/presets.js'
-import { settingsType, typeOf } from '../worlds/format/styles.js'
+import { partsOf, settingsType, typeOf } from '../worlds/format/styles.js'
+import { surfaces } from '../worlds/format/surfaces.js'
 import { slug } from '../worlds/format/format.js'
 
 // The shape of one piece: its preset, every setting it has, and the presets you
@@ -40,6 +41,70 @@ export function createShapes($, thumbnail, files, tools) {
     for (const o of same(shown)) {
       const type = settingsType(o)
       o.form = trimForm(type, { ...o.form, [key]: v })
+    }
+  }
+  // Choosing one part's material first gives the others the one the whole piece had.
+  function wear(o, key, id) {
+    const parts = partsOf(o)
+    if (!parts.some((p) => p.key === key)) return
+    const next = {
+      ...(o.materials ?? (o.material && Object.fromEntries(parts.map((p) => [p.key, o.material])))),
+    }
+    if (id) next[key] = id
+    else delete next[key]
+    if (o.material) o.sideColor = null
+    o.material = null
+    o.sides = undefined
+    o.materials = Object.keys(next).length ? next : undefined
+  }
+  // A part of the piece: its material, and its colour when it has one to change.
+  function partRow({ key, name }, f) {
+    const field = key + 'Color',
+      select = el(
+        'select',
+        { ariaLabel: name + ' material' },
+        new Option('Original', ''),
+        ...Object.entries(surfaces).map(([id, s]) => new Option(s.name, id)),
+      ),
+      colour = f && el('input', { type: 'color', ariaLabel: name + ' colour' }),
+      reset =
+        f &&
+        el('button', {
+          className: 'undoOne',
+          title: 'Use the original colour',
+          ariaLabel: 'Use the original colour for ' + name.toLowerCase(),
+          textContent: '↺',
+        }),
+      paint = (v) => {
+        change()
+        edit(field, v)
+        redraw()
+      }
+    select.onchange = () => {
+      change()
+      for (const o of same(shown)) wear(o, key, select.value)
+      redraw()
+    }
+    if (f) {
+      colour.onchange = () => paint(colour.value)
+      reset.onclick = () => paint(f.usual)
+    }
+    return {
+      node: el(
+        'div',
+        { className: 'partRow' },
+        el('span', { textContent: name }),
+        select,
+        ...(f ? [colour, reset] : []),
+      ),
+      show(v, o) {
+        const id = o.material ?? o.materials?.[key] ?? ''
+        select.value = id
+        if (!f) return
+        const own = v !== f.usual
+        colour.value = own ? v : (surfaces[id]?.color ?? v)
+        reset.style.visibility = own ? '' : 'hidden'
+      },
     }
   }
   function row(key, f) {
@@ -115,15 +180,31 @@ export function createShapes($, thumbnail, files, tools) {
     }
     return { node, show }
   }
-  function build(type) {
-    built = type ?? 'original'
+  const looksOf = 'Materials and colours'
+  // The game's own models each have parts of their own.
+  const builtFor = (o) =>
+    settingsType(o) ??
+    'original ' +
+      partsOf(o)
+        .map(({ name }) => name)
+        .join()
+  function build(o) {
+    const type = settingsType(o),
+      made = partsOf(o)
+    built = builtFor(o)
     rows = {}
     const fields = fieldsOf(type),
-      parts = { Shape: [], Colours: [], 'Bend and twist': [] }
+      parts = { [looksOf]: [], Shape: [], 'Bend and twist': [] }
+    if (!type)
+      for (const part of made) {
+        rows[part.key] = partRow(part)
+        parts[looksOf].push(rows[part.key].node)
+      }
     for (const [key, f] of Object.entries(fields)) {
-      rows[key] = row(key, f)
+      const part = f.color && made.find((p) => p.key + 'Color' === key)
+      rows[key] = part ? partRow(part, f) : row(key, f)
       const own = types[type]?.fields[key]
-      parts[f.color ? 'Colours' : own ? 'Shape' : 'Bend and twist'].push(rows[key].node)
+      parts[f.color ? looksOf : own ? 'Shape' : 'Bend and twist'].push(rows[key].node)
     }
     const reset = el('button', { className: 'wide', textContent: 'Reset the shape' })
     reset.onclick = () => {
@@ -138,7 +219,7 @@ export function createShapes($, thumbnail, files, tools) {
             el('p', {
               className: 'note',
               textContent:
-                'One of the game’s own models. Recolour, resize and bend it here, or choose a blank preset to change how it is built.',
+                'One of the game’s own models. Change its materials, resize and bend it here, or choose a blank preset to change how it is built.',
             }),
           ]),
       ...Object.entries(parts)
@@ -159,12 +240,12 @@ export function createShapes($, thumbnail, files, tools) {
     $('presetConfig').hidden = $('formConfig').hidden = !shown
     if (!shown) return
     const type = settingsType(o)
-    if (built !== (type ?? 'original')) build(type)
+    if (built !== builtFor(o)) build(o)
     const form = formOf(type, o.form),
       hidden = idleOf(type, o.form)
     for (const [key, { node, show }] of Object.entries(rows)) {
       node.hidden = hidden.has(key)
-      show(form[key])
+      show(form[key], o)
     }
     choices(o)
   }
@@ -357,18 +438,6 @@ export function createShapes($, thumbnail, files, tools) {
 
   return {
     fields,
-    // What the collision leaves out, if anything.
-    collision(o) {
-      if (o.pitch || o.roll) return 'Collision uses an upright box around the tilted piece.'
-      const f = o.form ?? {}
-      if (['twist', 'bend', 'leanX', 'leanZ', 'bulge', 'rough'].some((k) => f[k]))
-        return o.kind === 'Platform'
-          ? 'The top is solid exactly as it looks. Collision ignores the bend below it.'
-          : 'Collision ignores the bend, so keep it for pieces players only pass.'
-      const type = settingsType(o)
-      if (type === 'platform' || type === 'solid' || types[type]?.boxes) return ''
-      return o.yaw % 90 ? 'Collision uses an upright box around the turned piece.' : ''
-    },
     // The pieces with settings of their own, for the asset library: one to shape yourself for
     // each type, then your presets, then the ready-made ones.
     items: () => {

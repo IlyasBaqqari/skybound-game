@@ -137,8 +137,10 @@ function paintGround(ctx, { climate, own, dim = 1, samples = 690, ...world }, sc
 
 const roofs = { house: '#e8794a', pad: '#8ee1c3', bridge: '#c99a62' }
 function paintPlatforms(ctx, platforms) {
-  for (const p of platforms) {
-    if (p.kind === 'tree' || p.kind === 'start' || p.y < -800) continue
+  for (const part of platforms) {
+    // A piece made of several boxes is drawn once, as a whole.
+    const p = part.plan === undefined ? part : part.plan
+    if (!p || p.kind === 'tree' || p.kind === 'start' || p.y < -800) continue
     const x = p.x - p.w / 2,
       z = p.z - p.d / 2,
       round = min(p.w, p.d) * 0.16

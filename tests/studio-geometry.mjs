@@ -11,7 +11,8 @@ import { emptyWorld, print, read, write } from '../src/worlds/format/format.js'
 import { makeIslands } from '../src/worlds/format/islands.js'
 import { landOf } from '../src/worlds/format/landscape.js'
 import { pullFace } from '../src/studio/extrude.js'
-import { collider } from '../src/worlds/format/assets.js'
+import { collider, colliders } from '../src/worlds/format/assets.js'
+import { propModel } from '../src/worlds/format/styles.js'
 import { createScenery } from '../src/worlds/format/scenery.js'
 import { shapes } from '../src/worlds/format/terrain.js'
 import { angles } from '../src/worlds/shared/pieces.js'
@@ -354,6 +355,60 @@ for (const [id, { layer, islands, cover }] of Object.entries(landscapes)) {
   assert.deepEqual(again, draft)
   assert.equal(draft.brushes.find((b) => b.mode === 'Flatten').y, 17.5)
   assert.equal(draft.brushes.find((b) => b.mode === 'Slope').end, 24)
+}
+// The runner collides with the shape a piece is given, not the box it started as.
+{
+  const piece = {
+    ...{ kind: 'Prop', x: 0, y: 0, z: 0, w: 8, h: 12, d: 8, yaw: 0, pitch: 0, roll: 0, form: {} },
+    ...{ style: 'any-building', color: '#ffffff', solid: true },
+  }
+  for (const change of [{ form: { bend: 0.5 } }, { form: { twist: 60 } }, { roll: 25, yaw: 20 }]) {
+    const o = { ...piece, ...change },
+      geometry = propModel(o)
+        .geometry.clone()
+        .applyMatrix4(
+          new T.Matrix4().compose(
+            new T.Vector3(),
+            new T.Quaternion().setFromEuler(angles(o)),
+            new T.Vector3(o.w, o.h, o.d),
+          ),
+        ),
+      model = new T.Mesh(geometry, new T.MeshBasicMaterial({ side: T.DoubleSide })),
+      ray = new T.Raycaster(),
+      up = new T.Vector3(0, 1, 0),
+      boxes = colliders(o)
+    geometry.computeBoundingBox()
+    const { min, max } = geometry.boundingBox,
+      size = max.clone().sub(min)
+    let wrong = 0,
+      total = 0
+    for (let i = 0; i < 9; i++)
+      for (let j = 0; j < 9; j++)
+        for (let k = 0; k < 9; k++) {
+          const p = new T.Vector3(i + 0.53, j + 0.47, k + 0.51)
+            .divideScalar(9)
+            .multiply(size)
+            .add(min)
+          ray.set(p, up)
+          const drawn =
+              ray.intersectObject(model).reduce((n, h) => n + Math.sign(h.face.normal.y), 0) > 0,
+            felt = boxes.some(
+              (b) =>
+                p.y < b.y &&
+                p.y > b.bottom &&
+                Math.abs(p.x - b.x) < b.w / 2 &&
+                Math.abs(p.z - b.z) < b.d / 2,
+            )
+          total++
+          wrong += drawn !== felt
+        }
+    assert.ok(wrong / total < 0.05, JSON.stringify(change) + ' ' + wrong + ' of ' + total)
+    assert.ok(boxes.length < 420)
+  }
+  // Players run through leaves, and a straight building keeps its plain boxes.
+  const tree = colliders({ ...piece, style: 'any-tree', w: 9, h: 9, d: 9 })
+  assert.ok(tree.every((b) => b.w < 3 && b.d < 3))
+  assert.ok(colliders(piece).length < 9)
 }
 
 console.log(

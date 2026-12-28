@@ -539,3 +539,25 @@ details[open] > summary::after {
 .fold + .fold {
   margin-top: 4px;
 }
+/* One part of a piece: its name, material and colour. */
+.partRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 124px 34px 22px;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+.partRow > select {
+  width: 100%;
+  min-width: 0;
+}
+.partRow > input {
+  width: 34px;
+}
+.partRow > .undoOne {
+  width: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+}

@@ -339,7 +339,6 @@ const inspector = `
  <h3>Position (m)</h3><div class="triple" id="location">${axis('x', 'X')}${axis('y', 'Y')}${axis('z', 'Z')}</div>
  <h3 id="sizeTitle">Size (m)</h3><div class="triple" id="dimensions">${axis('w', 'Width')}${axis('h', 'Height')}${axis('d', 'Depth')}</div>
  <h3>Rotation (°)</h3><div class="triple">${axis('pitch', 'Pitch', ' id="pitchField"')}${axis('yaw', 'Yaw')}${axis('roll', 'Roll', ' id="rollField"')}</div>
- <p class="note" id="boxWarning" hidden></p>
  <label id="hintField">Hint<input id="pieceHint" maxlength="120" placeholder="Where to look"></label>
  <div id="switchBox">
  <label id="solidField" class="check"><span>Solid</span><input type="checkbox" id="solid"></label>
@@ -351,7 +350,8 @@ const inspector = `
  <div id="lookConfig"><h3>Look</h3>
  <div id="colourField" class="pick"><span id="colourName">Colour</span><button id="colourReset" title="Use the original colour">Reset</button><input id="color" type="color" aria-label="Colour"></div>
  ${colour('sideColor', 'Side colour', 'sideReset', ' id="sideField"')}
- <label id="materialField">Material<select id="material"><option value="">From the preset</option>${choices(surfaces)}</select></label>
+ <label id="materialField"><span id="materialName">Material</span><select id="material"><option value="">Original</option><option value="mixed" hidden disabled>Mixed</option>${choices(surfaces)}</select></label>
+ <label id="sidesField">Side material<select id="sides"><option value="">Match the material</option>${choices(surfaces)}</select></label>
  <label id="effectField">Effect<select id="effect">${choices(effects)}</select></label></div>
  <div id="landConfig"><h3>Land</h3>
  <label>Shape<select id="landShape">${choices(shapes)}</select></label>

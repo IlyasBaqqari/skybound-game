@@ -29,6 +29,7 @@ export function instrumentStudio(page) {
         }
       },
       place(){return navigation.resolveArea?.(undefined,pos)?.name},
+      boxes(){return platforms.map(({x,y,z,w,d,bottom})=>({x,y,z,w,d,bottom}))},
       deck(x,z){return platforms.find(p=>p.x===x&&p.z===z)?.y}
     }
   `,

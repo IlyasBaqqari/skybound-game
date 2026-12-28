@@ -1,4 +1,4 @@
-import { platformStyles, paints } from '../../worlds/format/styles.js'
+import { partsOf, platformStyles, paints } from '../../worlds/format/styles.js'
 import { own } from '../../worlds/format/materials.js'
 import { effects, groundOf, surfaces } from '../../worlds/format/surfaces.js'
 import { plainTint } from '../../worlds/format/format.js'
@@ -29,7 +29,14 @@ export function createLook(studio) {
     $('lookConfig').hidden = none
     if (none) return
     $('materialField').hidden = !['Platform', 'Prop'].includes(o.kind)
-    $('material').value = o.material ?? ''
+    const made = ['Platform', 'Prop'].includes(o.kind)
+    // A piece with parts chooses a material for each of them, under Materials and colours.
+    const parts = made ? partsOf(o).filter((p) => !p.unused) : [],
+      worn = new Set(parts.map(({ key }) => o.materials?.[key] ?? ''))
+    $('materialName').textContent = parts.length ? 'All parts' : 'Material'
+    $('material').value = o.material ?? (worn.size > 1 ? 'mixed' : ([...worn][0] ?? ''))
+    $('sidesField').hidden = !made || !o.material || parts.length > 0
+    $('sides').value = o.sides ?? ''
     const usual = o.color === base || (!own(o.color) && styled(o))
     $('colourName').textContent = o.kind === 'Terrain' ? 'Top colour' : 'Colour'
     $('color').value = usual ? base : o.color
@@ -76,7 +83,16 @@ export function createLook(studio) {
       // A plain shape follows its material until it has a colour of its own.
       if (platformStyles[o.style]?.tint && o.color === usualColour(o)) o.color = plainTint(material)
       o.material = material
+      o.materials = undefined
+      if (!material) o.sides = undefined
     }
+    redraw()
+  }
+  $('sides').onchange = () => {
+    const some = everyone().filter((o) => ['Platform', 'Prop'].includes(o?.kind) && o.material)
+    if (!some.length) return
+    change()
+    for (const o of some) o.sides = $('sides').value || undefined
     redraw()
   }
   function swatches(parent, colours, active, pick) {

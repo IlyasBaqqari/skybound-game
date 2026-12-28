@@ -158,9 +158,6 @@ export function createInspector(studio) {
     for (const key of ['x', 'y', 'z', 'w', 'h', 'd', 'pitch', 'yaw', 'roll'])
       $(key).value = round(o[key] ?? 0)
     $('solid').checked = o.solid
-    const warning = area || !o.solid ? '' : studio.forms.collision(o)
-    $('boxWarning').textContent = warning
-    $('boxWarning').hidden = !warning
     gizmo.setRotationSnap(T.MathUtils.degToRad(Number($('angle').value)) || null)
   }
   function groupFields() {

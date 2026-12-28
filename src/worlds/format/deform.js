@@ -183,7 +183,7 @@ export function deform(geometry, form, hung = false) {
 }
 
 // Collects coloured parts and hands back one model. A colour can carry what it
-// is painted on, such as bark, and a part can say otherwise.
+// is painted on, such as bark, and which part of the piece it belongs to.
 export function maker() {
   const parts = [],
     tone = new T.Color(),
@@ -207,6 +207,7 @@ export function maker() {
       'matter',
       new T.BufferAttribute(new Float32Array(count).fill(matter[kind ?? color.kind ?? 'paint']), 1),
     )
+    g.setAttribute('part', new T.BufferAttribute(new Float32Array(count).fill(color.part ?? 0), 1))
     g.deleteAttribute('uv')
     g.deleteAttribute('normal')
     g.applyMatrix4(

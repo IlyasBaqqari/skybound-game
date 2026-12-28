@@ -15,6 +15,7 @@ export function createMinimap(game, tools) {
   ground.width = ground.height = size
   let timer,
     stale = true,
+    since = 0,
     last = '',
     view = { x: 0, z: 0, metres: 1 }
   function paint(samples = 307) {
@@ -90,11 +91,16 @@ export function createMinimap(game, tools) {
   const spot = (x, z) => [x - view.x, z - view.z].map((v) => size / 2 + (v * size) / view.metres)
   function refresh() {
     clearTimeout(timer)
+    // Steady editing puts it off for a second at most.
+    if (!stale || !since) since = performance.now()
     stale = true
-    timer = setTimeout(() => {
-      paint()
-      tools.invalidate()
-    }, 350)
+    timer = setTimeout(
+      () => {
+        paint()
+        tools.invalidate()
+      },
+      Math.max(0, Math.min(350, since + 1000 - performance.now())),
+    )
   }
   const yaw = () => {
     const d = camera.getWorldDirection(tools.vector())

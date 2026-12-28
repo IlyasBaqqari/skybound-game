@@ -2,6 +2,8 @@ import * as T from 'three'
 import { angles } from '../shared/pieces.js'
 import { own } from './materials.js'
 import { crease, dress, paintFor } from './shading.js'
+import { bends, bent } from './deform.js'
+import { hitboxes } from './hitbox.js'
 import { footprint, formOf, slices, types } from './generic.js'
 import {
   buildPlatform,
@@ -109,7 +111,7 @@ const unstretch = (root, { x, y, z }) => root.children[0].scale.set(1 / x, 1 / y
 
 // Real pieces keep their board, brick and arrow sizes at any deck size, so they
 // are built again in metres.
-const looks = ['style', 'material', 'paint', 'color', 'sideColor', 'effect']
+const looks = ['style', 'material', 'materials', 'sides', 'paint', 'color', 'sideColor', 'effect']
 export function fitPlatform(root, o, scale = root.scale) {
   const { x: w, y: h, z: d } = scale,
     key = JSON.stringify([w, h, d, looks.map((k) => o[k]), o.guides, o.ink, o.arrows, o.form])
@@ -234,8 +236,26 @@ function strips(loops, o, scale, bottom, top) {
   }
   return list
 }
-// Everything the runner can touch on a piece. Most need one box. Blank shapes
-// with holes, slices, corners, arches or steps are made of several.
+// A piece's own shape in the world, without the look it was given: leaves stay leaves
+// whatever they are made of.
+function followed(o) {
+  const plain = { ...o, material: null, materials: undefined, effect: null, arrows: [] },
+    { geometry } =
+      o.kind === 'Platform' ? buildPlatform({ ...plain, guides: 'None' }) : propModel(plain),
+    size = o.kind === 'Platform' ? [1, 1, 1] : [o.w, o.h, o.d],
+    list = hitboxes(
+      geometry,
+      new T.Matrix4().compose(
+        new T.Vector3(o.x, o.y, o.z),
+        new T.Quaternion().setFromEuler(angles(o)),
+        new T.Vector3(...size),
+      ),
+    )
+  if (o.kind === 'Platform') geometry.dispose()
+  return list
+}
+// Everything the runner can touch on a piece. Most need one box, or a few along their
+// outline. Anything bent, tilted or uneven follows its model.
 export function colliders(o) {
   const list = o.repeat ? copies(o) : []
   if (list.length > 1) {
@@ -254,12 +274,39 @@ export function colliders(o) {
   }
   const whole = collider(o),
     type = settingsType(o)
-  if (!type || o.pitch || o.roll) return [whole]
+  // The map draws the whole piece once.
+  const parts = (list) =>
+    list.length
+      ? list.map((p, i) => ({
+          ...whole,
+          radius: undefined,
+          ...p,
+          ...(list.length > 1 && { piece: whole, plan: i ? null : whole }),
+        }))
+      : [whole]
+  const tilted = o.pitch || o.roll
+  if (o.kind === 'Platform' && bent(o.form) && !tilted) {
+    // Its top stays exactly as it was, and everything below follows the bend.
+    const flat = Object.fromEntries(Object.entries(o.form).filter(([key]) => !(key in bends))),
+      under = o.y + o.h - Math.min(0.5, o.h / 2),
+      deck = colliders({ ...o, repeat: false, form: flat })
+        .filter((p) => p.y > o.y + o.h - 0.01)
+        .map(({ x, y, z, w, d, radius }) => ({ x, y, z, w, d, radius, bottom: under }))
+    // A route can start its step from a top that is one box.
+    if (deck.length === 1) deck[0].deck = true
+    return parts([
+      ...deck,
+      ...followed(o)
+        .filter((p) => p.bottom < under - 0.05)
+        .map((p) => ({ ...p, y: Math.min(p.y, under) })),
+    ])
+  }
+  const exact = o.kind === 'Platform' ? 1 : type === 'solid' || types[type]?.boxes
+  if (tilted || bent(o.form) || !exact) return parts(followed(o))
+  if (!type) return [whole]
   const f = formOf(type, o.form),
     square = !(o.yaw % 90),
     { boxes } = types[type]
-  const parts = (list) =>
-    list.length ? list.map((p) => ({ ...whole, radius: undefined, ...p })) : [whole]
   if (boxes)
     return parts(
       boxes(f, o).flatMap(([x0, y0, z0, x1, y1, z1]) =>
@@ -279,7 +326,6 @@ export function colliders(o) {
         ).reduce(square ? joined : (list, p) => [...list, p], []),
       ),
     )
-  if (type !== 'platform' && type !== 'solid') return [whole]
   const levels = slices(f, type === 'platform')
   if (circular(o) && o.w === o.d)
     return parts(

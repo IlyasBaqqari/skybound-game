@@ -12,8 +12,9 @@ const num = (name, min, max, usual, step = 0.01, unit) => ({ name, min, max, usu
 const count = (name, min, max, usual) => num(name, min, max, usual, 1)
 const share = (name, usual, min = 0, max = 1) => num(name, min, max, usual, 0.01, '%')
 const pick = (name, options, usual) => ({ name, options, usual })
-// A colour, and what the game's shading takes it for.
-const tone = (name, usual, kind = 'paint') => ({ name, usual, color: true, kind })
+// A colour, and what the game's shading takes it for. Each one is a part of the piece that
+// can have a material of its own, unless it only blends into another colour.
+const tone = (name, usual, kind = 'paint', blend) => ({ name, usual, color: true, kind, blend })
 const flag = (name, usual) => ({ name, usual, flag: true })
 const seed = { name: 'Seed', min: 0, max: 9999, step: 1, usual: 1, seed: true }
 const white = new T.Color('#ffffff')
@@ -284,8 +285,8 @@ export const types = {
       fruit: count('Fruit', 0, 24, 0),
       trunkColor: tone('Trunk', '#8a5233', 'wood'),
       leafColor: tone('Leaves', '#3f9a5a', 'leaf'),
-      tipColor: tone('Upper leaves', '#6cbd5f', 'leaf'),
-      fruitColor: tone('Fruit colour', '#ff6b45'),
+      tipColor: tone('Upper leaves', '#6cbd5f', 'leaf', 'leafColor'),
+      fruitColor: tone('Fruit', '#ff6b45'),
       seed,
     },
     build(m, f, { w, h, d }, rand) {
@@ -428,7 +429,7 @@ export const types = {
       bloom: share('Flower size', 0.3, 0.05, 1),
       stemColor: tone('Stems', '#4f8f45', 'blade'),
       leafColor: tone('Leaves', '#5aa84f', 'leaf'),
-      tipColor: tone('Tips', '#8fce62', 'leaf'),
+      tipColor: tone('Tips', '#8fce62', 'leaf', 'leafColor'),
       bloomColor: tone('Flowers', '#ff8fb4', 'blade'),
       heartColor: tone('Middle', '#ffd35c', 'blade'),
       seed,
@@ -465,12 +466,14 @@ export const types = {
             foot = [cos(a) * out * w * 0.35, 0, sin(a) * out * d * 0.35],
             head = [cos(a) * out * w, high, sin(a) * out * d]
           if (f.kind === 'blades') {
-            blade(m, foot, head, wide * f.width, f.curl * high * 0.5, a, mixed())
+            blade(m, f, foot, head, wide * f.width, f.curl * high * 0.5, a, mixed())
             continue
           }
           const size = wide * f.bloom * (0.8 + rand() * 0.4)
           m.limb(
-            f.kind === 'mushroom' ? new T.Color(f.heartColor).lerp(white, 0.6) : f.stemColor,
+            f.kind === 'mushroom'
+              ? painted(new T.Color(f.heartColor).lerp(white, 0.6), 'paint', f.heartColor.part)
+              : f.stemColor,
             foot,
             [head[0], high - size * 0.2, head[2]],
             f.kind === 'mushroom' ? size * 0.16 : wide * 0.025,
@@ -513,6 +516,7 @@ export const types = {
           if (i % 2 === 0)
             blade(
               m,
+              f,
               foot,
               [head[0] * 1.6, high * 0.45, head[2] * 1.6],
               wide * f.width,
@@ -537,7 +541,7 @@ export const types = {
       ribs: count('Ribs', 4, 14, 9),
       blooms: count('Flowers', 0, 12, 1),
       bodyColor: tone('Body', '#4f9a5b'),
-      ridgeColor: tone('Top', '#79bd66'),
+      ridgeColor: tone('Top', '#79bd66', 'paint', 'bodyColor'),
       bloomColor: tone('Flowers', '#ff7fa8'),
       seed,
     },
@@ -590,7 +594,7 @@ export const types = {
       flat: share('Flat top', 0, 0, 0.9),
       moss: share('Cover on top', 0),
       rockColor: tone('Rock', '#8d929c', 'stone'),
-      darkColor: tone('Lower rock', '#6d727d', 'stone'),
+      darkColor: tone('Lower rock', '#6d727d', 'stone', 'rockColor'),
       mossColor: tone('Cover', '#7fae5a', 'turf'),
       seed,
     },
@@ -635,8 +639,8 @@ export const types = {
       point: share('Pointed part', 0.35, 0.02, 1),
       variety: share('Height variety', 0.5),
       fan: share('Fan out', 0.4, 0, 1.2),
-      baseColor: tone('Base', '#3a9fd0', 'crystal'),
-      tipColor: tone('Tips', '#a8f0ff', 'crystal'),
+      baseColor: tone('Crystal', '#3a9fd0', 'crystal'),
+      tipColor: tone('Tips', '#a8f0ff', 'crystal', 'baseColor'),
       rock: flag('Rock underneath', false),
       rockColor: tone('Rock', '#7b7f8c', 'stone'),
       seed,
@@ -706,7 +710,7 @@ export const types = {
       chimney: flag('Chimney', false),
       base: num('Foundation', 0, 3, 0.3, 0.05, ' m'),
       wallColor: tone('Walls', '#f0d9b5', 'plaster'),
-      roofColor: tone('Roof colour', '#d1573c', 'tiles'),
+      roofColor: tone('Roof', '#d1573c', 'tiles'),
       trimColor: tone('Trim', '#7b4a34', 'wood'),
       glassColor: tone('Windows', '#4d7f9c', 'metal'),
     },
@@ -722,7 +726,7 @@ export const types = {
         solid(g, { sides: f.sides, arc: 360 }, { ...size, h: high }, { top: color, side: color })
         m.add(g.finish(), color, { at: [0, y, 0] })
       }
-      if (f.base) block(painted(f.trimColor, 'stone'), 0, f.base, ring(1.03))
+      if (f.base) block(painted(f.trimColor, 'stone', f.trimColor.part), 0, f.base, ring(1.03))
       block(f.wallColor, 0, top, ring(1))
       const floors = round(f.floors),
         storey = (top - f.base) / floors
@@ -865,7 +869,7 @@ export const types = {
       sides: count('Sides', 3, 16, 8),
       base: share('Base size', 0.3, 0, 1),
       poleColor: tone('Pole', '#3d4a61', 'metal'),
-      headColor: tone('Top colour', '#ffd98a'),
+      headColor: tone('Top', '#ffd98a'),
       trimColor: tone('Trim', '#2a3547', 'metal'),
     },
     build(m, f, { w, h, d }) {
@@ -1010,6 +1014,7 @@ export const types = {
             m.limb(f.railColor, [a, y0, 0], [b, y1, 0], f.rail / 2, f.rail / 2, 4)
         }
     },
+    boxes: (f, { w, h, d }) => [[-w / 2, 0, -d / 2, w / 2, h, d / 2]],
   },
   arch: {
     name: 'Arch',
@@ -1025,7 +1030,7 @@ export const types = {
       cap: num('Cap', 0, 2, 0.3, 0.05, ' m'),
       stoneColor: tone('Stone', '#d8c3a0', 'stone'),
       jointColor: tone('Second stone', '#c7ae87', 'stone'),
-      capColor: tone('Cap colour', '#a9906b', 'stone'),
+      capColor: tone('Cap', '#a9906b', 'stone'),
     },
     build(m, f, { w, h, d }) {
       const leg = w * f.legs,
@@ -1298,7 +1303,7 @@ function fronds(m, f, { crown, cw, cd, n, rand, h, up = 0.07 }) {
     })
   }
 }
-function blade(m, foot, head, wide, curl, a, shade) {
+function blade(m, f, foot, head, wide, curl, a, shade) {
   const list = [],
     side = [-sin(a) * wide * 0.5, cos(a) * wide * 0.5],
     at = (t) => [
@@ -1318,11 +1323,11 @@ function blade(m, foot, head, wide, curl, a, shade) {
       ]
     list.push(...a0, ...b0, ...b1, ...a0, ...b1, ...a1, ...a0, ...b1, ...b0, ...a0, ...a1, ...b1)
   }
-  m.add(tidy(list), '#ffffff', { shade, kind: 'blade' })
+  m.add(tidy(list), f.leafColor, { shade, kind: 'blade' })
 }
 // Colour the faces that look up.
 function mossy(g, f) {
-  const { position, color, matter: kinds } = g.attributes,
+  const { position, color, matter: kinds, part } = g.attributes,
     [a, b, c] = [new T.Vector3(), new T.Vector3(), new T.Vector3()],
     moss = new T.Color(f.mossColor)
   for (let i = 0; i < position.count; i += 3) {
@@ -1334,6 +1339,7 @@ function mossy(g, f) {
     for (let k = i; k < i + 3; k++) {
       color.setXYZ(k, moss.r, moss.g, moss.b)
       kinds.setX(k, matter.turf)
+      part.setX(k, f.mossColor.part)
     }
   }
 }
@@ -1429,8 +1435,30 @@ export function readForm(type, form, where, bad) {
   return Object.keys(kept).length ? kept : undefined
 }
 
-// A colour that knows what it is painted on.
-const painted = (color, kind) => Object.assign(new T.Color(color), { kind })
+// A colour that knows what it is painted on, and which part of the piece it is.
+const painted = (color, kind, part = 0) => Object.assign(new T.Color(color), { kind, part })
+
+// The parts of a piece that can each have a material, in the order models number them.
+export const partKeys = (type) =>
+  Object.keys(types[type]?.fields ?? {})
+    .filter((key) => types[type].fields[key].color)
+    .map((key) => key.slice(0, -5))
+export function partsOfType(type, form) {
+  const { fields } = types[type],
+    unused = idleOf(type, form)
+  return partKeys(type)
+    .filter((key) => !fields[key + 'Color'].blend)
+    .map((key) => ({ key, name: fields[key + 'Color'].name, unused: unused.has(key + 'Color') }))
+}
+// Parts with a colour someone chose, which a material keeps.
+export function dyedParts(type, form = {}) {
+  const { fields } = types[type]
+  return new Set(
+    Object.keys(form)
+      .filter((key) => fields[key]?.color && form[key] !== fields[key].usual)
+      .map((key) => (fields[key].blend ?? key).slice(0, -5)),
+  )
+}
 
 // A finished prop, one unit in each direction, with its base at the origin.
 export function buildGeneric(type, form, size) {
@@ -1438,8 +1466,10 @@ export function buildGeneric(type, form, size) {
     f = formOf(type, form),
     [w, h, d] = def.metric ? size : def.size,
     m = maker()
-  for (const [key, { color, kind }] of Object.entries(def.fields))
-    if (color) f[key] = painted(f[key], kind)
+  partKeys(type).forEach((key, i) => {
+    const field = key + 'Color'
+    f[field] = painted(f[field], def.fields[field].kind, i)
+  })
   def.build(m, f, { w, h, d }, random(f.seed ?? 1))
   const g = crease(m.finish()),
     { position, facing, matter: kinds } = g.attributes
@@ -1467,12 +1497,12 @@ export function slices(f, hung) {
       (i + 1) / tiers,
       1 - f.step * (hung ? 1 - i / (tiers - 1) : i / (tiers - 1)),
     ])
-  if (hung || (!f.dome && abs(f.taper) < 0.1)) return [[0, 1, 1]]
+  if (hung || !f.dome) return [[0, 1, 1]]
   const n = 6
   return Array.from({ length: n }, (_, i) => {
     const t = (i + 0.5) / n,
-      high = (t - (1 - f.dome)) / (f.dome || 1),
-      s = max(0.05, 1 - f.taper * t) * (high > 0 ? sqrt(max(0.02, 1 - high * high)) : 1)
+      high = (t - (1 - f.dome)) / f.dome,
+      s = high > 0 ? sqrt(max(0.02, 1 - high * high)) : 1
     return [i / n, (i + 1) / n, s]
   })
 }
