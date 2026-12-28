@@ -111,7 +111,8 @@ export function createDocuments(studio) {
       studio.routes.reset()
       studio.selected = studio.measuring = studio.gliding = null
       if (!kept?.history) past.length = future.length = 0
-      test.clear()
+      test.clear(studio.simulated)
+      studio.game.spares.clear()
       if (eye) {
         camera.position.copy(eye[0])
         orbit.target.copy(eye[1])

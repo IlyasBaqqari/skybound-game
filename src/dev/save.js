@@ -240,6 +240,29 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
     draft.clear()
   }
 
+  // Studio plays with a finished save. Returns whether one had to be written.
+  function finish(preset) {
+    const finished = () => {
+      const { counts, slots, cleared } = snapshot()
+      return (
+        journey().phase === 'ready' &&
+        slots === 3 &&
+        cleared === medals.length &&
+        worlds.slice(0, legacyCount).every(({ goal }, i) => counts[i] >= goal) &&
+        preset.kit.every((id) => parse(get(equipmentKey), {}).owned?.includes(id))
+      )
+    }
+    if (finished()) return false
+    loadPreset(preset)
+    const ready = finished()
+    if (ready) {
+      writeSave(JSON.parse(exportJson()))
+      backup.adopt()
+    }
+    draft.clear()
+    return ready
+  }
+
   function snapshot() {
     const data = wardrobe()
     const counts = worlds.map((_, world) => collected(world).length)
@@ -290,6 +313,7 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
     exportJson,
     importJson,
     apply,
+    finish,
     snapshot,
     discard: () => draft.clear(),
     get changes() {

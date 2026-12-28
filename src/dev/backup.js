@@ -52,6 +52,10 @@ export const backup = {
     }
     if (!load()?.testing) throw Error('Could not back up your save, so nothing was changed.')
   },
+  // Go back to the save in use, not the one from before it, when a test save ends.
+  adopt() {
+    if (load()?.testing) store(true, readSave())
+  },
   // Without a test save, the save in use is already the real one.
   restore() {
     const kept = load()

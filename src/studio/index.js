@@ -429,6 +429,8 @@ export async function createStudio(game) {
   chrome.onTool(openTool)
   $('devOpen').onclick = () => studio.dev?.open()
   const kept = await store.get('recover').catch(() => null)
+  // An earlier save set up in the developer tools lasts until Studio is opened again.
+  studio.simulated = !!kept?.simulated
   await load(0)
   studio.ready = true
   // The developer tools note Highland's rings as they load, so open it first.
@@ -450,12 +452,15 @@ export async function createStudio(game) {
         draft: studio.draft,
         music: studio.music,
         dirty: studio.dirty,
+        simulated: studio.dev.testing,
         at: test.active ? at : null,
       })
       studio.dirty = false
       location.reload()
     },
   })
+  // Playtests start with everything unlocked. The save is read as the page loads.
+  if (!kept && studio.dev.finish()) return new Promise(() => location.reload())
   if (kept) {
     await store.remove('recover')
     // Highland is already open behind the loading screen.

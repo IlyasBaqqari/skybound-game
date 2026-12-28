@@ -96,6 +96,7 @@ export function createSession({
   function updateAccess() {
     $('outfits').hidden = !journey.ready
   }
+  updateAccess()
 
   function beginGuide() {
     session.paused = true
@@ -176,12 +177,10 @@ export function createSession({
         index = worlds.findIndex((world) => world.id === id)
       if (index >= 0) {
         region.selectedWorld = index
-        updateAccess()
         build(0)
         return
       }
     }
-    updateAccess()
     if (journey.phase === 'welcome' || journey.phase === 'training') {
       if (journey.next) {
         build(journey.next)

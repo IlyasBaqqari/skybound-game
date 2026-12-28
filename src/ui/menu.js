@@ -104,7 +104,8 @@ export function createMenu({
     $('settingsView').hidden = !adjusting
     $('levelLoot').hidden = !finished
     $('choices').hidden = !choose
-    $('progressView').hidden = $('resetProgress').hidden = !tracking
+    $('progressView').hidden = !tracking
+    $('resetProgress').hidden = !tracking || session.studio
     $('pauseActions').hidden = !journey.ready || sheet
     $('pauseRow').hidden = sheet || finalLesson
     $('switches').hidden = !pausing

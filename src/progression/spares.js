@@ -134,5 +134,9 @@ export function createSpares({ region, session, abilities }) {
         else if (!abilities.owns(kind) && here) remove(kind)
       }
     },
+    // Studio only shows them in a playtest.
+    clear() {
+      for (const kind in placed) remove(kind)
+    },
   }
 }

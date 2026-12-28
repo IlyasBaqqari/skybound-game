@@ -1,6 +1,4 @@
 import * as T from 'three'
-import { sliceSlotCost } from '../player/abilities.js'
-import { items as equipmentList } from '../player/equipment.js'
 import { colliders, dispose, role } from '../worlds/format/assets.js'
 import { contains } from '../worlds/shared/areas.js'
 
@@ -29,7 +27,6 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     ended = false,
     away = false,
     real = false,
-    owned = null,
     inside = false
   const collected = new Set()
   const worldProgress = new Set()
@@ -68,19 +65,6 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     resume()
     route = []
   }
-  // Playtests start with every power and item, unless the test save should decide.
-  function lend(on) {
-    if (on) {
-      owned = { has: abilities.has, sliceCount: abilities.sliceCount }
-      abilities.has = () => true
-      abilities.sliceCount = () => sliceSlotCost
-      for (const id of Object.keys(equipmentList)) game.equipment.find(id)
-    } else if (owned) {
-      Object.assign(abilities, owned)
-      owned = null
-    }
-    if (!session.mode && !away) game.spares.refresh()
-  }
   // A world file is already built by the game itself, so nothing is added here.
   // Open ground is a place to stand here, not a fall.
   const standing = (p) => {
@@ -93,7 +77,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     if (active) return
     real = built
     away = built
-    lend($('player').selectedIndex === 0)
+    if (!session.mode && !built) game.spares.refresh()
     initial = standing({ ...point, heading })
     // Levels measure the course from its start, so move that for the test too.
     begun = race.start
@@ -143,7 +127,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
   function exit() {
     if (!active) return
     music.stop()
-    lend(false)
+    if (!away) game.spares.clear()
     // Another world was opened from the developer tools, so none of this is left.
     if (!away) {
       race.start = begun
@@ -279,11 +263,13 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     get active() {
       return active
     },
-    clear() {
+    // A new scene. Everything in it is there to collect, unless the developer tools
+    // set up an earlier save.
+    clear(simulated) {
       worldProgress.clear()
       if (!session.mode)
         for (const r of game.rings) {
-          if (!r.visible) worldProgress.add(r.ringId)
+          if (simulated && !r.visible) worldProgress.add(r.ringId)
           r.visible = true
         }
       if (line) dispose(line)

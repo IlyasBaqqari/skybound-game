@@ -758,6 +758,10 @@ export function mountDevTools(game, host) {
   document.body.dataset.devTools = 'ready'
   return {
     arrive,
+    finish: () => save.finish(PRESETS.find((p) => p.id === 'completionist-100')),
+    get testing() {
+      return backup.testing
+    },
     open: () => {
       $('pause').click()
       if (!overlay.hidden) open(true)

@@ -37,7 +37,7 @@ export function createPlaying(studio) {
     } catch (e) {
       return notify('Cannot play yet · ' + e.message)
     }
-    if ($('player').selectedIndex === 0) forget(studio.draft.world.id)
+    if (!studio.simulated) forget(studio.draft.world.id)
     studio.basins.clear()
     studio.volume.clear()
     layer.visible = false

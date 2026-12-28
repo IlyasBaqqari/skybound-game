@@ -262,9 +262,8 @@ const worldPage = `
  <button id="course" class="wide">Create six decks</button>
  <p class="note">Built above the view centre, with a checkpoint and a finish.</p></div>
  <h3>Playtest</h3>
- <label>Player<select id="player">${options(['Everything unlocked', 'Test save'])}</select></label>
  <label>Starting power<select id="power"><option>None</option>${['Jump', 'Dash', 'Run'].map((kind) => `<option value="${kind}">${pickupName(kind)}</option>`).join('')}</select></label>
- <p class="note">The developer tools edit the test save. Press ${key('`')} in a playtest to open them.</p></section>`
+ <p class="note">You play with everything unlocked. To try an earlier save, press ${key('`')} in a playtest.</p></section>`
 
 const skyId = (k) => 'sky-' + k.replace('.', '-')
 const skySlider = (k, name, step = 0.01) => slider(skyId(k), name, ...skyLimits[k], step)

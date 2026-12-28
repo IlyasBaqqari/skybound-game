@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict'
+import { openStudio } from './helpers/studio.mjs'
+
+// Playtests start as a player who has finished the game. The developer tools can
+// go back to an earlier save, which lasts until Studio is opened again.
+const studio = await openStudio()
+const { page, get, click, open, errors, shot } = studio
+const game = (code) => page.evaluate(code)
+const playing = () =>
+  page.waitForFunction(() => !document.body.classList.contains('editing') && window.skyboundDev)
+const leave = async () => {
+  await click('back')
+  await get('work').waitFor()
+}
+try {
+  await open('Highland Park')
+  await click('play')
+  await playing()
+  const gear = page.locator('#outfits')
+  await gear.waitFor()
+  assert.deepEqual(await game(() => skyboundDev.state().collected.slice(0, 3)), [300, 300, 500])
+  assert.equal(await game(() => skyboundDev.state().slots), 3)
+  assert.match(await get('run').textContent(), /· 0 collectibles/)
+  await shot('player')
+  await gear.click()
+  await page.locator('#wardrobe[open]').waitFor()
+  await shot('player-gear')
+  assert.equal(await page.locator('#wardrobe [data-locked]').count(), 0)
+  await page.keyboard.press('o')
+  await page.waitForFunction(() => !skyboundDev.state().paused)
+  await page.keyboard.press('o')
+  await page.locator('#wardrobe[open]').waitFor()
+  await page.keyboard.press('o')
+
+  // An earlier save, then back in the same playtest.
+  await game(() => skyboundDev.loadPreset('before-first-outfit'))
+  await page.waitForEvent('load')
+  await playing()
+  await page.waitForFunction(() => skyboundDev.state().collected[0] === 29)
+  assert.match(await get('run').textContent(), /· 29 collectibles/)
+  // The tools open again after a preset, over the playtest.
+  await page.keyboard.press('Escape')
+  await leave()
+  await page.reload()
+  await get('browser').waitFor()
+  assert.equal(await game(() => skyboundDev.state().collected[0]), 300)
+  assert.deepEqual(errors, [])
+  console.log('Studio player passed: everything unlocked, gear, earlier saves')
+} catch (e) {
+  await shot('failed-player')
+  throw e
+} finally {
+  await studio.close()
+}
