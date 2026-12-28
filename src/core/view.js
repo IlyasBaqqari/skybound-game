@@ -43,6 +43,7 @@ export function createView({
       away: portal.cutaway || chase.held,
       touring: tour.active,
     })
+    chase.unseen = firstPerson.settled
     updateSpeed(dt)
     const normalFov = camera.fov
     const aim = chase.follow(session.paused ? 0 : dt, {

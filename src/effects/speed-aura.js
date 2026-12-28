@@ -5,6 +5,8 @@ import { firstPersonLens, lensFade, lit, noiseBlock } from './energy.js'
 
 const GHOSTS = 11
 const LIFE = 0.62
+// How far a ghost's shape reaches beyond its joints, in metres.
+const FLESH = 0.6
 
 const skinned = (pars, move) => `#include <common>
 #include <skinning_pars_vertex>
@@ -128,7 +130,8 @@ void main(){
     )
   const ghosts = Array.from({ length: GHOSTS }, () => {
     const uniforms = { fade: { value: 0 }, smear: { value: 0 }, strain: { value: 0 }, wash },
-      bones = frozen()
+      bones = frozen(),
+      bounds = new T.Sphere()
     const parts = [
       // Fill in depth first, so the limbs don't show through each other.
       make(
@@ -164,15 +167,23 @@ void main(){
         1.5,
       ),
     ]
+    // Through the runner's eyes they're nearly always behind, where drawing them is wasted.
+    for (const part of parts) {
+      part.frustumCulled = true
+      part.boundingSphere = bounds
+    }
     return {
       parts,
       bones,
+      bounds,
+      joints: new T.Sphere(),
       fade: uniforms.fade,
       smear: uniforms.smear,
       strain: uniforms.strain,
       age: 1,
     }
   })
+  const spots = skeleton.bones.map(() => new T.Vector3())
   let clock = 0,
     index = 0
   // `gone` is once the runner has blown up: only the ghosts behind them are left.
@@ -201,9 +212,11 @@ void main(){
       ghost.age = 0
       // Each keeps the colour of the moment it was left.
       ghost.strain.value = effort
-      ghost.bones.bones.forEach(({ matrixWorld }, i) =>
-        matrixWorld.copy(skeleton.bones[i].matrixWorld),
-      )
+      ghost.bones.bones.forEach(({ matrixWorld }, i) => {
+        matrixWorld.copy(skeleton.bones[i].matrixWorld)
+        spots[i].setFromMatrixPosition(matrixWorld)
+      })
+      ghost.joints.setFromPoints(spots)
     }
     for (const ghost of ghosts) {
       ghost.age = Math.min(1, ghost.age + dt / LIFE)
@@ -215,7 +228,9 @@ void main(){
       // Each one waits until the runner has left it behind.
       ghost.fade.value =
         0.8 * (1 - ghost.age) ** 1.15 * T.MathUtils.smoothstep(ghost.age, 0.03, 0.1)
-      ghost.smear.value = 0.25 + 1.5 * ghost.age
+      const smear = (ghost.smear.value = 0.25 + 1.5 * ghost.age)
+      ghost.bounds.center.copy(ghost.joints.center).addScaledVector(way, smear / 2)
+      ghost.bounds.radius = ghost.joints.radius + FLESH + smear / 2
     }
   }
 }

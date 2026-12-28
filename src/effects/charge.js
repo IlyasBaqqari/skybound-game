@@ -316,11 +316,18 @@ export function chargeEffect(runner, body, light, boom) {
         const wide = 0.86 + 0.9 * Math.max(0, 1 - t * 4)
         shell.mesh.scale.set(wide, 1.75, wide)
       } else shell.mesh.scale.setScalar(size)
-      // A run leaves its shock wave behind, where it started.
+      // A run leaves its shock wave behind, where it started. The shell only shows from
+      // outside it, so the runner never sees it.
       const stays = firing && now === 'surf'
       shell.show(
         bright,
-        stays ? 0 : flying ? 0.26 * fade : firing ? 0.7 * fade * fade : 0.6 * pop,
+        stays || firstPersonLens.value
+          ? 0
+          : flying
+            ? 0.26 * fade
+            : firing
+              ? 0.7 * fade * fade
+              : 0.6 * pop,
         clock,
       )
 

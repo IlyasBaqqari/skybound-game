@@ -31,6 +31,9 @@ export class FollowCamera {
     this.reach = 1
     // Set while the view is through the runner's eyes, which has its own lens.
     this.firstPerson = false
+    // Set while none of its own view is drawn, when there's no need to look for walls.
+    this.unseen = false
+    this.returning = false
     this.aim = new Vector3()
     this.sample = new Vector3()
   }
@@ -90,6 +93,10 @@ export class FollowCamera {
     camera.position.y -= zoomPose * 0.715
     // Looking at the surface over a diver keeps the bed and banks out of the way.
     aim.set(pos.x, Math.max(pos.y + 1.4, this.driest(pos)), pos.z)
+    if (this.unseen) {
+      this.returning = true
+      return aim
+    }
     if (settings.avoidsWalls) this.avoidObstructions(dt)
     camera.position.y = Math.max(camera.position.y, this.driest(camera.position))
     camera.rotation.set(-angle, yaw + aimTurn, 0, 'YXZ')
@@ -209,7 +216,9 @@ export class FollowCamera {
     }
     // Ease in and out, or grazing the edge of a wall makes it flicker between the two.
     open = Math.max(0.07, open)
-    this.reach = damp(this.reach, open, open < this.reach ? 18 : 6, dt)
+    // Taking over from the runner's eyes, it starts out clear of any wall.
+    this.reach = this.returning ? open : damp(this.reach, open, open < this.reach ? 18 : 6, dt)
+    this.returning = false
     // Easing in can't leave it under the ground, as when they tumble past the foot of a hill.
     if (open < this.reach) {
       const { x, y, z } = sample.copy(aim).lerp(camera.position, this.reach)

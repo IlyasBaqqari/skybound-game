@@ -270,6 +270,10 @@ export function createFirstPerson({ controls, chase, camera, actor, water }) {
     },
     turnBody,
     place,
+    // Whether the view has finished moving in from the follow camera, and no longer needs it.
+    get settled() {
+      return on && !arriving
+    },
     // How close the camera is to being inside the head.
     get inside() {
       return on && arriving < 0.35

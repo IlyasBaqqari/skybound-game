@@ -153,9 +153,11 @@ export function surfTrail(scene, light, speedAura) {
       if (halo.visible) light(tones.glow.getHex(), 0.85 * heat, time)
       // Its glow would wash out the view from inside it. The visor lights the edges instead.
       if (firstPersonLens.value) halo.visible = false
-      halo.position.copy(pos).add(up)
-      halo.material.color.copy(tones.halo)
-      halo.material.opacity = heat * (0.5 + 0.06 * sin(time * 10))
+      if (halo.visible) {
+        halo.position.copy(pos).add(up)
+        halo.material.color.copy(tones.halo)
+        halo.material.opacity = heat * (0.5 + 0.06 * sin(time * 10))
+      }
       // The aura streams up off the runner when they're slow and back when they're fast.
       wash
         .copy(ahead)
