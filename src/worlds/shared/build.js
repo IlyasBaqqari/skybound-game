@@ -115,7 +115,8 @@ export function createWorldBuilder({
       : region.file
         ? fileWorlds.restore()
         : closet.restore(rings, region.worldIndex)
-    portal.place(!session.mode, region.worldIndex, closet.counts)
+    // Studio draws the portal of an open world file itself, wherever it has been moved to.
+    portal.place(!session.mode && !region.editing, region.worldIndex, closet.counts)
     race.started = race.won = false
     update()
     finds.place()

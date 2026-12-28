@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { catalog, gameplay } from '../../worlds/format/assets.js'
-import { objectLimit } from '../../worlds/format/format.js'
+import { objectLimit, pickupName } from '../../worlds/format/format.js'
 import { scatterSpots } from '../groups.js'
 import { trainingRoute } from '../routes.js'
 
@@ -41,7 +41,9 @@ export function createPlacing(studio) {
     select(null)
     studio.asset = kind
     $('hint').textContent =
-      'Place ' + kind.toLowerCase() + ' · Shift-click to repeat · Esc to cancel'
+      'Place ' +
+      (kind === pickupName(kind) ? kind.toLowerCase() : pickupName(kind)) +
+      ' · Shift-click to repeat · Esc to cancel'
     if (kind === 'Collectible' && !studio.draft.world && !session.mode) {
       studio.relocate =
         prior?.kind === 'Collectible'
@@ -172,7 +174,7 @@ export function createPlacing(studio) {
     change()
     const used = names(),
       group = spots.length > 1 ? uid('group', used) : undefined,
-      title = def.name ?? kind
+      title = def.name ?? pickupName(kind)
     let same = studio.draft.world
       ? 0
       : studio.draft.objects.filter((o) => o.name.startsWith(title)).length

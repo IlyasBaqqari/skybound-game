@@ -20,6 +20,9 @@ export const pieceCounts = [4, 8, 12]
 export const powers = ['jump', 'dash', 'surf']
 export const tokens = { ring: 'Ring', coin: 'Coin', slice: 'Slice' }
 export const pickups = ['Jump', 'Dash', 'Run', 'Flow bolt']
+// What players know them as.
+const pickupNames = { Jump: 'Super Jump', Dash: 'Super Dash', Run: 'Super Run' }
+export const pickupName = (kind) => pickupNames[kind] ?? kind
 export const types = ['world', 'level']
 export const pathStyles = ['Road', 'Trail', 'Gravel', 'Sand', 'Stone', 'Dirt']
 const strokes = [...strokeModes, 'Excavate']
@@ -320,7 +323,7 @@ export function read(file) {
   each('pickups', (item, where) =>
     add(one(item.kind, pickups, where + ' "kind"'), {
       id: item.id,
-      name: named(item, item.kind),
+      name: named(item, pickupName(item.kind)),
       group: groupOf(item, where),
       ...place(item, where),
       ...unit,

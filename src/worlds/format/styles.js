@@ -253,7 +253,7 @@ platform('Plain shapes', 'Any', 'round', 'Round', [6, 1, 6], plain('Round'), {
 platform('Plain shapes', 'Any', 'octagon', 'Octagon', [6, 1, 6], plain('Octagon'), custom)
 
 // The blank platform. Its settings shape it.
-platform('Blank', 'Any', 'any-platform', 'Platform', types.platform.size, null, {
+platform('Adjustable', 'Any', 'any-platform', 'Platform', types.platform.size, null, {
   ...custom,
   type: 'platform',
 })

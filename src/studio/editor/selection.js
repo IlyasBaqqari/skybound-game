@@ -184,6 +184,7 @@ export function createSelection(studio) {
     studio.areas.highlight(studio.selected)
     if (studio.areas.visible) studio.areas.renderList()
     studio.hub.render()
+    studio.variants.sync()
     studio.levelHub.render()
     studio.routes.render()
     if (id !== planned) studio.plan.reset()

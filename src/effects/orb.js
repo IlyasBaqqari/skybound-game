@@ -156,3 +156,29 @@ export function createOrb(kind, color) {
     },
   }
 }
+
+// An orb on its own, at its fullest, for Studio to copy, scale and photograph. The ones in play
+// share a material and set it up as each is drawn, which a copy of the mesh would miss.
+export function stillOrb(kind, color) {
+  crystal ??= makeCrystal()
+  const material = new T.ShaderMaterial({
+    ...lit,
+    uniforms: {
+      noise: uniforms.noise,
+      tint: { value: new T.Color(color) },
+      state: { value: new T.Vector4(1, 0, 1.2, emblems[kind]) },
+    },
+    vertexShader: crystal.vertexShader.replace(
+      'position.xy*',
+      'position.xy*length(modelMatrix[0].xyz)*',
+    ),
+    // A saved picture can't be brighter than it is solid, so its flares cover what's behind.
+    fragmentShader: crystal.fragmentShader.replace('flare*.42', 'flare'),
+  })
+  const geometry = square.clone()
+  // Frame the crystal, and let the ends of the flares reach past it.
+  geometry.boundingBox = new T.Box3(new T.Vector3(-1.3, -1.3, 0), new T.Vector3(1.3, 1.3, 0))
+  const mesh = new T.Mesh(geometry, material)
+  mesh.renderOrder = 2
+  return mesh
+}

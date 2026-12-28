@@ -362,6 +362,9 @@ export async function createStudio(game) {
   })
   studio.variants = createLibrary($, native, thumbnail, game, store, {
     presets: studio.forms.items,
+    placed: (kind) =>
+      ['Start', 'Portal'].includes(kind) && studio.draft.objects.find((o) => o.kind === kind),
+    show,
     choose: chooseVariant,
     chooseGameplay,
     notify,

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { positionAsset, gameplay } from '../../worlds/format/assets.js'
 import { platformStyles, paints } from '../../worlds/format/styles.js'
-import { markers } from '../../worlds/format/format.js'
+import { markers, pickupName } from '../../worlds/format/format.js'
 
 const clamp = T.MathUtils.clamp
 const round = (n) => Math.round(n * 100) / 100
@@ -79,7 +79,7 @@ export function createInspector(studio) {
           : o.native
             ? 'Original piece'
             : gameplay.includes(o.kind) || markers[o.kind]
-              ? o.kind
+              ? pickupName(o.kind)
               : 'Placed piece'
     const show = (id, value) => ($(id).hidden = !value)
     show('areaDetails', area)

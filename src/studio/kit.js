@@ -1,26 +1,20 @@
 import * as T from 'three'
-import { Abilities } from '../player/abilities.js'
+import { stillOrb } from '../effects/orb.js'
+import { types as powerTypes } from '../player/abilities.js'
 import { worlds } from '../worlds/registry.js'
 import { markers, rules, tokens } from '../worlds/format/format.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { portalLight } from '../worlds/shared/portal-light.js'
+import { portalModel } from '../worlds/shared/portal-model.js'
 import { milestones } from '../progression/rewards.js'
 import { createBolts } from '../progression/bolts.js'
 import { createTokens } from '../worlds/format/tokens.js'
 
 export function createKit(game) {
   const { collections: c, session, terrain } = game
-  const templates = new Abilities(new T.Group())
-  templates.place('jump', 0, 0, 0)
-  templates.place('dash', 0, 0, 0)
-  templates.placeRun(0, 0, 0)
   const bolts = []
   createBolts({ world: new T.Group(), bolts }).lightning(0, 0, 0)
-  const powers = {
-    'Flow bolt': bolts[0].o,
-    Run: templates.items[2].root,
-    Jump: templates.items[0].root,
-    Dash: templates.items[1].root,
-  }
+  const orbs = { Jump: 'jump', Dash: 'dash', Run: 'surf' }
   const token = createTokens(c)
   const shapes = {
     Ring: [c.ringGeometry, c.gold],
@@ -57,7 +51,8 @@ export function createKit(game) {
       m.scale.setScalar(session.mode ? 1 : style.size)
       return m
     }
-    const obj = powers[kind].clone()
+    if (orbs[kind]) return stillOrb(orbs[kind], powerTypes[orbs[kind]].color)
+    const obj = bolts[0].o.clone()
     obj.traverse((n) => {
       if (n.isMesh) {
         n.geometry = n.geometry.clone()
@@ -92,10 +87,14 @@ export function createKit(game) {
       add(new T.CapsuleGeometry(0.34, 1.1, 4, 12), 0xffb27c, 1.05, 0.2)
       arrow(0.3, 0.5, 0xffffff)
     } else if (kind === 'Portal') {
-      add(new T.CylinderGeometry(5.45, 5.75, 0.48, 48), 0x283552, 0.01)
-      add(new T.CylinderGeometry(3.91, 3.91, 0.11, 48), 0x8496af, 0.235)
-      add(new T.TorusGeometry(4.55, 0.32, 8, 64).rotateX(Math.PI / 2), 0x44ffed, 0.25, 0.7)
-      arrow(0.5, 1, 0x44ffed)
+      const { beam, outer } = portalModel(group)
+      outer.visible = false
+      beam.removeFromParent()
+      beam.geometry.dispose()
+      beam.material.dispose()
+      const tint = new T.Color(0xffad32)
+      portalLight(group).set({ ready: true, inner: 1, outer: 0, tint })
+      arrow(0.6, 0.8, 0x44ffed)
     } else if (kind === 'Route step') {
       // The gate is drawn with the course. This shows the space that counts,
       // which can be any size, so an invisible step is still easy to find.

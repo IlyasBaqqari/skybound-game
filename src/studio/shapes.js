@@ -6,7 +6,6 @@ import {
   matches,
   originalsOf,
   presetOf,
-  presetSize,
   readPresets,
   startersOf,
 } from '../worlds/format/presets.js'
@@ -370,32 +369,21 @@ export function createShapes($, thumbnail, files, tools) {
       if (type === 'platform' || type === 'solid' || types[type]?.boxes) return ''
       return o.yaw % 90 ? 'Collision uses an upright box around the turned piece.' : ''
     },
-    // Blank pieces first, then presets, for the asset library.
+    // The pieces with settings of their own, for the asset library: one to shape yourself for
+    // each type, then your presets, then the ready-made ones.
     items: () => {
-      const item = (category, type, p, note) => ({
-        category,
-        type,
-        name: category === 'Blank' ? types[p.type].name : p.name,
+      const item = (p, name, note) => ({
+        shape: p.type,
+        name,
         note,
         asset: p.id,
         load: () => pieceOf(p),
       })
-      return [
-        ...Object.keys(types).map((type) =>
-          item(
-            'Blank',
-            'Shape it yourself',
-            blank(type),
-            presetSize(blank(type)).join(' × ') + ' m',
-          ),
-        ),
-        ...mine.map((p) => item('Presets', 'My presets', p, types[p.type].name)),
-        ...Object.keys(types).flatMap((type) =>
-          startersOf(type).map((p) =>
-            item('Presets', types[type].name + ' presets', p, 'Fully editable'),
-          ),
-        ),
-      ]
+      return Object.entries(types).flatMap(([type, { name }]) => [
+        item(blank(type), 'Custom ' + name.toLowerCase(), 'Shape your own'),
+        ...mine.filter((p) => p.type === type).map((p) => item(p, p.name, 'My preset')),
+        ...startersOf(type).map((p) => item(p, p.name, 'Adjustable')),
+      ])
     },
   }
 }

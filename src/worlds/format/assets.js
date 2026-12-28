@@ -12,7 +12,7 @@ import {
   propStyles,
   settingsType,
 } from './styles.js'
-import { markers, plainTint } from './format.js'
+import { markers, pickupName, plainTint } from './format.js'
 import { surfaces } from './surfaces.js'
 import { buildTerrain, shapes } from './terrain.js'
 
@@ -66,7 +66,7 @@ export function variant(kind, id, material = null) {
       [w, h, d] = size
     return { ...catalog.Terrain, kind, shape: id, name, w, h, d, ...options }
   }
-  return { ...catalog[kind], kind, name: kind }
+  return { ...catalog[kind], kind, name: pickupName(kind) }
 }
 // What a piece does during a playtest.
 export function role(o) {
@@ -83,7 +83,7 @@ export function makeAsset(o, kit) {
   else if (markers[o.kind]) root.add(kit.marker(o.kind))
   else if (gameplay.includes(o.kind)) {
     const pickup = kit.model(o.kind, o)
-    pickup.position.y = o.kind === 'Collectible' ? 1.13 : o.kind === 'Flow bolt' ? 1.15 : 1.55
+    pickup.position.y = { Collectible: 1.13, 'Flow bolt': 1.15, Run: 1.95 }[o.kind] ?? 1.55
     root.add(pickup)
   }
   root.userData.id = o.id
