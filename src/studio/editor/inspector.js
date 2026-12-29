@@ -67,6 +67,7 @@ export function createInspector(studio) {
     $('work').classList.toggle('selected', !!o && !land)
     $('right').hidden = !o || land
     studio.landBar(land)
+    studio.landscape?.showBar()
     outline.visible = !!o && !isArea() && !land
     if (!o) return
     const area = isArea(),

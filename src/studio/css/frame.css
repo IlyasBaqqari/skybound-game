@@ -135,6 +135,7 @@
 #cam,
 #dock,
 #landBar,
+#scapeBar,
 #fly,
 #testing,
 .popover {
@@ -526,7 +527,7 @@ section {
 }
 
 /* What is selected, along the bottom. The tools sit on top of it, by name only. */
-#landBar {
+:is(#landBar, #scapeBar) {
   position: absolute;
   left: calc(var(--l) + var(--gap) * 2);
   right: var(--gap);
@@ -541,7 +542,7 @@ section {
   border-radius: var(--round-l);
   container-type: inline-size;
 }
-.minimal #landBar {
+.minimal :is(#landBar, #scapeBar) {
   left: var(--gap);
 }
 .land #dock {
@@ -562,13 +563,13 @@ section {
 .land #nav {
   max-height: calc(100% - var(--top) - 164px);
 }
-#landBar > div {
+:is(#landBar, #scapeBar) > div {
   display: flex;
   flex: none;
   align-items: center;
   gap: 10px;
 }
-#landBar > div:not([hidden]) ~ div {
+:is(#landBar, #scapeBar) > div:not([hidden]) ~ div {
   padding-left: 14px;
   border-left: 1px solid var(--line);
 }
@@ -652,7 +653,7 @@ section {
   background: var(--accent);
   color: var(--deep);
 }
-#landBar .slide {
+:is(#landBar, #scapeBar) .slide {
   flex: 1 1 0;
   min-width: 74px;
   margin: 0;
@@ -692,7 +693,7 @@ section {
 #landLook h3 {
   display: none;
 }
-#landBar .ends small {
+:is(#landBar, #scapeBar) .ends small {
   font-size: 11.5px;
   white-space: nowrap;
 }
@@ -730,7 +731,7 @@ section {
 #landNumbers {
   font-variant-numeric: tabular-nums;
 }
-#landBar .popover {
+:is(#landBar, #scapeBar) .popover {
   bottom: calc(100% + 34px);
   cursor: default;
 }
@@ -755,6 +756,65 @@ section {
 }
 #landDetail .slide {
   margin-top: 13px;
+}
+/* The landscape's bar, with every setting it has opening above it. */
+#scapeName {
+  flex: none;
+  max-width: 120px;
+  font-size: 17px;
+  line-height: 1.15;
+}
+#scapeBar #scapeDials {
+  flex: 1 1 0;
+  gap: 18px;
+  min-width: 0;
+  max-width: 920px;
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+}
+#scapeBar #scapeActs {
+  gap: 4px;
+}
+#scapeActs button {
+  height: 38px;
+  min-height: 0;
+}
+#scapeBar #scapeDetail {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0 30px;
+  width: min(940px, calc(100vw - var(--l) - var(--gap) * 10));
+  max-height: calc(100vh - 220px);
+  padding: 4px 22px 16px;
+  overflow: auto;
+}
+#scapeDetail h3 {
+  margin: 14px 0 4px;
+}
+#scapeDetail .slide {
+  grid-template-columns: minmax(max-content, 1fr) minmax(40px, 98px) 48px;
+}
+#scapeDetail label {
+  white-space: nowrap;
+}
+#scapeDetail select {
+  width: min(158px, 54%);
+}
+#landMode button {
+  padding-inline: 4px;
+}
+/* The land shows through while a setting is dragged, with only that setting left over it. */
+#scapeDetail:has(input:active) {
+  background: none;
+  box-shadow: none;
+}
+#scapeDetail:has(input:active) :is(h3, label:not(:has(input:active))) {
+  opacity: 0;
+}
+#scapeDetail .slide:has(input:active) {
+  border-radius: 8px;
+  background: var(--deep);
+  box-shadow: 0 0 0 8px var(--deep);
 }
 @container (max-width: 1190px) {
   #landShape {

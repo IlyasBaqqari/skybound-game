@@ -121,10 +121,10 @@ const terrain = `
  <div id="shapePage"><h3>Build up</h3><div id="shapeCards" class="cards"></div><h3>Carve out</h3><div id="hollowCards" class="cards"></div><h3>Fill</h3><div id="liquidCards" class="cards"></div><h3>Ready-made</h3><div id="wholeCards" class="cards"></div></div>
  <div id="scapePage"><p class="note" id="scapeLegacy">Landscapes are for worlds made in Studio. This original keeps its own ground, which you can still sculpt.</p>
  <div id="scapeFields">
- <div class="pageHead"><h3 id="scapeTitle"></h3><button id="scapeClear" title="Remove the landscape">Clear</button><button id="scapeMore"></button></div>
+ <div class="pageHead"><h3 id="scapeTitle"></h3><button id="scapeMore"></button></div>
  <div id="scapePresets" class="scapes"></div><div id="scapeSpread" class="lines"></div>
- <div class="row scapeActs"><button id="scapeShuffle" title="The same settings, laid out differently">Shuffle</button><button id="scapeVary" title="Six more like the one you have">Variations</button><button id="scapeSurprise" title="Something new altogether">Surprise me</button></div>
- <div id="scapeLayers" class="lines"></div>
+ <div class="row scapeActs"><button id="scapeVary" title="Six more like the one you have">Variations</button><button id="scapeSurprise" title="Something new altogether">Surprise me</button></div>
+ <div id="scapeLayers"></div>
  <h3>Around the world</h3><div id="scapeAround" class="lines"></div>
  <label id="scapeFollow" class="check" title="Keep what you placed standing on the land as it changes"><span>Pieces follow the ground</span><input id="scapeKeep" type="checkbox" checked></label>
  <input hidden id="scapeFile" type="file" accept="image/*"></div></div>
@@ -400,6 +400,14 @@ const landBar = `
  <div class="row"><button id="landDrop">Drop to the ground</button><button id="pointsClear">Clear points</button><button id="landKeep">Save to library</button></div></div></div>
  ${iconButton('landCopy', 'copy', 'Duplicate (Cmd/Ctrl + D)')}${iconButton('landDelete', 'delete', 'Delete')}</div></div>`
 
+// The landscape has the same kind of bar, while its page is open.
+const scapeBar = `
+ <div id="scapeBar" role="toolbar" aria-label="Landscape" hidden>
+ <b id="scapeName"></b><div id="scapeDials"></div>
+ <div id="scapeActs"><button id="scapeDraw" title="Draw the area on the ground">Draw</button>${iconButton('scapeShuffle', 'shuffle', 'Lay it out differently')}
+ <div class="menu up"><button id="scapeNumbers" class="iconOnly" aria-haspopup="true" aria-expanded="false" title="Every setting" aria-label="Every setting">123</button><div class="popover" id="scapeDetail" hidden></div></div>
+ ${iconButton('scapeClear', 'delete', 'Remove the landscape')}</div></div>`
+
 // ---- Over the view
 const over = `
  <div id="nav"><div id="map"><canvas id="minimap" width="392" height="392" title="Click to travel"></canvas>${iconButton('expandMap', 'expand', 'Open the full map')}</div>
@@ -559,7 +567,7 @@ export const layout = (logo, mark, grid) => `
  <aside id="left">
  ${assets}${terrain}${water}${pathPage}${areaPage}${routePage}${puzzlePage}${scenePage}${worldPage}${skyPage}${musicPage}
  </aside></div>
- ${inspector}${over}${landBar}${windows(logo)}
+ ${inspector}${over}${landBar}${scapeBar}${windows(logo)}
  <div id="dragTag" hidden></div>
  <div id="busy" hidden>${grid}${logo}<i></i><span id="busyText"></span></div>
  </div>

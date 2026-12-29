@@ -156,12 +156,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* One row that scrolls sideways, with the next picture showing at the edge. */
-.scapes.strip {
-  grid: auto / auto-flow 76px;
-  padding-bottom: 4px;
-  overflow: auto hidden;
-  overscroll-behavior-x: contain;
+#scapeLayers .row:empty {
+  display: none;
 }
 .scapeActs {
   gap: 6px;
@@ -204,27 +200,6 @@
 }
 .lines > label:not(.slide) {
   margin: 4px 0;
-}
-.tabs.two {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-}
-.tabs {
-  margin-top: 8px;
-}
-.tabs button {
-  position: relative;
-}
-/* Something in this group is switched on. */
-.tabs .used::after {
-  content: '';
-  position: absolute;
-  top: 6px;
-  right: 7px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--gold);
 }
 .layers {
   display: grid;

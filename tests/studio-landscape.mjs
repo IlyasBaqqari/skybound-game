@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { islandSettings } from '../src/worlds/format/islands.js'
 import { layerSettings } from '../src/worlds/format/landscape.js'
 import { openStudio } from './helpers/studio.mjs'
 
@@ -36,40 +37,65 @@ try {
   await click('worldTab')
   assert.equal(await get('panel').getByText('Nothing is under it yet').count(), 0)
   await click('terrainTab')
-  // Settings come in groups, one at a time, and hide what has no effect yet.
-  const tab = (name) => root.locator(`#scapeLayers [data-tab="${name}"]`)
-  const setting = (key) => root.locator(`#scapeLayers [data-setting="${key}"]`)
-  const slide = async (key, value) => {
-    await setting(key).evaluate((input, value) => {
+  // The camera steps back to show it, clear of the land.
+  await page.waitForTimeout(500)
+  const above = () =>
+    page.evaluate(async () => {
+      const { x, y, z } = await window.studioProbe.lookout()
+      return y - window.studioProbe.height(x, z)
+    })
+  assert.ok((await above()) > 5, 'The camera should be above the land')
+  // A few settings are on the bar, and all of them together behind its numbers button.
+  const setting = (key) => root.locator(`#scapeDetail [data-setting="${key}"]`)
+  const dial = (name) => root.locator(`#scapeDials [data-dial="${name}"]`)
+  const put = async (input, value) => {
+    await input.evaluate((input, value) => {
       input.value = value
       for (const type of ['input', 'change'])
         input.dispatchEvent(new Event(type, { bubbles: true }))
     }, value)
     await settle()
   }
-  const settings = new Set()
-  for (const name of ['Shape', 'Detail', 'Steps', 'Outline', 'Rivers', 'Surface']) {
-    await tab(name).click()
-    for (const input of await root.locator('#scapeLayers [data-setting]').all())
-      settings.add(await input.getAttribute('data-setting'))
-    const [all, seen] = await get('left').evaluate((o) => [o.scrollHeight, o.clientHeight])
-    assert.ok(all <= seen, name + ' should fit without scrolling')
+  const slide = (key, value) => put(setting(key), value)
+  const fits = async (id) => {
+    const [all, seen] = await get(id).evaluate((o) => [o.scrollHeight, o.clientHeight])
+    assert.ok(all <= seen, id + ' should fit without scrolling')
   }
-  for (const key of Object.keys(layerSettings)) assert.ok(settings.has(key), key + ' has a slider')
-  await tab('Rivers').click()
+  assert.equal(await root.locator('#scapeDials input').count(), 4)
+  assert.equal(await get('scapeDetail').isVisible(), false)
+  await click('scapeNumbers')
+  await fits('left')
+  await fits('scapeDetail')
+  for (const key of Object.keys(layerSettings))
+    assert.equal(await setting(key).count(), 1, key + ' has a slider')
+  assert.equal(await setting('pattern').inputValue(), 'ridges')
+  assert.equal(await setting('high').inputValue(), 'snow')
+  // One that has no effect yet is hidden.
   assert.equal(await setting('riverWidth').isVisible(), false)
   await slide('river', 30)
   assert.equal(await setting('riverWidth').isVisible(), true)
-  assert.equal(await tab('Rivers').evaluate((o) => o.classList.contains('used')), true)
   const river = await print()
   assert.notEqual(river, mountains)
   await undo()
   await settle()
   near(await print(), mountains, 0.01, 'A slider should undo in one step')
   assert.equal(await setting('riverWidth').isVisible(), false)
-  // Variations replace the sliders until one is picked and you go back.
+  await click('scapeNumbers')
+  // The bar moves the same settings, also in one step each.
+  await put(dial('Height'), 1)
+  assert.equal(await setting('height').inputValue(), '160')
+  assert.notEqual(await print(), mountains)
+  assert.ok((await above()) > 5, 'The camera should stay above land that rises')
+  await undo()
+  await settle()
+  assert.equal(await setting('height').inputValue(), '120')
+  near(await print(), mountains, 0.01, 'The bar should undo in one step')
+  // It makes way for whatever is selected, and for other pages.
+  await click('landShapes')
+  assert.equal(await get('scapeBar').isVisible(), false)
+  await click('landScape')
+  assert.equal(await get('scapeBar').isVisible(), true)
   await click('scapeVary')
-  assert.equal(await get('scapeLayers').isVisible(), false)
   await root.locator('[data-option="2"]').click()
   await settle()
   assert.notEqual(await print(), mountains)
@@ -79,11 +105,12 @@ try {
   await click('islandsAdd')
   await settle()
   assert.equal(await root.locator('.layer').count(), 2)
-  for (const name of ['Size', 'Look', 'Layout']) await tab(name).click()
+  for (const key of Object.keys(islandSettings))
+    assert.equal(await setting('island-' + key).count(), 1, key + ' has a slider')
   await slide('island-count', 5)
   await click('scapeArea')
   await settle()
-  await tab('Area').click()
+  await fits('left')
   await slide('radius', 60)
   await shot('layers')
   await save()

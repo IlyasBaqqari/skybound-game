@@ -72,17 +72,17 @@ const percent = (v) => Math.round(v * 100) + '%',
   }
 
 // The Landscape page of Terrain: the land of the whole world as settings, redrawn as you
-// change them. The numbers are kept in the draft, so nothing here is ever final.
+// change them. The page is for picking one by its picture. The bar along the bottom has the few
+// settings that change it most, and every one there is behind its numbers button. They are all
+// kept in the draft, so nothing here is ever final.
 export function createLandscape(studio) {
-  const { $, change, helpers, invalidate, notify, orbit, region, surface } = studio
+  const { $, camera, change, helpers, invalidate, notify, orbit, region, surface } = studio
   let chosen = 0,
     built = '',
     rows = [],
     hides = [],
     keepUp = true
-  // The group of settings on show, for the land and for sky islands.
-  const tab = { land: 'Shape', sky: 'Layout' },
-    land = () => studio.draft.land,
+  const land = () => studio.draft.land,
     layers = () => land()?.layers ?? [],
     layer = () => layers()[chosen],
     // The chosen layer, or the sky islands.
@@ -151,7 +151,49 @@ export function createLandscape(studio) {
     studio.sketchLand(3)
     // Leave the page as long to breathe as this took.
     drawn = performance.now() + (performance.now() - from)
+    keepAbove()
     invalidate()
+  }
+  // Land that rises over the camera takes it along.
+  function keepAbove() {
+    const { x, z } = camera.position,
+      least = surface.height(x, z) + 8
+    if (camera.position.y >= least) return
+    camera.position.y = least
+    orbit.update()
+  }
+  // How high the land is, all over the world.
+  function heights() {
+    const all = []
+    for (let i = -8; i <= 8; i++)
+      for (let j = -8; j <= 8; j++)
+        all.push(surface.height((i / 8.5) * region.limit, (j / 8.5) * region.limit))
+    return all
+  }
+  // Step back far enough to see a new landscape, unless it is in view already.
+  function reveal() {
+    const { position: eye } = camera,
+      { target } = orbit,
+      p = new T.Vector3(),
+      hidden = Array.from({ length: 12 }, (_, i) => p.lerpVectors(eye, target, i / 14).clone())
+    if (
+      orbit.getDistance() > region.limit * 0.6 &&
+      hidden.every(({ x, y, z }) => y > surface.height(x, z) + 1)
+    )
+      return
+    // Over open sky the islands are all there is to see.
+    const { open } = studio.draft.world.ground,
+      all = open ? studio.draft.objects.map((o) => o.y + (o.h ?? 0)) : heights()
+    if (!all.length) return
+    const top = Math.max(...all),
+      middle = all.reduce((sum, y) => sum + y) / all.length,
+      to = new T.Vector3(0, middle + (top - middle) * 0.25, 0),
+      way = eye.clone().sub(target).setY(0)
+    if (way.lengthSq() < 1) way.set(0.6, 0, 1)
+    way.normalize().multiplyScalar(region.limit * 1.25)
+    const from = to.clone().add(way)
+    from.y = Math.max(to.y + region.limit * 0.62, top + 20)
+    studio.glide(from, to)
   }
   function finish() {
     const { draft } = studio,
@@ -182,6 +224,7 @@ export function createLandscape(studio) {
     studio.paths.paint()
     studio.redraw()
     studio.minimap.refresh()
+    keepAbove()
     render()
   }
   // Brushwork at a fixed height, holes and pools follow the land they were made in.
@@ -233,15 +276,48 @@ export function createLandscape(studio) {
     input.oninput = () => {
       show()
       edit(() => set(+input.value), true)
-      sift()
+      sync(input)
     }
     input.onchange = () => edit(() => set(+input.value))
-    rows.push(() => {
+    const update = () => {
       input.value = get()
       show()
-    })
+    }
+    update.of = input
+    rows.push(update)
     if (needs) hides.push(() => (row.hidden = !needs()))
     return row
+  }
+  // One of the few settings on the bar, by feel and not by number. `curve` gives small sizes
+  // as much of the slider as large ones.
+  function dial(name, [low, high], [, min, max, , step], get, set, curve = false) {
+    const go = curve ? (t) => min * (max / min) ** t : (t) => min + (max - min) * t,
+      back = curve
+        ? (v) => Math.log(v / min) / Math.log(max / min)
+        : (v) => (v - min) / (max - min),
+      input = node('input', { type: 'range', min: 0, max: 1, step: 0.005 }),
+      value = () => +(Math.round(go(+input.value) / step) * step).toFixed(3)
+    input.dataset.dial = name
+    input.oninput = () => {
+      edit(() => set(value()), true)
+      sync(input)
+    }
+    input.onchange = () => edit(() => set(value()))
+    const show = () => (input.value = T.MathUtils.clamp(back(get()), 0, 1))
+    show.of = input
+    rows.push(show)
+    return node(
+      'label',
+      { className: 'slide' },
+      node('span', {}, name),
+      input,
+      node('span', { className: 'ends' }, node('small', {}, low), node('small', {}, high)),
+    )
+  }
+  // Bring every setting up to date, but for the one being dragged.
+  function sync(except) {
+    for (const row of rows) if (!except || row.of !== except) row()
+    sift()
   }
   const sift = () => hides.forEach((hide) => hide())
   function choose(name, table, get, set, id) {
@@ -302,6 +378,7 @@ export function createLandscape(studio) {
       chosen = 0
     })
     studio.light()
+    if (!layer()?.area) reveal()
   }
   const full = (some) => ({ ...layerDefaults, pattern: 'hills', mix: 'blend', ...some })
   // Pictures are drawn one at a time, so the page never waits for them.
@@ -325,7 +402,7 @@ export function createLandscape(studio) {
     paint(canvas, draft)
     return b
   }
-  // One row of pictures: ready-made landscapes, or six ways the chosen one could have gone.
+  // Ready-made landscapes, or six ways the chosen one could have gone.
   let gallery = '',
     all = false,
     varying = false,
@@ -338,7 +415,7 @@ export function createLandscape(studio) {
       box = $('scapePresets')
     if (!now) varying = false
     const key = JSON.stringify([
-      [world.climate, world.ground.surface, world.ground.color, all, !now],
+      [world.climate, world.ground.surface, world.ground.color, all, !now, several()],
       varying && [now, chosen, spread, round],
     ])
     if (gallery === key) return
@@ -347,16 +424,11 @@ export function createLandscape(studio) {
     $('scapeMore').textContent = varying ? 'Six more' : all ? 'Show less' : 'See all'
     $('scapeVary').classList.toggle('on', varying)
     $('scapeSpread').hidden = !varying
-    $('scapeVary').hidden = $('scapeShuffle').hidden = !now
-    $('scapeClear').hidden = !now || varying
+    $('scapeVary').hidden = !now
     $('scapeFollow').hidden = !layers().length
-    // Pick by picture or by number, not both at once.
-    $('scapeLayers').hidden = varying
-    // With nothing chosen yet, picking one is all there is to do here.
-    box.classList.toggle('strip', !varying && !all && !!now)
     if (varying) return box.replaceChildren(...variations(now))
     box.replaceChildren(
-      ...order.slice(0, all || now ? undefined : favourites.length).map((id) => {
+      ...order.slice(0, all ? undefined : several() ? 6 : favourites.length).map((id) => {
         const preset = landscapes[id],
           b = card(preset.name, () => use(preset), imaginePreset(preset))
         b.dataset.preset = id
@@ -401,11 +473,11 @@ export function createLandscape(studio) {
 
   // ---- What the landscape is made of
   const titleOf = (o, i) => o.name ?? (i ? 'Area ' + i : 'Whole world')
+  const several = () => layers().length + !!land()?.islands > 1
   function parts() {
     const list = layers(),
       { islands: sky } = land() ?? {},
-      many = list.length + !!sky > 1,
-      title = many ? 'Layers' : list.length ? titleOf(list[0], 0) : sky ? 'Sky islands' : 'Add'
+      many = several()
     const add = (text, title, onclick, id) =>
       node('button', { className: 'withIcon', title, onclick, id }, iconNode('add'), text)
     const row = (i, name, o, ...tools) =>
@@ -416,15 +488,7 @@ export function createLandscape(studio) {
         ...tools,
       )
     return [
-      node(
-        'div',
-        { className: 'pageHead' },
-        node('h3', { textContent: title }),
-        !studio.draft.world.ground.open &&
-          list.length < maxLayers &&
-          add('Area', 'Shape one part of the world differently', addArea, 'scapeArea'),
-        !sky && add('Sky islands', 'Floating land, over anything you like', addSky, 'islandsAdd'),
-      ),
+      many && node('h3', { textContent: 'Parts' }),
       many &&
         node(
           'div',
@@ -455,6 +519,14 @@ export function createLandscape(studio) {
               small('close', 'Remove them', () => edit(() => delete land().islands)),
             ),
         ),
+      node(
+        'div',
+        { className: 'row' },
+        !studio.draft.world.ground.open &&
+          list.length < maxLayers &&
+          add('Area', 'Shape one part of the world differently', addArea, 'scapeArea'),
+        !sky && add('Sky islands', 'Floating land, over anything you like', addSky, 'islandsAdd'),
+      ),
     ]
   }
   function pick(i) {
@@ -462,8 +534,13 @@ export function createLandscape(studio) {
     render()
   }
   function addSky() {
+    const { ground } = studio.draft.world,
+      [, least, most] = islandSettings.height,
+      // Clear of whatever land is there already.
+      height = ground.open ? undefined : Math.round(Math.max(...heights()) - ground.height + 25)
     edit(() => {
       need().islands = skyIslands({}, anySeed())
+      if (height > 40) land().islands.height = T.MathUtils.clamp(height, least, most)
       chosen = 'sky'
     })
   }
@@ -491,7 +568,7 @@ export function createLandscape(studio) {
   // Draw an area on the ground, from its middle outwards.
   function arm() {
     studio.landTool('Region')
-    $('hint').textContent = 'Drag on the ground to draw the area, from the middle outwards'
+    notify('Drag on the ground to draw the area')
   }
   let from = null
   function down(p) {
@@ -523,6 +600,7 @@ export function createLandscape(studio) {
   ring.renderOrder = 121
   helpers.add(ring)
   function outline() {
+    showBar()
     const area =
       studio.landPageName === 'scape' && studio.chrome.tool === 'terrainTab' && layer()?.area
     if (ring.visible || area) invalidate()
@@ -573,9 +651,65 @@ export function createLandscape(studio) {
   }
   $('scapeFile').onchange = choosePicture
 
-  // ---- Its settings, one group at a time
-  // Each group as [name, what it holds, whether it is in use].
-  function layerTabs() {
+  // ---- Its settings
+  // The few that change it most, for the bar.
+  function dials() {
+    if (chosen === 'sky') {
+      const by = () => land().islands,
+        one = (key, name, ends, curve) =>
+          dial(
+            name,
+            ends,
+            islandSettings[key],
+            () => by()[key],
+            (v) => (by()[key] = v),
+            curve,
+          )
+      return [
+        one('count', 'How many', ['Few', 'Lots']),
+        one('size', 'Size', ['Small', 'Large'], true),
+        one('spread', 'Spread', ['Close', 'Far apart']),
+        one('height', 'Height', ['Low', 'High']),
+      ]
+    }
+    const o = layer,
+      one = (key, name, ends, curve) =>
+        dial(
+          name,
+          ends,
+          layerSettings[key],
+          () => o()[key] ?? layerDefaults[key],
+          (v) => (o()[key] = v),
+          curve,
+        ),
+      { area } = o()
+    return [
+      one('height', 'Height', ['Low', 'High']),
+      one('size', 'Size', ['Small', 'Large'], true),
+      one('detail', 'Edges', ['Smooth', 'Jagged']),
+      ...(area
+        ? [
+            dial(
+              'Area',
+              ['Small', 'Large'],
+              ['', ...areaLimits.radius, 80, 1],
+              () => o().area.radius,
+              (v) => (o().area.radius = v),
+              true,
+            ),
+            dial(
+              'Blend',
+              ['Crisp', 'Soft'],
+              ['', ...areaLimits.fade, 0.5, 0.01],
+              () => o().area.fade,
+              (v) => (o().area.fade = v),
+            ),
+          ]
+        : [one('river', 'Rivers', ['None', 'Deep'])]),
+    ]
+  }
+  // Every one there is, in named groups.
+  function layerSets() {
     const o = layer,
       value = (key) => o()[key] ?? layerDefaults[key],
       groups = Object.fromEntries(
@@ -619,15 +753,9 @@ export function createLandscape(studio) {
           { text: (v) => (v ? v + ' m' : 'Off') },
         ),
       )
-    const used = {
-      Steps: () => value('floor') || value('top') || value('terraces'),
-      Outline: () => value('centre') || value('rim'),
-      Rivers: () => value('river'),
-      Surface: () => Object.values(land().cover).some(Boolean),
-    }
     if (o().area) groups.Area = areaRows()
     else groups.Surface = coverRows()
-    return Object.entries(groups).map(([name, content]) => [name, content, used[name]])
+    return Object.entries(groups)
   }
   const areaRows = () => [
     choose(
@@ -650,7 +778,6 @@ export function createLandscape(studio) {
       () => layer().area.fade,
       (v) => (layer().area.fade = v),
     ),
-    button('Draw it on the ground', arm, { className: 'wide' }),
   ]
   // What the land is covered with.
   function coverRows() {
@@ -694,7 +821,7 @@ export function createLandscape(studio) {
       ),
     ]
   }
-  function skyTabs() {
+  function skySets() {
     const by = () => land().islands,
       groups = islandGroups.map(([name, group]) => [
         name,
@@ -729,31 +856,26 @@ export function createLandscape(studio) {
     return groups
   }
   function settings() {
-    const kind = chosen === 'sky' ? 'sky' : 'land'
-    if (kind === 'land' && studio.draft.world.ground.open)
-      return [
-        node('p', { className: 'note', textContent: 'The ground is off, so this is hidden.' }),
-      ]
-    const tabs = kind === 'sky' ? skyTabs() : layerTabs(),
-      [name, content] = tabs.find(([name]) => name === tab[kind]) ?? tabs[0]
-    return [
-      node(
-        'div',
-        { className: 'segmented tight tabs' + (tabs.length > 4 ? ' two' : '') },
-        ...tabs.map(([title, , used]) => {
-          const b = button(title, () => {
-            tab[kind] = title
-            render()
-            $('scapeLayers').querySelector('.tabs .on').focus()
-          })
-          b.dataset.tab = title
-          b.classList.toggle('on', title === name)
-          if (used) rows.push(() => b.classList.toggle('used', !!used()))
-          return b
-        }),
-      ),
-      ...content,
-    ]
+    const sets = (chosen === 'sky' ? skySets() : layerSets()).map(([title, content]) => [
+      node('h3', { textContent: title }),
+      ...content.filter(Boolean),
+    ])
+    // In three columns, with the short groups under the long ones.
+    return [0, 1, 2].map((n) =>
+      node('div', { className: 'lines' }, ...sets.filter((_, i) => i % 3 === n).flat()),
+    )
+  }
+  // The bar is for the landscape while nothing is selected.
+  function showBar() {
+    const on =
+      studio.landPageName === 'scape' &&
+      studio.chrome.tool === 'terrainTab' &&
+      !!studio.draft.world &&
+      !!item() &&
+      !studio.current() &&
+      (chosen === 'sky' || !studio.draft.world.ground.open)
+    $('scapeBar').hidden = !on
+    $('work').classList.toggle('land', on || studio.isLand())
   }
   const around = createSurroundings([$('scapeAround'), $('waterAround'), $('worldAround')], {
     getDraft: () => studio.draft,
@@ -761,6 +883,7 @@ export function createLandscape(studio) {
   })
   $('scapeKeep').onchange = () => (keepUp = $('scapeKeep').checked)
   $('scapeClear').onclick = clear
+  $('scapeDraw').onclick = arm
 
   function render() {
     const { world } = studio.draft
@@ -774,7 +897,7 @@ export function createLandscape(studio) {
     else if (chosen === 'sky' && !sky) chosen = 0
     else if (chosen !== 'sky') chosen = Math.max(0, Math.min(chosen, list.length - 1))
     const key = JSON.stringify([
-      [studio.level, chosen, tab, !!sky, world.ground.open, !!cover.low, !!cover.high],
+      [studio.level, chosen, !!sky, world.ground.open, !!cover.low, !!cover.high],
       list.map((o) => [o.id, o.name, o.hidden, o.pattern, !!o.area]),
     ])
     pictures()
@@ -782,11 +905,14 @@ export function createLandscape(studio) {
       built = key
       rows = []
       hides = []
-      const content = [...parts(), ...(item() ? settings() : [])]
-      $('scapeLayers').replaceChildren(...content.filter(Boolean))
+      $('scapeLayers').replaceChildren(...parts().filter(Boolean))
+      const o = item()
+      $('scapeName').textContent = chosen === 'sky' ? 'Sky islands' : o ? titleOf(o, chosen) : ''
+      $('scapeDraw').hidden = !o?.area
+      $('scapeDials').replaceChildren(...(o ? dials() : []))
+      $('scapeDetail').replaceChildren(...(o ? settings() : []))
     }
-    for (const sync of rows) sync()
-    sift()
+    sync()
     outline()
   }
   function clear() {
@@ -799,6 +925,7 @@ export function createLandscape(studio) {
     render,
     edit,
     outline,
+    showBar,
     down,
     move,
     up,
