@@ -565,7 +565,9 @@ const air = /* glsl */ `
    float path=artFar*under/(under+max(0.,cameraPosition.y-level));
    vec3 clear=exp(-path*artSea[0].z*vec3(1.5,.85,.75));
    artAir*=1.-path/artFar;
-   float low=under+.2*path;
+   float low=under+.2*path,sunk=level-cameraPosition.y;
+   // From below, it darkens from the light overhead to the deep underfoot.
+   if(sunk>0.)low=max(0.,5.+.5*sunk-8.*(artWorld.y-cameraPosition.y)/artFar);
    vec3 tone=mix(artSea[2].rgb,artSea[3].rgb,smoothstep(0.,4.,low));
    tone=mix(tone,artSea[4].rgb,1.-exp(-.2*max(0.,low-3.)));
    gl_FragColor.rgb=mix(tone,gl_FragColor.rgb,clear);

@@ -7,6 +7,11 @@ import { createSkyline } from './worlds/format/skyline.js'
 import { createStands } from './worlds/shared/stands.js'
 import { createWorldScene } from './worlds/shared/world-scene.js'
 import { createView } from './core/view.js'
+import { createFirstPerson } from './core/first-person.js'
+import { createLensWater } from './effects/lens-water.js'
+import { createLensLava } from './effects/lens-lava.js'
+import { createLensPortal } from './effects/lens-portal.js'
+import { createVisor } from './effects/visor.js'
 import { createRadar } from './ui/radar.js'
 import { createSpecialMoves } from './player/special-moves.js'
 import { createTerrain } from './worlds/shared/terrain.js'
@@ -857,6 +862,7 @@ const { hud } = createInstruments({
   trials,
   showDashAim,
   camera,
+  chase,
   collision,
   flightGearControls,
   effects,
@@ -864,6 +870,18 @@ const { hud } = createInstruments({
   radarDisplay,
   equipment,
 })
+const firstPerson = createFirstPerson({ controls, chase, camera, actor, water })
+const visor = createVisor({
+  scene,
+  camera,
+  player,
+  powerState,
+  abilities,
+  incline: runIncline,
+})
+const lensWater = createLensWater({ scene, camera, player, powerState, terrain })
+const lensLava = createLensLava({ scene, camera, player })
+const lensPortal = createLensPortal({ scene, camera })
 const view = createView({
   actor,
   terrain,
@@ -875,6 +893,11 @@ const view = createView({
   speedEffects,
   chase,
   dashTilt,
+  firstPerson,
+  visor,
+  lensWater,
+  lensLava,
+  lensPortal,
   $,
 })
 const { animate, render } = createRender({
@@ -902,6 +925,7 @@ const { animate, render } = createRender({
   skyLayers,
   grass,
   resolution,
+  firstPerson,
 })
 const skyline = createSkyline({ scene, skyLayers })
 const worldScene = createWorldScene({
@@ -1029,6 +1053,7 @@ async function devTools(options) {
       camera,
       renderer,
       chase,
+      firstPerson,
       controls,
       tour,
       portal,

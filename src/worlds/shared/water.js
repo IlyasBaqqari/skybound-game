@@ -35,7 +35,8 @@ export function createWater({ scene, session, region, surface }) {
       horizon: { value: new T.Color() },
       sun: { value: new T.Vector3() },
       glow: { value: new T.Color() },
-      murk: { value: 0 },
+      // How quickly the water hides things, as in art.js.
+      murk: { value: 0.3 },
       ripples,
       ...hues,
     },
@@ -45,7 +46,28 @@ export function createWater({ scene, session, region, surface }) {
  uniform vec3 sky,horizon,sun,glow,shoal,pool,deep;
  vec2 wave(vec2 q,vec2 way,float size,float pace){return way*cos(dot(q,way)*size+time*pace)*size;}
  ${cell}
+ // From below, a bright rippling window straight overhead. Further off it only mirrors the
+ // deep. Whatever is above fades with the water in the way, just as the bed does.
+ vec4 fromBelow(){
+ vec3 ray=at-cameraPosition;
+ float d=length(ray);
+ ray/=d;
+ vec2 p=at.xz+1.6*vec2(sin(at.z*.21+time*.3),sin(at.x*.17-time*.24));
+ vec2 slope=.09*(wave(p,vec2(.8,.6),.9,1.1)+wave(p,vec2(-.45,.89),1.4,-1.4))
+  +.03*(1.-smoothstep(6.,30.,d))*(wave(p,vec2(.96,-.28),3.1,2.1)+wave(p,vec2(-.7,.71),5.3,2.9));
+ float up=dot(ray,normalize(vec3(-slope.x,1.,-slope.y)));
+ float window=smoothstep(.56,.76,up);
+ vec3 light=linearToOutputTexel(vec4(shoal,1.)).rgb,mid=linearToOutputTexel(vec4(pool,1.)).rgb,dark=linearToOutputTexel(vec4(deep,1.)).rgb;
+ float low=max(0.,5.+.5*(at.y-cameraPosition.y)-8.*ray.y);
+ vec3 tone=mix(mix(light,mid,smoothstep(0.,4.,low)),dark,1.-exp(-.2*max(0.,low-3.)));
+ float rim=smoothstep(.5,.66,up)*(1.-smoothstep(.66,.84,up));
+ vec3 film=mix(mix(mid,dark,.35),mix(light,vec3(1.),.45),clamp(.35*window+.75*rim,0.,1.));
+ float cover=mix(1.,.34,window),clear=exp(-d*murk*.95);
+ float a=1.-(1.-cover)*clear;
+ return vec4((film*cover*clear+tone*(1.-clear))/a,a);
+ }
  void main(){
+ if(cameraPosition.y<at.y){gl_FragColor=fromBelow();return;}
  vec2 p=at.xz;
  vec3 toEye=cameraPosition-at;
  float d=length(toEye);
@@ -110,7 +132,7 @@ export function createWater({ scene, session, region, surface }) {
  color=mix(color,horizon,haze);alpha=mix(alpha,1.,haze);
  }
  #ifdef POOL
- float seen=exp(-murk*v/max(.2,1.-low))*(1.-alpha);
+ float seen=exp(-.85*murk*v/max(.2,1.-low))*(1.-alpha);
  vec3 tone=mix(mix(shoal,pool,smoothstep(0.,4.,v)),deep,1.-exp(-.2*max(0.,v-3.)));
  color=mix(tone,color,alpha/(1.-seen));alpha=1.-seen;
  #endif
@@ -186,7 +208,7 @@ export function createWater({ scene, session, region, surface }) {
     horizon.value.set(air.haze ?? air.horizon)
     sun.value.fromArray(air.from).normalize()
     glow.value.set(air.light)
-    waterMaterial.uniforms.murk.value = 0.85 / air.clarity
+    waterMaterial.uniforms.murk.value = 1 / air.clarity
     ;['shoal', 'pool', 'deep'].forEach((name, i) => hues[name].value.set(air.water[i]))
     // Everything under water fades towards these, worked out in art.js.
     const level = seaLevel(Infinity, 0)

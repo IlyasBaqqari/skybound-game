@@ -112,12 +112,12 @@ try{
  await old.goto(baseURL+'/seed')
  await old.evaluate(({save,version})=>{
  for(const [k,v] of Object.entries(save))localStorage.setItem(k,v)
- localStorage.setItem('skybound-auto-run','on');localStorage.setItem('skybound-swap-sides','on');localStorage.setItem('skybound-dev-backup','{}')
+ localStorage.setItem('skybound-auto-run','on');localStorage.setItem('skybound-swap-sides','on');localStorage.setItem('skybound-first-person','on');localStorage.setItem('skybound-dev-backup','{}')
  if(version)localStorage.setItem('skybound-save-version',version);else localStorage.removeItem('skybound-save-version')
  },{save,version})
  await old.goto(baseURL)
  assert.equal(await old.textContent('#lessonName'),'Welcome to Skybound')
- const fresh={'other-save':'keep','skybound-auto-run':'on','skybound-swap-sides':'on','skybound-dev-backup':'{}','skybound-save-version':'1','skybound-onboarding-v1':'{"phase":"welcome","seen":0}'}
+ const fresh={'other-save':'keep','skybound-auto-run':'on','skybound-swap-sides':'on','skybound-first-person':'on','skybound-dev-backup':'{}','skybound-save-version':'1','skybound-onboarding-v1':'{"phase":"welcome","seen":0}'}
  assert.deepEqual(await old.evaluate(()=>({...localStorage})),fresh,'reset from version '+version)
  await old.evaluate(()=>localStorage.setItem('skybound-badges-v1','{"dash":3}'))
  await old.reload()

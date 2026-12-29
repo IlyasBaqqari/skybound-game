@@ -21,6 +21,12 @@ export function instrumentStudio(page) {
       runner(){return {x:pos.x,y:pos.y,z:pos.z,swimming:player.swimming,bed:(surface.land??height)(pos.x,pos.z)}},
       flooded(){let n=0;for(let i=0;i<surface.grid.stride*surface.grid.zGrid.length;i++)n+=surface.flooded[i];return n},
       burning(){return !!player.crash?.burning},
+      // Stand somewhere in first person, and give how far the view ends up from the runner's head.
+      eyes(x,y,z,yaw,on=true){
+        controls.firstPerson=on;pos.set(x,y,z);player.yaw=yaw;player.vx=player.vy=player.vz=0;player.pitch=.35
+        return new Promise(done=>setTimeout(()=>done({on:firstPerson.on,
+          up:camera.position.y-pos.y,off:Math.hypot(camera.position.x-pos.x,camera.position.z-pos.z),y:pos.y}),900))
+      },
       height(x,z){return height(x,z)},
       collectibles(){return rings.filter(r=>r.position.y>-9000).map(r=>({area:r.area?.name,color:r.area?.color,x:r.position.x,z:r.position.z}))},
       raised(){

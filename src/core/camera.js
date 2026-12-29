@@ -1,5 +1,5 @@
 import { MathUtils, Vector3 } from 'three'
-import { touches } from './angled-shapes.js'
+import { nearestFace, touches } from './angled-shapes.js'
 import { mechanics } from './mechanics.js'
 
 const { damp, lerp, smoothstep } = MathUtils
@@ -9,8 +9,11 @@ const corners = [
   [-1, -0.7],
   [1, -0.7],
 ]
-export const baseFov = (aspect) =>
-  aspect < 1 ? mechanics.camera.portraitFov : mechanics.camera.fov
+const out = new Vector3(),
+  way = new Vector3(),
+  origin = new Vector3()
+export const baseFov = (aspect, lens = mechanics.camera) =>
+  aspect < 1 ? lens.portraitFov : lens.fov
 
 // The game loop advances the lens and follow pose separately. Portal cinematics
 // can hold the lens while the bank still settles towards the ground slope.
@@ -28,17 +31,27 @@ export class FollowCamera {
     this.tilt = 0
     this.tiltPose = 0
     this.reach = 1
+    // Set while the view is through the runner's eyes, which has its own lens.
+    this.firstPerson = false
+    // Set while none of its own view is drawn, when there's no need to look for walls.
+    this.unseen = false
+    this.returning = false
     this.aim = new Vector3()
     this.sample = new Vector3()
   }
 
   updateLens(dt, { speed, intensity, hover, airCharge, armed, fraction, running, zoom }) {
-    const { camera } = this
+    const { camera, firstPerson } = this
+    const eyes = mechanics.camera.firstPerson
     const portrait = camera.aspect < 1
     const { movingFov, speedFov, superRunFov } = mechanics.camera
-    const boost = movingFov * smoothstep(speed, 0, 9) + speedFov * intensity
-    const wide = baseFov(camera.aspect) + boost + (running ? superRunFov : 0) - zoom
-    const tight = (portrait ? 46 : 34) - (portrait ? 16 : 13) * fraction
+    const boost =
+      movingFov * smoothstep(speed, 0, 9) + speedFov * intensity + (running ? superRunFov : 0)
+    const base = baseFov(camera.aspect, firstPerson ? eyes : undefined)
+    const wide = base + boost * (firstPerson ? eyes.widen : 1) - zoom
+    const tight = firstPerson
+      ? eyes.chargeFov - eyes.fullChargeFov * fraction
+      : (portrait ? 46 : 34) - (portrait ? 16 : 13) * fraction
     const rate = hover ? 21 : 10
     this.zoomPose = damp(this.zoomPose, hover ? 1 : 0, rate, dt)
     // A vertical charge stays centred even when chained from a dash.
@@ -82,6 +95,10 @@ export class FollowCamera {
     camera.position.y -= zoomPose * 0.715
     // Looking at the surface over a diver keeps the bed and banks out of the way.
     aim.set(pos.x, Math.max(pos.y + 1.4, this.driest(pos)), pos.z)
+    if (this.unseen) {
+      this.returning = true
+      return aim
+    }
     if (settings.avoidsWalls) this.avoidObstructions(dt)
     camera.position.y = Math.max(camera.position.y, this.driest(camera.position))
     camera.rotation.set(-angle, yaw + aimTurn, 0, 'YXZ')
@@ -132,6 +149,76 @@ export class FollowCamera {
     return false
   }
 
+  // Moves a point straight out of anything solid until it has this much room all round.
+  keepClear(point, room) {
+    for (let round = 0; round < 3; round++) {
+      for (const p of this.localPlatforms(point)) {
+        if (p.kind === 'ramp' || p.kind === 'start') continue
+        // Turned and tilted pieces have faces of their own to come out of.
+        if (p.faces) {
+          const face = nearestFace(p, point.x, point.y, point.z, room)
+          if (face) point.addScaledVector(face, face.depth)
+          continue
+        }
+        const bottom = p.bottom ?? (p.kind === 'bridge' ? p.y - 0.6 : -Infinity)
+        const over = point.y - p.y,
+          under = bottom - point.y
+        if (over >= room || under >= room) continue
+        // How far outside each pair of faces it is, and which way is out.
+        const x = point.x - p.x,
+          z = point.z - p.z
+        out.set(Math.abs(x) - p.w / 2, Math.max(over, under), Math.abs(z) - p.d / 2)
+        way.set(Math.sign(x) || 1, over >= under ? 1 : -1, Math.sign(z) || 1)
+        if (p.kind === 'bend') {
+          if (!this.inside(p, point)) continue
+          const from = Math.hypot(x, z) || 0.001,
+            side = from < p.r + 1 ? -1 : 1
+          out.x = side < 0 ? p.r - from : from - p.r - 2
+          way.x = (side * x) / from
+          way.z = (side * z) / from
+        } else if (p.radius) {
+          const from = Math.hypot(x, z) || 0.001
+          out.x = from - p.radius
+          way.x = x / from
+          way.z = z / from
+        }
+        const curved = p.kind === 'bend' || p.radius
+        if (curved) out.z = -Infinity
+        if (Math.max(out.x, out.y, out.z) >= room) continue
+        if (out.x < 0 && out.y < 0 && out.z < 0) {
+          // Inside it, so out by the nearest face.
+          const nearest = Math.max(out.x, out.y, out.z)
+          out.set(
+            out.x === nearest ? room - out.x : 0,
+            out.y === nearest && out.x !== nearest ? room - out.y : 0,
+            out.z === nearest && out.x !== nearest && out.y !== nearest ? room - out.z : 0,
+          )
+        } else {
+          out.max(origin)
+          const away = out.length()
+          if (away >= room) continue
+          if (away) out.multiplyScalar(room / away - 1)
+          else out.y = room
+        }
+        point.x += way.x * out.x
+        point.y += way.y * out.y
+        point.z += way.z * (curved ? out.x : out.z)
+      }
+      const { x, z } = point,
+        reach = 0.15
+      way
+        .set(
+          this.height(x - reach, z) - this.height(x + reach, z),
+          2 * reach,
+          this.height(x, z - reach) - this.height(x, z + reach),
+        )
+        .normalize()
+      const deep = room - (point.y - this.height(x, z)) * way.y
+      if (deep > 0) point.addScaledVector(way, deep)
+    }
+    return point
+  }
+
   avoidObstructions(dt) {
     const { aim, camera, sample, zoomPose } = this
     const blocked = (part) => this.obstructed(sample.copy(aim).lerp(camera.position, part))
@@ -145,7 +232,9 @@ export class FollowCamera {
     }
     // Ease in and out, or grazing the edge of a wall makes it flicker between the two.
     open = Math.max(0.07, open)
-    this.reach = damp(this.reach, open, open < this.reach ? 18 : 6, dt)
+    // Taking over from the runner's eyes, it starts out clear of any wall.
+    this.reach = this.returning ? open : damp(this.reach, open, open < this.reach ? 18 : 6, dt)
+    this.returning = false
     // Easing in can't leave it under the ground, as when they tumble past the foot of a hill.
     if (open < this.reach) {
       const { x, y, z } = sample.copy(aim).lerp(camera.position, this.reach)

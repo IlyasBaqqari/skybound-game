@@ -1,10 +1,12 @@
 import * as T from 'three'
 import { husk } from '../cosmetics/robot.js'
 import { sculptor } from '../cosmetics/sculpt.js'
-import { lit, noiseBlock } from './energy.js'
+import { firstPersonLens, lensFade, lit, noiseBlock } from './energy.js'
 
 const GHOSTS = 11
 const LIFE = 0.62
+// How far a ghost's shape reaches beyond its joints, in metres.
+const FLESH = 0.6
 
 const skinned = (pars, move) => `#include <common>
 #include <skinning_pars_vertex>
@@ -72,6 +74,7 @@ export function createSpeedAura(scene, body) {
         ...lit,
         side: T.BackSide,
         uniforms: {
+          lens: firstPersonLens,
           noise: { value: noiseBlock() },
           wash,
           time,
@@ -93,7 +96,8 @@ varying float far;`,
  at+=way*shape.x*(.7+.6*curl)*level+wash*shape.y*far*level;
  spot=at;`,
         ),
-        fragmentShader: `uniform highp sampler3D noise;
+        fragmentShader: `${lensFade}
+uniform highp sampler3D noise;
 uniform vec3 wash,shape;
 uniform float time,level,strain;
 varying vec3 n,v,spot;
@@ -103,7 +107,7 @@ void main(){
  // Fine threads run through the light in the direction it's flowing.
  vec3 q=spot-wash*dot(spot,wash)*.8-wash*time*1.6;
  float thread=smoothstep(.42,.75,texture(noise,q*1.15).r);
- float a=smoothstep(0.,.62,deep)*(1.-.72*far)*(.62+.5*thread)*shape.z*level;
+ float a=smoothstep(0.,.62,deep)*(1.-.72*far)*(.62+.5*thread)*shape.z*level*clearOfLens(length(v)*1.5);
  if(a<.004)discard;
  a=min(a,1.);
  vec3 edge=mix(vec3(1.,.55,.02),vec3(1.,.1,0.),strain),heart=mix(vec3(1.,.9,.42),vec3(1.,.42,.06),strain);
@@ -126,7 +130,8 @@ void main(){
     )
   const ghosts = Array.from({ length: GHOSTS }, () => {
     const uniforms = { fade: { value: 0 }, smear: { value: 0 }, strain: { value: 0 }, wash },
-      bones = frozen()
+      bones = frozen(),
+      bounds = new T.Sphere()
     const parts = [
       // Fill in depth first, so the limbs don't show through each other.
       make(
@@ -162,15 +167,23 @@ void main(){
         1.5,
       ),
     ]
+    // Through the runner's eyes they're nearly always behind, where drawing them is wasted.
+    for (const part of parts) {
+      part.frustumCulled = true
+      part.boundingSphere = bounds
+    }
     return {
       parts,
       bones,
+      bounds,
+      joints: new T.Sphere(),
       fade: uniforms.fade,
       smear: uniforms.smear,
       strain: uniforms.strain,
       age: 1,
     }
   })
+  const spots = skeleton.bones.map(() => new T.Vector3())
   let clock = 0,
     index = 0
   // `gone` is once the runner has blown up: only the ghosts behind them are left.
@@ -199,9 +212,11 @@ void main(){
       ghost.age = 0
       // Each keeps the colour of the moment it was left.
       ghost.strain.value = effort
-      ghost.bones.bones.forEach(({ matrixWorld }, i) =>
-        matrixWorld.copy(skeleton.bones[i].matrixWorld),
-      )
+      ghost.bones.bones.forEach(({ matrixWorld }, i) => {
+        matrixWorld.copy(skeleton.bones[i].matrixWorld)
+        spots[i].setFromMatrixPosition(matrixWorld)
+      })
+      ghost.joints.setFromPoints(spots)
     }
     for (const ghost of ghosts) {
       ghost.age = Math.min(1, ghost.age + dt / LIFE)
@@ -213,7 +228,9 @@ void main(){
       // Each one waits until the runner has left it behind.
       ghost.fade.value =
         0.8 * (1 - ghost.age) ** 1.15 * T.MathUtils.smoothstep(ghost.age, 0.03, 0.1)
-      ghost.smear.value = 0.25 + 1.5 * ghost.age
+      const smear = (ghost.smear.value = 0.25 + 1.5 * ghost.age)
+      ghost.bounds.center.copy(ghost.joints.center).addScaledVector(way, smear / 2)
+      ghost.bounds.radius = ghost.joints.radius + FLESH + smear / 2
     }
   }
 }

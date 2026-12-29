@@ -1,6 +1,12 @@
 import * as T from 'three'
 import { types } from '../player/abilities.js'
-import { createFlame, createLightning, createRibbons, createShell } from './energy.js'
+import {
+  createFlame,
+  createLightning,
+  createRibbons,
+  createShell,
+  firstPersonLens,
+} from './energy.js'
 import { kinds, particlePool } from './particles.js'
 
 const { damp } = T.MathUtils
@@ -152,9 +158,11 @@ function createCone(runner) {
         size = (0.02 + 0.022 * power) * Math.sin(Math.PI * s)
       sparks.put(kinds.streak, x, y, z, size, tints[0], 1, 0, 0, -x * 0.12, -y * 0.12, -0.3)
     }
-    const beat = 1 + 0.2 * Math.sin(clock * 30)
-    sparks.put(kinds.glow, 0, 0, 0.25 - long, 0.65 * power * beat, tints[0], 0.9 * power)
-    sparks.put(kinds.glint, 0, 0, 0.25 - long, 0.42 * power * beat, 0xf3dcff, power, 0, clock * 3)
+    // Seen through the runner's eyes the tip is right where they're aiming, so it dims.
+    const beat = 1 + 0.2 * Math.sin(clock * 30),
+      tip = power * (1 - 0.7 * firstPersonLens.value)
+    sparks.put(kinds.glow, 0, 0, 0.25 - long, 0.65 * power * beat, tints[0], 0.9 * tip)
+    sparks.put(kinds.glint, 0, 0, 0.25 - long, 0.42 * power * beat, 0xf3dcff, tip, 0, clock * 3)
     sparks.end()
   }
 }
@@ -308,11 +316,18 @@ export function chargeEffect(runner, body, light, boom) {
         const wide = 0.86 + 0.9 * Math.max(0, 1 - t * 4)
         shell.mesh.scale.set(wide, 1.75, wide)
       } else shell.mesh.scale.setScalar(size)
-      // A run leaves its shock wave behind, where it started.
+      // A run leaves its shock wave behind, where it started. The shell only shows from
+      // outside it, so the runner never sees it.
       const stays = firing && now === 'surf'
       shell.show(
         bright,
-        stays ? 0 : flying ? 0.26 * fade : firing ? 0.7 * fade * fade : 0.6 * pop,
+        stays || firstPersonLens.value
+          ? 0
+          : flying
+            ? 0.26 * fade
+            : firing
+              ? 0.7 * fade * fade
+              : 0.6 * pop,
         clock,
       )
 
