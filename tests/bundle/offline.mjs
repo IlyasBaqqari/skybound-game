@@ -65,8 +65,9 @@ try{
  await cdp.send('Debugger.enable')
  cdp.on('Debugger.paused',async({callFrames})=>{
   try{
+   // The outermost call is the module itself, which can see every name.
    const result=await cdp.send('Debugger.evaluateOnCallFrame',{
-    callFrameId:callFrames[1].callFrameId,expression:'('+driver.toString()+')('+values.join(',')+')'
+    callFrameId:callFrames.at(-1).callFrameId,expression:'('+driver.toString()+')('+values.join(',')+')'
    })
    if(result.exceptionDetails)errors.push(result.exceptionDetails.exception.description)
   }finally{await cdp.send('Debugger.resume')}
