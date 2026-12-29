@@ -696,7 +696,11 @@ function compile(o) {
   } else room(-a, 0, -b, a, c * 2, b)
   if (pull) for (const [[x, y, z], r] of pull.box) room(x - r, y - r, z - r, x + r, y + r, z + r)
   box.expandByScalar(
-    max(spread, soft) + max(amp, lowAmp) * 1.7 + (shape === 'passage' ? w * 0.3 : 0) + 0.5,
+    // A round one measures itself a little near, so its blending reaches further than it says.
+    max(spread, soft) * (round ? 1.4 : 1) +
+      max(amp, lowAmp) * 1.7 +
+      (shape === 'passage' ? w * 0.3 : 0) +
+      0.5,
   )
   reach(pull)
   return piece
@@ -1176,7 +1180,7 @@ export function createLandPieces(coarse = false, ground = () => 0) {
       low = min(low, box.min.y)
       high = max(high, box.max.y)
     }
-    return { x, z, parts, plain: found.plain, range: high < low ? null : [low - 3, high + 3] }
+    return { x, z, top, parts, plain: found.plain, range: high < low ? null : [low - 3, high + 3] }
   }
   // Several rocks or hollows as one, then weathered as one.
   let owner = null
@@ -1219,7 +1223,7 @@ export function createLandPieces(coarse = false, ground = () => 0) {
   // How far a point is from the finished land. `land` is how far it is above the land with no
   // pieces on it. `made` says which piece it belongs to and how deep in the land a hollow is.
   const made = { piece: null, deep: 0 }
-  function measure({ x, z, parts, plain }, y, land) {
+  function measure({ x, z, top, parts, plain }, y, land) {
     let v = land,
       piece = null
     // Nothing here but heights, as in most places.
@@ -1245,18 +1249,22 @@ export function createLandPieces(coarse = false, ground = () => 0) {
             : max((y - part.hi) * part.slant, (part.lo - y) * part.under),
         own = part.piece
       if (set.rocks.length) {
-        const d = solids(set.rocks, set.from, x, y, z),
-          { spread, joined } = owner
+        let d = solids(set.rocks, set.from, x, y, z)
+        const { spread, joined } = owner
         if (far === Infinity) {
           far = d
           own = owner
         } else {
-          far = under(d, far, solids.soft)
+          // It runs out into the ground first, and then into the land standing there. Land that
+          // has only just come out of the ground hardly blends, or the rock would pull up a wall
+          // of it along the line where it starts.
+          if (joined && part.joined) d = under(d, land, spread)
+          far = under(d, far, part.joined ? min(solids.soft, part.hi - top) : solids.soft)
           if (share > 0.5) own = owner
         }
-        if (joined) {
+        if (joined && !part.joined) {
           far = under(far, land, spread)
-          if (share < 0.5 && !part.joined) own = null
+          if (share < 0.5) own = null
         }
       }
       if (far === Infinity) continue

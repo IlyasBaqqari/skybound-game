@@ -752,6 +752,58 @@ for (const [id, { layer, islands, cover }] of Object.entries(landscapes)) {
   assert.deepEqual(write(read(JSON.parse(JSON.stringify(file)))).pieces, file.pieces)
 }
 
+// A rock with a wide blend next to a hill's foot. It once pulled up a wall of land along the
+// line where the foot starts, and stopped dead at the edge of the rock's own room.
+{
+  const at = (shape, more) => ({
+    ...{ kind: 'Land', shape, x: 0, y: 14, z: 0, w: 30, h: 12, d: 30, yaw: 0, pitch: 0, roll: 0 },
+    ...pieceDefaults,
+    ...pieceShapes[shape].options,
+    ...more,
+  })
+  for (const joined of [true, false])
+    for (const [soft, spread] of [
+      [23, 0],
+      [36, 17],
+    ]) {
+      const land = createLandPieces(false, () => 14)
+      land.set([
+        at('mound', { id: 'hill', spread: 8, soft: 8 }),
+        at('ball', {
+          id: 'rock',
+          x: 34,
+          y: joined ? 13 : 19,
+          w: 14,
+          h: 8,
+          d: 12,
+          joined,
+          soft,
+          spread,
+        }),
+      ])
+      const top = (x, z) => {
+        const near = land.near(x, z),
+          here = near && land.column(near, x, z, 14)
+        if (!here?.range) return 14
+        let was = 1
+        for (let y = 45; y > 8; y -= 0.5) {
+          const v = land.measure(here, y, y - 14)
+          if (v < 0) return y + (0.5 * v) / (v - was)
+          was = v
+        }
+        return 8
+      }
+      for (let z = -21; z <= 21; z += 3) {
+        let was = top(-20, z)
+        for (let x = -19.6; x < 70; x += 0.4) {
+          const h = top(x, z)
+          if (Math.hypot(x - 34, z) > 13)
+            assert.ok(Math.abs(h - was) < 1.2, 'a wall of land at ' + [x, z, was, h, soft, joined])
+          was = h
+        }
+      }
+    }
+}
 console.log(
   'Studio geometry passed: both grids, connected and separate basins, rim clipping, ray parity, all six local face drags, packed land, holes without gaps, landscapes, digging and growing, bent and tilted hitboxes, land pieces',
 )
