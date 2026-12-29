@@ -3,7 +3,7 @@ import { angles } from '../shared/pieces.js'
 import { own } from './materials.js'
 import { crease, dress, paintFor } from './shading.js'
 import { bends, bent } from './deform.js'
-import { hitboxes } from './hitbox.js'
+import { hitboxes } from './hitboxes.js'
 import { footprint, formOf, slices, types } from './generic.js'
 import {
   buildPlatform,
