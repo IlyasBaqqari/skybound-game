@@ -1,5 +1,5 @@
 // The first person view: its switch, a still camera while the runner fidgets, steps that show,
-// the view turning with kicks and slides, going under with a dive, and following the face in a
+// the view turning with kicks and slides, portal trips, going under with a dive, and following the face in a
 // crash.
 import { existingPlayer } from '../helpers/existing-player.mjs'
 import { baseURL, injectMain, launchBrowser } from '../helpers/browser.mjs'
@@ -14,6 +14,10 @@ try {
     if (m.type() === 'error') errors.push(m.text())
   })
   await page.addInitScript(existingPlayer, { puzzles: 'all', gear: true })
+  // Only Highland Park has been visited.
+  await page.addInitScript(() =>
+    localStorage.setItem('skybound-onboarding-v1', JSON.stringify({ phase: 'ready', seen: 1 })),
+  )
   await page.addInitScript(() => {
     const next = requestAnimationFrame.bind(window)
     window.requestAnimationFrame = (f) => (f.name === 'frame' ? 1 : next(f))
@@ -43,7 +47,10 @@ try {
   assert(abs(await run('kick', -0.1)) < 1.2, 'unless they turn against it')
   const slides = await run('slides')
   assert(slides.length > 4, 'enough slides: ' + slides.length)
-  for (const off of slides) assert(off < 0.35, 'a slide faces downhill: ' + slides)
+  for (const { off, ahead } of slides) {
+    assert(off < 0.35, 'a slide faces downhill: ' + JSON.stringify(slides))
+    assert(ahead > 0.4, 'past the collar: ' + JSON.stringify(slides))
+  }
   // Wading in only leaves droplets. Water runs down the view after a jump in, then stops.
   const wade = await run('swim', -0.9, 0)
   assert(wade.most === 0 && wade.drops === 1, 'droplets alone when wading: ' + JSON.stringify(wade))
@@ -61,7 +68,7 @@ try {
   const tints = await run('tints')
   for (const [move, { during, after }] of Object.entries(tints))
     assert(
-      during > 0.05 && during < 0.2 && after < 0.003,
+      during > 0.15 && during < 0.25 && after < 0.003,
       move + ' tint: ' + JSON.stringify(tints[move]),
     )
   const crash = await run('crash')
@@ -76,6 +83,18 @@ try {
     )
   // Lava closes over the view, in place of the glow used from outside, and goes on respawning.
   assert.deepEqual(await run('lava'), { early: false, covered: true, glow: '0', after: false })
+  // A portal squeezes the view to nothing and springs it open again, and never moves the eyes.
+  for (const button of ['stay', 'travel']) {
+    const trip = await run('portal', button)
+    const said = button + ': ' + JSON.stringify(trip)
+    assert(trip.on && trip.dark === 1 && !trip.left, 'black behind the world menu, ' + said)
+    assert.equal(trip.toured, button === 'travel', 'a first visit has its tour, ' + said)
+    for (const { frames, eyes, tall, hidden } of [trip.out, trip.back]) {
+      assert(frames > 15 && frames < 40, 'quick, ' + said)
+      assert(eyes < 0.02, 'the eyes stay put, ' + said)
+      assert(tall < 0.01 && hidden > 10, 'down to a line, with nothing left over it, ' + said)
+    }
+  }
   assert.equal(await run('flip'), 'false')
   assert.equal((await run('go', 2)).on, false)
   assert.equal(await run('headSize'), 1, 'the head is back')
@@ -183,6 +202,43 @@ function harness() {
       for (let i = 0; i < 30; i++) step()
       return turned
     },
+    // From Highland Park, through the portal and out again, or on to a world for the first time.
+    portal(button) {
+      region.selectedWorld = 0
+      build(0)
+      for (const r of rings) {
+        if (race.score >= 200) break
+        takeRing(r)
+      }
+      for (let i = 0; i < 9000 && (i < 150 || portal.cinematic); i++) step()
+      const pad = navigation.portalPad
+      pos.set(pad.x + 12, pad.y + 20, pad.z)
+      step()
+      pos.set(pad.x, pad.y, pad.z)
+      player.vx = player.vy = player.vz = 0
+      player.apex = player.camY = pos.y
+      player.ground = pad
+      for (let i = 0; i < 400 && !portal.busy; i++) step()
+      const lens = scene.children.find((m) => m.material?.uniforms?.dark)
+      const trip = () => {
+        const seen = { frames: 0, eyes: [], tall: [], hidden: 0 }
+        while (portal.trip && portal.trip[0] !== 'menu' && seen.frames < 200) {
+          seen.frames++
+          seen.eyes.push(camera.position.y - pos.y)
+          if (lens.visible) seen.tall.push(lens.material.uniforms.tall.value)
+          seen.hidden += document.body.classList.contains('zipped')
+          step()
+        }
+        return { ...seen, eyes: range(seen.eyes), tall: min(...seen.tall) }
+      }
+      const out = trip()
+      const dark = lens.visible && lens.material.uniforms.dark.value
+      $(button).click()
+      const toured = tour.active
+      for (let i = 0; i < 3000 && tour.active; i++) step()
+      const back = trip()
+      return { out, dark, back, toured, left: lens.visible, on: firstPerson.on }
+    },
     // Dropped onto steep hills facing up them. Returns how far off downhill the view ends up.
     slides() {
       const result = []
@@ -210,7 +266,9 @@ function harness() {
           const { x, z } = player.fall
           off = Math.acos(min(1, -x * Math.sin(player.yaw) - z * Math.cos(player.yaw)))
         }
-        if (held === 60) result.push(off)
+        const neck = avatar.head.getWorldPosition(new T.Vector3()).sub(camera.position)
+        const ahead = neck.x * Math.sin(player.yaw) + neck.z * Math.cos(player.yaw)
+        if (held === 60) result.push({ off, ahead })
       }
       spawn()
       for (let i = 0; i < 30; i++) step()
@@ -305,8 +363,8 @@ function harness() {
           if (kind === 'jump' && powerState.boostJump && player.vy < -20)
             falling = max(falling, wash.value)
         }
-        if (kind === 'jump' && top < 0.1) throw Error('faded before the top: ' + top)
-        if (falling > 0.01) throw Error('still tinted on the way down: ' + falling)
+        if (kind === 'jump' && top < 0.18) throw Error('faded before the top: ' + top)
+        if (falling > 0.02) throw Error('still tinted on the way down: ' + falling)
         result[kind] = { during, after: settle() }
       }
       spawn()
