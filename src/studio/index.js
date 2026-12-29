@@ -484,12 +484,15 @@ export async function createStudio(game) {
   })
 
   // Load the page again and carry on with the draft, playing from a place if there is one.
+  // Undo steps share what didn't change, which lasts as long as they are kept together.
   async function reopen(at, simulated) {
     await store.set('recover', {
       level: studio.level,
       draft: studio.draft,
       music: studio.music,
       dirty: studio.dirty,
+      past: studio.past,
+      future: studio.future,
       simulated,
       at,
     })
@@ -538,7 +541,8 @@ export async function createStudio(game) {
   if (kept) {
     await store.remove('recover')
     // Highland is already open behind the loading screen.
-    if (kept.level !== 0 || kept.dirty) await load(kept.level, true, kept)
+    if (kept.level !== 0 || kept.dirty || kept.past?.length || kept.future?.length)
+      await load(kept.level, true, kept)
     else studio.scenes.opened(0)
     if (kept.at) {
       play(true, kept.at)

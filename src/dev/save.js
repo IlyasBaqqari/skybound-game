@@ -267,9 +267,19 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
     writeSave(JSON.parse(exportJson()))
     backup.adopt()
   }
-  // Or with one the owner put together from a preset. Badges and gear can change at any
-  // time, but what is collected is only read as the page loads. Returns whether that changed.
+  // Or with one the owner put together from a preset. Badges and gear can change at any time,
+  // but the rest is only read as the page loads. Returns whether any of that changed.
   function start(preset, { powers, slot, gear }) {
+    const reached = () => {
+        const saved = wardrobe()
+        return JSON.stringify([
+          CURRENCIES.map((name) => [...(saved[name] ?? [])].sort()),
+          tide.stats.map((_, world) => bits(world)),
+          medals.map((m) => best(m.id) > 0),
+          journey().phase,
+        ])
+      },
+      before = reached()
     // Tours and first visits would get in the way of a test.
     loadPreset({ ...preset, kit: gear, phase: 'ready', seen: 7 })
     tide.stats.forEach(({ kind, total }, world) => setPuzzleCount(world, powers[kind] ? total : 0))
@@ -277,11 +287,7 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
     if (slot !== slices.length >= sliceSlotCost) setCount(2, slot ? sliceSlotCost : 0)
     const levels = Object.entries(powers).filter(([, level]) => level > 1)
     set(badgesKey, levels.length ? JSON.stringify(Object.fromEntries(levels)) : null)
-    const list = (save, name) => [...(save?.[name] ?? [])].sort().join(),
-      old = parse(stored(WARDROBE), {}),
-      moved =
-        CURRENCIES.some((name) => list(old, name) !== list(wardrobe(), name)) ||
-        tide.stats.some(({ key }, world) => (Number(stored(key)) || 0) !== bits(world))
+    const moved = reached() !== before
     if (moved) adopt()
     draft.clear()
     return moved

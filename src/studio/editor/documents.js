@@ -107,7 +107,10 @@ export function createDocuments(studio) {
       chrome.setKind(!!file, studio.draft.world?.type === 'level')
       studio.routes.reset()
       studio.selected = studio.measuring = studio.gliding = null
-      if (!kept?.history) past.length = future.length = 0
+      if (!kept?.history) {
+        past.splice(0, past.length, ...(kept?.past ?? []))
+        future.splice(0, future.length, ...(kept?.future ?? []))
+      }
       test.clear(studio.simulated || !studio.playSave.full)
       if (eye) {
         camera.position.copy(eye[0])
