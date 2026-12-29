@@ -51,7 +51,8 @@ export function createCollision({
     return [1, 0.3].every((reach) => Math.hypot(...gradient(reach)) < settleGrade)
   }
 
-  // Static island colliders are shared by the runner, camera and dash preview.
+  // Each 16 m square knows the platforms within a metre of it, which the runner, camera and
+  // dash preview all ask for many times a step. Index again after adding or moving any.
   // Preserve insertion order when several decks overlap the same cell.
   const cells = new Map(),
     emptyCell = []
@@ -60,7 +61,7 @@ export function createCollision({
   // Pieces with sloping tops, which count as ground.
   const slopes = new Map()
 
-  function indexIsles() {
+  function indexPlatforms() {
     cells.clear()
     slopes.clear()
     fill(
@@ -68,7 +69,7 @@ export function createCollision({
       platforms.filter((p) => p.sloped),
     )
     grid.pieceFloor = slopes.size ? pieceFloor : undefined
-    if (region.isles || region.file) fill(cells, platforms)
+    fill(cells, platforms)
   }
   function fill(cells, list) {
     for (const p of list) {
@@ -85,9 +86,15 @@ export function createCollision({
   }
 
   function localPlatforms(point = pos) {
-    return region.isles || region.file
-      ? cells.get(cellIndex(point.x, point.z)) || emptyCell
-      : platforms
+    return cells.get(cellIndex(point.x, point.z)) || emptyCell
+  }
+  // Everything within reach, however far that is. It goes through them all, so not every step.
+  function platformsWithin(reach) {
+    return platforms.filter((p) => {
+      const w = p.radius ?? p.w / 2,
+        d = p.radius ?? p.d / 2
+      return Math.abs(p.x - pos.x) < w + reach && Math.abs(p.z - pos.z) < d + reach
+    })
   }
 
   // The highest sloping top here that is over `y` and not overhead. Someone under a leaning
@@ -369,8 +376,9 @@ export function createCollision({
     meetRoof,
     baseAt,
     canRespawnHere,
-    indexIsles,
+    indexPlatforms,
     localPlatforms,
+    platformsWithin,
     below,
     inside,
     STEP_HEIGHT,

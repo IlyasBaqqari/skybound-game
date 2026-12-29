@@ -120,7 +120,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
         game.bolts.push({ o: bolt, y: bolt.position.y, cooldown: 0, placed: true })
       }
     }
-    collision.indexIsles()
+    collision.indexPlatforms()
     begin()
   }
   function begin() {
@@ -149,7 +149,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     }
     for (const el of document.querySelectorAll('dialog[open]')) el.close()
     for (let i = platforms.length - 1; i >= 0; i--) if (platforms[i].placed) platforms.splice(i, 1)
-    collision.indexIsles()
+    collision.indexPlatforms()
     for (const child of layer.children) child.visible = true
     transition.pendingLevel = null
     transition.wipe = 0

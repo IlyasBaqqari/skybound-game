@@ -79,7 +79,7 @@ const ROUNDS = 6,
 // `onSplash` hears where they went into the water, its level and the drop that would match.
 export function createRagdoll({ avatar, pos, collision, surface, water, onSplash }) {
   const { runner, body, limbs, head, trunk } = avatar,
-    { localPlatforms, inside } = collision,
+    { platformsWithin, inside } = collision,
     { height, grid } = surface
   const points = vectors(COUNT),
     // Where each was a step ago, which is also how fast it's going.
@@ -90,8 +90,9 @@ export function createRagdoll({ avatar, pos, collision, surface, water, onSplash
     planes = new Float32Array(COUNT),
     holds = new Float32Array(COUNT),
     // How hard each came down this step.
-    fall = new Float32Array(COUNT),
-    nearby = []
+    fall = new Float32Array(COUNT)
+  // The platforms they could reach from where they fell.
+  let nearby = []
   // How many points were on the ground a step ago. They carry the whole body between them.
   let bearing = COUNT,
     // The fastest anything goes up, so being squeezed out of a corner can't launch them.
@@ -154,13 +155,7 @@ export function createRagdoll({ avatar, pos, collision, surface, water, onSplash
       last[i].copy(p).addScaledVector(b, -1 / 120)
     })
     bearing = COUNT
-    nearby.length = 0
-    const reach = 4 + speed
-    for (const p of localPlatforms()) {
-      const w = p.radius ?? p.w / 2,
-        d = p.radius ?? p.d / 2
-      if (Math.abs(p.x - pos.x) < w + reach && Math.abs(p.z - pos.z) < d + reach) nearby.push(p)
-    }
+    nearby = platformsWithin(4 + speed)
   }
 
   function pull([i, j, length, stiff], apart) {

@@ -52,7 +52,7 @@ export function createPlaying(studio) {
   function play(start = false, at = null) {
     isolate(false)
     clearHover()
-    game.collision.indexIsles()
+    game.collision.indexPlatforms()
     const o = current()
     if (
       !session.mode &&

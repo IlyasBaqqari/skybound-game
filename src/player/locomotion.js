@@ -139,7 +139,7 @@ export function createLocomotion({
     const out = new T.Vector3()
     if (way) out.set(way.x, 0, way.z)
     else if (axis) out[axis] = -Math.sign(delta)
-    wreck('wall', axis ? out : undefined)
+    wreck('wall', axis || way ? out : undefined)
     return true
   }
   collision.hooks.impact = hitWall

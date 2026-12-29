@@ -31,6 +31,7 @@ export const suites = {
     'node tests/gameplay/crashes.mjs',
     'node tests/gameplay/first-person.mjs',
     'node tests/gameplay/slopes.mjs',
+    'node tests/worlds/nearby-platforms.mjs',
     'node tests/gameplay/reverse.mjs',
     'node tests/gameplay/supers.mjs',
     'node tests/gameplay/level-pickups.mjs',

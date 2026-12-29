@@ -87,7 +87,7 @@ export function createWorldEdits({ region, collision, navigation, ...scene }) {
     }
     pieces.watch(false)
     pieces.release()
-    collision.indexIsles()
+    collision.indexPlatforms()
     navigation.refreshAtlas(level)
     if (skipped.length)
       console.warn(

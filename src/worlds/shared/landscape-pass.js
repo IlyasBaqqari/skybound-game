@@ -13,20 +13,20 @@ export function createLandscapePass({
 }) {
   const { park, region, surface } = terrain
   const { height } = surface
-  const { indexIsles } = collision
+  const { indexPlatforms } = collision
 
   function populate(level) {
     roads()
     vegetation()
     grass.plant(region.pads)
-    indexIsles()
+    indexPlatforms()
     const pieces = level ? [] : discoveries(region.worldIndex, platforms, height, lightning)
     tide.load(level ? -1 : region.worldIndex, platforms, pieces, park.buoys)
   }
   function settle() {
     vegetation()
     grass.plant(region.pads)
-    indexIsles()
+    indexPlatforms()
   }
   return { field, populate, settle }
 }
