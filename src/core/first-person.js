@@ -326,7 +326,9 @@ export function createFirstPerson({ controls, chase, camera, actor, water }) {
       if (touring) arriving = 1
       // A portal brings the view straight back to their eyes.
       else if (!on || taken) arriving = 0
-      if (on && !was) fresh = true
+      // Nothing of a turn or a lean carries over a respawn.
+      if ((on && !was) || player.placed) fresh = true
+      player.placed = false
       if (!on) player.backwards = false
       return on
     },

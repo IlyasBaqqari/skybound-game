@@ -58,6 +58,8 @@ export function createPlayer(avatar, abilities) {
     // holds anyway, and the last jump off a slide.
     sliding: false,
     slipping: false,
+    // Just put somewhere by a respawn, so the first person view starts afresh.
+    placed: false,
     // Drawn running backwards, facing the view. Only in first person.
     backwards: false,
     // How far a portal underfoot has charged, from 0 to 1.

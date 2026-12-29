@@ -50,7 +50,6 @@
 body.reveal>:not(canvas,#zap,#portalTitle),body.reveal #wind{visibility:hidden}
 body.reveal #game{pointer-events:none}
 /* In first person the rest of the screen goes with the picture. */
-body>:not(canvas,dialog,#zap){transition:opacity .16s}
 body.zipped>:not(canvas,dialog,#zap){opacity:0!important;transition:none}
 #portalTitle{text-transform:uppercase;position:fixed;bottom:9%;width:100%;text-align:center;pointer-events:none;font:italic 800 clamp(34px,6vw,68px)/1 'Barlow Condensed';text-shadow:0 3px 8px #10222799,0 0 20px #14222691;animation:awaken .32s ease-out}
 #portalTitle span{display:block;font:700 15px Barlow;letter-spacing:2px;color:#fff4b2;margin-bottom:5px}

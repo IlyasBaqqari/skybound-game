@@ -28,6 +28,7 @@ try {
   assert.equal((await run('go', 30)).on, false, 'third person to begin with')
   const outside = await run('go', 1)
   assert(abs(await run('kick')) < 1e-6, 'a wall kick leaves the outside view alone')
+  assert.equal(await run('fades', 'boost'), '0s', 'a wall hit flashes at once')
   assert.equal(await run('flip'), 'true')
   const inside = await run('go', 30)
   assert(inside.on && inside.away < 0.6 && outside.away > 4, 'the view moves to the eyes')
@@ -51,6 +52,11 @@ try {
     assert(off < 0.35, 'a slide faces downhill: ' + JSON.stringify(slides))
     assert(ahead > 0.4, 'past the collar: ' + JSON.stringify(slides))
   }
+  // A turn that's under way stops at a respawn.
+  const respawns = await run('respawns')
+  assert(respawns.length > 4, 'enough respawns: ' + respawns.length)
+  for (const { turning, after } of respawns)
+    assert(turning > 0.01 && after < 1e-6, 'a respawn settles: ' + JSON.stringify(respawns))
   // Wading in only leaves droplets. Water runs down the view after a jump in, then stops.
   const wade = await run('swim', -0.9, 0)
   assert(wade.most === 0 && wade.drops === 1, 'droplets alone when wading: ' + JSON.stringify(wade))
@@ -122,6 +128,7 @@ function harness() {
       $('firstPerson').click()
       return $('firstPerson').getAttribute('aria-pressed')
     },
+    fades: (id) => getComputedStyle($(id)).transitionDuration,
     headSize: () => avatar.head.scale.x,
     idle(n) {
       const seen = []
@@ -239,10 +246,9 @@ function harness() {
       const back = trip()
       return { out, dark, back, toured, left: lens.visible, on: firstPerson.on }
     },
-    // Dropped onto steep hills facing up them. Returns how far off downhill the view ends up.
-    slides() {
-      const result = []
-      for (let i = 1; i < 40000 && result.length < 8; i++) {
+    // Drops the runner onto steep hills facing up them.
+    hills(count, visit) {
+      for (let i = 1, found = 0; i < 40000 && found < count; i++) {
         const x = (((i * 0.754877) % 1) * 2 - 1) * 300,
           z = (((i * 0.569841) % 1) * 2 - 1) * 300
         const slope = (r) => [
@@ -258,6 +264,15 @@ function harness() {
         player.apex = player.camY = pos.y
         player.vx = player.vy = player.vz = 0
         player.yaw = Math.atan2(-slope(1)[0], -slope(1)[1])
+        found += visit()
+      }
+      spawn()
+      for (let i = 0; i < 30; i++) step()
+    },
+    // Returns how far off downhill the view ends up.
+    slides() {
+      const result = []
+      this.hills(8, () => {
         let held = 0,
           off = 0
         for (let k = 0; k < 150 && held < 60; k++) {
@@ -269,9 +284,27 @@ function harness() {
         const neck = avatar.head.getWorldPosition(new T.Vector3()).sub(camera.position)
         const ahead = neck.x * Math.sin(player.yaw) + neck.z * Math.cos(player.yaw)
         if (held === 60) result.push({ off, ahead })
-      }
-      spawn()
-      for (let i = 0; i < 30; i++) step()
+        return held === 60
+      })
+      return result
+    },
+    // Respawned a moment into a slide. Returns how fast the view was turning and how far it
+    // turned afterwards.
+    respawns() {
+      const result = []
+      this.hills(6, () => {
+        for (let k = 0; k < 60 && !player.sliding; k++) step()
+        if (!player.sliding) return false
+        for (let k = 0; k < 6; k++) step()
+        const was = player.yaw
+        step()
+        const turning = abs(player.yaw - was)
+        spawn()
+        const from = player.yaw
+        for (let k = 0; k < 40; k++) step()
+        result.push({ turning, after: abs(player.yaw - from) })
+        return true
+      })
       return result
     },
     // Into Mirror Lake from a height above the surface, then a few seconds of treading water.
