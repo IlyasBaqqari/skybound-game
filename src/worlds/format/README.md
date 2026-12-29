@@ -37,6 +37,7 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `places` | Named areas on the map: `name`, `color`, `shape` (`box`, `circle`, `polygon`), `at`, `size` |
 | `routes` | `name`, `skill` and `steps`. A step is `{ "object": "deck-1" }` for a platform, or has its own `id` and `at` on open ground. Add `"checkpoint": true` to save progress there. See [steps](#steps) |
 | `puzzle` | `name`, `reward` (`jump`, `dash`, `surf` or `null`) and 4, 8 or 12 `pieces` with an optional `hint` |
+| `gear` | Crates with equipment inside: `id`, `at` and `item`, which is `glider` or `wingsuit`. One of each at most |
 | `collectibles`, `pickups` | `id` and `at`. Pickups also have a `kind`: `Jump`, `Dash`, `Run` or `Flow bolt` |
 | `platforms`, `props` | `style` is a key in [styles.js](styles.js). Both can have a `material`, `color`, `sideColor`, `effect` and [`form`](#form). Platforms can also have `guides`, `ink`, `arrows` and `paint`, and props `"solid": true` and `"repeat": true`, which fills their size with whole copies |
 | `pieces` | Land pieces, which join into each other. See [land pieces](#land-pieces) |
@@ -232,6 +233,7 @@ Everything is optional, and a world without `sky` looks like the originals.
 | `top`, `horizon`, `haze`, `sun` | Colours |
 | `stars`, `disc` | How many stars from `0` to `1`, and `none`, `sun` or `moon` |
 | `clouds` | `amount`, `height` in metres, `size`, `flat` and `color` |
+| `fog` | Makes the fog change with height: its thickness `above`, the height it starts to change `from`, and how many metres it changes `over`. Below that it is as thick as `light.mist` |
 | `edge` | The far scenery: `kind`, `amount`, `height`, `fade` and `color`. It is only decoration, beyond where players can go |
 
-[test-world.json](../../studio/templates/test-world.json), which Studio offers as a start for new worlds, has every platform, prop, material and piece of land laid out by type, with steps, gaps, slopes and walls to try moves on.
+[test-world.js](../../studio/templates/test-world.js) makes the Test world, which Studio offers as a start for new worlds. It lays out one of everything from the same lists the game uses, so a new style, material, effect or setting is in the next one made.

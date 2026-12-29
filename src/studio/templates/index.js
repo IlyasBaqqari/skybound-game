@@ -6,7 +6,7 @@ import { makeIslands } from '../landscape/islands.js'
 import { createLandPieces } from '../../worlds/format/land-pieces.js'
 import { dressLand, landscapes, skyIslands } from '../landscape/presets.js'
 import { starterCourse } from '../starter-course.js'
-import testWorld from './test-world.json'
+import { testWorld } from './test-world.js'
 
 // Places to start a world or level from. Each is a landscape with its own sky, plants and
 // starting point, made the same every time so it matches its picture. `plants` lists how many
@@ -120,17 +120,21 @@ export const templates = {
   },
   test: {
     name: 'Test world',
-    about: 'Every platform, prop, material and land piece, laid out to try moves on.',
+    about: 'One of everything on plain concrete, to try new assets in.',
     only: 'world',
-    fixed: testWorld,
+    make: testWorld,
   },
 }
 
 // A new draft, ready to save.
 export function fromTemplate(id, options) {
   const plan = templates[id]
-  if (plan.fixed)
-    return read({ ...structuredClone(plan.fixed), id: options.id, name: options.name })
+  if (plan.make) {
+    const { file, objects } = plan.make(),
+      draft = read({ ...file, id: options.id, name: options.name })
+    draft.objects.push(...objects)
+    return draft
+  }
   if (plan.plain) {
     const file = emptyWorld(options)
     return read(id === 'course' ? starterCourse(file) : file)

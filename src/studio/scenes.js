@@ -603,11 +603,11 @@ function createNew($, files, open) {
   }
   // Ask only what the template leaves open.
   function ask() {
-    const { about, plain, fixed } = templates[chosen.newStart]
+    const { about, plain, make } = templates[chosen.newStart]
     $('newAbout').textContent = about
     $('newLook').hidden = !plain
-    $('newSizes').hidden = !!fixed
-    $('newRules').hidden = !!fixed || chosen.newMode === 'level'
+    $('newSizes').hidden = !!make
+    $('newRules').hidden = !!make || chosen.newMode === 'level'
   }
   for (const b of $('newStart').children)
     b.querySelector('.view').style.backgroundImage = `url("${templateViews[b.dataset.value]}")`
