@@ -1,7 +1,7 @@
 // Studio edits to original objects, from its interface to the real game.
 // Starts its own servers and never writes to the repository.
 import assert from 'node:assert/strict'
-import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {check} from 'prettier'
@@ -217,13 +217,19 @@ try{
  assert.deepEqual(JSON.parse(text),{edits})
  assert.ok(await check(text,{parser:'json',printWidth:100}))
  // World files save too, unless they'd land somewhere else or replace someone's newer work.
- mkdirSync(join(folder,'src/worlds/files'))
+ assert.deepEqual(readdirSync(join(folder,'src/worlds')).filter(name=>name==='files'),[],'a fresh copy has no folder for worlds')
+ writeFileSync(join(folder,'src/worlds/progression.json'),'{ "worlds": [], "levelSets": [] }')
+ assert.deepEqual((await fetch(url+'/__studio/worlds').then(r=>r.json())).files,{})
  const world=JSON.stringify({id:'hill'}),hill=join(folder,'src/worlds/files/hill.json')
  const save=(id,text,was)=>post({id,text,was},url,'worlds').then(r=>r.status)
  assert.equal(await save('../hill',JSON.stringify({id:'../hill'}),null),500)
  assert.equal(await save('hill',world,null),200)
  assert.equal(await save('hill',JSON.stringify({id:'hill',name:'Mine'}),'older'),409)
  assert.equal(readFileSync(hill,'utf8'),world)
+ // A long save arrives in chunks, which can split a letter in two.
+ const long=JSON.stringify({id:'long',name:'x'+'é'.repeat(300000)})
+ assert.equal(await save('long',long,null),200)
+ assert.ok(readFileSync(join(folder,'src/worlds/files/long.json'),'utf8')===long,'letters survive a long save')
  // The game has no such server.
  assert.equal((await fetch(gameURL+'/__studio/edits',{method:'POST'})).status,404)
  assert.deepEqual(errors,[])

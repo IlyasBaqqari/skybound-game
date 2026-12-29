@@ -1,4 +1,5 @@
-import { readdir, readFile, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { format, resolveConfig } from 'prettier'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import { studioLoading } from './src/studio/loading-screen.js'
@@ -55,12 +56,18 @@ async function unchanged(path, was) {
 }
 async function replace(path, text, was) {
   await unchanged(path, was)
+  await mkdir(dirname(path), { recursive: true })
   await writeFile(path, text)
 }
 async function readWorlds(root) {
   const folder = root + '/src/worlds/files/',
     files = {}
-  for (const name of await readdir(folder))
+  // Nobody has made a world here yet.
+  const names = await readdir(folder).catch((e) => {
+    if (e.code === 'ENOENT') return []
+    throw e
+  })
+  for (const name of names)
     if (name.endsWith('.json')) files[name.slice(0, -5)] = await readFile(folder + name, 'utf8')
   return JSON.stringify({ files, progression: await readFile(root + orderFile, 'utf8') })
 }
@@ -78,6 +85,8 @@ const studioFiles = (root) => async (req, res) => {
     if (req.method !== 'POST' || type !== 'application/json' || !Object.hasOwn(writers, name))
       return reply(405)
     if (origin !== 'http://' + host) return reply(403)
+    // Whole characters, even where one is split between two chunks.
+    req.setEncoding('utf8')
     let body = ''
     for await (const chunk of req) {
       body += chunk

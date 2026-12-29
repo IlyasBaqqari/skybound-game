@@ -46,11 +46,16 @@ export function createThumbnails(kit) {
     for (const [target, { load, key }] of waiting) {
       waiting.delete(target)
       if (!target.isConnected) continue
-      const o = await load()
-      if (!o) continue
-      const url = kept.get(key) ?? picture(o)
-      if (key) kept.set(key, url)
-      put(target, url)
+      // One that can't be drawn doesn't stop the rest.
+      try {
+        const o = await load()
+        if (!o) continue
+        const url = kept.get(key) ?? picture(o)
+        if (key) kept.set(key, url)
+        put(target, url)
+      } catch (error) {
+        console.error(error)
+      }
       await new Promise(requestAnimationFrame)
     }
     running = false
