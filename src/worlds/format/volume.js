@@ -194,7 +194,7 @@ export function volumes(game, getDraft, shown = () => true) {
     }
     if (hidden.size) grid.cutMask = hidden
     digStrokes()
-    standing = around()
+    standing = stoodOn()
     return true
   }
   function clear() {
@@ -228,19 +228,37 @@ export function volumes(game, getDraft, shown = () => true) {
     show(tile)
   }
   function build(tile) {
-    const { ground } = landscapeSource
     stale.delete(tile)
     tile.next?.geometry.dispose()
     tile.next = null
     if (!tile.moulded && !tile.cells.size) return
-    tile.next = new T.Mesh(
-      carved(surface, ground, tile.cells, tile.ops, tile.moulded ?? null, squareOf(tile)),
-      ground.material,
-    )
-    tile.next.receiveShadow = true
-    tile.next.castShadow = true
+    tile.next = meshOf(tile.cells, tile.ops, tile.moulded, squareOf(tile))
+    if (tile.moulded === mould && !mould.active) mould.rest(squareOf(tile))
+  }
+  function meshOf(cells, ops, from, square) {
+    const { ground } = landscapeSource,
+      mesh = new T.Mesh(carved(surface, ground, cells, ops, from ?? null, square), ground.material)
+    mesh.receiveShadow = true
+    mesh.castShadow = true
+    return mesh
   }
   function show(tile) {
+    swap(tile)
+    takeDown(tile)
+    tile.obj = tile.next
+    tile.next = null
+    if (tile.obj) group.add(tile.obj)
+  }
+  function takeDown(tile) {
+    for (const mesh of [tile.obj, tile.block?.mesh]) {
+      mesh?.geometry.dispose()
+      mesh?.removeFromParent()
+    }
+    for (const one of tile.block?.tiles ?? []) one.block = null
+    tile.obj = null
+  }
+  // Take the squares a tile covers out of the flat ground, and put back those it has left.
+  function swap(tile) {
     const { ground } = landscapeSource
     ready.delete(tile)
     // The flat ground goes as its replacement arrives, so there is never a gap.
@@ -253,11 +271,6 @@ export function volumes(game, getDraft, shown = () => true) {
     }
     tile.fresh.length = 0
     if (hidden.size) grid.cutMask = hidden
-    tile.obj?.geometry.dispose()
-    tile.obj?.removeFromParent()
-    tile.obj = tile.next
-    tile.next = null
-    if (tile.obj) group.add(tile.obj)
   }
   // The flat ground comes back.
   function uncover(k) {
@@ -312,48 +325,50 @@ export function volumes(game, getDraft, shown = () => true) {
     if (!regions.has(key)) regions.set(key, { key, cells: new Set(), fresh: [], ops: [] })
     return regions.get(key)
   }
-  // These columns have been worked on. Take the squares they change out of the flat ground.
-  function mark({ a0, a1, b0, b1 }, from = mould) {
+  // How the columns of a mould change each square of some of the ground: not at all, only
+  // above or below it, or right at its surface, so that it has to go.
+  function around(i0, j0, i1, j1, { split, rise, levels }, each) {
     const { heights } = surface,
       { stride: s } = grid,
-      { split, rise } = from,
-      touched = new Set(),
+      steps = Math.ceil(split),
       // A rough block covers several squares, so ask about it once.
-      asked = new Map(),
-      levels = (a, b) => {
-        if (split >= 1) return from.levels(a, b)
-        const key = b * 8192 + a
-        if (!asked.has(key)) asked.set(key, from.levels(a, b))
-        return asked.get(key)
-      },
-      [i1, j1] = [
-        Math.min(s - 2, Math.ceil((a1 + 1) / split) - 1),
-        Math.min(grid.zGrid.length - 2, Math.ceil((b1 + 1) / split) - 1),
-      ]
-    for (let j = Math.floor(b0 / split); j <= j1; j++)
-      for (let i = Math.floor(a0 / split); i <= i1; i++) {
+      [a0, b0] = [Math.floor(i0 * split), Math.floor(j0 * split)],
+      wide = Math.floor(i1 * split) + steps - a0,
+      asked = new Array(wide * (Math.floor(j1 * split) + steps - b0))
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
         const k = j * s + i,
-          around = [heights[k], heights[k + 1], heights[k + s], heights[k + s + 1]],
-          [low, high] = [Math.min(...around), Math.max(...around)]
+          low = Math.min(heights[k], heights[k + 1], heights[k + s], heights[k + s + 1]),
+          high = Math.max(heights[k], heights[k + 1], heights[k + s], heights[k + s + 1])
         let some = false,
           open = false
-        for (let n = 0; n < split * split; n++) {
-          const range = levels(
-            Math.floor(i * split) + (n % split),
-            Math.floor(j * split) + Math.floor(n / split),
-          )
+        for (let n = 0; n < steps * steps; n++) {
+          const a = Math.floor(i * split) + (n % steps),
+            b = Math.floor(j * split) + Math.floor(n / steps),
+            at = (b - b0) * wide + a - a0,
+            range = (asked[at] ??= levels(a, b) ?? false)
           if (!range) continue
           some = true
           if (range[0] * rise <= high && (range[1] + 1) * rise >= low) open = true
         }
-        if (!some) continue
-        const tile = tileOf((j >> 3) * 1024 + (i >> 3))
-        tile.moulded = from
-        touched.add(tile)
-        if (!open) continue
-        tile.cells.add(k)
-        if (!hidden.has(k)) tile.fresh.push(k)
+        each(k, some, open, i, j)
       }
+  }
+  // These columns have been worked on. Take the squares they change out of the flat ground.
+  function mark({ a0, a1, b0, b1 }, from = mould) {
+    const { split } = from,
+      touched = new Set(),
+      i1 = Math.min(grid.stride - 2, Math.ceil((a1 + 1) / split) - 1),
+      j1 = Math.min(grid.zGrid.length - 2, Math.ceil((b1 + 1) / split) - 1)
+    around(Math.floor(a0 / split), Math.floor(b0 / split), i1, j1, from, (k, some, open, i, j) => {
+      if (!some) return
+      const tile = tileOf((j >> 3) * 1024 + (i >> 3))
+      tile.moulded = from
+      touched.add(tile)
+      if (!open) return
+      tile.cells.add(k)
+      if (!hidden.has(k)) tile.fresh.push(k)
+    })
     return touched
   }
   // A stroke made on one land shape goes wherever that shape goes. `from` is where the shape
@@ -431,14 +446,14 @@ export function volumes(game, getDraft, shown = () => true) {
         mould.bake(op)
     })
     digStrokes()
-    standing = around()
+    standing = stoodOn()
     return changed
   }
   const touches = (op, box) =>
     box.distanceToPoint(new T.Vector3(op.x, op.y, op.z)) < Math.max(tipOf(op).reach, tipOf(op).rise)
   // The land shapes that strokes were made on, as they were at the time.
   let standing = new Map()
-  function around() {
+  function stoodOn() {
     const { objects, volumes } = getDraft(),
       on = new Set(volumes.flatMap((op) => op.on ?? [])),
       list = new Map()
@@ -450,7 +465,7 @@ export function volumes(game, getDraft, shown = () => true) {
   // The box round every one of those that has changed since, before and after. Nothing when
   // they are all as they were.
   function shifted() {
-    const now = around(),
+    const now = stoodOn(),
       region = new T.Box3()
     for (const id of new Set([...standing.keys(), ...now.keys()])) {
       if (standing.get(id)?.text === now.get(id)?.text) continue
@@ -630,32 +645,39 @@ export function volumes(game, getDraft, shown = () => true) {
   // longer needs come back when the tile is shown.
   function remark(tile, from = mould, later = false) {
     tile.moulded = null
-    // Most squares stay as they are, so only the ones that change are shown or hidden.
-    const before = tile.ops.length ? [] : [...tile.cells]
-    if (tile.ops.length) reclaim(tile)
-    else {
-      tile.cells.clear()
-      tile.fresh.length = 0
-    }
     const [i, j, i1, j1] = squareOf(tile),
       { split } = from
-    mark({ a0: i * split, a1: i1 * split - 1, b0: j * split, b1: j1 * split - 1 }, from)
-    for (const k of before) {
-      if (tile.cells.has(k)) continue
-      if (later) (tile.freed ??= []).push(k)
-      else uncover(k)
+    if (tile.ops.length) {
+      reclaim(tile)
+      mark({ a0: i * split, a1: i1 * split - 1, b0: j * split, b1: j1 * split - 1 }, from)
+    } else {
+      tile.fresh.length = 0
+      // Most squares stay as they are, so only the ones that change are shown or hidden.
+      around(i, j, i1 - 1, j1 - 1, from, (k, some, open) => {
+        if (some) tile.moulded = from
+        if (open) {
+          if (!hidden.has(k)) tile.fresh.push(k)
+          tile.cells.add(k)
+        } else if (tile.cells.delete(k)) {
+          if (later) (tile.freed ??= []).push(k)
+          else uncover(k)
+        }
+      })
     }
     stale.add(tile)
   }
   // Draw land pieces roughly where they are now, quickly enough to follow a drag. The rest of
-  // the land is left as it was until `land` works them in.
+  // the land is left as it was until `land` works them in. Gives the box round what changed.
   function sketch() {
+    const start = performance.now()
     if (!roughed.size) held.follow(pieces)
     const box = held.set(landPieces(), roughed.size ? undefined : pieces.known)
-    if (!box) return
+    if (!box) return null
     const { x, z } = box.getSize(new T.Vector3()),
-      wide = getDraft().volumes.every(isStroke) ? x * z : 0,
-      from = wide > 18000 ? roughest : wide > 5000 ? rougher : rough
+      free = getDraft().volumes.every(isStroke),
+      wide = free ? x * z : 0,
+      size = Math.max(wide > 18000 ? 2 : wide > 5000 ? 1 : 0, free ? strain : 0),
+      from = [rough, rougher, roughest][size]
     rough.forget(box)
     rougher.forget(box)
     roughest.forget(box)
@@ -663,19 +685,79 @@ export function volumes(game, getDraft, shown = () => true) {
       last = (list) => (list.length - 2) >> 3,
       [i0, i1] = [box.min.x, box.max.x].map((x) => Math.floor(axisIndex(x, -164, 76)) >> 3),
       [j0, j1] = [box.min.z, box.max.z].map((z) => Math.floor(axisIndex(z, -320, -92)) >> 3),
-      tiles = []
+      tiles = new Set()
     for (let j = Math.max(0, j0); j <= Math.min(last(Z), j1); j++)
-      for (let i = Math.max(0, i0); i <= Math.min(last(X), i1); i++)
-        tiles.push(tileOf(j * 1024 + i))
+      for (let i = Math.max(0, i0); i <= Math.min(last(X), i1); i++) {
+        const tile = tileOf(j * 1024 + i)
+        // Blocks are drawn again as a whole.
+        for (const one of tile.block?.tiles ?? [tile]) tiles.add(one)
+      }
     // Whole tiles, as the last ones may have been drawn from another of the rough moulds.
-    from.lay(tiles.reduce((room, tile) => room.union(roomIn(tile)), box.clone()))
+    // So few points go into the roughest tiles that most of the work would be their edges.
+    const blocks = from.split < 1 && !getDraft().volumes.length ? inBlocks(tiles) : [],
+      room = box.clone()
+    for (const tile of tiles) room.union(roomIn(tile))
+    from.lay(room)
     for (const tile of tiles) {
       remark(tile, from)
-      render(tile)
+      if (!blocks.length) render(tile)
       due.delete(tile)
       roughed.add(tile)
     }
+    for (const block of blocks) drawBlock(block, from)
     hold()
+    // When this can't keep up with the screen, carry on more roughly.
+    slow = performance.now() - start > 13 ? slow + 1 : 0
+    if (slow > 1 && size < 2) {
+      strain = size + 1
+      slow = 0
+    }
+    return box
+  }
+  let strain = 0,
+    slow = 0
+  // Share tiles out into blocks of up to four by four, and add any that are missing from one.
+  function inBlocks(tiles) {
+    const blocks = new Map()
+    for (const { key } of tiles) {
+      const [i, j] = [key % 1024, key >> 10],
+        name = (j >> 2) * 1024 + (i >> 2),
+        block = blocks.get(name)
+      if (!block) blocks.set(name, { i0: i, j0: j, i1: i, j1: j })
+      else {
+        block.i0 = Math.min(block.i0, i)
+        block.j0 = Math.min(block.j0, j)
+        block.i1 = Math.max(block.i1, i)
+        block.j1 = Math.max(block.j1, j)
+      }
+    }
+    return [...blocks.values()].map(({ i0, j0, i1, j1 }) => {
+      const some = []
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) some.push(tileOf(j * 1024 + i))
+      for (const tile of some) tiles.add(tile)
+      return some
+    })
+  }
+  // Draw a block of rough tiles as one mesh.
+  function drawBlock(tiles, from) {
+    const [i0, j0] = squareOf(tiles[0]),
+      [, , i1, j1] = squareOf(tiles.at(-1)),
+      mesh = meshOf(
+        tiles.flatMap(({ cells }) => [...cells]),
+        [],
+        from,
+        [i0, j0, i1, j1],
+      ),
+      block = { tiles, mesh }
+    for (const tile of tiles) {
+      stale.delete(tile)
+      tile.next?.geometry.dispose()
+      tile.next = null
+      swap(tile)
+      takeDown(tile)
+    }
+    for (const tile of tiles) tile.block = block
+    group.add(mesh)
   }
   const landPieces = () => landOf('Land')
   // Strokes were added or taken away. False when it takes more than that to catch up.
@@ -786,6 +868,7 @@ export function volumes(game, getDraft, shown = () => true) {
       if (moved) mould.forget(moved)
       share()
       for (const tile of roughed) due.add(tile)
+      strain = slow = 0
       return hold()
     }
     // A land piece moved, or a shape with strokes on it, so both are worked in where they are.
@@ -851,9 +934,10 @@ export function volumes(game, getDraft, shown = () => true) {
   }
   // Something worked out for a tile, kept until the tile is drawn again.
   function kept(tile, name, work) {
-    const all = (tile.kept ??= {})
-    if (!tile.obj) return work()
-    if (all[name]?.of !== tile.obj) all[name] = { of: tile.obj, list: work() }
+    const all = (tile.kept ??= {}),
+      drawn = tile.block ?? tile.obj
+    if (!drawn) return work()
+    if (all[name]?.of !== drawn) all[name] = { of: drawn, list: work() }
     return all[name].list
   }
   // Every cut vertex with its open gaps, so liquids can follow tunnels.
@@ -881,7 +965,7 @@ export function volumes(game, getDraft, shown = () => true) {
     const { xGrid: X, zGrid: Z, stride: s } = grid,
       result = new Map()
     for (const tile of regions.values()) {
-      if (!tile.moulded || !tile.obj) continue
+      if (!tile.moulded || !(tile.obj || tile.block)) continue
       const list = kept(tile, 'aloft', () => {
         const [i0, j0, i1, j1] = squareOf(tile),
           all = []

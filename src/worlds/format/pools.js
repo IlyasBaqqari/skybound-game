@@ -117,7 +117,33 @@ export function createPools(game, volume, getDraft) {
     }
     restore()
   }
+  // Whether land that changed inside a box could matter to a pool or a filled hollow.
+  function reach({ min: from, max: to }) {
+    if (!solved) return true
+    const { xGrid: X, zGrid: Z, stride: s } = surface.grid,
+      near = ([x0, x1, z0, z1]) =>
+        x0 < to.x + 6 && x1 > from.x - 6 && z0 < to.z + 6 && z1 > from.z - 6
+    for (const body of solved.bodies) {
+      if (!body.room) {
+        const room = (body.room = [Infinity, -Infinity, Infinity, -Infinity])
+        for (const k of body.list) {
+          const [x, z] = [X[k % s], Z[Math.floor(k / s)]]
+          room[0] = Math.min(room[0], x)
+          room[1] = Math.max(room[1], x)
+          room[2] = Math.min(room[2], z)
+          room[3] = Math.max(room[3], z)
+        }
+      }
+      if (near(body.room)) return true
+    }
+    // One that is dry could start to hold.
+    return [...solved.pieces.values()].some(({ p: { piece: o } }) => {
+      const far = Math.hypot(o.w, o.d) / 2
+      return near([o.x - far, o.x + far, o.z - far, o.z + far])
+    })
+  }
   return {
+    reach,
     capture,
     repaint,
     reseed,

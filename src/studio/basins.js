@@ -261,6 +261,7 @@ export function createBasins(game, volume, tools) {
     repaint: liquids.repaint,
     reseed: liquids.reseed,
     rebuild,
+    reach: liquids.reach,
     clear,
     fill,
     hit,

@@ -41,10 +41,68 @@ export function strokeBox({ path, radius, strength, ...op }) {
   return box.expandByScalar(wide)
 }
 
+// Columns by their place on the grid, in patches of 32 by 32. That is quicker to look up than
+// one long list, and a whole patch can be let go of at once.
+function createColumns() {
+  let patches = new Array(65536),
+    used = new Set(),
+    size = 0
+  const slot = (a, b) => ((b & 31) << 5) | (a & 31)
+  const columns = {
+    get: (a, b) => patches[((b >> 5) << 8) | (a >> 5)]?.[slot(a, b)],
+    set(a, b, col) {
+      const n = ((b >> 5) << 8) | (a >> 5)
+      let patch = patches[n]
+      if (!patch) {
+        patch = patches[n] = new Array(1024).fill(undefined)
+        used.add(n)
+      }
+      if (!patch[slot(a, b)]) size++
+      patch[slot(a, b)] = col
+    },
+    *values() {
+      for (const n of used) for (const col of patches[n]) if (col) yield col
+    },
+    // Let go of every column that `inside` picks, in each patch that `touches` does.
+    drop(touches, inside) {
+      for (const n of used) {
+        const a = (n & 255) << 5,
+          b = (n >> 8) << 5
+        if (!touches(a, b, a + 31, b + 31)) continue
+        const patch = patches[n]
+        let left = 0
+        for (let i = 0; i < 1024; i++) {
+          if (!patch[i]) continue
+          if (inside(patch[i])) {
+            patch[i] = undefined
+            size--
+          } else left++
+        }
+        if (left) continue
+        patches[n] = undefined
+        used.delete(n)
+      }
+    },
+    clear() {
+      if (!size) return
+      patches = new Array(65536)
+      used = new Set()
+      size = 0
+    },
+    get size() {
+      return size
+    },
+  }
+  return columns
+}
+
 export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE) {
   const { grid, heights, axisIndex } = surface
   const exact = exactly(rise)
-  let cols = new Map(),
+  let cols = createColumns(),
+    // Columns that are only the land as it was. They are quick to work out again, so only the
+    // latest are kept.
+    idle = createColumns(),
     // Holes with exact edges that later strokes went over. They are part of the numbers.
     baked = [],
     active = null
@@ -70,16 +128,16 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
       : heights[k + s + 1] * (u + w - 1) + heights[k + s] * (1 - u) + heights[k + 1] * (1 - w)
   }
   function column(a, b) {
-    const key = b * 8192 + a
-    let col = cols.get(key)
+    let col = cols.get(a, b) ?? idle.get(a, b)
     if (col) return col
     const x = place(grid.xGrid, a),
       z = place(grid.zGrid, b),
       ground = groundAt(a, b),
-      top = terrain.height(x, z, ground),
-      shapes = []
+      top = terrain.height(x, z, ground)
+    let shapes = none
     for (const p of terrain.near(x, z)) {
       if (!p.floating && !p.arch) continue
+      if (shapes === none) shapes = []
       const at = p.local(x, z),
         d = p.depthAt(...at),
         inner = max(d, 1e-4)
@@ -91,13 +149,29 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
       })
     }
     col = { a, b, x, z, ground, top, shapes, lo: 0, v: null, t0: Infinity, t1: -Infinity }
-    cols.set(key, col)
+    // Filled in later, and here from the start so that every column is laid out the same.
+    col.shaped = false
+    col.here = col.mud = col.share = col.soil = null
     const here = pieces?.near(x, z)
     if (here) stand(col, here)
+    if (col.v) cols.set(a, b, col)
+    else {
+      if (idle.size > 20000) idle.clear()
+      idle.set(a, b, col)
+    }
     return col
   }
+  const none = []
+  // What the land pieces make of a column. It is large, so it is let go of once the land
+  // there has been drawn.
+  const standing = (col) =>
+    (col.here ??= pieces.column(pieces.near(col.x, col.z), col.x, col.z, col.top))
+  // How deep inside a hollow a level is.
+  const muddy = (col, n) =>
+    col.mud && n >= col.mud.from ? (col.mud.deep[n - col.mud.from] ?? 0) : 0
   // Work the land pieces into a column. They go under everything done with a brush.
-  let room = new Float32Array(1024)
+  let room = new Float32Array(1024),
+    murk = new Float32Array(1024)
   function stand(col, here) {
     const { x, z, top } = col,
       made = pieces.column(here, x, z, top)
@@ -106,11 +180,15 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
       from = floor(low / rise) - 1,
       to = ceil(high / rise) + 1
     if (to < from) return
-    if (room.length <= to - from) room = new Float32Array((to - from) * 2)
+    if (room.length <= to - from) {
+      room = new Float32Array((to - from) * 2)
+      murk = new Float32Array((to - from) * 2)
+    }
     const bare = !col.shapes.length && !baked.length
     let first = Infinity,
       last = -Infinity,
-      mud = null
+      wet = Infinity,
+      end = -Infinity
     for (let n = from; n <= to; n++) {
       const land = bare ? n * rise - top : plain(col, n * rise),
         v = pieces.measure(made, n * rise, land)
@@ -119,10 +197,15 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
         first = min(first, n)
         last = n
       }
-      if (pieces.made.deep > 0) (mud ??= new Map()).set(n, pieces.made.deep)
+      murk[n - from] = pieces.made.deep
+      if (pieces.made.deep > 0) {
+        wet = min(wet, n)
+        end = n
+      }
       // No surface can be nearer than this says, so go straight past what is all one side.
       for (let skip = clear(v, rise); skip > 0 && n < to; skip--) {
         room[++n - from] = v
+        murk[n - from] = 0
         if (v < 0 !== (bare ? n * rise - top : plain(col, n * rise)) < 0) {
           first = min(first, n)
           last = n
@@ -132,8 +215,9 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
     if (last < first) return
     col.lo = max(from, first - 3)
     col.v = room.slice(col.lo - from, min(to, last + 3) - from + 1)
+    col.shaped = true
     col.here = made
-    col.mud = mud
+    if (end >= wet) col.mud = { from: wet, deep: murk.slice(wet - from, end - from + 1) }
     col.t0 = first
     col.t1 = last
   }
@@ -167,8 +251,8 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
   }
   // The shape the land here belongs to, or nothing for the ground.
   function owner(col, y, any) {
-    if (col.here) {
-      const piece = pieces.owner(col.here, y, plain(col, y), any)
+    if (col.shaped) {
+      const piece = pieces.owner(standing(col), y, plain(col, y), any)
       if (piece) return piece
     }
     if (y > col.top + 0.5)
@@ -223,7 +307,7 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
     if (k < 0 || !col.v || k >= col.v.length) return 0
     const most = col.share ? col.share[k] : 0
     // Land pieces fade in from the ground they join.
-    if (!col.here || most >= 1 || n < col.t0 || n > col.t1) return most
+    if (!col.shaped || most >= 1 || n < col.t0 || n > col.t1) return most
     const off = abs(col.v[k] - plain(col, n * rise))
     return off > 1e-3 ? max(most, min(1, off / 1.5)) : most
   }
@@ -231,6 +315,9 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
   // ---- Strokes
   function start(op) {
     active = { op, cols: new Set(), last: null, faces: [], part: 0 }
+  }
+  function keep(col) {
+    if (!cols.get(col.a, col.b)) cols.set(col.a, col.b, col)
   }
   function join(col) {
     if (col.was) return
@@ -421,6 +508,7 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
           if (!col) {
             col = column(a, b)
             hold(col, n0, n1)
+            keep(col)
             join(col)
           }
           const m = n - col.lo,
@@ -480,6 +568,7 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
     if (!active) return
     for (const col of active.cols) col.was = col.wasSoil = col.best = col.b0 = col.b1 = undefined
     active = null
+    idle.clear()
   }
   function apply(op) {
     start(op)
@@ -537,7 +626,7 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
       hi = -Infinity
     const near = spot(x, z)
     for (const [a, b] of near) {
-      const col = cols.get(b * 8192 + a)
+      const col = cols.get(a, b)
       if (!col) continue
       lo = min(lo, (before ? col.b0 : undefined) ?? col.t0)
       hi = max(hi, (before ? col.b1 : undefined) ?? col.t1)
@@ -546,7 +635,11 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
     lo--
     hi++
     const parts = near.map(([a, b, w]) => [column(a, b), w]),
-      read = (n) => parts.reduce((sum, [col, w]) => sum + (w ? w * value(col, n, before) : 0), 0),
+      read = (n) => {
+        let sum = 0
+        for (const [col, w] of parts) if (w) sum += w * value(col, n, before)
+        return sum
+      },
       [bottom, top] = [lo * rise, hi * rise],
       list = []
     for (const [a, b] of around) {
@@ -581,13 +674,8 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
   function levels(a, b) {
     let lo = Infinity,
       hi = -Infinity
-    for (const key of [
-      b * 8192 + a,
-      b * 8192 + a + 1,
-      (b + 1) * 8192 + a,
-      (b + 1) * 8192 + a + 1,
-    ]) {
-      const col = cols.get(key)
+    for (let n = 0; n < 4; n++) {
+      const col = cols.get(a + (n & 1), b + (n >> 1))
       if (!col) continue
       lo = min(lo, col.t0)
       hi = max(hi, col.t1)
@@ -599,7 +687,7 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
   // Whether a block is drawn from these numbers.
   const drawn = (a, b, n) =>
     [0, 1, 2, 3].some((c) => {
-      const col = cols.get((b + (c >> 1)) * 8192 + a + (c & 1))
+      const col = cols.get(a + (c & 1), b + (c >> 1))
       return !!col && (reached(col, n) > 0 || reached(col, n + 1) > 0)
     })
   // How far digging has taken the surface past a point. Land shapes are cut away there.
@@ -608,7 +696,7 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
       k = floor(n)
     let sum = 0
     for (const [a, b, w] of spot(x, z)) {
-      const col = cols.get(b * 8192 + a)
+      const col = cols.get(a, b)
       if (!col?.soil || !w) continue
       const m = k - col.lo,
         at = (i) => (i >= 0 && i < col.soil.length ? col.soil[i] : 0)
@@ -622,7 +710,7 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
       [lo, hi] = [floor(y0 / rise), ceil(y1 / rise)]
     for (let b = floor(rowOf(z0)); b <= b1; b++)
       for (let a = floor(colOf(x0)); a <= a1; a++) {
-        const col = cols.get(b * 8192 + a)
+        const col = cols.get(a, b)
         if (col && col.t0 <= hi && col.t1 >= lo) return true
       }
     return false
@@ -630,7 +718,7 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
   // The land shape a point on the surface belongs to, or nothing for the ground.
   function under(x, y, z) {
     const [[a, b] = []] = [...spot(x, z)].sort((p, q) => q[2] - p[2]),
-      col = cols.get(b * 8192 + a)
+      col = cols.get(a, b)
     return col && owner(col, y, true)
   }
   return {
@@ -654,23 +742,41 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
     reaches,
     // Drop everything inside a box, as the land there has changed.
     forget({ min: from, max: to }) {
-      for (const [key, { x, z }] of cols)
-        if (x >= from.x && x <= to.x && z >= from.z && z <= to.z) cols.delete(key)
+      const { xGrid: X, zGrid: Z } = grid
+      cols.drop(
+        (a0, b0, a1, b1) =>
+          place(X, a0) <= to.x &&
+          place(X, min(a1, wide() - 1)) >= from.x &&
+          place(Z, b0) <= to.z &&
+          place(Z, min(b1, deep() - 1)) >= from.z,
+        ({ x, z }) => x >= from.x && x <= to.x && z >= from.z && z <= to.z,
+      )
+      idle.clear()
       baked = baked.filter(({ x, z }) => x < from.x || x > to.x || z < from.z || z > to.z)
     },
     stony: (col, n) =>
-      col.here ? pieces.stony(col.here, n * rise, col.ground, !!col.mud?.has(n)) : 0,
-    fade: (col, n) => (col.here ? pieces.fade(col.here, n * rise, col.top) : 1),
+      col.shaped ? pieces.stony(standing(col), n * rise, col.ground, muddy(col, n) > 0) : 0,
+    fade: (col, n) => (col.shaped ? pieces.fade(standing(col), n * rise, col.top) : 1),
+    // The land in these squares has been drawn, so let go of what only drawing it takes.
+    rest([i0, j0, i1, j1]) {
+      for (let b = j0 * split; b < j1 * split; b++)
+        for (let a = i0 * split; a < i1 * split; a++) {
+          const col = cols.get(a, b)
+          if (col) col.here = null
+        }
+    },
     // Whether a point is on the inside of a hollow, where nothing grows.
     hollowed(x, y, z) {
       const [[a, b] = []] = [...spot(x, z)].sort((p, q) => q[2] - p[2]),
-        { mud } = cols.get(b * 8192 + a) ?? {},
+        col = cols.get(a, b),
         n = Math.round(y / rise)
-      return !!mud && [n - 1, n, n + 1].some((n) => mud.get(n) > 0.5)
+      return !!col?.mud && [n - 1, n, n + 1].some((n) => muddy(col, n) > 0.5)
     },
-    soil: (col, n) => max(col.soil?.[n - col.lo] ?? 0, col.mud?.get(n) ?? 0),
+    soil: (col, n) => max(col.soil?.[n - col.lo] ?? 0, muddy(col, n)),
     clear() {
-      cols = new Map()
+      // A playtest may have been given the old ones.
+      cols = createColumns()
+      idle.clear()
       baked = []
       active = null
     },
@@ -686,6 +792,7 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
     take: () => ({ cols, baked }),
     give(from, same) {
       cols = from.cols
+      idle.clear()
       baked = from.baked.map(same)
       active = null
     },

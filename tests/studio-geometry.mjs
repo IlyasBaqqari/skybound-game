@@ -151,6 +151,38 @@ for (const isles of [false, true]) {
   vol.update({ ...dig, mode: 'Grow' })
   assert.ok(Math.abs(vol.hit(point).y - originalY - 5) < 0.05)
   vol.reset()
+  // A mountain that was dragged is the same as one that stood there from the start.
+  draft.volumes.length = 0
+  draft.world = { climate: 'highland', ground: { surface: 'grass', height: 0 } }
+  const mountain = {
+      ...{ id: 'm', kind: 'Land', shape: 'peak', x: -40, y: 0, z: -30, w: 110, h: 60, d: 100 },
+      ...{ yaw: 0, surface: 'ground', sides: 'auto', color: '#ffffff', join: 'ground' },
+    },
+    outline = () => {
+      const all = []
+      for (let x = -90; x < 60; x += 7.3)
+        for (let z = -90; z < 40; z += 7.7) {
+          const y = surface.baseHeight(x, z)
+          all.push(vol.spans(x, z, y) ?? [[-Infinity, y]])
+        }
+      return JSON.stringify(all)
+    }
+  draft.objects.push(mountain)
+  vol.rebuild()
+  const there = outline(),
+    cut = mesh.geometry.index.array.slice()
+  mountain.x -= 30
+  vol.rebuild()
+  for (let i = 0; i < 6; i++) {
+    mountain.x += 5
+    assert.ok(vol.sketch(), 'it moved')
+  }
+  assert.equal(vol.sketch(), null, 'it stayed')
+  vol.land()
+  while (vol.catchUp());
+  assert.ok(outline() === there, 'the same land')
+  assert.deepEqual(mesh.geometry.index.array, cut)
+  vol.reset()
 }
 {
   // A pool drains sideways into a tunnel dug from it, but not into a sealed cave.

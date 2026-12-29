@@ -99,9 +99,15 @@ export function createLand(studio) {
   const filled = () => studio.draft.objects.some((o) => o.kind === 'Land' && o.liquid)
   // Land pieces are being dragged. Draw them roughly, once for each frame.
   function sketchPieces() {
-    studio.volume.sketch()
-    if (filled()) studio.basins.rebuild()
+    const box = studio.volume.sketch()
+    if (!filled() || (box && !studio.basins.reach(box))) return
+    // Liquids take a while to settle, so they follow a little behind.
+    if (performance.now() < settled) return sketchLandPieces()
+    const from = performance.now()
+    studio.basins.rebuild()
+    settled = performance.now() + (performance.now() - from) * 2
   }
+  let settled = 0
   function sketchLandPieces() {
     studio.sketchDue = true
     studio.invalidate()

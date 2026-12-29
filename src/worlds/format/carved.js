@@ -397,34 +397,66 @@ export function carved(surface, ground, cells, ops, mould, square) {
     })
   }
 
-  // A square nothing reaches is drawn as it always was.
+  // A square nothing reaches is drawn as it always was. There are many of these, so they are
+  // copied straight from the ground.
   function flat(k, i, j) {
-    points[0] = [X[i], heights[k], Z[j]]
-    points[1] = [X[i + 1], heights[k + 1], Z[j]]
-    points[2] = [X[i], heights[k + s], Z[j + 1]]
-    points[3] = [X[i + 1], heights[k + s + 1], Z[j + 1]]
-    const [a, b, c] = [
-      [1, 0, 0, 0],
-      [0, 1, 0, 0],
-      [0, 0, 1, 0],
-    ]
-    put(k, i, j, [a, b, c], [0, 1, 2, 3])
-    put(k, i, j, [a, b, c], [1, 2, 3, 0])
+    face3(k + 1, k + s, k)
+    face3(k + 1, k + s, k + s + 1)
+    function face3(a, b, c) {
+      place(A, b).sub(place(out, a))
+      place(B, c).sub(out)
+      A.cross(B)
+      if (A.lengthSq() < 1e-12) return
+      way.set(0, 0, 0)
+      for (const n of [a, b, c]) way.add(out.fromArray(normal.array, n * 3).normalize())
+      const turned = A.dot(way) < 0
+      for (const n of turned ? [a, c, b] : [a, b, c]) {
+        place(B, n)
+        const at = begin(B.x, B.y, B.z, out.fromArray(normal.array, n * 3).normalize())
+        for (let c = 0; c < 3; c++) {
+          store[at + 6 + c] = color.array[n * 3 + c]
+          store[at + 9 + c] = cliff.array[n * 3 + c]
+          store[at + 14 + c] = 0
+        }
+      }
+    }
+    function place(to, n) {
+      return to.set(X[n === k || n === k + s ? i : i + 1], heights[n], Z[n > k + 1 ? j + 1 : j])
+    }
   }
 
+  // Whether a rough block is drawn from the mould at every level between two heights. It covers
+  // several squares, so what it says is kept.
+  const asked = new Map()
+  function whole(a, b, lo, hi) {
+    for (let y = Math.floor(lo / rise); y <= Math.floor(hi / rise); y++) {
+      const key = (b * 8192 + a) * 1024 + y + 512
+      let is = asked.get(key)
+      if (is === undefined) asked.set(key, (is = mould.drawn(a, b, y)))
+      if (!is) return false
+    }
+    return true
+  }
   for (const k of cells) {
     const i = k % s,
       j = Math.floor(k / s),
       wide = X[i + 1] - X[i],
       deep = Z[j + 1] - Z[j],
-      corners = [heights[k], heights[k + 1], heights[k + s], heights[k + s + 1]],
-      local = solids.filter(
-        ({ op, reach }) =>
-          op.x + reach > X[i] &&
-          op.x - reach < X[i + 1] &&
-          op.z + reach > Z[j] &&
-          op.z - reach < Z[j + 1],
-      )
+      corners = [heights[k], heights[k + 1], heights[k + s], heights[k + s + 1]]
+    let lo = Math.min(...corners),
+      hi = Math.max(...corners)
+    // A block wider than a square can't draw part of one. It has no exact edges to follow.
+    if (split < 1) {
+      if (!whole(Math.floor(i * split), Math.floor(j * split), lo, hi)) flat(k, i, j)
+      continue
+    }
+    const local = solids.filter(
+      ({ op, reach }) =>
+        op.x + reach > X[i] &&
+        op.x - reach < X[i + 1] &&
+        op.z + reach > Z[j] &&
+        op.z - reach < Z[j + 1],
+    )
     const moulded =
       !!mould &&
       steps.some((b) =>
@@ -432,17 +464,6 @@ export function carved(surface, ground, cells, ops, mould, square) {
       )
     if (!local.length && !moulded) {
       flat(k, i, j)
-      continue
-    }
-    let lo = Math.min(...corners),
-      hi = Math.max(...corners)
-    // A block wider than a square can't draw part of one. It has no exact edges to follow.
-    if (split < 1) {
-      const [a, b] = [Math.floor(i * split), Math.floor(j * split)]
-      let whole = true
-      for (let y = Math.floor(lo / rise); y <= Math.floor(hi / rise); y++)
-        whole &&= mould.drawn(a, b, y)
-      if (!whole) flat(k, i, j)
       continue
     }
     for (const { op, tall } of local) {
