@@ -27,6 +27,7 @@ export const suites = {
     'node tests/gameplay/audit-dash.mjs',
     'node tests/gameplay/physics.mjs',
     'node tests/gameplay/crashes.mjs',
+    'node tests/gameplay/first-person.mjs',
     'node tests/gameplay/slopes.mjs',
     'node tests/gameplay/reverse.mjs',
     'node tests/gameplay/supers.mjs',

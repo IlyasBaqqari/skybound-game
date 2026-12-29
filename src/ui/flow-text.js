@@ -20,6 +20,12 @@ const box = document.getElementById('flow'),
     [0.55, 0.45],
     [-0.9, 0.3],
   ],
+  // In first person they gather at the top of the view instead, two over one.
+  perches = [
+    [0, -0.95],
+    [-0.85, 0],
+    [0.85, 0],
+  ],
   // What one head height comes to in ems, and how far a count rises before it settles.
   spread = { across: 2.6, up: 2 },
   settled = 0.4,
@@ -38,7 +44,32 @@ for (let i = 0; i < 5; i++) {
 }
 let turn = 0,
   // The newest count is always in front.
-  front = 0
+  front = 0,
+  // Where the counts gather at the top of the view, in pixels, or null outside first person.
+  perch = null
+
+// Top centre, under whatever is there already: a clock, a lesson, or on a phone the map.
+function findPerch() {
+  const em = parseFloat(getComputedStyle(box).fontSize),
+    x = innerWidth / 2,
+    reach = 4.2 * em
+  let top = document.getElementById('brand').getBoundingClientRect().top
+  for (const item of document.querySelectorAll(
+    '#clock,#practice,#route,#pace,#map:not(.large),header .right',
+  )) {
+    const box = item.getBoundingClientRect()
+    if (box.height && box.top < innerHeight / 3 && box.left < x + reach && box.right > x - reach)
+      top = Math.max(top, box.bottom + 8)
+  }
+  return { x, y: top + 1.9 * em, em }
+}
+// The middle of the newest count, for the light that goes with it. Null outside first person.
+export function flowOrigin() {
+  if (!perch) return null
+  const { x, y, em } = perch,
+    [across, up] = shown[turn].at
+  return { x: x + across * spread.across * em, y: y - (up * spread.up + settled + 0.5) * em }
+}
 
 function stop(item) {
   for (const move of item.moves) move.cancel()
@@ -110,10 +141,13 @@ function send(items, gain) {
 // the number grows, springs and glows more each time. With no room in the bar they fade above
 // the runner's head.
 export function showFlow(chain, gain = 0, room = true) {
+  if (perch) perch = findPerch()
   // Any left over from a chain that broke don't join this one.
   for (const item of shown) if (item.waiting && item.chain >= chain) fade(item)
   const heat = flowHeat(chain),
-    [x, y] = spots[chain % spots.length],
+    places = perch ? perches : spots,
+    at = places[chain % places.length],
+    [x, y] = at,
     last = shown[turn],
     flies = gain > 0 && !calm.matches,
     waits = chain < setOff && room && !calm.matches,
@@ -128,7 +162,7 @@ export function showFlow(chain, gain = 0, room = true) {
     { text, spot } = item
   stop(item)
   box.hidden = spot.hidden = false
-  Object.assign(item, { chain, at: spots[chain % spots.length], waiting: waits })
+  Object.assign(item, { chain, at, waiting: waits })
   spot.style.cssText = `--heat:${heat};z-index:${++front}`
   text.style.cssText = `left:${x * spread.across}em;bottom:${y * spread.up}em`
   item.count.textContent = '×' + chain
@@ -137,7 +171,7 @@ export function showFlow(chain, gain = 0, room = true) {
     // Past full size on the way in, further the hotter it is.
     over = 1.06 + 0.34 * punch * rise,
     life = 1000 + 260 * heat
-  const at = (up, turned, wide, tall, opacity, offset) => ({
+  const pose = (up, turned, wide, tall, opacity, offset) => ({
     opacity,
     offset,
     transform: `translate(-50%,${-up * rise}em) rotate(${turned * rise}deg) scale(${wide},${tall})`,
@@ -145,14 +179,14 @@ export function showFlow(chain, gain = 0, room = true) {
   item.moves = [
     text.animate(
       [
-        at(-0.7, -tilt, 0.5, 0.3, 0, 0),
-        at(0.25, tilt * 0.7, over * 0.94, over * 1.08, 1, 0.13),
-        at(0.1, tilt * 0.2, 1.04, 0.94, 1, 0.24),
-        at(0.16, tilt * 0.4, 1, 1, 1, 0.34),
-        at(settled, tilt * 0.6, 1, 1, 1, 0.68),
+        pose(-0.7, -tilt, 0.5, 0.3, 0, 0),
+        pose(0.25, tilt * 0.7, over * 0.94, over * 1.08, 1, 0.13),
+        pose(0.1, tilt * 0.2, 1.04, 0.94, 1, 0.24),
+        pose(0.16, tilt * 0.4, 1, 1, 1, 0.34),
+        pose(settled, tilt * 0.6, 1, 1, 1, 0.68),
         flies || waits
-          ? at(settled, 0, 1, 1, 1, 1)
-          : at(1.3 + 0.6 * heat, tilt * 1.6, 0.72, 0.86, 0, 1),
+          ? pose(settled, 0, 1, 1, 1, 1)
+          : pose(1.3 + 0.6 * heat, tilt * 1.6, 0.72, 0.86, 0, 1),
       ],
       { duration: life, easing: 'ease-out', fill: 'forwards' },
     ),
@@ -187,11 +221,16 @@ export function showFlow(chain, gain = 0, room = true) {
 
 // Keeps the text over the runner's head, and flies what's been earned down to the bar. Counts
 // still waiting go once `waiting` is over: the chain broke, or the bar has no room for them.
-export function placeFlow(camera, pos, waiting, dt) {
+export function placeFlow(camera, pos, waiting, dt, firstPerson) {
+  if (firstPerson !== !!perch) {
+    hideFlow()
+    box.classList.toggle('eyes', firstPerson)
+    perch = firstPerson ? findPerch() : null
+  }
   if (box.hidden) return
   head.set(pos.x, pos.y + 2.25, pos.z).project(camera)
-  const x = ((head.x + 1) / 2) * innerWidth,
-    y = ((1 - head.y) / 2) * innerHeight
+  const x = perch?.x ?? ((head.x + 1) / 2) * innerWidth,
+    y = perch?.y ?? ((1 - head.y) / 2) * innerHeight
   for (const item of shown) {
     if (item.spot.hidden) continue
     item.age += dt

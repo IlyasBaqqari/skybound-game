@@ -33,17 +33,40 @@ export function createWater({ scene, session, region, surface }) {
       horizon: { value: new T.Color() },
       sun: { value: new T.Vector3() },
       glow: { value: new T.Color() },
+      // How quickly the water hides things, as in art.js.
+      murk: { value: 0.3 },
       ...hues,
     },
     vertexShader: `attribute float depth;varying float v;varying vec3 at;
   void main(){v=depth;at=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying float v;varying vec3 at;uniform float time;uniform bool ocean;uniform float mist;
+    fragmentShader: `varying float v;varying vec3 at;uniform float time;uniform bool ocean;uniform float mist,murk;
  uniform vec3 sky,horizon,sun,glow,shoal,pool,deep;
  vec2 wave(vec2 q,vec2 way,float size,float pace){return way*cos(dot(q,way)*size+time*pace)*size;}
  float cell(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);
  vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1.,0.),vec2(127.1,311.7)),dot(i+vec2(0.,1.),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.5);
  return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}
+ // From below, a bright rippling window straight overhead. Further off it only mirrors the
+ // deep. Whatever is above fades with the water in the way, just as the bed does.
+ vec4 fromBelow(){
+ vec3 ray=at-cameraPosition;
+ float d=length(ray);
+ ray/=d;
+ vec2 p=at.xz+1.6*vec2(sin(at.z*.21+time*.3),sin(at.x*.17-time*.24));
+ vec2 slope=.09*(wave(p,vec2(.8,.6),.9,1.1)+wave(p,vec2(-.45,.89),1.4,-1.4))
+  +.03*(1.-smoothstep(6.,30.,d))*(wave(p,vec2(.96,-.28),3.1,2.1)+wave(p,vec2(-.7,.71),5.3,2.9));
+ float up=dot(ray,normalize(vec3(-slope.x,1.,-slope.y)));
+ float window=smoothstep(.56,.76,up);
+ vec3 light=linearToOutputTexel(vec4(shoal,1.)).rgb,mid=linearToOutputTexel(vec4(pool,1.)).rgb,dark=linearToOutputTexel(vec4(deep,1.)).rgb;
+ float low=max(0.,5.+.5*(at.y-cameraPosition.y)-8.*ray.y);
+ vec3 tone=mix(mix(light,mid,smoothstep(0.,4.,low)),dark,1.-exp(-.2*max(0.,low-3.)));
+ float rim=smoothstep(.5,.66,up)*(1.-smoothstep(.66,.84,up));
+ vec3 film=mix(mix(mid,dark,.35),mix(light,vec3(1.),.45),clamp(.35*window+.75*rim,0.,1.));
+ float cover=mix(1.,.34,window),clear=exp(-d*murk*.95);
+ float a=1.-(1.-cover)*clear;
+ return vec4((film*cover*clear+tone*(1.-clear))/a,a);
+ }
  void main(){
+ if(cameraPosition.y<at.y){gl_FragColor=fromBelow();return;}
  vec2 p=at.xz;
  vec3 toEye=cameraPosition-at;
  float d=length(toEye);
@@ -158,6 +181,7 @@ export function createWater({ scene, session, region, surface }) {
     horizon.value.set(air.horizon)
     sun.value.fromArray(air.from).normalize()
     glow.value.set(air.light)
+    waterMaterial.uniforms.murk.value = 1 / air.clarity
     ;['shoal', 'pool', 'deep'].forEach((name, i) => hues[name].value.set(air.water[i]))
     // Everything under water fades towards these, worked out in art.js.
     const level = waterAt(Infinity, 0)

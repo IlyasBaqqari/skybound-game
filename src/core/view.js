@@ -13,6 +13,11 @@ export function createView({
   speedEffects,
   chase,
   dashTilt,
+  firstPerson,
+  visor,
+  lensWater,
+  lensLava,
+  lensPortal,
   $,
 }) {
   const { player, powerState, pos, avatar, abilities } = actor
@@ -36,6 +41,13 @@ export function createView({
     return -Math.atan(grade * Math.max(0, ahead)) * player.slidePose
   }
   function followPlayer(dt) {
+    chase.firstPerson = firstPerson.begin({
+      away: portal.cutaway || chase.held,
+      touring: tour.active,
+      taken: !!portal.trip,
+    })
+    chase.unseen = firstPerson.settled
+    firstPerson.turnView(session.paused ? 0 : dt)
     updateSpeed(dt)
     const normalFov = camera.fov
     const aim = chase.follow(session.paused ? 0 : dt, {
@@ -54,6 +66,8 @@ export function createView({
           : Math.atan(powerState.grade)
         : slideIncline(),
     })
+    const inside = firstPerson.on
+    if (inside) firstPerson.turnBody(session.paused ? 0 : dt)
     avatar.articulate(session.paused ? 0 : dt, {
       speed: powerState.dash ? 30 : Math.hypot(player.vx, player.vz),
       rise: player.ground ? 0 : player.vy,
@@ -79,15 +93,25 @@ export function createView({
                       ? 'ground'
                       : 'air',
     })
-    runner.visible = camera.position.distanceTo(aim) > 1.18
+    if (inside) {
+      // Undo the follow camera's own lens for tight spaces.
+      camera.fov = normalFov
+      firstPerson.place(session.paused ? 0 : dt, !!portal.trip)
+      camera.updateProjectionMatrix()
+    }
+    runner.visible = inside || camera.position.distanceTo(aim) > 1.18
     shadow.visible = !player.crash?.burst
-    portal.draw(session.paused ? 0 : dt, avatar, camera)
+    portal.draw(session.paused ? 0 : dt, avatar, camera, inside)
     if (tour.active) tour.frame(camera, aim, runner, shadow)
     else if (portal.cutaway) portal.frameCamera(camera)
     else if (portal.pull) {
       camera.fov += 14 * portal.pull
       camera.updateProjectionMatrix()
     }
+    visor(session.paused ? 0 : dt, inside)
+    lensWater(session.paused ? 0 : dt, inside)
+    lensLava(inside)
+    lensPortal(inside, portal.trip)
     return normalFov
   }
 

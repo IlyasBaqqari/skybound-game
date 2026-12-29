@@ -14,6 +14,7 @@ export function createInstruments({
   trials,
   showDashAim,
   camera,
+  chase,
   collision,
   flightGearControls,
   effects,
@@ -69,7 +70,13 @@ export function createInstruments({
       powerState.banked,
       pos,
     )
-    placeFlow(camera, pos, player.chain > 0 && abilities.hasRoom, abilities.frame)
+    placeFlow(
+      camera,
+      pos,
+      player.chain > 0 && abilities.hasRoom,
+      abilities.frame,
+      chase.firstPerson,
+    )
     drawPowerButton(abilities.armed, player.flight, abilities.auto)
     const gate = session.mode ? gateAt() : null
     const compact = matchMedia('(pointer:coarse),(max-width:650px)').matches
@@ -108,6 +115,7 @@ export function createInstruments({
     })
     showAltitude(context, pull)
     drawFeedback({
+      firstPerson: chase.firstPerson,
       crash: player.crash,
       flowFlash: effects.flowFlash,
       action: effects.action,

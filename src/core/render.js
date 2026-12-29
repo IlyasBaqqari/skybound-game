@@ -28,6 +28,7 @@ export function createRender({
   skyLayers,
   grass,
   resolution,
+  firstPerson,
 }) {
   const { player, powerState, pos, avatar } = actor
   const { session, race } = progress
@@ -74,7 +75,9 @@ export function createRender({
     if (portal.cutaway) dashTrail.visible = guide.visible = false
     drawCelebration(effects.victoryLeft)
     drawWipe(tour.active ? tour.wipe : portal.wipe || transition.wipe)
+    firstPerson.hideHead()
     renderer.render(scene, camera)
+    firstPerson.restore()
     // The wardrobe shares these materials, but not this shadow.
     cast[3] = 0
     // Obstructions and cinematics only override the lens for this render.

@@ -133,7 +133,8 @@ export function createSession({
   }
 
   function advanceTour(dt) {
-    tour.advance(dt)
+    // In first person the portal brings the view in, from the black between shots.
+    tour.advance(dt, portal.busy && controls.firstPerson)
     if (tour.returning && portal.busy) portal.tick(dt, pos, false, closet.counts)
     if (tour.active) return
     journey.visited(region.worldIndex)

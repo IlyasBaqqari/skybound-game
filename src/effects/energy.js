@@ -60,6 +60,12 @@ export const lit = {
   blendDst: T.OneMinusSrcAlphaFactor,
 }
 
+// 1 while the view is through the runner's eyes, when light right up against the lens thins
+// out. At 0, from outside, nothing changes.
+export const firstPersonLens = { value: 0 }
+export const lensFade = `uniform float lens;
+float clearOfLens(float away){return mix(1.,smoothstep(.45,1.5,away),lens);}`
+
 const flameShape = new T.InstancedBufferGeometry()
 flameShape.setAttribute(
   'position',
@@ -73,6 +79,7 @@ flameShape.instanceCount = 2
 // One body of fire, in world space. `base` is its root and `axis` the way it blows.
 export function createFlame(parent, order = 2) {
   const uniforms = {
+    lens: firstPersonLens,
     noise: { value: noiseBlock() },
     base: { value: new T.Vector3() },
     axis: { value: new T.Vector3(0, 1, 0) },
@@ -109,7 +116,7 @@ void main(){
 }`,
       fragmentShader: `uniform highp sampler3D noise;
 uniform vec3 base,axis,size,tint,deep;
-uniform float time,heat,fade;
+uniform float time,heat,fade,lens;
 varying vec3 ray;
 flat varying float side;
 void main(){
@@ -122,7 +129,7 @@ void main(){
  float mid=-b/a,near=max(0.,(-b-root)/a),far=(-b+root)/a;
  float inv=1./(abs(along)<1e-4?1e-4:along);
  float p0=-start*inv,p1=(size.x-start)*inv;
- near=max(near,min(p0,p1));far=min(far,max(p0,p1));
+ near=max(max(near,lens*.75),min(p0,p1));far=min(far,max(p0,p1));
  if(side>0.)near=max(near,mid);else far=min(far,mid);
  if(far<=near)discard;
  float stride=(far-near)/9.;
@@ -194,7 +201,9 @@ export function createRibbons(parent, lines, points, order = 3) {
     ...lit,
     side: T.DoubleSide,
     forceSinglePass: true,
-    vertexShader: `attribute vec3 way;
+    uniforms: { lens: firstPersonLens },
+    vertexShader: `${lensFade}
+attribute vec3 way;
 attribute vec4 ink;
 attribute vec2 edge;
 varying vec4 tone;
@@ -203,6 +212,7 @@ void main(){
  tone=ink;
  side=edge.x;
  vec4 p=modelViewMatrix*vec4(position,1.);
+ tone.a*=clearOfLens(length(p.xyz));
  vec3 across=cross((modelViewMatrix*vec4(way,0.)).xyz,p.xyz);
  float l=length(across);
  if(l>1e-6)p.xyz+=across/l*edge.x*edge.y;

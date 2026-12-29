@@ -68,7 +68,7 @@ export function portalTravel(root) {
     },
     // A short glint over the whole screen as the light bursts.
     flash: () => exp(-14 * age),
-    draw(dt, phase, time, sparks, seen) {
+    draw(dt, phase, time, sparks, seen, inside) {
       const moving = phase === 'out' || phase === 'in'
       if (moving && time >= fires[phase]) {
         if (!fired) age = 0
@@ -78,7 +78,8 @@ export function portalTravel(root) {
 
       // A thread of light runs up after the runner, or down ahead of it.
       const t = phase === 'out' ? (time - 0.24) / 0.34 : phase === 'in' ? 1 - time / 0.3 : -1
-      thread.mesh.visible = t > 0 && t < 1
+      // The runner's own eyes are in the middle of it.
+      thread.mesh.visible = t > 0 && t < 1 && !inside
       if (thread.mesh.visible) {
         const top = 16 * t ** 0.7,
           foot = 16 * t ** 2.4

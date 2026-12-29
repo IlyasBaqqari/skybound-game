@@ -68,7 +68,10 @@ export function makePortal(scene, travel) {
     time = 0,
     charge = 0,
     clock = 0,
-    ready = false
+    ready = false,
+    // Seen through the runner's eyes, the view is taken instead of the body, and faster.
+    byEye = false
+  const pace = () => (byEye ? 1.6 : 1)
   function reset() {
     phase = ''
     time = charge = 0
@@ -225,10 +228,17 @@ export function makePortal(scene, travel) {
     },
     // Taken and brought back, the runner is posed by the portal alone.
     pose(poses) {
-      if (phase === 'out' || phase === 'in') poses.travel(phase, time)
+      if (phase !== 'out' && phase !== 'in') return
+      const still = phase === 'out' ? 0 : travelTime.in
+      poses.travel(phase, byEye ? still : time)
+    },
+    // Which part of a trip this is, and the seconds into it.
+    get trip() {
+      return phase === 'out' || phase === 'menu' || phase === 'in' ? [phase, time] : null
     },
     get zoom() {
-      return charge * 21
+      // By eye the lens has settled again by the time the picture opens.
+      return byEye && phase === 'in' ? 0 : charge * 21
     },
     get active() {
       return ready
@@ -262,13 +272,13 @@ export function makePortal(scene, travel) {
       const near = Math.abs(pos.y - root.position.y) < 3
       if (d > 5.6) block = false
       if (phase === 'out') {
-        if ((time += dt) >= travelTime.out) {
+        if ((time += dt * pace()) >= travelTime.out) {
           phase = 'menu'
           prompt.hide()
           select(counts)
         }
       } else if (phase === 'in') {
-        time += dt
+        time += dt * pace()
         charge = Math.max(0, 1 - time / 0.5)
         if (time >= travelTime.in) phase = ''
       } else if (!phase) {
@@ -282,7 +292,8 @@ export function makePortal(scene, travel) {
         else prompt.hide()
       }
     },
-    draw(dt, { runner, body, shadow }, camera) {
+    draw(dt, { runner, body, shadow }, camera, firstPerson) {
+      byEye = firstPerson
       runner.scale.setScalar(1)
       if (!root.visible) return
       // Project the locked portal's marker from a point above its hub.
@@ -308,17 +319,18 @@ export function makePortal(scene, travel) {
       }
       clock += dt
       const beat = ((charge * beatCount) % 1) * (waitSeconds / beatCount),
-        [tall, wide, lift] = travelFX.shape(phase, time, phase ? 0 : charge, beat)
+        [tall, wide, lift] = travelFX.shape(byEye ? '' : phase, time, phase ? 0 : charge, beat)
       runner.scale.set(wide, tall, wide)
       if (phase) body.position.y = lift / tall
       // Gone once it's a thread, and wherever another camera has taken over.
       const zap = T.MathUtils.clamp((1 - wide) / 0.96, 0, 1)
-      if (phase === 'menu' || zap >= 1 || this.cutaway) {
+      if ((phase === 'menu' && !byEye) || zap >= 1 || this.cutaway) {
         runner.visible = false
         shadow.visible = false
       } else if (lift > 1) shadow.visible = false
       // Slow to build, so the runner stays clear until the end.
       glow.style.opacity = charge ** 2
+      if (byEye && this.trip) glow.style.opacity = phase === 'out' ? 1 - smooth(time, 0.04, 0.2) : 0
       const flash = this.cinematic ? Math.max(0, 1 - Math.abs(time - reveal.ignite - 0.14) * 5) : 0
       if (flash) glow.style.opacity = flash * 0.81
       glow.style.setProperty('--flash', flash || travelFX.flash() * 0.5)
@@ -363,7 +375,7 @@ export function makePortal(scene, travel) {
       sparks.begin()
       if (ready)
         sparks.put(kinds.pool, 0, 0.4, 0, 9.5, 0xff8a1e, (0.26 + 0.3 * charge) * seen, 0, 0, 1)
-      travelFX.draw(dt, phase, time, sparks, seen)
+      travelFX.draw(dt, phase, time, sparks, seen, byEye)
       // A ring closes in on the runner with each beat.
       if (charge && !phase) {
         const t = (charge * beatCount) % 1
