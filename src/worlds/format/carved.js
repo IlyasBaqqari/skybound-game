@@ -766,7 +766,8 @@ export function carved(surface, ground, cells, ops, mould, square) {
         const o = mould.owner(col, y)
         if (!o) return null
         if (!looks.has(o)) looks.set(o, mould.look(o))
-        return looks.get(o)
+        const look = looks.get(o)
+        return look?.at ? look.at(col.x, y, col.z) : look
       }
     for (let b = j0, r = 0; b < j1; b++)
       for (let a = i0; a < i1; a++, r++) {

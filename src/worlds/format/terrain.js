@@ -2,7 +2,7 @@ import { noise as slowNoise } from './noise.js'
 import * as T from 'three'
 import { strokeOn, tipOf } from './brush.js'
 import { angles } from '../shared/pieces.js'
-import { flatten, landCode, own, STEEP } from './materials.js'
+import { flatten, landCode, underCode, own, STEEP } from './materials.js'
 import { crease } from './shading.js'
 import { surfaces } from './surfaces.js'
 
@@ -695,8 +695,9 @@ export function coverOf(o, base, baseColor, baseEffect) {
     effect: o.effect ?? (surfaces[o.surface] ? null : baseEffect),
   }
 }
-// The same for faces of it that were dug or grown, facing any way.
-export function faceOf(o, base, baseColor, baseEffect) {
+// The same for faces of it that were dug or grown, facing any way. `under` is for the bottom
+// of something, where a natural surface needs its pattern drawn as well.
+export function faceOf(o, base, baseColor, baseEffect, under) {
   const { surface, side, upper, lower, natural, effect } = coverOf(o, base, baseColor, baseEffect),
     list = (color) => new T.Color(color).toArray(),
     // Seen from above, and from either side.
@@ -707,7 +708,7 @@ export function faceOf(o, base, baseColor, baseEffect) {
     ].map((way) => new T.Vector3(...way)),
     owner = o.id ?? o,
     kinds = [side, surface].map((kind, flat) => {
-      const code = landCode(kind, effect),
+      const code = under ? underCode(kind) : landCode(kind, effect),
         boards = kind.pattern === 'planks'
       return ways.map((way, axis) => ({
         color: list(natural || flat ? upper : lower),

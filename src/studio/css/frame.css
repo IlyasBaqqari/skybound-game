@@ -625,6 +625,33 @@ section {
   min-width: 0;
   max-width: 480px;
 }
+#landBar #landLow {
+  flex: 1 1 340px;
+  min-width: 0;
+  max-width: 640px;
+}
+.lowSide {
+  display: grid;
+  flex: none;
+  gap: 6px;
+  width: 150px;
+}
+.lowSide > * {
+  width: 100%;
+  height: 36px;
+  min-height: 0;
+  margin: 0;
+}
+#landBottom {
+  height: 38px;
+  min-height: 0;
+  padding: 0 11px;
+}
+#landBottom.on,
+#landBottom.on:hover {
+  background: var(--accent);
+  color: var(--deep);
+}
 #landBar .slide {
   flex: 1 1 0;
   min-width: 74px;
@@ -634,6 +661,7 @@ section {
   width: 220px;
 }
 #landFeel output,
+#landLow output,
 #landSlope .slide > span:first-child,
 #landLevel .slide > span:first-child {
   display: none;

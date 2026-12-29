@@ -2,7 +2,7 @@ import * as T from 'three'
 import { tipOf } from './brush.js'
 import { carved, earth } from './carved.js'
 import { write } from './format.js'
-import { beds, createLandPieces } from './land-pieces.js'
+import { beds, belowOf, createLandPieces } from './land-pieces.js'
 import { createMould, isStroke, strokeBox } from './mould.js'
 import { terrainHit } from './sculpt.js'
 import { groundOf, surfaces } from './surfaces.js'
@@ -98,8 +98,22 @@ export function volumes(game, getDraft, shown = () => true) {
           o.color === '#ffffff' &&
           !o.sideColor &&
           !o.effect
-      if (plain && surfaces[groundOf(world)].natural) return null
-      return faceOf(o, groundOf(world), world?.ground.color, world?.ground.effect)
+      const top =
+        plain && surfaces[groundOf(world)].natural
+          ? null
+          : faceOf(o, groundOf(world), world?.ground.color, world?.ground.effect)
+      if ((o.lowSurface ?? 'auto') === 'auto') return top
+      // A bottom with a surface of its own. In a hollow that is the floor, which faces up.
+      const own = { ...o, id: o.id + '/low', surface: o.lowSurface, sides: o.lowSurface },
+        plainly = { ...own, color: '#ffffff', sideColor: null },
+        low = faceOf(plainly, groundOf(world), null, null, !o.hollow)
+      if (o.hollow) return (way) => (way.y > 0.12 ? low(way) : (top?.(way) ?? null))
+      // It starts at a level line round the piece, which makes a clean edge.
+      const beneath = belowOf(o),
+        both = (way) => (way.y < 0.6 ? low(way) : (top?.(way) ?? null))
+      return Object.assign((way) => top?.(way) ?? null, {
+        at: (x, y, z) => (beneath(x, y, z) ? both : top),
+      })
     },
     // What the ground turns into on high land.
     tones = () => {
@@ -1015,6 +1029,8 @@ export function volumes(game, getDraft, shown = () => true) {
         y = low ? part?.lo : part?.hi
       return Number.isFinite(y) ? y : null
     },
+    // Whether a land piece has a bottom that can be shaped.
+    bottomed: (o) => (roughed.size ? held : pieces).bottomed(o),
     pieceAt: ({ x, y, z }) => {
       // Still right while the finer version is being worked out.
       const o = tileAt(x, z)?.moulded?.under(x, y, z)

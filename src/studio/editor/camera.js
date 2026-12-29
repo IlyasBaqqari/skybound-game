@@ -160,8 +160,16 @@ export function createCamera(studio) {
     const o = current()
     if (!o) return notify('Select something to focus on it')
     const centre = pivot()
-    const dir = camera.position.clone().sub(orbit.target).normalize()
-    glide(centre.clone().addScaledVector(dir, Math.max(4, o.h, o.w, o.d) * 1.9), centre)
+    const dir = camera.position.clone().sub(orbit.target).normalize(),
+      far = Math.max(4, o.h, o.w, o.d) * 1.9,
+      eye = centre.clone().addScaledVector(dir, far),
+      buried = ({ x, y, z }) => y < studio.surface.baseHeight(x, z) + 1
+    // Looking up at something high would end under the ground for something low.
+    if (buried(eye) && !buried(camera.position)) {
+      dir.setY(Math.max(0.6, -dir.y)).normalize()
+      eye.copy(centre).addScaledVector(dir, far)
+    }
+    glide(eye, centre)
   }
   $('overview').onclick = () => {
     const far = region.limit * (camera.aspect < 1.3 ? 1.9 : 1.45)

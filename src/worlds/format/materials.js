@@ -157,6 +157,8 @@ export const groundCode = (surface, effect) =>
   surface.shine * 0.9
 // Nothing at all stands for whatever the ground has, so a plain finish needs a mark.
 export const landCode = (surface, effect) => groundCode(surface, effect) || -1
+// The ground only draws its own surfaces from above, and has bare rock below.
+export const underCode = (surface) => patterns.indexOf(surface.pattern) + surface.shine * 0.9
 // White stands for no colour of its own, as it leaves every material as it is.
 export const PLAIN = '#ffffff'
 export const own = (color) => (color && color !== PLAIN ? color : null)

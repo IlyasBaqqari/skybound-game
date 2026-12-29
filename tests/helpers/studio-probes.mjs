@@ -21,6 +21,7 @@ export function instrumentStudio(page) {
       runner(){return {x:pos.x,y:pos.y,z:pos.z,swimming:player.swimming,bed:(surface.land??height)(pos.x,pos.z)}},
       flooded(){let n=0;for(let i=0;i<surface.grid.stride*surface.grid.zGrid.length;i++)n+=surface.flooded[i];return n},
       burning(){return !!player.crash?.burning},
+      filled(x,y,z){return surface.grid.volumeSolid?.(x,y,z)??null},
       // Stand somewhere in first person, and give how far the view ends up from the runner's head.
       eyes(x,y,z,yaw,on=true){
         controls.firstPerson=on;pos.set(x,y,z);player.yaw=yaw;player.vx=player.vy=player.vz=0;player.pitch=.35

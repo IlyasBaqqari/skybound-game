@@ -3,7 +3,7 @@ import { readForm } from '../worlds/format/generic.js'
 import { platformStyles, propStyles, readMaterials, settingsType } from '../worlds/format/styles.js'
 import { objectLimit } from '../worlds/format/format.js'
 import { brushLimits, tipNames, strokeModes } from '../worlds/format/brush.js'
-import { mostPoints, pieceLimits, pieceShapes } from '../worlds/format/land-pieces.js'
+import { bottomLimits, mostPoints, pieceLimits, pieceShapes } from '../worlds/format/land-pieces.js'
 import { strokeLimits } from '../worlds/format/mould.js'
 import { effects, surfaces } from '../worlds/format/surfaces.js'
 import { limits, shapes } from '../worlds/format/terrain.js'
@@ -193,6 +193,10 @@ export function validate({ draft, music }) {
         check(Array.isArray(p) && p.every((n) => num(n, 3000)))
       check(o.surface === 'ground' || Object.hasOwn(surfaces, o.surface))
       check(o.sides === 'auto' || Object.hasOwn(surfaces, o.sides))
+      for (const [key, [min, max]] of Object.entries(bottomLimits))
+        check(o[key] == null || (num(o[key], max) && o[key] >= min))
+      check(num(o.tipX ?? 0, 400) && num(o.tipZ ?? 0, 400))
+      check((o.lowSurface ?? 'auto') === 'auto' || Object.hasOwn(surfaces, o.lowSurface))
     }
     if (o.kind === 'Terrain') {
       check(Object.hasOwn(shapes, o.shape))

@@ -112,10 +112,23 @@ Shapes that join each other and the ground, for mountains, caves and sky islands
 | `flare` | How far that ground slopes out, from `0` for steep to `1` for gentle. `0.5` unless set |
 | `hollow` | `true` takes the shape out of the land instead. Caves, passages and pools always do |
 | `liquid`, `level` | `water` or `lava` to fill a hollow piece, and how full: `0` is empty and `1` is up to the rim. It never rises past where the land lets it out |
+| `bottom` | The [bottom](#bottoms) of the piece, or the floor of a hollow one |
 | `group` | Pieces only join others with the same group. Those without one count as a group together |
 | `surface`, `sides`, `color`, `sideColor`, `effect` | As for [terrain](#terrain). A hollow piece is `rock` unless set |
 
 Make walls and roofs at least 2 m thick, as the land is kept on a 0.75 m grid.
+
+### Bottoms
+
+`"bottom": { "deep": 18, "flat": 0.6, "lean": [3, -2], "bumps": 0.4, "surface": "stone" }` shapes the underside of a piece, or the floor of a hollow one. Every key is optional. A mountain only has a bottom when it is not `joined`, and keeps these settings for later when it is.
+
+| Key | What it does |
+| --- | --- |
+| `deep` | How far down it goes, from 1 to 400 m. Mountains are measured from their base, and rocks, caves and passages from their middle. Islands and basins are as deep as their `size` is tall instead |
+| `flat` | `0` comes to a point and `1` is flat, with steep sides |
+| `lean` | How far its lowest part sits to one side, as `[x, z]` in metres |
+| `bumps` | How weathered it is, from `0` to `1`. The same as the rest unless set |
+| `surface` | Any [surface](#terrain), or `auto` to match the rest |
 
 ## Terrain
 

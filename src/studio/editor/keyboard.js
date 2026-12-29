@@ -44,6 +44,7 @@ export function createKeyboard(studio) {
       if (e.code === 'Escape') {
         studio.measuring = null
         chrome.close()
+        if (studio.shapingBottom()) return studio.shapeBottom(false)
         const active = studio.brush || studio.liquid,
           back = !active && !studio.asset && !studio.sourceObject && current()?.group
         select(back || null)

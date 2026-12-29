@@ -260,7 +260,8 @@ heights.cone = { bend: 0.1, tall: heights.peak.tall }
 heights.island = { ...heights.peak, bend: 0.17 }
 export const isHeight = (shape) => shape in heights || shape === 'ridge'
 
-export function createHeight({ shape, w, h, d, seed, sharp, rugged, margin }) {
+// `flat` gives an underside with the same outline instead: from a point at 0 to flat at 1.
+export function createHeight({ shape, w, h, d, seed, sharp, rugged, margin, flat }) {
   const [a, b] = [w / 2, d / 2],
     small = min(a, b),
     sx = (seed * 7.31) % WIDE,
@@ -323,7 +324,15 @@ export function createHeight({ shape, w, h, d, seed, sharp, rugged, margin }) {
     }
     top = arms ? side(0, 0) : 0
   }
-  const { tall, arms } = heights[shape] ?? heights.peak
+  const usual = heights[shape] ?? heights.peak,
+    { arms } = usual,
+    tall =
+      flat === undefined
+        ? usual.tall
+        : (t, sharp) => {
+            const u = min(1, t / lerp(1, 0.2, flat))
+            return lerp(heights.peak.tall(u, sharp), ease(u), flat)
+          }
   // From the middle of its base, not turned.
   return (x, z) => {
     const q = side(x, z)
@@ -337,7 +346,7 @@ export function createHeight({ shape, w, h, d, seed, sharp, rugged, margin }) {
     if (shape === 'ridge') {
       const l = (a > b ? x / a : z / b) * 2.3
       up *= 0.86 + 0.14 * rolling(l + sx, sz + 5) + 0.08 * rolling(l * 2.6 + sz, 3)
-    } else if (shape === 'mesa')
+    } else if (shape === 'mesa' && flat === undefined)
       up += 0.035 * h * (1 - q) * rolling((x / a) * 3 + sx, (z / b) * 3 + sz)
     return up
   }

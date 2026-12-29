@@ -566,7 +566,7 @@ for (const [id, { layer, islands, cover }] of Object.entries(landscapes)) {
     from = (a, b) => a + chance() * (b - a),
     kinds = Object.keys(pieceShapes),
     all = []
-  for (let n = 0; n < 240; n++) {
+  for (let n = 0; n < 480; n++) {
     const shape = kinds[n % kinds.length],
       tilt = n % 3 === 0,
       hollow = n % 4 === 1,
@@ -592,6 +592,15 @@ for (const [id, { layer, islands, cover }] of Object.entries(landscapes)) {
         surface: 'ground',
         sides: 'auto',
         color: '#ffffff',
+        // The second half have bottoms of their own.
+        ...(n >= 240 && {
+          deep: n % 5 === 1 ? null : from(2, 50),
+          flat: n % 5 === 2 ? null : chance(),
+          tipX: n % 5 === 3 ? 0 : from(-15, 15),
+          tipZ: from(-15, 15),
+          lowBumps: n % 2 ? null : chance(),
+          lowSurface: n % 3 ? 'auto' : 'sand',
+        }),
       },
       land = createLandPieces()
     all.push(o)
@@ -610,6 +619,61 @@ for (const [id, { layer, islands, cover }] of Object.entries(landscapes)) {
           assert.equal(at(++k) < 0, v < 0, shape + ' ' + n + ' skips past land')
       }
     }
+  }
+
+  // Every shape's bottom goes as deep, as wide and as far over as it is told.
+  for (const shape of kinds) {
+    const base = {
+        id: 'one',
+        kind: 'Land',
+        ...pieceDefaults,
+        ...pieceShapes[shape].options,
+        shape,
+        ...{ x: 0, y: 100, z: 0, w: 40, h: 20, d: 40, bumps: 0, cliffs: 0, seed: 1 },
+        joined: false,
+        surface: 'ground',
+      },
+      hollow = !!base.hollow,
+      // The lowest land, or the lowest air of a hollow, and how much there is part way up.
+      look = (more) => {
+        const land = createLandPieces()
+        land.set([{ ...base, ...more }])
+        let [low, wide, at] = [Infinity, 0, 0]
+        for (let x = -39.5; x < 40; x += 1) {
+          const here = land.near(x, 0),
+            // Hollows on their own are measured inside solid rock.
+            col = here && land.column(here, x, 0, hollow ? 200 : -200)
+          if (!col) continue
+          let deepest = Infinity
+          for (let y = 40; y < 126; y += 0.5) {
+            const v = land.measure({ ...col, parts: open(col.parts) }, y, hollow ? -50 : 50)
+            if (hollow ? v > 0 : v < 0) {
+              deepest = y
+              break
+            }
+          }
+          if (deepest < low) [low, at] = [deepest, x]
+          if (deepest < 101) wide++
+        }
+        return { low, wide, at }
+      },
+      // One that only cuts its own group has none here, so let it cut everything.
+      open = (parts) =>
+        hollow
+          ? parts.map((p) => ({
+              ...p,
+              set: { ...p.set, open: [...p.set.open, ...p.set.own], own: [] },
+            }))
+          : parts
+    const rim = shape === 'island' || shape === 'pool',
+      [shallow, deep] = rim
+        ? [look({}), look({ h: 30, y: 90 })]
+        : [look({ deep: 8 }), look({ deep: 26 })]
+    assert.ok(deep.low < shallow.low - 6, shape + ' goes deeper ' + JSON.stringify([shallow, deep]))
+    const [point, slab] = [0, 1].map((flat) => look({ flat, deep: 16 }))
+    assert.ok(slab.wide >= point.wide, shape + ' is wider ' + JSON.stringify([point, slab]))
+    const over = look({ flat: 0.1, deep: 16, tipX: 10 })
+    assert.ok(over.at > look({ flat: 0.1, deep: 16 }).at + 3, shape + ' leans over ' + over.at)
   }
   const draft = read({ ...emptyWorld({ id: 'try', name: 'Try' }), pieces: [] })
   draft.objects.push(...all)

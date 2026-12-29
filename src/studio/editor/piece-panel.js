@@ -1,5 +1,6 @@
 import {
   beds,
+  bottomOf,
   isHeight,
   isHollow,
   heightOf,
@@ -64,6 +65,11 @@ function feelOf(o, id) {
     : 0.5 + (0.5 * (o[key] - middle)) / (high - middle || 1)
 }
 
+const freshBottom = (o) => {
+  for (const key of ['deep', 'flat', 'tipX', 'tipZ', 'lowBumps', 'lowSurface'])
+    o[key] = pieceDefaults[key]
+}
+
 // What each way offers. A rock is the one shape that does both.
 const ways = {
   add: ['cone', 'ridge', 'mound', 'mesa', 'island', 'ball'],
@@ -115,7 +121,18 @@ export function createPiecePanel(studio) {
     $('landOne').hidden = !one || !!point
     $('landMany').hidden = one
     $('landPoint').hidden = !point
-    $('landFeel').hidden = !!point
+    const low = one && studio.shapingBottom()
+    $('landFeel').hidden = !!point || low
+    $('landLow').hidden = !!point || !low
+    $('landGround').hidden = low
+    $('landBottom').hidden = !one
+    $('landBottom').classList.toggle('on', low)
+    $('landBottom').setAttribute('aria-pressed', String(low))
+    if (low) {
+      $('lowBumps').value = o.lowBumps ?? o.bumps
+      $('lowFlat').value = bottomOf(o).flat
+      $('lowSurface').value = o.lowSurface ?? 'auto'
+    }
     if (one && !point) shapes(o)
     if (!one) {
       const forms = studio.landforms().filter((form) => form.members.some((p) => all.includes(p)))
@@ -211,7 +228,10 @@ export function createPiecePanel(studio) {
       named = o.name !== pieceName(o),
       depth = sunk(o),
       now = isHollow(shape) || (hollow && shape === 'ball')
-    if (now !== was || isHeight(shape) !== isHeight(o.shape)) delete o.points
+    if (now !== was || isHeight(shape) !== isHeight(o.shape)) {
+      delete o.points
+      freshBottom(o)
+    }
     Object.assign(o, { cliffs: 0, sharp: 0.5 }, options, { shape })
     // It stays connected the way it was, where the shape can be.
     if (options.joined === false) o.joined = false
@@ -262,6 +282,16 @@ export function createPiecePanel(studio) {
       for (const o of some()) o[key] = value
       label(key)
     })
+  // Its bottom has an edge, a shape and a surface of its own.
+  slide('lowBumps', (value) => {
+    for (const o of some()) o.lowBumps = value
+  })
+  slide('lowFlat', (value) => {
+    for (const o of some()) o.flat = value
+  })
+  edit('lowSurface', 'onchange', (o, { value }) => (o.lowSurface = value))
+  edit('lowReset', 'onclick', freshBottom)
+  $('landBottom').onclick = () => studio.shapeBottom(!studio.shapingBottom())
   slide('piece-flare', (value) => {
     for (const o of some()) if (isRaised(o)) o.flare = value
   })

@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {
+  bottomLimits,
+  bottomOf,
   isHeight,
   isHollow,
   heightOf,
@@ -75,6 +77,7 @@ export function createPieceHandles(studio) {
       if (e.button !== 0 || !current()) return
       b.setPointerCapture(e.pointerId)
       drag = { b, x: e.clientX, y: e.clientY, moved: false }
+      b.pulled = false
     }
     b.onpointermove = (e) => {
       if (drag?.b !== b || !b.hasPointerCapture(e.pointerId)) return
@@ -82,7 +85,7 @@ export function createPieceHandles(studio) {
         if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 3) return
         change()
         drag.pull = take(drag, e)
-        drag.moved = true
+        drag.moved = b.pulled = true
         studio.dragging = true
       }
       const o = current()
@@ -197,6 +200,135 @@ export function createPieceHandles(studio) {
   })
   toe.dataset.handle = 'slopes'
 
+  // ---- Its bottom
+  // While that is being shaped, only its own dots show. The view goes under anything that has
+  // to be seen from below, and comes back afterwards.
+  let below = null
+  const shaping = () => !!below && below.id === current()?.id
+  const deepest = (o) => {
+    const { from, deep, x, z } = bottomOf(o)
+    return [x, from - deep, z]
+  }
+  // Part way up its side, where pulling makes it flatter.
+  const flank = (o) => {
+      const { from, deep, flat, x, z } = bottomOf(o),
+        out = T.MathUtils.lerp(0.34, 0.46, flat)
+      return [out * o.w + x * 0.6, from - deep * T.MathUtils.lerp(0.45, 0.7, flat), z * 0.6]
+    },
+    hasBottom = (o) => o?.kind === 'Land' && studio.volume.bottomed(o)
+  // Where a spot on the bottom has ended up, weathering and all.
+  const onBottom = (o, spot) => {
+    const p = world(o, spot),
+      y = isHeight(o.shape) ? studio.volume.pieceTop(o, p.x, p.z, true) : null
+    return y === null ? p : p.setY(y)
+  }
+  function shapeBottom(on) {
+    const o = current()
+    if (on === shaping()) return
+    if (on && !hasBottom(o))
+      return studio.notify('Its bottom is in the ground. Choose Apart to shape it.')
+    if (on) {
+      picked = null
+      below = { id: o.id }
+      if (!carved(o)) {
+        below.back = [camera.position.clone(), studio.orbit.target.clone()]
+        lookUnder(o)
+      }
+    } else {
+      const { back } = below
+      below = null
+      picked = null
+      if (back) studio.glide(...back)
+    }
+    fields()
+    invalidate()
+  }
+  const carved = (o) => isHollow(o.shape) || !!o.hollow
+  const floorAt = ({ x, z }) => studio.surface.baseHeight(x, z) + 1.6
+  // Nor does moving about take it there.
+  function stayAbove() {
+    if (!below?.above || studio.gliding) return
+    const least = floorAt(camera.position)
+    if (camera.position.y < least) camera.position.y = least
+  }
+  // From the same side, but low down and looking up at it. Never from under the ground.
+  function lookUnder(o) {
+    const { from, deep } = bottomOf(o),
+      centre = world(o, [0, from - deep * 0.55, 0]),
+      far = Math.max(o.w, o.d, deep, 8) * 1.7,
+      way = camera.position.clone().sub(centre).setY(0)
+    if (way.lengthSq() < 1) way.set(0, 0, 1)
+    way.normalize()
+    const eye = centre.clone().addScaledVector(way, far * 0.86)
+    eye.y = centre.y - far * 0.5
+    below.above = centre.y > floorAt(centre)
+    if (below.above) eye.y = Math.max(eye.y, floorAt(eye))
+    studio.glide(eye, centre)
+  }
+  // Its lowest part, up and down. Islands and basins are measured from the rim, so theirs
+  // sets how tall they are.
+  const byRim = ({ shape }) => shape === 'island' || shape === 'pool',
+    saysDeep = (o) => metres(bottomOf(o).deep) + ' deep'
+  const deepDot = dot('Bottom', '#91ec85', (start) => {
+    const o = current(),
+      { deep } = bottomOf(o),
+      rim = o.y + o.h,
+      dir = along(world(o, deepest(o)), new T.Vector3(0, -1, 0).applyMatrix4(pieceTurn(o))),
+      pools = o.liquid ? studio.basins.sharing(o) : null,
+      stands = pools && surfaceOf(o).y
+    return (o, e) => {
+      const by = ((e.clientX - start.x) * dir.x + (e.clientY - start.y) * dir.y) / dir.lengthSq(),
+        [least, most] = bottomLimits.deep,
+        now = clamp(deep + step(by), least, most)
+      if (byRim(o)) {
+        o.h = now
+        o.y = rim - now
+      } else o.deep = Math.round(now * 100) / 100
+      // What it holds stays where it stood.
+      if (pools) studio.basins.pour(pools, stands)
+      return saysDeep(o)
+    }
+  })
+  deepDot.dataset.handle = 'bottom'
+  deepDot.addEventListener('click', (e) => {
+    if (!deepDot.pulled) shapeBottom(true)
+    e.stopPropagation()
+  })
+  const tipDot = dot('Lean', '#d6a6ff', (start, e) => {
+    const o = current(),
+      from = [o.tipX ?? 0, o.tipZ ?? 0],
+      turn = pieceTurn(o).transpose(),
+      p = onBottom(o, deepest(o)),
+      flat = Math.abs(camera.getWorldDirection(new T.Vector3()).y) > 0.8,
+      first = under(e, p, flat)
+    return (o, now) => {
+      const to = under(now, p, flat)
+      if (!to || !first) return 'Lean'
+      const by = to.sub(first).setY(0).applyMatrix4(turn),
+        most = Math.max(o.w, o.d) / 2
+      o.tipX = clamp(from[0] + step(by.x), -most, most)
+      o.tipZ = clamp(from[1] + step(by.z), -most, most)
+      return 'Leans ' + metres(Math.hypot(o.tipX, o.tipZ))
+    }
+  })
+  tipDot.dataset.handle = 'bottom-lean'
+  const saysFlat = (o) => {
+    const { flat } = bottomOf(o)
+    return flat < 0.02 ? 'Pointed' : flat > 0.98 ? 'Flat' : Math.round(flat * 100) + '% flat'
+  }
+  const flatDot = dot('Shape', '#ffb36b', (start) => {
+    const o = current(),
+      { flat } = bottomOf(o),
+      out = new T.Vector3(1, 0, 0).applyMatrix4(pieceTurn(o)),
+      dir = along(world(o, flank(o)), out)
+    return (o, e) => {
+      const by = ((e.clientX - start.x) * dir.x + (e.clientY - start.y) * dir.y) / dir.lengthSq()
+      o.flat = Math.round(clamp(flat + by / (o.w * 0.3), 0, 1) * 100) / 100
+      return saysFlat(o)
+    }
+  })
+  flatDot.dataset.handle = 'bottom-shape'
+
   // How high the liquid in a hollow stands. It shows where that is now, which can be lower
   // than was asked for when the hollow is full to the brim.
   const surfaceOf = (o) => {
@@ -224,6 +356,11 @@ export function createPieceHandles(studio) {
   level.dataset.handle = 'level'
 
   // ---- Its points
+  // Which ones belong to its bottom.
+  const isLow = (o, y) => {
+    if (o.shape === 'island') return y < o.h * 0.7
+    return isHeight(o.shape) ? y < 0 : y < (o.shape === 'pool' ? 0.3 : 0.32) * o.h
+  }
   const pointDots = [],
     placed = ({ w, h, d }, [u, v, t, du, dv, dt]) => [(u + du) * w, (v + dv) * h, (t + dt) * d]
   let picked = null
@@ -244,7 +381,21 @@ export function createPieceHandles(studio) {
   let spotKey = '',
     spotList = []
   function spots(o) {
-    const key = JSON.stringify([o.id, o.shape, o.w, o.h, o.d, o.sharp, o.seed, o.points])
+    const key = JSON.stringify([
+      o.id,
+      o.shape,
+      o.w,
+      o.h,
+      o.d,
+      o.sharp,
+      o.seed,
+      o.points,
+      o.joined,
+      o.deep,
+      o.flat,
+      o.tipX,
+      o.tipZ,
+    ])
     if (key !== spotKey && !drag) {
       spotKey = key
       const taken = (o.points ?? []).map((p) => placed(o, p)),
@@ -369,7 +520,18 @@ export function createPieceHandles(studio) {
     for (const b of holder.querySelectorAll('.pieceHandle')) if (!on) b.hidden = true
     ghost.visible = o?.kind === 'Land' && (isHollow(o.shape) || !!o.hollow)
     if (ghost.visible) {
-      const key = JSON.stringify([o.shape, o.w, o.h, o.d, o.sharp, o.points])
+      const key = JSON.stringify([
+        o.shape,
+        o.w,
+        o.h,
+        o.d,
+        o.sharp,
+        o.points,
+        o.deep,
+        o.flat,
+        o.tipX,
+        o.tipZ,
+      ])
       if (key !== shown) {
         ghost.geometry.dispose()
         ghost.geometry = pieceModel(o)
@@ -379,12 +541,32 @@ export function createPieceHandles(studio) {
       ghost.rotation.copy(angles(o))
     }
     if (!on) return
+    const under = shaping(),
+      bottom = hasBottom(o)
+    if (under) stayAbove()
+    // Choosing something else is the end of it.
+    if (below && !(under && bottom)) below = null
+    // A basin's own dot for how deep it is does the same.
+    if (bottom && (under || o.shape !== 'pool')) {
+      place(deepDot, onBottom(o, deepest(o)), -30)
+      if (drag?.b !== deepDot) deepDot.dataset.name = under ? saysDeep(o) : 'Bottom'
+    } else deepDot.hidden = true
+    if (under) {
+      place(tipDot, onBottom(o, deepest(o)), -58)
+      place(flatDot, onBottom(o, flank(o)))
+      if (drag?.b !== tipDot) tipDot.dataset.name = 'Lean'
+      if (drag?.b !== flatDot) flatDot.dataset.name = saysFlat(o)
+    } else tipDot.hidden = flatDot.hidden = true
     for (const s of sizes) {
+      if (under) {
+        s.b.hidden = true
+        continue
+      }
       const deep = s.dim === 'h' && o.shape === 'pool'
       place(s.b, world(o, s.at(o)), deep ? -s.above : s.above)
       if (drag?.b !== s.b) s.b.dataset.name = metres(o[s.dim]) + (deep ? ' deep' : s.says)
     }
-    if (leans(o)) place(lean, world(o, tip(o)), 58)
+    if (leans(o) && !under) place(lean, world(o, tip(o)), 58)
     else lean.hidden = true
     if (drag?.b !== lean) lean.dataset.name = 'Lean'
     if (o.liquid) {
@@ -392,7 +574,7 @@ export function createPieceHandles(studio) {
       level.dataset.name = saysLevel(o)
       level.style.setProperty('--face', o.liquid === 'Lava' ? '#ff9a3d' : '#5fe3ff')
     } else level.hidden = true
-    const end = isRaised(o) && risenGround(o, ground).toe(CORNER)
+    const end = !under && isRaised(o) && risenGround(o, ground).toe(CORNER)
     if (end && (end.out > 1 || drag?.b === toe))
       place(toe, new T.Vector3(end.at[0], ground(...end.at), end.at[1]))
     else toe.hidden = true
@@ -401,9 +583,9 @@ export function createPieceHandles(studio) {
       offered = spots(o)
     // The dot being dragged stays the one it was.
     const list = [
-      ...points.map((point, i) => ({ i, spot: placed(o, point), low: point[1] < 0.7 })),
-      ...(drag ? [] : offered.map((spot) => ({ i: -1, spot, low: spot[1] < o.h * 0.7 }))),
-    ]
+      ...points.map((point, i) => ({ i, spot: placed(o, point), low: isLow(o, point[1] * o.h) })),
+      ...(drag ? [] : offered.map((spot) => ({ i: -1, spot, low: isLow(o, spot[1]) }))),
+    ].filter(({ i, low }) => low === under || (drag && i === chosen()))
     const held = drag && pointDots.find((one) => one.b === drag.b),
       free = pointDots.filter((one) => one !== held)
     let n = 0
@@ -411,7 +593,7 @@ export function createPieceHandles(studio) {
       const one = held && held.i === i ? held : (free[n++] ?? dotAt(pointDots.length))
       one.i = i
       one.spot = spot
-      one.p.copy(onLand(o, spot, o.shape === 'island' && low))
+      one.p.copy(onLand(o, spot, isHeight(o.shape) && low))
       place(one.b, one.p)
       one.b.classList.toggle('offer', i < 0)
       one.b.classList.toggle('chosen', i >= 0 && i === chosen())
@@ -421,6 +603,9 @@ export function createPieceHandles(studio) {
   }
   Object.assign(studio, {
     addPoint,
+    hasBottom,
+    shapeBottom,
+    shapingBottom: shaping,
     pointChosen: chosen,
     dropPoint: () => chosen() >= 0 && choose(-1),
     removePoint: () => chosen() >= 0 && remove(chosen()),

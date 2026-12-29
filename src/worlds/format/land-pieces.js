@@ -128,7 +128,46 @@ export const pieceDefaults = {
   flare: 0.5,
   liquid: null,
   level: 0.5,
+  // Its bottom. Nothing means as the shape comes.
+  deep: null,
+  flat: null,
+  tipX: 0,
+  tipZ: 0,
+  lowBumps: null,
+  lowSurface: 'auto',
 }
+export const bottomLimits = { deep: [1, 400], flat: [0, 1], lowBumps: [0, 1] }
+// The bottom of a piece, from the middle of its base: where it starts, how far down it goes
+// from there, how flat it is and how far its lowest part sits to one side. Hollows have one
+// too, which is their floor. An island and a basin are measured from the rim down, so theirs
+// is as deep as they are tall.
+export function bottomOf(o) {
+  const { shape, w, h, d } = o,
+    rim = shape === 'island' || shape === 'pool',
+    dug = shape === 'cave' || (shape === 'ball' && o.hollow),
+    // How much of the lower half is left once there is a floor to walk on.
+    kept = shape === 'pool' ? 0.9 : shape === 'passage' ? 0.72 : dug ? 0.6 : 1
+  const [from, deep, flat] = isHeight(shape)
+    ? [rim ? h : 0, rim ? h : 0.42 * min(w, d), rim ? 0 : 0.25]
+    : [rim ? h : h / 2, (rim ? h : h / 2) * kept, 0.5]
+  return {
+    from,
+    kept,
+    deep: rim ? deep : (o.deep ?? deep),
+    flat: o.flat ?? flat,
+    x: o.tipX ?? 0,
+    z: o.tipZ ?? 0,
+    own: (!rim && o.deep != null) || o.flat != null || !!o.tipX || !!o.tipZ,
+  }
+}
+// Tells which points are on the bottom of a piece, for its surface.
+export function belowOf(o) {
+  const { elements: m } = pieceTurn(o),
+    from = o.shape === 'island' ? o.h - 3 : isHeight(o.shape) ? -0.4 : o.h / 2
+  return (x, y, z) => (x - o.x) * m[4] + (y - o.y) * m[5] + (z - o.z) * m[6] < from
+}
+// Whether a height on a piece is on its underside.
+const isUnder = ({ shape, h }, y) => (shape === 'island' ? y < h * 0.7 : y < 0)
 // What it is called until it is given a name. A basin is called after what is in it.
 export const pieceName = ({ shape, liquid }) =>
   (shape === 'pool' && liquid) || pieceShapes[shape].name
@@ -156,6 +195,12 @@ function pullsOf(o) {
   const list = (o.points ?? []).map((p) => pullOf(o, p))
   if (o.leanX || o.leanZ)
     list.push({ at: [0, o.h, 0], by: [o.leanX, 0, o.leanZ], reach: max(o.w, o.d) * 0.6 })
+  if (isHeight(o.shape) && (o.tipX || o.tipZ))
+    list.push({
+      at: [0, o.shape === 'island' ? 0 : -o.h, 0],
+      by: [o.tipX, 0, o.tipZ],
+      reach: max(o.w, o.d) * 0.6,
+    })
   return list
 }
 // Whether a height hangs from its base instead of standing on it.
@@ -174,8 +219,9 @@ export const pieceTurn = turnOf
 export function pointAt(o, [x, y, z], reach = isHeight(o.shape) ? 0.34 : 0.45) {
   const high = isHeight(o.shape),
     // Heights only have a top and an underside.
-    side = high ? (o.shape === 'island' && y < o.h * 0.7 ? 0 : o.h) : y,
-    all = pullsOf(o).filter((p) => o.shape !== 'island' || p.at[1] >= o.h * 0.7 === side > 0),
+    low = high && isUnder(o, y),
+    side = high ? (low ? (o.shape === 'island' ? 0 : -o.h) : o.h) : y,
+    all = pullsOf(o).filter((p) => !high || isUnder(o, p.at[1]) === low),
     { x: px, y: py, z: pz } = createPull(all, high)?.at(x, y, z) ?? { x: 0, y: 0, z: 0 }
   return [
     (x - px) / o.w,
@@ -189,7 +235,14 @@ export function pointAt(o, [x, y, z], reach = isHeight(o.shape) ? 0.34 : 0.45) {
 }
 // Good places for one, on its surface.
 export function pieceSpots(o) {
-  const { shape, w, h, d } = o
+  const { shape, w, h, d } = o,
+    island = shape === 'island',
+    // Four round its underside, and one at the lowest part.
+    beneath = (ring) => {
+      if (!island && o.joined !== false) return []
+      const y = island ? 0 : -h
+      return [[o.tipX ?? 0, y, o.tipZ ?? 0], ...ring(0.5, 4, y, 0.5)]
+    }
   if (isHeight(shape)) {
     const long = shape === 'ridge',
       ring = (r, size, y, turn = 0) =>
@@ -199,12 +252,8 @@ export function pieceSpots(o) {
         }),
       crest = (t) => (d >= w ? [0, h, (t * d) / 2] : [(t * w) / 2, h, 0])
     return long
-      ? [-0.62, -0.3, 0, 0.3, 0.62].map(crest)
-      : [
-          [0, h, 0],
-          ...ring(shape === 'mesa' ? 0.72 : 0.5, 6, h, 0.3),
-          ...(shape === 'island' ? [[0, 0, 0], ...ring(0.5, 4, 0, 0.5)] : []),
-        ]
+      ? [...[-0.62, -0.3, 0, 0.3, 0.62].map(crest), ...beneath(ring)]
+      : [[0, h, 0], ...ring(shape === 'mesa' ? 0.72 : 0.5, 6, h, 0.3), ...beneath(ring)]
   }
   const piece = compile({ ...o, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 })
   return [
@@ -216,12 +265,21 @@ export function pieceSpots(o) {
       Math.sin((i * Math.PI) / 3),
     ]),
     ...(piece.hollow ? [] : [0.5, 2, 3.5].map((i) => [Math.cos(i * 1.4), 0.9, Math.sin(i * 1.4)])),
+    // And its bottom.
+    [0, -1, 0],
+    ...[0.5, 1.5, 2.5, 3.5].map((i) => [
+      Math.cos((i * Math.PI) / 2) * 0.6,
+      -0.6,
+      Math.sin((i * Math.PI) / 2) * 0.6,
+    ]),
   ].map((way) => outTo(piece, o, way))
 }
 // How far out from its middle its side is, one way.
-function outTo(piece, { w, h, d }, [x, y, z]) {
+function outTo(piece, o, [x, y, z]) {
+  const { w, h, d } = o,
+    { deep, x: tipX, z: tipZ } = bottomOf(o)
   let from = 0,
-    to = hypot(w, h, d)
+    to = hypot(w, h, d) + deep + hypot(tipX, tipZ)
   const [a, b, c] = [x * w, y * h, z * d]
   for (let k = 0; k < 16; k++) {
     const t = (from + to) / 2
@@ -237,8 +295,9 @@ function outTo(piece, { w, h, d }, [x, y, z]) {
 function deepOf(o) {
   const at = new T.Vector3(),
     turn = turnOf(o),
+    { from, deep, kept } = bottomOf(o),
     all = [-0.5, 0.5].flatMap((x) =>
-      [0, 1].flatMap((y) =>
+      [(from - deep / kept) / o.h, 1].flatMap((y) =>
         [-0.5, 0.5].map((z) => at.set(x * o.w, y * o.h, z * o.d).applyMatrix4(turn).y + o.y),
       ),
     )
@@ -378,6 +437,7 @@ function compile(o) {
     turn = turnOf(o),
     m = turn.clone().transpose().elements,
     pulls = pullsOf(o),
+    foot = bottomOf(o),
     box = new T.Box3(),
     at = new T.Vector3(),
     piece = { o, box, soft, spread, rugged, cliffs, joined, hollow, group: o.group ?? '' }
@@ -406,14 +466,34 @@ function compile(o) {
       margin = joined ? 12 + 1.4 * spread : 8,
       form = createHeight({ shape, w, h: island ? h - 3 : h, d, seed, sharp, rugged, margin }),
       // An island has a top and an underside, and each can be pulled about.
-      top = createPull(island ? pulls.filter((p) => p.at[1] >= h * 0.7) : pulls, true),
+      // So has anything else that is kept off the ground.
+      apart = !island && !hanging && !joined,
+      top = createPull(
+        pulls.filter((p) => !isUnder(o, p.at[1])),
+        true,
+      ),
       low =
-        island &&
+        (island || apart) &&
         createPull(
-          pulls.filter((p) => p.at[1] < h * 0.7),
+          pulls.filter((p) => isUnder(o, p.at[1])),
           true,
-        )
-    const read = (x, z, pull) => {
+        ),
+      bottom =
+        island && o.flat == null
+          ? form
+          : (island || apart) &&
+            createHeight({
+              shape,
+              w,
+              h: island ? h - 3 : foot.deep,
+              d,
+              seed,
+              sharp,
+              rugged,
+              margin,
+              flat: foot.flat,
+            })
+    const read = (x, z, pull, form) => {
       x -= o.x
       z -= o.z
       const lx = m[0] * x + m[8] * z,
@@ -428,7 +508,7 @@ function compile(o) {
     if (island) {
       const bank = min(1, h * 0.1)
       piece.up = (x, z) => {
-        const t = read(x, z, top) / h
+        const t = read(x, z, top, form) / h
         // Nearly flat, and rounded off at the rim.
         if (t <= 0) return o.y + h - 2.2 * bank + max(-1e4, t * h * 1.5)
         const rim = max(0, 1 - t / 0.05)
@@ -441,15 +521,28 @@ function compile(o) {
         )
       }
       piece.down = (x, z) => {
-        const t = read(x, z, low)
+        const t = read(x, z, low, bottom)
         return t <= 0 ? o.y + h - 2.2 * bank - t : o.y + h - 2.2 * bank - 2.5 * min(1, t / 1.5) - t
       }
     } else if (hanging) {
       piece.up = () => o.y
-      piece.down = (x, z) => o.y - read(x, z, top)
-    } else piece.up = (x, z) => o.y + read(x, z, top)
+      piece.down = (x, z) => o.y - read(x, z, top, form)
+    } else piece.up = (x, z) => o.y + read(x, z, top, form)
+    piece.apart = apart
+    piece.lowRugged = o.lowBumps ?? rugged
+    piece.lowCliffs = o.lowBumps == null ? cliffs : o.lowBumps * 0.5
+    if (apart) {
+      // A blunt rim with some rock in it. A knife edge would be drawn as teeth.
+      const lip = min(2.5, foot.deep * 0.3),
+        edge = lip * 0.4
+      piece.hang = (x, z) => {
+        const t = read(x, z, low, bottom)
+        if (t <= 0) return o.y - edge - t
+        return o.y - edge - (lip - edge) * min(1, t / 0.6) - t * (1 - lip / foot.deep)
+      }
+    }
     // Its outline bends in and out by about this much.
-    room(-a * 1.32, 0, -b * 1.32, a * 1.32, h * 1.12 + 3, b * 1.32)
+    room(-a * 1.32, apart ? -foot.deep : 0, -b * 1.32, a * 1.32, h * 1.12 + 3, b * 1.32)
     roomFor(top)
     roomFor(low)
     box.expandByScalar(margin + 0.5)
@@ -465,15 +558,24 @@ function compile(o) {
   // ---- Rocks and hollows
   const pull = createPull(pulls),
     sure = pull ? 0.6 : 1,
-    amp = rugged * clamp(small * 0.1, 0.25, hollow ? 1.8 : 3),
+    most = clamp(small * 0.1, 0.25, hollow ? 1.8 : 3),
+    amp = rugged * most,
+    lowAmp = (o.lowBumps ?? rugged) * most,
     size = clamp(small * 0.45, 3, 15),
     corner = (shape === 'passage' ? 0.46 : (1 - sharp) * 0.48) * small,
     basin = shape === 'pool',
     // A basin is widest at its rim, and as open above that as it is deep.
     c = basin ? h : h / 2,
     round = shape === 'ball' || shape === 'cave' || basin,
-    // A cave has a floor to walk on.
-    level = basin ? h * 0.1 : round ? h * 0.2 : 0,
+    // A cave has a floor to walk on. Pointed ones come to an end just as deep.
+    { deep, flat, x: tipX, z: tipZ } = foot,
+    level = c - deep,
+    own = foot.own,
+    down = deep / (hollow ? lerp(1, foot.kept, min(1, flat * 2)) : 1),
+    // Pointed, round or square, going down.
+    power = flat < 0.5 ? lerp(1.15, 2, flat * 2) : 2 * 4 ** (flat * 2 - 1),
+    // Slanting sides are nearer than they look from the side.
+    slant = 1 / hypot(1, hypot(tipX, tipZ) / down, round ? 0 : (abs(flat - 0.5) * 1.4 * a) / down),
     // Flat faces, as if bits had broken off.
     faces =
       round && !hollow
@@ -489,7 +591,48 @@ function compile(o) {
             ]
           })
         : []
+  // Its lower half, once that has been changed.
+  function lower(x, y, z) {
+    const s = (c - y) / down,
+      t = min(s, 1.2)
+    x -= tipX * t
+    z -= tipZ * t
+    if (round) {
+      const r = hypot(x / a, z / b),
+        near = (r ** power + s ** power) ** (1 / power),
+        steep =
+          near < 1e-6
+            ? 0
+            : hypot(
+                r < 1e-6 ? 0 : ((r / near) ** (power - 1) * hypot(x / (a * a), z / (b * b))) / r,
+                (s / near) ** (power - 1) / down,
+              )
+      let far =
+        steep < 1e-6 ? -min(a, b, down) : careful((near - 1) / steep, (near - 1) * min(a, b, down))
+      // Its top can be nearer than its sides.
+      far = max(far, y - c - c * max(0, 1 - r))
+      if (hollow) return over(far, level - y, 1.5) * slant
+      // Its broken faces go on, but leave a flat bottom flat.
+      for (const [fx, fy, fz, off] of faces)
+        far = over(
+          far,
+          ((fx * x) / a + (fy * (y - c)) / down + (fz * z) / b - off - max(0, flat - 0.5) * 0.8) *
+            min(a, b, down),
+          small * 0.05,
+        )
+      return far * slant
+    }
+    if (shape === 'passage') x += w * 0.3 * lumps(z / (w * 2.2) + seed, 0.5, 0.5)
+    const wide = 1 + (flat - 0.5) * 1.4 * min(s, 1),
+      qx = abs(x) - a * wide + corner,
+      qz = abs(z) - b * (shape === 'passage' ? 1 : wide) + corner,
+      qy = c - y - down + corner,
+      side = hypot(max(qx, 0), max(qy, 0), max(qz, 0)) + min(0, max(qx, qy, qz)) - corner,
+      far = max(side, y - 2 * c)
+    return (hollow ? over(far, level - y, 1) : far) * slant
+  }
   function plain(x, y, z) {
+    if (own && y < c) return lower(x, y, z)
     if (round) {
       const v = y - c,
         near = hypot(x / a, v / c, z / b),
@@ -515,11 +658,13 @@ function compile(o) {
       qz = abs(z) - b + corner,
       qy = abs(y - c) - c + corner,
       far = hypot(max(qx, 0), max(qy, 0), max(qz, 0)) + min(0, max(qx, qy, qz)) - corner
-    return shape === 'passage' ? over(far, h * 0.14 - y, 1) : far
+    return shape === 'passage' ? over(far, level - y, 1) : far
   }
   piece.amp = amp
   piece.size = size
-  piece.floor = shape === 'passage' ? h * 0.14 : level
+  piece.floor = level
+  // How rough its floor may be.
+  piece.tread = max(0.12, o.lowBumps ?? 0)
   // How far a point is from it, and whether its floor is near.
   piece.distance = (x, y, z) => {
     x -= o.x
@@ -535,11 +680,24 @@ function compile(o) {
       lz -= pz
     }
     piece.low = ly - piece.floor
+    if (lowAmp !== amp) piece.amp = lerp(amp, lowAmp, ease(clamp((c - ly) / (deep * 0.3))))
     return plain(lx, ly, lz) * sure
   }
-  room(-a, 0, -b, a, c * 2, b)
+  if (own) {
+    const wide = max(1, 1 + (flat - 0.5) * 1.4)
+    room(
+      -a * wide - abs(tipX) * 1.2,
+      min(0, c - down),
+      -b * wide - abs(tipZ) * 1.2,
+      a * wide + abs(tipX) * 1.2,
+      c * 2,
+      b * wide + abs(tipZ) * 1.2,
+    )
+  } else room(-a, 0, -b, a, c * 2, b)
   if (pull) for (const [[x, y, z], r] of pull.box) room(x - r, y - r, z - r, x + r, y + r, z + r)
-  box.expandByScalar(max(spread, soft) + amp * 1.7 + (shape === 'passage' ? w * 0.3 : 0) + 0.5)
+  box.expandByScalar(
+    max(spread, soft) + max(amp, lowAmp) * 1.7 + (shape === 'passage' ? w * 0.3 : 0) + 0.5,
+  )
   reach(pull)
   return piece
 }
@@ -621,8 +779,17 @@ export function createLandPieces(coarse = false, ground = () => 0) {
         hypot(p.o.x - q.o.x, p.o.z - q.o.z) < (max(p.o.w, p.o.d) + max(q.o.w, q.o.d)) / 2 + 2 &&
         p.o.y < q.o.y + q.o.h + 2 &&
         q.o.y < p.o.y + p.o.h + 2
+    // Something kept apart from the ground also hangs free, unless it leans on land that isn't.
+    const free = new Set(
+      list.filter(
+        (p) =>
+          p.island ||
+          p.hanging ||
+          (p.apart && !list.some((q) => q.height && q.joined && !q.hanging && touch(p, q))),
+      ),
+    )
     for (const first of list) {
-      if (lot.has(first) || !(first.island || first.hanging)) continue
+      if (lot.has(first) || !free.has(first)) continue
       const all = [first]
       lot.set(first, all)
       for (const seed of all)
@@ -630,7 +797,7 @@ export function createLandPieces(coarse = false, ground = () => 0) {
           if (
             !lot.has(p) &&
             !p.hollow &&
-            (p.island || p.hanging || p.o.y >= seed.o.y) &&
+            (free.has(p) || (!seed.apart && p.o.y >= seed.o.y)) &&
             touch(p, seed)
           ) {
             lot.set(p, all)
@@ -643,6 +810,12 @@ export function createLandPieces(coarse = false, ground = () => 0) {
     return list.filter((p) => {
       const was = p.floats ?? '',
         now = lot.has(p) ? names[all.indexOf(lot.get(p))] : ''
+      // One that stands on an island has the island for a bottom.
+      if (p.apart)
+        p.down =
+          now && !lot.get(p).some((q) => q.island && p.o.y >= q.o.y && touch(p, q))
+            ? p.hang
+            : undefined
       p.floats = now
       return now !== was
     })
@@ -734,6 +907,8 @@ export function createLandPieces(coarse = false, ground = () => 0) {
     spread: 0,
     rugged: 0,
     cliffs: 0,
+    lowRugged: 0,
+    lowCliffs: 0,
     piece: null,
     joined: false,
     floor: 0,
@@ -749,7 +924,8 @@ export function createLandPieces(coarse = false, ground = () => 0) {
       if (p.down) {
         const d = p.down(x, z)
         up.down = up.down === Infinity ? d : under(d, up.down, 4)
-        up.floor = up.floor === -Infinity ? y : over(y, up.floor, 4)
+        const base = p.apart ? p.o.y : y
+        up.floor = up.floor === -Infinity ? base : over(base, up.floor, 4)
       }
       if (first) {
         first = false
@@ -759,6 +935,8 @@ export function createLandPieces(coarse = false, ground = () => 0) {
         up.spread = p.spread
         up.rugged = p.rugged
         up.cliffs = p.cliffs
+        up.lowRugged = p.lowRugged ?? p.rugged
+        up.lowCliffs = p.lowCliffs ?? p.cliffs
         up.piece = p
         continue
       }
@@ -769,6 +947,8 @@ export function createLandPieces(coarse = false, ground = () => 0) {
       up.spread += (p.spread - up.spread) * t
       up.rugged += (p.rugged - up.rugged) * t
       up.cliffs += (p.cliffs - up.cliffs) * t
+      up.lowRugged += ((p.lowRugged ?? p.rugged) - up.lowRugged) * t
+      up.lowCliffs += ((p.lowCliffs ?? p.cliffs) - up.lowCliffs) * t
       if (t > 0.5) up.piece = p
     }
     up.joined = !floats && up.piece.joined
@@ -887,7 +1067,7 @@ export function createLandPieces(coarse = false, ground = () => 0) {
     if (!heights.length || (floats && !heights.some((p) => p.down))) return part
     const y = raise(set, x, z)
     if (y < -5000 || y < up.down) return part
-    const { down, spread, rugged, cliffs, piece, joined, floor: level } = up
+    const { down, spread, rugged, cliffs, lowRugged, lowCliffs, piece, joined, floor: level } = up
     // Too far down for its foot to show.
     if (joined && y < top - spread * 2 - 12) return part
     slope(set, x, z)
@@ -937,8 +1117,8 @@ export function createLandPieces(coarse = false, ground = () => 0) {
         max(0, down - lie[11]),
         max(0, lie[10] - down),
         y - down,
-        rugged,
-        cliffs,
+        lowRugged,
+        lowCliffs,
       )
       // Never through a thin rim.
       part.lo = min(down - min(0, by), hi - (hi - down) * 0.6)
@@ -1012,7 +1192,7 @@ export function createLandPieces(coarse = false, ground = () => 0) {
         layer = lumps(px * 0.4, (y - from[2]) / 1.9, pz * 0.4)
       let by = 0.75 * big + 0.4 * lumps(px * 2.7 + 5, py * 2.7, pz * 2.7) + 0.4 * layer
       // Floors stay easy to walk on.
-      if (owner.hollow) by *= clamp((low - 0.3) / 2.5, 0.12, 1)
+      if (owner.hollow) by *= clamp((low - 0.3) / 2.5, owner.tread, 1)
       far += amp * by
     }
     solids.soft = soft
@@ -1079,7 +1259,8 @@ export function createLandPieces(coarse = false, ground = () => 0) {
       const o =
         made.piece?.o ?? (any && col.parts.find((p) => p.base && abs(y - p.hi) < 1.5)?.base.o)
       // Bare earth shows in a hollow that has no surface of its own.
-      return o && (any || !(made.piece.hollow && o.surface === 'ground')) ? o : null
+      const bare = o?.surface === 'ground' && (o.lowSurface ?? 'auto') === 'auto'
+      return o && (any || !(made.piece.hollow && bare)) ? o : null
     },
     // How much a piece's own surface shows at a point, where it runs into the land around it.
     fade({ parts }, y, ground) {
@@ -1105,6 +1286,11 @@ export function createLandPieces(coarse = false, ground = () => 0) {
       return t * t * (3 - 2 * t)
     },
     clear: () => set([]),
+    // Whether a piece has a bottom of its own to shape, and not the ground it stands on.
+    bottomed: ({ id }) => {
+      const p = list.find((p) => p.o.id === id)
+      return !!p && !p.hanging && (!p.height || !!p.down)
+    },
     // The pieces as they were last taken, for another of these to go on from.
     get known() {
       return known
@@ -1176,6 +1362,29 @@ export function pieceModel(o) {
 }
 
 // ---- In a world file
+function readBottom(item, where, { one, amount, point, kinds }) {
+  const [tipX, tipZ] = item.lean ? point(item.lean, where + ' "lean"', 2) : [0, 0],
+    read = (key, limits) =>
+      item[key] == null ? null : amount(item[key], where + ' "' + key + '"', 0, ...limits)
+  return {
+    deep: read('deep', bottomLimits.deep),
+    flat: read('flat', bottomLimits.flat),
+    lowBumps: read('bumps', bottomLimits.lowBumps),
+    tipX,
+    tipZ,
+    lowSurface: one(item.surface, ['auto', ...kinds], where + ' "surface"', 'auto'),
+  }
+}
+function writeBottom(o, num) {
+  const item = {
+    deep: o.deep == null ? undefined : num(o.deep),
+    flat: o.flat == null ? undefined : num(o.flat),
+    lean: o.tipX || o.tipZ ? [num(o.tipX), num(o.tipZ)] : undefined,
+    bumps: o.lowBumps == null ? undefined : num(o.lowBumps),
+    surface: (o.lowSurface ?? 'auto') === 'auto' ? undefined : o.lowSurface,
+  }
+  return Object.values(item).some((v) => v !== undefined) ? item : undefined
+}
 export function readPiece(item, where, { body, one, amount, point, colour, effectOf, groupOf }) {
   const shape = one(item.shape, Object.keys(pieceShapes), where + ' "shape"', 'mound'),
     { size, options } = pieceShapes[shape],
@@ -1206,6 +1415,7 @@ export function readPiece(item, where, { body, one, amount, point, colour, effec
       sideColor: colour(item.sideColor, where + ' "sideColor"', null),
       effect: effectOf(item, where, false),
       seed: amount(item.seed, where + ' "seed"', 1, 0, 9999),
+      ...readBottom(item.bottom ?? {}, where + ' "bottom"', { one, amount, point, kinds }),
     }
   for (const [key, range] of Object.entries(pieceLimits))
     o[key] = amount(
@@ -1244,6 +1454,7 @@ export function writePiece(o, { xyz, size, turn, num }) {
       seed: o.seed === 1 ? undefined : num(o.seed),
       points: o.points?.length ? o.points.map((p) => p.map(num)) : undefined,
       grain: o.grain?.map(num),
+      bottom: writeBottom(o, num),
     }
   for (const key of Object.keys(pieceLimits))
     if (o[key] !== undefined && o[key] !== (options[key] ?? pieceDefaults[key] ?? 0.5))
