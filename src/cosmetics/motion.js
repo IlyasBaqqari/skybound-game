@@ -52,6 +52,9 @@ function follow(now, speed, target, pull, loose, dt) {
     turn.set((speed.x * h) / 2, (speed.y * h) / 2, (speed.z * h) / 2, 1).normalize()
     now.premultiply(turn).normalize()
   }
+  // A turn can be written with either sign, and a ragdoll may leave the negative one. It looks
+  // the same, but the feet level themselves by its angle, which would be a full circle out.
+  if (now.w < 0) now.set(-now.x, -now.y, -now.z, -now.w)
 }
 
 // How quickly arms, legs, elbows and knees answer in each kind of movement, and how much
