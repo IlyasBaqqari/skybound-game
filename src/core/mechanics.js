@@ -243,6 +243,8 @@ export const mechanics = {
       ahead: 0.06,
       // How far looking down brings the eyes forward.
       crane: 0.44,
+      // And how far forward they are down a slide, wherever the player looks.
+      slideCrane: 0.42,
       lookDown: 0.4,
       hillCrane: 0.5,
       overWater: 0.18,

@@ -271,7 +271,10 @@ export function createFirstPerson({ controls, chase, camera, actor, water }) {
     // The last of the way down goes further than it does from outside, to the runner's feet.
     const down = settings.lookDown * smoothstep(angle, 0.35, 1.02)
     // Looking down brings the eyes forward over the chest, so the legs and feet are in view.
-    const crane = settings.crane * smoothstep(player.pitch, 0.3, 1.15)
+    // Leaning back in a slide they're over the collar, so they start out further forward.
+    const crane =
+      settings.crane * smoothstep(player.pitch, 0.3, 1.15) +
+      settings.slideCrane * (1 - 0.6 * smoothstep(player.pitch, 0.3, 1.15)) * player.slidePose
     eye.x -= sin(yaw) * crane
     eye.z -= cos(yaw) * crane
 
