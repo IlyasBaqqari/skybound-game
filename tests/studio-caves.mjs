@@ -28,6 +28,7 @@ async function drive(options) {
   const count = (name) => trace.filter((t) => t[name]).length
   return {
     end: trace.at(-1),
+    out: trace.find((t) => t.out)?.out,
     top: Math.max(...trace.map((t) => t.y)),
     low: Math.min(...trace.map((t) => t.y)),
     far: Math.min(...trace.map((t) => t.z)),
@@ -80,6 +81,13 @@ try {
   check('a dash stops at a hanging ball', under.far > 3.4 && under.top < 16, under)
   const run = await drive({ from: [60, 16], to: [60, -14], surf: 9, seconds: 2 })
   check('a Super Run crashes into a hanging ball', run.crash > 0, run)
+  // Met at a slant, the way out is off the side it touched, not back along the run.
+  const slant = await drive({ from: [68, 12], to: [52, -4], surf: 9, seconds: 2 })
+  check(
+    'and is thrown off the side it touched',
+    slant.out && !slant.out[0] !== !slant.out[2],
+    slant,
+  )
   const climb = await drive({ from: [0, -25], to: [20, -26], surf: 9, seconds: 2 })
   check('and stays under the roof of a tunnel', climb.top < 18, climb)
   const tumble = await drive({

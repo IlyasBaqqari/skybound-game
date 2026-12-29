@@ -64,7 +64,7 @@ export function instrumentStudio(page) {
           if(Math.hypot(pos.x-x,pos.z-z)<.01)still++
           trace.push({x:pos.x,y:pos.y,z:pos.z,v:Math.hypot(player.vx,player.vz),
             on:!!player.ground,slide:player.sliding,slip:player.slipping,swim:player.swimming,vault:!!player.climb,
-            run:!!player.wallSide||player.wallPose.amount>.2,crash:!!player.crash,floor:height(pos.x,pos.z)})
+            run:!!player.wallSide||player.wallPose.amount>.2,crash:!!player.crash,out:player.crash?.out.toArray(),floor:height(pos.x,pos.z)})
         }
         keys.clear();controls.touchSprint=false
         return {trace,still}

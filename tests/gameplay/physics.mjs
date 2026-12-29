@@ -147,7 +147,7 @@ function run(){
  assert(player.ground===base,'climb')
  // A Space press beside a reachable lip must be consumed by the vault.
  const lip={x:35,z:17,w:5,d:4,kind:'deck',y:16.8}
- platforms.push(lip)
+ platforms.push(lip);collision.indexPlatforms()
  setup(35,1,19.4,null);player.vz=-14;keys.add('KeyW');player.buffer=.15;tick()
  assert(player.climb&&player.climb.p===lip&&!player.kicked&&!player.buffer,'prioritize vault')
  tick(48);assert(player.ground===lip&&player.vz< -11,'carry through vault')
@@ -156,7 +156,7 @@ function run(){
  lip.y=14.8
  setup(35,0,20);setTouchSprint(true);keys.add('KeyW');player.pace=1;player.vz=-15;tick(13)
  assert(player.ground===lip&&player.vz< -14.8&&!player.climb,'automatic step')
- platforms.pop()
+ platforms.pop();collision.indexPlatforms()
  // Running downhill at the lip of High Peak should also prime an edge jump.
  let ridge=false
  for(let z=-204;z<-150;z+=2){
@@ -206,11 +206,11 @@ function run(){
  tick(120);hud();assert(!player.crash&&!$('boost').classList.contains('injured'),'clear red')
  // Coming down on a deck soon keeps the suit folded.
  const shelf={x:0,z:20,w:12,d:12,kind:'deck',y:40}
- platforms.push(shelf)
+ platforms.push(shelf);collision.indexPlatforms()
  setup(0,30,24,null);readySuit();player.vz=-9
  for(let i=0;i<90&&!player.ground;i++){tick();assert(!player.flight,'suit waits for a deck')}
  assert(player.ground===shelf&&player.prepared,'still ready after landing')
- platforms.pop()
+ platforms.pop();collision.indexPlatforms()
  setup(0,12,27,null);player.vy=-37;openGlider()
  tick(18);assert(player.flight==='chute'&&player.vy< -40,'unbraked until deployment')
  for(let i=0;i<230&&!player.crash;i++)tick()
