@@ -3,7 +3,7 @@ import { contains } from '../shared/areas.js'
 import { spanOf } from '../shared/grid.js'
 import { worlds } from '../registry.js'
 import { colliders } from './colliders.js'
-import { pickups, read, sizes, tokenOf } from './format.js'
+import { crates, pickups, read, sizes, tokenOf } from './format.js'
 import { groundPads, layoutSteps } from './gates.js'
 import { drawPaths } from './paths.js'
 import { createPools } from './pools.js'
@@ -47,6 +47,7 @@ export function createFileWorlds(game) {
     region.sky = region.light = null
     region.tour = null
     region.level = null
+    region.crates = []
     region.wide = region.climate === 'isles' && !draft
     if (!draft) return
     stands.clear()
@@ -168,6 +169,12 @@ export function createFileWorlds(game) {
     region.start = start(of('Start')[0])
     region.tour = tour(of('Portal')[0])
     region.paths = draft.paths.map((p) => p.points)
+    region.crates = of(...Object.keys(crates)).map(({ kind, x, y, z }) => ({
+      id: crates[kind],
+      x,
+      y,
+      z,
+    }))
     tide.loadWorld(worlds[region.worldIndex], draft.puzzle, of('Puzzle piece'))
   }
   function steps(decks) {

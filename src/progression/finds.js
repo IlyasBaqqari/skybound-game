@@ -4,17 +4,8 @@ import { column } from '../effects/column.js'
 import { kinds, particlePool } from '../effects/particles.js'
 import { items } from '../player/equipment.js'
 
-// Equipment waiting at the top of a climb: the paraglider on the Highland
-// summit and the wingsuit on Sunspire.
-export function createFinds({
-  scene,
-  equipment,
-  region,
-  session,
-  mountainPath,
-  platforms,
-  onFind,
-}) {
+// One crate on show, with its light and glints.
+function createCrate(scene) {
   const root = new T.Group()
   root.visible = false
   scene.add(root)
@@ -24,34 +15,9 @@ export function createFinds({
   beam.scale.set(1.9, 0.8, 1.9)
   const motes = particlePool(root, 20)
   root.add(crate, beam)
-  let waiting = null
-  // The wingsuit waits near the end of Sunspire's launch deck, facing the hoops.
-  function spot() {
-    if (!region.worldIndex) return mountainPath.at(-1)
-    const deck = platforms.find((p) => p.sailRun === 'Sunwake')
-    return deck && { x: deck.x + deck.w / 2 - 4.5, y: deck.y, z: deck.z }
-  }
   return {
-    place() {
-      const id = session.mode ? null : ['glider', 'wingsuit'][region.worldIndex]
-      const top = id && spot()
-      waiting = top && !equipment.owns(id) ? id : null
-      root.visible = !!waiting
-      if (waiting) root.position.copy(top)
-    },
-    get waiting() {
-      return waiting && items[waiting]
-    },
-    step(pos, grounded) {
-      if (!waiting || !grounded || pos.distanceTo(root.position) > 2.4) return
-      const id = waiting
-      waiting = null
-      root.visible = false
-      equipment.find(id)
-      onFind(id)
-    },
+    root,
     draw(time) {
-      if (!waiting) return
       crate.rotation.y = time * 0.9
       crate.position.y = 1.35 + 0.12 * Math.sin(time * 2)
       motes.begin()
@@ -66,6 +32,63 @@ export function createFinds({
         motes.put(kinds.glint, 1.1 * Math.sin(a), 0.2 + 2.6 * t, 1.1 * Math.cos(a), size, 0xffe9a0)
       }
       motes.end()
+    },
+  }
+}
+
+// Equipment waiting to be found: the paraglider on the Highland summit, the wingsuit on
+// Sunspire, and whatever crates a world file has.
+export function createFinds({
+  scene,
+  equipment,
+  region,
+  session,
+  mountainPath,
+  platforms,
+  onFind,
+}) {
+  // Most worlds have one crate at most, so another is only made for a world with two.
+  const crates = [createCrate(scene)]
+  let waiting = []
+  // The wingsuit waits near the end of Sunspire's launch deck, facing the hoops.
+  function original() {
+    if (!region.worldIndex) return [{ id: 'glider', ...mountainPath.at(-1) }]
+    const deck = region.worldIndex === 1 && platforms.find((p) => p.sailRun === 'Sunwake')
+    return deck ? [{ id: 'wingsuit', x: deck.x + deck.w / 2 - 4.5, y: deck.y, z: deck.z }] : []
+  }
+  function spots() {
+    if (session.mode || region.level) return []
+    if (!region.file) return original()
+    // While a world is being edited, Studio draws its own.
+    return region.editing ? [] : region.crates
+  }
+  return {
+    place() {
+      for (const { root } of crates) root.visible = false
+      waiting = spots()
+        // A playtest starts with everything, and its crates still have to open.
+        .filter(({ id }) => !equipment.owns(id) || (region.file && region.studio))
+        .map(({ id, x, y, z }, i) => {
+          const crate = (crates[i] ??= createCrate(scene))
+          crate.root.position.set(x, y, z)
+          crate.root.visible = true
+          return { id, crate }
+        })
+    },
+    get waiting() {
+      return waiting.length ? items[waiting[0].id] : null
+    },
+    step(pos, grounded) {
+      if (!waiting.length || !grounded) return
+      const found = waiting.find(({ crate }) => pos.distanceTo(crate.root.position) <= 2.4)
+      if (!found) return
+      waiting = waiting.filter((w) => w !== found)
+      found.crate.root.visible = false
+      if (!equipment.find(found.id)) equipment.select(found.id)
+      onFind(found.id)
+    },
+    draw(time) {
+      for (const { crate } of waiting) crate.draw(time)
     },
   }
 }
