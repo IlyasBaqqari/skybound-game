@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { veilAir } from '../../core/art.js'
 import { cell, ripples } from '../../core/ripples.js'
 
 // What a world can have around and under it instead of land or sea. Land sinks into it, so
@@ -66,6 +67,7 @@ export function createBelow(scene, air) {
         shared +
         `varying vec3 at;varying float up;varying float tier;
  uniform vec3 sky,horizon,sun,glow;uniform float mist;
+ ${veilAir}
  void main(){
   vec3 way=at-cameraPosition;float d=length(way);
   float down=clamp(-way.y/d,0.,1.);
@@ -86,11 +88,12 @@ export function createBelow(scene, air) {
    alpha=.34;
   }
   // The far edge melts into the sky, whatever is below.
-  float haze=max(1.-exp(-pow(d*mist,2.)),smoothstep(kind>1.5?300.:500.,1250.,d));
+  float haze=max(1.-exp(-pow(d*airBetween(mist,cameraPosition.y,at.y),2.)),smoothstep(kind>1.5?300.:500.,1250.,d));
   if(kind>1.5)haze=max(smoothstep(260.,1150.,d),0.);
   color=mix(color,horizon,haze);
   gl_FragColor=vec4(color,${soft ? 'alpha' : '1.'});
   #include <colorspace_fragment>
+  gl_FragColor.rgb+=veilGlow(way)*haze;
  }`,
     })
   const shape = rings(),

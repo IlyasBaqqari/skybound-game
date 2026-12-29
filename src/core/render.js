@@ -1,6 +1,7 @@
 import { formatTime } from '../ui/hud.js'
 import { drawCelebration } from '../effects/finish.js'
 import { cast } from './art.js'
+import { thinnestFog } from './view.js'
 import { drawWipe } from './boundaries.js'
 import { fullShape, showDetail } from '../worlds/shared/tokens.js'
 
@@ -97,7 +98,7 @@ export function createRender({
     if (blocks.userData.fresh) sendWorld()
     blocks.userData.fresh = false
     for (const r of rings) showDetail(r, camera.position)
-    trimAreas(blocks, camera, renderer.domElement.height, scene.fog.density)
+    trimAreas(blocks, camera, renderer.domElement.height, thinnestFog(scene))
     skyLayers.gather(camera)
     sortPlants(camera)
     grass.follow(tour.active ? camera.position : pos, camera)

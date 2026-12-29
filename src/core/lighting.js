@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { quality } from './quality.js'
-import { detail, mood } from './art.js'
+import { detail, mood, veilAir, veilTone, veilUniforms } from './art.js'
 import { climates, display, sunWay, waterHue } from './climate.js'
 
 export function createLighting({ scene, renderer }) {
@@ -23,6 +23,7 @@ export function createLighting({ scene, renderer }) {
     warmth: { value: 1 },
     time: { value: 0 },
     noise: { value: detail },
+    ...veilUniforms,
   }
   const sky = new T.Mesh(
     new T.SphereGeometry(820, 48, 32),
@@ -33,6 +34,7 @@ export function createLighting({ scene, renderer }) {
       vertexShader:
         'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
       fragmentShader: `uniform vec3 zenith,middle,horizon,cloud,shade,toLight,disc;uniform vec3 moonAt,moonTone[2];uniform float dusk,time,sunlit,moonlit,stars,warmth;uniform sampler2D noise;varying vec3 dir;
+ ${veilAir}
  // A disc with an edge one pixel wide, however large it's drawn.
  float disk(float r,float size){float w=fwidth(r);return 1.-smoothstep(size-w,size+w,r);}
  // The moon's seas and craters, as centre and size across its face.
@@ -91,7 +93,9 @@ export function createLighting({ scene, renderer }) {
  vec3 core=mix(vec3(1.,.995,.95),vec3(1.,.97,.83),dusk),edge=mix(vec3(1.,.95,.74),vec3(1.,.82,.5),dusk);
  sky=mix(sky,mix(core,edge,inside*inside*inside),sunlit*disk(r,size));
  if(moonlit>.5)sky=paintMoon(sky,d);
- gl_FragColor=vec4(sky,1.);
+ // Fog reaches as high as it needs to clear, so there is less of it overhead.
+ float reach=max(120.,artVeil.z+artVeil.w+60.-cameraPosition.y);
+ gl_FragColor=vec4(inVeil(sky,d*min(900.,reach/max(.001,abs(h)))),1.);
  }`,
     }),
   )
@@ -135,6 +139,7 @@ export function createLighting({ scene, renderer }) {
     uniforms.warmth.value = 1 - night
     mood[3] = night
     scene.fog.color.set(look.haze ?? look.horizon)
+    veilTone.value.set(...display(look.haze ?? look.horizon), 1 - night)
     sun.userData.from.set(...look.from)
     sunWay.value.copy(sun.userData.from).normalize()
     waterHue.value.set(look.water[0]).lerp(sun.color.set(look.water[1]), 0.5)

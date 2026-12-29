@@ -255,6 +255,14 @@ export function read(file) {
       for (const key of keys) set(item[group], part, group, key, within(group + '.' + key))
       if (Object.keys(part).length) sky[group] = part
     }
+    // Its three numbers only mean something together.
+    if (item.fog)
+      sky.fog = Object.fromEntries(
+        ['above', 'from', 'over'].map((key) => {
+          const [low, high, usual] = skyLimits['fog.' + key]
+          return [key, amount(item.fog[key], 'sky.fog.' + key, usual, low, high)]
+        }),
+      )
     return sky
   }
 

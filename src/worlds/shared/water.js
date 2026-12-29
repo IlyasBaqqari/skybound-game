@@ -1,7 +1,7 @@
 import { inTarn, lakeLevel, tarn } from '../solara-isles/wave-park.js'
 import { waterline } from '../highland-park/valley.js'
 import * as T from 'three'
-import { sea } from '../../core/art.js'
+import { layer, sea, veilAir, veilUniforms } from '../../core/art.js'
 import { climates, display } from '../../core/climate.js'
 import { cell, ripples } from '../../core/ripples.js'
 import { createBelow } from '../format/below.js'
@@ -31,6 +31,10 @@ export function createWater({ scene, session, region, surface }) {
       time: { value: 0 },
       ocean: { value: false },
       mist: { value: 0.005 },
+      artFog: { value: layer },
+      ...veilUniforms,
+      // Whether it takes the usual haze. Otherwise only extra fog hides it.
+      hazy: { value: false },
       sky: { value: new T.Color() },
       horizon: { value: new T.Color() },
       sun: { value: new T.Vector3() },
@@ -42,10 +46,11 @@ export function createWater({ scene, session, region, surface }) {
     },
     vertexShader: `attribute float depth;varying float v;varying vec3 at;
   void main(){v=depth;at=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying float v;varying vec3 at;uniform float time;uniform bool ocean;uniform float mist,murk;
+    fragmentShader: `varying float v;varying vec3 at;uniform float time;uniform bool ocean,hazy;uniform float mist,murk;
  uniform vec3 sky,horizon,sun,glow,shoal,pool,deep;
  vec2 wave(vec2 q,vec2 way,float size,float pace){return way*cos(dot(q,way)*size+time*pace)*size;}
  ${cell}
+ ${veilAir}
  // From below, a bright rippling window straight overhead. Further off it only mirrors the
  // deep. Whatever is above fades with the water in the way, just as the bed does.
  vec4 fromBelow(){
@@ -127,10 +132,9 @@ export function createWater({ scene, session, region, surface }) {
  float low=1.-abs(look.y);
  float body=(1.-exp(-.32*v/max(.12,1.-low)))*mix(.2,1.,pow(low,2.6));
  float alpha=max(max(body,fresnel),max(foam*.85,.2*glint));
- if(ocean){
- float haze=max(1.-exp(-pow(d*mist,2.)),smoothstep(418.,717.,d));
+ float air=d*(hazy?airBetween(mist,cameraPosition.y,at.y):airAlong(artVeil,cameraPosition.y,at.y));
+ float haze=max(1.-exp(-air*air),hazy?smoothstep(418.,717.,d):0.);
  color=mix(color,horizon,haze);alpha=mix(alpha,1.,haze);
- }
  #ifdef POOL
  float seen=exp(-.85*murk*v/max(.2,1.-low))*(1.-alpha);
  vec3 tone=mix(mix(shoal,pool,smoothstep(0.,4.,v)),deep,1.-exp(-.2*max(0.,v-3.)));
@@ -138,6 +142,7 @@ export function createWater({ scene, session, region, surface }) {
  #endif
  gl_FragColor=vec4(color,alpha);
  #include <colorspace_fragment>
+ gl_FragColor.rgb+=veilGlow(-look)*haze;
  }`,
   })
   // art.js tints what lies below the sea, but a pool can sit at any height, so its own
@@ -148,19 +153,21 @@ export function createWater({ scene, session, region, surface }) {
   const waterMesh = new T.Group()
   waterMesh.geometry = new T.BufferGeometry()
   // Past the edge of the terrain there is no bed, only the deepest colour.
-  const { horizon, mist } = waterMaterial.uniforms
+  const { horizon, mist, artFog } = waterMaterial.uniforms
   const abyss = new T.Mesh(
     new T.BufferGeometry(),
     new T.ShaderMaterial({
-      uniforms: { deep: hues.deep, horizon, mist },
+      uniforms: { deep: hues.deep, horizon, mist, artFog, ...veilUniforms },
       vertexShader: `varying vec3 at;void main(){at=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `varying vec3 at;uniform vec3 deep,horizon;uniform float mist;
+ ${veilAir}
  void main(){
  // Only the stretch in the open air is hazy, mixed on screen like everything else.
  vec3 way=vec3(at.x,at.y-${OPEN_DEPTH}.,at.z)-cameraPosition;
- float eye=max(0.,cameraPosition.y-at.y),d=length(way)*eye/(eye+${OPEN_DEPTH}.)*mist;
+ float eye=max(0.,cameraPosition.y-at.y),d=length(way)*eye/(eye+${OPEN_DEPTH}.)*airBetween(mist,cameraPosition.y,at.y);
  vec4 near=linearToOutputTexel(vec4(deep,1.)),far=linearToOutputTexel(vec4(horizon,1.));
  gl_FragColor=mix(near,far,1.-exp(-d*d));
+ gl_FragColor.rgb+=veilGlow(way)*(1.-exp(-d*d));
  }`,
     }),
   )
@@ -168,7 +175,7 @@ export function createWater({ scene, session, region, surface }) {
   waterMesh.userData = { material: waterMaterial, order: -1 }
   scene.add(waterMesh, abyss)
   const { time, sky, sun, glow } = waterMaterial.uniforms,
-    showBelow = createBelow(scene, { time, sky, horizon, sun, glow, mist })
+    showBelow = createBelow(scene, { time, sky, horizon, sun, glow, mist, artFog, ...veilUniforms })
 
   function waterAt(x, z) {
     const body = surface.liquidAt?.(x, z)
@@ -204,6 +211,7 @@ export function createWater({ scene, session, region, surface }) {
     const air = session.mode ? climates[2] : region.look,
       { ocean, sky, horizon, sun, glow } = waterMaterial.uniforms
     ocean.value = region.climate === 'isles' || !!session.mode
+    waterMaterial.uniforms.hazy.value = ocean.value || !!region.file
     sky.value.set(air.middle)
     horizon.value.set(air.haze ?? air.horizon)
     sun.value.fromArray(air.from).normalize()

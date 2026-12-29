@@ -2,6 +2,7 @@ import * as T from 'three'
 import { brasaX, brasaZ, lavaY } from './terrain.js'
 import { kinds, particlePool } from '../../effects/particles.js'
 import { noiseBlock } from '../../effects/energy.js'
+import { layer, layerAir } from '../../core/art.js'
 const { cos, sin, PI, max, min } = Math
 const { smoothstep: fade } = T.MathUtils
 const lake = 41
@@ -59,6 +60,7 @@ export function lavaMaterial(scene, radius) {
     uniforms: {
       t: { value: 0 },
       mist: { value: 0 },
+      artFog: { value: layer },
       haze: { value: scene.fog.color },
       noise: { value: noiseBlock() },
     },
@@ -76,6 +78,7 @@ export function lavaMaterial(scene, radius) {
     fragmentShader: `uniform float t,mist;uniform vec3 haze;uniform highp sampler3D noise;
 varying vec2 v;varying vec3 at;
 ${molten}
+${layerAir}
 vec2 hash(vec2 p){p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)));return fract(sin(p)*43758.5453);}
 void main(){
  vec2 q=v;
@@ -116,7 +119,7 @@ void main(){
  plate+=vec3(.85,.1,.004)*(lip*lip*.75+vein*(.1+.5*smoothstep(.35,.7,well)));
  color=mix(color,plate,crust);
  float eye=length(cameraPosition-at);
- gl_FragColor=vec4(mix(haze,color,exp(-pow(eye*mist,2.))),1.);
+ gl_FragColor=vec4(mix(haze,color,exp(-pow(eye*airBetween(mist,cameraPosition.y,at.y),2.))),1.);
  #include <colorspace_fragment>
 }`,
   })
