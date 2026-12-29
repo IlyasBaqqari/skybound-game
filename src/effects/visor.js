@@ -14,6 +14,7 @@ const lights = {
   flow: [0x2dff8c, 0x04b85a],
   spring: [0xe8fbff, 0x8fd9ff],
 }
+const strained = lights.strain.map((c) => new T.Color(c))
 const WAVE = 0.55
 // How strongly each power tints the whole view while it carries the runner.
 const washes = { jump: 0.2, dash: 0.21, surf: 0.19 }
@@ -171,8 +172,8 @@ void main(){
       shade.set(deep)
       if (kind === 'surf') {
         const strain = clamp(incline(), 0, 1)
-        ink.lerp(new T.Color(lights.strain[0]), strain)
-        shade.lerp(new T.Color(lights.strain[1]), strain)
+        ink.lerp(strained[0], strain)
+        shade.lerp(strained[1], strain)
       }
       const blend = level < 0.05 ? 1 : 1 - Math.exp(-12 * dt)
       uniforms.tint.value.lerp(ink, blend)
@@ -188,7 +189,7 @@ void main(){
     uniforms.wash.value = damp(washed, wash, wash > washed ? 14 : 5, dt)
     if (move) {
       ink.set(lights[move][0])
-      if (move === 'surf') ink.lerp(shade.set(lights.strain[0]), clamp(incline(), 0, 1))
+      if (move === 'surf') ink.lerp(strained[0], clamp(incline(), 0, 1))
       // Mixed as it looks on screen, so it stays as faint as it says.
       ink.convertLinearToSRGB()
       uniforms.washTint.value.lerp(ink, washed < 0.01 ? 1 : 1 - Math.exp(-12 * dt))

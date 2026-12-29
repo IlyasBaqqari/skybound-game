@@ -18,7 +18,7 @@ const START_SPEED = 14
 
 export function createCameraTools(game) {
   const { $, chase, camera, renderer, scene, player, pos, session, controls } = game
-  const { tour, portal, transition } = game
+  const { tour, portal, transition, firstPerson } = game
   const overlay = $('overlay')
   const free = { on: false, spot: new T.Vector3(), yaw: 0, pitch: 0, speed: START_SPEED, last: 0 }
   const held = new Set()
@@ -151,7 +151,9 @@ export function createCameraTools(game) {
     // The picture has no menus or HUD. Draw and read in one go, before the
     // browser clears the canvas.
     picture() {
+      firstPerson.hideHead()
       renderer.render(scene, camera)
+      firstPerson.restore()
       return new Promise((done) => renderer.domElement.toBlob(done, 'image/png'))
     },
   }

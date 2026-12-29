@@ -1033,6 +1033,7 @@ if (import.meta.env.DEV && import.meta.env.MODE === 'devtools') {
       camera,
       renderer,
       chase,
+      firstPerson,
       controls,
       tour,
       portal,
