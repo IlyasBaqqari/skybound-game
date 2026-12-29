@@ -8,6 +8,7 @@ import { createView } from './core/view.js'
 import { createFirstPerson } from './core/first-person.js'
 import { createLensWater } from './effects/lens-water.js'
 import { createLensLava } from './effects/lens-lava.js'
+import { createLensPortal } from './effects/lens-portal.js'
 import { createVisor } from './effects/visor.js'
 import { createRadar } from './ui/radar.js'
 import { createSpecialMoves } from './player/special-moves.js'
@@ -833,6 +834,7 @@ const visor = createVisor({
 })
 const lensWater = createLensWater({ scene, camera, player, powerState, terrain })
 const lensLava = createLensLava({ scene, camera, player })
+const lensPortal = createLensPortal({ scene, camera })
 const view = createView({
   actor,
   terrain,
@@ -848,6 +850,7 @@ const view = createView({
   visor,
   lensWater,
   lensLava,
+  lensPortal,
   $,
 })
 const { animate, render } = createRender({

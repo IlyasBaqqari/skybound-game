@@ -17,6 +17,7 @@ export function createView({
   visor,
   lensWater,
   lensLava,
+  lensPortal,
   $,
 }) {
   const { player, powerState, pos, avatar, abilities } = actor
@@ -43,6 +44,7 @@ export function createView({
     chase.firstPerson = firstPerson.begin({
       away: portal.cutaway || chase.held,
       touring: tour.active,
+      taken: !!portal.trip,
     })
     chase.unseen = firstPerson.settled
     firstPerson.turnView(session.paused ? 0 : dt)
@@ -94,12 +96,12 @@ export function createView({
     if (inside) {
       // Undo the follow camera's own lens for tight spaces.
       camera.fov = normalFov
-      firstPerson.place(session.paused ? 0 : dt, portal.busy)
+      firstPerson.place(session.paused ? 0 : dt, !!portal.trip)
       camera.updateProjectionMatrix()
     }
     runner.visible = inside || camera.position.distanceTo(aim) > 1.18
     shadow.visible = !player.crash?.burst
-    portal.draw(session.paused ? 0 : dt, avatar, camera)
+    portal.draw(session.paused ? 0 : dt, avatar, camera, inside)
     if (tour.active) tour.frame(camera, aim, runner, shadow)
     else if (portal.cutaway) portal.frameCamera(camera)
     else if (portal.pull) {
@@ -109,6 +111,7 @@ export function createView({
     visor(session.paused ? 0 : dt, inside)
     lensWater(session.paused ? 0 : dt, inside)
     lensLava(inside)
+    lensPortal(inside, portal.trip)
     return normalFov
   }
 

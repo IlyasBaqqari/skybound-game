@@ -198,7 +198,7 @@ export function createFirstPerson({ controls, chase, camera, actor, water }) {
     fresh = false
   }
 
-  function place(dt, busy) {
+  function place(dt, taken) {
     if (player.crash) return tumble(dt)
     // Back on their feet, somewhere else.
     if (thrown) fresh = true
@@ -206,11 +206,12 @@ export function createFirstPerson({ controls, chase, camera, actor, water }) {
     const { yaw } = player
     findEyes(yaw)
     const standing = !player.climb && !powerState.dash && !powerState.surfTime && speed() < 0.4
+    // A portal takes the view and brings it back without moving the eyes at all.
     const resting =
-      !busy &&
-      standing &&
-      !powerState.hover &&
-      (player.swimming || (player.ground && player.slidePose < 0.1))
+      taken ||
+      (standing &&
+        !powerState.hover &&
+        (player.swimming || (player.ground && player.slidePose < 0.1)))
     // At rest the eyes hold one spot, however the body fidgets.
     steady = fresh ? +resting : damp(steady, resting ? 1 : 0, 9, dt)
     // Coming up from a plunge they're still higher out of the shoulders than when afloat.
@@ -319,11 +320,12 @@ export function createFirstPerson({ controls, chase, camera, actor, water }) {
     },
     // Decided once a frame, before anything is drawn. Some moments keep the outside view:
     // tours, portal cutaways, and a wall hit, which leaves no runner to look out of.
-    begin({ away, touring }) {
+    begin({ away, touring, taken }) {
       const was = on
       on = controls.firstPerson && !away && !touring && !player.crash?.burst
       if (touring) arriving = 1
-      else if (!on) arriving = 0
+      // A portal brings the view straight back to their eyes.
+      else if (!on || taken) arriving = 0
       if (on && !was) fresh = true
       if (!on) player.backwards = false
       return on

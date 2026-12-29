@@ -114,9 +114,10 @@ export function worldTour() {
       caption.style.opacity = '0'
       document.body.classList.add('touring')
     },
-    advance(dt) {
+    // With `cut` it stops at the end of the last shot, instead of moving in on the runner.
+    advance(dt, cut) {
       time += dt
-      if (time < end + panLength) return
+      if (time < end + (cut ? 0 : panLength)) return
       route = null
       caption.hidden = true
       document.body.classList.remove('touring')
