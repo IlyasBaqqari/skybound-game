@@ -34,10 +34,18 @@ function kindsOf(type) {
     first = ready(blank(type), 'Custom ' + name.toLowerCase()),
     rest = []
   for (const [key, field] of Object.entries(fields)) {
-    const all = field.options ? Object.entries(field.options) : field.flag ? [[true, field.name]] : []
+    const all = field.options
+      ? Object.entries(field.options)
+      : field.flag
+        ? [[true, field.name]]
+        : []
     for (const [value, label] of all)
       if (value !== field.usual && !starters.some((p) => p.form[key] === value))
-        rest.push({ ...ready(blank(type)), name: name + ', ' + label.toLowerCase(), form: { [key]: value } })
+        rest.push({
+          ...ready(blank(type)),
+          name: name + ', ' + label.toLowerCase(),
+          form: { [key]: value },
+        })
   }
   return [first, ...starters.map((p) => ready(p)), ...rest]
 }
@@ -96,7 +104,8 @@ const markedRows = () => [
     platform('block', {
       name: mark === 'None' ? 'Arrows' : 'Guides, ' + mark.toLowerCase(),
       guides: mark,
-      arrows: mark === 'None' ? [{ x: 0, z: 0, angle: 0, size: 1, count: 3, color: '#ffba34' }] : [],
+      arrows:
+        mark === 'None' ? [{ x: 0, z: 0, angle: 0, size: 1, count: 3, color: '#ffba34' }] : [],
       ...(mark === 'Wall run' ? { w: 3, h: 9, d: 16 } : { w: 8, h: 1.4, d: 10 }),
     }),
   ),
@@ -132,9 +141,7 @@ function moveRows() {
     [3, 4, 5, 6].map((gap, i) =>
       block('Wall, ' + gap + ' m apart', 1.5, 12, 18, { gap: i ? gap : 0 }),
     ),
-    [1.2, 1.6, 2, 2.5, 3].map((high) =>
-      block('Low roof, ' + high + ' m', 6, 1, 8, { lift: high }),
-    ),
+    [1.2, 1.6, 2, 2.5, 3].map((high) => block('Low roof, ' + high + ' m', 6, 1, 8, { lift: high })),
   ]
 }
 
@@ -201,7 +208,12 @@ function room({ x, z, width, back = -1, gap = 4 }, rows) {
       if (!line.length) return
       const deep = Math.max(...line.map((o) => o.room[1]))
       let left = x - used / 2
-      for (const { room: [wide], gap: own, lift = 0, ...o } of line) {
+      for (const {
+        room: [wide],
+        gap: own,
+        lift = 0,
+        ...o
+      } of line) {
         left += own
         objects.push({ ...o, x: left + wide / 2, y: GROUND + lift, z: edge + (back * deep) / 2 })
         left += wide
@@ -231,10 +243,22 @@ function plots() {
     let along = (around * (i + 0.5)) / all.length,
       at = [0, 0]
     for (const [from, to] of [
-      [[-x, -z], [x, -z]],
-      [[x, -z], [x, z]],
-      [[x, z], [-x, z]],
-      [[-x, z], [-x, -z]],
+      [
+        [-x, -z],
+        [x, -z],
+      ],
+      [
+        [x, -z],
+        [x, z],
+      ],
+      [
+        [x, z],
+        [-x, z],
+      ],
+      [
+        [-x, z],
+        [-x, -z],
+      ],
     ]) {
       const long = Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1])
       if (along >= 0 && along < long) at = from.map((v, k) => v + ((to[k] - v) * along) / long)
@@ -269,7 +293,15 @@ function rulers() {
       block(h + ' m tall', -40 + i * 3, -30, 1.5, h, 1.5, i % 2 ? '#ff7628' : '#fff3cd'),
     ),
     ...Array.from({ length: 10 }, (_, i) =>
-      block(i * 2 + ' to ' + (i * 2 + 2) + ' m', -21 + i * 2, -30, 2, 0.1, 1, i % 2 ? '#ff7628' : '#fff3cd'),
+      block(
+        i * 2 + ' to ' + (i * 2 + 2) + ' m',
+        -21 + i * 2,
+        -30,
+        2,
+        0.1,
+        1,
+        i % 2 ? '#ff7628' : '#fff3cd',
+      ),
     ),
   ]
 }
@@ -282,7 +314,11 @@ export function testWorld() {
       ['Nature', '#7fcf5a', room({ x: west, z: 0, width: 140 }, natureRows())],
       ['Buildings', '#ffd457', room({ x: east, z: 0, width: 140 }, builtRows())],
       ['Colours', '#51caff', room({ x: west, z: -78, width: 140 }, paintRows())],
-      ['Materials', '#c899ff', room({ x: west, z: 30, width: 60, back: 1, gap: 3 }, materialRows())],
+      [
+        'Materials',
+        '#c899ff',
+        room({ x: west, z: 30, width: 60, back: 1, gap: 3 }, materialRows()),
+      ],
       ['Movement', '#ff6f91', room({ x: east, z: 30, width: 140, back: 1 }, moveRows())],
       ['Markings', '#ffbb44', room({ x: 0, z: 64, width: 100, back: 1 }, markedRows())],
       ['Land', '#a3ed22', room({ x: 0, z: 300, width: 330, back: 1, gap: 14 }, landRows())],
@@ -297,7 +333,8 @@ export function testWorld() {
         x: x + (o.x ?? at[0]),
         y: GROUND + lift,
         z: z + (o.z ?? at[1]),
-        surface: o.surface === 'ground' && !pieceShapes[o.shape].options.hollow ? 'grass' : o.surface,
+        surface:
+          o.surface === 'ground' && !pieceShapes[o.shape].options.hollow ? 'grass' : o.surface,
         group: 'joined-' + (i + 1),
       })),
     ),
@@ -315,7 +352,14 @@ export function testWorld() {
     portal: { id: 'portal', at: [40, GROUND, 8], yaw: -90 },
     places: [
       { name: 'Workbench', color: '#50efe1', x: 0, z: 0, width: 110, depth: 76 },
-      ...rooms.map(([name, color, { x, z, width, depth }]) => ({ name, color, x, z, width, depth })),
+      ...rooms.map(([name, color, { x, z, width, depth }]) => ({
+        name,
+        color,
+        x,
+        z,
+        width,
+        depth,
+      })),
       { name: 'Hollows', color: '#c98d5a', x: 400, z: -16, width: 76, depth: 360 },
       { name: 'Mountains', color: '#8fb3ff', x: 0, z: -376, width: 480, depth: 180 },
     ].map(({ name, color, x, z, width, depth }) => ({

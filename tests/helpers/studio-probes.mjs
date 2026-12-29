@@ -9,7 +9,7 @@ export function instrumentStudio(page) {
     import {layer as fogLayer,veil} from '/src/core/art.js'
     window.studioProbe={
       // How thick the fog was in the last picture, and what it is on the ground.
-      fog(){return {density:display.scene.fog.density,ground:hazeProbe(region,session.mode,14),layer:[...fogLayer],veil:[...veil.value]}},
+      fog(){return {density:display.scene.fog.density,ground:hazeProbe(region.climate,region.mist??1,session.mode,14),layer:[...fogLayer],veil:[...veil.value]}},
       lavaBurns(on){rules.lava.burns=on},
       basinPoint(){
         for(let x=-25;x<=25;x++)for(let z=-25;z<=25;z++){

@@ -3,14 +3,21 @@ import { layer, mood, veil } from './art.js'
 import { mechanics } from './mechanics.js'
 
 // How thick the haze is at a height. It thins out as you climb.
-export function hazeAt({ climate, mist }, mode, altitude) {
+export function hazeAt(climate, mist, mode, altitude) {
   const { lerp, smoothstep } = T.MathUtils
   const density = mode
     ? lerp(mode <= 3 ? 0.0062 : 0.0045, 0.00245, smoothstep(altitude, 40, 220))
     : climate === 'isles'
       ? lerp(0.0042, 0.00152, smoothstep(altitude, 60, 176))
       : (climate === 'rift' ? 0.00285 : 0.0034) - 0.0021 * smoothstep(altitude, 60, 150)
-  return density * mechanics.camera.haze * (mist ?? 1)
+  return density * mechanics.camera.haze * mist
+}
+// This runs for every picture, so it makes nothing new.
+function fill(four, below, above, from, over) {
+  four[0] = below
+  four[1] = above
+  four[2] = from
+  four[3] = over
 }
 let plain = 0
 // How thick the air would be without any extra fog. Glowing things shine through the rest.
@@ -23,22 +30,23 @@ export function setFog(scene, region, mode, altitude, scale = 1) {
     { lerp, clamp } = T.MathUtils
   const mist = region.mist ?? 1
   layer[3] = 0
-  plain = hazeAt({ climate: region.climate }, mode, altitude) * scale
+  plain = hazeAt(region.climate, 1, mode, altitude) * scale
   if (!fog) {
     const extra = plain * Math.max(0, mist - 1)
-    veil.value.set([extra, extra, 0, 1])
-    return (scene.fog.density = hazeAt(region, mode, altitude) * scale)
+    fill(veil.value, extra, extra, 0, 1)
+    return (scene.fog.density = plain * mist)
   }
-  const usual = hazeAt({ climate: region.climate }, mode, 0),
+  const usual = hazeAt(region.climate, 1, mode, 0),
     // Fog that only lies low is thin to look down through already.
     low = mist > fog.above ? lerp(1, scale, fog.above / mist) : scale
-  layer.set([usual * mist * low, usual * fog.above * scale, fog.from, fog.over])
-  veil.value.set([
+  fill(layer, usual * mist * low, usual * fog.above * scale, fog.from, fog.over)
+  fill(
+    veil.value,
     usual * Math.max(0, mist - 1) * low,
     usual * Math.max(0, fog.above - 1) * scale,
     fog.from,
     fog.over,
-  ])
+  )
   const t = clamp((altitude - fog.from) / fog.over, 0, 1)
   return (scene.fog.density = lerp(layer[0], layer[1], t))
 }

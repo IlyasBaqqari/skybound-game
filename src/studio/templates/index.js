@@ -157,9 +157,7 @@ export function fromTemplate(id, options) {
   const top = topsOf(draft, limit),
     start = draft.objects.find((o) => o.kind === 'Start')
   // Without ground, start on the biggest island near the middle.
-  const home = draft.objects
-    .filter((o) => o.kind === 'Land')
-    .sort((a, b) => worth(b) - worth(a))[0]
+  const home = draft.objects.filter((o) => o.kind === 'Land').sort((a, b) => worth(b) - worth(a))[0]
   ;[start.x, start.z] = home ? [home.x, home.z] : draft.land.clearing.at
   start.y = top(start.x, start.z) ?? ground.height
   plant(draft, plan, { top, limit, start })
