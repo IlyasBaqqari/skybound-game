@@ -8,6 +8,7 @@ import { approachTerrain } from '../highland-park/speedways.js'
 import { bankDistance, lakeRadius, relief, valleyFloor } from '../highland-park/valley.js'
 import * as T from 'three'
 import { createGround } from './ground.js'
+import { spanOf } from './grid.js'
 
 // Ground colours, made once because a world asks for them at every point.
 const tones = {
@@ -117,7 +118,7 @@ export function createLandscape({
         z = grid.zGrid[Math.floor(i / grid.stride)]
       coords.setX(i, x)
       coords.setZ(i, z)
-      const span = region.wide ? 1080 : 800
+      const span = spanOf(region)
       geo.attributes.uv.setXY(i, 0.5 + x / span, 0.5 - z / span)
       if (region.file) {
         const y = fileWorlds().height(x, z)

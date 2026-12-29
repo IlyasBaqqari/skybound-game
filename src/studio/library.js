@@ -1,5 +1,5 @@
-import { catalog, gameplay, variant } from '../worlds/format/assets.js'
-import { pickupName } from '../worlds/format/format.js'
+import { catalog, gameplay, solidKinds, variant } from './assets.js'
+import { liquids, pickupName } from '../worlds/format/format.js'
 import { platformStyles, propStyles } from '../worlds/format/styles.js'
 import { oldShapes, pieceShapes, startOf } from '../worlds/format/land-pieces.js'
 import { landGroups } from './land-groups.js'
@@ -69,7 +69,6 @@ export const pieceLook = (id, liquid = null) => ({
   }),
 })
 // Placed from their own cards rather than as an empty basin.
-export const liquidKinds = ['Water', 'Lava']
 
 // Category, then type, then variants. Every list uses the same three levels.
 export function createLibrary($, native, thumbnail, game, store, tools) {
@@ -145,7 +144,7 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
       picture: 'group-' + id,
       load,
     })),
-    ...liquidKinds.map((liquid) => ({
+    ...liquids.map((liquid) => ({
       type: 'Land shapes',
       liquid,
       name: liquid,
@@ -286,10 +285,7 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
     // World files are built from kit pieces only, not copied meshes.
     const fits = async (k) => {
       if (!k.startsWith(prefix)) return false
-      return (
-        !terrain.region.file ||
-        ['Platform', 'Prop', 'Terrain', 'Land', 'Group'].includes((await store.get(k))?.kind)
-      )
+      return !terrain.region.file || [...solidKinds, 'Group'].includes((await store.get(k))?.kind)
     }
     const usable = await Promise.all(keys.map(async (k) => (await fits(k)) && k))
     return usable.filter(Boolean).map((k) => ({

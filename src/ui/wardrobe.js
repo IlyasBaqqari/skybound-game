@@ -1,7 +1,7 @@
 import { showRewards, slotArt } from '../progression/rewards.js'
 import { sliceSlotCost } from '../player/abilities.js'
 import { medals, mastered, earnedGear, gearCourse, sets, setOpen } from '../levels/campaign.js'
-import { outfits } from '../cosmetics/outfits.js'
+import { outfits, outfitStarts } from '../cosmetics/outfits.js'
 import { studio } from './studio.js'
 import { createGuideCard } from './guide-card.js'
 import { marks } from './gear.js'
@@ -29,7 +29,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     noticeTimer,
     latest = null
   const groups = [areas, coinAreas, sliceAreas],
-    starts = [0, 5, 10, 19]
+    starts = outfitStarts
   const saved = groups.map(() => new Set())
   const counts = () => [...saved.map((set) => set.size), ...fileCounts()]
   const worldOf = (i) => starts.findLastIndex((start) => i >= start)

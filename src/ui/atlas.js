@@ -5,6 +5,8 @@ import { outline } from '../worlds/shared/areas.js'
 
 const { min, max, round, hypot } = Math
 export const span = 460
+// Enough detail for Studio, which paints the chart again after every edit.
+export const quickSamples = 307
 const detail = 4
 
 // Ground colours by height, blended in between.

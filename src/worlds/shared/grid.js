@@ -1,3 +1,7 @@
+// How far the ground's picture reaches across, which its paths and grass are laid out on.
+export const widest = 1080
+export const spanOf = (region) => (region.wide ? widest : 800)
+
 export function createGrid({ region }) {
   const gridAxis = (a, b) => {
     const out = []

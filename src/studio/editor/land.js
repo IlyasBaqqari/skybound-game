@@ -1,9 +1,10 @@
 import * as T from 'three'
-import { fitTerrain } from '../../worlds/format/assets.js'
+import { fitTerrain } from '../assets.js'
 import { finish } from '../../worlds/format/materials.js'
 import { groundOf } from '../../worlds/format/surfaces.js'
 import { coverGround, landOf, layLand } from '../../worlds/format/landscape.js'
 import { sculpt } from '../../worlds/format/sculpt.js'
+import { spanOf } from '../../worlds/shared/grid.js'
 
 // Tells each land shape what it stands on, and draws again only what that changes.
 export function createLand(studio) {
@@ -64,7 +65,7 @@ export function createLand(studio) {
       options: {
         terrain: studio.volume.terrain,
         ground: surface.baseHeight,
-        span: region.wide ? 1080 : 800,
+        span: spanOf(region),
         base,
         baseColor: studio.draft.world?.ground.color,
         baseEffect: studio.draft.world?.ground.effect,

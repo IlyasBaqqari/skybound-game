@@ -1,12 +1,5 @@
 import * as T from 'three'
-import {
-  arrangements,
-  islandGroups,
-  islandSettings,
-  isMade,
-  makeIslands,
-  untouched,
-} from '../../worlds/format/islands.js'
+import { arrangements, islandGroups, islandSettings } from '../../worlds/format/islands.js'
 import {
   areaLimits,
   coverSurfaces,
@@ -22,6 +15,7 @@ import { objectLimit } from '../../worlds/format/format.js'
 import { surfaces } from '../../worlds/format/surfaces.js'
 import { iconNode, node } from '../dom.js'
 import { drawLand } from './picture.js'
+import { isMade, makeIslands, untouched } from './islands.js'
 import {
   anySeed,
   dressLand,

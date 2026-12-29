@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { contains, covers, outline } from '../worlds/shared/areas.js'
-import { dispose, positionAsset } from '../worlds/format/assets.js'
+import { dispose, positionAsset } from './assets.js'
+import { zoneShapes } from '../worlds/format/format.js'
 
 const colours = ['#ff8744', '#ff4877', '#04bd94', '#49a7ff', '#ac89ff', '#ffc53d', '#28ed91']
 
@@ -269,7 +270,7 @@ export function createAreas(game, helpers, tools) {
     select(null)
     drawing = shape
     start = null
-    for (const k of ['box', 'circle', 'polygon']) $('area-' + k).classList.toggle('on', k === shape)
+    for (const k of zoneShapes) $('area-' + k).classList.toggle('on', k === shape)
     topView()
     $('hint').textContent = {
       box: 'Drag corner to corner to draw the area',
@@ -281,7 +282,7 @@ export function createAreas(game, helpers, tools) {
     drawing = start = null
     trace = []
     while (sketch.children.length) dispose(sketch.children[0])
-    for (const k of ['box', 'circle', 'polygon']) $('area-' + k).classList.remove('on')
+    for (const k of zoneShapes) $('area-' + k).classList.remove('on')
   }
   function draft(point) {
     if (drawing === 'circle') {

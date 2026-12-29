@@ -1,4 +1,4 @@
-import { variant } from '../worlds/format/assets.js'
+import { variant } from './assets.js'
 
 // Bigger landforms, ready to place. Each is a group of the basic shapes, so any part of it can
 // be moved, changed or taken away afterwards.

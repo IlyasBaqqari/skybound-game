@@ -1,4 +1,4 @@
-import { newArrow } from '../worlds/format/assets.js'
+import { newArrow } from './assets.js'
 
 // A top-down plan of the selected platform. Each arrow has its own place,
 // direction, size and colour.

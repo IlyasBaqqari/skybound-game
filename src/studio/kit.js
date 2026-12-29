@@ -1,8 +1,9 @@
 import * as T from 'three'
+import { outfitStarts } from '../cosmetics/outfits.js'
 import { stillOrb } from '../effects/orb.js'
 import { types as powerTypes } from '../player/abilities.js'
 import { worlds } from '../worlds/registry.js'
-import { markers, rules, tokens } from '../worlds/format/format.js'
+import { markers, powerOf, rules, tokens } from '../worlds/format/format.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { portalLight } from '../worlds/shared/portal-light.js'
 import { portalModel } from '../worlds/shared/portal-model.js'
@@ -14,7 +15,6 @@ export function createKit(game) {
   const { collections: c, session, terrain } = game
   const bolts = []
   createBolts({ world: new T.Group(), bolts }).lightning(0, 0, 0)
-  const orbs = { Jump: 'jump', Dash: 'dash', Run: 'surf' }
   const token = createTokens(c)
   const shapes = {
     Ring: [c.ringGeometry, c.gold],
@@ -51,7 +51,8 @@ export function createKit(game) {
       m.scale.setScalar(session.mode ? 1 : style.size)
       return m
     }
-    if (orbs[kind]) return stillOrb(orbs[kind], powerTypes[orbs[kind]].color)
+    const power = powerOf[kind]
+    if (power) return stillOrb(power, powerTypes[power].color)
     const obj = bolts[0].o.clone()
     obj.traverse((n) => {
       if (n.isMesh) {
@@ -179,7 +180,7 @@ export function createKit(game) {
       $('tiers').replaceChildren()
       const tiers = file
         ? [{ cost: file.goal, name: 'Opens the next world' }]
-        : milestones(i, [0, 5, 10][i], [5, 10, 19][i])
+        : milestones(i, outfitStarts[i], outfitStarts[i + 1])
       for (const step of tiers) {
         const row = document.createElement('div')
         row.textContent = step.cost + ' · ' + step.name

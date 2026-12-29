@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { fitProp, fitTerrain, positionAsset, fitPlatform } from '../../worlds/format/assets.js'
+import { fitProp, fitTerrain, positionAsset, fitPlatform } from '../assets.js'
 import { extrusion } from '../extrude.js'
 
 const clamp = T.MathUtils.clamp

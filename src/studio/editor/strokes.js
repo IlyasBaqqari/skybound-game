@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { fitTerrain } from '../../worlds/format/assets.js'
+import { fitTerrain } from '../assets.js'
+import { most } from '../project.js'
 import { brushLimits, tipOf } from '../../worlds/format/brush.js'
 import { strokeBox, strokeLimits } from '../../worlds/format/mould.js'
 import { strokeOnGround } from '../../worlds/format/sculpt.js'
@@ -62,7 +63,7 @@ export function createStrokes(studio) {
     allow(stroke, now)
     stroke.at = [clientX, clientY]
     if (!stroke.started) {
-      if (live && studio.draft.brushes.length >= 4000) return full()
+      if (live && studio.draft.brushes.length >= most.brushes) return full()
       reach(p)
       // Nothing to draw on, such as open ground when working only on shapes.
       if (!live && !stroke.parts.size) return
@@ -215,7 +216,7 @@ export function createStrokes(studio) {
       if (mould.missed) return
     }
     if (!mould) {
-      if (studio.draft.volumes.length >= 800) return full()
+      if (studio.draft.volumes.length >= most.volumes) return full()
       const op = { mode, path: [], radius, strength, hardness, ...tip }
       change(true)
       studio.draft.volumes.push(op)
@@ -330,7 +331,7 @@ export function createStrokes(studio) {
     const { from, to } = bore,
       { radius, tip, target } = settings(),
       long = from.distanceTo(to),
-      room = 800 - studio.draft.volumes.length,
+      room = most.volumes - studio.draft.volumes.length,
       count = Math.min(120, Math.ceil(long / (radius * 0.45)) + 1)
     bore = null
     line.visible = false

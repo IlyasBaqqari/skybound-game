@@ -1,12 +1,12 @@
 import * as T from 'three'
+import { worlds } from '../worlds/registry.js'
 import { editMatrix, fixed, matchEdits, worldEdits } from '../worlds/shared/edits.js'
 
-export const worldFiles = ['highland-park', 'saffron-rift', 'solara-isles']
 const rounded = (values, places) => values.map((v) => +v.toFixed(places) || 0)
 const place = (o) => o.type + ' ' + o.at.join()
 
 // Turn a draft's changes to original objects into edits the game can apply.
-export function toEdits(native, draft) {
+function toEdits(native, draft) {
   const edits = [],
     skipped = []
   for (const o of Object.values(draft.edits)) {
@@ -82,7 +82,7 @@ export async function publish(native, draft, world) {
   const response = await fetch('/__studio/edits', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ file: worldFiles[world], edits }),
+    body: JSON.stringify({ file: worlds[world].id, edits }),
   })
   if (!response.ok) throw Error((await response.text()) || 'Could not write the file')
   worldEdits[world].edits = edits

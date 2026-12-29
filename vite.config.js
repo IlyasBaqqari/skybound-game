@@ -6,7 +6,7 @@ import { studioLoading } from './src/studio/loading-screen.js'
 const editFiles = /\/src\/worlds\/edits\/(highland-park|saffron-rift|solara-isles)\.json$/
 const worldFiles = /\/src\/worlds\/files\/([a-z0-9][a-z0-9-]*)\.json$/
 const orderFile = '/src/worlds/progression.json'
-const presetFile = '/src/worlds/presets.json'
+const presetFile = '/src/studio/presets.json'
 const pretty = async (path, value) =>
   format(JSON.stringify(value), { ...(await resolveConfig(path)), filepath: path })
 

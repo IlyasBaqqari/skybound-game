@@ -22,7 +22,7 @@ const lerp = (a, b, t) => a + (b - a) * t
 
 // The outline of a solid, seen from above, in shares of its size. Everything
 // that is a plain shape with sides uses it, and so does its collision.
-export function outline(f) {
+function outline(f) {
   const sides = round(f.sides),
     points = []
   if (sides > 16) {
@@ -1398,7 +1398,7 @@ export function idleOf(type, form) {
     !f.rough && !types[type]?.fields.seed && 'seed',
   ])
 }
-export const usualForm = (type) =>
+const usualForm = (type) =>
   Object.fromEntries(Object.entries(fieldsOf(type)).map(([key, f]) => [key, f.usual]))
 export const formOf = (type, form) => ({ ...usualForm(type), ...form })
 // Only what was changed.

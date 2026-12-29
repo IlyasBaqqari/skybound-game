@@ -155,27 +155,6 @@ export const seeds = [0, 9999]
 export const bumpy = [0, 2]
 export const seedOf = (o) => o.seed ?? nameSeed(o.id)
 export const bumpsOf = (o) => o.bumps ?? o.rough ?? 0
-// Which controls a shape uses. Studio shows only these.
-export function controls({ shape, float }) {
-  if (shape === 'sphere') return ['corner', 'taper', 'bend', 'seed', 'rough', 'bumps', 'scale']
-  const arch = shape === 'arch',
-    steps = shape === 'steps'
-  return [
-    ...(arch ? [] : ['corner']),
-    ...['taper', 'bend', 'edge'],
-    ...(steps ? ['steps', 'soft'] : ['round', 'bulge', 'ledges', 'ledge', 'leanX', 'leanZ']),
-    ...(shape === 'ramp' ? ['landing'] : []),
-    ...(shape === 'crater' ? ['hollow', 'rim'] : []),
-    ...(arch ? ['gap', 'rise', 'square'] : []),
-    ...(shape === 'island' ? ['belly', 'drip'] : []),
-    ...(['island', 'plateau', 'mesa'].includes(shape) ? ['hills'] : []),
-    ...['dome', 'tiltX', 'tiltZ', 'seed'],
-    ...(arch ? [] : ['rough']),
-    ...['bumps', 'scale', 'crag', 'cap'],
-    ...(float ? [] : ['join', 'merge']),
-  ]
-}
-
 const { clamp, lerp, degToRad, smoothstep } = T.MathUtils
 const { max, min, hypot, sin, cos, tan, sqrt, abs, floor, ceil, round, sign, PI } = Math
 // The higher of two heights, with the crease between them filled over k metres.
@@ -682,7 +661,7 @@ export const topColor = (o, base, baseColor) =>
   own(o.color) ?? (surfaces[o.surface] ? null : own(baseColor)) ?? topOf(o, base).color
 
 // What a shape is covered with, on top and down its sides.
-export function coverOf(o, base, baseColor, baseEffect) {
+function coverOf(o, base, baseColor, baseEffect) {
   const surface = topOf(o, base),
     side = surfaces[o.sides] ?? surfaces[surface.sides] ?? surface,
     upper = topColor(o, base, baseColor)

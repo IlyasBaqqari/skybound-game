@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { contains } from '../shared/areas.js'
+import { spanOf } from '../shared/grid.js'
 import { worlds } from '../registry.js'
-import { colliders } from './assets.js'
+import { colliders } from './colliders.js'
 import { pickups, read, sizes, tokenOf } from './format.js'
 import { groundPads, layoutSteps } from './gates.js'
 import { drawPaths } from './paths.js'
@@ -141,7 +142,7 @@ export function createFileWorlds(game) {
     scenery.shape(of('Terrain'), landscapeSource.ground.material, {
       terrain: volume.terrain,
       ground: surface.baseHeight,
-      span: region.wide ? 1080 : 800,
+      span: spanOf(region),
       base: groundOf(draft.world),
       baseColor: draft.world.ground.color,
       baseEffect: draft.world.ground.effect,
@@ -254,7 +255,7 @@ export function createFileWorlds(game) {
   function paint() {
     const canvas = paving.image,
       ctx = canvas.getContext('2d'),
-      scale = canvas.width / (region.wide ? 1080 : 800)
+      scale = canvas.width / spanOf(region)
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     ctx.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2)

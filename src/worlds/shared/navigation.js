@@ -4,7 +4,7 @@ import { hasLagoon } from '../solara-isles/wave-park.js'
 import { isleSites, islandPaths } from '../solara-isles/isles.js'
 import { lavaLevel } from './lava.js'
 import { riftSites, paths } from '../saffron-rift/rift.js'
-import { buildAtlas, highlandLabels } from '../../ui/atlas.js'
+import { buildAtlas, highlandLabels, quickSamples } from '../../ui/atlas.js'
 import { worldZones } from './areas.js'
 import { worlds } from '../registry.js'
 import { roads as routes } from '../highland-park/valley.js'
@@ -146,7 +146,7 @@ export function createNavigation({
     // Studio paints its own chart once the draft is in place.
     if (region.studio && (region.editing || !region.file)) return
     // A playtest makes do with the detail of Studio's own map, so it starts sooner.
-    const samples = region.studio ? 307 : undefined
+    const samples = region.studio ? quickSamples : undefined
     drawAtlas({ areas: list, runs, mountainPath, samples, ...atlasDetails() })
   }
 

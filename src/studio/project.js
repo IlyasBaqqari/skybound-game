@@ -1,12 +1,28 @@
-import { catalog, guideStyles } from '../worlds/format/assets.js'
+import { catalog } from './assets.js'
 import { readForm } from '../worlds/format/generic.js'
 import { platformStyles, propStyles, readMaterials, settingsType } from '../worlds/format/styles.js'
-import { objectLimit } from '../worlds/format/format.js'
-import { brushLimits, tipNames, strokeModes } from '../worlds/format/brush.js'
+import {
+  digs,
+  guides,
+  liquids,
+  objectLimit,
+  pathStyles,
+  strokes,
+  tokens,
+  zoneShapes,
+} from '../worlds/format/format.js'
+import { hex } from '../worlds/format/hex.js'
+import { brushLimits, targets, tipNames } from '../worlds/format/brush.js'
 import { bottomLimits, mostPoints, pieceLimits, pieceShapes } from '../worlds/format/land-pieces.js'
 import { strokeLimits } from '../worlds/format/mould.js'
 import { effects, surfaces } from '../worlds/format/surfaces.js'
 import { limits, shapes } from '../worlds/format/terrain.js'
+
+// How much of each kind of drawing one scene can hold.
+export const most = { brushes: 4000, volumes: 800 }
+// The shapes collectibles can take. The first is whatever the world always had.
+export const tokenShapes = ['Original', ...Object.values(tokens)]
+
 export function blank() {
   return {
     version: 2,
@@ -53,12 +69,12 @@ export function validate({ draft, music }) {
     [o.stretch ?? 1, o.tall ?? 1].every((n) => num(n, 10) && n >= 0.1) &&
     [o.uneven ?? 0, o.jagged ?? 0].every((n) => num(n, 1) && n >= 0) &&
     num(o.seed ?? 0) &&
-    [undefined, 'both', 'ground', 'shapes'].includes(o.target)
+    (o.target === undefined || Object.hasOwn(targets, o.target))
   const xyz = (o) => num(o.x) && num(o.y) && num(o.z)
   check(draft?.version === 2 && Array.isArray(draft.objects) && draft.objects.length <= objectLimit)
   check(
     Array.isArray(draft.volumes) &&
-      draft.volumes.length <= 800 &&
+      draft.volumes.length <= most.volumes &&
       draft.volumes.every(
         (o) =>
           (o.path
@@ -68,7 +84,7 @@ export function validate({ draft, music }) {
               num(o.hardness ?? 0, 0.95) &&
               (o.from === undefined || (o.from.length === 4 && o.from.every((v) => num(v))))
             : xyz(o)) &&
-          ['Dig', 'Grow'].includes(o.mode) &&
+          digs.includes(o.mode) &&
           num(o.radius, brushLimits.dig[1]) &&
           o.radius >= 0.5 &&
           tipped(o),
@@ -86,11 +102,11 @@ export function validate({ draft, music }) {
       xyz(o) &&
         typeof o.id === 'string' &&
         !areaIds.has(o.id) &&
-        ['box', 'circle', 'polygon'].includes(o.shape) &&
+        zoneShapes.includes(o.shape) &&
         [o.w, o.h, o.d].every((n) => num(n, 1200) && n > 0) &&
         num(o.yaw, 3600) &&
         typeof o.name === 'string' &&
-        /^#[\da-f]{6}$/i.test(o.color),
+        hex.test(o.color),
     )
     areaIds.add(o.id)
     if (o.shape === 'polygon')
@@ -108,7 +124,7 @@ export function validate({ draft, music }) {
         (o) =>
           Array.isArray(o.points) &&
           typeof o.id === 'string' &&
-          ['Road', 'Trail', 'Gravel', 'Sand', 'Stone', 'Dirt'].includes(o.style) &&
+          pathStyles.includes(o.style) &&
           o.points.length >= 2 &&
           o.points.length <= 2000 &&
           o.points.every((p) => num(p.x) && num(p.z)) &&
@@ -121,15 +137,10 @@ export function validate({ draft, music }) {
   check(
     Array.isArray(draft.pools) &&
       draft.pools.length <= 100 &&
-      draft.pools.every((b) => xyz(b) && ['Water', 'Lava'].includes(b.kind)),
+      draft.pools.every((b) => xyz(b) && liquids.includes(b.kind)),
   )
   const { shape, tint, size } = draft.style
-  check(
-    ['Original', 'Ring', 'Coin', 'Slice'].includes(shape) &&
-      /^#[0-9a-f]{6}$/i.test(tint) &&
-      num(size, 3) &&
-      size >= 0.25,
-  )
+  check(tokenShapes.includes(shape) && hex.test(tint) && num(size, 3) && size >= 0.25)
   check(draft.edits && typeof draft.edits === 'object' && !Array.isArray(draft.edits))
   for (const [id, o] of Object.entries(draft.edits)) {
     check(
@@ -153,14 +164,14 @@ export function validate({ draft, music }) {
         num(o.pitch ?? 0, 3600) &&
         num(o.roll ?? 0, 3600),
     )
-    check(/^#[0-9a-f]{6}$/i.test(o.color))
+    check(hex.test(o.color))
     check(typeof o.name === 'string' && typeof o.solid === 'boolean')
     check(o.group === undefined || typeof o.group === 'string')
     check(o.effect == null || Object.hasOwn(effects, o.effect))
-    check(o.sideColor == null || /^#[0-9a-f]{6}$/i.test(o.sideColor))
+    check(o.sideColor == null || hex.test(o.sideColor))
     if (o.kind === 'Platform') {
-      check(Object.hasOwn(platformStyles, o.style) && guideStyles.includes(o.guides))
-      check(/^#[0-9a-f]{6}$/i.test(o.ink) && Array.isArray(o.arrows) && o.arrows.length <= 24)
+      check(Object.hasOwn(platformStyles, o.style) && guides.includes(o.guides))
+      check(hex.test(o.ink) && Array.isArray(o.arrows) && o.arrows.length <= 24)
       check(o.paint === undefined || (Number.isInteger(o.paint) && o.paint >= 0 && o.paint < 8))
       check(
         o.arrows.every(
@@ -171,7 +182,7 @@ export function validate({ draft, music }) {
             num(a.size, 4) &&
             a.size >= 0.25 &&
             [1, 2, 3].includes(a.count) &&
-            /^#[0-9a-f]{6}$/i.test(a.color),
+            hex.test(a.color),
         ),
       )
     }
@@ -186,7 +197,7 @@ export function validate({ draft, music }) {
       check(Object.hasOwn(pieceShapes, o.shape))
       for (const [key, [min, max]] of Object.entries(pieceLimits))
         check(o[key] === undefined || (num(o[key], max) && o[key] >= min))
-      check(o.liquid == null || ['Water', 'Lava'].includes(o.liquid))
+      check(o.liquid == null || liquids.includes(o.liquid))
       check(num(o.leanX ?? 0, 400) && num(o.leanZ ?? 0, 400) && num(o.seed ?? 1, 1e4))
       check((o.points ?? []).length <= mostPoints)
       for (const p of [...(o.points ?? []), o.grain ?? []])
@@ -218,7 +229,7 @@ export function validate({ draft, music }) {
           o.model.color.every((v) => num(v, 10)),
       )
   }
-  check(Array.isArray(draft.brushes) && draft.brushes.length <= 4000)
+  check(Array.isArray(draft.brushes) && draft.brushes.length <= most.brushes)
   for (const b of draft.brushes)
     check(
       (b.path
@@ -233,7 +244,7 @@ export function validate({ draft, music }) {
         num(b.strength, 60) &&
         tipped(b) &&
         (b.hardness === undefined || (num(b.hardness, 0.95) && b.hardness >= 0)) &&
-        [...strokeModes, 'Excavate'].includes(b.mode),
+        strokes.includes(b.mode),
     )
   check(
     Array.isArray(draft.bookmarks) &&

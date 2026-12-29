@@ -73,7 +73,7 @@ export function noise(x, z, seed) {
 }
 
 // The nearest scattered points: how far the first and second are, and which is nearest.
-export const cell = { first: 0, second: 0, id: 0 }
+const cell = { first: 0, second: 0, id: 0 }
 export function cells(x, z, seed) {
   const i = Math.floor(x),
     j = Math.floor(z)

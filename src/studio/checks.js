@@ -78,7 +78,13 @@ export function checkWorld(draft, landUnder = () => 0) {
     pieceProblems.push(
       count > wanted
         ? 'A puzzle has at most ' + wanted + ' pieces.'
-        : 'Add ' + plural(wanted - count, 'piece') + '. A puzzle has 4, 8 or 12.',
+        : 'Add ' +
+            plural(wanted - count, 'piece') +
+            '. A puzzle has ' +
+            pieceCounts.slice(0, -1).join(', ') +
+            ' or ' +
+            pieceCounts.at(-1) +
+            '.',
     )
   if (!count && puzzle.reward) pieceProblems.push('The puzzle has a reward but no pieces.')
   if (!count) pieceNotes.push('No puzzle yet.')

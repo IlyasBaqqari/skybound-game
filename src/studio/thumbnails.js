@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { dispose, makeAsset } from '../worlds/format/assets.js'
+import { dispose, makeAsset } from './assets.js'
 
 // Small pictures of pieces, drawn one at a time as their cards come into view and
 // kept for as long as Studio is open. Drawing one takes a few milliseconds, so a long

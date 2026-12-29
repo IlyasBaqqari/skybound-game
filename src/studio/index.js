@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
-import { positionAsset, variant as piece } from '../worlds/format/assets.js'
+import { positionAsset, variant as piece } from './assets.js'
 import { panel } from './panel.js'
 import { noStore, openStore } from './store.js'
 import { createThumbnails } from './thumbnails.js'

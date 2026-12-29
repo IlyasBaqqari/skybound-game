@@ -1,5 +1,5 @@
 import progression from './progression.json'
-import { rules, sizes, tokenOf } from './format/format.js'
+import { goals, rules, sizes, tokenOf } from './format/format.js'
 
 // Every world, in the order they were made. The place in this list is only for
 // this visit: saves and files use the id. The first three are legacy worlds,
@@ -27,7 +27,7 @@ export function registerWorld(file) {
     climate: file.climate,
     // Levels are never part of the world order.
     level: file.type === 'level',
-    goal: file.goal ?? 200,
+    goal: file.goal ?? goals[file.rules ?? 'regular'],
     file,
   }
   const at = worlds.findIndex((w) => w.id === file.id)

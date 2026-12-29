@@ -45,17 +45,19 @@ const grid = () => {
 
 // Says what went wrong, if Studio can't start. loading.js clears these.
 const watch = `<script>
+const blocked = 'A file didn’t load. An ad blocker may have stopped it.'
 window.onerror = window.onunhandledrejection = (event) => {
   const screen = document.getElementById('loading')
   screen?.classList.add('failed')
   const detail = screen?.querySelector('.error small')
-  if (detail) detail.textContent ||= event.reason?.message ?? event.message ?? String(event)
+  if (!detail) return
+  const message = event.reason?.message ?? event.message ?? String(event)
+  // Studio's own files are asked for by the game, and each browser words their loss its own way.
+  detail.textContent ||= /imported module|importing a module/i.test(message) ? blocked : message
 }
 // A file that never arrives, as when an ad blocker dislikes its name, only shows up here.
 addEventListener('error', ({ target }) => {
-  if (target.tagName !== 'SCRIPT') return
-  const message = 'A file didn’t load. An ad blocker may have stopped it.'
-  window.onerror?.({ message })
+  if (target.tagName === 'SCRIPT') window.onerror?.({ message: blocked })
 }, true)
 </script>`
 

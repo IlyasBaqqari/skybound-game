@@ -3,18 +3,18 @@ import { skies } from '../worlds/format/sky.js'
 import { groundOf, surfaces } from '../worlds/format/surfaces.js'
 import { checkLevel, checkWorld } from './checks.js'
 import { node } from './dom.js'
+import { environments } from './scenes.js'
 
 const signs = { done: '✓', note: '–', missing: '!' }
 
 // Which page of World holds what a check is about.
 const pageOf = {
-    pieces: 'puzzleTab',
-    routes: 'routesTab',
-    course: 'routesTab',
-    places: 'areasTab',
-    bounds: 'areasTab',
-  },
-  climates = { highland: 'Highland', rift: 'Desert', isles: 'Tropical' }
+  pieces: 'puzzleTab',
+  routes: 'routesTab',
+  course: 'routesTab',
+  places: 'areasTab',
+  bounds: 'areasTab',
+}
 
 // World's first page: what each of its pages holds, and what is still missing. Then the
 // settings that apply to the whole world.
@@ -54,7 +54,7 @@ export function createHub($, tools) {
         $(id).querySelector('small').textContent = text
         $(id).classList.toggle('missing', problem)
       }
-    tile('settingsTab', world ? climates[world.climate] : 'Playtest')
+    tile('settingsTab', world ? environments[world.climate] : 'Playtest')
     tile('skyTab', own ? 'Custom' : preset === 'auto' ? 'Standard' : skies[preset].name)
     tile('audioTab', tools.track() ?? 'None')
     tile('areasTab', String(tools.places() || 'None'))

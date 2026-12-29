@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { makeAsset, positionAsset, dispose } from '../../worlds/format/assets.js'
+import { makeAsset, positionAsset, dispose } from '../assets.js'
 import { markers } from '../../worlds/format/format.js'
 import { jumpGuide } from '../routes.js'
 

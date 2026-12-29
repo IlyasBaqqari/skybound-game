@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { levelFor, pieceName } from '../worlds/format/land-pieces.js'
 import { createPools } from '../worlds/format/pools.js'
+import { most } from './project.js'
 
 // Studio's pool panel and tools. The liquids themselves are in pools.js.
 export function createBasins(game, volume, tools) {
@@ -163,7 +164,7 @@ export function createBasins(game, volume, tools) {
     const draft = getDraft(),
       radius = Number($('poolRadius').value),
       depth = T.MathUtils.clamp(Number($('depth').value), 0.1, 100)
-    if (draft.brushes.length >= 4000) return notify('Terrain stroke limit reached')
+    if (draft.brushes.length >= most.brushes) return notify('Terrain stroke limit reached')
     const meets = touching(point, radius, depth)
     const y = meets?.level ?? point.y - 0.35
     const stamp = {

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { positionAsset, gameplay } from '../../worlds/format/assets.js'
+import { gameplay, positionAsset, solidKinds } from '../assets.js'
 import { platformStyles, paints } from '../../worlds/format/styles.js'
 import { markers, pickupName } from '../../worlds/format/format.js'
 
@@ -7,7 +7,6 @@ const clamp = T.MathUtils.clamp
 const round = (n) => Math.round(n * 100) / 100
 
 // What a saved group can hold.
-const saved = ['Platform', 'Prop', 'Terrain', 'Land']
 
 // The panel for whatever is selected: its name, place, size and kind.
 export function createInspector(studio) {
@@ -121,7 +120,7 @@ export function createInspector(studio) {
         !source?.root &&
         (o.native ||
           ['Platform', 'Prop', 'Replica', 'Terrain', 'Land'].includes(o.kind) ||
-          (group && studio.bunch.list.every((item) => saved.includes(item.o.kind)))),
+          (group && studio.bunch.list.every((item) => solidKinds.includes(item.o.kind)))),
     )
     show('customise', !area && !o.removed && source?.p && !source.stand)
     $('partOf').textContent = studio.draft.world ? studio.routes.describe(o.id) : ''

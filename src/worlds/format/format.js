@@ -1,9 +1,11 @@
+import { climateNames as climates } from '../../core/climate.js'
 import { depths } from './below.js'
 import { brushLimits, readPath, readTip, strokeModes, writePath, writeTip } from './brush.js'
 import { gateStyles } from './gates.js'
 import { readForm, trimForm } from './generic.js'
 import { readLand, writeLand } from './land-file.js'
 import { strokeLimits } from './mould.js'
+import { hex } from './hex.js'
 import { platformStyles, propStyles, readMaterials } from './styles.js'
 import { discs, edges, skies, skyLimits } from './sky.js'
 import { effects, surfaces } from './surfaces.js'
@@ -12,23 +14,31 @@ import { bumpsOf, bumpy, limits, seedOf, seeds, shapes } from './terrain.js'
 
 // The world file. Studio and the game both read it through this module, and it
 // is the only place that knows the layout on disk. See README.md beside it.
-export const FORMAT = 1
-import { climateNames as climates } from '../../core/climate.js'
+const FORMAT = 1
+// How many collectibles a world can hold, and how many open the next world unless it says.
 export const rules = { regular: 300, checkpoint: 500 }
+export const goals = { regular: 200, checkpoint: 350 }
+// From the middle to each edge.
 export const sizes = { standard: 320, large: 480 }
 // How many pieces one world or level can hold.
 export const objectLimit = 10000
 export const pieceCounts = [4, 8, 12]
-export const powers = ['jump', 'dash', 'surf']
+// Which power each orb stores.
+export const powerOf = { Jump: 'jump', Dash: 'dash', Run: 'surf' }
+const powers = Object.values(powerOf)
 export const tokens = { ring: 'Ring', coin: 'Coin', slice: 'Slice' }
 export const pickups = ['Jump', 'Dash', 'Run', 'Flow bolt']
 // What players know them as.
 const pickupNames = { Jump: 'Super Jump', Dash: 'Super Dash', Run: 'Super Run' }
 export const pickupName = (kind) => pickupNames[kind] ?? kind
-export const types = ['world', 'level']
-export const pathStyles = ['Road', 'Trail', 'Gravel', 'Sand', 'Stone', 'Dirt']
-const strokes = [...strokeModes, 'Excavate']
-const guides = ['None', 'Sides', 'Border', 'Launch', 'Wall run']
+const types = ['world', 'level']
+export const pathStyles = ['Gravel', 'Road', 'Dirt', 'Stone', 'Sand', 'Trail']
+export const strokes = [...strokeModes, 'Excavate']
+export const digs = ['Dig', 'Grow']
+export const liquids = ['Water', 'Lava']
+export const zoneShapes = ['box', 'circle', 'polygon']
+// The markings on a platform.
+export const guides = ['None', 'Sides', 'Border', 'Launch', 'Wall run']
 const nativeToken = { highland: 'ring', rift: 'coin', isles: 'slice' }
 
 // Fixed sizes for pieces that have no size of their own.
@@ -78,7 +88,7 @@ export function emptyWorld({
     climate,
     rules: level ? undefined : rules,
     size: size ?? (rules === 'checkpoint' ? 'large' : 'standard'),
-    goal: level ? undefined : rules === 'checkpoint' ? 350 : 200,
+    goal: level ? undefined : goals[rules],
     ground: { height: 14, sea: sea === undefined ? (climate === 'isles' ? 5 : null) : sea },
     start: { id: 'start', at: [0, 14, 0] },
     routes: level ? [{ id: 'course', name: 'Course', steps: [] }] : undefined,
@@ -91,7 +101,6 @@ export const plainTint = (material) => surfaces[material]?.color ?? '#d5a578'
 
 const num = (n) => +(+n).toFixed(3) || 0
 const xyz = (o) => [num(o.x), num(o.y), num(o.z)]
-const hex = /^#[\da-f]{6}$/i
 
 // Turn a file into the draft that Studio edits and the game builds from.
 // Every mistake is reported with its place in the file, so it can be fixed by hand.
@@ -192,7 +201,7 @@ export function read(file) {
     climate,
     rules: rule,
     size,
-    goal: amount(file.goal, 'goal', rule === 'checkpoint' ? 350 : 200, 1, rules[rule]),
+    goal: amount(file.goal, 'goal', goals[rule], 1, rules[rule]),
     ground: {
       height: amount(ground.height, 'ground.height', 14, -50, 200),
       sea: ground.sea == null ? null : amount(ground.sea, 'ground.sea', 5, -50, 200),
@@ -389,7 +398,7 @@ export function read(file) {
       id: item.id,
       name: named(item, name),
       color: colour(item.color, where + ' "color"', usual),
-      shape: one(item.shape, ['box', 'circle', 'polygon'], where + ' "shape"', 'box'),
+      shape: one(item.shape, zoneShapes, where + ' "shape"', 'box'),
       ...place(item, where),
       w,
       h,
@@ -464,7 +473,7 @@ export function read(file) {
     })),
     volumes: each('dug', (item, where) => ({
       id: item.id,
-      mode: one(item.mode, ['Dig', 'Grow'], where + ' "mode"'),
+      mode: one(item.mode, digs, where + ' "mode"'),
       ...(item.path === undefined
         ? place(item, where)
         : {
@@ -486,7 +495,7 @@ export function read(file) {
       radius: amount(item.radius, where + ' "radius"', undefined, ...brushLimits.dig),
     })),
     pools: each('pools', (item, where) => {
-      const pool = { id: item.id, kind: one(item.kind, ['Water', 'Lava'], where + ' "kind"') }
+      const pool = { id: item.id, kind: one(item.kind, liquids, where + ' "kind"') }
       Object.assign(pool, place(item, where))
       if (item.bed !== undefined) pool.bed = amount(item.bed, where + ' "bed"')
       if (item.carve) pool.carve = item.carve
@@ -888,4 +897,3 @@ export function print(file) {
     '\n}\n'
   )
 }
-export { climates }

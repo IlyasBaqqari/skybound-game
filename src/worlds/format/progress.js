@@ -3,6 +3,7 @@ import { worlds, legacyCount } from '../registry.js'
 // What the player has found in each world file, stored by item id. Moving,
 // reordering or editing items never changes who owns what.
 const prefix = 'skybound-world-'
+export const progressKey = (id) => prefix + id
 const open = new Map()
 
 export function worldProgress({ id, file }) {

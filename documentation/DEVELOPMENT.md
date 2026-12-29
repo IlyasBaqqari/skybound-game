@@ -39,6 +39,7 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 - **Levels:** keep saved level IDs stable when reordering. Test fresh and returning profiles.
 - **Powers and unlocks:** keep level inventory separate from Playground progression. If collectible IDs or save keys change, raise `SAVE_VERSION` in [save.js](../src/core/save.js) instead of migrating. Use isolated profiles for resets.
 - **Player state:** it is shared by reference. See [live references](#follow-the-live-references).
+- **Studio and the game:** code only Studio needs goes in [studio](../src/studio/), which builds leave out. Names, lists and limits both of them use stay with the game, mostly in [format.js](../src/worlds/format/format.js), and Studio reads them from there.
 
 ## Trace a frame
 

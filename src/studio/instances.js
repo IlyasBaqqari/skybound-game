@@ -8,7 +8,7 @@ const caster = new T.Raycaster(),
   ball = new T.Sphere()
 probe.matrixAutoUpdate = false
 
-export const hidden = (data, n) => !data[n * 16 + 4] && !data[n * 16 + 5] && !data[n * 16 + 6]
+const hidden = (data, n) => !data[n * 16 + 4] && !data[n * 16 + 5] && !data[n * 16 + 6]
 
 function around({ shape, data, count }) {
   const all = new T.Sphere().makeEmpty()

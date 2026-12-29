@@ -264,10 +264,14 @@ try {
   // A file an ad blocker stops is reported, instead of loading forever.
   const browser = await launchBrowser({ loading: true })
   try {
-    const blocked = await browser.newPage()
-    await blocked.route('**/src/worlds/format/assets.js', (route) => route.abort())
-    await blocked.goto(page.url(), { waitUntil: 'commit' })
-    await blocked.locator('#loading.failed').getByText('An ad blocker may have').waitFor()
+    // One of the game's files, then one of Studio's own.
+    for (const file of ['worlds/format/colliders.js', 'studio/assets.js']) {
+      const blocked = await browser.newPage()
+      await blocked.route('**/src/' + file, (route) => route.abort())
+      await blocked.goto(page.url(), { waitUntil: 'commit' })
+      await blocked.locator('#loading.failed').getByText('An ad blocker may have').waitFor()
+      await blocked.close()
+    }
   } finally {
     await browser.close()
   }

@@ -66,7 +66,7 @@ export function createEdges({
       pos.distanceToSquared(race.start) > 64
     const left =
       session.mode &&
-      (missedFloor || (!player.ground?.studio && outside(pos, race.start, route, session.mode)))
+      (missedFloor || (!player.ground?.placed && outside(pos, race.start, route, session.mode)))
     if (session.mode && !left) onCourse = true
     if (transition.wipe || (session.mode && !player.crash && (missed || (left && onCourse)))) {
       if (!transition.wipe && !player.crash) abilities.points = 0

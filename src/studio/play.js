@@ -1,5 +1,7 @@
 import * as T from 'three'
-import { colliders, dispose, role } from '../worlds/format/assets.js'
+import { dispose, role } from './assets.js'
+import { colliders } from '../worlds/format/colliders.js'
+import { powerOf } from '../worlds/format/format.js'
 import { contains } from '../worlds/shared/areas.js'
 
 export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, music) {
@@ -61,7 +63,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     recovery.spawn()
     player.yaw = checkpoint.heading
     abilities.stack.length = 0
-    const power = ['', 'jump', 'dash', 'surf'][$('power').selectedIndex]
+    const power = ['', ...Object.values(powerOf)][$('power').selectedIndex]
     if (power) abilities.store(power)
     resume()
     route = []
@@ -115,7 +117,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
         bolt.position.set(o.x, o.y + 1.15 * o.h, o.z)
         bolt.scale.multiply(m.scale)
         layer.add(bolt)
-        game.bolts.push({ o: bolt, y: bolt.position.y, cooldown: 0, studio: true })
+        game.bolts.push({ o: bolt, y: bolt.position.y, cooldown: 0, placed: true })
       }
     }
     collision.indexIsles()
@@ -137,7 +139,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     if (!away) {
       race.start = begun
       showFound?.()
-      while (game.bolts.at(-1)?.studio) game.bolts.pop().o.removeFromParent()
+      while (game.bolts.at(-1)?.placed) game.bolts.pop().o.removeFromParent()
       if (!session.mode) {
         for (const r of originals)
           if (!r.visible && r.position.y > -9999) worldProgress.add(r.ringId)
@@ -146,7 +148,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
       game.rings.splice(0, game.rings.length, ...originals)
     }
     for (const el of document.querySelectorAll('dialog[open]')) el.close()
-    for (let i = platforms.length - 1; i >= 0; i--) if (platforms[i].studio) platforms.splice(i, 1)
+    for (let i = platforms.length - 1; i >= 0; i--) if (platforms[i].placed) platforms.splice(i, 1)
     collision.indexIsles()
     for (const child of layer.children) child.visible = true
     transition.pendingLevel = null
@@ -207,8 +209,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
           checkpoint = standing({ x: pos.x, y: pos.y, z: pos.z, heading: player.yaw })
           race.checkpoint = { ...checkpoint }
         } else if (kind === 'Finish' && session.mode) ended = true
-        else if (['Jump', 'Dash', 'Run'].includes(kind))
-          abilities.store(kind === 'Run' ? 'surf' : kind.toLowerCase())
+        else if (powerOf[kind]) abilities.store(powerOf[kind])
         else continue
         collected.add(o.id)
         if (!['Checkpoint', 'Finish'].includes(kind)) models.get(o.id).visible = false

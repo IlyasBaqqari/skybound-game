@@ -146,12 +146,12 @@ export function clear(material, on) {
 // The game's own shading already draws timber, stone and turf on a flat face,
 // and some of them on any face.
 const drawn = ({ covers }, boxed) => covers === 'always' || (covers === 'faces' && boxed)
-export const code = (surface, effect, boxed) =>
+const code = (surface, effect, boxed) =>
   effectCode(effect) +
   (drawn(surface, boxed) ? 0 : patterns.indexOf(surface.pattern)) +
   surface.shine * 0.9
 // The ground has its own turf, sand and rock, so only made surfaces add a pattern.
-export const groundCode = (surface, effect) =>
+const groundCode = (surface, effect) =>
   effectCode(effect) +
   (surface.natural ? 0 : patterns.indexOf(surface.pattern)) +
   surface.shine * 0.9
@@ -160,7 +160,7 @@ export const landCode = (surface, effect) => groundCode(surface, effect) || -1
 // The ground only draws its own surfaces from above, and has bare rock below.
 export const underCode = (surface) => patterns.indexOf(surface.pattern) + surface.shine * 0.9
 // White stands for no colour of its own, as it leaves every material as it is.
-export const PLAIN = '#ffffff'
+const PLAIN = '#ffffff'
 export const own = (color) => (color && color !== PLAIN ? color : null)
 
 const A = new T.Vector3(),

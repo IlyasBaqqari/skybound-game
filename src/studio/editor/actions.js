@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { variant as piece } from '../../worlds/format/assets.js'
+import { variant as piece } from '../assets.js'
 import { platformStyles } from '../../worlds/format/styles.js'
 import { objectLimit } from '../../worlds/format/format.js'
 

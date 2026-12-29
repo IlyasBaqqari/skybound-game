@@ -1,16 +1,11 @@
 import * as T from 'three'
 import { showDetail } from '../../worlds/shared/tokens.js'
 import { edgesOf } from '../../core/angled-shapes.js'
-import { dispose, colliders } from '../../worlds/format/assets.js'
+import { dispose } from '../assets.js'
+import { download } from '../dom.js'
+import { colliders } from '../../worlds/format/colliders.js'
 import { groundPads } from '../../worlds/format/gates.js'
 import { followSun, hazeAt } from '../../core/view.js'
-
-function download(name, url) {
-  const a = document.createElement('a')
-  a.download = name
-  a.href = url
-  a.click()
-}
 
 // Draws the scene, and only when something has changed.
 export function createView(studio) {
@@ -71,7 +66,7 @@ export function createView(studio) {
       ...studio.draft.objects.filter((o) => o.solid).flatMap(colliders),
     ]) {
       if (!p.w || !p.d) continue
-      const color = p.studio ? 0x58ffab : 0xff8a45
+      const color = p.placed ? 0x58ffab : 0xff8a45
       if (p.faces) {
         const lines = new T.BufferGeometry().setAttribute(
           'position',

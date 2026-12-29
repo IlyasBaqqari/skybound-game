@@ -2,6 +2,7 @@ import { levelKey, medals, order, sets } from '../levels/campaign.js'
 import { hasLesson } from '../levels/lessons.js'
 import { contains } from '../worlds/shared/areas.js'
 import { legacyCount, worlds } from '../worlds/registry.js'
+import { progressKey, recordKey } from '../worlds/format/progress.js'
 import { sliceSlotCost } from '../player/abilities.js'
 import { equipmentKey } from '../player/equipment.js'
 import { SAVE_VERSION, autoRunKey, isChoice, isGameKey, versionKey } from '../core/save.js'
@@ -27,7 +28,9 @@ const SHAPES = {
   [JOURNEY]: isObject,
   [LESSONS]: Array.isArray,
 }
-const isRecord = (key) => /^(valley-|skybound-(rift|isles)-(run|flight)-)/.test(key)
+const isRecord = (key) =>
+  /^(valley-|skybound-(rift|isles)-(run|flight)-)/.test(key) ||
+  worlds.slice(legacyCount).some(({ id }) => key.startsWith(recordKey(id, '')))
 
 // Edits collect in a draft. Apply writes them together, then the page reloads
 // so the game reads the new save the way a player's browser would.
@@ -76,7 +79,7 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
   }
   // World files keep their own saves, listing the ids that were found.
   const isFile = (world) => world >= legacyCount
-  const fileKey = (world) => 'skybound-world-' + worlds[world].id
+  const fileKey = (world) => progressKey(worlds[world].id)
   const fileSave = (world) => ({ found: [], pieces: [], ...parse(get(fileKey(world)), {}) })
   const setFile = (world, patch) => {
     const saved = { ...fileSave(world), ...patch }

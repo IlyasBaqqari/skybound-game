@@ -10,6 +10,8 @@ import { cut, designs } from './designs/all.js'
 import { bones, pivots } from './sculpt.js'
 
 // Each runner owns its materials. No tint changes reach the scenery.
+// Where each world's outfits start in the list. The master outfits come last.
+export const outfitStarts = [0, 5, 10, 19]
 export const outfits = [
   {
     name: 'Trailblazer',

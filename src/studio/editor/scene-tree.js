@@ -1,8 +1,9 @@
 import { isHollow } from '../../worlds/format/land-pieces.js'
 import { pickups } from '../../worlds/format/format.js'
+import { solidKinds } from '../assets.js'
 
 // The scene as a tree: sections, then groups, then pieces. Many of the same piece share a row.
-export const sections = {
+const sections = {
   essentials: 'Essentials',
   land: 'Land',
   water: 'Water and lava',
@@ -37,7 +38,6 @@ function signOf(o) {
   return signs[o.kind] ?? 'box'
 }
 // Only these keep a name of their own in a file.
-const named = ['Platform', 'Prop', 'Terrain', 'Land']
 const plain = (name) => name.replace(/(?: ·)? \d+$/, '')
 // This many of the same thing become one row.
 const REPEATS = 3
@@ -55,10 +55,10 @@ const pieceRow = (o, group) => ({
   select: o.id,
   group,
   piece: true,
-  rename: named.includes(o.kind) && ((name) => (o.name = name)),
+  rename: solidKinds.includes(o.kind) && ((name) => (o.name = name)),
 })
 // Rows of the same thing, such as every Pine tree, become one that opens.
-export function gather(rows, where) {
+function gather(rows, where) {
   const alike = new Map()
   for (const row of rows) {
     const key = row.sign + '/' + plain(row.name)

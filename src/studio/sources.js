@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { createPieces, angles } from '../worlds/shared/pieces.js'
-import { positionAsset } from '../worlds/format/assets.js'
+import { positionAsset } from './assets.js'
 import { propStyles } from '../worlds/format/styles.js'
 import { fullShape } from '../worlds/shared/tokens.js'
 import { matter } from '../core/art.js'

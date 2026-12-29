@@ -1,4 +1,4 @@
-import { variant } from '../worlds/format/assets.js'
+import { variant } from './assets.js'
 import { fieldsOf, formOf, idleOf, trimForm, types } from '../worlds/format/generic.js'
 import {
   applyPreset,
@@ -8,7 +8,7 @@ import {
   presetOf,
   readPresets,
   startersOf,
-} from '../worlds/format/presets.js'
+} from './piece-presets.js'
 import { partsOf, settingsType, typeOf } from '../worlds/format/styles.js'
 import { surfaces } from '../worlds/format/surfaces.js'
 import { slug } from '../worlds/format/format.js'

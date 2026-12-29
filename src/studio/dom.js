@@ -4,6 +4,13 @@ export const node = (tag, props = {}, ...children) => {
   return element
 }
 
+export function download(name, url) {
+  const a = document.createElement('a')
+  a.download = name
+  a.href = url
+  a.click()
+}
+
 // Studio's icons, drawn like the game's: a 24 unit square with round lines.
 const paths = {
   world: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18',

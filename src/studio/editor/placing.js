@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { catalog, gameplay } from '../../worlds/format/assets.js'
+import { catalog, gameplay, solidKinds } from '../assets.js'
 import { objectLimit, pickupName } from '../../worlds/format/format.js'
 import { isHollow } from '../../worlds/format/land-pieces.js'
 import { scatterSpots } from '../groups.js'
@@ -91,7 +91,7 @@ export function createPlacing(studio) {
     notify('Practice route ready · Play here starts on deck 1')
   }
   // Scatter places many at once. Props are cheap to draw, the rest less so.
-  const scattered = ['Platform', 'Prop', 'Terrain', 'Land', 'Replica', ...gameplay]
+  const scattered = [...solidKinds, 'Replica', ...gameplay]
   const scatterMost = (kind) =>
     kind === 'Prop'
       ? 2000

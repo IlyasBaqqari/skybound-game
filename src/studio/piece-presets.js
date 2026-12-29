@@ -1,5 +1,5 @@
-import { readForm, trimForm, types } from './generic.js'
-import { own } from './materials.js'
+import { readForm, trimForm, types } from '../worlds/format/generic.js'
+import { own } from '../worlds/format/materials.js'
 import {
   platformStyles,
   propModel,
@@ -7,9 +7,10 @@ import {
   readMaterials,
   settingsType,
   typeOf,
-} from './styles.js'
-import { effects, surfaces } from './surfaces.js'
-import { hex } from './hex.js'
+} from '../worlds/format/styles.js'
+import { effects, surfaces } from '../worlds/format/surfaces.js'
+import { hex } from '../worlds/format/hex.js'
+import { plainTint } from '../worlds/format/format.js'
 
 // Ready-made settings for the blank assets: [name, size, settings]. Every one
 // is only a starting point, so each stays fully editable once it is placed.
@@ -332,7 +333,7 @@ export const originalsOf = (type) =>
       type,
       style: id,
     }))
-export const presetSize = (p) => {
+const presetSize = (p) => {
   if (p.size) return p.size
   const s = table(p.type)[p.style]
   return p.type === 'platform'
@@ -358,7 +359,7 @@ export function presetOf(o, name, id) {
 export function applyPreset(o, preset, sized) {
   const styles = table(preset.type),
     style = styles[preset.style],
-    plain = style.tint ? (surfaces[preset.material]?.color ?? '#d5a578') : '#ffffff'
+    plain = style.tint ? plainTint(preset.material) : '#ffffff'
   o.style = preset.style
   o.material = preset.material ?? null
   o.materials = preset.materials ? { ...preset.materials } : undefined

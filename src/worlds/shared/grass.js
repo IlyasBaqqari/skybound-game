@@ -2,6 +2,7 @@ import * as T from 'three'
 import { column } from '../../core/angled-shapes.js'
 import { quality } from '../../core/quality.js'
 import { matter, randomFrom, sceneryMaterial } from '../../core/art.js'
+import { spanOf, widest } from './grid.js'
 
 // A clump of curved blades. Every normal points up so grass takes the same light
 // as the ground it grows from. The distant kind has a single facet to each blade.
@@ -134,7 +135,7 @@ export function createGrass({ scene, surface, water, region, session, platforms,
           ring({ cell: 14, reach: 10, each: 56, from: 34, coarse: true }),
         ]
 
-  const span = 1080
+  const span = widest
   const blocked = new Uint8Array(span * span)
   const mask = document.createElement('canvas')
   mask.width = mask.height = span
@@ -145,7 +146,7 @@ export function createGrass({ scene, surface, water, region, session, platforms,
   // plants again after an edit, and brings the decks it's still holding. That is `gentle`:
   // what stands stays until its turn comes, a few cells each frame.
   function plant(decks = [], gentle = false) {
-    const width = region.wide ? 1080 : 800,
+    const width = spanOf(region),
       edge = (span - width) / 2
     pen.clearRect(0, 0, span, span)
     pen.drawImage(paving.image, edge, edge, width, width)

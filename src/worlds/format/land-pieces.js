@@ -174,7 +174,7 @@ export const pieceName = ({ shape, liquid }) =>
 // What the bed of a pool is made of, unless it was given a surface.
 export const beds = { Water: 'sand', Lava: 'basalt' }
 export const mostPoints = 24
-export const pieceSeed = (o) => o.seed ?? 1
+const pieceSeed = (o) => o.seed ?? 1
 const setting = (o, key) => o[key] ?? pieceShapes[o.shape].options[key] ?? pieceDefaults[key] ?? 0
 
 // A stretched shape can only say about how far its side is. Near it that is close enough, but
@@ -186,7 +186,7 @@ const careful = (far, sure) =>
 // ---- Points dragged on a piece
 // They are kept as parts of its size, so they stay in place when it is made bigger:
 // where on the piece, how far it was dragged, and how much of the piece follows.
-export const pullOf = ({ w, h, d }, [u, v, t, du, dv, dt, reach]) => ({
+const pullOf = ({ w, h, d }, [u, v, t, du, dv, dt, reach]) => ({
   at: [u * w, v * h, t * d],
   by: [du * w, dv * h, dt * d],
   reach: (reach * (w + d)) / 2,
@@ -337,7 +337,7 @@ export function outOf({ x, z, w, d, yaw = 0 }, px, pz) {
 export const isRaised = (o) => !!o.raised && o.joined !== false && !o.hollow && o.shape !== 'island'
 // How far its sides run out for every metre they go down, from nearly a wall to a long slope.
 const runOf = (flare) => 0.25 * 12.8 ** flare
-export const flareOf = (run) => clamp(Math.log(max(run, 0.25) / 0.25) / Math.log(12.8))
+const flareOf = (run) => clamp(Math.log(max(run, 0.25) / 0.25) / Math.log(12.8))
 // Its top is as wide as the piece, and tucked up inside a rock so that no gap shows.
 export function risenGround(o, ground) {
   const high = isHeight(o.shape),

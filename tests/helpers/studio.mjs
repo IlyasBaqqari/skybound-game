@@ -112,7 +112,7 @@ export async function findInScene(get, text, index = 0) {
 async function keepFiles(page) {
   const files = {}
   let progression = await readFile('src/worlds/progression.json', 'utf8')
-  const presets = await readFile('src/worlds/presets.json', 'utf8')
+  const presets = await readFile('src/studio/presets.json', 'utf8')
   await page.route('**/__studio/**', (route) => {
     const request = route.request(),
       name = new URL(request.url()).pathname.split('/').pop()

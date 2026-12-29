@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { dispose, variant } from '../worlds/format/assets.js'
+import { dispose, variant } from './assets.js'
 import { buildGate, gateColours, gateStyles, layoutSteps, roleOf } from '../worlds/format/gates.js'
 import { node } from './dom.js'
 

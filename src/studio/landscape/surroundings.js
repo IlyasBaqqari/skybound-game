@@ -12,8 +12,7 @@ const kinds = {
   sky: ['Sky', 'Nothing but open sky below. Anyone who falls goes back to where they stood.'],
   void: ['Void', 'Darkness below. Anyone who falls goes back to where they stood.'],
 }
-export const aroundOf = ({ ground }) =>
-  ground.sea !== null ? 'sea' : (ground.below?.kind ?? 'land')
+const aroundOf = ({ ground }) => (ground.sea !== null ? 'sea' : (ground.below?.kind ?? 'land'))
 // How far under the ground each one usually lies.
 const depth = { sea: 9, clouds: 22, sky: 60, void: 60 }
 export function setAround(draft, kind, at) {

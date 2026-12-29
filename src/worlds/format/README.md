@@ -78,7 +78,7 @@ A level can be in one of the `levelSets` in `progression.json`, by its `id`. The
 - **Blank pieces** have styles that start with `any-`, such as `any-platform` or `any-tree`. Each has settings of its own, listed with their limits in [generic.js](generic.js). A setting the piece doesn't have is reported with the ones it does.
 - Collision follows the shape a piece is given, including bends and tilts. A piece is wrapped in one solid shape, or a few angled ones when it bends, by [hitboxes.js](hitboxes.js). Tilted tops are slopes to run up or slide down. Players run through leaves.
 
-[presets.json](../presets.json) holds the presets saved in Studio, as `id`, `name`, `type`, `style`, `size` and the same look and `form` keys. The ready-made ones are in [presets.js](presets.js). Presets are copied into a piece, so a world file never depends on them.
+[presets.json](../../studio/presets.json) holds the presets saved in Studio, as `id`, `name`, `type`, `style`, `size` and the same look and `form` keys. The ready-made ones are in [piece-presets.js](../../studio/piece-presets.js). Presets are copied into a piece, so a world file never depends on them.
 
 ## Groups
 

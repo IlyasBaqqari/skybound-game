@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { drawPaths } from '../worlds/format/paths.js'
+import { spanOf } from '../worlds/shared/grid.js'
 
 export function pathEditor(game, $, draft, change, focus, notify, arm, newId) {
   const {
@@ -80,7 +81,7 @@ export function pathEditor(game, $, draft, change, focus, notify, arm, newId) {
       },
     })
     if (!region.file) game.roads(trace)
-    const scale = 3072 / (region.wide ? 1080 : 800)
+    const scale = 3072 / spanOf(region)
     ctx.setTransform(scale, 0, 0, scale, 1536, 1536)
     drawPaths(ctx, draft().paths)
     ctx.restore()

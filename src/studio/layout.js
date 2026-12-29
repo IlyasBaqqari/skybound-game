@@ -1,12 +1,13 @@
-import { guideStyles } from '../worlds/format/assets.js'
 import { tips } from '../worlds/format/brush.js'
-import { pickupName } from '../worlds/format/format.js'
+import { types as powers } from '../player/abilities.js'
+import { guides, pathStyles, pickupName, rules, sizes } from '../worlds/format/format.js'
 import { gateStyles } from '../worlds/format/gates.js'
 import { discs, edges, skies, skyLimits } from '../worlds/format/sky.js'
 import { effects, surfaces } from '../worlds/format/surfaces.js'
 import { icon } from './dom.js'
 import { pieceLimits } from '../worlds/format/land-pieces.js'
 import { pieceControls } from './editor/piece-panel.js'
+import { tokenShapes } from './project.js'
 import { environments } from './scenes.js'
 import { templates } from './templates/index.js'
 
@@ -20,6 +21,9 @@ const named = (table) =>
     .join('')
 const choices = (table) =>
   named(Object.fromEntries(Object.entries(table).map(([id, { name }]) => [id, name])))
+const widths = Object.fromEntries(
+  Object.entries(sizes).map(([id, half]) => [id, half * 2 + ' m across']),
+)
 const segmented = (id, items) =>
   `<div class="segmented" id="${id}">${items.map(([key, text]) => `<button id="${key}">${text}</button>`).join('')}</div>`
 const slider = (id, name, min, max, value, step = 1) =>
@@ -182,7 +186,7 @@ const pathPage = `
  <p class="note">Drag to draw a path. Pick an existing one, then drag any part of it to reshape it.</p>
  <label>Path<select id="pathList" aria-label="Path"></select></label>
  <label>Name<input id="pathName" maxlength="45" placeholder="Path name"></label>
- <label>Surface<select id="pathStyle">${options(['Gravel', 'Road', 'Dirt', 'Stone', 'Sand', 'Trail'])}</select></label>
+ <label>Surface<select id="pathStyle">${options(pathStyles)}</select></label>
  <label class="slide"><span>Width<output id="pathValue">4 m</output></span><input id="pathWidth" type="range" data-log data-min=".2" data-max="120" data-value="4"></label>
  <div class="row"><button id="pathFocus">Go to</button><button id="pathDelete" class="danger">Remove</button></div></section>`
 
@@ -215,7 +219,7 @@ const puzzlePage = `
  <section id="puzzleTools">${back}<h2>Puzzle</h2>
  <p id="puzzleState" class="summary"></p>
  <label>Name<input id="puzzleName" maxlength="45" placeholder="Puzzle name"></label>
- <label>Reward<select id="puzzleReward"><option value="">Nothing extra</option><option value="jump">Super Jump</option><option value="dash">Super Dash</option><option value="surf">Super Run</option></select></label>
+ <label>Reward<select id="puzzleReward"><option value="">Nothing extra</option>${choices(powers)}</select></label>
  <p class="note">The original worlds already give one of these powers each. A second puzzle for the same power is another way to earn it.</p>
  <h3>Pieces</h3><div id="pieceList"></div>
  <button id="puzzleAdd" class="accent wide">Add piece</button></section>`
@@ -242,9 +246,9 @@ const worldPage = `
  <div id="fileSettings">
  <label>Name<input id="worldName" maxlength="48"></label>
  <label id="goalField">Goal to open the next world<input id="worldGoal" type="number" min="1" max="500"></label>
- <label>Environment<select id="worldClimate"><option value="highland">Highland</option><option value="rift">Desert</option><option value="isles">Tropical</option></select></label>
- <label id="rulesField">Rules<select id="worldRules"><option value="regular">Regular · 300</option><option value="checkpoint">Checkpoint · 500</option></select></label>
- <label>Size<select id="worldSize"><option value="standard">640 m across</option><option value="large">960 m across</option></select></label>
+ <label>Environment<select id="worldClimate">${named(environments)}</select></label>
+ <label id="rulesField">Rules<select id="worldRules">${named({ regular: 'Regular · ' + rules.regular, checkpoint: 'Checkpoint · ' + rules.checkpoint })}</select></label>
+ <label>Size<select id="worldSize">${named(widths)}</select></label>
  <h3>Ground</h3>
  <label>Height (m)<input id="groundHeight" type="number" step="1" min="-50" max="200" data-slow="1"></label>
  <label>Surface<select id="groundSurface"><option value="">Match the environment</option>${choices(surfaces)}</select></label>
@@ -255,7 +259,7 @@ const worldPage = `
  ${toggle('fallGround', 'Touching the ground sends you back')}${toggle('fallWater', 'Touching water sends you back')}
  <p class="note">Shapes and platforms are always safe. Draw other places to avoid with Bounds.</p></div></div>
  <div id="rules"><h3>Collectibles</h3>
- <label>Shape<select id="shape">${options(['Original', 'Ring', 'Coin', 'Slice'])}</select></label>
+ <label>Shape<select id="shape">${options(tokenShapes)}</select></label>
  <p id="nativeLabel" class="note"></p>
  <label>World tint<input id="tint" type="color"></label>
  <label>Scale<input id="size" type="number" min=".25" max="3" step=".1"></label>
@@ -370,7 +374,7 @@ const inspector = `
  <label>Size<input type="number" id="arrowSize" min=".25" max="4" step=".25"></label>
  <label>Colour<input type="color" id="arrowColor"></label></div></details>
  <details class="fold" open><summary>Edge markings</summary>
- <label>Pattern<select id="guides">${options(guideStyles)}</select></label>
+ <label>Pattern<select id="guides">${options(guides)}</select></label>
  <label>Colour<input id="ink" type="color"></label></details></div>
  <div class="actions"><button id="saveVariant">Save to library</button><button id="measure">Measure to next</button><button id="customise">Replace with an editable platform</button><button id="revert">Restore the original</button></div>
  <p class="note" id="partOf"></p><p class="note" id="report"></p></section></aside>`
@@ -512,13 +516,10 @@ const newChoices = `
  <p class="note" id="newAbout"></p>
  <div class="choice" id="newLook"><span>Environment</span>${pick('newEnv', Object.entries(environments))}</div>
  <div class="choice" id="newRules"><span>Collectibles</span>${pick('newType', [
-   ['regular', 'Up to 300'],
-   ['checkpoint', 'Up to 500'],
+   ['regular', 'Up to ' + rules.regular],
+   ['checkpoint', 'Up to ' + rules.checkpoint],
  ])}</div>
- <div class="choice" id="newSizes"><span>Size</span>${pick('newSize', [
-   ['standard', '640 m across'],
-   ['large', '960 m across'],
- ])}</div>`
+ <div class="choice" id="newSizes"><span>Size</span>${pick('newSize', Object.entries(widths))}</div>`
 const windows = (logo) => `
  <dialog id="browser"><div class="dialogHead"><span id="menuLogo">${logo}</span><h2 id="menuTitle">Worlds and levels</h2><span class="spacer"></span>${iconButton('newLevel', 'add', 'Make a new level', 'New level')}<button id="newWorld" class="accent withIcon">${icon('add')}<span>New world</span></button><button id="fullMenu">Main menu</button>${iconButton('closeBrowser', 'close', 'Close this window (Esc)', 'Back to editor')}</div>
  <div class="menuTools"><label class="searchBox">${icon('search')}<input type="search" id="sceneSearch" placeholder="Search worlds, levels and skills" aria-label="Search scenes"></label>

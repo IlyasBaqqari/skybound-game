@@ -1,4 +1,5 @@
-import { collider } from '../worlds/format/assets.js'
+import { collider } from '../worlds/format/colliders.js'
+import { quickSamples, span as chartSpan } from '../ui/atlas.js'
 import { drawMap } from '../ui/map.js'
 
 // The editor's map is the chart the playtest uses, painted from the edited
@@ -18,7 +19,7 @@ export function createMinimap(game, tools) {
     since = 0,
     last = '',
     view = { x: 0, z: 0, metres: 1 }
-  function paint(samples = 307) {
+  function paint(samples = quickSamples) {
     clearTimeout(timer)
     timer = null
     stale = false
@@ -47,7 +48,7 @@ export function createMinimap(game, tools) {
     const g = ground.getContext('2d')
     // Fill the frame with the playable area.
     view = frame(level, placed)
-    const px = atlasScale * (chart.width / 460),
+    const px = atlasScale * (chart.width / chartSpan),
       span = view.metres * px
     g.imageSmoothingQuality = 'high'
     g.clearRect(0, 0, size, size)
@@ -192,7 +193,7 @@ export function createMinimap(game, tools) {
     travel(e, $('bigMap'), {
       x: 0,
       z: 0,
-      metres: 460 / (session.mode ? 0.7 : navigation.atlas.atlasScale),
+      metres: chartSpan / (session.mode ? 0.7 : navigation.atlas.atlasScale),
     })
     $('mapDialog').close()
   }

@@ -1,6 +1,7 @@
 import { brushLimits } from '../../worlds/format/brush.js'
 import { strokeLimits } from '../../worlds/format/mould.js'
 import { createStrokes } from './strokes.js'
+import { liquids, zoneShapes } from '../../worlds/format/format.js'
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 
@@ -110,7 +111,7 @@ export function createBrushes(studio) {
       studio.brush = id
       return
     }
-    if (['Water', 'Lava'].includes(id)) {
+    if (liquids.includes(id)) {
       studio.liquid = lastLiquid = id
       $('pond').classList.toggle('on', id === 'Water')
       $('magma').classList.toggle('on', id === 'Lava')
@@ -271,7 +272,7 @@ export function createBrushes(studio) {
     if (key === 'sceneTab') studio.hierarchy()
     $('landReadout').textContent = ''
   }
-  for (const shape of ['box', 'circle', 'polygon'])
+  for (const shape of zoneShapes)
     $('area-' + shape).onclick = () => {
       studio.areas.arm(shape)
       $('select').classList.remove('on')

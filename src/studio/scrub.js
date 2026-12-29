@@ -12,7 +12,7 @@ const tidy = (value, step) => {
 
 // A slider that covers a huge range, so small sizes are as easy to set as big
 // ones. It reads and writes the real value. Only its handle moves unevenly.
-export function wide(input) {
+function wide(input) {
   let min = +input.dataset.min,
     max = +input.dataset.max
   const start = +input.dataset.value

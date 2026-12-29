@@ -1,20 +1,15 @@
-import { outfits } from '../../cosmetics/outfits.js'
+import { outfits, outfitStarts } from '../../cosmetics/outfits.js'
 import { sliceSlotCost } from '../../player/abilities.js'
 import { accessible, legacyCount, nextWorld, worlds } from '../../worlds/registry.js'
 import { el } from '../elements.js'
 
 const WORLD_ACCENTS = ['#ff9852', '#ffb560', '#27f6db']
 // Stop one short of each reward, or land exactly on it.
-const OUTFIT_RANGES = [
-  [0, 5],
-  [5, 10],
-  [10, 19],
-]
 function goals(world) {
   const names = new Map()
   const add = (count, name) => names.set(count, [...(names.get(count) || []), name])
-  for (const { name, cost } of outfits.slice(...(OUTFIT_RANGES[world] ?? [0, 0])))
-    if (cost) add(cost, name)
+  const own = world < legacyCount ? outfits.slice(outfitStarts[world], outfitStarts[world + 1]) : []
+  for (const { name, cost } of own) if (cost) add(cost, name)
   add(worlds[world].goal, world === 2 ? 'Outer ring' : 'Portal')
   if (world === 2) add(sliceSlotCost, 'Power slot')
   add(worlds[world].total, 'All')

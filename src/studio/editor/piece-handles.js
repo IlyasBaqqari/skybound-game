@@ -13,7 +13,7 @@ import {
   pointAt,
   risenGround,
 } from '../../worlds/format/land-pieces.js'
-import { positionAsset } from '../../worlds/format/assets.js'
+import { positionAsset } from '../assets.js'
 import { angles } from '../../worlds/shared/pieces.js'
 
 const { clamp } = T.MathUtils

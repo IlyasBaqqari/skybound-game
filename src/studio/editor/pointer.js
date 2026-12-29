@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { tipOf } from '../../worlds/format/brush.js'
-import { dispose } from '../../worlds/format/assets.js'
+import { dispose } from '../assets.js'
 
 // What the pointer is over, and what a press, drag or click does there.
 export function createPointer(studio) {

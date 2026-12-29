@@ -1,10 +1,9 @@
+import { types as powers } from '../player/abilities.js'
 import { read, tokens } from '../worlds/format/format.js'
 import { legacyCount, worlds } from '../worlds/registry.js'
 import { problemsIn } from './checks.js'
 import { fileKey, liveWorlds } from './files.js'
 import { node } from './dom.js'
-
-const powerNames = { jump: 'Super Jump', dash: 'Super Dash', surf: 'Super Run' }
 
 // The level above a single world: which worlds players see, in what order,
 // what opens the next one and what each gives.
@@ -63,7 +62,7 @@ export function createOrder($, files, tools) {
     return node('p', {
       className: 'note',
       textContent: count
-        ? 'Puzzle of ' + count + ' · ' + (powerNames[puzzle.reward] ?? 'No power')
+        ? 'Puzzle of ' + count + ' · ' + (powers[puzzle.reward]?.name ?? 'No power')
         : 'No puzzle',
     })
   }

@@ -1,14 +1,9 @@
 import { blank, validate } from '../project.js'
+import { download } from '../dom.js'
 import { fileId } from '../files.js'
 import { sceneInfo } from '../scenes.js'
-import { fromEdits, publish, worldFiles } from '../publish.js'
-
-function download(name, url) {
-  const a = document.createElement('a')
-  a.download = name
-  a.href = url
-  a.click()
-}
+import { fromEdits, publish } from '../publish.js'
+import { worlds } from '../../worlds/registry.js'
 
 // Opens, saves, imports, exports and publishes scenes.
 export function createDocuments(studio) {
@@ -214,7 +209,7 @@ export function createDocuments(studio) {
         edits.length +
         (edits.length === 1 ? ' edit is' : ' edits are') +
         ' now in src/worlds/edits/' +
-        worldFiles[studio.level] +
+        worlds[studio.level].id +
         '.json.'
       $('publishedSkips').replaceChildren(
         ...lines.map((text) => {

@@ -14,7 +14,7 @@ const airs = {
   sky: [new T.Color(0x6db2dc), new T.Color(0x9ed0ea)],
   void: [new T.Color(0x0b0f1c), new T.Color(0x141b30)],
 }
-export function shadeLand(draft, limit, size, pixels = new Uint8ClampedArray(size * size * 4)) {
+function shadeLand(draft, limit, size, pixels = new Uint8ClampedArray(size * size * 4)) {
   const heightAt = landOf(draft, limit),
     cover = coverOf(draft),
     { sea, below } = draft.world.ground,

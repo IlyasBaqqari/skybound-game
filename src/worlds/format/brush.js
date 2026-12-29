@@ -142,7 +142,7 @@ export function tipOf(op) {
 // ---- Uneven edges
 // Bumps in three dimensions, from about -1 to 1. `fade` rounds them off, and without it
 // they keep straight sides and sharp corners.
-export function lumpy(x, y, z, seed, fade) {
+function lumpy(x, y, z, seed, fade) {
   const i = Math.floor(x),
     j = Math.floor(y),
     k = Math.floor(z),
