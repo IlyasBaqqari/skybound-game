@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { randomFrom } from '../../core/art.js'
+import { randomFrom, veilAir } from '../../core/art.js'
 import { display } from '../../core/climate.js'
 import { boulder, crag, orb } from '../../core/shapes.js'
 import { resolveSky } from './sky.js'
@@ -159,6 +159,7 @@ const edgeMaterial = (air) =>
  gl_Position=projectionMatrix*viewMatrix*p;
  }`,
     fragmentShader: `uniform vec3 horizon,toLight;uniform vec2 foot;uniform sampler2D noise;varying vec3 w,n,body;
+ ${veilAir}
  void main(){
  vec3 m=normalize(n),a=abs(m);
  vec2 q=a.y>.7?w.xz:vec2(a.x>a.z?w.z:w.x,w.y);
@@ -166,7 +167,7 @@ const edgeMaterial = (air) =>
  float sun=smoothstep(-.2,.5,dot(m,toLight)+.4*(rough-.5)+.2*(chips-.5));
  vec3 c=body*mix(.8,1.1,sun)*(.9+.18*chips);
  c=mix(horizon,c,.15+.85*smoothstep(foot.x,foot.x+foot.y,w.y));
- gl_FragColor=vec4(c,1.);
+ gl_FragColor=vec4(inVeil(c,w-cameraPosition),1.);
  }`,
   })
 

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { of } from '../../core/art.js'
 
 // How a step on a course looks. Worlds and levels share these. An invisible
 // step still counts, so any platform, prop or bit of land can be one.
@@ -92,6 +93,14 @@ export function reaches(p, pos) {
 
 // Draws one step into a group. The game and Studio share it, so what you see
 // while editing is what players get.
+// Beams are there to be seen from afar, so fog doesn't hide them. Studio shows gates as they are,
+// and worlds merge them into the scenery, where the matter says the same.
+const beams = new Map()
+function clear(material) {
+  const key = material.color.getHex()
+  if (!beams.has(key)) beams.set(key, Object.assign(material.clone(), { fog: false }))
+  return beams.get(key)
+}
 export function buildGate(parent, p, { box, mesh, group, navy, white }) {
   const free = p.free && !padless.includes(p.style),
     color = p.color ? new T.Color(p.color).getHex() : markColours[p.role]
@@ -178,7 +187,8 @@ export function buildGate(parent, p, { box, mesh, group, navy, white }) {
     ring.scale.set(p.w, 2.4, p.d)
   }
   if (style === 'beacon') {
-    mesh(g, new T.CylinderGeometry(0.16, 0.16, 26, 8), color, 0, 13, 0)
+    const beam = of('light', mesh(g, new T.CylinderGeometry(0.16, 0.16, 26, 8), color, 0, 13, 0))
+    beam.material = clear(beam.material)
     mesh(g, new T.TorusGeometry(1.1, 0.12, 6, 28).rotateX(Math.PI / 2), color, 0, 0.12, 0)
   }
   if (style === 'hoop') {

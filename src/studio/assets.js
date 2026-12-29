@@ -178,13 +178,24 @@ export function fitTerrain(root, o, scale = root.scale) {
 // and while the pointer is over it.
 const unseen = new T.MeshBasicMaterial({ visible: false })
 unseen.userData.shared = true
+// A world can have dozens, and each takes a few milliseconds to work out. So in a scene that
+// waits until something looks at its shape, such as the outline of a piece under the pointer.
+function modelLater(o) {
+  const mesh = new T.Mesh(undefined, unseen),
+    copy = structuredClone(o)
+  let made = null
+  // The renderer would look at it every frame.
+  mesh.layers.disableAll()
+  mesh.userData.drop = () => made?.dispose()
+  return Object.defineProperty(mesh, 'geometry', { get: () => (made ??= pieceModel(copy)) })
+}
 function fitPiece(root, o) {
   const key = JSON.stringify([
     [o.shape, o.w, o.h, o.d, o.sharp, o.bumps, o.cliffs, o.seed],
     [o.leanX, o.leanZ, o.points],
   ])
   if (root.userData.built !== key) {
-    const mesh = new T.Mesh(pieceModel(o), unseen)
+    const mesh = root.userData.id ? modelLater(o) : new T.Mesh(pieceModel(o), unseen)
     mesh.raycast = () => {}
     if (!root.userData.id) {
       const { position, normal } = mesh.geometry.attributes,
@@ -216,6 +227,7 @@ export function positionAsset(root, o) {
 // Throw a piece away, but not the paints and models it shares with others.
 export function dispose(root) {
   root.traverse((n) => {
+    if (n.userData.drop) return n.userData.drop()
     if (!n.geometry?.userData.shared) n.geometry?.dispose()
     if (n.isInstancedMesh) n.dispose()
     if (!n.material?.userData.shared) n.material?.dispose()

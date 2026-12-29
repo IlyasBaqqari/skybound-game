@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { sunWay } from './climate.js'
 
 // The game's look lives here. Every lit material shares one soft cel-shaded
 // light: a warm key, cool shadows, a sky rim and air that takes the colour of
@@ -17,6 +18,8 @@ export const matter = {
   blade: 8,
   grass: 9,
   crystal: 10,
+  // Painted, but it shines through any fog.
+  light: -1,
 }
 // Say what a piece is made of when its colour would not give it away.
 export function of(kind, piece) {
@@ -57,6 +60,53 @@ export const cast = new Float32Array(17 * 4)
 // The water: its level, the tarn's level and how fast it hides things, then where
 // the tarn lies, then its three colours as display values. Filled in by water.js.
 export const sea = new Float32Array(5 * 4)
+
+// Fog that changes with height: how thick it is below and above, the height where that starts
+// to change and over how many metres. The last is zero in worlds where it is the same all over.
+// Filled in by view.js.
+export const layer = new Float32Array(4)
+// Looking through it, what counts is how thick it is on average along the way. It changes
+// evenly with height, so that can be worked out exactly instead of in steps.
+export const layerAir = /* glsl */ `
+uniform vec4 artFog;
+float airAlong(vec4 fog,float from,float to){
+ vec2 h=(vec2(from,to)-fog.z)/fog.w,c=clamp(h,0.,1.);
+ vec2 sum=c*c*.5+max(h-1.,0.);
+ float far=h.y-h.x;
+ return mix(fog.x,fog.y,abs(far)<.001?c.x:(sum.y-sum.x)/far);
+}
+float airBetween(float usual,float from,float to){
+ return artFog.w<=0.?usual:airAlong(artFog,from,to);
+}
+`
+
+// The sky, clouds and far scenery are painted with the usual distance already in them, so only
+// fog thicker than a climate's own has to cover them. This is that extra, laid out like
+// `layer`, then the fog's colour and how much it warms towards the sun.
+export const veil = { value: new Float32Array(4) }
+export const veilTone = { value: new T.Vector4() }
+export const veilUniforms = { artVeil: veil, artVeilTone: veilTone, artVeilSun: sunWay }
+export const veilAir = /* glsl */ `
+${layerAir}
+uniform vec4 artVeil,artVeilTone;uniform vec3 artVeilSun;
+// The same colour that the land fades to in that direction.
+vec3 veilColor(vec3 way){
+ float toSun=max(0.,dot(way,artVeilSun));
+ return mix(artVeilTone.rgb,vec3(1.,.9,.74),.55*artVeilTone.w*toSun*toSun*toSun);
+}
+// What to add to something that already fades to the fog's plain colour, so that it warms
+// towards the sun like the land around it.
+vec3 veilGlow(vec3 way){
+ float air=900.*max(artVeil.x,artVeil.y);
+ return (veilColor(normalize(way))-artVeilTone.rgb)*(1.-exp(-air*air));
+}
+// The way leads from the camera to what is seen. Colours are display values.
+vec3 inVeil(vec3 color,vec3 way){
+ if(max(artVeil.x,artVeil.y)<=0.)return color;
+ float far=length(way),air=far*airAlong(artVeil,cameraPosition.y,cameraPosition.y+way.y);
+ return mix(color,veilColor(way/far),1.-exp(-air*air));
+}
+`
 
 const size = 512
 
@@ -234,6 +284,7 @@ const fragmentSetup = /* glsl */ `
 uniform sampler2D artDetail;
 uniform vec4 artMood;
 uniform vec4 artSea[5];
+${layerAir}
 float artRim=1.;
 float artSun=1.;
 #ifndef ART_RUNNER
@@ -552,9 +603,10 @@ const grade = /* glsl */ `
 // Air thickens with distance and glows towards the sun.
 const air = /* glsl */ `
 #ifdef USE_FOG
- float artAir=vFogDepth;
+ float artAir=vFogDepth,artThick=1.;
  #ifdef STANDARD
  {
+  float ends=artWorld.y;
   // Water hides things by how much of it lies in the way, so there is no layer to
   // see: clear at the edge, richer with depth and thicker at a low angle.
   vec4 tarn=artSea[1];
@@ -565,6 +617,7 @@ const air = /* glsl */ `
    float path=artFar*under/(under+max(0.,cameraPosition.y-level));
    vec3 clear=exp(-path*artSea[0].z*vec3(1.5,.85,.75));
    artAir*=1.-path/artFar;
+   ends=level;
    float low=under+.2*path,sunk=level-cameraPosition.y;
    // From below, it darkens from the light overhead to the deep underfoot.
    if(sunk>0.)low=max(0.,5.+.5*sunk-8.*(artWorld.y-cameraPosition.y)/artFar);
@@ -572,12 +625,21 @@ const air = /* glsl */ `
    tone=mix(tone,artSea[4].rgb,1.-exp(-.2*max(0.,low-3.)));
    gl_FragColor.rgb=mix(tone,gl_FragColor.rgb,clear);
   }
+  artThick=airBetween(1.,cameraPosition.y,ends);
  }
  #endif
  #ifdef FOG_EXP2
- float fogFactor=1.-exp(-fogDensity*fogDensity*artAir*artAir);
+ #ifdef STANDARD
+ if(artFog.w>0.)artAir*=artThick;
+ else
+ #endif
+ artAir*=fogDensity;
+ float fogFactor=1.-exp(-artAir*artAir);
  #else
  float fogFactor=smoothstep(fogNear,fogFar,artAir);
+ #endif
+ #ifdef ART_MATTER
+ if(vMatter<-.5)fogFactor=0.;
  #endif
  vec3 airTone=fogColor;
  #if defined(STANDARD)&&NUM_DIR_LIGHTS>0
@@ -604,6 +666,7 @@ export function paintWorld() {
     artMood: { value: mood },
     artCast: { value: cast },
     artSea: { value: sea },
+    artFog: { value: layer },
   })
   ShaderChunk.color_pars_vertex += vertexSetup
   ShaderChunk.begin_vertex += vertexMove

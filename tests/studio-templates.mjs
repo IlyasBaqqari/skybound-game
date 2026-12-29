@@ -56,16 +56,111 @@ try {
     same(await create('world', 'valley', 'Again')),
     same(JSON.parse(files['try-valley'])),
   )
-  // The test world has one portal, and its card leads to it instead of offering another.
-  await create('world', 'test', 'Yard')
-  await click('library')
-  await get('category').getByText('Gameplay').click()
-  const portal = root.locator('[data-asset="Portal"]')
+  // The test world has one of everything there is, with nothing standing in anything else.
+  const yard = await create('world', 'test', 'Yard')
+  const all = await page.evaluate(async () => {
+    const [{ platformStyles, propStyles }, { surfaces, effects }, { gateStyles }, f, land, g, p] =
+      await Promise.all(
+        [
+          'worlds/format/styles.js',
+          'worlds/format/surfaces.js',
+          'worlds/format/gates.js',
+          'worlds/format/format.js',
+          'worlds/format/land-pieces.js',
+          'worlds/format/generic.js',
+          'studio/piece-presets.js',
+        ].map((path) => import('/src/' + path)),
+      )
+    return {
+      platforms: Object.keys(platformStyles).filter((id) => platformStyles[id].only !== 'level'),
+      props: Object.keys(propStyles),
+      surfaces: Object.keys(surfaces),
+      effects: Object.keys(effects).length,
+      gates: Object.keys(gateStyles).length,
+      paths: f.pathStyles,
+      pickups: f.pickups,
+      shapes: Object.keys(land.pieceShapes).filter((id) => !land.oldShapes.includes(id)),
+      ready: Object.keys(g.types).flatMap((type) => p.startersOf(type).map(({ name }) => name)),
+    }
+  })
+  const lacks = (wanted, there) => wanted.filter((one) => !there.includes(one))
+  const blocks = yard.platforms.filter((o) => o.style === 'block' && o.material)
+  assert.equal(yard.ground.surface, 'concrete')
+  assert.deepEqual(
+    lacks(
+      all.platforms,
+      yard.platforms.map((o) => o.style),
+    ),
+    [],
+  )
+  assert.deepEqual(
+    lacks(
+      all.props,
+      yard.props.map((o) => o.style),
+    ),
+    [],
+  )
+  assert.deepEqual(
+    lacks(
+      all.ready,
+      [...yard.platforms, ...yard.props].map((o) => o.name),
+    ),
+    [],
+  )
+  assert.deepEqual(
+    lacks(
+      all.shapes,
+      yard.pieces.map((o) => o.shape),
+    ),
+    [],
+  )
+  assert.deepEqual(
+    lacks(
+      all.surfaces,
+      yard.pieces.map((o) => o.surface),
+    ),
+    [],
+  )
+  assert.deepEqual(
+    lacks(
+      all.paths,
+      yard.paths.map((o) => o.style),
+    ),
+    [],
+  )
+  assert.deepEqual(
+    lacks(
+      all.pickups,
+      yard.pickups.map((o) => o.kind),
+    ),
+    [],
+  )
+  assert.equal(yard.routes[0].steps.length, all.gates)
+  for (const id of all.surfaces)
+    assert.ok(
+      new Set(blocks.filter((o) => o.material === id).map((o) => o.effect)).size >= all.effects,
+      id,
+    )
+  const flat = [...yard.platforms, ...yard.props].filter((o) => !o.turn)
+  const over = (a, b) =>
+    [0, 2].every((k) => Math.abs(a.at[k] - b.at[k]) < (a.size[k] + b.size[k]) / 2 - 0.05)
+  assert.deepEqual(
+    flat.flatMap((a, i) =>
+      flat
+        .slice(i + 1)
+        .filter((b) => over(a, b))
+        .map((b) => a.id + ' in ' + b.id),
+    ),
+    [],
+  )
+  // It has one portal, and its card leads to it instead of offering another.
+  await click('keyTab')
+  const portal = root.locator('[data-asset="Portal"]:visible')
   assert.match(await portal.textContent(), /Placed/)
   await portal.click()
-  assert.equal(await get('x').inputValue(), '-20')
+  assert.equal(await get('x').inputValue(), '40')
   await click('delete')
-  assert.match(await portal.textContent(), /One per world/)
+  assert.equal(await portal.textContent(), 'Portal')
   await click('undo')
   assert.match(await portal.textContent(), /Placed/)
   // Each power has its full name and a picture of its own.

@@ -35,7 +35,7 @@ const detailNames = {
   blade: 'Plant',
   crystal: 'Crystal',
 }
-const kinds = Object.keys(matter)
+const kinds = new Map(Object.entries(matter).map(([kind, value]) => [value, kind]))
 export function sources(game, placeName = () => '') {
   const { blocks, rings, session } = game
   const pieces = createPieces({ ...game, blocks })
@@ -60,7 +60,7 @@ export function sources(game, placeName = () => '') {
     for (const r of built) {
       const structure = r.shape === 'structure',
         [{ area, start }] = r.spans,
-        kind = kinds[area.geometry.attributes.matter.getX(start)]
+        kind = kinds.get(area.geometry.attributes.matter.getX(start))
       r.family = r.p ? 'Platforms' : structure ? 'Structures' : 'Details'
       r.label = r.p
         ? (pieceNames[r.p.kind] ?? 'Platform')

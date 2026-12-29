@@ -871,7 +871,7 @@ export function createLandscape(studio) {
     $('scapeBar').hidden = !on
     $('work').classList.toggle('land', on || studio.isLand())
   }
-  const around = createSurroundings([$('scapeAround'), $('waterAround'), $('worldAround')], {
+  const around = createSurroundings($('skyAround'), {
     getDraft: () => studio.draft,
     edit,
   })

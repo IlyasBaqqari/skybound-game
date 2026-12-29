@@ -38,15 +38,7 @@ try {
   const chips = get('category').locator('button'),
     names = await chips.allTextContents(),
     listed = []
-  assert.deepEqual(names, [
-    'Platforms',
-    'Gameplay',
-    'Rocks',
-    'Plants',
-    'Buildings',
-    'Decoration',
-    'Blocks',
-  ])
+  assert.deepEqual(names, ['Platforms', 'Rocks', 'Plants', 'Buildings', 'Decoration', 'Blocks'])
   await shot('assets')
   const tops = await chips.evaluateAll((all) => all.map((b) => b.offsetTop))
   assert.equal(new Set(tops).size, 1)
@@ -74,7 +66,7 @@ try {
   assert.match(await get('quota').textContent(), /300 \/ 300/)
   await shot('world')
 
-  // Water fills a hollow, and turns into lava.
+  // The original worlds have no land shapes, so their water is still poured as pools.
   await click('terrainTab')
   await click('landBrushes')
   await click('top')
@@ -83,7 +75,8 @@ try {
   await slide('strength', 7)
   const point = [860, 485]
   await page.mouse.click(...point)
-  await click('waterTab')
+  assert.equal(await get('landShapes').isVisible(), false)
+  await click('landPools')
   await click('hollow')
   await page.mouse.click(...point)
   await get('pools')

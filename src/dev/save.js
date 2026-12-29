@@ -5,6 +5,7 @@ import { legacyCount, worlds } from '../worlds/registry.js'
 import { progressKey, recordKey } from '../worlds/format/progress.js'
 import { sliceSlotCost } from '../player/abilities.js'
 import { equipmentKey } from '../player/equipment.js'
+import { badgesKey } from '../player/badges.js'
 import { SAVE_VERSION, autoRunKey, isChoice, isGameKey, versionKey } from '../core/save.js'
 import { backup, readSave, writeSave } from './backup.js'
 
@@ -258,12 +259,38 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
     if (finished()) return false
     loadPreset(preset)
     const ready = finished()
-    if (ready) {
-      writeSave(JSON.parse(exportJson()))
-      backup.adopt()
-    }
+    if (ready) adopt()
     draft.clear()
     return ready
+  }
+  function adopt() {
+    writeSave(JSON.parse(exportJson()))
+    backup.adopt()
+  }
+  // Or with one the owner put together from a preset. Badges and gear can change at any time,
+  // but the rest is only read as the page loads. Returns whether any of that changed.
+  function start(preset, { powers, slot, gear }) {
+    const reached = () => {
+        const saved = wardrobe()
+        return JSON.stringify([
+          CURRENCIES.map((name) => [...(saved[name] ?? [])].sort()),
+          tide.stats.map((_, world) => bits(world)),
+          medals.map((m) => best(m.id) > 0),
+          journey().phase,
+        ])
+      },
+      before = reached()
+    // Tours and first visits would get in the way of a test.
+    loadPreset({ ...preset, kit: gear, phase: 'ready', seen: 7 })
+    tide.stats.forEach(({ kind, total }, world) => setPuzzleCount(world, powers[kind] ? total : 0))
+    const { slices } = wardrobe()
+    if (slot !== slices.length >= sliceSlotCost) setCount(2, slot ? sliceSlotCost : 0)
+    const levels = Object.entries(powers).filter(([, level]) => level > 1)
+    set(badgesKey, levels.length ? JSON.stringify(Object.fromEntries(levels)) : null)
+    const moved = reached() !== before
+    if (moved) adopt()
+    draft.clear()
+    return moved
   }
 
   function snapshot() {
@@ -317,6 +344,7 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
     importJson,
     apply,
     finish,
+    start,
     snapshot,
     discard: () => draft.clear(),
     get changes() {

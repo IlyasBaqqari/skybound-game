@@ -31,7 +31,7 @@ export function panel() {
       $(key).hidden = !!only && (!isFile || (only === 'world' && isLevel))
     $('goalField').hidden = $('rulesField').hidden = fileLevel
     $('fallRules').hidden = !fileLevel
-    $('seaBox').hidden = $('hub').hidden = $('fileSettings').hidden = !isFile
+    $('hub').hidden = $('fileSettings').hidden = !isFile
     $('hubSummary').hidden = !isFile
     $('worldStat').hidden = $('tierFold').hidden = isFile
   }

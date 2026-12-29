@@ -46,8 +46,15 @@ export const markers = {
   Start: { w: 3, h: 0.4, d: 3 },
   Portal: { w: 10.9, h: 0.6, d: 10.9 },
   'Puzzle piece': { w: 1.6, h: 1.8, d: 1.6 },
+  'Paraglider crate': { w: 1.7, h: 2.2, d: 1.7 },
+  'Wingsuit crate': { w: 1.7, h: 2.2, d: 1.7 },
   'Route step': { w: 5, h: 0.3, d: 5 },
 }
+// What each crate holds, by the name the game knows it as.
+export const crates = { 'Paraglider crate': 'glider', 'Wingsuit crate': 'wingsuit' }
+const crateOf = Object.fromEntries(Object.entries(crates).map(([kind, item]) => [item, kind]))
+// A world has one of each of these at most.
+export const singles = ['Start', 'Portal', ...Object.keys(crates)]
 const unit = { w: 1, h: 1, d: 1 }
 
 // Short readable IDs, such as deck-k3f9. Nothing depends on list order.
@@ -255,6 +262,14 @@ export function read(file) {
       for (const key of keys) set(item[group], part, group, key, within(group + '.' + key))
       if (Object.keys(part).length) sky[group] = part
     }
+    // Its three numbers only mean something together.
+    if (item.fog)
+      sky.fog = Object.fromEntries(
+        ['above', 'from', 'over'].map((key) => {
+          const [low, high, usual] = skyLimits['fog.' + key]
+          return [key, amount(item.fog[key], 'sky.fog.' + key, usual, low, high)]
+        }),
+      )
     return sky
   }
 
@@ -359,6 +374,19 @@ export function read(file) {
       color: '#ffffff',
     }),
   )
+  each('gear', (item, where) => {
+    const kind =
+      crateOf[one(item.item, Object.keys(crateOf), where + ' "item"')] ?? 'Paraglider crate'
+    if (objects.some((o) => o.kind === kind)) bad(where, 'is the second one with that item')
+    add(kind, {
+      id: item.id,
+      name: kind,
+      ...place(item, where),
+      ...markers[kind],
+      solid: false,
+      color: '#ffffff',
+    })
+  })
   const puzzle = file.puzzle ?? {}
   each(
     'puzzle.pieces',
@@ -700,6 +728,7 @@ export function write(draft) {
         : undefined,
     collectibles: of('Collectible').map((o) => ({ id: o.id, group: o.group, at: xyz(o) })),
     pickups: of(...pickups).map((o) => ({ id: o.id, kind: o.kind, group: o.group, at: xyz(o) })),
+    gear: of(...Object.keys(crates)).map((o) => ({ id: o.id, item: crates[o.kind], at: xyz(o) })),
     platforms: of('Platform').map((o) => {
       const style = platformStyles[o.style]
       return {

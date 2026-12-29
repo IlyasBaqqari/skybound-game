@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { plainAir } from '../../core/view.js'
 import { kinds, particlePool } from '../../effects/particles.js'
 import { createLightning, createRibbons } from '../../effects/energy.js'
 import { aqua, portalModel } from './portal-model.js'
@@ -342,7 +343,7 @@ export function makePortal(scene, travel) {
       if (flash) glow.style.opacity = flash * 0.81
       glow.style.setProperty('--flash', flash || travelFX.flash() * 0.5)
       // How much of the light gets through the haze from here.
-      const seen = Math.exp(-((scene.fog.density * root.position.distanceTo(camera.position)) ** 2))
+      const seen = Math.exp(-((plainAir(scene) * root.position.distanceTo(camera.position)) ** 2))
       beam.material.uniforms.fade.value = this.cutaway
         ? 1
         : 0.26 +

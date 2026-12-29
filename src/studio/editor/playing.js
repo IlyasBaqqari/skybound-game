@@ -65,14 +65,15 @@ export function createPlaying(studio) {
     const p =
       at ??
       (start ? beginning() : o?.solid ? { x: o.x, y: o.y + o.h, z: o.z } : hit() || race.start)
+    const facing = start
+      ? (p.heading ?? T.MathUtils.degToRad(p.yaw || 0))
+      : camera.rotation.clone().reorder('YXZ').y
+    if (!at && studio.dressUp({ x: p.x, y: p.y, z: p.z, heading: facing })) return
     keys.clear()
     $('faces').hidden = true
     chrome.close()
     ui.activeElement?.blur()
     studio.paths.stop()
-    const facing = start
-      ? (p.heading ?? T.MathUtils.degToRad(p.yaw || 0))
-      : camera.rotation.clone().reorder('YXZ').y
     if (studio.draft.world) return playFile(p, facing)
     studio.applySight(true)
     props.sync(studio.draft.objects.filter((o) => o.kind === 'Prop'))

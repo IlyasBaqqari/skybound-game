@@ -1,4 +1,4 @@
-// Every number in Studio can be scrolled, dragged by its label, or typed.
+// Every number in Studio can be scrolled, dragged sideways, or clicked and typed.
 // Scroll over it to change it, with Shift for bigger steps and Alt for finer.
 // One gesture is one undo step, however many values it passes through.
 const wait = 420
@@ -134,11 +134,18 @@ export function createScrub(root) {
     },
     { passive: false, capture: true },
   )
-  // Drag a label sideways, as design tools do.
+  // Drag a number or its label sideways, as design tools do. A click without a drag types in
+  // it, and while you type the field works like any other.
+  const typing = (input) => root.activeElement === input
+  root.addEventListener('mousedown', (e) => {
+    if (e.button || !e.target.matches?.('input[type=number]')) return
+    if (usable(e.target) && !typing(e.target)) e.preventDefault()
+  })
   root.addEventListener('pointerdown', (e) => {
-    const label = e.target.closest?.('label'),
-      input = label?.querySelector('input[type=number]')
-    if (!usable(input) || e.target === input || e.button) return
+    const own = e.target.matches?.('input[type=number]') && e.target,
+      label = e.target.closest?.('label') ?? own,
+      input = own || (label && label.querySelector('input[type=number]'))
+    if (!usable(input) || (own && typing(own)) || e.button) return
     let last = e.clientX,
       sum = 0,
       moved = false
@@ -154,7 +161,13 @@ export function createScrub(root) {
     }
     const up = () => {
       label.removeEventListener('pointermove', drag)
-      if (!moved) return
+      if (!moved) {
+        if (own) {
+          own.focus()
+          own.select()
+        }
+        return
+      }
       finish()
       // The click that ends a drag shouldn't put the cursor in the field.
       label.addEventListener('click', (ev) => ev.preventDefault(), { once: true, capture: true })

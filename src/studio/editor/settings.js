@@ -102,7 +102,8 @@ export function createSettings(studio) {
   }
   $('resetLight').onclick = () => {
     change()
-    studio.draft.light = blank().light
+    // Fog has a section of its own.
+    studio.draft.light = { ...blank().light, mist: studio.draft.light.mist }
     refresh()
   }
   Object.assign(studio, { syncSound, light })

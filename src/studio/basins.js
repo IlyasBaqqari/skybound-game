@@ -69,6 +69,7 @@ export function createBasins(game, volume, tools) {
     if (stamp) {
       const move = element('button', 'Move', actions)
       move.onclick = () => {
+        tools.arm(p.kind)
         moving = p
         $('poolRadius').value = stamp.radius
         $('poolRadius').oninput()
@@ -86,6 +87,7 @@ export function createBasins(game, volume, tools) {
     }
   }
   function list() {
+    tools.listed()
     $('pools').replaceChildren()
     for (const p of getDraft().pools) {
       const { state, body } = liquids.solved.results.get(p)
@@ -218,7 +220,8 @@ export function createBasins(game, volume, tools) {
     chosen = moving
     moving = null
     excavate()
-    $('hint').textContent = 'Click dry ground to add another pool'
+    if (getDraft().world) tools.disarm()
+    else $('hint').textContent = 'Click dry ground to add another pool'
   }
   function fill(kind, point) {
     if (!point) return
@@ -236,6 +239,8 @@ export function createBasins(game, volume, tools) {
       )
       return
     }
+    // Worlds made in Studio get new water from the land shapes.
+    if (getDraft().world) return tools.disarm()
     if (pools.length >= 100) return notify('Drain a pool first. The limit is 100.')
     if ($('carve').classList.contains('on')) return dig(kind, point)
     const p = {

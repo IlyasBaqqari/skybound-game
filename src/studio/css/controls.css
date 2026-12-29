@@ -120,6 +120,11 @@ input[type='number'] {
   font-variant-numeric: tabular-nums;
   appearance: textfield;
 }
+/* Dragged sideways, until it is clicked to type in. */
+input[type='number']:not(:focus, :disabled) {
+  cursor: ew-resize;
+  touch-action: none;
+}
 input[type='number']::-webkit-inner-spin-button {
   appearance: none;
 }
@@ -337,7 +342,7 @@ label > input:not([type]) {
   padding: 0 6px;
   text-align: right;
 }
-/* Numbers change by scrolling over them or dragging their label. */
+/* Numbers change by scrolling over them, or dragging them or their label. */
 label:has(> input[type='number']) {
   cursor: ew-resize;
   user-select: none;
@@ -362,6 +367,11 @@ label:has(> input[type='number']) {
 }
 .segmented.tight button {
   padding-inline: 2px;
+  font-size: 13px;
+}
+/* Four tabs only just fit. */
+#landMode:not(:has(#landPools[hidden])) button {
+  padding-inline: 3px;
   font-size: 13px;
 }
 .segmented button:hover {
@@ -508,7 +518,6 @@ label.searchBox input {
   background: #526e72;
 }
 .list:empty::before,
-#stepList:empty::before,
 #pieceList:empty::before,
 #pools:empty::before {
   content: 'Nothing here yet.';

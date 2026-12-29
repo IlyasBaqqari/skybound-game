@@ -4,7 +4,7 @@ import { colliders } from '../worlds/format/colliders.js'
 import { powerOf } from '../worlds/format/format.js'
 import { contains } from '../worlds/shared/areas.js'
 
-export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, music) {
+export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, music, starting) {
   const {
     actor,
     session,
@@ -63,7 +63,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     recovery.spawn()
     player.yaw = checkpoint.heading
     abilities.stack.length = 0
-    const power = ['', ...Object.values(powerOf)][$('power').selectedIndex]
+    const power = starting()
     if (power) abilities.store(power)
     resume()
     route = []

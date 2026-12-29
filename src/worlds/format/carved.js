@@ -132,8 +132,33 @@ const PARTS = [
 ]
 const WIDE = 17
 let store = new Float32Array(WIDE * 6000),
-  order = new Uint32Array(20000),
-  edges = new Int32Array(0)
+  order = new Uint32Array(20000)
+// Lists for one tile's points, used again for the next. A bit in `known` says which of them
+// have been worked out for this tile, so the rest never need clearing.
+const SHARE = 1,
+  STRIPPED = 2,
+  LIT = 4,
+  FADED = 8
+let lists = null,
+  // The first point of this tile, counting on from the last one's. Edges hold these counts,
+  // so whatever an earlier tile left there is too low to be mistaken for this one's.
+  since = 1
+function roomFor(size) {
+  if (!lists || lists.known.length < size) {
+    const most = Math.ceil(size * 1.5)
+    lists = { known: new Uint8Array(most), light: new Float32Array(most * 3) }
+    for (const name of ['value', 'share', 'stone', 'soil', 'fades'])
+      lists[name] = new Float32Array(most)
+    lists.edges = new Int32Array(most * 8)
+    since = 1
+  }
+  if (since > 2e9) {
+    lists.edges.fill(0)
+    since = 1
+  }
+  lists.known.fill(0, 0, size)
+  return lists
+}
 function createParts(finished) {
   let count = 0,
     corners = 0
@@ -245,9 +270,50 @@ export function carved(surface, ground, cells, ops, mould, square) {
     store[at + 13] = 0.5 - z / span
     return at
   }
+  // A face of the ground itself. Where land pieces run into it there are a great many, so its
+  // points go in lists that are used again. One cut by a hole can have any number of them.
+  const spots = [],
+    ways = []
+  function turf(k, i, j, face, tet) {
+    way.set(0, 0, 0)
+    for (let f = 0; f < face.length; f++) {
+      const p = face[f]
+      for (let a = 0; a < 3; a++) {
+        let at = 0
+        for (let c = 0; c < 4; c++) at += p[c] * points[tet[c]][a]
+        spots[f * 3 + a] = at
+      }
+      const u = (spots[f * 3] - X[i]) / (X[i + 1] - X[i]),
+        w = (spots[f * 3 + 2] - Z[j]) / (Z[j + 1] - Z[j])
+      way.add(between(k, u, w, normal, out).normalize())
+      out.toArray(ways, f * 3)
+    }
+    for (let c = 2; c < face.length; c++) {
+      let b = c - 1,
+        d = c
+      out.fromArray(spots, 0)
+      A.fromArray(spots, b * 3).sub(out)
+      B.fromArray(spots, d * 3).sub(out)
+      A.cross(B)
+      if (A.lengthSq() < 1e-12) continue
+      if (A.dot(way) < 0) [b, d] = [d, b]
+      for (let e = 0; e < 3; e++) {
+        const n = (e === 0 ? 0 : e === 1 ? b : d) * 3,
+          x = spots[n],
+          z = spots[n + 2],
+          u = (x - X[i]) / (X[i + 1] - X[i]),
+          w = (z - Z[j]) / (Z[j + 1] - Z[j]),
+          at = begin(x, spots[n + 1], z, out.fromArray(ways, n))
+        between(k, u, w, color, out).toArray(store, at + 6)
+        between(k, u, w, cliff, out).toArray(store, at + 9)
+        store[at + 14] = store[at + 15] = store[at + 16] = 0
+      }
+    }
+  }
   // Add one face. A side of a brush takes its light from its true, curved shape.
   function put(k, i, j, face, tet, solid, side) {
     if (part && !solid) return coat(k, i, j, face, tet)
+    if (!solid) return turf(k, i, j, face, tet)
     const spots = face.map((p) => {
       const at = [0, 0, 0]
       tet.forEach((n, c) => {
@@ -256,9 +322,6 @@ export function carved(surface, ground, cells, ops, mould, square) {
       return at
     })
     const ways = spots.map(([x, y, z]) => {
-      const u = (x - X[i]) / (X[i + 1] - X[i]),
-        w = (z - Z[j]) / (Z[j + 1] - Z[j])
-      if (!solid) return between(k, u, w, normal, new T.Vector3()).normalize()
       const { op, dig } = solid,
         e = 0.02,
         [dx, dy, dz] = [x - op.x, y - op.y, z - op.z],
@@ -525,7 +588,13 @@ export function carved(surface, ground, cells, ops, mould, square) {
             points[n][1] = (y + (n >> 2)) * rise
             points[n][2] = Z[j] + (deep * (b + ((n >> 1) & 1))) / split
           }
-          for (const tet of tets)
+          for (const tet of tets) {
+            // Most of these are all land or all air.
+            if (!near.length) {
+              let under = 0
+              for (let n = 0; n < 4; n++) if (soil[tet[n]] < 0) under++
+              if (!under || under === 4) continue
+            }
             draw(
               k,
               i,
@@ -534,6 +603,7 @@ export function carved(surface, ground, cells, ops, mould, square) {
               tet.map((n) => soil[n]),
               near,
             )
+          }
         }
     }
   }
@@ -555,61 +625,92 @@ export function carved(surface, ground, cells, ops, mould, square) {
       }
     if (high < low) return
     // Everything about this tile in flat lists, with one more point on every side.
+    // A column's levels lie next to each other: `east` and `south` lead to the next column.
     const wide = i1 - i0 + 3,
       layer = wide * (j1 - j0 + 3),
       bottom = low - 1,
       tall = high + 4 - bottom,
+      east = tall,
+      south = wide * tall,
       size = layer * tall,
       cols = new Array(layer),
-      value = new Float32Array(size),
-      share = new Float32Array(size),
-      stone = new Float32Array(size),
+      { known, value, share, stone, soil, light, fades, edges } = roomFor(size),
       lofty = mould.tones?.(),
-      soil = new Float32Array(size),
-      light = new Float32Array(size * 3),
-      lit = new Uint8Array(size),
       tone = new Float32Array(layer * 9),
       toned = new Uint8Array(layer)
     for (let b = -1, m = 0; b <= j1 - j0 + 1; b++)
       for (let a = -1; a <= i1 - i0 + 1; a++, m++) {
         const col = (cols[m] = mould.columnAt(i0 + a, j0 + b))
-        for (let n = 0, k = m; n < tall; n++, k += layer) {
-          value[k] = mould.value(col, bottom + n)
-          if (!col.v) continue
-          share[k] = mould.reached(col, bottom + n)
-          soil[k] = mould.soil(col, bottom + n)
-          stone[k] = mould.stony(col, bottom + n)
-        }
+        // Only the levels that a block near here is drawn at, or takes its light from.
+        let from = Infinity,
+          to = -Infinity
+        for (let v = Math.max(0, b - 2); v <= Math.min(j1 - j0 - 1, b + 1); v++)
+          for (let u = Math.max(0, a - 2); u <= Math.min(i1 - i0 - 1, a + 1); u++) {
+            const range = ranges[v * (i1 - i0) + u]
+            if (!range) continue
+            if (range[0] < from) from = range[0]
+            if (range[1] > to) to = range[1]
+          }
+        if (to >= from)
+          mould.fill(col, from - 1, to - from + 4, value, m * tall + from - 1 - bottom)
       }
+    // How much of a stroke or a piece has reached a point, and how bare it is there. Only
+    // points beside the surface are asked about, which are few.
+    function reached(k) {
+      if (!(known[k] & SHARE)) {
+        known[k] |= SHARE
+        share[k] = mould.reached(cols[Math.floor(k / tall)], bottom + (k % tall))
+      }
+      return share[k]
+    }
+    function strip(k) {
+      if (known[k] & STRIPPED) return
+      known[k] |= STRIPPED
+      const col = cols[Math.floor(k / tall)]
+      soil[k] = stone[k] = 0
+      if (!col.v) return
+      const n = bottom + (k % tall)
+      soil[k] = mould.soil(col, n)
+      stone[k] = mould.stony(col, n)
+    }
     // The ground's colours and light at a column.
     function shade(m) {
       if (toned[m]) return
       toned[m] = 1
       const { a, b } = cols[m],
         i = Math.min(s - 2, Math.floor(a / split)),
-        j = Math.min(Z.length - 2, Math.floor(b / split))
-      for (const [skip, from] of [
-        [0, color],
-        [3, cliff],
-        [6, normal],
-      ])
-        between(j * s + i, a / split - i, b / split - j, from, out).toArray(tone, m * 9 + skip)
+        j = Math.min(Z.length - 2, Math.floor(b / split)),
+        k = j * s + i,
+        u = a / split - i,
+        w = b / split - j,
+        near = u + w <= 1,
+        p = (near ? k : k + s + 1) * 3,
+        q = (near ? k + 1 : k + s) * 3,
+        r = (near ? k + s : k + 1) * 3,
+        wp = near ? 1 - u - w : u + w - 1,
+        wq = near ? u : 1 - u,
+        wr = near ? w : 1 - w
+      for (let from = 0, at = m * 9; from < 3; from++) {
+        const { array } = from === 0 ? color : from === 1 ? cliff : normal
+        for (let c = 0; c < 3; c++)
+          tone[at++] = array[p + c] * wp + array[q + c] * wq + array[r + c] * wr
+      }
     }
     // The way the surface faces at a point, eased into the ground around the stroke.
     function face(k) {
-      if (lit[k]) return
-      lit[k] = 1
-      const m = k % layer,
+      if (known[k] & LIT) return
+      known[k] |= LIT
+      const m = Math.floor(k / tall),
         col = cols[m]
-      let x = (value[k + 1] - value[k - 1]) / (cols[m + 1].x - cols[m - 1].x || 1),
-        y = (value[k + layer] - value[k - layer]) / (2 * rise),
-        z = (value[k + wide] - value[k - wide]) / (cols[m + wide].z - cols[m - wide].z || 1),
+      let x = (value[k + east] - value[k - east]) / (cols[m + 1].x - cols[m - 1].x || 1),
+        y = (value[k + 1] - value[k - 1]) / (2 * rise),
+        z = (value[k + south] - value[k - south]) / (cols[m + wide].z - cols[m - wide].z || 1),
         long = Math.hypot(x, y, z) || 1
       x /= long
       y /= long
       z /= long
-      const level = (bottom + (k - m) / layer) * rise
-      if (share[k] < 0.3 && Math.abs(level - col.ground) < 1.5) {
+      const level = (bottom + (k % tall)) * rise
+      if (Math.abs(level - col.ground) < 1.5 && reached(k) < 0.3) {
         shade(m)
         const t = 1 - share[k] / 0.3,
           at = m * 9 + 6
@@ -621,29 +722,31 @@ export function carved(surface, ground, cells, ops, mould, square) {
       light[k * 3 + 1] = y
       light[k * 3 + 2] = z
     }
-    const corner = [0, 1, wide, wide + 1, layer, layer + 1, layer + wide, layer + wide + 1],
+    const across = [0, 1, wide, wide + 1],
+      corner = [0, east, south, south + east, 1, east + 1, south + 1, south + east + 1],
       ids = new Int32Array(12),
       spot = { x: 0, y: 0, z: 0 },
       // Next to a hole with exact edges, faces have to be split the way the hole's are.
       exact = later.length > 0
-    if (edges.length < size * 8) edges = new Int32Array(size * 8)
-    edges.fill(-1, 0, size * 8)
     // Where the surface crosses between a solid corner and an open one. The blocks around
     // that edge share the point.
     function cross(p, q, kind, m) {
       const key = Math.min(p, q) * 8 + kind
-      if (edges[key] >= 0) return edges[key]
+      if (edges[key] >= since) return edges[key] - since
       const t = value[p] / (value[p] - value[q]),
-        mp = p % layer,
-        mq = q % layer,
-        yp = (bottom + (p - mp) / layer) * rise,
-        yq = (bottom + (q - mq) / layer) * rise,
-        id = (edges[key] = made.count),
+        mp = Math.floor(p / tall),
+        mq = Math.floor(q / tall),
+        yp = (bottom + p - mp * tall) * rise,
+        yq = (bottom + q - mq * tall) * rise,
+        id = made.count,
         at = made.point()
+      edges[key] = since + id
       face(p)
       face(q)
       shade(mp)
       shade(mq)
+      strip(p)
+      strip(q)
       store[at] = cols[mp].x + (cols[mq].x - cols[mp].x) * t
       store[at + 1] = yp + (yq - yp) * t
       store[at + 2] = cols[mp].z + (cols[mq].z - cols[mp].z) * t
@@ -698,9 +801,9 @@ export function carved(surface, ground, cells, ops, mould, square) {
         const { from, to, open } = found
         for (let c = 0; c < from.length; c++)
           ids[c] = cross(k + corner[from[c]], k + corner[to[c]], from[c] ^ to[c], m)
-        spot.x = cols[m + corner[open & 3]].x
-        spot.y = (bottom + (k - m) / layer + (open >> 2)) * rise
-        spot.z = cols[m + corner[open & 3]].z
+        spot.x = cols[m + across[open & 3]].x
+        spot.y = (bottom + k - m * tall + (open >> 2)) * rise
+        spot.z = cols[m + across[open & 3]].z
         fan(from.length, true, look)
       }
     }
@@ -772,11 +875,13 @@ export function carved(surface, ground, cells, ops, mould, square) {
       made.painted = true
     }
     // How much a corner shows its piece's own colours, out of the land's around it.
-    const fades = new Float32Array(size).fill(-1),
-      fade = (k) => {
-        if (fades[k] < 0) fades[k] = mould.fade(cols[k % layer], bottom + Math.floor(k / layer))
-        return fades[k]
+    const fade = (k) => {
+      if (!(known[k] & FADED)) {
+        known[k] |= FADED
+        fades[k] = mould.fade(cols[Math.floor(k / tall)], bottom + (k % tall))
       }
+      return fades[k]
+    }
     const ends = [],
       muds = [],
       worn = [],
@@ -804,14 +909,16 @@ export function carved(surface, ground, cells, ops, mould, square) {
               op.z - reach < last.z,
           )
         for (let y = range[0]; y <= range[1]; y++) {
-          const k = (y - bottom) * layer + m
-          let under = 0,
-            touched = false
-          for (let n = 0; n < 8; n++) {
-            if (value[k + corner[n]] < 0) under++
-            if (share[k + corner[n]] > 0) touched = true
+          const k = m * tall + y - bottom
+          let under = 0
+          for (let n = 0; n < 4; n++) {
+            const p = k + corner[n]
+            if (value[p] < 0) under++
+            if (value[p + 1] < 0) under++
           }
-          if (!touched) continue
+          // All land or all air, with no hole to draw through it.
+          if (!near.length && (!under || under === 8)) continue
+          if (!corner.some((n) => reached(k + n) > 0)) continue
           const holes = near.length ? holesIn(near, m, y) : near
           if (!holes.length) {
             if (under && under < 8) block(k, m, lookOf(first, (y + 0.5) * rise))
@@ -820,7 +927,7 @@ export function carved(surface, ground, cells, ops, mould, square) {
       }
     function holesIn(near, m, y) {
       for (let n = 0; n < 8; n++) {
-        const col = cols[m + corner[n & 3]]
+        const col = cols[m + across[n & 3]]
         points[n][0] = col.x
         points[n][1] = (y + (n >> 2)) * rise
         points[n][2] = col.z
@@ -843,7 +950,7 @@ export function carved(surface, ground, cells, ops, mould, square) {
         ways8[n].fromArray(light, (k + c) * 3)
       })
       part = {
-        soil: corner.map((n) => soil[k + n]),
+        soil: corner.map((n) => (strip(k + n), soil[k + n])),
         values,
         look: lookOf(cols[m], (y + 0.5) * rise),
       }
@@ -858,6 +965,7 @@ export function carved(surface, ground, cells, ops, mould, square) {
         )
       part = null
     }
+    since += made.count
   }
   return made.geometry()
 }

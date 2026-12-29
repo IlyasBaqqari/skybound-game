@@ -4,12 +4,14 @@ import { groundOf, surfaces } from '../worlds/format/surfaces.js'
 import { checkLevel, checkWorld } from './checks.js'
 import { node } from './dom.js'
 import { environments } from './scenes.js'
+import { worldPages } from './layout.js'
 
+const inWorld = new Set(worldPages.map(([key]) => key))
 const signs = { done: '✓', note: '–', missing: '!' }
 
 // Which page of World holds what a check is about.
 const pageOf = {
-  pieces: 'puzzleTab',
+  pieces: 'keyTab',
   routes: 'routesTab',
   course: 'routesTab',
   places: 'areasTab',
@@ -54,12 +56,16 @@ export function createHub($, tools) {
         $(id).querySelector('small').textContent = text
         $(id).classList.toggle('missing', problem)
       }
-    tile('settingsTab', world ? environments[world.climate] : 'Playtest')
+    tile(
+      'settingsTab',
+      world ? environments[world.climate] : tools.inLevel() ? 'Practice route' : 'Collectibles',
+    )
+    tile('playtestTab', tools.playtest())
     tile('skyTab', own ? 'Custom' : preset === 'auto' ? 'Standard' : skies[preset].name)
     tile('audioTab', tools.track() ?? 'None')
     tile('areasTab', String(tools.places() || 'None'))
     for (const { key, detail, problems } of rows)
-      if (pageOf[key]) tile(pageOf[key], detail, problems.length > 0)
+      if (inWorld.has(pageOf[key])) tile(pageOf[key], detail, problems.length > 0)
   }
   function checklist(rows) {
     const problems = rows.flatMap((r) => r.problems)
@@ -67,39 +73,39 @@ export function createHub($, tools) {
       ? problems.length + (problems.length === 1 ? ' thing' : ' things') + ' to fix'
       : 'This ' + (isLevel() ? 'level' : 'world') + ' has everything it needs'
     $('hubSummary').className = problems.length ? 'summary missing' : 'summary done'
+    // Only what still needs something. The rest is on its own page.
+    const left = rows.filter(
+      (r) => r.problems.length || (r.notes.length && (!pageOf[r.key] || r.key === 'bounds')),
+    )
+    $('checksTitle').hidden = !left.length
     $('checks').replaceChildren(
-      // What has a page of its own only needs a line here when something is wrong.
-      ...rows
-        .filter(
-          (r) => !pageOf[r.key] || r.problems.length || (r.key === 'bounds' && r.notes.length),
-        )
-        .map(({ key, label, detail, state, problems, notes }) => {
-          const has = !/^(Missing|None|0 )/.test(detail)
-          const row = node(
+      ...left.map(({ key, label, detail, state, problems, notes }) => {
+        const has = !/^(Missing|None|0 )/.test(detail)
+        const row = node(
+          'div',
+          { className: 'check-row ' + state },
+          node('i', {
+            textContent: signs[state],
+            title: state === 'missing' ? 'Needs fixing' : '',
+          }),
+          node(
             'div',
-            { className: 'check-row ' + state },
-            node('i', {
-              textContent: signs[state],
-              title: state === 'missing' ? 'Needs fixing' : '',
-            }),
-            node(
-              'div',
-              {},
-              node('b', { textContent: label }),
-              node('span', { textContent: detail }),
-              ...[...problems, ...notes].map((text) => node('small', { textContent: text })),
-            ),
-            key === 'collectibles' &&
-              has &&
-              node('button', { textContent: 'Add', onclick: () => arm('Collectible') }),
-            node('button', {
-              textContent: verbs[key]?.[+has] ?? 'Open',
-              onclick: actions[key] ?? (() => open(pageOf[key])),
-            }),
-          )
-          row.dataset.check = key
-          return row
-        }),
+            {},
+            node('b', { textContent: label }),
+            node('span', { textContent: detail }),
+            ...[...problems, ...notes].map((text) => node('small', { textContent: text })),
+          ),
+          key === 'collectibles' &&
+            has &&
+            node('button', { textContent: 'Add', onclick: () => arm('Collectible') }),
+          node('button', {
+            textContent: verbs[key]?.[+has] ?? 'Open',
+            onclick: actions[key] ?? (() => open(pageOf[key])),
+          }),
+        )
+        row.dataset.check = key
+        return row
+      }),
     )
   }
 
@@ -158,15 +164,15 @@ export function createHub($, tools) {
   setting('fallWater', (w, { checked }) => (w.falls.water = checked))
 
   function puzzle() {
-    if (isLevel()) return
     const { puzzle } = getDraft(),
       pieces = of('Puzzle piece'),
       { detail, problems, notes } = checkWorld(getDraft()).find((r) => r.key === 'pieces')
+    // There is nothing to say about a puzzle until it has a piece.
+    $('puzzleBox').hidden = isLevel() || !(pieces.length || puzzle.reward || puzzle.name)
     $('puzzleName').value = puzzle.name
     $('puzzleReward').value = puzzle.reward ?? ''
     $('puzzleState').className = 'summary ' + (problems.length ? 'missing' : 'done')
     $('puzzleState').textContent = problems[0] ?? (pieces.length ? detail + ' pieces' : notes[0])
-    $('puzzleAdd').disabled = pieces.length >= 12
     $('pieceList').replaceChildren(
       ...pieces.map((o, i) =>
         node(
@@ -187,7 +193,6 @@ export function createHub($, tools) {
       ),
     )
   }
-  $('puzzleAdd').onclick = () => arm('Puzzle piece')
   $('puzzleName').onchange = () => {
     change()
     getDraft().puzzle.name = $('puzzleName').value.trim()
@@ -202,7 +207,7 @@ export function createHub($, tools) {
     const { world } = getDraft(),
       rows = world ? check() : []
     glance(rows)
-    if (!world) return
+    if (!world) return ($('puzzleBox').hidden = true)
     checklist(rows)
     settings()
     puzzle()

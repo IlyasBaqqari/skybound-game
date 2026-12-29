@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { randomFrom, detail, mood } from '../../core/art.js'
+import { randomFrom, detail, mood, veilAir, veilUniforms } from '../../core/art.js'
 import { climates, display } from '../../core/climate.js'
 import { makeBalloon } from './balloon.js'
 import { cloud } from '../../core/shapes.js'
@@ -14,6 +14,7 @@ export function createSky({ geometry, scene, getFocus }) {
     shade: { value: new T.Vector3() },
     toLight: { value: new T.Vector3() },
     noise: { value: detail },
+    ...veilUniforms,
   }
 
   // Two ranges of far mountains wrap the horizon. Their tones already include
@@ -70,9 +71,10 @@ export function createSky({ geometry, scene, getFocus }) {
     new T.ShaderMaterial({
       side: T.DoubleSide,
       uniforms: { ...air, body: { value: new T.Vector3() } },
-      vertexShader: `attribute float level;varying float l;varying vec3 n,p;
-    void main(){l=level;n=normal;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `uniform vec3 horizon,body,toLight,lit;uniform sampler2D noise;varying float l;varying vec3 n,p;
+      vertexShader: `attribute float level;varying float l;varying vec3 n,p,w;
+    void main(){l=level;n=normal;p=position;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `uniform vec3 horizon,body,toLight,lit;uniform sampler2D noise;varying float l;varying vec3 n,p,w;
+    ${veilAir}
     void main(){
     float turn=atan(p.x,p.z);
     // Rock beds tilt across each face.
@@ -85,7 +87,7 @@ export function createSky({ geometry, scene, getFocus }) {
     float snow=smoothstep(.52,.57,l+.26*(rough-.5)+.1*(chips-.5));
     c=mix(c,mix(body*1.12,lit,.2+.42*sun),snow*.8);
     c=mix(horizon,c,smoothstep(.08,.5,l)*.92);
-    gl_FragColor=vec4(c,1.);
+    gl_FragColor=vec4(inVeil(c,w-cameraPosition),1.);
     }`,
     })
   const ranges = [
@@ -159,6 +161,7 @@ export function createSky({ geometry, scene, getFocus }) {
  }`,
       fragmentShader: `uniform vec3 horizon,lit,shade,toLight,focus;uniform sampler2D noise;uniform vec4 artMood;
  varying vec3 w,n,q,skin;varying float thin,rise;
+ ${veilAir}
  void main(){
  vec3 eye=cameraPosition-w;float far=length(eye);eye/=far;
  float nearest=min(far,distance(focus,w));
@@ -176,7 +179,8 @@ export function createSky({ geometry, scene, getFocus }) {
  // Light leaks through the thin edges facing the sun.
  float leak=pow(max(0.,dot(-eye,toLight)),4.);
  c+=(.1+.3*leak)*pow(1.-max(rim,0.),2.5)*lit;
- gl_FragColor=vec4(mix(min(c,1.),horizon,.74*smoothstep(90.,560.,far)),1.);
+ c=mix(min(c,1.),horizon,.74*smoothstep(90.,560.,far));
+ gl_FragColor=vec4(inVeil(c,w-cameraPosition),1.);
  }`,
     })
   const still = cloudMaterial()

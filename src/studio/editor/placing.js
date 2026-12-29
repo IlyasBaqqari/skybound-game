@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { catalog, gameplay, solidKinds } from '../assets.js'
-import { objectLimit, pickupName } from '../../worlds/format/format.js'
+import { objectLimit, pickupName, singles } from '../../worlds/format/format.js'
 import { isHollow } from '../../worlds/format/land-pieces.js'
 import { scatterSpots } from '../groups.js'
 import { trainingRoute } from '../routes.js'
@@ -182,10 +182,9 @@ export function createPlacing(studio) {
       redraw()
       return
     }
-    // A world has one start and one portal, so placing it again moves it.
+    // A world has one of each of these, so placing it again moves it.
     const single =
-      (studio.asset === 'Start' || studio.asset === 'Portal') &&
-      studio.draft.objects.find((o) => o.kind === studio.asset)
+      singles.includes(studio.asset) && studio.draft.objects.find((o) => o.kind === studio.asset)
     if (single) {
       change()
       Object.assign(single, vec(point))

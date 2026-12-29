@@ -5,7 +5,7 @@ import { dispose } from '../assets.js'
 import { download } from '../dom.js'
 import { colliders } from '../../worlds/format/colliders.js'
 import { groundPads } from '../../worlds/format/gates.js'
-import { followSun, hazeAt } from '../../core/view.js'
+import { followSun, setFog, thinnestFog } from '../../core/view.js'
 
 // Draws the scene, and only when something has changed.
 export function createView(studio) {
@@ -146,11 +146,18 @@ export function createView(studio) {
     const far = orbit.getDistance(),
       down = camera.getWorldDirection(new T.Vector3()).y < -0.6
     lighting.sky.position.copy(camera.position)
-    // From far away the haze would hide the whole scene.
-    scene.fog.density = hazeAt(region, session.mode, camera.position.y) * Math.min(1, 90 / far)
-    waterMaterial.uniforms.mist.value = scene.fog.density
+    // The haze goes by how high you are playing, so take the height of what is being looked at.
+    // Going by the camera would thin it out whenever you look down on the land.
+    // From far away it would hide the whole scene.
+    waterMaterial.uniforms.mist.value = setFog(
+      scene,
+      region,
+      session.mode,
+      orbit.target.y,
+      Math.min(1, 90 / far),
+    )
     followSun(lighting.sun, shadowCenter, orbit.target, renderer)
-    game.geometry.trimAreas(blocks, camera, renderer.domElement.height, scene.fog.density)
+    game.geometry.trimAreas(blocks, camera, renderer.domElement.height, thinnestFog(scene))
     skyLayers.gather(camera)
     stands.focus.value = camera.position
     for (const r of game.rings) showDetail(r, camera.position)

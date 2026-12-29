@@ -31,21 +31,19 @@ export function createOrder($, files, tools) {
       : draftOf(i).objects.filter((o) => o.kind === 'Collectible').length
 
   function field(label, value, max, set) {
-    return node(
-      'label',
-      {},
-      label,
-      node('input', {
-        type: 'number',
-        min: 1,
-        max,
-        value,
-        onchange: (e) => {
-          set(Math.max(1, Math.min(max, Math.round(Number(e.target.value)) || 1)))
-          touch()
-        },
-      }),
-    )
+    const input = node('input', {
+      type: 'number',
+      min: 1,
+      max,
+      value,
+      onchange: (e) => {
+        set(Math.max(1, Math.min(max, Math.round(Number(e.target.value)) || 1)))
+        touch()
+      },
+    })
+    // A change draws the list again, so wait until a drag has ended.
+    input.dataset.slow = 1
+    return node('label', {}, label, input)
   }
   function rewards(entry, i) {
     if (i < legacyCount)

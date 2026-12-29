@@ -21,8 +21,10 @@ import { createMinimap } from './minimap.js'
 import { createLibrary } from './library.js'
 import { createBasins } from './basins.js'
 import { createScenes } from './scenes.js'
+import { singles } from '../worlds/format/format.js'
 import { volumes } from '../worlds/format/volume.js'
 import { playtest } from './play.js'
+import { createPlaytestSave } from './playtest-save.js'
 import { createProps } from './props.js'
 import { createShapes } from './shapes.js'
 import { sources } from './sources.js'
@@ -108,7 +110,29 @@ export async function createStudio(game) {
   scene.add(layer, helpers)
   const props = createProps(layer, stands)
   const audio = soundtrack($, notify)
-  const test = playtest(game, $, layer, helpers, models, orbit, gizmo, notify, audio)
+  const playSave = createPlaytestSave($, {
+    game,
+    store,
+    keep: (choice) =>
+      store.set('playtest', choice).catch(() => notify('This save lasts until you close Studio')),
+    changed() {
+      // Take over from a save set up in the developer tools.
+      studio.simulated = false
+      studio.hub.render()
+    },
+  })
+  const test = playtest(
+    game,
+    $,
+    layer,
+    helpers,
+    models,
+    orbit,
+    gizmo,
+    notify,
+    audio,
+    () => playSave.starting,
+  )
   const mask = brushMask()
 
   // What the parts of the editor share. Each part in editor/ adds its own functions, so
@@ -121,6 +145,7 @@ export async function createStudio(game) {
     notify,
     store,
     audio,
+    playSave,
     test,
     kit,
     thumbnail,
@@ -294,6 +319,7 @@ export async function createStudio(game) {
     newId: uid,
     selected: () => studio.selected,
     isOpen: () => chrome.tool === 'routesTab',
+    preview: (id) => (id ? studio.preview(id) : studio.clearHover()),
   })
   // The solid land at a spot, from the bottom up, with any that floats.
   const landAt = (x, z) => {
@@ -306,6 +332,8 @@ export async function createStudio(game) {
   studio.hub = createHub($, {
     landUnder: studio.landUnder,
     track: () => studio.music?.name,
+    inLevel: () => !!session.mode,
+    playtest: () => playSave.summary,
     places: () => $('areaList').childElementCount,
     getDraft: () => studio.draft,
     change,
@@ -372,8 +400,9 @@ export async function createStudio(game) {
   })
   studio.variants = createLibrary($, native, thumbnail, game, store, {
     presets: studio.forms.items,
-    placed: (kind) =>
-      ['Start', 'Portal'].includes(kind) && studio.draft.objects.find((o) => o.kind === kind),
+    placed: (kind) => singles.includes(kind) && studio.draft.objects.find((o) => o.kind === kind),
+    count: (kind) => studio.draft.objects.filter((o) => o.kind === kind).length,
+    quota: () => studio.quota(),
     show,
     choose: chooseVariant,
     chooseGameplay,
@@ -442,6 +471,9 @@ export async function createStudio(game) {
     getDraft: () => studio.draft,
     focus,
     excavate: rebuildTerrain,
+    listed: () => studio.poolTab(),
+    arm: (kind) => studio.liquid || landTool(kind),
+    disarm: () => select(null),
   })
   studio.landscape = createLandscape(studio)
   studio.skyTool = createSkyTool($, {
@@ -451,11 +483,40 @@ export async function createStudio(game) {
     climate: () => region.climate,
   })
 
+  // Load the page again and carry on with the draft, playing from a place if there is one.
+  // Undo steps share what didn't change, which lasts as long as they are kept together.
+  async function reopen(at, simulated) {
+    await store.set('recover', {
+      level: studio.level,
+      draft: studio.draft,
+      music: studio.music,
+      dirty: studio.dirty,
+      past: studio.past,
+      future: studio.future,
+      simulated,
+      at,
+    })
+    studio.dirty = false
+    location.reload()
+  }
+  // Give the player the save chosen in World. Returns whether the page has to load again
+  // first, which it then does by itself.
+  studio.dressUp = (at) => {
+    if (studio.simulated) return false
+    if (!studio.dev.start(playSave.choice, playSave.full)) return false
+    chrome.busy('Setting up the save')
+    reopen(at, false).catch((e) => {
+      $('busy').hidden = true
+      notify('Cannot change the save · ' + e.message)
+    })
+    return true
+  }
   chrome.onTool(openTool)
   $('devOpen').onclick = () => studio.dev?.open()
   const kept = await store.get('recover').catch(() => null)
   // An earlier save set up in the developer tools lasts until Studio is opened again.
   studio.simulated = !!kept?.simulated
+  await playSave.load()
   await load(0)
   studio.ready = true
   // The developer tools note Highland's rings as they load, so open it first.
@@ -469,27 +530,19 @@ export async function createStudio(game) {
       studio.volume.clear()
     },
     // Changes to the test save need a fresh page. Keep the draft and the playtest.
-    async reload() {
+    reload() {
       const { pos, player } = actor
       const at = { x: pos.x, y: pos.y, z: pos.z, heading: player.yaw }
-      await store.set('recover', {
-        level: studio.level,
-        draft: studio.draft,
-        music: studio.music,
-        dirty: studio.dirty,
-        simulated: studio.dev.testing,
-        at: test.active ? at : null,
-      })
-      studio.dirty = false
-      location.reload()
+      return reopen(test.active ? at : null, studio.dev.testing)
     },
   })
-  // Playtests start with everything unlocked. The save is read as the page loads.
-  if (!kept && studio.dev.finish()) return new Promise(() => location.reload())
+  // Most playtests start with everything unlocked. The save is read as the page loads.
+  if (!kept && playSave.full && studio.dev.finish()) return new Promise(() => location.reload())
   if (kept) {
     await store.remove('recover')
     // Highland is already open behind the loading screen.
-    if (kept.level !== 0 || kept.dirty) await load(kept.level, true, kept)
+    if (kept.level !== 0 || kept.dirty || kept.past?.length || kept.future?.length)
+      await load(kept.level, true, kept)
     else studio.scenes.opened(0)
     if (kept.at) {
       play(true, kept.at)

@@ -141,5 +141,16 @@ async function keepFiles(page) {
     files[id] = text
     return route.fulfill({ body: '' })
   })
+  // The real server finds new files by the next load.
+  await page.route('**/src/worlds/registry.js*', async (route) => {
+    const response = await route.fetch(),
+      made = '[' + Object.values(files).join() + ']'
+    await route.fulfill({
+      response,
+      body:
+        (await response.text()) +
+        `\nfor (const file of ${made}) if (!worlds.some((w) => w.id === file.id)) registerWorld(file)`,
+    })
+  })
   return files
 }

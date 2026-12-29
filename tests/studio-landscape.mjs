@@ -123,18 +123,20 @@ try {
   await root.locator('[data-preset="skyIslands"]').click()
   await settle()
   await shot('islands')
-  assert.equal(await root.locator('#scapeAround [data-around="clouds"].on').count(), 1)
   await save()
   assert.equal(written().ground.below.kind, 'clouds')
-  // The same choice in the World tab.
+  // What lies around the world is with the sky, and the landscape set it too.
   await click('worldTab')
-  await click('settingsTab')
-  await root.locator('#worldAround [data-around="void"]').click()
+  await click('skyTab')
+  assert.equal(await root.locator('[data-around].on').count(), 1)
+  assert.equal(await root.locator('[data-around="clouds"].on').count(), 1)
+  await root.locator('[data-around="void"]').click()
   await settle()
-  await click('terrainTab')
-  assert.equal(await root.locator('#scapeAround [data-around="void"].on').count(), 1)
+  assert.equal(await root.locator('[data-around="void"].on').count(), 1)
   await shot('void')
-  await root.locator('#scapeAround [data-around="clouds"]').click()
+  await undo()
+  await settle()
+  assert.equal(await root.locator('[data-around="clouds"].on').count(), 1)
   await save()
   const before = await print(),
     text = Object.values(files)[0]

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { gameplay, positionAsset, solidKinds } from '../assets.js'
 import { platformStyles, paints } from '../../worlds/format/styles.js'
-import { markers, pickupName } from '../../worlds/format/format.js'
+import { markers, pickupName, singles } from '../../worlds/format/format.js'
 
 const clamp = T.MathUtils.clamp
 const round = (n) => Math.round(n * 100) / 100
@@ -94,7 +94,7 @@ export function createInspector(studio) {
     show('rollField', !upright(o) && !fixedSize(o))
     show('ground', !area)
     const fixed = fixedSize(o),
-      single = o.kind === 'Start' || o.kind === 'Portal'
+      single = singles.includes(o.kind)
     show(
       'clone',
       area

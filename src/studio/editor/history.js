@@ -75,11 +75,15 @@ export function createHistory(studio) {
     studio.music = entry.music
     setDirty(past.length > 0)
   }
-  // The land, its height and what surrounds it change in place. The rest doesn't.
+  // The name, goal and rules aren't part of the scene, and the land, its height and what
+  // surrounds it change in place. The rest needs the world built again.
   const fixed = (world) =>
     world &&
     JSON.stringify({
       ...world,
+      name: '',
+      goal: 0,
+      rules: '',
       ground: { ...world.ground, height: 0, sea: 0, below: 0, open: 0 },
     })
   const groundMade = ({ world, land, brushes, volumes, pools }) =>
@@ -135,6 +139,10 @@ export function createHistory(studio) {
       if (same) Object.assign(studio.draft, { brushes, volumes })
       studio.refresh(!same)
       studio.landscape.render()
+      if (studio.draft.world) {
+        $('sceneTitle').textContent = studio.draft.world.name
+        studio.files.preview(studio.draft)
+      }
       if (activeTool) studio.landTool(activeTool)
     }
     setDirty(true)

@@ -99,6 +99,11 @@ export const skyLimits = {
   'clouds.height': [20, 260, 125],
   'clouds.size': [0.3, 3, 1],
   'clouds.flat': [0, 1, 0.45],
+  // Fog above a height, where it starts to change and over how many metres. Without these it is
+  // the same at every height.
+  'fog.above': [0, 10, 0],
+  'fog.from': [-50, 250, 30],
+  'fog.over': [1, 200, 40],
   'edge.amount': [0.05, 1, 0.5],
   'edge.height': [0.2, 3, 1],
   'edge.fade': [0, 1, 0.55],
@@ -157,6 +162,12 @@ export function resolveSky(sky, climate) {
       color: hex(own.cloud[0]),
       ...preset.clouds,
       ...sky?.clouds,
+    },
+    fog: {
+      above: skyLimits['fog.above'][2],
+      from: skyLimits['fog.from'][2],
+      over: skyLimits['fog.over'][2],
+      ...sky?.fog,
     },
     edge: { kind, amount: 0.5, height: 1, fade: 0.55, color: edgeColours[kind], ...sky?.edge },
     // Which parts differ from the climate's own.
