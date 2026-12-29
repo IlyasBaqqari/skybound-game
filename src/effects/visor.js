@@ -16,7 +16,7 @@ const lights = {
 }
 const WAVE = 0.55
 // How strongly each power tints the whole view while it carries the runner.
-const washes = { jump: 0.11, dash: 0.15, surf: 0.09 }
+const washes = { jump: 0.2, dash: 0.21, surf: 0.19 }
 
 // In first person, the light that would surround the runner surrounds the view instead: fire
 // and lightning round the edges, a wave of light as a power is let go, and a faint tint for as
