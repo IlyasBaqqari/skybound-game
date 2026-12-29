@@ -89,6 +89,7 @@ export function createCourses({
       )
       prev.heading = -angle
       const arrow = group(blocks, prev.x, prev.y + 0.12, prev.z)
+      blocks.userData.attachPart?.(prev, arrow)
       arrow.rotation.y = -angle
       chevron(
         arrow,

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { edgesOf } from '../core/angled-shapes.js'
 import { mechanics } from '../core/mechanics.js'
 
 // Draws the shapes the game tests against, from the same live objects. The
@@ -184,6 +185,10 @@ export function createShapes({
       ink = new T.Color(
         player.ground === p ? COLORS.under : p.kind === 'tree' ? COLORS.tree : COLORS.solid,
       )
+      if (p.faces) {
+        for (const [a, b] of edgesOf(p)) line(a, b)
+        continue
+      }
       if (p.kind === 'bend') {
         const at = (t, r) => [
           p.x + r * (p.fx * Math.sin(t) - p.bx * Math.cos(t)),
@@ -213,7 +218,7 @@ export function createShapes({
   function drawEdges() {
     ink = new T.Color(COLORS.edge)
     for (const p of platforms) {
-      if (p.kind === 'start' || p.kind === 'bend' || p.kind === 'tree') continue
+      if (p.kind === 'start' || p.kind === 'bend' || p.kind === 'tree' || p.faces) continue
       if (!near(p.x, p.z, Math.hypot(p.w, p.d) / 2)) continue
       const y = p.y + 0.04
       const w = Math.max(0, p.w / 2 - LOOK),

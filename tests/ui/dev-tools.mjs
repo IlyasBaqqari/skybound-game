@@ -92,7 +92,7 @@ const parts={
    for(const kind of ['jump','dash','surf'])abilities.badges.set(kind,2)
    // A wide deck high above the park, so nothing but the switch affects a measurement.
    const spot={x:0,y:300,z:250}
-   platforms.push({x:0,y:300,z:0,w:600,d:600})
+   platforms.push({x:0,y:300,z:0,w:600,d:600});game.collision.indexPlatforms()
    const at=(h=0)=>{keys.clear();controls.touchSprint=false;player.crash=null;warp.place(spot.x,spot.y+h,spot.z,0);if(!h)for(let i=0;i<30;i++)step(dt)}
    const both=(key,value,measure)=>{switches.reset();const before=measure();switches.set(key,value);const after=measure();switches.reset();out[key]=[before,after]}
    const drop=h=>{at(h);let n=0;while(!player.ground&&!player.crash&&n<2400){step(dt);n++}return {time:n*dt,crash:!!player.crash}}
@@ -130,7 +130,7 @@ const parts={
    both('flightSinkScale',.5,()=>{glide(90);for(let i=0;i<300;i++)step(dt);return -player.vy})
    both('anyAltitudeFlight',true,()=>{at(6);player.grace=0;game.equipment.find('glider');game.equipment.select('glider');flightGearControls.useEquipment();return !!player.flight})
    both('pickupRadiusScale',2,()=>{at();const ring={visible:true,area:rings[0].area,position:pos.clone()};ring.position.x+=3.6;ring.position.y++;rings.push(ring);step(dt);rings.pop();return !ring.visible})
-   both('wallRunDurationScale',.5,()=>{at(14);const wall={x:pos.x+1,z:pos.z,w:1,d:400,y:pos.y+40,striped:true};platforms.push(wall);player.yaw=-.2;player.vx=2;player.vz=-14;keys.add('KeyW');controls.touchSprint=true;let longest=0;for(let i=0;i<300&&!player.ground;i++){step(dt);longest=Math.max(longest,player.runTime)}keys.clear();platforms.splice(platforms.indexOf(wall),1);return longest})
+   both('wallRunDurationScale',.5,()=>{at(14);const wall={x:pos.x+1,z:pos.z,w:1,d:400,y:pos.y+40,striped:true};platforms.push(wall);game.collision.indexPlatforms();player.yaw=-.2;player.vx=2;player.vz=-14;keys.add('KeyW');controls.touchSprint=true;let longest=0;for(let i=0;i<300&&!player.ground;i++){step(dt);longest=Math.max(longest,player.runTime)}keys.clear();platforms.splice(platforms.indexOf(wall),1);game.collision.indexPlatforms();return longest})
    const flow=()=>{at();abilities.points=0;abilities.stack.length=0}
    both('flowGainScale',2,()=>{flow();abilities.link(3);abilities.link(4);return abilities.points})
    both('flowBoltGain',9,()=>{flow();const bolt={o:{position:pos.clone(),visible:true},y:pos.y+1,cooldown:0};bolts.push(bolt);step(dt);bolts.splice(bolts.indexOf(bolt),1);return abilities.points})
@@ -148,7 +148,7 @@ const parts={
    both('cameraDistance',2,()=>look().z)
    both('cameraHeight',4,()=>look().y)
    both('cameraSide',2,()=>look().x)
-   both('cameraThroughWalls',true,()=>{const wall={x:spot.x,z:spot.z+6,w:20,d:2,y:spot.y+20};platforms.push(wall);const z=look().z;platforms.splice(platforms.indexOf(wall),1);return z})
+   both('cameraThroughWalls',true,()=>{const wall={x:spot.x,z:spot.z+6,w:20,d:2,y:spot.y+20};platforms.push(wall);game.collision.indexPlatforms();const z=look().z;platforms.splice(platforms.indexOf(wall),1);game.collision.indexPlatforms();return z})
    both('lookSpeed',2,()=>{at();controls.drag=1;const from=player.yaw;canvas.onpointermove({pointerId:1,movementX:-100,movementY:0});controls.drag=null;return player.yaw-from})
    both('haze',0,()=>{look();return scene.fog.density})
    // Sliding, on one even hill at each end of the range.
@@ -263,7 +263,7 @@ const parts={
    const page=await tools()
    for(const id of ids.filter((_,i)=>i%3===n)){
     await refreshing(page,()=>page.evaluate(id=>skyboundDev.loadPreset(id),id))
-    const state=await page.evaluate(()=>({mode:game.session.mode,world:game.region.worldIndex,counts:[...game.closet.counts],tour:!!game.tour.active,lesson:!!document.querySelector('#lesson[open]'),crash:!!game.player.crash}))
+    const state=await page.evaluate(()=>({mode:game.session.mode,world:game.region.worldIndex,counts:game.closet.counts.slice(0,3),tour:!!game.tour.active,lesson:!!document.querySelector('#lesson[open]'),crash:!!game.player.crash}))
     const want={mode:0,world:0,tour:false,...expected[id]}
     for(const key of Object.keys(want))assert.deepEqual(state[key],want[key],id+' '+key)
     assert(!state.crash,id)
@@ -292,12 +292,12 @@ const parts={
   await showTools(page)
   const was=await page.evaluate(()=>was)
   await tab(page,'Collectibles')
-  await page.getByRole('button',{name:'One before Portal, 199 rings'}).click()
+  await page.getByRole('button',{name:'One before Portal, 199 rings'}).first().click()
   assert.match(await page.textContent('.dtStats'),/Rings 199\/300/)
   assert.deepEqual(await saveOf(page),real,'edits wait for Apply')
   await page.getByRole('button',{name:'Discard'}).click()
   assert.match(await page.textContent('.dtStats'),/Rings [1-9]\/300/)
-  await page.getByRole('button',{name:'One before Portal, 199 rings'}).click()
+  await page.getByRole('button',{name:'One before Portal, 199 rings'}).first().click()
   await tab(page,'Campaign & Jigsaws')
   await page.getByRole('button',{name:'Complete All 28'}).click()
   assert.match(await page.textContent('.dtStats'),/Levels 28\/28/)
@@ -476,7 +476,7 @@ const parts={
    const {shapes,warp}=skyboundDev,{pos,player,platforms,keys,mechanics,rings}=game,out={gaps:[],pickup:[]}
    shapes.set({solid:true,pickup:true,gate:true})
    const box={x:0,z:244,y:305,w:4,d:4,kind:'house'},floor={x:0,y:300,z:250,w:80,d:80}
-   platforms.push(floor,box)
+   platforms.push(floor,box);game.collision.indexPlatforms()
    for(const [x,z,yaw,axis] of [[0,250,0,'z'],[-6,244,-Math.PI/2,'x']]){
     warp.place(x,300,z,yaw);keys.add('KeyW');for(let i=0;i<240;i++)step1();keys.clear()
     const face=axis==='z'?box.z+box.d/2:box.x-box.w/2
@@ -487,7 +487,7 @@ const parts={
    shapes.set({pickup:false,gate:false})
    const spots=()=>{const a=shapes.group.children[2].geometry.attributes.position,l=[];for(let i=0;i<a.count;i++)l.push([a.getX(i),a.getY(i),a.getZ(i)]);return l}
    out.corner=spots().some(([x,y,z])=>Math.hypot(x-2,y-305,z-246)<.001)
-   platforms.splice(platforms.indexOf(floor),2)
+   platforms.splice(platforms.indexOf(floor),2);game.collision.indexPlatforms()
    // The drawn pickup ring is the distance that collects.
    shapes.set({solid:false,pickup:true})
    const r=rings.find(r=>r.visible).position;warp.place(r.x+30,r.y+20,r.z)
@@ -578,7 +578,7 @@ const parts={
    const {shapes,warp}=skyboundDev,{pos,player,platforms,charging,collision,session}=game,out={}
    const read=(child,n)=>{const a=shapes.group.children[child].geometry.attributes.position,l=[];for(let i=0;i<a.count;i++)l.push([a.getX(i),a.getY(i),a.getZ(i)]);return l}
    // Real jumps either side of the drawn line, straight on and at an angle.
-   const deck={x:0,y:300,z:0,w:30,d:20,kind:'deck'};platforms.push(deck)
+   const deck={x:0,y:300,z:0,w:30,d:20,kind:'deck'};platforms.push(deck);collision.indexPlatforms()
    const jump=(x,z,vx,vz)=>{warp.place(x,300,z,Math.atan2(-vx,-vz));ticks(2);pos.set(x,300,z);player.vx=vx;player.vz=vz;player.edgeTime=0;player.contact=1;game.keys.add('KeyW');ticks(1);const armed=player.edgeTime>0;charging.pressJump();ticks(1);game.keys.clear();return [armed,player.vy]}
    shapes.set({edge:true});const line=15-1.18
    out.line=read(0).some(([x,y])=>Math.abs(x-line)<.001&&Math.abs(y-300.04)<.001)
@@ -588,7 +588,7 @@ const parts={
    // A start deck never arms, so it has no band.
    const bands=()=>read(0).filter(([,y])=>Math.abs(y-300.04)<.001).length
    deck.kind='start';shapes.set({});out.start=[bands(),jump(line+.05,0,8,0)[0]]
-   platforms.splice(platforms.indexOf(deck),1)
+   platforms.splice(platforms.indexOf(deck),1);collision.indexPlatforms()
    // Each arrow on open ground is somewhere the game agrees with.
    warp.toLandmark(0,3);shapes.set({});const arrows=read(2);out.arrows=arrows.length/6;out.wrong=0
    const floor=(()=>{warp.toCoords(-8,NaN,-247);ticks(90);return player.ground})();out.floor=floor.kind

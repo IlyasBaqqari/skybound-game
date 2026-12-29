@@ -1,10 +1,11 @@
 import * as T from 'three'
 import { randomFrom, detail, mood } from '../../core/art.js'
 import { climates, display } from '../../core/climate.js'
+import { makeBalloon } from './balloon.js'
 import { cloud } from '../../core/shapes.js'
 
 export function createSky({ geometry, scene, getFocus }) {
-  const { group, mesh, box, navy, orange, batch } = geometry
+  const { group, orange, batch } = geometry
   const random = randomFrom(29)
 
   const air = {
@@ -17,7 +18,7 @@ export function createSky({ geometry, scene, getFocus }) {
 
   // Two ranges of far mountains wrap the horizon. Their tones already include
   // the distance, so they stay readable at any fog density.
-  function range(radius, base, peak, seed) {
+  function range(radius, base, peak, seed, density = 0) {
     const across = 420,
       up = 14,
       position = [],
@@ -28,7 +29,7 @@ export function createSky({ geometry, scene, getFocus }) {
       const a = (i / across) * Math.PI * 2
       // Folding a wave at zero gives sharp crests with rounded valleys between.
       const ridge = (f, s, lean = 0) => 1 - Math.abs(at(a + lean, f, s))
-      const big = 0.46 + 0.2 * at(a, 5, 1) + 0.12 * at(a, 11, 2.3)
+      const big = 0.46 + density + 0.2 * at(a, 5, 1) + 0.12 * at(a, 11, 2.3)
       const crest =
         Math.max(
           0.12,
@@ -65,32 +66,33 @@ export function createSky({ geometry, scene, getFocus }) {
     g.computeVertexNormals()
     return g
   }
+  const rangeMaterial = () =>
+    new T.ShaderMaterial({
+      side: T.DoubleSide,
+      uniforms: { ...air, body: { value: new T.Vector3() } },
+      vertexShader: `attribute float level;varying float l;varying vec3 n,p;
+    void main(){l=level;n=normal;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `uniform vec3 horizon,body,toLight,lit;uniform sampler2D noise;varying float l;varying vec3 n,p;
+    void main(){
+    float turn=atan(p.x,p.z);
+    // Rock beds tilt across each face.
+    vec2 q=vec2(turn*3.2+p.y*.0035,p.y*.009-turn*1.2);
+    float rough=texture2D(noise,q).r,chips=texture2D(noise,q*2.3).r;
+    // Distance evens out the folds, so spurs don't turn into stripes.
+    vec3 m=normalize(normalize(n)+vec3(-p.x,240.,-p.z)*.0022);
+    float sun=smoothstep(-.2,.5,dot(m,toLight)+.5*(rough-.5)+.2*(chips-.5));
+    vec3 c=body*mix(.9,1.08,sun)*(.94+.1*chips);
+    float snow=smoothstep(.52,.57,l+.26*(rough-.5)+.1*(chips-.5));
+    c=mix(c,mix(body*1.12,lit,.2+.42*sun),snow*.8);
+    c=mix(horizon,c,smoothstep(.08,.5,l)*.92);
+    gl_FragColor=vec4(c,1.);
+    }`,
+    })
   const ranges = [
     [range(660, -70, 230, 1.7), 1],
     [range(585, -80, 158, 4.1), 0],
   ].map(([g, tone]) => {
-    const material = new T.ShaderMaterial({
-      side: T.DoubleSide,
-      uniforms: { ...air, body: { value: new T.Vector3() } },
-      vertexShader: `attribute float level;varying float l;varying vec3 n,p;
- void main(){l=level;n=normal;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `uniform vec3 horizon,body,toLight,lit;uniform sampler2D noise;varying float l;varying vec3 n,p;
- void main(){
- float turn=atan(p.x,p.z);
- // Rock beds tilt across each face.
- vec2 q=vec2(turn*3.2+p.y*.0035,p.y*.009-turn*1.2);
- float rough=texture2D(noise,q).r,chips=texture2D(noise,q*2.3).r;
- // Distance evens out the folds, so spurs don't turn into stripes.
- vec3 m=normalize(normalize(n)+vec3(-p.x,240.,-p.z)*.0022);
- float sun=smoothstep(-.2,.5,dot(m,toLight)+.5*(rough-.5)+.2*(chips-.5));
- vec3 c=body*mix(.9,1.08,sun)*(.94+.1*chips);
- float snow=smoothstep(.52,.57,l+.26*(rough-.5)+.1*(chips-.5));
- c=mix(c,mix(body*1.12,lit,.2+.42*sun),snow*.8);
- c=mix(horizon,c,smoothstep(.08,.5,l)*.92);
- gl_FragColor=vec4(c,1.);
- }`,
-    })
-    const m = new T.Mesh(g, material)
+    const m = new T.Mesh(g, rangeMaterial())
     m.userData.tone = tone
     m.renderOrder = -9 - tone * 0.5
     m.frustumCulled = false
@@ -98,7 +100,7 @@ export function createSky({ geometry, scene, getFocus }) {
     return m
   })
 
-  const scenery = group(scene)
+  const balloons = group(scene)
 
   // Clouds are instanced puffs grouped into banks. The shader carries each bank
   // along the wind, lets its puffs swell and settle, and melts it away before it
@@ -179,7 +181,7 @@ export function createSky({ geometry, scene, getFocus }) {
     })
   const still = cloudMaterial()
 
-  function cloudBatch(g, material = still) {
+  function cloudBatch(g, material = still, rand = random) {
     const puffs = g.children.slice()
     g.clear()
     const base = cloud(),
@@ -194,7 +196,7 @@ export function createSky({ geometry, scene, getFocus }) {
     fill('at', 3, (o) => o.position.toArray())
     fill('size', 3, (o) => o.scale.toArray())
     fill('bank', 4, (o) => o.userData.bank ?? [...o.position.toArray(), o.scale.x])
-    fill('whim', 2, () => [random(), random()])
+    fill('whim', 2, () => [rand(), rand()])
     merged.instanceCount = puffs.length
     const layer = new T.Mesh(merged, material)
     layer.frustumCulled = false
@@ -208,13 +210,14 @@ export function createSky({ geometry, scene, getFocus }) {
     turn = new T.Matrix4(),
     ball = new T.Sphere(),
     round = (v) => v - span * Math.floor(v / span)
+  const drifting = []
   function gather(camera) {
     camera.updateMatrixWorld()
     view.setFromProjectionMatrix(
       turn.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
-    for (const { visible, children } of [clouds, tradeClouds]) {
-      if (!visible) continue
+    for (const { visible, children } of drifting) {
+      if (!visible || !children.length) continue
       const { geometry, userData } = children[0],
         lists = Object.values(geometry.attributes).filter((a) => a.isInstancedBufferAttribute)
       userData.all ??= lists.map((a) => a.array.slice())
@@ -249,7 +252,7 @@ export function createSky({ geometry, scene, getFocus }) {
 
   // A broad heap with smaller puffs boiling off the top and a trail downwind.
   const BANK = 15
-  function puffs(g, x, y, z, size, tall) {
+  function puffs(g, x, y, z, size, tall, rand = random) {
     const bank = [x, y, z, size]
     const put = (dx, dy, dz, w, h, d) => {
       const o = new T.Object3D()
@@ -260,20 +263,20 @@ export function createSky({ geometry, scene, getFocus }) {
     }
     for (let j = 0; j < 5; j++) {
       const t = (j - 2) / 2,
-        h = tall * (1 - 0.55 * t * t) * (0.7 + 0.4 * random())
-      const w = (1 - 0.4 * t * t) * (0.85 + 0.35 * random())
-      put(t * 1.9, h * 0.34, (random() - 0.5) * 0.8, w, h, w * 0.9)
+        h = tall * (1 - 0.55 * t * t) * (0.7 + 0.4 * rand())
+      const w = (1 - 0.4 * t * t) * (0.85 + 0.35 * rand())
+      put(t * 1.9, h * 0.34, (rand() - 0.5) * 0.8, w, h, w * 0.9)
     }
     for (let j = 0; j < 7; j++) {
-      const t = random() * 2 - 1,
-        r = 0.34 + 0.3 * random()
-      const lift = tall * (0.62 + 0.5 * random()) * (1 - 0.7 * t * t)
-      put(t * 1.7, lift, (random() - 0.5) * 1.1, r, r * tall * 0.95, r)
+      const t = rand() * 2 - 1,
+        r = 0.34 + 0.3 * rand()
+      const lift = tall * (0.62 + 0.5 * rand()) * (1 - 0.7 * t * t)
+      put(t * 1.7, lift, (rand() - 0.5) * 1.1, r, r * tall * 0.95, r)
     }
-    const tail = random() < 0.5 ? -1 : 1
+    const tail = rand() < 0.5 ? -1 : 1
     for (let j = 0; j < 3; j++) {
       const r = 0.42 - 0.1 * j
-      put(tail * (2.5 + j * 0.62), tall * 0.1, (random() - 0.5) * 0.7, r * 1.3, r * tall * 0.5, r)
+      put(tail * (2.5 + j * 0.62), tall * 0.1, (rand() - 0.5) * 0.7, r * 1.3, r * tall * 0.5, r)
     }
   }
 
@@ -307,67 +310,46 @@ export function createSky({ geometry, scene, getFocus }) {
       [-520, 263, 0, 379, 10],
     ]),
   )
+  // Clouds in these groups cross the sky. Each group holds one batch of whole banks.
+  drifting.push(clouds, tradeClouds)
 
-  function balloon(x, y, z, s, c) {
-    const g = group(scenery, x, y, z)
-    g.scale.setScalar(s)
-    const gores = 12
-    for (let i = 0; i < gores; i++) {
-      const profile = [
-        // Closed at the mouth, since nothing is drawn inside.
-        [0, -2.05],
-        [0.44, -2.2],
-        [0.72, -1.7],
-        [1.2, -1.05],
-        [1.6, -0.3],
-        [1.76, 0.45],
-        [1.62, 1.15],
-        [1.18, 1.7],
-        [0.6, 1.97],
-        [0, 2.04],
-      ].map((p) => new T.Vector2(...p))
-      mesh(
-        g,
-        new T.LatheGeometry(profile, 3, (i * Math.PI * 2) / gores, (Math.PI * 2) / gores),
-        i % 3 === 0 ? 0xfff0cf : i % 3 === 1 ? c : 0x2c6f86,
-        0,
-        0,
-        0,
-      )
-    }
-    for (const k of [-1, 1])
-      for (const l of [-1, 1]) {
-        const rope = mesh(
-          g,
-          new T.CylinderGeometry(0.018, 0.018, 0.95, 5),
-          navy,
-          k * 0.34,
-          -2.6,
-          l * 0.34,
-        )
-        rope.rotation.z = -k * 0.06
-      }
-    box(g, 0xa9683a, 0, -3.25, 0, 0.84, 0.6, 0.84, 0.1)
-    box(g, 0x6f4327, 0, -2.94, 0, 0.94, 0.12, 0.94, 0.05)
-  }
   // A few, well above the peaks and far apart.
-  balloon(-110, 178, -300, 7, orange)
-  balloon(290, 196, -70, 6.5, 0xe4574a)
-  balloon(-270, 188, 150, 7, orange)
-  balloon(130, 205, 290, 6.5, 0xe4574a)
-  batch(scenery)
+  for (const [x, y, z, size, color] of [
+    [-110, 178, -300, 7, orange],
+    [290, 196, -70, 6.5, 0xe4574a],
+    [-270, 188, 150, 7, orange],
+    [130, 205, 290, 6.5, 0xe4574a],
+  ]) {
+    const g = group(balloons, x, y, z)
+    g.scale.setScalar(size)
+    makeBalloon(geometry, g, color)
+  }
+  batch(balloons)
 
-  function setClimate(index) {
-    const c = climates[index]
-    display(c.horizon, air.horizon.value)
-    display(c.cloud[0], air.lit.value)
-    display(c.cloud[1], air.shade.value)
-    air.toLight.value.set(...c.from).normalize()
+  // Take on a look: a climate, or a world file's own version of one.
+  function setClimate(look, far = true) {
+    display(look.horizon, air.horizon.value)
+    display(look.cloud[0], air.lit.value)
+    display(look.cloud[1], air.shade.value)
+    air.toLight.value.set(...look.from).normalize()
     for (const m of ranges) {
-      display(c.ridge[m.userData.tone], m.material.uniforms.body.value)
-      m.visible = index < 2
+      display(look.ridge[m.userData.tone], m.material.uniforms.body.value)
+      m.visible = far
     }
   }
-  setClimate(0)
-  return { scenery, clouds, cloudBatch, tradeClouds, puffs, setClimate, gather }
+  setClimate(climates[0])
+  return {
+    air,
+    balloons,
+    clouds,
+    tradeClouds,
+    drifting,
+    cloudMaterial,
+    cloudBatch,
+    puffs,
+    range,
+    rangeMaterial,
+    setClimate,
+    gather,
+  }
 }

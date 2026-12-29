@@ -1,6 +1,8 @@
 import { levelKey, medals, order, sets } from '../levels/campaign.js'
 import { hasLesson } from '../levels/lessons.js'
-import { worlds } from '../worlds/shared/portal.js'
+import { contains } from '../worlds/shared/areas.js'
+import { legacyCount, worlds } from '../worlds/registry.js'
+import { progressKey, recordKey } from '../worlds/format/progress.js'
 import { sliceSlotCost } from '../player/abilities.js'
 import { equipmentKey } from '../player/equipment.js'
 import { SAVE_VERSION, autoRunKey, isChoice, isGameKey, versionKey } from '../core/save.js'
@@ -26,7 +28,9 @@ const SHAPES = {
   [JOURNEY]: isObject,
   [LESSONS]: Array.isArray,
 }
-const isRecord = (key) => /^(valley-|skybound-(rift|isles)-(run|flight)-)/.test(key)
+const isRecord = (key) =>
+  /^(valley-|skybound-(rift|isles)-(run|flight)-)/.test(key) ||
+  worlds.slice(legacyCount).some(({ id }) => key.startsWith(recordKey(id, '')))
 
 // Edits collect in a draft. Apply writes them together, then the page reloads
 // so the game reads the new save the way a player's browser would.
@@ -54,7 +58,8 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
       index,
       name: area.name,
       color: area.color,
-      ids: rings.filter((r) => r.area === area).map((r) => r.ringId),
+      // Studio groups rings by its own areas, and keeps the original here.
+      ids: rings.filter((r) => (r.sourceArea ?? r.area) === area).map((r) => r.ringId),
     }))
   }
   // Only needed when the tools open during training, before Highland exists.
@@ -72,7 +77,36 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
     menu()
     return true
   }
+  // World files keep their own saves, listing the ids that were found.
+  const isFile = (world) => world >= legacyCount
+  const fileKey = (world) => progressKey(worlds[world].id)
+  const fileSave = (world) => ({ found: [], pieces: [], ...parse(get(fileKey(world)), {}) })
+  const setFile = (world, patch) => {
+    const saved = { ...fileSave(world), ...patch }
+    set(fileKey(world), saved.found.length + saved.pieces.length ? JSON.stringify(saved) : null)
+  }
+  const collected = (world) =>
+    isFile(world) ? fileSave(world).found : wardrobe()[CURRENCIES[world]]
+  const setCollected = (world, ids) =>
+    isFile(world) ? setFile(world, { found: ids }) : setWardrobe({ [CURRENCIES[world]]: ids })
+  // Where places overlap, the one listed last wins, as in the game.
+  function fileCatalog({ file }) {
+    const places = (file.places ?? []).map(({ name, color, shape, at, size }, index) => ({
+      index,
+      name,
+      color,
+      ids: [],
+      zone: { shape, x: at[0], y: at[1], z: at[2], w: size[0], h: size[1], d: size[2] },
+    }))
+    const rest = { index: places.length, name: 'Open ground', color: '#ffbb00', ids: [] }
+    for (const { id, at } of file.collectibles ?? []) {
+      const point = { x: at[0], y: at[1], z: at[2] }
+      ;(places.findLast((a) => contains(a.zone, point)) ?? rest).ids.push(id)
+    }
+    return [...places, rest]
+  }
   function catalog(world) {
+    if (isFile(world)) return fileCatalog(worlds[world])
     if (!world) {
       ensureHighland()
       return highland
@@ -87,32 +121,41 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
   }
 
   function areaStats(world) {
-    const collected = new Set(wardrobe()[CURRENCIES[world]])
+    const owned = new Set(collected(world))
     return catalog(world).map(({ index, name, color, ids }) => ({
       index,
       name,
       color,
       total: ids.length,
-      found: ids.filter((id) => collected.has(id)).length,
+      found: ids.filter((id) => owned.has(id)).length,
     }))
   }
   function setCount(world, count) {
     const target = Math.max(0, Math.min(worlds[world].total, Math.round(count) || 0))
     const all = catalog(world).flatMap((a) => a.ids)
     const known = new Set(all)
-    const ids = new Set(wardrobe()[CURRENCIES[world]].filter((id) => known.has(id)))
+    const ids = new Set(collected(world).filter((id) => known.has(id)))
     for (const id of all) if (ids.size < target) ids.add(id)
-    setWardrobe({ [CURRENCIES[world]]: [...ids].slice(0, target) })
+    setCollected(world, [...ids].slice(0, target))
   }
   function setAreaCount(world, index, count) {
     const area = catalog(world).find((a) => a.index === index)
     const own = new Set(area.ids)
-    const kept = wardrobe()[CURRENCIES[world]].filter((id) => !own.has(id))
-    setWardrobe({ [CURRENCIES[world]]: [...kept, ...area.ids.slice(0, Math.max(0, count))] })
+    const kept = collected(world).filter((id) => !own.has(id))
+    setCollected(world, [...kept, ...area.ids.slice(0, Math.max(0, count))])
   }
 
-  const bits = (world) => Number(get(tide.stats[world].key)) || 0
-  const setBits = (world, value) => set(tide.stats[world].key, value ? String(value) : null)
+  // Which pieces are held, one bit each in the order the world lists them.
+  const pieceIds = (world) => (worlds[world].file.puzzle?.pieces ?? []).map((p) => p.id)
+  function bits(world) {
+    if (!isFile(world)) return Number(get(tide.stats[world].key)) || 0
+    const { pieces } = fileSave(world)
+    return pieceIds(world).reduce((all, id, i) => all | (Number(pieces.includes(id)) << i), 0)
+  }
+  function setBits(world, value) {
+    if (!isFile(world)) return set(tide.stats[world].key, value ? String(value) : null)
+    setFile(world, { pieces: pieceIds(world).filter((_, i) => value & (1 << i)) })
+  }
   const setPuzzleCount = (world, count) => setBits(world, (1 << count) - 1)
   const togglePiece = (world, piece) => setBits(world, bits(world) ^ (1 << piece))
 
@@ -200,15 +243,43 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
     draft.clear()
   }
 
+  // Studio plays with a finished save. Returns whether one had to be written.
+  function finish(preset) {
+    const finished = () => {
+      const { counts, slots, cleared } = snapshot()
+      return (
+        journey().phase === 'ready' &&
+        slots === 3 &&
+        cleared === medals.length &&
+        worlds.slice(0, legacyCount).every(({ goal }, i) => counts[i] >= goal) &&
+        preset.kit.every((id) => parse(get(equipmentKey), {}).owned?.includes(id))
+      )
+    }
+    if (finished()) return false
+    loadPreset(preset)
+    const ready = finished()
+    if (ready) {
+      writeSave(JSON.parse(exportJson()))
+      backup.adopt()
+    }
+    draft.clear()
+    return ready
+  }
+
   function snapshot() {
     const data = wardrobe()
-    const counts = CURRENCIES.map((name) => data[name].length)
-    const puzzles = tide.stats.map(({ power, place, total }, world) => {
+    const counts = worlds.map((_, world) => collected(world).length)
+    const filed = worlds.slice(legacyCount).map(({ name, file }) => ({
+      power: file.puzzle?.name ?? 'No puzzle',
+      place: name,
+      total: file.puzzle?.pieces?.length ?? 0,
+    }))
+    const puzzles = [...tide.stats, ...filed].map(({ power, place, total }, world) => {
       const owned = bits(world)
       const count = owned.toString(2).split('1').length - 1
       return { power, place, total, bits: owned, count }
     })
-    const solved = puzzles.filter((p) => p.count === p.total).length
+    const solved = puzzles.filter((p, i) => i < legacyCount && p.count === p.total).length
     return {
       counts,
       puzzles,
@@ -245,6 +316,7 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
     exportJson,
     importJson,
     apply,
+    finish,
     snapshot,
     discard: () => draft.clear(),
     get changes() {

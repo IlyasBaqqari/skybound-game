@@ -52,39 +52,40 @@ export const molten = `vec3 molten(float heat){
  return mix(c,vec3(1.,.95,.62),smoothstep(.8,1.05,heat));
 }`
 
-export function islandEffects(scene) {
-  const root = new T.Group()
-  root.position.set(brasaX, lavaY, brasaZ)
-  scene.add(root)
-  const uniforms = {
-    t: { value: 0 },
-    mist: { value: 0 },
-    haze: { value: scene.fog.color },
-    noise: { value: noiseBlock() },
-  }
-  // A slow, heavy swell rolls under the crust.
-  const swell = (x, z, t) => 0.3 * sin(x * 0.16 + t * 0.55) + 0.24 * sin(z * 0.21 - t * 0.43)
-  const lava = new T.Mesh(
-    new T.RingGeometry(0.01, lake, 64, 20).rotateX(-PI / 2),
-    new T.ShaderMaterial({
-      uniforms,
-      vertexShader: `uniform float t;varying vec3 at;varying vec2 v;
+// Molten rock with a drifting crust. Give a radius for a round lake that turns and
+// swells, or none for a pool of any shape.
+export function lavaMaterial(scene, radius) {
+  return new T.ShaderMaterial({
+    uniforms: {
+      t: { value: 0 },
+      mist: { value: 0 },
+      haze: { value: scene.fog.color },
+      noise: { value: noiseBlock() },
+    },
+    defines: radius ? { LAKE: radius.toFixed(1) } : {},
+    vertexShader: `uniform float t;varying vec3 at;varying vec2 v;
  void main(){
  v=position.xz;
  vec3 p=position;
- float calm=1.-smoothstep(34.,41.,length(v));
+ #ifdef LAKE
+ float calm=1.-smoothstep(LAKE-7.,LAKE,length(v));
  p.y+=calm*(.3*sin(p.x*.16+t*.55)+.24*sin(p.z*.21-t*.43))-.1;
+ #endif
  at=(modelMatrix*vec4(p,1.)).xyz;
  gl_Position=projectionMatrix*viewMatrix*vec4(at,1.);}`,
-      fragmentShader: `uniform float t,mist;uniform vec3 haze;uniform highp sampler3D noise;
+    fragmentShader: `uniform float t,mist;uniform vec3 haze;uniform highp sampler3D noise;
 varying vec2 v;varying vec3 at;
 ${molten}
 vec2 hash(vec2 p){p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)));return fract(sin(p)*43758.5453);}
 void main(){
- float r=length(v);
+ vec2 q=v;
+ float rim=0.;
+ #ifdef LAKE
  // The whole lake turns slowly, faster in the middle, and folds as it goes.
- float turn=t*.035*(1.2-r/41.);
- vec2 q=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*v;
+ float r=length(v),turn=t*.035*(1.2-r/LAKE);
+ q=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*v;
+ rim=.3*smoothstep(LAKE-9.,LAKE,r);
+ #endif
  vec3 fold=vec3(q*.021,t*.018);
  vec2 bend=vec2(texture(noise,fold).r,texture(noise,fold+.37).r)-.5;
  q=q*.155+bend*1.5+vec2(0.,t*.03);
@@ -102,7 +103,7 @@ void main(){
  float fine=texture(noise,vec3(v*.55,.3+t*.02)).r;
  // Hot patches swell up from below and melt the crust away.
  float well=texture(noise,vec3(v*.013+3.1,t*.035)).r;
- float open=.07+.42*smoothstep(.5,.85,well)+.3*smoothstep(32.,41.,r)+.12*(rough-.5);
+ float open=.07+.42*smoothstep(.5,.85,well)+rim+.12*(rough-.5);
  float crust=smoothstep(open,open+.075,gap+.1*(fine-.5));
  float stream=texture(noise,vec3(q*.55+bend*3.,t*.09)).r;
  float heat=.84-smoothstep(0.,open+.12,gap)*.4+.62*(stream-.5)+.1*well;
@@ -118,8 +119,20 @@ void main(){
  gl_FragColor=vec4(mix(haze,color,exp(-pow(eye*mist,2.))),1.);
  #include <colorspace_fragment>
 }`,
-    }),
+  })
+}
+
+export function islandEffects(scene) {
+  const root = new T.Group()
+  root.position.set(brasaX, lavaY, brasaZ)
+  scene.add(root)
+  // A slow, heavy swell rolls under the crust.
+  const swell = (x, z, t) => 0.3 * sin(x * 0.16 + t * 0.55) + 0.24 * sin(z * 0.21 - t * 0.43)
+  const lava = new T.Mesh(
+    new T.RingGeometry(0.01, lake, 64, 20).rotateX(-PI / 2),
+    lavaMaterial(scene, lake),
   )
+  const { uniforms } = lava.material
   root.add(lava)
 
   // Bubbles push up through the melt, stretch thin and burst.

@@ -1,3 +1,6 @@
 dist/
 test-artifacts/
 .playwright/
+src/worlds/files/
+src/studio/templates/
+*.md

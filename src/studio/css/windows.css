@@ -1,0 +1,681 @@
+/* Windows over the editor, and the main menu that fills the page. */
+dialog {
+  width: min(920px, 92vw);
+  max-height: 88vh;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--round-l);
+  background: var(--deep);
+  box-shadow: 0 30px 90px #0a1f27a6;
+  color: var(--cream);
+  pointer-events: auto;
+}
+dialog::backdrop {
+  background: #10272f8c;
+  backdrop-filter: blur(6px);
+}
+dialog.small {
+  width: min(480px, 94vw);
+}
+.dialogHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.dialogHead h2 {
+  margin: 0 auto 0 0;
+  font-size: 34px;
+}
+.dialogHead button:not(.iconOnly) {
+  height: 40px;
+}
+.dialogHead .iconOnly {
+  width: 40px;
+  height: 40px;
+}
+.small > .row,
+#newForm > .row,
+#renameForm > .row {
+  margin: 18px 0 0;
+}
+.small .row button {
+  height: 42px;
+}
+
+/* The main menu. */
+#browser {
+  flex-direction: column;
+  width: min(1080px, 94vw);
+  height: 88vh;
+}
+#browser[open] {
+  display: flex;
+}
+#menuLogo,
+#browser.full #menuTitle {
+  display: none;
+}
+#browser.full {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  padding: 30px max(28px, calc(50vw - 610px)) 0;
+  border: none;
+  border-radius: 0;
+  background: radial-gradient(ellipse at 50% -10%, #2c5560, var(--deep) 62%);
+}
+#browser.full #menuLogo {
+  display: block;
+}
+#menuLogo .logo {
+  display: block;
+  width: 330px;
+  height: auto;
+  stroke: none;
+}
+.menuTools {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.menuTools > * {
+  margin: 0;
+}
+.menuTools .searchBox {
+  flex: 1;
+}
+.menuTools input {
+  height: 40px;
+}
+.menuTools .segmented button {
+  min-height: 34px;
+  padding-inline: 16px;
+}
+#catalogue {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -10px;
+  padding: 0 10px 84px;
+  overflow: hidden auto;
+}
+#catalogue section {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  padding: 18px 0 6px;
+}
+#catalogue h2 {
+  grid-column: 1/-1;
+  margin: 0;
+  font-size: 24px;
+}
+.empty {
+  padding: 60px 0;
+  color: var(--soft);
+  text-align: center;
+}
+.view {
+  display: block;
+  position: relative;
+  background-position: 50% 40%;
+  background-size: cover;
+}
+.legacy {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: #14292fd9;
+  color: var(--cream);
+  font-size: 12px;
+  font-weight: 700;
+}
+.sceneCard,
+.levelRow {
+  position: relative;
+  min-width: 0;
+}
+/* Cream cards, like the ones pinned to the game's levels board. */
+.sceneCard .openScene {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 7px 7px 11px;
+  border-radius: 8px;
+  background: var(--cream);
+  box-shadow: 0 7px 14px #0a202659;
+  color: #233f45;
+  text-align: left;
+  transition:
+    transform 0.2s cubic-bezier(0.3, 1.5, 0.5, 1),
+    box-shadow 0.2s;
+}
+.sceneCard .openScene:hover {
+  background: #fffaf0;
+  box-shadow: 0 14px 22px #0a202666;
+  transform: translateY(-4px);
+}
+.sceneCard .view {
+  aspect-ratio: 16 / 9;
+  margin-bottom: 8px;
+  border-radius: 4px;
+}
+.sceneCard :is(small, b, .view + small ~ span) {
+  display: block;
+  padding: 0 5px;
+}
+.sceneCard small {
+  color: #a5522a;
+  font-weight: 700;
+}
+.sceneCard b {
+  overflow: hidden;
+  font: var(--title);
+  font-size: 23px;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.sceneCard small ~ span {
+  color: #4d666a;
+  font-size: 13px;
+}
+.sceneCard em {
+  position: absolute;
+  left: 7px;
+  bottom: 7px;
+}
+.openScene em {
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+.pin {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  background: var(--dark);
+  opacity: 0;
+}
+.pin svg {
+  width: 17px;
+  height: 17px;
+}
+.pin.on svg {
+  fill: var(--gold);
+  stroke: var(--gold);
+}
+:is(.sceneCard, .levelRow):hover .pin,
+.pin:is(.on, :focus-visible) {
+  opacity: 1;
+}
+/* Managing a world is always in reach. Its pin sits beside it. */
+.pin.more {
+  opacity: 1;
+}
+.sceneCard .pin:not(.more) {
+  right: 46px;
+}
+#sceneMenu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 1px solid var(--line);
+  color: var(--cream);
+}
+#sceneMenu small {
+  display: block;
+  font-weight: 500;
+}
+#sceneMenu .note {
+  margin: 4px 11px 6px;
+}
+#deleteTitle {
+  overflow-wrap: anywhere;
+}
+#catalogue .rowHead {
+  display: flex;
+  grid-column: 1/-1;
+  align-items: center;
+  justify-content: space-between;
+}
+/* Levels, in sets that can be renamed, moved and filled. */
+#catalogue .levelSets {
+  display: block;
+}
+.setBoard {
+  columns: 3;
+  column-gap: 14px;
+  margin-top: 14px;
+}
+#catalogue .levelSet {
+  position: relative;
+  display: block;
+  margin-bottom: 14px;
+  padding: 8px;
+  border-radius: var(--round-m);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+  break-inside: avoid;
+}
+.levelSet header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.levelSet h3 {
+  flex: 1;
+  margin: 0;
+  padding: 0 6px;
+  font-size: 16px;
+  line-height: 32px;
+}
+.levelSet input:is(.setTitle, .setAbout) {
+  min-width: 0;
+  padding: 0 6px;
+  border-color: transparent;
+  background: none;
+}
+.levelSet input:is(.setTitle, .setAbout):enabled:is(:hover, :focus) {
+  background: var(--dark);
+}
+.setTitle {
+  flex: 1;
+  height: 32px;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+.setTitle:disabled {
+  opacity: 1;
+}
+.setAbout {
+  width: 100%;
+  height: 26px;
+  margin-bottom: 4px;
+  color: var(--soft);
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+.levelSet .small {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+  background: none;
+  color: var(--soft);
+}
+.levelSet .small:hover:enabled {
+  background: var(--control);
+  color: var(--ink);
+}
+.levelSet .small svg {
+  width: 16px;
+  height: 16px;
+}
+.grip {
+  flex: none;
+  width: 14px;
+  height: 22px;
+  background: radial-gradient(circle, var(--soft) 1.3px, transparent 1.8px) 0 0/6px 6px;
+  cursor: grab;
+  opacity: 0.6;
+}
+.levelRows {
+  min-height: 34px;
+}
+.levelRows .empty {
+  margin: 0;
+  padding: 7px;
+  border: 1px dashed var(--line);
+  border-radius: var(--round-s, 6px);
+}
+.levelRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  border-radius: 6px;
+}
+.levelRow[draggable='true'] {
+  cursor: grab;
+}
+.levelRow:is(:hover, :focus-within) {
+  background: var(--control);
+}
+.levelRow .openScene {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 6px;
+  background: none;
+  text-align: left;
+}
+.levelRow i {
+  flex: none;
+  min-width: 14px;
+  color: var(--tone);
+  font-style: normal;
+  font-weight: 700;
+  text-align: right;
+}
+.levelRow b {
+  flex: none;
+}
+.levelRow small {
+  overflow: hidden;
+  color: var(--soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.levelRow em {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+.levelRow .legacy {
+  position: static;
+  flex: none;
+  padding: 1px 7px;
+  background: var(--dark);
+  color: var(--soft);
+}
+.levelRow[draggable='true']:is(:hover, :focus-within) .legacy {
+  display: none;
+}
+/* The row's own tools stay out of the way until it is pointed at. */
+.levelRow select {
+  display: none;
+  flex: none;
+  width: 92px;
+  height: 26px;
+  margin: 0;
+  padding: 0 4px;
+  font-size: 12px;
+}
+.levelRow:is(:hover, :focus-within) select {
+  display: block;
+}
+.levelRow .pin {
+  position: static;
+  flex: none;
+  width: 26px;
+  min-height: 26px;
+  background: none;
+}
+/* Where whatever is being dragged would land. */
+.dropBefore,
+.dropAfter,
+.dropInto {
+  position: relative;
+}
+:is(.dropBefore, .dropAfter)::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  left: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.dropBefore::after {
+  top: -2px;
+}
+.dropAfter::after {
+  bottom: -2px;
+}
+.sceneCard:is(.dropBefore, .dropAfter)::after {
+  top: 0;
+  bottom: 0;
+  left: -9px;
+  right: auto;
+  width: 4px;
+  height: auto;
+}
+.sceneCard.dropAfter::after {
+  right: -9px;
+  left: auto;
+}
+#catalogue .dropInto {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+#menuUndo {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--round-m);
+  background: var(--dark);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 10px 26px #06161c99;
+  transform: translateX(-50%);
+}
+#menuUndo[hidden] {
+  display: none;
+}
+
+/* A new world or level. */
+#newName {
+  height: 44px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 10px;
+}
+.choice .segmented {
+  width: 290px;
+  margin: 0;
+}
+/* Places to start from, as pictures. */
+#newDialog {
+  width: min(760px, 94vw);
+}
+#newForm h3 {
+  margin: 14px 0 8px;
+}
+#newStart {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+#newStart button {
+  min-width: 0;
+  padding: 5px 5px 7px;
+}
+#newStart [hidden] {
+  display: none;
+}
+#newStart .view {
+  aspect-ratio: 4 / 3;
+  margin-bottom: 5px;
+  border-radius: 6px;
+}
+#newStart b {
+  font-size: 13px;
+}
+#newStart button.on {
+  background: var(--control);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+#newAbout {
+  margin: 8px 0 0;
+}
+@media (max-width: 640px) {
+  #newStart {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* World order and presets: a row each. */
+#orderState,
+#presetState,
+#mapCount {
+  color: var(--soft);
+}
+.orderCard,
+.presetRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 8px;
+  padding: 14px;
+  border-radius: var(--round-m);
+  background: var(--raised);
+}
+.orderMain {
+  flex: 1;
+  min-width: 0;
+}
+.orderMain b {
+  display: block;
+  font-size: 16px;
+}
+.orderMain p {
+  margin: 6px 0 0;
+}
+.orderEdit {
+  width: 270px;
+}
+.orderEdit label {
+  margin: 0 0 4px;
+}
+.orderEdit .fold {
+  margin-top: 6px;
+}
+.orderMove {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  width: 128px;
+}
+.orderMove button {
+  padding: 3px 6px;
+  font-size: 13px;
+}
+.orderMove button:nth-child(n + 3),
+#orderDrafts .orderMove button {
+  grid-column: 1/-1;
+}
+#presetNew label {
+  flex: 1;
+  margin: 0;
+}
+#presetNew {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#presetNew input {
+  flex: 1;
+}
+.presetRow {
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+}
+.presetRow > .shot {
+  flex: none;
+  width: 92px;
+}
+.presetRow > div,
+.presetRow.gone > span {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The full map, the keys and what was sent. */
+#mapDialog {
+  width: min(820px, calc(88vh - 120px), 94vw);
+}
+#bigMap {
+  display: block;
+  width: 100%;
+  border-radius: var(--round-m);
+  cursor: crosshair;
+}
+#mapCount b {
+  display: none;
+}
+#mapDialog .note {
+  margin-bottom: 0;
+}
+.helpGrid {
+  columns: 2;
+  column-gap: 36px;
+}
+.helpGrid > div {
+  break-inside: avoid;
+}
+.helpGrid h3 {
+  margin: 0 0 8px;
+  color: var(--gold);
+}
+.helpGrid dl {
+  display: grid;
+  grid-template-columns: 116px 1fr;
+  gap: 6px 12px;
+  margin: 0 0 20px;
+}
+.helpGrid dt {
+  display: flex;
+  gap: 3px;
+}
+.helpGrid dd {
+  margin: 0;
+}
+#published ul {
+  max-height: 40vh;
+  margin: 0 0 12px;
+  padding-left: 18px;
+  overflow: auto;
+}
+#publishedSkips:empty {
+  display: none;
+}
+@media (max-width: 1040px) {
+  #catalogue section {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .setBoard {
+    columns: 2;
+  }
+  .helpGrid {
+    columns: 1;
+  }
+}

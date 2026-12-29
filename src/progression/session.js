@@ -3,6 +3,8 @@ import { worldTour } from '../worlds/shared/tour.js'
 import { introduction, newLesson, clearLessons, teach } from '../levels/lessons.js'
 import { onboarding, names, best, clearTimes } from '../levels/campaign.js'
 import { makePortal } from '../worlds/shared/portal.js'
+import { clearProgress } from '../worlds/format/progress.js'
+import { worlds } from '../worlds/registry.js'
 import { showDesign } from '../cosmetics/outfits.js'
 import { wardrobe } from '../ui/wardrobe.js'
 import { baseFov } from '../core/camera.js'
@@ -40,11 +42,18 @@ export function createSession({
     region.selectedWorld = destination
     build(0)
     // Always arrive at the other portal, including the return to Highland Park.
+    if (!navigation.portalPad) return
     pos.set(navigation.portalPad.x, navigation.portalPad.y, navigation.portalPad.z)
     player.ground = navigation.portalPad
     player.safe = { ...navigation.portalPad, surface: navigation.portalPad }
     player.camY = player.apex = pos.y
-    player.yaw = runner.rotation.y = region.isles ? 0.79 : region.rift ? -0.785 : -1.59
+    player.yaw = runner.rotation.y = region.file
+      ? navigation.portalPad.heading
+      : region.isles
+        ? 0.79
+        : region.rift
+          ? -0.785
+          : -1.59
     player.pitch = region.rift ? 0.068 : 0.19
     if (!journey.seen(destination)) startTour()
   })
@@ -70,6 +79,7 @@ export function createSession({
         $('saveWarning').hidden = false
       }
       tide.reset()
+      clearProgress()
       equipment.reset()
       badges.reset()
       region.selectedWorld = 0
@@ -86,6 +96,7 @@ export function createSession({
   function updateAccess() {
     $('outfits').hidden = !journey.ready
   }
+  updateAccess()
 
   function beginGuide() {
     session.paused = true
@@ -113,7 +124,7 @@ export function createSession({
     transition.wipe = 0
     camera.fov = baseFov(camera.aspect)
     tide.showPieces(false)
-    tour.start(region.worldIndex)
+    tour.start(region.worldIndex, region.tour)
   }
 
   function playgroundCards() {
@@ -161,7 +172,16 @@ export function createSession({
   }
 
   function startGame() {
-    updateAccess()
+    // Developers can open any world file, even a draft: ?world=its-id
+    if (import.meta.env.DEV) {
+      const id = new URLSearchParams(location.search).get('world'),
+        index = worlds.findIndex((world) => world.id === id)
+      if (index >= 0) {
+        region.selectedWorld = index
+        build(0)
+        return
+      }
+    }
     if (journey.phase === 'welcome' || journey.phase === 'training') {
       if (journey.next) {
         build(journey.next)

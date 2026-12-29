@@ -6,14 +6,14 @@ import jump from '../../assets/puzzles/jump.svg'
 import dash from '../../assets/puzzles/dash.svg'
 import run from '../../assets/puzzles/run.svg'
 
-// Each world's puzzle is a drawing of the place with the badge it unlocks in the middle.
+// Each world's puzzle is a drawing of the place with the badge it unlocks in the middle, if any.
 const scenes = { jump, dash, surf: run }
 const width = 800,
   height = 600,
   columns = 4,
   cell = width / columns
 
-export function loadPicture(kind, ready) {
+export function loadPicture(place, kind, ready) {
   const scene = new Image()
   scene.onload = () => {
     const picture = document.createElement('canvas')
@@ -21,10 +21,10 @@ export function loadPicture(kind, ready) {
     picture.height = height
     const c = picture.getContext('2d')
     c.drawImage(scene, 0, 0, width, height)
-    drawBadge(c, kind)
+    if (kind) drawBadge(c, kind)
     ready(picture)
   }
-  scene.src = scenes[kind]
+  scene.src = scenes[place]
 }
 
 // The badge from the Gear menu, large, in front of the sun.

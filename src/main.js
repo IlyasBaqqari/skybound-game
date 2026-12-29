@@ -3,6 +3,8 @@ import { createLandscapePass } from './worlds/shared/landscape-pass.js'
 import { createNavigation } from './worlds/shared/navigation.js'
 import { createLayout } from './worlds/shared/layout.js'
 import { createFountains } from './worlds/shared/fountain.js'
+import { createSkyline } from './worlds/format/skyline.js'
+import { createStands } from './worlds/shared/stands.js'
 import { createWorldScene } from './worlds/shared/world-scene.js'
 import { createView } from './core/view.js'
 import { createFirstPerson } from './core/first-person.js'
@@ -45,6 +47,7 @@ import '../styles/hud.css'
 import '../styles/progression.css'
 import '../styles/tide.css'
 import { createRenderer } from './core/renderer.js'
+import { createPace } from './core/pace.js'
 import { createResolution } from './core/resolution.js'
 import { createLighting } from './core/lighting.js'
 import { createGeometry } from './core/geometry.js'
@@ -92,10 +95,14 @@ import { createAim } from './effects/aim.js'
 import { createSpeedEffects } from './effects/speed.js'
 import { createInstruments } from './ui/instruments.js'
 import { createRender } from './core/render.js'
+import { createWorldEdits } from './worlds/shared/edits.js'
+import { createCourse } from './worlds/format/course.js'
+import { createFileWorlds } from './worlds/format/world.js'
 import { createWorldBuilder } from './worlds/shared/build.js'
 import { createLoading } from './ui/loading.js'
 
-const loading = await createLoading()
+const inStudio = import.meta.env.DEV && import.meta.env.MODE === 'studio'
+const loading = await createLoading({ tip: !inStudio })
 
 // Live state is shared by reference. Position stays on the runner.
 const session = { mode: 0, paused: false }
@@ -105,12 +112,14 @@ const $ = (id) => document.getElementById(id)
 const display = createRenderer()
 const { scene, camera, renderer } = display
 const resolution = createResolution(renderer)
+const pace = createPace()
 
 function resize() {
   camera.aspect = innerWidth / innerHeight
   camera.fov = baseFov(camera.aspect)
   camera.updateProjectionMatrix()
   resolution.apply()
+  pace.reset()
   renderer.setSize(innerWidth, innerHeight)
 }
 window.onresize = resize
@@ -145,6 +154,11 @@ const region = {
   selectedWorld: 0,
   worldIndex: 0,
   limit: 320,
+  // Settings of the world file being played, if it is one. See worlds/format.
+  file: null,
+  climate: 'highland',
+  token: 'ring',
+  wide: false,
   islandRoutes: [],
 }
 
@@ -164,9 +178,10 @@ const takeoff = createTakeoff({ scene, spray, surface, fieldFloor })
 
 const { paving, roads } = createPaving({ region, session, mountain, collections })
 
-const { vegetation, sort: sortPlants } = createVegetation({
+const stands = createStands({ geometry, scene, runner })
+const { vegetation } = createVegetation({
   geometry,
-  scene,
+  stands,
   platforms,
   session,
   route,
@@ -175,7 +190,6 @@ const { vegetation, sort: sortPlants } = createVegetation({
   region,
   mountain,
   airSchool,
-  avatar,
 })
 
 // Optional local runs. Start at either mint gate. Each direction has its own record.
@@ -259,9 +273,20 @@ const practiceRuns = createPractice({
   trials,
   nearDeck: (value) => nearDeck(value),
   withinDeck: (value) => withinDeck(value),
+  pos,
+  course: () => levelCourse,
 })
 const { runs, practiceRecords, practice, checkPracticeGates, practiceLanding } = practiceRuns
-const navigation = createNavigation({ terrain, platforms, collections, runs, race, fieldFloor })
+const navigation = createNavigation({
+  terrain,
+  platforms,
+  collections,
+  runs,
+  race,
+  rings,
+  fieldFloor,
+  tint: (...at) => landscapeSource.tint(...at),
+})
 const input = createControls({ powerState, player, pos, abilities, $, session })
 const { cancelHold, resetInput, resume, keys, controls, forwardPress } = input
 const {
@@ -316,7 +341,13 @@ const finds = createFinds({
 })
 
 // Simulation and recovery share the same platform and floor objects.
-const chase = new FollowCamera(camera, { height, localPlatforms, inside, water })
+const chase = new FollowCamera(camera, {
+  height,
+  solid: () => terrain.surface.grid.volumeSolid,
+  localPlatforms,
+  inside,
+  water,
+})
 const recovery = createRecovery({
   player,
   suit,
@@ -341,7 +372,7 @@ const recovery = createRecovery({
   abilities,
   chargeFX,
   collision,
-  height,
+  surface,
   water,
   session,
   controls,
@@ -540,6 +571,20 @@ const flightGearControls = createFlight({
   landing,
 })
 
+// Levels built from a file run their own course.
+const levelCourse = createCourse({
+  region,
+  platforms,
+  race,
+  trials,
+  player,
+  pos,
+  terrain,
+  transition,
+  recovery,
+  gates,
+  feedback,
+})
 const { turn, boundaries } = createEdges({
   player,
   avatar,
@@ -720,7 +765,7 @@ const { course } = createCourses({
   superCourse,
   skyRace,
 })
-const { field, tint } = createLandscape({
+const landscapeSource = createLandscape({
   session,
   platforms,
   airSchool,
@@ -733,7 +778,9 @@ const { field, tint } = createLandscape({
   canyonBed,
   water,
   paving,
+  fileWorlds: () => fileWorlds,
 })
+const { field, tint } = landscapeSource
 const grass = createGrass({
   scene,
   surface,
@@ -872,7 +919,7 @@ const { animate, render } = createRender({
   transition,
   drawSuit: flightGearControls.drawSuit,
   runIncline,
-  sortPlants,
+  sortPlants: stands.sort,
   trimAreas: geometry.trimAreas,
   blocks,
   skyLayers,
@@ -880,7 +927,9 @@ const { animate, render } = createRender({
   resolution,
   firstPerson,
 })
+const skyline = createSkyline({ scene, skyLayers })
 const worldScene = createWorldScene({
+  skyline,
   display,
   lighting,
   skyLayers,
@@ -895,6 +944,7 @@ const worldScene = createWorldScene({
   avatar,
   session,
   showFountains: createFountains({ scene, waterMaterial }),
+  water,
 })
 const layout = createLayout({
   geometry,
@@ -923,6 +973,26 @@ const landscape = createLandscapePass({
   lightning,
   tide,
 })
+const fileWorlds = createFileWorlds({
+  display,
+  terrain,
+  landscapeSource,
+  geometry,
+  stands,
+  blocks,
+  world,
+  rings,
+  platforms,
+  collections,
+  abilities,
+  lightning,
+  tide,
+  practiceRuns,
+  course: () => levelCourse,
+  paving,
+  actor,
+  navigation,
+})
 const { build: buildWorld } = createWorldBuilder({
   closet,
   practiceRuns,
@@ -939,8 +1009,23 @@ const { build: buildWorld } = createWorldBuilder({
   portal,
   recovery,
   resume,
+  // Studio starts from the original worlds, and keeps these edits in its drafts.
+  edits: inStudio
+    ? null
+    : createWorldEdits({
+        blocks,
+        stands,
+        platforms,
+        abilities,
+        bolts,
+        tide,
+        region,
+        collision,
+        navigation,
+      }),
   finds,
   spares,
+  fileWorlds,
 })
 
 // Compile every shader while the screen is covered, including those of effects
@@ -948,86 +1033,21 @@ const { build: buildWorld } = createWorldBuilder({
 // first appears in.
 function build(value) {
   buildWorld(value)
+  pace.reset()
+  if (session.studio) return
   warmSound()
   renderer.compileAsync(scene, camera).then(() => {
     for (const program of renderer.info.programs) program.getUniforms()
   })
 }
 
-let previous = performance.now(),
-  acc = 0,
-  warmed = false,
-  settle = 0,
-  still = ''
-// Something covers the game and nothing behind it is moving.
-const behindScreen = () =>
-  !portal.busy &&
-  !tour.active &&
-  !transition.wipe &&
-  (closet.active ||
-    (session.paused && (!$('overlay').hidden || !!document.querySelector('dialog[open]'))))
-// Developer tools can change the world from behind their own window.
-for (const type of ['input', 'click', 'keyup'])
-  addEventListener(type, () => closet.active || (settle = Math.max(settle, 12)), true)
-
-function frame(now) {
-  if (loading.holding(now)) {
-    previous = now
-    requestAnimationFrame(frame)
-    return
-  }
-  waterMaterial.uniforms.time.value = now * 0.001
-  // The first frame can be stamped slightly before the clock started.
-  const dt = Math.min(0.1, Math.max(0, now - previous) / 1000)
-  previous = now
-  // Paint one fully covered frame before constructing the new scene.
-  if (transition.pendingLevel !== null) {
-    if (!advanceTransition(dt)) {
-      loading.wipe(dt)
-      requestAnimationFrame(frame)
-      return
-    }
-    acc = 0
-  } else if (tour.active) {
-    advanceTour(dt)
-  } else if (!session.paused) {
-    acc += dt * mechanics.time.scale
-    // Frame times wobble a little, more so where the clock is rounded. Take the same number
-    // of steps every frame unless time has really slipped, or everything shudders.
-    const due = acc * 120,
-      usual = Math.round(dt * mechanics.time.scale * 120)
-    let steps = Math.abs(due - usual - 0.5) < 1 ? usual : Math.max(0, Math.floor(due))
-    acc -= steps / 120
-    while (steps-- > 0 && !session.paused) step(1 / 120)
-    animate(now)
-    finds.draw(now * 0.001)
-  }
-
-  // The world stands still behind a menu, so there's no need to keep drawing it. The last
-  // picture stays up until something is pressed or the window changes size.
-  const { width, height } = renderer.domElement,
-    picture = behindScreen() ? width + 'x' + height : ''
-  if (!picture || picture !== still) settle = closet.active ? 1 : 12
-  if (settle > 0) render(now, dt)
-  settle--
-  still = picture
-  loading.wipe(dt)
-  // Get the wardrobe ready while the loading screen still covers everything, or its first
-  // visit would stall.
-  if (!warmed) closet.warm()
-  warmed = true
-  requestAnimationFrame(frame)
-}
-
-startGame()
-loading.built()
-cutAhead()
-requestAnimationFrame(frame)
-
-// Developer tools, only under `npm run dev:tools`. Builds drop this block.
-if (import.meta.env.DEV && import.meta.env.MODE === 'devtools') {
-  import('./dev/tools.js').then(({ mountDevTools }) =>
-    mountDevTools({
+// Developer tools, only under `npm run dev:tools` and in Studio's playtests.
+// Builds drop this function and everything it imports.
+async function devTools(options) {
+  if (!import.meta.env.DEV) return
+  const { mountDevTools } = await import('./dev/tools.js')
+  return mountDevTools(
+    {
       $,
       scene,
       camera,
@@ -1069,6 +1089,135 @@ if (import.meta.env.DEV && import.meta.env.MODE === 'devtools') {
       hud,
       beginGuide,
       startTour,
-    }),
+    },
+    options,
   )
 }
+
+let studio
+let previous = performance.now(),
+  acc = 0,
+  warmed = false,
+  settle = 0,
+  still = ''
+// Something covers the game and nothing behind it is moving.
+const behindScreen = () =>
+  !portal.busy &&
+  !tour.active &&
+  !transition.wipe &&
+  (closet.active ||
+    (session.paused && (!$('overlay').hidden || !!document.querySelector('dialog[open]'))))
+// Developer tools can change the world from behind their own window.
+for (const type of ['input', 'click', 'keyup'])
+  addEventListener(type, () => closet.active || (settle = Math.max(settle, 12)), true)
+
+function frame(now) {
+  requestAnimationFrame(frame)
+  if (loading.holding(now)) {
+    previous = now
+    return
+  }
+  if (pace.skip(now)) return
+  waterMaterial.uniforms.time.value = now * 0.001
+  // The first frame can be stamped slightly before the clock started.
+  const dt = Math.min(0.1, Math.max(0, now - previous) / 1000)
+  previous = now
+  if (studio?.frame(now, dt)) {
+    loading.wipe(dt)
+    return
+  }
+  // Paint one fully covered frame before constructing the new scene.
+  if (transition.pendingLevel !== null) {
+    if (!advanceTransition(dt)) {
+      loading.wipe(dt)
+      return
+    }
+    acc = 0
+  } else if (tour.active) {
+    advanceTour(dt)
+  } else if (!session.paused) {
+    acc += dt * mechanics.time.scale
+    // Frame times wobble a little, more so where the clock is rounded. Take the same number
+    // of steps every frame unless time has really slipped, or everything shudders.
+    const due = acc * 120,
+      usual = Math.round(dt * mechanics.time.scale * 120)
+    let steps = Math.abs(due - usual - 0.5) < 1 ? usual : Math.max(0, Math.floor(due))
+    acc -= steps / 120
+    while (steps-- > 0 && !session.paused) step(1 / 120)
+    animate(now)
+    finds.draw(now * 0.001)
+  }
+
+  // The world stands still behind a menu, so there's no need to keep drawing it. The last
+  // picture stays up until something is pressed or the window changes size.
+  const { width, height } = renderer.domElement,
+    picture = behindScreen() ? width + 'x' + height : ''
+  if (!picture || picture !== still) settle = closet.active ? 1 : 12
+  if (settle > 0) render(now, dt)
+  settle--
+  still = picture
+  loading.wipe(dt)
+  // Get the wardrobe ready while the loading screen still covers everything, or its first
+  // visit would stall.
+  if (!warmed) closet.warm()
+  warmed = true
+}
+
+function begin() {
+  loading.built()
+  cutAhead()
+  requestAnimationFrame(frame)
+}
+if (inStudio) {
+  session.studio = true
+  import('./studio/index.js').then(async ({ createStudio }) => {
+    studio = await createStudio({
+      display,
+      lighting,
+      resolution,
+      terrain,
+      landscapeSource,
+      skyLayers,
+      worldScene,
+      navigation,
+      build,
+      actor,
+      recovery,
+      feedback,
+      platforms,
+      collision,
+      geometry,
+      blocks,
+      stands,
+      grass,
+      rings,
+      collections,
+      tide,
+      bolts,
+      paving,
+      roads,
+      portal,
+      route,
+      drawEruption,
+      update,
+      session,
+      race,
+      resetInput,
+      resume,
+      transition,
+      abilities,
+      devTools,
+      finds,
+      spares,
+      equipment,
+      trials,
+      course: levelCourse,
+    })
+    begin()
+  })
+} else {
+  startGame()
+  begin()
+}
+
+if (import.meta.env.DEV && import.meta.env.MODE === 'devtools') devTools()

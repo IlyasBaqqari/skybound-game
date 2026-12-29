@@ -1,0 +1,570 @@
+/* Buttons, fields and the small parts every page is made of. */
+button,
+input,
+select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 5px 11px;
+  border: none;
+  border-radius: 9px;
+  background: var(--control);
+  color: inherit;
+  font: inherit;
+}
+button,
+select,
+summary {
+  cursor: pointer;
+}
+button {
+  font-weight: 600;
+  transition:
+    background-color var(--quick),
+    transform var(--quick);
+}
+button:hover {
+  background: var(--control-hot);
+}
+button:active {
+  transform: scale(0.97);
+}
+button.on {
+  background: #526e72;
+  color: white;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+  transform: none;
+}
+button.accent {
+  padding-inline: 18px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+button.accent:hover {
+  background: var(--accent-hot);
+}
+button.danger {
+  color: #ffc0b2;
+}
+button.danger:hover {
+  background: #7a3a2f;
+  color: white;
+}
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.withIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.withIcon svg {
+  width: 18px;
+  height: 18px;
+}
+.iconOnly {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+}
+
+input,
+select {
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+input:hover,
+select:hover {
+  box-shadow: inset 0 0 0 1px var(--edge-line);
+}
+input {
+  width: 100%;
+  user-select: text;
+}
+input::placeholder {
+  color: #92a5a4;
+}
+select {
+  padding-right: 28px;
+  appearance: none;
+  background: var(--well)
+    url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23c9d2c4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>')
+    no-repeat right 9px center / 14px;
+  text-overflow: ellipsis;
+}
+option,
+optgroup {
+  background: var(--deep);
+}
+input[type='number'] {
+  width: 84px;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button {
+  appearance: none;
+}
+input[type='range'] {
+  width: 130px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  appearance: none;
+  background: linear-gradient(var(--control-hot), var(--control-hot)) center / 100% 4px no-repeat;
+  box-shadow: none;
+  border-radius: 4px;
+  cursor: ew-resize;
+}
+input[type='range']::-webkit-slider-thumb {
+  width: 10px;
+  height: 18px;
+  appearance: none;
+  border-radius: 4px;
+  background: var(--cream);
+  box-shadow: 0 1px 4px #0008;
+}
+input[type='range']:hover::-webkit-slider-thumb {
+  background: white;
+}
+/* The game's switch. */
+input[type='checkbox'] {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  min-height: 22px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background-color 0.16s;
+}
+input[type='checkbox']::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--soft);
+  transition:
+    transform 0.16s cubic-bezier(0.3, 1.4, 0.5, 1),
+    background-color 0.16s;
+}
+input[type='checkbox']:checked {
+  background: var(--mint);
+}
+input[type='checkbox']:checked::after {
+  transform: translateX(16px);
+  background: var(--deep);
+}
+input[type='color'] {
+  flex: none;
+  width: 48px;
+  height: 28px;
+  min-height: 28px;
+  padding: 3px;
+  cursor: pointer;
+}
+input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+input[type='color']::-webkit-color-swatch {
+  border: none;
+  border-radius: 6px;
+}
+progress {
+  width: 100%;
+  height: 7px;
+  appearance: none;
+  border-radius: 4px;
+  overflow: hidden;
+}
+progress::-webkit-progress-bar {
+  background: var(--well);
+}
+progress::-webkit-progress-value {
+  background: var(--gold);
+}
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 6px;
+  border: 1px solid var(--edge-line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: #ffffff14;
+  color: var(--cream);
+  font: 700 12px Barlow;
+}
+.accent kbd {
+  border-color: #2a130a66;
+  background: #2a130a1c;
+  color: inherit;
+}
+
+h2 {
+  margin: 0 0 12px;
+  font: var(--title);
+  font-size: 25px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+h3 {
+  margin: 20px 0 8px;
+  color: var(--cream);
+  font-size: 14px;
+  font-weight: 700;
+}
+p {
+  margin: 10px 0;
+}
+small {
+  color: var(--soft);
+  font-size: 12px;
+}
+hr {
+  margin: 6px 4px;
+  border: none;
+  border-top: 1px solid var(--line);
+}
+.note {
+  color: var(--soft);
+  font-size: 13px;
+}
+.note:empty,
+.warn:empty {
+  display: none;
+}
+.warn {
+  color: var(--danger);
+}
+output {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+label,
+.row,
+.head,
+.pick,
+#paintField {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0;
+}
+label > select,
+label > input:not([type]) {
+  width: 156px;
+}
+.row > button {
+  flex: 1;
+}
+.wide {
+  width: 100%;
+  margin-top: 8px;
+}
+.pick span {
+  flex: 1;
+}
+.pick button {
+  min-height: 26px;
+  padding: 1px 9px;
+  font-size: 13px;
+}
+.check {
+  cursor: pointer;
+}
+/* Sliders put their name and value above the track. */
+.slide {
+  display: block;
+  margin: 12px 0;
+}
+.slide > span {
+  display: flex;
+  justify-content: space-between;
+}
+.slide input {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+}
+/* What each end of a slider means. */
+.slide .ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  opacity: 0.65;
+}
+.slide i {
+  font-style: normal;
+}
+.slide output {
+  cursor: text;
+}
+.slide output:hover {
+  text-decoration: underline dotted;
+}
+.slide .exact {
+  display: inline-block;
+  width: 76px;
+  min-height: 22px;
+  margin: 0;
+  padding: 0 6px;
+  text-align: right;
+}
+/* Numbers change by scrolling over them or dragging their label. */
+label:has(> input[type='number']) {
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+}
+.segmented {
+  display: flex;
+  gap: 3px;
+  margin: 0 0 10px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--well);
+}
+.segmented button {
+  flex: 1;
+  min-height: 30px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: none;
+  color: var(--soft);
+  white-space: nowrap;
+}
+.segmented.tight button {
+  padding-inline: 2px;
+  font-size: 13px;
+}
+.segmented button:hover {
+  color: white;
+}
+.segmented button.on {
+  background: #526e72;
+  color: white;
+}
+#pond.on {
+  background: #2b7c9b;
+}
+#magma.on {
+  background: #b5482a;
+}
+.searchBox {
+  position: relative;
+  margin: 0 0 10px;
+}
+.searchBox svg {
+  position: absolute;
+  left: 10px;
+  width: 17px;
+  height: 17px;
+  color: var(--soft);
+  pointer-events: none;
+}
+label.searchBox input {
+  width: 100%;
+  padding-left: 34px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 10px 0;
+}
+.chips button {
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: var(--round-full);
+  font-size: 13px;
+}
+.swatches {
+  justify-content: flex-start;
+}
+.swatches button {
+  width: 25px;
+  height: 25px;
+  min-height: 25px;
+  padding: 0;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px #ffffff38;
+}
+.swatches button.on {
+  box-shadow:
+    0 0 0 2px var(--deep),
+    0 0 0 4px var(--cream);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.tiles.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+.tiles.four {
+  grid-template-columns: repeat(4, 1fr);
+}
+.tiles button {
+  padding-inline: 2px;
+  font-size: 13px;
+}
+.tiles.tall button {
+  flex-direction: column;
+  gap: 5px;
+  padding-block: 10px 8px;
+}
+.tiles.tall svg {
+  width: 22px;
+  height: 22px;
+  color: var(--gold);
+}
+.triple {
+  display: flex;
+  gap: 6px;
+}
+.triple label {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  color: var(--soft);
+  font-size: 12px;
+}
+.triple input {
+  width: 100%;
+  padding: 4px 8px;
+  color: var(--cream);
+  font-size: 13px;
+}
+/* The same colours as the handles in the view. */
+.axis.x input {
+  box-shadow: inset 2px 0 #f0655a;
+}
+.axis.y input {
+  box-shadow: inset 2px 0 #78d36c;
+}
+.axis.z input {
+  box-shadow: inset 2px 0 #5aa7f2;
+}
+.stat,
+.well {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: var(--round-m);
+  background: var(--raised);
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+}
+.stat span {
+  color: var(--soft);
+  font-size: 13px;
+}
+.list button {
+  display: block;
+  width: 100%;
+  margin-bottom: 3px;
+  background: var(--raised);
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list button:hover {
+  background: var(--control);
+}
+.list button.on {
+  background: #526e72;
+}
+.list:empty::before,
+#stepList:empty::before,
+#pieceList:empty::before,
+#pools:empty::before {
+  content: 'Nothing here yet.';
+  color: var(--soft);
+  font-size: 13px;
+}
+details > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+  font-weight: 700;
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details > summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin: 0 5px 0 auto;
+  border: solid var(--soft);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  transition: transform var(--quick);
+}
+details[open] > summary::after {
+  transform: rotate(45deg);
+}
+.fold {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.fold + .fold {
+  margin-top: 4px;
+}
+/* One part of a piece: its name, material and colour. */
+.partRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 124px 34px 22px;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+.partRow > select {
+  width: 100%;
+  min-width: 0;
+}
+.partRow > input {
+  width: 34px;
+}
+.partRow > .undoOne {
+  width: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+}

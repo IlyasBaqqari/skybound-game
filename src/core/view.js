@@ -2,6 +2,34 @@ import * as T from 'three'
 import { mood } from './art.js'
 import { mechanics } from './mechanics.js'
 
+// How thick the haze is at a height. It thins out as you climb.
+export function hazeAt({ climate, mist }, mode, altitude) {
+  const { lerp, smoothstep } = T.MathUtils
+  const density = mode
+    ? lerp(mode <= 3 ? 0.0062 : 0.0045, 0.00245, smoothstep(altitude, 40, 220))
+    : climate === 'isles'
+      ? lerp(0.0042, 0.00152, smoothstep(altitude, 60, 176))
+      : (climate === 'rift' ? 0.00285 : 0.0034) - 0.0021 * smoothstep(altitude, 60, 150)
+  return density * mechanics.camera.haze * (mist ?? 1)
+}
+// Keep the shadows around whatever is being looked at.
+export function followSun(sun, centre, focus, renderer) {
+  if (centre.distanceTo(focus) <= 24) return
+  centre.copy(focus)
+  // Move in whole texels so shadow edges hold still.
+  const { from } = sun.userData,
+    texel = 256 / sun.shadow.mapSize.x
+  const across = new T.Vector3(from.z, 0, -from.x).normalize(),
+    along = new T.Vector3().crossVectors(from, across).normalize()
+  sun.target.position.copy(focus)
+  for (const axis of [across, along]) {
+    const at = focus.dot(axis)
+    sun.target.position.addScaledVector(axis, Math.round(at / texel) * texel - at)
+  }
+  sun.position.copy(sun.target.position).addScaledVector(from, 1.7)
+  renderer.shadowMap.needsUpdate = true
+}
+
 export function createView({
   actor,
   terrain,
@@ -116,38 +144,16 @@ export function createView({
   }
 
   function updateLight() {
-    const altitude = tour.active ? camera.position.y : pos.y
-    scene.fog.density = session.mode
-      ? T.MathUtils.lerp(
-          session.mode <= 3 ? 0.0062 : 0.0045,
-          0.00245,
-          T.MathUtils.smoothstep(pos.y, 40, 220),
-        )
-      : region.isles
-        ? T.MathUtils.lerp(0.0042, 0.00152, T.MathUtils.smoothstep(altitude, 60, 176))
-        : (region.rift ? 0.00285 : 0.0034) - 0.0021 * T.MathUtils.smoothstep(altitude, 60, 150)
-    scene.fog.density *= mechanics.camera.haze
+    // A level's haze goes by the runner, even while the camera is on tour.
+    const altitude = tour.active && !session.mode ? camera.position.y : pos.y
+    scene.fog.density = hazeAt(region, session.mode, altitude)
     waterMaterial.uniforms.mist.value = scene.fog.density
     sky.position.copy(camera.position)
     avatar.drawShadow(shadow.visible, pos, sun.userData.from)
     mood[0] = performance.now() * 0.001
     lighting.drift(mood[0])
     const focus = tour.active ? camera.position : portal.cutaway ? portal.root.position : pos
-    if (shadowCenter.distanceTo(focus) > 24) {
-      shadowCenter.copy(focus)
-      // Move in whole texels so shadow edges hold still.
-      const { from } = sun.userData,
-        texel = 256 / sun.shadow.mapSize.x
-      const across = new T.Vector3(from.z, 0, -from.x).normalize(),
-        along = new T.Vector3().crossVectors(from, across).normalize()
-      sun.target.position.copy(focus)
-      for (const axis of [across, along]) {
-        const at = focus.dot(axis)
-        sun.target.position.addScaledVector(axis, Math.round(at / texel) * texel - at)
-      }
-      sun.position.copy(sun.target.position).addScaledVector(from, 1.7)
-      renderer.shadowMap.needsUpdate = true
-    }
+    followSun(sun, shadowCenter, focus, renderer)
   }
   return { followPlayer, updateLight }
 }

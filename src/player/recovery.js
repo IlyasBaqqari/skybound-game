@@ -29,7 +29,7 @@ export function createRecovery({
   abilities,
   chargeFX,
   collision,
-  height,
+  surface,
   water,
   session,
   controls,
@@ -40,7 +40,7 @@ export function createRecovery({
 }) {
   const { body, limbs, runner } = avatar
   const { below } = collision
-  const ragdoll = createRagdoll({ avatar, pos, collision, height, water, onSplash: spray.impact }),
+  const ragdoll = createRagdoll({ avatar, pos, collision, surface, water, onSplash: spray.impact }),
     hit = new T.Vector3()
   const { peakX, peakZ } = mountain
 
@@ -63,6 +63,8 @@ export function createRecovery({
   }
 
   function nearSummit(x, z) {
+    if (region.file)
+      return !!race.summitSave && Math.hypot(x - race.summitSave.x, z - race.summitSave.z) < 130
     return region.isles
       ? Math.hypot(x + 276, z + 278) < 136
       : region.rift
@@ -153,7 +155,17 @@ export function createRecovery({
     transition.wipe = 1 / 120
   }
 
+  // Out of the bottom of a world with nothing under it. It counts as a fall, not a crash,
+  // and ends where they last stood.
+  function fallAway() {
+    if (transition.wipe || player.crash || race.won) return
+    feedback('Fell too far', 1.2)
+    requestRespawn(true)
+    transition.fell = true
+  }
+
   function spawn(afterCrash = false) {
+    transition.fell = false
     effects.victoryLeft = 0
     spray.clear()
     takeoff.clear()
@@ -184,15 +196,20 @@ export function createRecovery({
       }
     }
     transition.wipe = 0
+    transition.spawns = (transition.spawns ?? 0) + 1
     transition.returning = false
     player.pivot = null
     controls.lastForward = null
     controls.sprintKey = ''
-    trials.attempt = trials.practiceGate = null
+    // A route checkpoint keeps the run going after a fall.
+    const kept = !session.mode && trials.attempt?.saved ? trials.attempt : null
+    if (kept) kept.next = kept.saved.next
+    trials.attempt = kept
+    trials.practiceGate = null
     player.swimming = player.cutAway = false
     clearFlight()
     // A run that ends in a wall goes back to where it began.
-    const rerun = player.crash?.burst && !session.mode ? powerState.runStart : null
+    const rerun = player.crash?.burst && !session.mode && !region.level ? powerState.runStart : null
     powerState.runStart = null
     player.crash = null
     effects.flowFlash = effects.approach = powerState.surfTime = 0
@@ -209,11 +226,13 @@ export function createRecovery({
     player.loose = player.slidePose = player.climbing = 0
     const p = rerun
       ? rerun
-      : afterCrash && !session.mode && race.summitSave && nearSummit(pos.x, pos.z)
-        ? race.summitSave
-        : afterCrash && !session.mode && player.safe
-          ? player.safe
-          : race.checkpoint
+      : kept
+        ? kept.saved.point
+        : afterCrash && !session.mode && race.summitSave && nearSummit(pos.x, pos.z)
+          ? race.summitSave
+          : afterCrash && !session.mode && !region.level && player.safe
+            ? player.safe
+            : race.checkpoint
     if (session.mode) {
       race.nextGate = (race.checkpoint.order || 0) + 4
       for (const p of route) if (p.airLine) p.airIndex = 0
@@ -258,5 +277,5 @@ export function createRecovery({
       player.vy = -7
     }
   }
-  return { clearFlight, nearSummit, wreck, tumble, requestRespawn, spawn }
+  return { clearFlight, nearSummit, wreck, tumble, requestRespawn, fallAway, spawn }
 }

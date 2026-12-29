@@ -8,31 +8,12 @@ import dash from '../../assets/levels/dash.webp'
 import run from '../../assets/levels/run.webp'
 import trials from '../../assets/levels/trials.webp'
 
-// What each set looks like on the board, in the order of `sets`.
-const cards = [
-  {
-    view: footwork,
-    tilt: -1.6,
-    about: 'Jumps, edges, wall runs and Flow. Everything else builds on these.',
-  },
-  {
-    view: flight,
-    tilt: 1.1,
-    about: 'Glide, dive and thread the hoops with the paraglider and wingsuit.',
-  },
-  {
-    view: jump,
-    tilt: -0.7,
-    about: 'Charge up, let go and clear gaps no ordinary jump could reach.',
-  },
-  { view: dash, tilt: 1.4, about: 'Line up the landing, then cross the gap in a blink.' },
-  { view: run, tilt: -1.2, about: 'Run on water, carve the bends and leap off the ramps.' },
-  {
-    view: trials,
-    tilt: 0.8,
-    about: 'One long course for each skill, then one that asks for all of them.',
-  },
-]
+// What each set looks like on the board. A set made in Studio borrows the picture of the
+// original set its first level came from.
+const views = [footwork, jump, flight, dash, run, trials]
+const tilts = [-1.6, 1.1, -0.7, 1.4, -1.2, 0.8]
+export const levelView = (id) => views[courseInfo(id).design]
+const viewOf = (set) => views[set.design] ?? levelView(set.ids[0])
 const lockIcon =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>'
 const prizeIcon =
@@ -77,7 +58,7 @@ export function createLevelsBoard(root, enter) {
     const pin = document.createElement('button')
     pin.className = 'pinned'
     pin.style.setProperty('--ink', set.color)
-    pin.style.setProperty('--tilt', cards[i].tilt + 'deg')
+    pin.style.setProperty('--tilt', tilts[i % tilts.length] + 'deg')
     pin.onclick = () => {
       open(i)
       root.classList.add('choosing')
@@ -103,13 +84,14 @@ export function createLevelsBoard(root, enter) {
     panel.setAttribute('aria-label', setName(i))
     panel.classList.toggle('shut', locked)
     panel.innerHTML =
-      `<div class="view" style="background-image:url(${cards[i].view})"></div>` +
+      `<div class="view" style="background-image:url(${viewOf(set)})"></div>` +
       `<button id="closeSet" aria-label="Back to the board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>` +
-      `<h2>${setName(i)}</h2><p>${locked ? howToOpen(i) : cards[i].about}</p>` +
+      `<h2>${setName(i)}</h2><p>${locked ? howToOpen(i) : set.about}</p>` +
       (locked
         ? `<div class="seal">${lockIcon}</div>`
-        : `<div class="prize">${prizeIcon}<span>${mastered(i) ? `${set.reward} outfit earned` : 'Clear them all for a master outfit'}</span></div>` +
-          '<div class="levels"></div>')
+        : (set.reward
+            ? `<div class="prize">${prizeIcon}<span>${mastered(i) ? `${set.reward} outfit earned` : 'Clear them all for a master outfit'}</span></div>`
+            : '') + '<div class="levels"></div>')
     panel.querySelector('.levels')?.append(...set.ids.map((id, n) => levelButton(id, n + 1, enter)))
     panel.querySelector('#closeSet').onclick = () => {
       close()
@@ -141,7 +123,7 @@ export function createLevelsBoard(root, enter) {
       const isOpen = setOpen(i)
       pins[i].classList.toggle('shut', !isOpen)
       pins[i].innerHTML =
-        `<div class="view" style="background-image:url(${cards[i].view})"></div>` +
+        `<div class="view" style="background-image:url(${viewOf(set)})"></div>` +
         `<h3>${setName(i)}</h3><div class="ticks">` +
         set.ids.map((id) => `<i${best(id) ? ' class="done"' : ''}></i>`).join('') +
         `<em>${isOpen ? cleared(set) + ' / ' + set.ids.length : 'Locked'}</em></div>` +

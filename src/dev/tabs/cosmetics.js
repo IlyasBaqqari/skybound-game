@@ -1,13 +1,10 @@
-import { outfits } from '../../cosmetics/outfits.js'
+import { outfits, outfitStarts } from '../../cosmetics/outfits.js'
 import { medals } from '../../levels/campaign.js'
 import { el } from '../elements.js'
 
-const OUTFIT_GROUPS = [
-  ['Highland Park', 0, 5],
-  ['Saffron Rift', 5, 10],
-  ['Solara Isles', 10, 19],
-  ['Campaign Masters', 19, outfits.length],
-]
+const OUTFIT_GROUPS = ['Highland Park', 'Saffron Rift', 'Solara Isles', 'Campaign Masters'].map(
+  (label, i) => [label, outfitStarts[i], outfitStarts[i + 1] ?? outfits.length],
+)
 let trying = null
 
 export function renderCosmetics(ui, snap) {

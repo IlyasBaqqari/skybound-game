@@ -1,9 +1,13 @@
 // The painted chart of a world: relief from its own ground, then paths and platforms on top.
 // It's drawn once when a world loads, and the map and the small radar both read from it.
+// Studio draws the same chart again after an edit.
+import { outline } from '../worlds/shared/areas.js'
+
 const { min, max, round, hypot } = Math
 export const span = 460
-const detail = 4,
-  samples = 690
+// Enough detail for Studio, which paints the chart again after every edit.
+export const quickSamples = 307
+const detail = 4
 
 // Ground colours by height, blended in between.
 const lands = {
@@ -62,8 +66,17 @@ function palette(stops) {
   }
   return (y) => shades[max(0, min(shades.length - 1, round((y - low) * 4)))]
 }
+for (const climate in lands) lands[climate] = palette(lands[climate])
 
-function paintGround(ctx, { isles, rift, height, wet, atLava }, scale) {
+// What a world can have below it instead of land.
+const airs = { clouds: '#eaf3f7', sky: '#8cc7e8', void: '#141a2e' }
+const small = document.createElement('canvas')
+// `own` ground belongs to one of the original worlds. Anything else could be any shape.
+function paintGround(ctx, { climate, own, dim = 1, samples = 690, ...world }, scale) {
+  const { height, wet, lavaAt, colourAt, below } = world,
+    air = below && rgb(airs[below.kind])
+  const isles = own && climate === 'isles',
+    highland = own && climate === 'highland'
   const n = samples,
     step = span / n / scale,
     side = n + 2
@@ -74,26 +87,32 @@ function paintGround(ctx, { isles, rift, height, wet, atLava }, scale) {
       const x = (i - side / 2) * step,
         z = (j - side / 2) * step
       ground[j * side + i] = height(x, z)
-      water[j * side + i] = isles ? 2 * atLava(x, z) : wet(x, z)
+      water[j * side + i] = lavaAt(x, z) ? 2 : !isles && wet(x, z)
     }
   const image = ctx.createImageData(n, n),
     { data } = image
-  const land = palette(isles ? lands.isles : rift ? lands.rift : lands.highland)
+  const land = lands[climate]
   const [deep, shallow, clay, hot] = [lake, shallows, canyon, lava].map(rgb)
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       const k = (j + 1) * side + i + 1,
         y = ground[k],
         sea = isles && y < 5
-      let colour = land(y),
+      let colour = colourAt
+          ? colourAt((i + 1 - side / 2) * step, (j + 1 - side / 2) * step)
+          : land(y),
         light = 1
-      if (water[k] === 2) colour = hot
+      if (air && y < below.at) {
+        // A touch of shape, so clouds don't read as snow.
+        colour = air
+        light = 1 + 0.03 * Math.sin(i * 0.21 + 3 * Math.sin(j * 0.07)) * Math.sin(j * 0.16)
+      } else if (water[k] === 2) colour = hot
       else if (water[k]) {
         // Paler beside the bank.
         const near = [k - 1, k + 1, k - side, k + side].some((q) => !water[q])
         colour = near ? shallow : deep
       } else {
-        if (!isles && !rift) {
+        if (highland) {
           const x = (i - n / 2) * step + 216,
             z = (j - n / 2) * step - 135
           colour = mix(colour, clay, max(0, min(1, (70 - hypot(x, z)) / 14)))
@@ -109,10 +128,9 @@ function paintGround(ctx, { isles, rift, height, wet, atLava }, scale) {
           light *= 0.92
       }
       const o = (j * n + i) * 4
-      for (let c = 0; c < 3; c++) data[o + c] = colour[c] * light
+      for (let c = 0; c < 3; c++) data[o + c] = colour[c] * light * dim
       data[o + 3] = 255
     }
-  const small = document.createElement('canvas')
   small.width = small.height = n
   small.getContext('2d').putImageData(image, 0, 0)
   ctx.imageSmoothingQuality = 'high'
@@ -121,8 +139,10 @@ function paintGround(ctx, { isles, rift, height, wet, atLava }, scale) {
 
 const roofs = { house: '#e8794a', pad: '#8ee1c3', bridge: '#c99a62' }
 function paintPlatforms(ctx, platforms) {
-  for (const p of platforms) {
-    if (p.kind === 'tree' || p.kind === 'start') continue
+  for (const part of platforms) {
+    // A piece made of several boxes is drawn once, as a whole.
+    const p = part.plan === undefined ? part : part.plan
+    if (!p || p.kind === 'tree' || p.kind === 'start' || p.y < -800) continue
     const x = p.x - p.w / 2,
       z = p.z - p.d / 2,
       round = min(p.w, p.d) * 0.16
@@ -154,7 +174,7 @@ function trail(ctx, points, strokes) {
 }
 
 // Badge centres in chart coordinates, offset so the paths remain visible.
-const highlandLabels = [
+export const highlandLabels = [
   [224, 196],
   [346, 145],
   [120, 131],
@@ -172,11 +192,67 @@ const highlandLabels = [
   [66, 414],
 ]
 
+const labelWidth = (name) => max(56, name.length * 7 + 8)
+// Keep hand-placed labels. Fit the rest near their area, clear of the others.
+function placeLabels(areas, labels, scale) {
+  const middle = span / 2
+  const placed = areas.flatMap((a, i) =>
+    labels[i] ? { x: labels[i][0], y: labels[i][1], w: labelWidth(a.name) } : [],
+  )
+  return areas.map((a, i) => {
+    if (labels[i]) return labels[i]
+    const w = labelWidth(a.name),
+      // Pickups outside every area have a count, not a place. Use the corner.
+      cx = a.zone ? middle + a.x * scale : 60,
+      cy = a.zone ? middle + a.z * scale : span - 30
+    let best,
+      least = Infinity
+    for (const [dx, dy] of [
+      [0, 25],
+      [0, -25],
+      [w / 2 + 12, 0],
+      [-w / 2 - 12, 0],
+      [w / 2, 31],
+      [-w / 2, 31],
+      [w / 2, -31],
+      [-w / 2, -31],
+      [0, 58],
+      [0, -58],
+    ]) {
+      const x = max(w / 2 + 4, min(span - 4 - w / 2, cx + dx)),
+        y = max(20, min(span - 20, cy + dy))
+      let overlap = hypot(x - cx, y - cy) * 0.5
+      for (const p of placed)
+        overlap += max(0, (w + p.w) / 2 + 3 - Math.abs(x - p.x)) * max(0, 33 - Math.abs(y - p.y))
+      if (overlap < least) {
+        least = overlap
+        best = { x, y, w }
+      }
+    }
+    placed.push(best)
+    return [best.x, best.y]
+  })
+}
+
+function paintZone(ctx, { zone, color }, scale) {
+  ctx.beginPath()
+  for (const p of outline(zone)) ctx.lineTo(p.x, p.z)
+  ctx.closePath()
+  ctx.globalAlpha = 0.16
+  ctx.fillStyle = color
+  ctx.fill()
+  ctx.globalAlpha = 0.8
+  ctx.strokeStyle = color
+  ctx.lineWidth = 1.4 / scale
+  ctx.stroke()
+  ctx.globalAlpha = 1
+}
+
 // Keep live area references for counts.
 export function buildAtlas(chart, world) {
-  const { isles, rift, platforms, paths, summit, runs, areas, portalPad, mountainPath } = world
-  const { labels = highlandLabels } = world
-  const atlasScale = isles ? 0.455 : 0.68
+  const { wide, platforms, paths = [], summit = [], runs = [], areas = [], labels = [] } = world
+  const { name, token, climate, portalPad, mountainPath = [], outlines } = world
+  const atlasScale = wide ? 0.455 : 0.68
   if (chart.width !== span * detail) chart.width = chart.height = span * detail
   const ctx = chart.getContext('2d')
   ctx.setTransform(detail, 0, 0, detail, 0, 0)
@@ -185,6 +261,7 @@ export function buildAtlas(chart, world) {
   ctx.translate(span / 2, span / 2)
   ctx.scale(atlasScale, atlasScale)
   ctx.lineCap = ctx.lineJoin = 'round'
+  if (outlines) for (const a of areas) if (a.zone) paintZone(ctx, a, atlasScale)
   for (const path of paths)
     trail(ctx, path, [
       ['#4a382c40', 5],
@@ -197,7 +274,17 @@ export function buildAtlas(chart, world) {
   for (const run of runs) trail(ctx, run.points, [['#d8fff0cc', 1.4, [0.2, 3.4]]])
   paintPlatforms(ctx, platforms)
   ctx.restore()
-  // Sea lanes and connecting trails have counts but no single map location.
-  const roaming = isles ? areas.find((a) => a.index === 21) : areas.at(-1)
-  return { chart, atlasScale, isles, rift, areas, labels, roaming, runs, portalPad, mountainPath }
+  return {
+    chart,
+    atlasScale,
+    wide,
+    climate,
+    name,
+    token,
+    areas,
+    labels: placeLabels(areas, labels, atlasScale),
+    runs,
+    portalPad,
+    mountainPath,
+  }
 }

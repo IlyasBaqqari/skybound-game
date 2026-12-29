@@ -251,13 +251,13 @@ function run(){
  assert(!upper.visible&&!lower.visible&&!last.visible&&high.visible&&wide.visible,'dash reach')
  assert(race.score===initial+3&&upper.area.found===found+3,'count once per ring and area')
  airPad('dash')
- platforms.push({x:35,y:60,z:18,w:8,d:2,kind:'wall'})
+ platforms.push({x:35,y:60,z:18,w:8,d:2,kind:'wall'});collision.indexPlatforms()
  tick(50);showDashAim()
  const blocked=guide.position.clone()
  assert(Math.abs(blocked.z-19.231)<.001,'solid wall preview')
  release();while(powerState.dash)tick()
  assert(pos.equals(blocked),'solid wall arrival')
- platforms.pop()
+ platforms.pop();collision.indexPlatforms()
  // A short hold drops from the raised height, and can't be repeated in the air.
  build(0);resume()
  const grounded=()=>{pad();abilities.stack=['dash'];abilities.badges.reset()}

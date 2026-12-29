@@ -5,6 +5,23 @@ import { boulder, crown, orb, rounded, turned } from './shapes.js'
 import { quality } from './quality.js'
 import { matter, matterOf, of, sceneryMaterial } from './art.js'
 
+// Where each point of a box lies on its own face, in metres, and half the size of that
+// face. Works before and after its triangles are split apart.
+export function boxFacing({ attributes: { uv }, parameters }, scale, facing) {
+  const w = parameters.width * Math.abs(scale.x),
+    h = parameters.height * Math.abs(scale.y),
+    d = parameters.depth * Math.abs(scale.z)
+  for (let i = 0; i < uv.count; i++) {
+    const side = Math.floor((i * 6) / uv.count),
+      across = side < 2 ? d : w,
+      up = side === 2 || side === 3 ? d : h
+    facing[i * 4] = (uv.getX(i) - 0.5) * across
+    facing[i * 4 + 1] = (uv.getY(i) - 0.5) * up
+    facing[i * 4 + 2] = across / 2
+    facing[i * 4 + 3] = up / 2
+  }
+}
+
 export function createGeometry() {
   const random = { seed: 11 }
   function resetSeed() {
@@ -187,23 +204,7 @@ export function createGeometry() {
     if (!geometry.attributes.normal) geom.computeVertexNormals()
     const kind = o.userData.matter ?? matterOf(o.material.color.getHex())
     const facing = new Float32Array(count * 4)
-    if (geometry.type === 'BoxGeometry') {
-      const { width, height, depth } = geometry.parameters,
-        { uv } = geometry.attributes
-      o.getWorldScale(scale)
-      const w = width * Math.abs(scale.x),
-        h = height * Math.abs(scale.y),
-        d = depth * Math.abs(scale.z)
-      for (let i = 0; i < count; i++) {
-        const side = Math.floor(i / 4),
-          across = side < 2 ? d : w,
-          up = side === 2 || side === 3 ? d : h
-        facing[i * 4] = (uv.getX(i) - 0.5) * across
-        facing[i * 4 + 1] = (uv.getY(i) - 0.5) * up
-        facing[i * 4 + 2] = across / 2
-        facing[i * 4 + 3] = up / 2
-      }
-    }
+    if (geometry.type === 'BoxGeometry') boxFacing(geometry, o.getWorldScale(scale), facing)
     const placed = new T.Matrix4().multiplyMatrices(inverse, o.matrixWorld)
     geom.applyMatrix4(placed)
     // A mirrored piece comes out inside out, so wind its faces the other way.
@@ -263,9 +264,16 @@ export function createGeometry() {
   }
 
   // Merge a whole world by area, so the parts out of view are never drawn.
+  // World edits listen in, to find each object again inside its area.
   function batchAreas(g, cell = 130) {
-    const areas = new Map()
-    for (const geom of parts(g)) {
+    const areas = new Map(),
+      { beforeBatch, batched } = g.userData,
+      sources = new Map(),
+      meshes = []
+    beforeBatch?.()
+    if (batched) g.traverse((o) => o.isMesh && meshes.push(o))
+    for (const [i, geom] of parts(g).entries()) {
+      if (batched) sources.set(geom, meshes[i])
       geom.computeBoundingSphere()
       const { x, z } = geom.boundingSphere.center
       const key = [Math.floor(x / cell), Math.floor(z / cell), leafy(geom)].join()
@@ -282,6 +290,14 @@ export function createGeometry() {
       area.userData.pieces = list.map((geom) => [size(geom), (end += geom.index.count)])
       area.geometry.computeBoundingBox()
       area.geometry.computeBoundingSphere()
+      batched?.(
+        area,
+        list.map((geom) => ({
+          source: sources.get(geom),
+          count: geom.attributes.position.count,
+          faces: geom.index.count / 3,
+        })),
+      )
       g.add(area)
     }
   }

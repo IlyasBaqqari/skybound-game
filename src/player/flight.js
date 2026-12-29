@@ -1,4 +1,4 @@
-import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
+import { lavaLevel } from '../worlds/shared/lava.js'
 import { mechanics } from '../core/mechanics.js'
 import { OPEN_SUIT, OPEN_CHUTE, gravityFor } from './flight-limits.js'
 import { createHanging } from './hanging.js'
@@ -34,7 +34,7 @@ export function createFlight({
   region,
   landing,
 }) {
-  const { below, move, localPlatforms, inside } = collision
+  const { below, move, localPlatforms, inside, openLand, readGround, meetRoof } = collision
   const { clearFlight, wreck } = recovery
   const { gateAt, gateLanding } = gates
   const { height } = surface
@@ -158,6 +158,8 @@ export function createFlight({
     const speed = Math.hypot(player.vx, player.vz)
     const near = []
     for (const p of platforms) {
+      // Sloping pieces count as ground, below.
+      if (p.sloped) continue
       const drop = pos.y - p.y
       if (drop < 0) continue
       const dx = p.x - pos.x,
@@ -176,7 +178,7 @@ export function createFlight({
     for (let t = 0.08; t < 1.21; t += 0.08) {
       const spot = { x: pos.x + player.vx * t, z: pos.z + player.vz * t }
       spot.y = pos.y + player.vy * t - (gravity / 2) * t * t
-      if (spot.y <= height(spot.x, spot.z)) return t < 0.81
+      if (spot.y <= height(spot.x, spot.z, spot.y)) return t < 0.81
       for (const p of near) if (from >= p.y && spot.y <= p.y && inside(p, spot)) return true
       from = spot.y
     }
@@ -280,13 +282,16 @@ export function createFlight({
       : player.flight === 'opening'
         ? player.vy - mechanics.gravity.wingsuitOpening * dt
         : T.MathUtils.damp(player.vy, sink, 5, dt)
-    const from = pos.y
+    const { x: lastX, y: from, z: lastZ } = pos
     move('x', player.vx * dt)
     move('z', player.vz * dt)
     pos.y += player.vy * dt
-    fieldFloor.y = height(pos.x, pos.z)
+    openLand.settle(lastX, from, lastZ)
+    if (meetRoof(lastX, from, lastZ)) return
+    readGround()
     let surface = fieldFloor
-    for (const p of localPlatforms()) if (inside(p) && from >= p.y && p.y > surface.y) surface = p
+    for (const p of localPlatforms())
+      if (!p.sloped && inside(p) && from >= p.y && p.y > surface.y) surface = p
     runner.rotation.y = player.yaw
     if (fromSuit && !brake && !player.dome) hanging.glide(dt, open, roll, z)
     else hanging.hang(dt, roll, z, brake ? pos.y - surface.y : 99)
@@ -303,7 +308,7 @@ export function createFlight({
       )
       return
     }
-    if (mechanics.lava.burns && region.isles && atLava(pos.x, pos.z) && pos.y <= lavaY) return
+    if (mechanics.lava.burns && pos.y <= lavaLevel(region, pos.x, pos.z)) return
     if (pos.y <= surface.y) {
       pos.y = surface.y
       // Touching down before the suit is fully open is still an ordinary landing.

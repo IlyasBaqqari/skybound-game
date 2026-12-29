@@ -154,13 +154,9 @@ export function createSettlements({
     practice('Hollow Keep', 'Follow the broken gallery', platforms.slice(-path.length))
     flag(x - 6, h + 20, z - 5)
   }
-  // Small landmarks frame the race lines without blocking their landings.
 
-  function waterfront() {
-    // Mill on the eastern reach: a paddle wheel and brick wheelhouse.
-    region.area = trails
-    platform(293, 8.5, 2, 10, 13, 'house', true, 5)
-    const wheel = group(blocks, 287.4, 8.7, 2)
+  function waterWheel(x, y, z) {
+    const wheel = group(blocks, x, y, z)
     for (const side of [-1, 1]) {
       const rim = mesh(wheel, new T.TorusGeometry(4, 0.23, 8, 36), wood, side * 0.9, 0, 0)
       rim.rotation.y = Math.PI / 2
@@ -172,6 +168,79 @@ export function createSettlements({
       box(blade, plank, 0, 4, 0, 2.4, 0.54, 0.6)
     }
     box(wheel, navy, 0, 0, 0, 4, 0.73, 0.73)
+  }
+  function dinghy(x, y, z, c, turn = 0) {
+    const boat = group(blocks, x, y, z)
+    boat.rotation.y = turn
+    of('wood', mesh(boat, hull(3.1, 1.3, 7, { bow: 0.46, stern: 0.8, sheer: 0.24 }), c, 0, 0.56, 0))
+    of(
+      'wood',
+      mesh(boat, hull(3.26, 0.2, 7.2, { bow: 0.46, stern: 0.8, sheer: 1.5 }), cream, 0, 0.6, 0),
+    )
+    of('wood', mesh(boat, hull(2.5, 0.1, 5.9, { bow: 0.46, stern: 0.8 }), plank, 0, 0.64, 0))
+    of(
+      'wood',
+      mesh(
+        boat,
+        limb(
+          [
+            [0, 0.4, 0.5],
+            [0, 3.4, 0.5],
+            [0, 6.6, 0.4],
+          ],
+          [0.1, 0.085, 0.05],
+          7,
+          3,
+        ),
+        wood,
+        0,
+        0,
+        0,
+      ),
+    )
+    const boom = of(
+      'wood',
+      mesh(boat, new T.CylinderGeometry(0.05, 0.06, 3.1, 7), wood, 0, 1.4, -1),
+    )
+    boom.rotation.x = Math.PI / 2
+    for (const [from, to, tone] of [
+      [0, 0.72, cream],
+      [0.72, 1, c],
+    ])
+      mesh(
+        boat,
+        drape(6, 5, (u, v) => {
+          const t = from + (to - from) * v,
+            wide = 2.9 * (1 - t) ** 0.9
+          return [0.42 * Math.sin(u * Math.PI) * (1 - t), 1.5 + 4.8 * t, 0.42 - u * wide]
+        }),
+        tone,
+        0,
+        0,
+        0,
+      )
+    mesh(
+      boat,
+      drape(4, 4, (u, v) => [
+        0.2 * Math.sin(u * 3) * (1 - v),
+        1 + 4.5 * v,
+        0.55 + u * 2.3 * (1 - v),
+      ]),
+      cream,
+      0,
+      0,
+      0,
+    )
+    return boat
+  }
+
+  // Small landmarks frame the race lines without blocking their landings.
+
+  function waterfront() {
+    // Mill on the eastern reach: a paddle wheel and brick wheelhouse.
+    region.area = trails
+    platform(293, 8.5, 2, 10, 13, 'house', true, 5)
+    waterWheel(287.4, 8.7, 2)
     platform(290, 3, 13, 6, 7, 'bridge', true, 5)
     platform(292, 5.4, 21, 6, 6, 'crate', true, 5)
     // Lake buoys and sailing dinghies stay outside the sprint lanes.
@@ -180,17 +249,7 @@ export function createSettlements({
       [-192, 21, 0x2fa7a5],
       [-218, -10, 0xd14640],
     ]) {
-      const boat = group(blocks, x, waterline, z)
-      boat.rotation.y = 0.12 * x
-      of(
-        'wood',
-        mesh(boat, hull(3.1, 1.3, 7, { bow: 0.46, stern: 0.8, sheer: 0.24 }), c, 0, 0.56, 0),
-      )
-      of(
-        'wood',
-        mesh(boat, hull(3.26, 0.2, 7.2, { bow: 0.46, stern: 0.8, sheer: 1.5 }), cream, 0, 0.6, 0),
-      )
-      of('wood', mesh(boat, hull(2.5, 0.1, 5.9, { bow: 0.46, stern: 0.8 }), plank, 0, 0.64, 0))
+      const boat = dinghy(x, waterline, z, c, 0.12 * x)
       for (const t of [-1.72, 0, 1.72]) {
         const radius = t ? 1.12 : 1.48
         platforms.push({
@@ -203,59 +262,6 @@ export function createSettlements({
           kind: 'bridge',
         })
       }
-      of(
-        'wood',
-        mesh(
-          boat,
-          limb(
-            [
-              [0, 0.4, 0.5],
-              [0, 3.4, 0.5],
-              [0, 6.6, 0.4],
-            ],
-            [0.1, 0.085, 0.05],
-            7,
-            3,
-          ),
-          wood,
-          0,
-          0,
-          0,
-        ),
-      )
-      const boom = of(
-        'wood',
-        mesh(boat, new T.CylinderGeometry(0.05, 0.06, 3.1, 7), wood, 0, 1.4, -1),
-      )
-      boom.rotation.x = Math.PI / 2
-      for (const [from, to, tone] of [
-        [0, 0.72, cream],
-        [0.72, 1, c],
-      ])
-        mesh(
-          boat,
-          drape(6, 5, (u, v) => {
-            const t = from + (to - from) * v,
-              wide = 2.9 * (1 - t) ** 0.9
-            return [0.42 * Math.sin(u * Math.PI) * (1 - t), 1.5 + 4.8 * t, 0.42 - u * wide]
-          }),
-          tone,
-          0,
-          0,
-          0,
-        )
-      mesh(
-        boat,
-        drape(4, 4, (u, v) => [
-          0.2 * Math.sin(u * 3) * (1 - v),
-          1 + 4.5 * v,
-          0.55 + u * 2.3 * (1 - v),
-        ]),
-        cream,
-        0,
-        0,
-        0,
-      )
     }
     for (let i = 0; i < 120; i++) {
       const a = i * 2.4,
@@ -378,5 +384,5 @@ export function createSettlements({
       platform(164 + 6 * k, 4.35, -85, 2, 4, 'pad', false, y)
     }
   }
-  return { castle, waterfront, village }
+  return { castle, waterfront, village, waterWheel, dinghy, lamp }
 }

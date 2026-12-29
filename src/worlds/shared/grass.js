@@ -1,6 +1,8 @@
 import * as T from 'three'
+import { column } from '../../core/angled-shapes.js'
 import { quality } from '../../core/quality.js'
 import { matter, randomFrom, sceneryMaterial } from '../../core/art.js'
+import { spanOf, widest } from './grid.js'
 
 // A clump of curved blades. Every normal points up so grass takes the same light
 // as the ground it grows from. The distant kind has a single facet to each blade.
@@ -133,22 +135,24 @@ export function createGrass({ scene, surface, water, region, session, platforms,
           ring({ cell: 14, reach: 10, each: 56, from: 34, coarse: true }),
         ]
 
-  const span = 1080
+  const span = widest
   const blocked = new Uint8Array(span * span)
   const mask = document.createElement('canvas')
   mask.width = mask.height = span
   const pen = mask.getContext('2d', { willReadFrequently: true })
   const shade = new T.Color()
 
-  // Read the painted paths once per world, then clear the ground under decks.
-  function plant() {
-    const width = region.isles ? 1080 : 800,
+  // Read the painted paths once per world, then clear the ground under decks. Studio
+  // plants again after an edit, and brings the decks it's still holding. That is `gentle`:
+  // what stands stays until its turn comes, a few cells each frame.
+  function plant(decks = [], gentle = false) {
+    const width = spanOf(region),
       edge = (span - width) / 2
     pen.clearRect(0, 0, span, span)
     pen.drawImage(paving.image, edge, edge, width, width)
     const { data } = pen.getImageData(0, 0, span, span)
     for (let i = 0; i < blocked.length; i++) blocked[i] = data[i * 4 + 3] > 24
-    for (const p of platforms) {
+    for (const p of [...platforms, ...decks]) {
       if (p.kind === 'tree') continue
       const x0 = Math.floor(p.x - p.w / 2 + 540),
         x1 = Math.ceil(p.x + p.w / 2 + 540),
@@ -156,12 +160,23 @@ export function createGrass({ scene, surface, water, region, session, platforms,
         z1 = Math.ceil(p.z + p.d / 2 + 540)
       if (p.y - height(p.x, p.z) > 9) continue
       for (let z = Math.max(0, z0); z < Math.min(span, z1); z++)
-        for (let x = Math.max(0, x0); x < Math.min(span, x1); x++) blocked[z * span + x] = 1
+        for (let x = Math.max(0, x0); x < Math.min(span, x1); x++)
+          if (!p.faces || column(p, x - 539.5, z - 539.5, 0.7)) blocked[z * span + x] = 1
     }
     for (const ring of rings) {
-      ring.fresh = true
+      if (!gentle) ring.fresh = true
       for (const s of ring.slots) s.x = NaN
     }
+  }
+  // Sow just the cells around a place again, as while a brush moves over it.
+  function touch(x, z, radius) {
+    for (const { cell, slots } of rings)
+      for (const s of slots)
+        if (
+          Math.abs((s.x + 0.5) * cell - x) < radius + cell / 2 &&
+          Math.abs((s.z + 0.5) * cell - z) < radius + cell / 2
+        )
+          s.x = NaN
   }
 
   function sow({ cell, reach, each, from, wide, notes }, slot, cx, cz) {
@@ -180,7 +195,8 @@ export function createGrass({ scene, surface, water, region, session, platforms,
         Math.abs(x) < region.limit + 40 &&
         Math.abs(z) < region.limit + 40 &&
         !blocked[v * span + u] &&
-        !water.wet(x, z)
+        !water.wet(x, z) &&
+        surface.liquidAt?.(x, z)?.kind !== 'Lava'
       ) {
         tint(x, z, shade)
         const { r, g, b } = shade
@@ -269,11 +285,13 @@ export function createGrass({ scene, surface, water, region, session, platforms,
   }
 
   // New cells sit past the point where their tufts have shrunk away, so a few
-  // can be sown each frame without anything showing.
+  // can be sown each frame without anything showing. True while some are left to sow.
   function follow(at, camera) {
     eye.value.copy(at)
     const drop = at.y - height(at.x, at.z)
-    let stale = false
+    let stale = false,
+      waiting = false
+    const until = performance.now() + 2
     for (const ring of rings) {
       const { cell, reach, side, slots, field } = ring
       field.visible = session.mode !== 3 && drop < reach * cell
@@ -299,10 +317,13 @@ export function createGrass({ scene, surface, water, region, session, platforms,
           s.x = cx
           s.z = cz
           sow(ring, s, cx, cz)
+          // Land with caves and shapes takes longer to read. The rest can wait a frame.
+          if (!ring.fresh && performance.now() > until) left = 0
         }
       ring.fresh = false
       // The last of a new batch is in.
       if (sown && left) stale = true
+      if (!left) waiting = true
     }
     camera.getWorldDirection(way)
     if (
@@ -312,12 +333,13 @@ export function createGrass({ scene, surface, water, region, session, platforms,
       seen.way.dot(way) > 0.9962 &&
       Math.abs(camera.fov - seen.fov) < 3
     )
-      return
+      return waiting
     seen.at.copy(at)
     seen.camera.copy(camera.position)
     seen.way.copy(way)
     seen.fov = camera.fov
     for (const ring of rings) if (ring.field.visible) gather(ring, camera)
+    return waiting
   }
-  return { plant, follow }
+  return { plant, touch, follow }
 }

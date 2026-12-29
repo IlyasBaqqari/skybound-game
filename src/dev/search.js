@@ -1,5 +1,5 @@
 import { courseInfo, order } from '../levels/campaign.js'
-import { worlds } from '../worlds/shared/portal.js'
+import { worlds } from '../worlds/registry.js'
 import { CONTROLS } from './controls.js'
 import { button, el, settingCard } from './elements.js'
 import { PRESETS } from './presets.js'

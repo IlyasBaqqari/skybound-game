@@ -36,6 +36,7 @@ export function createRadar({
   }
 
   function localArea() {
+    if (region.file) return navigation.areaAt(pos)
     if (region.isles) return islandArea()
     if (region.rift) return riftArea()
     if (lakeRadius(pos.x, pos.z) < 1.12) return areas[13]
@@ -60,6 +61,7 @@ export function createRadar({
       session.mode
         ? {
             mode: session.mode,
+            atlas: navigation.atlas,
             start: race.start,
             route,
             nextGate: race.nextGate,
@@ -67,7 +69,7 @@ export function createRadar({
           }
         : {
             atlas: navigation.atlas,
-            here: localArea(),
+            here: navigation.resolveArea?.(localArea(), pos) ?? localArea(),
             target: trials.descent.target,
             attempt: trials.attempt,
             summitStage: race.summitStage,

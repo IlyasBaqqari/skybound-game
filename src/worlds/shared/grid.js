@@ -1,3 +1,7 @@
+// How far the ground's picture reaches across, which its paths and grass are laid out on.
+export const widest = 1080
+export const spanOf = (region) => (region.wide ? widest : 800)
+
 export function createGrid({ region }) {
   const gridAxis = (a, b) => {
     const out = []
@@ -13,11 +17,11 @@ export function createGrid({ region }) {
   const flooded = new Uint8Array(heights.length)
 
   function axisIndex(x, a, b) {
-    if (region.isles) return (x + 540) / 2.25
+    if (region.wide) return (x + 540) / 2.25
     return x < a ? (x + 400) / 2 : (a + 400) / 2 + (x < b ? x - a : b - a + (x - b) / 2)
   }
 
-  function height(x, z) {
+  function baseHeight(x, z) {
     const u = axisIndex(x, -164, 76),
       v = axisIndex(z, -320, -92),
       i = Math.floor(u),
@@ -25,11 +29,24 @@ export function createGrid({ region }) {
     const a = u - i,
       b = v - j,
       k = i + grid.stride * j
-    return a + b <= 1
-      ? heights[k] * (1 - a - b) + heights[k + 1] * a + heights[k + grid.stride] * b
-      : heights[k + grid.stride + 1] * (a + b - 1) +
+    const y =
+      a + b <= 1
+        ? heights[k] * (1 - a - b) + heights[k + 1] * a + heights[k + grid.stride] * b
+        : heights[k + grid.stride + 1] * (a + b - 1) +
           heights[k + 1] * (1 - b) +
           heights[k + grid.stride] * (1 - a)
+    return y
   }
-  return { wideGrid, localX, localZ, grid, heights, flooded, axisIndex, height }
+  // The land here. Where it has layers, `from` is the height to look down from, or the
+  // runner's own.
+  function land(x, z, from) {
+    const y = baseHeight(x, z)
+    return grid.volumeFloor?.(x, z, y, from) ?? y
+  }
+  // What there is to stand on: the land, or the sloping top of a piece on it.
+  function height(x, z, from) {
+    const y = land(x, z, from)
+    return grid.pieceFloor?.(x, z, y, from) ?? y
+  }
+  return { wideGrid, localX, localZ, grid, heights, flooded, axisIndex, height, land, baseHeight }
 }

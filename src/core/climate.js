@@ -1,7 +1,12 @@
 import * as T from 'three'
 
 // Air, light and distance for each world. Sky tones are display values and match
-// the fog, so far hills melt into the horizon without a seam.
+// the fog, so far hills melt into the horizon without a seam. A world file starts from
+// one of these and changes what it likes. See worlds/format/sky.js.
+//
+//   dusk    0 for a small high sun, 1 for a large low one in warm air
+//   moon    draw a moon. Without a sun it hangs where the sun would
+export const climateNames = ['highland', 'rift', 'isles']
 export const climates = [
   {
     zenith: 0x2a78c9,
@@ -36,6 +41,8 @@ export const climates = [
     disc: [0.39, 0.25, -0.93],
     ridge: [0xb0707a, 0xdc9e8c],
     cloud: [0xfff1dd, 0xd08f96],
+    dusk: 1,
+    moon: true,
   },
   {
     zenith: 0x1673cb,

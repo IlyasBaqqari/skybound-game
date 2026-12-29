@@ -113,7 +113,7 @@ export function createSpares({ region, session, abilities }) {
   const placed = { jump: [], dash: [], surf: [] }
   function add(kind) {
     const before = abilities.items.length
-    for (const [x, y, z] of spots[region.worldIndex][kind])
+    for (const [x, y, z] of spots[region.worldIndex]?.[kind] ?? [])
       if (kind === 'surf') abilities.placeRun(x, y, z)
       else abilities.place(kind, x, y, z)
     placed[kind] = abilities.items.slice(before)
@@ -133,6 +133,10 @@ export function createSpares({ region, session, abilities }) {
         if (abilities.owns(kind) && !here) add(kind)
         else if (!abilities.owns(kind) && here) remove(kind)
       }
+    },
+    // Studio only shows them in a playtest.
+    clear() {
+      for (const kind in placed) remove(kind)
     },
   }
 }

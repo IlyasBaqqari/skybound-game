@@ -1,6 +1,6 @@
 import { names } from '../levels/campaign.js'
 import { mechanics } from '../core/mechanics.js'
-import { worlds } from '../worlds/shared/portal.js'
+import { worlds } from '../worlds/registry.js'
 import { active as activeSwitches, switches } from './switches.js'
 
 const HUD_KEY = 'skybound-dev-hud-v1'
@@ -196,7 +196,7 @@ export function createDevHud(ctx) {
         ])
       } else {
         const w = worlds[region.worldIndex]
-        const p = tide.stats[region.worldIndex]
+        const p = tide.current
         rows.push([
           'WORLD',
           w.token +
@@ -204,10 +204,7 @@ export function createDevHud(ctx) {
             closet.counts[region.worldIndex] +
             '/' +
             w.total +
-            ' · Jigsaw ' +
-            p.count +
-            '/' +
-            p.total,
+            (p ? ' · Jigsaw ' + p.count + '/' + p.total : ''),
         ])
       }
     }

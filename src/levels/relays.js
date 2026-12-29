@@ -38,6 +38,7 @@ export function createRelays({ race, decks, route, geometry, blocks, abilities, 
       route.push(p)
       const color = Number.parseInt(types[move].color.slice(1), 16)
       const arrow = group(blocks, prev.x, prev.y + 0.12, prev.z)
+      blocks.userData.attachPart?.(prev, arrow)
       arrow.rotation.y = -angle
       if (prev !== race.start)
         chevron(arrow, landing ? color : navy, 0, -prev.w * 0.31, 0.58, 1.48, 0.04, 0.35, 0.52)
@@ -128,6 +129,7 @@ export function createRelays({ race, decks, route, geometry, blocks, abilities, 
       prev.heading = -angle
       const color = boost ? 0x32bcff : 0xbd6aff
       const arrow = group(blocks, prev.x, prev.y + 0.1, prev.z)
+      blocks.userData.attachPart?.(prev, arrow)
       arrow.rotation.y = -angle
       const half = prev === race.start ? 5 : prev.w / 2
       chevron(

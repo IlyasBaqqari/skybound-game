@@ -1,13 +1,14 @@
 import { showRewards, slotArt } from '../progression/rewards.js'
 import { sliceSlotCost } from '../player/abilities.js'
 import { medals, mastered, earnedGear, gearCourse, sets, setOpen } from '../levels/campaign.js'
-import { outfits } from '../cosmetics/outfits.js'
+import { outfits, outfitStarts } from '../cosmetics/outfits.js'
 import { studio } from './studio.js'
 import { createGuideCard } from './guide-card.js'
 import { marks } from './gear.js'
 import { badge } from './badge.js'
 import '../../styles/wardrobe.css'
-import { worlds, accessible, threshold } from '../worlds/shared/portal.js'
+import { fileCounts, worldProgress } from '../worlds/format/progress.js'
+import { accessible, legacyCount, nextWorld, worlds } from '../worlds/registry.js'
 
 const $ = (id) => document.getElementById(id)
 const key = 'skybound-highland-outfits-v1'
@@ -28,9 +29,9 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     noticeTimer,
     latest = null
   const groups = [areas, coinAreas, sliceAreas],
-    starts = [0, 5, 10, 19]
+    starts = outfitStarts
   const saved = groups.map(() => new Set())
-  const counts = () => saved.map((set) => set.size)
+  const counts = () => [...saved.map((set) => set.size), ...fileCounts()]
   const worldOf = (i) => starts.findLastIndex((start) => i >= start)
   const currencyOf = (area) => (area.slice ? 2 : area.coin ? 1 : 0)
   const allPatterns = [null, ...groups.flat(), ...medals]
@@ -141,7 +142,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       ...groups.flatMap((cards, i) => {
         if (!cards.length) return []
         const shelf = document.createElement('div')
-        shelf.innerHTML = `<div class="kitRow">${worlds[i]?.name ?? 'Levels'}</div><div class="cards"></div>`
+        shelf.innerHTML = `<div class="kitRow">${i < legacyCount ? worlds[i].name : 'Levels'}</div><div class="cards"></div>`
         shelf.lastChild.append(...cards.map((card) => card.parentElement))
         return shelf
       }),
@@ -152,7 +153,11 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     const looks = [0, 1, 2].map((world) =>
       rows.filter((_, i) => worldOf(i) === world && available(i)),
     )
-    looks.push(sets.filter((_, i) => setOpen(i)).map(({ design }) => rows[starts[3] + design]))
+    looks.push(
+      sets
+        .filter(({ reward }, i) => reward && setOpen(i))
+        .map(({ design }) => rows[starts[3] + design]),
+    )
     shelves($('looks'), looks)
 
     const wraps = groups.map((areas) => areas.filter((area) => unlocked(area) || partial(area)))
@@ -330,7 +335,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     dialog.style.setProperty('--look', locked ? '#8996a3' : accent)
     $('lookName').textContent = locked ? 'Locked outfit' : name
     rows.forEach((row, n) => label(row, available(n) && outfits[n].name, n === equipped, i === n))
-    const { name: world, token } = worlds[worldOf(i)] ?? {}
+    const { name: world, token } = worldOf(i) < legacyCount ? worlds[worldOf(i)] : {}
     note.textContent = !world
       ? 'Clear every level in ' + sets[setOf(i)].title
       : cost
@@ -371,7 +376,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       const detail = gear ? 'Cleared ' + medal.title : 'Mastered ' + sets[medal.set].title
       const card = prizeCard(look, gear, detail, fresh)
       if (gear && medal.set === 0) {
-        card.querySelector('b').textContent = '4 Stripe wraps'
+        card.querySelector('b').textContent = sets[0].ids.length + ' Stripe wraps'
         card.querySelector('em').innerHTML =
           medals
             .filter((m) => m.set === 0)
@@ -392,7 +397,8 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       }
       panel.append(btn)
     }
-    if ((fresh || medal.outfit) && mastered(medal.set)) add(starts[3] + medal.design, null)
+    const { reward, design } = sets[medal.set]
+    if (reward && (fresh || medal.outfit) && mastered(medal.set)) add(starts[3] + design, null)
     add(equipped, medal)
   }
   function enter(page, fresh) {
@@ -497,7 +503,9 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     rewards(index) {
       hideNotice()
       preview ??= studio(rows)
-      showRewards(index, saved[index].size, starts[index], starts[index + 1], preview.portrait)
+      const first = groups[index] ? starts[index] : 0,
+        end = groups[index] ? starts[index + 1] : 0
+      showRewards(index, counts()[index], first, end, preview.portrait)
     },
     restore(rings, index) {
       // Stable world positions prevent a ring being earned twice after a rebuild.
@@ -522,12 +530,19 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       return collected.size
     },
     collect(r) {
+      // World files have no outfits or wraps of their own.
+      if (r.file) {
+        const progress = worldProgress(worlds[r.file])
+        progress.found.add(r.ringId)
+        progress.save()
+        return
+      }
       const index = currencyOf(r.area),
         currency = saved[index]
       if (!r.ringId || currency.has(r.ringId)) return
       currency.add(r.ringId)
       save()
-      const opening = index < 2 && currency.size === threshold
+      const opening = nextWorld(index) !== undefined && currency.size === worlds[index].goal
       const i = outfits.findIndex((o, n) => worldOf(n) === index && o.cost === currency.size)
       const set = unlocked(r.area) ? r.area : null
       const slot = index === 2 && currency.size === sliceSlotCost
@@ -547,6 +562,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       }
     },
     arrival(index) {
+      if (!groups[index]) return
       const i = starts[index]
       hideNotice()
       latest = i

@@ -1,5 +1,5 @@
 import { names, order } from '../../levels/campaign.js'
-import { worlds } from '../../worlds/shared/portal.js'
+import { worlds } from '../../worlds/registry.js'
 import { el } from '../elements.js'
 
 const button = (text, onclick, style = 'sm mint', disabled = false) =>
@@ -17,6 +17,7 @@ const row = (children) => el('div', { class: 'dtBtnRow' }, children)
 
 function worldCard({ play, warp }, { mode, world }) {
   const inLevel = !!mode
+  const { landmarks } = warp
   const select = el(
     'select',
     { class: 'dtSelect', 'aria-label': 'Landmark' },
@@ -24,14 +25,14 @@ function worldCard({ play, warp }, { mode, world }) {
       el(
         'optgroup',
         { label: w.name },
-        warp.landmarks[i].map((area, n) => el('option', { value: i + ':' + n, text: area.name })),
+        landmarks[i].map((area, n) => el('option', { value: i + ':' + n, text: area.name })),
       ),
     ),
   )
-  if (warp.landmarks[world].length) select.value = world + ':0'
+  if (landmarks[world].length) select.value = world + ':0'
   const goToLandmark = () => {
     const [w, n] = select.value.split(':').map(Number)
-    const { name } = warp.landmarks[w][n]
+    const { name } = landmarks[w][n]
     play(() => warp.toLandmark(w, n), 'Landed safely at ' + name, 'No safe landing spot at ' + name)
   }
   return card('Worlds and places', inLevel ? 'In level: ' + names[mode - 1] : worlds[world].name, [

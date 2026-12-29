@@ -2,7 +2,7 @@ import { createWipe } from '../core/boundaries.js'
 
 // The screen itself is in index.html and loading.css, so it needs none of the game's code.
 // The built file holds everything, so there it shows once most of the file has arrived.
-export async function createLoading() {
+export async function createLoading({ tip = true } = {}) {
   let screen = document.getElementById('loading')
 
   // The welcome card can be open and focused under the screen, so don't let anyone
@@ -27,9 +27,9 @@ export async function createLoading() {
     setTimeout(done, document.hidden ? 0 : 1000)
   })
 
-  // Leave time to read the tip. A slower load has already given it.
+  // Leave time to read the tip. A slower load has already given it. Studio has none.
   const shown = performance.getEntriesByType('paint')[0]?.startTime ?? performance.now()
-  const ready = shown + 2000
+  const ready = shown + (tip ? 2000 : 0)
 
   let drawWipe = null
   let time = 0

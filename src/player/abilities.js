@@ -1,11 +1,13 @@
 import * as T from 'three'
+import progression from '../worlds/progression.json'
 import { mechanics } from '../core/mechanics.js'
 import { createBadges } from './badges.js'
 import { createOrb } from '../effects/orb.js'
 import { drawFlowBar } from '../ui/flow-bar.js'
 import { flowInFlight } from '../ui/flow-text.js'
 
-export const sliceSlotCost = 450
+export const sliceSlotCost = progression.worlds.find((world) => world.id === 'solara-isles')
+  .rewards['Extra power slot']
 export const types = {
   jump: {
     name: 'Super Jump',

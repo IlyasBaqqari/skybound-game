@@ -1,5 +1,4 @@
 import { types } from '../player/abilities.js'
-import { worlds } from '../worlds/shared/portal.js'
 import { span } from './atlas.js'
 
 const { PI, min, max } = Math
@@ -34,6 +33,7 @@ function lettering(ctx, text, x, y, color, size) {
 
 // How much of an area is collected: a ring that fills in its colour, then a tick.
 function progressRing(ctx, x, y, r, { found, total, color }) {
+  if (!total) return dot(ctx, x, y, r * 0.6, color, r * 0.4)
   const whole = found >= total
   dot(ctx, x, y, r * 1.42, ink)
   ctx.lineWidth = r * 0.48
@@ -66,7 +66,13 @@ function caption(place, name, count, color = '') {
   place.lastChild.textContent = count
 }
 
-function drawCourse(ctx, place, scale, pos, { start, route, nextGate, total }) {
+function drawChart(ctx, { chart, atlasScale }) {
+  const size = span / atlasScale
+  ctx.drawImage(chart, -size / 2, -size / 2, size, size)
+}
+
+function drawCourse(ctx, place, scale, pos, { atlas, start, route, nextGate, total }) {
+  if (atlas) drawChart(ctx, atlas)
   const line = (points, color, width) => {
     ctx.beginPath()
     for (const p of points) ctx.lineTo(p.x, p.z)
@@ -115,7 +121,7 @@ function drawPortal(ctx, { x, z }, r, open) {
 // Everything in the full view is sized for the screen, so words stay readable on a phone.
 function drawWhole(ctx, place, { pos }, state) {
   const { atlas, target, attempt, summitStage, items, rings, score, portalActive } = state
-  const { chart, atlasScale, isles, rift, areas, labels, roaming, runs, mountainPath } = atlas
+  const { chart, atlasScale, areas, labels, runs, mountainPath } = atlas
   const zoom = ctx.canvas.clientWidth / span || 1,
     text = max(10, min(14, 15 / zoom)),
     at = ({ x, z }) => ({ x: middle + x * atlasScale, z: middle + z * atlasScale })
@@ -134,10 +140,11 @@ function drawWhole(ctx, place, { pos }, state) {
       next = p.summit === summitStage + 1
     dot(ctx, x, z, next ? 3.2 : 2.2, p.summit <= summitStage ? mint : next ? coral : cream, 1)
   }
-  const portal = at(atlas.portalPad)
-  drawPortal(ctx, portal, text * 0.62, portalActive)
+  const portal = atlas.portalPad && at(atlas.portalPad)
+  if (portal) drawPortal(ctx, portal, text * 0.62, portalActive)
+  // Sea lanes and connecting trails have counts but no single place.
   for (const a of areas) {
-    if (a === roaming) continue
+    if (!a.zone) continue
     const { x, z } = at(a)
     progressRing(ctx, x, z, text * 0.44, a)
   }
@@ -149,28 +156,25 @@ function drawWhole(ctx, place, { pos }, state) {
     let [x, y] = labels[i]
     // Step off the area's own ring when the two would touch.
     const room = text * (whole ? 1.25 : 1.75)
-    if (a !== roaming && Math.abs(x - mark.x) < text * 3 && Math.abs(y - mark.z) < room)
+    if (a.zone && Math.abs(x - mark.x) < text * 3 && Math.abs(y - mark.z) < room)
       y = mark.z + (y < mark.z ? -room : room)
     lettering(ctx, a.name, x, y - (whole ? 0 : text * 0.5), cream, text)
     if (!whole) lettering(ctx, a.found + ' / ' + a.total, x, y + text * 0.56, amber, text * 0.88)
   })
-  lettering(ctx, 'Portal', portal.x, portal.z + text * 1.25, amber, text * 0.88)
+  if (portal) lettering(ctx, 'Portal', portal.x, portal.z + text * 1.25, amber, text * 0.88)
   const goal = target ?? attempt?.run.points[attempt.next]
   if (goal) {
     const { x, z } = at(goal)
     dot(ctx, x, z, 5, coral, 1.4)
   }
-  const world = isles ? 2 : rift ? 1 : 0
-  const { name, token } = worlds[world]
-  caption(place, name, score + ' / ' + rings.length + ' ' + token + 's')
+  caption(place, atlas.name, score + ' / ' + rings.length + ' ' + atlas.token + 's')
   return at(pos)
 }
 
 function drawNearby(ctx, place, { pos }, state) {
   const { atlas, here, target, attempt, summitStage, items, rings, portalActive } = state
-  const { chart, atlasScale, isles, areas, roaming, runs, mountainPath, portalPad } = atlas
-  const size = span / atlasScale
-  ctx.drawImage(chart, -size / 2, -size / 2, size, size)
+  const { areas, runs, mountainPath, portalPad } = atlas
+  drawChart(ctx, atlas)
   const goal = target ?? attempt?.run.points[attempt.next]
   if (goal) dot(ctx, goal.x, goal.z, 4.5, coral, 0.8)
   else
@@ -186,9 +190,9 @@ function drawNearby(ctx, place, { pos }, state) {
       continue
     dot(ctx, position.x, position.z, 1.25, area.color, 0.45)
   }
-  for (const a of areas) if (a !== roaming) dot(ctx, a.x, a.z, 2, a.color, 0.9)
-  drawPortal(ctx, portalPad, 4, portalActive)
-  const stage = !isles && here === areas[3] ? ' ' + summitStage + '/5' : ''
+  for (const a of areas) if (a.zone) dot(ctx, a.x, a.z, 2, a.color, 0.9)
+  if (portalPad) drawPortal(ctx, portalPad, 4, portalActive)
+  const stage = mountainPath.length && here === areas[3] ? ' ' + summitStage + '/5' : ''
   caption(place, here.name + stage, here.found + '/' + here.total, here.color)
 }
 
@@ -222,7 +226,7 @@ function drawRunner(ctx, { x, z }, yaw, size) {
 
 // How far in the small radar sits: closer on foot, further out in the air.
 function nearScale(atlas, mode, flight) {
-  if (atlas?.isles) return flight ? 2.65 : 5.45
+  if (atlas?.wide) return flight ? 2.65 : 5.45
   if (mode === 11) return 1.6
   return flight ? 1.85 : 3.6
 }

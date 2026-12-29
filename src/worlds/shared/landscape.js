@@ -1,11 +1,14 @@
 import { foothillHeight } from '../../levels/foothills.js'
+import { finish } from '../format/materials.js'
+import { groundOf } from '../format/surfaces.js'
 import { hasLagoon, tidalHeight } from '../solara-isles/wave-park.js'
 import { islandFloor, islandColor, shadeBrasa } from '../solara-isles/isles.js'
 import { basin, sandColor } from '../saffron-rift/rift.js'
 import { approachTerrain } from '../highland-park/speedways.js'
 import { bankDistance, lakeRadius, relief, valleyFloor } from '../highland-park/valley.js'
 import * as T from 'three'
-import { joinCells, tileSurface } from '../../core/tiles.js'
+import { createGround } from './ground.js'
+import { spanOf } from './grid.js'
 
 // Ground colours, made once because a world asks for them at every point.
 const tones = {
@@ -41,6 +44,7 @@ export function createLandscape({
   canyonBed,
   water,
   paving,
+  fileWorlds,
 }) {
   const { grid, heights } = surface
   const { rand } = geometry
@@ -114,8 +118,20 @@ export function createLandscape({
         z = grid.zGrid[Math.floor(i / grid.stride)]
       coords.setX(i, x)
       coords.setZ(i, z)
-      const span = region.isles ? 1080 : 800
+      const span = spanOf(region)
       geo.attributes.uv.setXY(i, 0.5 + x / span, 0.5 - z / span)
+      if (region.file) {
+        const y = fileWorlds().height(x, z)
+        heights[i] = y
+        coords.setY(i, y)
+        fileWorlds()
+          .color(x, y, z)
+          .toArray(colors, i * 3)
+        fileWorlds()
+          .cliff(x, y, z)
+          .toArray(cliffs, i * 3)
+        continue
+      }
       if (region.isles) {
         const y = islandFloor(x, z)
         heights[i] = y
@@ -215,31 +231,29 @@ export function createLandscape({
         STANDARD: '',
         ART_GROUND: '',
         ART_TRACK: '',
-        ...(region.rift && { ART_STRATA: '' }),
+        ...(region.climate === 'rift' && !session.mode && { ART_STRATA: '' }),
       },
     })
-    ground = { colors: geo.attributes.color, material }
-    geo.setIndex(joinCells(geo.index.array, grid.stride, seabed, slip))
-    tileSurface(terrain, geo, material)
-    for (const tile of terrain.children) {
-      tile.receiveShadow = true
-      // Drawn after the scenery, so ground hidden behind it costs nothing.
-      tile.renderOrder = 1
-    }
+    material.userData.shared = true
+    ground = createGround(terrain, { geometry: geo, material, grid, heights })
+    // A world file is sculpted and dug before it settles, and Studio never stops.
+    if (region.file || region.studio) ground.editable()
+    else ground.settle(seabed, slip)
   }
 
   // Colour of the ground at a point, for anything that grows from it.
   function tint(x, z, out) {
+    if (surface.toneAt?.(x, z, out)) return out
     const i = Math.round(surface.axisIndex(x, -164, 76)) || 0,
       j = Math.round(surface.axisIndex(z, -320, -92)) || 0
-    return out.fromBufferAttribute(ground.colors, i + grid.stride * j)
+    return out.fromBufferAttribute(ground.geometry.attributes.color, i + grid.stride * j)
   }
 
   function field() {
     landscape()
-    const lavaRock = region.isles
+    const lavaRock = region.isles && !region.file
     ground.material.customProgramCacheKey = () =>
-      lavaRock ? 'solara' : region.rift ? 'rift' : 'highlands'
+      lavaRock ? 'solara' : region.climate === 'rift' ? 'rift' : 'highlands'
     ground.material.onBeforeCompile = (shader) => {
       shader.uniforms.paths = { value: paving }
       shader.vertexShader =
@@ -262,6 +276,18 @@ export function createLandscape({
         )
       if (lavaRock) shadeBrasa(shader, waterMaterial.uniforms.time)
     }
+    if (region.file)
+      finish(ground.material, {
+        surface: groundOf(region.file),
+        effect: region.file.ground.effect,
+      })
   }
-  return { field, tint }
+  // `ground` is only there once the first world has been laid out.
+  return {
+    field,
+    tint,
+    get ground() {
+      return ground
+    },
+  }
 }

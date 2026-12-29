@@ -1,5 +1,6 @@
-import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
-import { portals } from '../worlds/shared/portal.js'
+import { lavaLevel } from '../worlds/shared/lava.js'
+import { portalAt } from '../worlds/shared/portal.js'
+import { legacyCount, worlds } from '../worlds/registry.js'
 
 // Moves the player to other places, worlds, levels and checkpoints. Landings are
 // checked against lava, water, slopes and walls before anyone is dropped on them.
@@ -10,13 +11,13 @@ export function createWarp(game) {
   const UNSAFE_KINDS = new Set(['ramp', 'tree', 'pad', 'bend'])
 
   function isWalkablePlatform(p) {
-    if (!p || UNSAFE_KINDS.has(p.kind) || p.wall || p.rail || p.railSide) return false
+    if (!p || UNSAFE_KINDS.has(p.kind) || p.wall || p.rail || p.railSide || p.sloped) return false
     if (p.radius) return p.radius >= 1.6
     return p.w >= 2.2 && p.d >= 2.2
   }
 
   function isPlatformOverlappingHoriz(p, x, z, pad = 0.42) {
-    if (p.kind === 'bend') return collision.inside(p, { x, y: p.y, z })
+    if (p.kind === 'bend' || p.faces) return collision.inside(p, { x, y: p.y, z })
     if (p.radius) return Math.hypot(x - p.x, z - p.z) < p.radius + pad
     if (p.w == null || p.d == null) return false
     return Math.abs(x - p.x) < p.w / 2 + pad && Math.abs(z - p.z) < p.d / 2 + pad
@@ -28,9 +29,8 @@ export function createWarp(game) {
     if (Math.abs(x) >= limit || Math.abs(z) >= limit) return false
 
     // Never stand on or near lava; only allow elevated walkable decks over the caldera.
-    if (region.isles && atLava(x, z)) {
-      if (!floorPlatform || y <= lavaY + 3) return false
-    }
+    const lava = lavaLevel(region, x, z)
+    if (lava !== undefined && (!floorPlatform || y <= lava + 3)) return false
 
     const groundY = surface.height(x, z)
     const waterY = water.waterAt(x, z)
@@ -239,7 +239,9 @@ export function createWarp(game) {
   }
   function toPortal() {
     if (session.mode) return false
-    const [x, y, z] = portals[region.worldIndex]
+    const at = portalAt(region.worldIndex)
+    if (!at) return false
+    const [x, y, z] = at
     return placeNear({ x, y: y + 1.13, z }, 7.2)
   }
   function toCollectible() {
@@ -252,22 +254,30 @@ export function createWarp(game) {
     return nearest(left.map((o) => o.root.position)).some((position) => placeNear(position, 4.2))
   }
 
-  const landmarks = [
+  const placesIn = ({ file }) =>
+    (file.places ?? []).map(({ name, at, size }) => ({
+      name,
+      x: at[0],
+      z: at[2],
+      radius: Math.max(size[0], size[2]) / 2,
+    }))
+  const landmarks = () => [
     collections.areas,
     collections.coinAreas.filter((a) => a.radius > 0),
     collections.sliceAreas.filter((a) => a.radius > 0),
+    ...worlds.slice(legacyCount).map(placesIn),
   ]
   // Takes the landmark's name or its place in the list.
   function toLandmark(world, which) {
-    const names = landmarks[world]?.map((a) => a.name)
-    if (!names) throw Error('Unknown world: ' + world + '. Use 0, 1 or 2')
+    const names = landmarks()[world]?.map((a) => a.name)
+    if (!names) throw Error('Unknown world: ' + world + '. Use 0 to ' + (worlds.length - 1))
     const index =
       typeof which === 'string'
         ? names.findIndex((name) => name.toLowerCase() === which.toLowerCase())
         : which
     if (!names[index]) throw Error('Unknown landmark: ' + which + '. Try ' + names.join(', '))
     if (session.mode || region.worldIndex !== world) toWorld(world)
-    return placeAt(findSafeLandmarkSpot(landmarks[world][index]))
+    return placeAt(findSafeLandmarkSpot(region.places?.[index] ?? landmarks()[world][index]))
   }
   // Leave Y empty to land on the nearest safe ground. A given Y is used as is.
   function toCoords(x, y, z) {
@@ -303,7 +313,9 @@ export function createWarp(game) {
   return {
     place,
     here,
-    landmarks,
+    get landmarks() {
+      return landmarks()
+    },
     checkpoints,
     toWorld,
     toLevel,

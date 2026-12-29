@@ -246,11 +246,6 @@ export function createDamp({ scene, spray, avatar, pos, player, fieldFloor, surf
   }
   // The boot leaves its own shape just where it came down.
   function print(k, foot) {
-    if (drawn !== suit.geometry) {
-      drawn = suit.geometry
-      drawSole(canvas, drawn)
-      sole.needsUpdate = true
-    }
     way.set(0, 0, -1).transformDirection(foot.matrixWorld)
     const flat = Math.hypot(way.x, way.z) || 1,
       { x, z } = at
@@ -293,6 +288,13 @@ export function createDamp({ scene, spray, avatar, pos, player, fieldFloor, surf
 
   function step(dt) {
     time.value += dt
+    // Cut the boot's shape as soon as an outfit goes on. Leaving it to the first print would
+    // stall that stride.
+    if (drawn !== suit.geometry) {
+      drawn = suit.geometry
+      drawSole(canvas, drawn)
+      sole.needsUpdate = true
+    }
     // A portal or a restart leaves the water behind.
     if (last.distanceToSquared(pos) > 100) clear()
     last.copy(pos)

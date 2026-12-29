@@ -1,7 +1,6 @@
 import { WALK } from './speeds.js'
 import { mechanics } from '../core/mechanics.js'
 import { hideFlow } from '../ui/flow-text.js'
-import { waterline } from '../worlds/highland-park/valley.js'
 import * as T from 'three'
 import { SWIM_DEPTH } from '../worlds/shared/water.js'
 
@@ -25,7 +24,7 @@ export function createSwimming({
   const { waterAt, deepWater, wet } = water
   const { clearFlight } = recovery
   const { body, runner, poses } = avatar
-  const { move } = collision
+  const { move, readGround, openLand, meetRoof } = collision
   const { height } = surface
   const { finishLanding } = landing
 
@@ -65,7 +64,8 @@ export function createSwimming({
   }
 
   function swim(dt, dx, dz) {
-    if (player.buffer > 0 && pos.y >= waterline - 1.4) {
+    // Tarns, pools and the sea all sit at different heights.
+    if (player.buffer > 0 && pos.y >= waterAt(pos.x, pos.z) - 1.4) {
       player.swimming = false
       player.buffer = 0
       player.vy = mechanics.jump.swimExit
@@ -83,6 +83,8 @@ export function createSwimming({
       lastZ = pos.z
     move('x', player.vx * dt)
     move('z', player.vz * dt)
+    openLand.settle(lastX, pos.y, lastZ)
+    meetRoof(lastX, pos.y, lastZ)
     // A bank too steep to stand on can't be climbed out onto.
     const held =
       !deepWater(pos.x, pos.z) &&
@@ -96,13 +98,14 @@ export function createSwimming({
     if (!held && shallow) {
       player.swimming = false
       player.loose = 0
-      fieldFloor.y = bed
+      readGround()
       finishLanding(fieldFloor)
       player.apex = bed
       return
     }
     player.impact = Math.max(0, player.impact - dt * 5)
-    const surface = waterline - 0.92
+    const level = waterAt(pos.x, pos.z),
+      surface = level - 0.92
     // Water carries them like a soft spring: they sink, slow, float up and settle.
     // Breaking the surface takes most of the speed off, which leaves only a bob.
     const drag =
@@ -112,7 +115,7 @@ export function createSwimming({
     if (pos.y <= bed) player.vy = Math.max(0, player.vy)
     player.camY = T.MathUtils.damp(
       player.camY,
-      Math.max(pos.y, waterline - mechanics.camera.dips),
+      Math.max(pos.y, level - mechanics.camera.dips),
       7,
       dt,
     )

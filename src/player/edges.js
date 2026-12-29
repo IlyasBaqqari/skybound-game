@@ -22,6 +22,12 @@ export function createEdges({
   const { gateAt } = gates
   const { spawn } = recovery
 
+  // Leaving the course only counts once the player has been on it since the last
+  // spawn. Otherwise a start away from the course would respawn for ever.
+  let onCourse = false,
+    stood = false,
+    spawns = 0
+
   // A turn at the playable boundary also turns the input frame inland.
 
   function turn(dt) {
@@ -42,6 +48,11 @@ export function createEdges({
 
   function boundaries(dt) {
     if (race.won) return false
+    if (spawns !== transition.spawns) {
+      spawns = transition.spawns
+      onCourse = false
+      stood = player.ground !== fieldFloor
+    } else if (player.ground && player.ground !== fieldFloor) stood = true
     const hoop = session.mode && gateAt()
     const missed =
       hoop?.hoop &&
@@ -49,21 +60,21 @@ export function createEdges({
         (hoop.dive && (pos.x - hoop.x) * hoop.nx + (pos.z - hoop.z) * hoop.nz > 8))
     const missedFloor =
       session.mode &&
+      stood &&
       player.ground === fieldFloor &&
       session.mode !== 16 &&
       pos.distanceToSquared(race.start) > 64
-    if (
-      transition.wipe ||
-      (session.mode &&
-        !player.crash &&
-        (missed || missedFloor || outside(pos, race.start, route, session.mode)))
-    ) {
+    const left =
+      session.mode &&
+      (missedFloor || (!player.ground?.placed && outside(pos, race.start, route, session.mode)))
+    if (session.mode && !left) onCourse = true
+    if (transition.wipe || (session.mode && !player.crash && (missed || (left && onCourse)))) {
       if (!transition.wipe && !player.crash) abilities.points = 0
       const before = transition.wipe
       transition.wipe += dt
       if (before < 0.47 && transition.wipe >= 0.47) {
         const time = transition.wipe
-        spawn(!!player.crash)
+        spawn(!!player.crash || !!transition.fell)
         transition.wipe = time
       }
       if (transition.wipe >= 0.95) {

@@ -9,7 +9,7 @@ export function createSliding({ actor, progress, terrain, collision, feedback, s
   const { mountain, region, surface, fieldFloor } = terrain
   const { session } = progress
   const { height } = surface
-  const { move, gradient, STEP_HEIGHT } = collision
+  const { move, gradient, openLand, STEP_HEIGHT } = collision
   const { body, limbs } = avatar
   const { fall } = player
   // Where the runner was a moment ago, to notice when something is holding them.
@@ -32,6 +32,7 @@ export function createSliding({ actor, progress, terrain, collision, feedback, s
     fall.z = -z / length
     const drop = height(pos.x, pos.z) - wayDown(0.5).y
     if (drop < 0.25) fall.grade = Math.min(fall.grade, drop / 0.5)
+    if (!fieldFloor.piece) fall.grade = openLand.footing(fall.grade, fall)
     if (fall.grade >= mechanics.slope.settleGrade && onTrail()) fall.grade = 0
     return fall.grade
   }

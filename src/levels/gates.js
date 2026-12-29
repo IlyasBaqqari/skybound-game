@@ -73,23 +73,33 @@ export function createGates({
     return null
   }
 
+  function standsOn(p) {
+    return (
+      player.ground === p &&
+      !player.climb &&
+      !powerState.hover &&
+      !powerState.dash &&
+      !player.flight &&
+      Math.abs(pos.y - p.y) <= 0.05 &&
+      Math.abs(pos.x - p.x) <= p.w / 2 &&
+      Math.abs(pos.z - p.z) <= p.d / 2
+    )
+  }
+  // Every finish line, in the game's levels and in those built from a file.
+  function cheer() {
+    collectRings()
+    effects.victoryLeft = victorySeconds
+    hideFlow()
+    celebrate()
+  }
+
   function reachGate(p) {
     if (!p || p !== gateAt() || race.won) return
     if (p.kind === 'finish') {
       // Foot contact, not the expanded gate box or a flight over the deck.
       if (p.pool) {
         if (!player.swimming || Math.hypot(pos.x - p.x, pos.z - p.z) > p.poolRadius) return
-      } else if (
-        player.ground !== p ||
-        player.climb ||
-        powerState.hover ||
-        powerState.dash ||
-        player.flight ||
-        Math.abs(pos.y - p.y) > 0.05 ||
-        Math.abs(pos.x - p.x) > p.w / 2 ||
-        Math.abs(pos.z - p.z) > p.d / 2
-      )
-        return
+      } else if (!standsOn(p)) return
     }
     race.nextGate += 4
     if (p.kind === 'check') {
@@ -98,13 +108,10 @@ export function createGates({
       update()
       toast((p.hoop ? 'Air checkpoint ' : 'Checkpoint ') + race.passed + ' / ' + checkpoints())
     } else if (p.kind === 'finish') {
-      collectRings()
       race.won = true
-      effects.victoryLeft = victorySeconds
-      hideFlow()
+      cheer()
       toast('')
       $('status').textContent = 'Finished'
-      celebrate()
       // Saved before the record changes, so the results can compare against it.
       race.previousBest = best(session.mode)
       const firstClear = !race.previousBest
@@ -157,5 +164,5 @@ export function createGates({
     if (p.bonus) takeRing(p.bonus)
     return true
   }
-  return { gateAt, withinDeck, nearDeck, gateLanding, reachGate, checkProgress }
+  return { gateAt, withinDeck, nearDeck, standsOn, cheer, gateLanding, reachGate, checkProgress }
 }

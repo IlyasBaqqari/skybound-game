@@ -1,4 +1,4 @@
-import { threshold, worlds } from '../worlds/shared/portal.js'
+import { nextWorld, worlds } from '../worlds/registry.js'
 import { mechanics } from '../core/mechanics.js'
 import { toast } from '../ui/hud.js'
 
@@ -73,23 +73,18 @@ export function createPickups({
     race.score++
     update()
     if (r.area) r.area.found++
+    const { goal, token } = worlds[region.worldIndex]
     if (race.score === rings.length)
-      toast(
-        region.isles
-          ? 'All slices collected!'
-          : region.rift
-            ? 'All coins collected!'
-            : 'All rings collected!',
-      )
-    if (!session.mode) {
-      if (!region.isles && race.score === threshold) {
-        portal.reveal()
-        controls.drag = null
-      }
-      closet.collect(r)
-      portal.update(closet.counts)
-      if (region.isles && race.score === worlds[2].goal) toast('350 slices · Outer ring charged')
+      toast('All ' + (session.mode ? 'ring' : token) + 's collected!')
+    if (session.mode) return
+    const opens = nextWorld(region.worldIndex) !== undefined
+    if (opens && race.score === goal) {
+      portal.reveal()
+      controls.drag = null
     }
+    closet.collect(r)
+    portal.update(closet.counts)
+    if (!opens && race.score === goal) toast(goal + ' ' + token + 's · Outer ring charged')
   }
 
   function collectRings() {

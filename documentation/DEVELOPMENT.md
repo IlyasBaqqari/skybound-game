@@ -11,11 +11,11 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 | Loading screen and its tips | [Markup and tips](../index.html), [styles](../styles/loading.css) and [start-up](../src/ui/loading.js) |
 | Speeds, jumps, gravity, power, Flow and camera numbers | [Mechanics](../src/core/mechanics.js) |
 | Input, pause, onboarding and travel | [Bindings](../src/core/input.js), [control state](../src/core/controls.js), [menu](../src/ui/menu.js) and [session](../src/progression/session.js) |
-| Running, jumping, landing and retries | [Locomotion](../src/player/locomotion.js), [steering](../src/player/steering.js), [jumps](../src/player/jumps.js), [walls](../src/player/walls.js), [steep hills](../src/player/sliding.js), [collision](../src/player/collision.js), [landing](../src/player/landing.js), [recovery](../src/player/recovery.js) and the [ragdoll](../src/player/ragdoll.js) |
+| Running, jumping, landing and retries | [Locomotion](../src/player/locomotion.js), [steering](../src/player/steering.js), [jumps](../src/player/jumps.js), [walls](../src/player/walls.js), [steep hills](../src/player/sliding.js), [collision](../src/player/collision.js), [angled shapes](../src/core/angled-shapes.js), [walls and slopes in land](../src/player/open-land.js), [landing](../src/player/landing.js), [recovery](../src/player/recovery.js) and the [ragdoll](../src/player/ragdoll.js) |
 | How animation should look and feel, and how to code it | [Animation playbook](ANIMATION.md) |
 | Flight, swimming and Super Run | [Flight](../src/player/flight.js), [swimming](../src/player/swimming.js) and [surf](../src/player/surf.js) |
 | World construction and local runs | [Build order](../src/worlds/shared/build.js), [route layout](../src/worlds/shared/layout.js), [practice gates](../src/worlds/shared/practice.js) and [Highland landmarks](../src/worlds/highland-park/landmarks.js) |
-| Light, materials and detail levels | [Climate](../src/core/climate.js), [art](../src/core/art.js) and [quality](../src/core/quality.js) |
+| Light, materials and detail levels | [Climate](../src/core/climate.js), [art](../src/core/art.js), [quality](../src/core/quality.js) and [frame pacing](../src/core/pace.js) |
 | World terrain and routes | [Highland Park](../src/worlds/highland-park/), [Saffron Rift](../src/worlds/saffron-rift/) and [Solara Isles](../src/worlds/solara-isles/) |
 | Portals, first visits and timed flight trials | [Shared world modules](../src/worlds/shared/) |
 | HUD prompts, gauges and navigation | [Instruments](../src/ui/instruments.js), [radar](../src/ui/radar.js), [HUD](../src/ui/hud.js), [Flow bar](../src/ui/flow-bar.js), [Flow counts](../src/ui/flow-text.js), [idle fade](../src/ui/idle.js) and [map](../src/ui/map.js) |
@@ -28,6 +28,9 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 | Jigsaws, clues, Flow Charges and rewards | [Progression](../src/progression/) |
 | Wardrobe, runner models and flight gear | [Wardrobe](../src/ui/wardrobe.js), [its preview](../src/ui/studio.js), [cosmetics](../src/cosmetics/) and [gear patterns](../src/cosmetics/patterns/) |
 | Dash ghost, charging, water spray and finish celebration | [Effects](../src/effects/) |
+| World files: loading, [land pieces](../src/worlds/format/land-pieces.js), [their formulas](../src/worlds/format/landform.js) and [their grid](../src/worlds/format/mould.js), materials and progression | [Format guide](../src/worlds/format/README.md), [registry](../src/worlds/registry.js) and [world order](../src/worlds/progression.json) |
+| Local world editor | [Studio](../src/studio/). [index.js](../src/studio/index.js) sets up one shared `studio` object, and each file in [editor](../src/studio/editor/) adds one job to it, such as [history](../src/studio/editor/history.js), [brushes](../src/studio/editor/brushes.js), [strokes](../src/studio/editor/strokes.js) or [drawing the view](../src/studio/editor/view.js). [layout.js](../src/studio/layout.js) and [css](../src/studio/css/) hold the interface. [landscape](../src/studio/landscape/) is the landscape page and [level-sets.js](../src/studio/level-sets.js) manages the menu's level sets. See also [platform and prop styles](../src/worlds/format/styles.js), [liquids](../src/worlds/format/liquids.js) and [areas](../src/studio/areas.js) |
+| Studio's changes to original pieces | [World edits](#world-edits) |
 | Presets, warps, save editing and sliders for testing | [Developer tools](#developer-tools) |
 
 **What to preserve**
@@ -36,6 +39,7 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 - **Levels:** keep saved level IDs stable when reordering. Test fresh and returning profiles.
 - **Powers and unlocks:** keep level inventory separate from Playground progression. If collectible IDs or save keys change, raise `SAVE_VERSION` in [save.js](../src/core/save.js) instead of migrating. Use isolated profiles for resets.
 - **Player state:** it is shared by reference. See [live references](#follow-the-live-references).
+- **Studio and the game:** code only Studio needs goes in [studio](../src/studio/), which builds leave out. Names, lists and limits both of them use stay with the game, mostly in [format.js](../src/worlds/format/format.js), and Studio reads them from there.
 
 ## Trace a frame
 
@@ -63,13 +67,15 @@ The sky similarly waits for the runner, Tide for input reset, and session for th
 
 ## Register a world
 
+New worlds are files, so make them in [Studio](../README.md#skybound-studio) or by hand with the [format guide](../src/worlds/format/README.md). The steps below explain the three original worlds, which are built in code.
+
 Follow **Saffron Rift**, world index **1**, from its travel card to the first saved Amber Gate coin. Registration spans several owners. When extending the list, preserve existing indices and check every place that assumes three destinations.
 
 1. **Declare the destination.** Match `worlds[1]` with `portals[1]` in [portal.js](../src/worlds/shared/portal.js). The preceding world's goal opens this card at 200 rings. Rift's own goal opens the Isles at 200 coins. Check card IDs, the reveal and outer ring, the [travel and wardrobe markup](../index.html) and [portal styles](../styles/portal.css). The travel callback in [session.js](../src/progression/session.js) sets `selectedWorld`, calls `build(0)`, places the runner on the new pad and sets the safe surface and facing. Add a [tour](../src/worlds/shared/tour.js).
 2. **Select and clear.** In [build.js](../src/worlds/shared/build.js), follow `selectWorld`, `resetRoutes` and `build`. The region created in [main.js](../src/main.js) distinguishes the selected Playground from the active index, which resets to zero in levels. Rift uses the 320 m limit and local [grid](../src/worlds/shared/grid.js). Check the trial selector, body class and [climate](../src/worlds/shared/world-scene.js). Clear old geometry, arrays, attempts and counters in place. [Geometry](../src/core/geometry.js) starts at seed 11 and resets to 233 per build. Pass `rand` through and preserve call order, including decorations.
 3. **Build the ground and routes in order.** Playground builds the [field](../src/worlds/shared/landscape.js) before routes so builders can sample height. Levels build routes, water routes and markings before the field. Rift supplies `basin`, `sandColor`, paths and `riftSites` in [terrain.js](../src/worlds/saffron-rift/terrain.js). Check [water](../src/worlds/shared/water.js), [paving](../src/worlds/shared/paving.js) and [vegetation](../src/worlds/shared/vegetation.js) against the same terrain.
-4. **Register playable surfaces.** [Shared layout](../src/worlds/shared/layout.js) passes the live platforms, height sampler, practice, abilities and coin callback into [buildRift](../src/worlds/saffron-rift/rift.js). Follow `amberGate(site(0))` into [settlements](../src/worlds/saffron-rift/settlements.js). [createRiftSite](../src/worlds/saffron-rift/construction.js) binds the site number and creates pads. A visible mesh alone provides no collision. Preserve collider dimensions, insertion order and references used by [recovery](../src/player/recovery.js). Rift collision scans platforms directly. Only the Isles use the cell index. Wire [flight routes](../src/worlds/saffron-rift/flights.js) through `trials.forWorld` in the entry and keep the `skybound-rift-run-` record prefix, names and reverse suffix stable.
-5. **Place the portal and map.** [Navigation](../src/worlds/shared/navigation.js) adds the portal collider and makes it Rift's start. The [landscape pass](../src/worlds/shared/landscape-pass.js) adds roads and plants, updates the collision index, then loads [discoveries](../src/progression/discoveries.js) and puzzles. `refreshAtlas` supplies paths, summit platforms, runs, pad and labels to [map.js](../src/ui/map.js). The last two fields of the Amber Gate site row position its label. Check the area radius and Caravan trails fallback in [radar.js](../src/ui/radar.js), the map palette, title and live markers.
+4. **Register playable surfaces.** [Shared layout](../src/worlds/shared/layout.js) passes the live platforms, height sampler, practice, abilities and coin callback into [buildRift](../src/worlds/saffron-rift/rift.js). Follow `amberGate(site(0))` into [settlements](../src/worlds/saffron-rift/settlements.js). [createRiftSite](../src/worlds/saffron-rift/construction.js) binds the site number and creates pads. A visible mesh alone provides no collision. Preserve collider dimensions, insertion order and references used by [recovery](../src/player/recovery.js). Collision only knows the platforms it has indexed, so call `indexPlatforms` in [collision.js](../src/player/collision.js) after adding or moving any once the world is built. Wire [flight routes](../src/worlds/saffron-rift/flights.js) through `trials.forWorld` in the entry and keep the `skybound-rift-run-` record prefix, names and reverse suffix stable.
+5. **Place the portal and map.** [Navigation](../src/worlds/shared/navigation.js) adds the portal collider and makes it Rift's start. The [landscape pass](../src/worlds/shared/landscape-pass.js) adds roads and plants, updates the collision index, then loads [discoveries](../src/progression/discoveries.js) and puzzles. `refreshAtlas` supplies paths, summit platforms, runs, pad and labels to [map.js](../src/ui/map.js). [Areas](../src/worlds/shared/areas.js) gives each one a 3D zone, drawn on the map and used by the Studio. The last two fields of the Amber Gate site row position its label. Check the area radius and Caravan trails fallback in [radar.js](../src/ui/radar.js), the map palette, title and live markers.
 6. **Restore progress before spawning.** [Collections](../src/worlds/shared/collections.js) derives coin areas from site rows. The layout callback sets `region.area` before [collectible](../src/worlds/shared/platforms.js) attaches it to the mesh. After batching, `closet.restore` assigns IDs, hides saved pickups and restores the score. The builder places the portal display, updates the race, spawns and resumes. [takeRing](../src/progression/collectibles.js) updates counts, reveals the next destination and saves Playground pickups. Level rings reset per attempt.
 
 **Save compatibility.** Amber Gate owns 14 coins, `0:0` through `0:13`, within the Rift's 300. Rift and Isles IDs use area index and placement order within that area. Highland uses coordinates rounded to two decimals. If an ID changes, raise `SAVE_VERSION` in [save.js](../src/core/save.js), which starts a new game on the next load. Don't add migrations. Keep the `rings`, `coins` and `slices` fields under `skybound-highland-outfits-v1`. Check read, write, restore and reset together.
@@ -88,7 +94,7 @@ Expect 300, 300 and 500 unique collectibles, travel and reset assertions, and 35
 
 ## Change a course
 
-Wall Garden is third in Footwork but has **ID 14**. Keep that ID in [campaign.js](../src/levels/campaign.js), where `series` controls display order and `levelKey` selects the saved time. To move the first wall, follow `course(14)` to `lesson(false)` and `wallLane` in [levels/layout.js](../src/levels/layout.js). The first transfer is step 4. Scope the edit to the ground lesson because First Flight shares this generator. Preserve route order, the checkpoint at 8 and finish at 16.
+Wall Garden is third in Footwork but has **ID 14**. Keep that ID in [campaign.js](../src/levels/campaign.js), where `levelKey` selects the saved time. `levelSets` in [progression.json](../src/worlds/progression.json) controls the sets and display order. To move the first wall, follow `course(14)` to `lesson(false)` and `wallLane` in [levels/layout.js](../src/levels/layout.js). The first transfer is step 4. Scope the edit to the ground lesson because First Flight shares this generator. Preserve route order, the checkpoint at 8 and finish at 16.
 
 [Markers](../src/levels/markers.js) draw gates. [Gates](../src/levels/gates.js) decide when they count. Check [lessons](../src/levels/lessons.js) if the technique changes. For a Master Trial, follow the earlier branch into [trials.js](../src/levels/trials.js).
 
@@ -102,7 +108,7 @@ With Vite running, use `node tests/gameplay/physics.mjs`. It prints measurements
 
 ## Developer tools
 
-Run `npm run dev:tools` and press **`` ` ``** to open the tools, and again to go back. You can also pause and choose **Dev Tools**. Search finds any setting, preset, place or level. The block at the end of [main.js](../src/main.js) loads them in that mode only. `npm run dev` and builds contain none of it.
+Run `npm run dev:tools` and press **`` ` ``** to open the tools, and again to go back. You can also pause and choose **Dev Tools**. Search finds any setting, preset, place or level. The block at the end of [main.js](../src/main.js) loads them in that mode only. Studio adds them to its playtests. `npm run dev` and builds contain none of it.
 
 - **Instant:** warps, sliders, cheats, gear, badge levels and the HUD. Sliders last until you reset them or close the browser tab.
 - **Needs Apply:** collectibles, jigsaws, levels, lessons and cosmetics. Apply writes the save, refreshes the page and puts you back where you were. Presets and raw saves do this in one click.
@@ -148,6 +154,35 @@ Saves belong to one address, so a different port has a separate save.
 Worlds are 0 to 2 and levels use their saved IDs. For tests that must be exact, use the [browser probes](../tests/helpers/browser.mjs) instead.
 
 Check changes with `npm run test:dev-tools`, which takes about a minute and starts its own servers.
+
+## World edits
+
+[Skybound Studio](../README.md#skybound-studio) can change original pieces in the real game. **Project → Send edits to game** writes the open world's file in [edits](../src/worlds/edits/). The whole file is replaced each time. Commit it to keep the change, or set `edits` to `[]` to undo everything.
+
+```json
+{
+  "edits": [
+    { "type": "crate platform", "name": "Crate", "at": [143.4, 20, -73.65], "to": [146, 20, -73.65] },
+    { "type": "plant 2", "name": "Green oak", "at": [24.739, 6.289, 119.078], "removed": true }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `type`, `at` | Which piece: its type and the middle of its original base, within 2 cm. Pickups use their own position |
+| `to` | Where it goes |
+| `scale`, `turn` | Optional size multipliers, and pitch, yaw and roll in degrees |
+| `removed` | Takes the piece out |
+| `name` | For readers. The game ignores it |
+
+[edits.js](../src/worlds/shared/edits.js) applies the file after the world is built, so collectibles keep their positions, order and IDs. Levels ignore it. An edit without exactly one match is skipped and listed in the browser console, which can happen after a world generator changes. An empty file does nothing.
+
+- **Not sent:** collectibles, puzzle pieces, start and portal platforms, hidden markings, and originals swapped for a Studio platform. Studio lists each one. New pieces, terrain, water, paths, areas and levels also stay in Studio.
+- **Collectibles stay put:** moving or removing a platform leaves its collectibles where they were.
+- **Drafts come first:** Studio opens the game's edits only when that world has no saved draft.
+
+`node tests/worlds/world-edits.mjs` checks this from Studio to the game. It is part of `npm test`.
 
 ## Running checks
 

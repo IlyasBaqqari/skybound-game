@@ -1,5 +1,5 @@
 import { curves } from '../../core/curves.js'
-import { worlds } from './portal.js'
+import { worlds } from '../registry.js'
 import { toast } from '../../ui/hud.js'
 
 export function createWorldBuilder({
@@ -18,8 +18,10 @@ export function createWorldBuilder({
   portal,
   recovery,
   resume,
+  edits,
   finds,
   spares,
+  fileWorlds,
 }) {
   const { region, surface } = terrain
   const { race, session, route, update } = progress
@@ -34,14 +36,15 @@ export function createWorldBuilder({
     region.rift = region.worldIndex === 1
     region.isles = region.worldIndex === 2
     region.limit = region.isles ? 480 : 320
-    grid.xGrid = region.isles ? wideGrid : localX
-    grid.zGrid = region.isles ? wideGrid : localZ
+    fileWorlds.select(region.worldIndex)
+    grid.xGrid = region.wide ? wideGrid : localX
+    grid.zGrid = region.wide ? wideGrid : localZ
     grid.stride = grid.xGrid.length
     region.islandRoutes = []
     trials.descent = trials.forWorld(region.isles)
     worldScene.setClimate()
-    document.body.classList.toggle('rift', region.rift)
-    document.body.classList.toggle('isles', region.isles)
+    document.body.classList.toggle('rift', region.token === 'coin')
+    document.body.classList.toggle('isles', region.token === 'slice')
     document.title = 'Skybound — ' + worlds[region.worldIndex].name
     toast('')
     session.mode = level
@@ -50,7 +53,8 @@ export function createWorldBuilder({
 
   function resetRoutes(level) {
     if (!level && !region.worldIndex) for (const a of [...areas, trails]) a.found = a.total = 0
-    if (region.worldIndex) for (const a of region.isles ? sliceAreas : coinAreas) a.found = 0
+    if (region.rift || region.isles)
+      for (const a of region.isles ? sliceAreas : coinAreas) a.found = 0
     runs.length = 0
     trials.attempt = null
     race.nextGate = 4
@@ -68,33 +72,51 @@ export function createWorldBuilder({
     transition.wipe = 0
     transition.returning = false
     selectWorld(level)
+    edits?.begin(level)
     worldScene.clearObjects()
     resetRoutes(level)
     // Playground routes sample the terrain. Level geometry defines it.
     if (!level) landscape.field()
-    layout.buildRoutes(level)
-    layout.buildWaterRoutes(level)
-    if (level) {
+    if (region.file) {
+      fileWorlds.shape()
+      layout.clear()
+      fileWorlds.build()
+      race.start = region.start ?? race.start
+    } else {
+      layout.buildRoutes(level)
+      layout.buildWaterRoutes(level)
+    }
+    if (region.file) {
+      fileWorlds.paint()
+    } else if (level) {
       layout.markCourse()
       landscape.field()
     } else navigation.placePortal()
     $('map').classList.remove('large')
     $('map').setAttribute('aria-expanded', 'false')
-    landscape.populate(level)
+    if (region.file) landscape.settle()
+    else landscape.populate(level)
     if (!level) spares.refresh()
     navigation.refreshAtlas(level)
     worldScene.finishScene()
+    edits?.apply(level)
     $('score').disabled = !!session.mode
     $('score').title = session.mode
       ? 'Level rings'
       : 'View ' + worlds[region.worldIndex].name + ' rewards'
     document.querySelector('#score small').textContent = '/ ' + rings.length
-    if (transition.toPortal && !level) race.start = navigation.besidePortal()
+    if (transition.toPortal && !level && navigation.portalPad)
+      race.start = navigation.besidePortal()
     transition.toPortal = false
     race.checkpoint = race.start
     race.elapsed = race.passed = 0
-    race.score = session.mode ? 0 : closet.restore(rings, region.worldIndex)
-    portal.place(!session.mode, region.worldIndex, closet.counts)
+    race.score = session.mode
+      ? 0
+      : region.file
+        ? fileWorlds.restore()
+        : closet.restore(rings, region.worldIndex)
+    // Studio draws the portal of an open world file itself, wherever it has been moved to.
+    portal.place(!session.mode && !region.editing, region.worldIndex, closet.counts)
     race.started = race.won = false
     update()
     finds.place()

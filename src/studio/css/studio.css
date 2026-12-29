@@ -1,0 +1,32 @@
+/* Studio wears the game's look. The colours, corners and title type come from
+   styles/theme.css, which reaches in here as variables. */
+@import './controls.css';
+@import './frame.css';
+@import './pages.css';
+@import './windows.css';
+
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  pointer-events: none;
+  color: var(--cream);
+  font:
+    500 14px/1.45 Barlow,
+    system-ui,
+    sans-serif;
+  text-align: left;
+}
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: #4d6a72 transparent;
+}
+/* The editor sits above everything, so keep it out of sight until the first scene
+   is open. Until then the page shows the loading screen. */
+:host(.starting) {
+  visibility: hidden;
+}
+[hidden] {
+  display: none !important;
+}

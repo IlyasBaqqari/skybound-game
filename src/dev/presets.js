@@ -1,12 +1,13 @@
 import { order, sets } from '../levels/campaign.js'
 
 const INTRO_LEVELS = [1, 2, 14]
-const FOOTWORK_LEVELS = sets[0].ids
-const FLIGHT_LEVELS = sets[1].ids
-const JUMP_LEVELS = sets[2].ids
-const DASH_LEVELS = sets[3].ids
-const RUN_LEVELS = sets[4].ids
-const MASTER_FIVE = sets[5].ids.slice(0, 5)
+const levelsOf = (id) => sets.find((set) => set.id === id).ids
+const FOOTWORK_LEVELS = levelsOf('footwork')
+const FLIGHT_LEVELS = levelsOf('flight-school')
+const JUMP_LEVELS = levelsOf('super-jump')
+const DASH_LEVELS = levelsOf('super-dash')
+const RUN_LEVELS = levelsOf('super-run')
+const MASTER_FIVE = levelsOf('master-trials').slice(0, 5)
 const ALL_REGULAR = [
   ...FOOTWORK_LEVELS,
   ...FLIGHT_LEVELS,

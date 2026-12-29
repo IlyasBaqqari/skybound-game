@@ -1,0 +1,145 @@
+import { readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createServer } from 'vite'
+import { launchBrowser } from './browser.mjs'
+import { instrumentStudio } from './studio-probes.mjs'
+
+// Opens Studio in its own browser. New and saved world files stay in memory, so a test
+// never writes to the repository or depends on the worlds someone is working on.
+export async function openStudio({ viewport = { width: 1390, height: 860 } } = {}) {
+  const server = await createServer({
+    mode: 'studio',
+    cacheDir: join(tmpdir(), 'skybound-studio-check'),
+    logLevel: 'error',
+    server: { port: 0, host: '127.0.0.1', hmr: false, watch: null },
+  })
+  await server.listen()
+  let browser
+  try {
+    browser = await launchBrowser()
+    const page = await browser.newPage({
+      viewport,
+      deviceScaleFactor: process.env.SHOTS ? 1 : 0.35,
+    })
+    page.setDefaultTimeout(35000)
+    const errors = []
+    page.on('pageerror', (e) => {
+      errors.push(e.message)
+      console.error(e.stack)
+    })
+    page.on('console', (m) => {
+      if (m.type() !== 'error') return
+      errors.push(m.text().slice(0, 500))
+      console.error(errors.at(-1))
+    })
+    const files = await keepFiles(page)
+    await instrumentStudio(page)
+    await page.goto('http://127.0.0.1:' + server.httpServer.address().port)
+    const root = page.locator('#studio'),
+      get = (id) => root.locator('#' + id),
+      click = (id) => get(id).click()
+    const tools = {
+      page,
+      root,
+      get,
+      click,
+      errors,
+      files,
+      async shot(name) {
+        if (process.env.SHOTS)
+          await page.screenshot({ path: 'test-artifacts/studio-' + name + '.jpg', scale: 'css' })
+      },
+      opened: (title) =>
+        page.waitForFunction((s) => document.title === 'Skybound Studio · ' + s, title),
+      // A row of the scene list, by name.
+      row: (name) => sceneRows(get).filter({ hasText: name }).first(),
+      // The short message at the bottom.
+      said: (text) => get('status').filter({ hasText: text }).waitFor({ state: 'attached' }),
+      async open(title) {
+        if (!(await get('browser').isVisible())) await click('browse')
+        await get('catalogue').locator('.openScene').filter({ hasText: title }).first().click()
+        await tools.opened(title)
+        await get('busy').waitFor({ state: 'hidden' })
+      },
+      async save() {
+        await click('save')
+        await get('dirty').getByText('Saved', { exact: true }).waitFor()
+      },
+      async set(id, value) {
+        await get(id).fill(String(value))
+        await get(id).press('Tab')
+      },
+      // Every slider takes the real value, even where its handle moves unevenly.
+      slide: (id, value) =>
+        get(id).evaluate((input, value) => {
+          input.value = value
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+          input.dispatchEvent(new Event('change', { bubbles: true }))
+        }, value),
+      async drag(from, to, steps = 4) {
+        await page.mouse.move(...from)
+        await page.mouse.down()
+        await page.mouse.move(...to, { steps })
+        await page.mouse.up()
+      },
+      async close() {
+        await browser.close()
+        await server.close()
+      },
+    }
+    await get('browser').waitFor()
+    return tools
+  } catch (e) {
+    await browser?.close()
+    await server.close()
+    throw e
+  }
+}
+
+const sceneRows = (get) => get('sceneAll').locator('.treeRow:not(.sectionRow)')
+// Search the scene list and select one of the pieces it finds.
+export async function findInScene(get, text, index = 0) {
+  await get('findPlaced').fill(text)
+  const rows = sceneRows(get),
+    single = rows.filter({ hasNot: get('sceneAll').page().locator('button.turn') })
+  while ((await single.count()) <= index)
+    await rows.locator('button[aria-label="Open"]').first().click()
+  await single.nth(index).click()
+}
+
+// Answers Studio's file requests as its server does.
+async function keepFiles(page) {
+  const files = {}
+  let progression = await readFile('src/worlds/progression.json', 'utf8')
+  const presets = await readFile('src/studio/presets.json', 'utf8')
+  await page.route('**/__studio/**', (route) => {
+    const request = route.request(),
+      name = new URL(request.url()).pathname.split('/').pop()
+    if (request.method() === 'GET')
+      return route.fulfill({
+        body: name === 'presets' ? presets : JSON.stringify({ files, progression }),
+      })
+    if (name === 'progression') {
+      const { value, was } = request.postDataJSON()
+      if (progression !== was) return route.fulfill({ status: 409, body: 'Changed on disk' })
+      progression = JSON.stringify(value)
+      return route.fulfill({ body: progression })
+    }
+    if (name === 'remove') {
+      const { id, was } = request.postDataJSON()
+      if (JSON.parse(progression).worlds.some((w) => w.id === id))
+        return route.fulfill({ status: 500, body: 'Remove it from the game first' })
+      if (files[id] !== was) return route.fulfill({ status: 409, body: 'Changed on disk' })
+      delete files[id]
+      return route.fulfill({ body: '' })
+    }
+    if (name !== 'worlds') return route.fulfill({ status: 405, body: 'Not kept in this test' })
+    const { id, text, was } = request.postDataJSON()
+    if ((files[id] ?? null) !== was)
+      return route.fulfill({ status: 409, body: 'This file has changed on disk' })
+    files[id] = text
+    return route.fulfill({ body: '' })
+  })
+  return files
+}

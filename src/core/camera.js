@@ -1,4 +1,5 @@
 import { MathUtils, Vector3 } from 'three'
+import { nearestFace, touches } from './angled-shapes.js'
 import { mechanics } from './mechanics.js'
 
 const { damp, lerp, smoothstep } = MathUtils
@@ -17,9 +18,10 @@ export const baseFov = (aspect, lens = mechanics.camera) =>
 // The game loop advances the lens and follow pose separately. Portal cinematics
 // can hold the lens while the bank still settles towards the ground slope.
 export class FollowCamera {
-  constructor(camera, { height, localPlatforms, inside, water }) {
+  constructor(camera, { height, solid, localPlatforms, inside, water }) {
     this.camera = camera
     this.height = height
+    this.solid = solid
     this.localPlatforms = localPlatforms
     this.inside = inside
     this.water = water
@@ -129,9 +131,17 @@ export class FollowCamera {
   }
 
   obstructed(point) {
-    if (point.y < this.height(point.x, point.z) + 0.25) return true
+    // World files can have land overhead, so ask about the point itself.
+    const solid = this.solid()
+    if (solid) {
+      if (solid(point.x, point.y, point.z)) return true
+    } else if (point.y < this.height(point.x, point.z, point.y) + 0.25) return true
     for (const p of this.localPlatforms(point)) {
       if (p.kind === 'tree') continue
+      if (p.faces) {
+        if (touches(p, point.x, point.y, point.z, 0.18)) return true
+        continue
+      }
       if (p.bottom !== undefined ? point.y < p.bottom : p.kind === 'bridge' && point.y < p.y - 1)
         continue
       if (point.y < p.y + 0.16 && this.inside(p, point)) return true
@@ -144,6 +154,12 @@ export class FollowCamera {
     for (let round = 0; round < 3; round++) {
       for (const p of this.localPlatforms(point)) {
         if (p.kind === 'ramp' || p.kind === 'start') continue
+        // Turned and tilted pieces have faces of their own to come out of.
+        if (p.faces) {
+          const face = nearestFace(p, point.x, point.y, point.z, room)
+          if (face) point.addScaledVector(face, face.depth)
+          continue
+        }
         const bottom = p.bottom ?? (p.kind === 'bridge' ? p.y - 0.6 : -Infinity)
         const over = point.y - p.y,
           under = bottom - point.y
@@ -222,7 +238,7 @@ export class FollowCamera {
     // Easing in can't leave it under the ground, as when they tumble past the foot of a hill.
     if (open < this.reach) {
       const { x, y, z } = sample.copy(aim).lerp(camera.position, this.reach)
-      if (y < this.height(x, z) + mechanics.camera.near.tight) this.reach = open
+      if (y < this.height(x, z, y) + mechanics.camera.near.tight) this.reach = open
     }
     if (this.reach > 0.999) return
     camera.position.lerpVectors(aim, camera.position, this.reach)

@@ -1,6 +1,6 @@
 import { sliceSlotCost } from '../../player/abilities.js'
 import { courseInfo, order, sets } from '../../levels/campaign.js'
-import { worlds } from '../../worlds/shared/portal.js'
+import { worlds } from '../../worlds/registry.js'
 import { button, el, sectionBar } from '../elements.js'
 import { lessonIds } from '../save.js'
 
@@ -45,7 +45,7 @@ export function renderCampaign(ui, snap) {
     'div',
     { class: 'dtPuzzleGrid' },
     snap.puzzles.map((p, worldIndex) => {
-      const accent = POWER_ACCENTS[worldIndex]
+      const accent = POWER_ACCENTS[worldIndex] ?? '#5fe3c0'
       const card = el('div', { class: 'dtCard dtPuzzle', style: { '--ink': accent } })
       card.append(
         el('div', { class: 'dtCardHead' }, [

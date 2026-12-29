@@ -1,0 +1,67 @@
+{
+  "worlds": [
+    {
+      "id": "highland-park",
+      "goal": 200,
+      "rewards": { "Seafoam": 30, "Wildberry": 80, "Nightglide": 150, "Solar Crown": 300 }
+    },
+    {
+      "id": "saffron-rift",
+      "goal": 200,
+      "rewards": { "Hibiscus": 30, "Blue Lotus": 80, "Scarab": 150, "Eclipse": 300 }
+    },
+    {
+      "id": "solara-isles",
+      "goal": 350,
+      "rewards": {
+        "Guava": 50,
+        "Marlin": 100,
+        "Reef Diver": 150,
+        "Manta": 200,
+        "Lionfish": 250,
+        "Firebird": 300,
+        "Storm Macaw": 400,
+        "Sol Invictus": 500,
+        "Extra power slot": 450
+      }
+    }
+  ],
+  "levelSets": [
+    {
+      "id": "footwork",
+      "title": "Footwork",
+      "about": "Jumps, edges, wall runs and Flow. Everything else builds on these.",
+      "levels": [1, 2, 14, 3]
+    },
+    {
+      "id": "flight-school",
+      "title": "Flight school",
+      "about": "Glide, dive and thread the hoops with the paraglider and wingsuit.",
+      "levels": [27, 28, 15, 4, 11, 5]
+    },
+    {
+      "id": "super-jump",
+      "title": "Super Jump",
+      "about": "Charge up, let go and clear gaps no ordinary jump could reach.",
+      "levels": [6, 10, 17, 18]
+    },
+    {
+      "id": "super-dash",
+      "title": "Super Dash",
+      "about": "Line up the landing, then cross the gap in a blink.",
+      "levels": [7, 9, 19, 12]
+    },
+    {
+      "id": "super-run",
+      "title": "Super Run",
+      "about": "Run on water, carve the bends and leap off the ramps.",
+      "levels": [20, 21, 16, 8]
+    },
+    {
+      "id": "master-trials",
+      "title": "Master Trials",
+      "about": "One long course for each skill, then one that asks for all of them.",
+      "levels": [22, 23, 24, 25, 13, 26]
+    }
+  ]
+}

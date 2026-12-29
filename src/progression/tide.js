@@ -4,6 +4,7 @@ import { column } from '../effects/column.js'
 import { createOrb } from '../effects/orb.js'
 import { createAura } from '../effects/aura.js'
 import { createPieces, drawBoard, loadPicture } from './jigsaw.js'
+import { granted, worldProgress } from '../worlds/format/progress.js'
 const $ = (id) => document.getElementById(id)
 const { sin, hypot } = Math
 const puzzles = [
@@ -33,6 +34,11 @@ const puzzles = [
   },
 ]
 const gold = 0xffd51a
+// A puzzle that only completes a picture.
+const plain = 0x5fe3c0
+const kinds = puzzles.map((p) => p.kind)
+// Which drawing suits each kind of world.
+const scenes = { highland: 'jump', rift: 'dash', isles: 'surf' }
 
 export function createTide(scene, pause, capacity, onComplete, turnsAway, light, speedAura) {
   const group = new T.Group()
@@ -61,8 +67,8 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
   $('closePuzzle').onclick = () => dialog.close()
 
   $('puzzleDone').onclick = () => dialog.close()
-  function showHint(id, finished, celebrate) {
-    const { bits } = theme
+  function showHint(finished, celebrate) {
+    const { bits, kind, sites } = theme
     const touch = matchMedia('(pointer:coarse),(max-width:650px)').matches
     const count = stats.filter(complete).length
     const key = touch ? 'Power' : 'Shift'
@@ -74,19 +80,22 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
       'Yellow orbs now store a full run. Tap ' + key + ' to run for 20 seconds. Avoid walls.',
     ]
     $('puzzleHint').textContent = finished
-      ? controls[id] + ' The oldest stored power always goes first.'
-      : theme.sites.find((p, i) => !(bits & (1 << i))).hint
+      ? kind
+        ? controls[kinds.indexOf(kind)] + ' The oldest stored power always goes first.'
+        : 'Every piece of this puzzle has been found.'
+      : sites.find((p, i) => !(bits & (1 << i))).hint || 'Look for the tall beams of light.'
     $('puzzleTip').hidden = finished
-    $('puzzlePrize').hidden = !finished
-    if (finished) {
+    $('puzzlePrize').hidden = !finished || !kind
+    if (finished && kind) {
       const slots = capacity()
-      const bonus = celebrate
-        ? count === 1
-          ? 'Power storage unlocked  ·  '
-          : count === 3
-            ? 'Extra slot  ·  '
-            : ''
-        : ''
+      const bonus =
+        !celebrate || theme.progress
+          ? ''
+          : count === 1
+            ? 'Power storage unlocked  ·  '
+            : count === 3
+              ? 'Extra slot  ·  '
+              : ''
       $('puzzlePrize').textContent = bonus + slots + ' power slot' + (slots === 1 ? '' : 's')
     }
   }
@@ -131,8 +140,7 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
   }
   function refresh(last = -1) {
     const { count: n, power, total, tint } = theme
-    const id = stats.indexOf(theme),
-      finished = complete(),
+    const finished = complete(),
       celebrate = last >= 0 && finished
     const accent = '#' + tint.toString(16).padStart(6, '0')
     dialog.classList.toggle('celebrate', celebrate)
@@ -154,7 +162,7 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
     dialog.querySelector('small').textContent = finished
       ? 'Puzzle complete'
       : n + ' / ' + total + ' pieces'
-    showHint(id, finished, celebrate)
+    showHint(finished, celebrate)
     if (last < 0) return
     clearTimeout(timer)
     if (celebrate) {
@@ -197,14 +205,48 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
   const ready = (o, running) =>
     o.rest <= 0 && !(running && !o.charger && !complete()) && !turnsAway('surf')
   let drawn = 0
+  function keep(i) {
+    if (theme.progress) {
+      theme.progress.pieces.add(theme.sites[i].id)
+      theme.progress.save()
+      return
+    }
+    try {
+      localStorage.setItem(theme.key, String(theme.bits))
+    } catch {
+      $('saveWarning').hidden = false
+    }
+  }
+  function begin(next, pieces) {
+    theme = next
+    theme.sites = pieces
+    // The picture is only drawn the first time a world is visited.
+    if (!next.picture)
+      loadPicture(next.scene ?? next.kind, next.kind, (picture) => {
+        next.picture = picture
+        if (next === theme) refresh()
+      })
+    refresh()
+    jigsaw.paint(theme.tint)
+    for (const [i, p] of pieces.entries()) {
+      const o = items[i]
+      o.root.position.set(p.x, p.y + 1.5, p.z)
+      o.root.visible = !(theme.bits & (1 << i))
+      o.rest = 0
+    }
+  }
   return {
     items,
     stats,
     has(kind) {
-      return complete(stats.find((p) => p.kind === kind))
+      return complete(stats.find((p) => p.kind === kind)) || granted(kind)
     },
     get unlocked() {
       return complete(stats[2])
+    },
+    // The puzzle in the open world, when it has one.
+    get current() {
+      return button.hidden ? null : theme
     },
     get scan() {
       return scan
@@ -226,9 +268,45 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
       }
     },
     clearTrail: fx.reset,
-    showPieces(show) {
+    // Studio edits every piece, so it shows the ones already found too.
+    showPieces(show, found = false) {
       for (const o of items)
-        if (o.piece) o.root.visible = show && o.i < theme.sites.length && !(theme.bits & (1 << o.i))
+        if (o.piece)
+          o.root.visible =
+            show && o.i < theme.sites?.length && (found || !(theme.bits & (1 << o.i)))
+    },
+    // Take those away again for a playtest. Returns how to put them back.
+    hideFound() {
+      const found = items.filter((o) => o.piece && o.root.visible && theme.bits & (1 << o.i))
+      for (const o of found) o.root.visible = false
+      return () => {
+        for (const o of found) o.root.visible = true
+      }
+    },
+    // A world file's puzzle. Pieces are saved by id, so their order can change.
+    loadWorld(world, { name, reward }, pieces) {
+      this.load(-1)
+      if (!pieces.length) return
+      const progress = worldProgress(world),
+        power = puzzles.find((p) => p.kind === reward)
+      begin(
+        {
+          kind: reward,
+          power: power?.power ?? (name || 'Puzzle'),
+          place: world.name,
+          total: pieces.length,
+          tint: power?.tint ?? plain,
+          scene: scenes[world.climate],
+          progress,
+          bits: pieces.reduce((bits, p, i) => bits | (progress.pieces.has(p.id) ? 1 << i : 0), 0),
+          get count() {
+            return this.bits.toString(2).split('1').length - 1
+          },
+        },
+        pieces,
+      )
+      group.visible = true
+      button.hidden = false
     },
     load(index, platforms, pieces, buoys) {
       group.visible = index >= 0
@@ -237,23 +315,7 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
       scan = 0
       for (const o of items) o.root.visible = false
       if (index < 0) return
-      theme = stats[index]
-      theme.sites = pieces
-      // The picture is only drawn the first time a world is visited.
-      const world = theme
-      if (!world.picture)
-        loadPicture(world.kind, (picture) => {
-          world.picture = picture
-          if (world === theme) refresh()
-        })
-      refresh()
-      jigsaw.paint(theme.tint)
-      for (const [i, p] of pieces.entries()) {
-        const o = items[i]
-        o.root.position.set(p.x, p.y + 1.5, p.z)
-        o.root.visible = !(theme.bits & (1 << i))
-        o.rest = 0
-      }
+      begin(stats[index], pieces)
       if (index !== 2) return
       const shoals = [1, 4, 8, 10, 12, 15, 17, 21, 25, 27, 31, 34].map((id) => {
         const lane = platforms.filter((p) => p.lane === id)
@@ -288,11 +350,7 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
         if (Math.abs(pos.y + 1 - v.y) > 1.86 || hypot(pos.x - v.x, pos.z - v.z) > 1.47) continue
         if (o.piece) {
           theme.bits |= 1 << o.i
-          try {
-            localStorage.setItem(theme.key, String(theme.bits))
-          } catch {
-            $('saveWarning').hidden = false
-          }
+          keep(o.i)
           o.root.visible = false
           refresh(o.i)
         } else if (ready(o, running) && start(8)) o.rest = o.charger ? 9 : 38

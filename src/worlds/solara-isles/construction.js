@@ -6,9 +6,6 @@ import { of, randomFrom } from '../../core/art.js'
 import { arch, bead, crag, drape, hip, hull, limb, turned } from '../../core/shapes.js'
 import { navy, teal, wood, sand, foam, hot, basalt, hue, wash } from './palette.js'
 
-// Decoration has its own dice, so it never moves a landing.
-const dice = randomFrom(97)
-const pick = (list) => list[Math.floor(dice() * list.length)]
 const boards = [0xc79763, 0xb9875a, 0xd3a673, 0xae7b50]
 
 export function createIslandKit({
@@ -25,6 +22,9 @@ export function createIslandKit({
   rand,
   slice,
 }) {
+  // Decoration has its own dice, so it never moves a landing. A new world starts them again.
+  const dice = randomFrom(97)
+  const pick = (list) => list[Math.floor(dice() * list.length)]
   const routes = [],
     counts = isleSites.map(() => 0)
   const beam = (c, x, y, z, w, h, d) => box(g, c, x, y, z, w, h, d)
@@ -343,6 +343,12 @@ export function createIslandKit({
     }
   }
   function deck(x, y, z, size, style, i = 0, c = teal) {
+    const first = g.children.length
+    const p = buildDeck(x, y, z, size, style, i, c)
+    g.userData.linkSurface?.(p, first)
+    return p
+  }
+  function buildDeck(x, y, z, size, style, i, c) {
     const p = solid(x, y, z, size, size)
     const bed = height(x, z),
       w = size
@@ -360,6 +366,7 @@ export function createIslandKit({
   }
   function arrow(p, q, c) {
     const a = group(g, p.x, p.y + 0.04, p.z)
+    g.userData.attachPart?.(p, a)
     a.rotation.y = Math.atan2(p.x - q.x, p.z - q.z)
     chevron(a, c, 0, -1.45, 0.5, 1.28, 0.05, 0.34, 0.58)
   }

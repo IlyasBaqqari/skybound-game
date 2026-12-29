@@ -46,7 +46,7 @@ export function matterOf(c, round = false) {
   return kind
 }
 
-// Time in seconds, wind strength, wetness of the light and a spare. The typed
+// Time in seconds, wind strength, wetness of the light and how far night has fallen. The typed
 // array is shared by reference, so one write reaches every material.
 export const mood = new Float32Array([0, 1, 0, 0])
 
@@ -453,6 +453,10 @@ if(artCast[0].w>0.)artShadow(artWorld);
  #ifdef ART_TRACK
  paved=artPaved;
  #endif
+ // A made surface, such as brick, keeps its own colour however steep it is.
+ #ifdef ART_MADE
+ paved=max(paved,artMade);
+ #endif
  vec3 base=diffuseColor.rgb;
  // Meadow: broad drifts of warm and cool, then brushy tufts close by.
  vec3 flatTone=base*mix(vec3(.86,.93,1.),vec3(1.12,1.05,.84),macro);
@@ -578,7 +582,7 @@ const air = /* glsl */ `
  vec3 airTone=fogColor;
  #if defined(STANDARD)&&NUM_DIR_LIGHTS>0
  float toSun=max(0.,dot(normalize(-vViewPosition),directionalLights[0].direction));
- airTone=mix(airTone,vec3(1.,.9,.74),.55*toSun*toSun*toSun);
+ airTone=mix(airTone,vec3(1.,.9,.74),.55*(1.-artMood.w)*toSun*toSun*toSun);
  // Shadows lose their depth first, as they do through real haze.
  float veil=.5*smoothstep(0.,.35,fogFactor);
  gl_FragColor.rgb=mix(gl_FragColor.rgb,max(gl_FragColor.rgb,airTone*.62),veil);

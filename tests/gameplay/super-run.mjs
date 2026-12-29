@@ -110,7 +110,7 @@ function harness(){
  race.checkpoint=cp
  // A sheer platform has no transition, even if approached at speed or in the air.
  const wallTest={x:50,y:lakeLevel+42,z:-274,w:6,d:20,kind:'house'}
- platforms.push(wallTest)
+ platforms.push(wallTest);collision.indexPlatforms()
  for(const jump of [false,true]){
  place(30,-274,-Math.PI/2,lakeLevel,seaFloor);startSurf(20)
  for(let i=0;i<130&&!player.crash;i++){
@@ -121,7 +121,7 @@ function harness(){
  ok(player.crash?.burst&&!powerState.surfTime,'fatal wall')
  tick(400);ok(!player.crash&&!transition.wipe,'respawn after wall')
  }
- platforms.pop()
+ platforms.pop();collision.indexPlatforms()
  },
  scene(name,x,z,a){
  race.checkpoint=route[name==='base'||name==='climb'?23:31]

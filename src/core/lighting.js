@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { quality } from './quality.js'
-import { detail } from './art.js'
+import { detail, mood } from './art.js'
 import { climates, display, sunWay, waterHue } from './climate.js'
 
 export function createLighting({ scene, renderer }) {
@@ -14,6 +14,13 @@ export function createLighting({ scene, renderer }) {
     toLight: { value: new T.Vector3() },
     disc: { value: new T.Vector3() },
     dusk: { value: 0 },
+    // How strongly the sun and moon show, and how thick the stars are.
+    sunlit: { value: 1 },
+    moonlit: { value: 0 },
+    stars: { value: 0 },
+    moonAt: { value: new T.Vector3() },
+    moonTone: { value: [new T.Vector3(), new T.Vector3()] },
+    warmth: { value: 1 },
     time: { value: 0 },
     noise: { value: detail },
   }
@@ -25,15 +32,14 @@ export function createLighting({ scene, renderer }) {
       depthWrite: false,
       vertexShader:
         'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
-      fragmentShader: `uniform vec3 zenith,middle,horizon,cloud,shade,toLight,disc;uniform float dusk,time;uniform sampler2D noise;varying vec3 dir;
+      fragmentShader: `uniform vec3 zenith,middle,horizon,cloud,shade,toLight,disc;uniform vec3 moonAt,moonTone[2];uniform float dusk,time,sunlit,moonlit,stars,warmth;uniform sampler2D noise;varying vec3 dir;
  // A disc with an edge one pixel wide, however large it's drawn.
  float disk(float r,float size){float w=fwidth(r);return 1.-smoothstep(size-w,size+w,r);}
  // The moon's seas and craters, as centre and size across its face.
  const vec3 marks[7]=vec3[7](vec3(-.3,.34,.36),vec3(.02,.46,.22),vec3(.34,-.3,.27),vec3(.5,.24,.12),vec3(-.44,-.36,.15),vec3(-.06,-.62,.1),vec3(.14,.02,.1));
  vec3 paintMoon(vec3 sky,vec3 d){
   const float size=.15;
-  const vec3 at=vec3(-.7937,.3402,.5044);
-  vec3 across=normalize(vec3(-at.z,0.,at.x)),up=cross(across,at);
+  vec3 at=moonAt,across=normalize(vec3(-at.z,0.,at.x)),up=cross(across,at);
   vec2 q=vec2(dot(d,across),dot(d,up))/size;
   float r=distance(d,at),w=fwidth(q.x)+fwidth(q.y);
   if(r>.3)return sky;
@@ -42,12 +48,12 @@ export function createLighting({ scene, renderer }) {
    vec2 o=q-marks[i].xy;
    dark=max(dark,(1.-.5*marks[i].z)*(1.-smoothstep(marks[i].z-w,marks[i].z+w,length(o*vec2(1.,1.12)))));
   }
-  vec3 face=mix(vec3(1.,.86,.74),vec3(.95,.7,.63),.62*dark);
+  vec3 face=mix(moonTone[0],moonTone[1],.62*dark);
   // The far side falls into the colour of the sky.
   float turned=dot(vec3(q,sqrt(max(0.,1.-dot(q,q)))),normalize(vec3(.62,-.3,.6)));
   face=mix(sky,face,.3+.6*smoothstep(-.12,.5,turned));
   sky=mix(sky,face,disk(r,size));
-  return sky+vec3(.34,.2,.17)*(1.-smoothstep(.0014-.5*fwidth(r),.0014+fwidth(r),abs(r-.187)));
+  return sky+moonTone[0]*vec3(.34,.233,.23)*(1.-smoothstep(.0014-.5*fwidth(r),.0014+fwidth(r),abs(r-.187)));
  }
  void main(){
  vec3 d=normalize(dir);
@@ -56,7 +62,15 @@ export function createLighting({ scene, renderer }) {
  sky=mix(sky,zenith,smoothstep(.1,.72,h));
  // Warm air on the lit side, matching the haze over the land.
  float warm=max(0.,dot(d,toLight));
- sky=mix(sky,vec3(1.,.9,.74),.55*warm*warm*warm*(1.-smoothstep(.0,.45,h)));
+ sky=mix(sky,vec3(1.,.9,.74),.55*warmth*warm*warm*warm*(1.-smoothstep(.0,.45,h)));
+ if(stars>0.&&h>.02){
+  // One star to a cell of a cube round the eye, away from the cell's own edges.
+  vec3 q=d*90.,cell=floor(q);
+  float n=fract(sin(dot(cell,vec3(12.99,78.23,37.72)))*43758.55);
+  float spot=1.-smoothstep(.04,.24,length(fract(q)-.5));
+  float twinkle=.75+.25*sin(time*(1.+3.*fract(n*57.))+n*400.);
+  sky+=vec3(.86,.92,1.)*spot*step(1.-.06*stars,n)*(.4+.6*fract(n*91.))*twinkle*smoothstep(.02,.22,h);
+ }
  // High, brushed cloud. Two drifting layers, stretched along the wind.
  if(h>.015){
   vec2 p=d.xz/(h+.16);
@@ -69,14 +83,14 @@ export function createLighting({ scene, renderer }) {
  }
  float r=distance(d,normalize(disc));
  vec3 glow=mix(vec3(1.,.95,.8),vec3(1.,.72,.42),dusk);
- sky=mix(sky,glow,.55*exp(-r*mix(9.,4.6,dusk)));
+ sky=mix(sky,glow,.55*sunlit*exp(-r*mix(9.,4.6,dusk)));
  float size=mix(.034,.088,dusk);
  // Two crisp steps of light round a disc that warms towards its edge.
- sky=mix(sky,glow,.16*disk(r,size*1.72)+.24*disk(r,size*1.3));
+ sky=mix(sky,glow,sunlit*(.16*disk(r,size*1.72)+.24*disk(r,size*1.3)));
  float inside=min(1.,r/size);
  vec3 core=mix(vec3(1.,.995,.95),vec3(1.,.97,.83),dusk),edge=mix(vec3(1.,.95,.74),vec3(1.,.82,.5),dusk);
- sky=mix(sky,mix(core,edge,inside*inside*inside),disk(r,size));
- if(dusk>.5)sky=paintMoon(sky,d);
+ sky=mix(sky,mix(core,edge,inside*inside*inside),sunlit*disk(r,size));
+ if(moonlit>.5)sky=paintMoon(sky,d);
  gl_FragColor=vec4(sky,1.);
  }`,
     }),
@@ -98,24 +112,38 @@ export function createLighting({ scene, renderer }) {
   sun.shadow.bias = -0.0004
   sun.shadow.radius = 2.2
 
-  function setClimate(index) {
-    const c = climates[index]
-    for (const name of ['zenith', 'middle', 'horizon']) display(c[name], uniforms[name].value)
-    display(c.cloud[0], uniforms.cloud.value)
-    display(c.cloud[1], uniforms.shade.value)
-    uniforms.toLight.value.set(...c.from).normalize()
-    uniforms.disc.value.set(...c.disc).normalize()
-    uniforms.dusk.value = index === 1 ? 1 : 0
-    scene.fog.color.set(c.horizon)
-    sun.userData.from.set(...c.from)
+  // Take on a look: one of the climates, or a world file's own version of one.
+  function setClimate(look) {
+    const tone = (name, hex) => display(hex, uniforms[name].value)
+    for (const name of ['zenith', 'middle', 'horizon']) tone(name, look[name])
+    tone('cloud', look.cloud[0])
+    tone('shade', look.cloud[1])
+    const { sun: sunny = true, moon = false, stars = 0, dusk = 0, night = 0 } = look
+    uniforms.toLight.value.set(...look.from).normalize()
+    uniforms.disc.value.set(...look.disc).normalize()
+    uniforms.dusk.value = dusk
+    uniforms.sunlit.value = +sunny
+    uniforms.moonlit.value = +moon
+    uniforms.stars.value = stars
+    // Saffron Rift's moon sits opposite its sun. A moon on its own takes the sun's place.
+    if (sunny) uniforms.moonAt.value.set(-0.7937, 0.3402, 0.5044)
+    else uniforms.moonAt.value.copy(uniforms.disc.value)
+    const [face, seas] = night ? [0xeef3ff, 0x9fb0d2] : [0xffdbbd, 0xf2b3a1]
+    display(face, uniforms.moonTone.value[0])
+    display(seas, uniforms.moonTone.value[1])
+    // Haze only glows towards a sun that is up.
+    uniforms.warmth.value = 1 - night
+    mood[3] = night
+    scene.fog.color.set(look.haze ?? look.horizon)
+    sun.userData.from.set(...look.from)
     sunWay.value.copy(sun.userData.from).normalize()
-    waterHue.value.set(c.water[0]).lerp(sun.color.set(c.water[1]), 0.5)
-    sun.color.set(c.light)
-    sun.intensity = c.power
-    fill.color.set(c.above)
-    fill.groundColor.set(c.below)
-    fill.intensity = c.fill
+    waterHue.value.set(look.water[0]).lerp(sun.color.set(look.water[1]), 0.5)
+    sun.color.set(look.light)
+    sun.intensity = look.power
+    fill.color.set(look.above)
+    fill.groundColor.set(look.below)
+    fill.intensity = look.fill
   }
-  setClimate(0)
-  return { sky, sun, setClimate, drift: (time) => (uniforms.time.value = time) }
+  setClimate(climates[0])
+  return { sky, sun, fill, setClimate, drift: (time) => (uniforms.time.value = time) }
 }

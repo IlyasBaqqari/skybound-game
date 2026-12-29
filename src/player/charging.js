@@ -25,7 +25,7 @@ export function createCharging({
   dashTilt,
 }) {
   const { body, runner, poses } = avatar
-  const { localPlatforms, inside, HEAD_HEIGHT } = collision
+  const { localPlatforms, inside, baseAt, HEAD_HEIGHT } = collision
 
   const JUMP_HEIGHT = 2.1675
   // Starting a charge arrests a fall. Upward velocity finishes its arc.
@@ -71,9 +71,11 @@ export function createCharging({
     let nextY = h.base + lift
     // A charged rise must respect the same overhead arches as a normal jump.
     for (const p of localPlatforms()) {
-      if (p.bottom === undefined || !inside(p) || pos.y + HEAD_HEIGHT > p.bottom + 0.001) continue
-      if (nextY + HEAD_HEIGHT >= p.bottom) {
-        nextY = p.bottom - HEAD_HEIGHT
+      if (p.bottom === undefined || !inside(p)) continue
+      const base = baseAt(p, pos)
+      if (pos.y + HEAD_HEIGHT > base + 0.001) continue
+      if (nextY + HEAD_HEIGHT >= base) {
+        nextY = base - HEAD_HEIGHT
         h.rise = 0
       }
     }

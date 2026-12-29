@@ -41,6 +41,12 @@ export function createLayout({
     }
   }
 
+  // World files bring their own routes.
+  function clear() {
+    lowClouds.visible = false
+    mountainPath.length = 0
+  }
+
   function buildRoutes(level) {
     region.area = trails
     lowClouds.visible = !level && !region.worldIndex
@@ -127,11 +133,12 @@ export function createLayout({
       if (!p.rail && !p.railSide) continue
       const { nx, nz } = p.rail || { nx: 0, nz: p.railSide }
       const lane = group(blocks, p.x + nx * 2.34, p.y + 0.14, p.z + nz * 2.34)
+      blocks.userData.attachPart?.(p, lane)
       lane.rotation.y = p.heading
       for (let t = 1.4; t > -p.w * 0.5 + 1; t -= 1.3) box(lane, mint, 0, 0, t, 0.27, 0.038, 0.83)
       chevron(lane, mint, 0, 1 - p.w * 0.5, 0.24, 0.86, 0.05, 0.28, 0.74)
     }
     document.querySelector('.segments').innerHTML = '<b></b>'.repeat(gateCount() / 2)
   }
-  return { resetSeed: geometry.resetSeed, buildRoutes, buildWaterRoutes, markCourse }
+  return { resetSeed: geometry.resetSeed, clear, buildRoutes, buildWaterRoutes, markCourse }
 }

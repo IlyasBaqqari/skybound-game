@@ -12,8 +12,8 @@ export function createDash({
   avatar,
   collectRings,
 }) {
-  const { shiftAxis, localPlatforms, inside, HEAD_HEIGHT } = collision
-  const { height } = surface
+  const { shiftAxis, localPlatforms, inside, baseAt, HEAD_HEIGHT, STEP_HEIGHT } = collision
+  const { height, grid } = surface
   const { wet, waterAt } = water
   const { poses } = avatar
 
@@ -41,9 +41,10 @@ export function createDash({
     let y = point.y + dy
     for (const p of localPlatforms(point)) {
       if (p.kind === 'bend' || !inside(p, point)) continue
-      if (dy < 0 && point.y >= p.y) y = Math.max(y, p.y)
-      if (dy > 0 && p.bottom !== undefined && point.y + HEAD_HEIGHT <= p.bottom)
-        y = Math.min(y, p.bottom - HEAD_HEIGHT)
+      if (dy < 0 && !p.sloped && point.y >= p.y) y = Math.max(y, p.y)
+      const base = baseAt(p, point)
+      if (dy > 0 && base !== undefined && point.y + HEAD_HEIGHT <= base)
+        y = Math.min(y, base - HEAD_HEIGHT)
     }
     if (dy < 0 && wet(point.x, point.z)) {
       const level = waterAt(point.x, point.z)
@@ -68,7 +69,8 @@ export function createDash({
       shiftAxis(point, 'x', dx, false)
       shiftAxis(point, 'z', dz, false)
       if (dy) shiftHeight(point, dy)
-      const bed = height(point.x, point.z)
+      grid.volumeContact?.(point, from, HEAD_HEIGHT, STEP_HEIGHT)
+      const bed = height(point.x, point.z, point.y)
       if (bed > point.y + 0.5) break
       point.y = Math.max(point.y, bed)
       count++

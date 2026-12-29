@@ -1,4 +1,12 @@
-import { worlds, accessible, worldName } from '../worlds/shared/portal.js'
+import {
+  accessible,
+  legacyCount,
+  order as worldOrder,
+  worldName,
+  worlds,
+} from '../worlds/registry.js'
+import progression from '../worlds/progression.json'
+import { worldProgress } from '../worlds/format/progress.js'
 
 // Course IDs are permanent save keys. Display order can change independently.
 export const names = [
@@ -31,9 +39,12 @@ export const names = [
   'Breeze Basin',
   'Blue Plunge',
 ]
+// What belongs to each original set and its levels for good: the set's master outfit, the wrap
+// design, then each level's wrap colour and skill. Moving a level to another set in
+// progression.json doesn't change the wrap it gives.
 const series = [
   [
-    'Footwork',
+    'footwork',
     'Street Rebel',
     0,
     [1, 2, 14, 3],
@@ -41,7 +52,7 @@ const series = [
     ['Jump & land', 'Sprint & edge jump', 'Wall runs', 'Flow & turns'],
   ],
   [
-    'Flight school',
+    'flight-school',
     'Stardust',
     2,
     [27, 28, 15, 4, 11, 5],
@@ -56,7 +67,7 @@ const series = [
     ],
   ],
   [
-    'Super Jump',
+    'super-jump',
     'Iron Knight',
     1,
     [6, 10, 17, 18],
@@ -64,7 +75,7 @@ const series = [
     ['Charge & release', 'Air launches', 'Vault & climb', 'Summit flight'],
   ],
   [
-    'Super Dash',
+    'super-dash',
     'Neon Fox',
     3,
     [7, 9, 19, 12],
@@ -72,7 +83,7 @@ const series = [
     ['Dash distance', 'Hover aim', 'Turn & dash', 'Mixed relays'],
   ],
   [
-    'Super Run',
+    'super-run',
     'Deep Current',
     4,
     [20, 21, 16, 8],
@@ -80,7 +91,7 @@ const series = [
     ['Water running', 'Carving turns', 'Uphill & kicks', 'Power chains'],
   ],
   [
-    'Master Trials',
+    'master-trials',
     'Void Ronin',
     5,
     [22, 23, 24, 25, 13, 26],
@@ -96,24 +107,44 @@ const colors = [
   ['#23dfc9', '#ff9340', '#fc5883', '#ffdb48'],
   ['#e5fd56', '#ffc0f4', '#40adff', '#b887ff', '#ff9744', '#f8dd83'],
 ]
-export const sets = series.map(([title, reward, design, ids], i) => ({
-  title,
-  reward,
-  design,
-  ids,
-  color: colors[i][0],
-}))
+const made = new Map(
+  series.map(([id, reward, design], i) => [id, { reward, design, color: colors[i][0] }]),
+)
+const traits = new Map(
+  series.flatMap(([, , design, ids, tones, skills], set) =>
+    ids.map((id, i) => [
+      id,
+      {
+        id,
+        design,
+        variant: i,
+        skill: skills[i],
+        title: names[id - 1],
+        name: tones[i] + ' ' + ['Stripe', 'Circuit', 'Feather', 'Fang', 'Crest', 'Halo'][design],
+        color: colors[set][i],
+      },
+    ]),
+  ),
+)
+export const levelTraits = (id) => traits.get(id)
+// The sets, in the order players meet them. Studio edits the list. Levels made in Studio can
+// be in it too, but the game can't open those yet, so they and sets of only those are left out.
+export const sets = progression.levelSets
+  .map(({ id, title, about, levels }) => {
+    const ids = levels.filter((n) => traits.has(n)),
+      { reward = null, design, color = traits.get(ids[0])?.color } = made.get(id) ?? {}
+    return { id, title, about, reward, design, ids, color }
+  })
+  .filter((set) => set.ids.length)
 const masters = sets.at(-1)
-export const medals = series.flatMap(([title, reward, design, ids, tones, skills], set) =>
+// Which set each trial tests. The last one asks for them all.
+const follows = new Map(
+  series.at(-1)[3].map((id, i, all) => [id, i < all.length - 1 && series[i][0]]),
+)
+export const medals = sets.flatMap(({ ids, reward }, set) =>
   ids.map((id, i) => ({
-    id,
+    ...traits.get(id),
     set,
-    design,
-    variant: i,
-    skill: skills[i],
-    title: names[id - 1],
-    name: tones[i] + ' ' + ['Stripe', 'Circuit', 'Feather', 'Fang', 'Crest', 'Halo'][design],
-    color: colors[set][i],
     outfit: i === ids.length - 1 ? reward : null,
   })),
 )
@@ -184,10 +215,11 @@ export function onboarding() {
       save()
     },
     seen(i) {
-      return !!(data.seen & (1 << i))
+      return i < legacyCount ? !!(data.seen & (1 << i)) : !!data.files?.includes(worlds[i].id)
     },
     visited(i) {
-      data.seen |= 1 << i
+      if (i < legacyCount) data.seen |= 1 << i
+      else data.files = [...new Set([...(data.files ?? []), worlds[i].id])]
       if (data.phase === 'tour') data.phase = 'explore'
       save()
     },
@@ -202,13 +234,14 @@ export function onboarding() {
   }
 }
 export function canEnter(id) {
-  const trial = masters.ids.indexOf(id)
-  if (trial === 5)
+  if (masters.ids.includes(id)) {
+    const tests = sets.findIndex((s) => s.id === follows.get(id))
+    if (tests >= 0) return mastered(tests)
     return (
-      masters.ids.slice(0, 5).every((n) => best(n) > 0) &&
-      sets.slice(0, 5).every((_, i) => mastered(i))
+      masters.ids.filter((n) => n !== id).every((n) => best(n) > 0) &&
+      sets.slice(0, -1).every((_, i) => mastered(i))
     )
-  if (trial >= 0) return mastered(trial)
+  }
   return (
     regular.includes(id) &&
     (!!best(id) || regular.slice(0, regular.indexOf(id)).every((n) => best(n) > 0))
@@ -223,7 +256,8 @@ export function nextLevel(id) {
 }
 export function openedTrial(id) {
   const m = courseInfo(id)
-  return m?.outfit && m.set < 5 && mastered(m.set) ? courseInfo(masters.ids[m.set]) : null
+  if (!m?.outfit || !mastered(m.set)) return null
+  return courseInfo(masters.ids.find((n) => follows.get(n) === sets[m.set].id)) ?? null
 }
 export const setOpen = (set) => sets[set].ids.some(canEnter)
 export const setName = (set) => (setOpen(set) ? sets[set].title : 'Locked set')
@@ -231,6 +265,12 @@ export const setName = (set) => (setOpen(set) ? sets[set].title : 'Locked set')
 export const setBefore = (set) => (sets[set] === masters ? 0 : set - 1)
 export const completed = () => order.filter((id) => best(id) > 0).length
 const $ = (id) => document.getElementById(id)
+const filePuzzle = (world) => ({
+  kind: world.file.puzzle?.reward,
+  count: worldProgress(world).pieces.size,
+  total: world.file.puzzle?.pieces?.length ?? 0,
+  tint: 0x5fe3c0,
+})
 export function progress(counts, puzzles, storage) {
   const el = $('progressView')
   const meter = (name, n, total, color) =>
@@ -251,8 +291,9 @@ export function progress(counts, puzzles, storage) {
     ' power slot' +
     (storage === 1 ? '' : 's') +
     '</span></h3><div class="worldStats">' +
-    worlds
-      .map(({ total, token }, i) => {
+    worldOrder
+      .map((i) => {
+        const { total, token } = worlds[i]
         const found = accessible(i, counts)
         if (!found)
           return (
@@ -260,15 +301,17 @@ export function progress(counts, puzzles, storage) {
             worldName(i, counts) +
             '</h4><em>Portal locked</em></article>'
           )
-        const p = puzzles[i]
+        const p = puzzles[i] ?? filePuzzle(worlds[i])
         return (
           '<article><h4>' +
           worldName(i, counts) +
           '</h4>' +
           meter(token[0].toUpperCase() + token.slice(1) + 's', counts[i], total, '#ff9852') +
-          meter('Puzzle pieces', p.count, p.total, '#' + p.tint.toString(16).padStart(6, '0')) +
+          (p.total
+            ? meter('Puzzle pieces', p.count, p.total, '#' + p.tint.toString(16).padStart(6, '0'))
+            : '') +
           '<em>' +
-          (p.count === p.total ? 'Puzzle complete' : 'Find the puzzle pieces') +
+          (!p.total ? '' : p.count < p.total ? 'Find the puzzle pieces' : 'Puzzle complete') +
           '</em></article>'
         )
       })
@@ -290,7 +333,13 @@ export function progress(counts, puzzles, storage) {
           '<article>' +
           meter(s.title, s.ids.filter((id) => best(id)).length, s.ids.length, s.color) +
           '<em>' +
-          (mastered(i) ? '✓ ' + s.reward + ' unlocked' : 'Master outfit locked') +
+          (!s.reward
+            ? mastered(i)
+              ? '✓ Complete'
+              : 'Clear every level'
+            : mastered(i)
+              ? '✓ ' + s.reward + ' unlocked'
+              : 'Master outfit locked') +
           '</em></article>'
         )
       })

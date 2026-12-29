@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
+import { lavaLevel } from '../worlds/shared/lava.js'
 import { mechanics } from './mechanics.js'
 import { toast } from '../ui/hud.js'
 
@@ -37,7 +37,7 @@ export function createSimulation({
 }) {
   const { releasePower } = charging
   const { waterAt, wet } = water
-  const { wreck } = recovery
+  const { fallAway, wreck } = recovery
   const { checkProgress } = gates
 
   // Dust takes the colour of the ground, or a pale grit on built surfaces.
@@ -45,7 +45,7 @@ export function createSimulation({
     grit = new T.Color(0xe9dcc4)
   let stood = null
   function dustFrom(ground, x, z) {
-    if (ground === fieldFloor) groundTint(x, z, dust).lerp(grit, 0.45)
+    if (ground === fieldFloor && !ground.piece) groundTint(x, z, dust).lerp(grit, 0.45)
     else dust.copy(grit)
     return dust
   }
@@ -77,9 +77,9 @@ export function createSimulation({
       return
     }
     if (boundaries(dt)) return
-    if (race.won) {
+    if (race.won || effects.victoryLeft) {
       effects.victoryLeft = Math.max(0, effects.victoryLeft - dt)
-      if (!effects.victoryLeft) {
+      if (race.won && !effects.victoryLeft) {
         menu()
         return
       }
@@ -120,20 +120,17 @@ export function createSimulation({
       player.vz,
     )
     damp.step(dt)
-    if (
-      mechanics.lava.burns &&
-      region.isles &&
-      atLava(pos.x, pos.z) &&
-      pos.y <= lavaY &&
-      !transition.wipe &&
-      !player.crash
-    ) {
-      pos.y = lavaY
+    const heat = lavaLevel(region, pos.x, pos.z) ?? -Infinity
+    if (mechanics.lava.burns && pos.y <= heat && !transition.wipe && !player.crash) {
+      pos.y = heat
       player.camY = pos.y
       wreck('lava')
     }
+    // Nobody lands in clouds or open sky, so put them back where they last stood.
+    const below = region.file?.ground.below
+    if (below && pos.y < below.at - 9) fallAway()
     if (!transition.wipe && !player.crash && !race.won) {
-      if (region.worldIndex)
+      if (region.worldIndex && !region.file)
         trials.descent.step(
           dt,
           pos,
