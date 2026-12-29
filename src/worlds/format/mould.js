@@ -127,13 +127,18 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
       ? heights[k] * (1 - u - w) + heights[k + 1] * u + heights[k + s] * w
       : heights[k + s + 1] * (u + w - 1) + heights[k + s] * (1 - u) + heights[k + 1] * (1 - w)
   }
-  function column(a, b) {
+  // `laying` stops at one the land pieces leave as it is, which is most of those near them.
+  function column(a, b, laying) {
     let col = cols.get(a, b) ?? idle.get(a, b)
     if (col) return col
     const x = place(grid.xGrid, a),
       z = place(grid.zGrid, b),
-      ground = groundAt(a, b),
-      top = terrain.height(x, z, ground)
+      here = pieces?.near(x, z)
+    if (laying && !here) return null
+    const ground = groundAt(a, b),
+      top = terrain.height(x, z, ground),
+      made = here && pieces.column(here, x, z, top)
+    if (laying && !made.range) return null
     let shapes = none
     for (const p of terrain.near(x, z)) {
       if (!p.floating && !p.arch) continue
@@ -152,8 +157,7 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
     // Filled in later, and here from the start so that every column is laid out the same.
     col.shaped = false
     col.here = col.mud = col.share = col.soil = null
-    const here = pieces?.near(x, z)
-    if (here) stand(col, here)
+    if (made?.range) stand(col, made)
     if (col.v) cols.set(a, b, col)
     else {
       if (idle.size > 20000) idle.clear()
@@ -172,11 +176,23 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
   // Work the land pieces into a column. They go under everything done with a brush.
   let room = new Float32Array(1024),
     murk = new Float32Array(1024)
-  function stand(col, here) {
-    const { x, z, top } = col,
-      made = pieces.column(here, x, z, top)
-    if (!made.range) return
-    const [low, high] = made.range,
+  // There are hundreds of thousands of columns, so their numbers share long lists instead of
+  // having one each.
+  let store = new Float32Array(0),
+    used = 0
+  function pack(from, to) {
+    const size = to - from
+    if (used + size > store.length) {
+      store = new Float32Array(max(size, 32768))
+      used = 0
+    }
+    const v = store.subarray(used, (used += size))
+    for (let n = 0; n < size; n++) v[n] = room[from + n]
+    return v
+  }
+  function stand(col, made) {
+    const { top } = col,
+      [low, high] = made.range,
       from = floor(low / rise) - 1,
       to = ceil(high / rise) + 1
     if (to < from) return
@@ -214,7 +230,7 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
     }
     if (last < first) return
     col.lo = max(from, first - 3)
-    col.v = room.slice(col.lo - from, min(to, last + 3) - from + 1)
+    col.v = pack(col.lo - from, min(to, last + 3) - from + 1)
     col.shaped = true
     col.here = made
     if (end >= wet) col.mud = { from: wet, deep: murk.slice(wet - from, end - from + 1) }
@@ -224,6 +240,9 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
   // Work out every column a land piece reaches, everywhere or inside a box. Gives the parts
   // of the grid they cover.
   function lay(region) {
+    // Pieces overlap, and most of the room round one is empty, so note where has been done.
+    const across = wide(),
+      done = new Uint8Array(across * deep())
     return pieces.list.flatMap(({ box }) => {
       if (region && !region.intersectsBox(box)) return []
       const { min: from, max: to } = region ? box.clone().intersect(region) : box,
@@ -233,7 +252,12 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
           b0: max(0, floor(rowOf(from.z))),
           b1: min(deep() - 1, ceil(rowOf(to.z))),
         }
-      for (let b = part.b0; b <= part.b1; b++) for (let a = part.a0; a <= part.a1; a++) column(a, b)
+      for (let b = part.b0; b <= part.b1; b++)
+        for (let a = part.a0; a <= part.a1; a++) {
+          if (done[b * across + a]) continue
+          done[b * across + a] = 1
+          column(a, b, true)
+        }
       return [part]
     })
   }
@@ -301,6 +325,16 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
     const list = (before && col.was) || col.v,
       k = n - col.lo
     return list && k >= 0 && k < list.length ? list[k] : plain(col, n * rise)
+  }
+  // The numbers of one column at `tall` levels from `bottom` up.
+  function fill(col, bottom, tall, into, at) {
+    const { v, lo, top } = col,
+      bare = !col.shapes.length && !baked.length,
+      size = v ? v.length : 0
+    for (let n = bottom, end = bottom + tall; n < end; n++, at++) {
+      const k = n - lo
+      into[at] = k >= 0 && k < size ? v[k] : bare ? n * rise - top : plain(col, n * rise)
+    }
   }
   const reached = (col, n) => {
     const k = n - col.lo
@@ -685,11 +719,13 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
   // One column, or the last one before the edge of the world.
   const columnAt = (a, b) => column(min(wide() - 1, max(0, a)), min(deep() - 1, max(0, b)))
   // Whether a block is drawn from these numbers.
-  const drawn = (a, b, n) =>
-    [0, 1, 2, 3].some((c) => {
+  function drawn(a, b, n) {
+    for (let c = 0; c < 4; c++) {
       const col = cols.get(a + (c & 1), b + (c >> 1))
-      return !!col && (reached(col, n) > 0 || reached(col, n + 1) > 0)
-    })
+      if (col && (reached(col, n) > 0 || reached(col, n + 1) > 0)) return true
+    }
+    return false
+  }
   // How far digging has taken the surface past a point. Land shapes are cut away there.
   function dug(x, y, z) {
     const n = y / rise,
@@ -736,6 +772,7 @@ export function createMould(surface, terrain, pieces, split = SPLIT, rise = RISE
     columnAt,
     drawn,
     value,
+    fill,
     reached,
     owner,
     dug,

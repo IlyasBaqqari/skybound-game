@@ -15,10 +15,10 @@ import { collider, colliders } from '../src/worlds/format/colliders.js'
 import { touches } from '../src/core/angled-shapes.js'
 import { propModel } from '../src/worlds/format/styles.js'
 import { createScenery } from '../src/worlds/format/scenery.js'
-import { shapes } from '../src/worlds/format/terrain.js'
+import { createTerrain, shapes } from '../src/worlds/format/terrain.js'
 import { angles } from '../src/worlds/shared/pieces.js'
 import { carved } from '../src/worlds/format/carved.js'
-import { clear, RISE } from '../src/worlds/format/mould.js'
+import { clear, createMould, RISE } from '../src/worlds/format/mould.js'
 import { createLandPieces, pieceDefaults, pieceShapes } from '../src/worlds/format/land-pieces.js'
 import { column, gaps, volumes } from '../src/worlds/format/volume.js'
 
@@ -293,6 +293,44 @@ for (const tip of ['round', 'square', 'cross', 'star']) {
     if (net !== 1) leaks++
   }
   assert.ok(leaks < 2, leaks + ' gaps round holes made with the ' + tip + ' brush')
+}
+// Tiles are worked out in lists they share. What a tile looks like can't depend on which ones
+// were drawn before it.
+{
+  const surface = createGrid({ region: { wide: true } }),
+    { grid, heights } = surface
+  grid.xGrid = grid.zGrid = surface.wideGrid
+  const s = (grid.stride = grid.xGrid.length),
+    flat = () => new T.BufferAttribute(new Float32Array(s * s * 3).fill(1), 3),
+    ground = { geometry: { attributes: { color: flat(), cliff: flat(), normal: flat() } } },
+    pieces = createLandPieces(),
+    piece = (id, shape, x, size) => ({
+      ...pieceDefaults,
+      ...{ id, shape, kind: 'Land', x, y: 14, z: 0, seed: 3, ...size },
+      ...{ sharp: 0.5, bumps: 0.4, cliffs: 0.2, spread: 6 },
+      ...{ pitch: 0, yaw: 0, roll: 0, points: [], group: '' },
+    })
+  heights.fill(14)
+  pieces.set([
+    piece('low', 'mound', -60, { w: 24, h: 6, d: 24 }),
+    piece('tall', 'peak', 60, { w: 50, h: 70, d: 50 }),
+  ])
+  const mould = createMould(surface, createTerrain(), pieces)
+  // Colours are the world's business.
+  mould.look = () => null
+  mould.lay()
+  const tile = (x) => {
+      const [i, j] = [x, 0].map((n) => grid.xGrid.findIndex((at) => at > n) & ~7),
+        cells = new Set(Array.from({ length: 64 }, (_, n) => (j + (n >> 3)) * s + i + (n & 7))),
+        { attributes, index } = carved(surface, ground, cells, [], mould, [i, j, i + 8, j + 8])
+      return [attributes.position.data.array, index.array].map((list) => [...list])
+    },
+    low = tile(-60),
+    tall = tile(60)
+  assert.ok([...low[0], ...tall[0]].every(Number.isFinite), 'every point is somewhere')
+  assert.ok(low[1].length > 300 && tall[1].length > low[1].length, 'both tiles have land')
+  assert.deepEqual(tile(-60), low, 'a low tile after a tall one')
+  assert.deepEqual(tile(60), tall, 'a tall tile after a low one')
 }
 const o = { x: 1, y: 2, z: 3, w: 4, h: 5, d: 6, pitch: 34, roll: 15, yaw: 80 }
 function face(o, axis, sign) {

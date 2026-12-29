@@ -289,7 +289,7 @@ export function createHeight({ shape, w, h, d, seed, sharp, rugged, margin, flat
       many = arms ? 4 + floor(lots(0) * 2) : 0,
       out = Array.from({ length: many }, (_, i) => {
         const turn = ((i + lots(i + 1) * 0.65) / many + lots(9)) * Math.PI * 2
-        return [Math.cos(turn), Math.sin(turn), 1.04 - 0.34 * lots(i + 20)]
+        return { ax: Math.cos(turn), az: Math.sin(turn), long: 1.04 - 0.34 * lots(i + 20) }
       }),
       how = 0.25 + 0.3 * rugged,
       bx = rolling(sx, sz),
@@ -308,14 +308,18 @@ export function createHeight({ shape, w, h, d, seed, sharp, rugged, margin, flat
       v += bend * nz * near
       const r = hypot(u, v)
       if (!arms) return r
+      // Out here only the outline is left.
+      if (r >= 1.7) return hypot(r, 0.07) - top
       // Along an arm the land stays high for longest. They bend as they go.
-      const turn = 0.9 * min(r, 1) * rolling(min(r, 1) * 2.2 + sx, sz + 17)
-      ;[u, v] = [u - v * turn, v + u * turn]
+      const turn = 0.9 * min(r, 1) * rolling(min(r, 1) * 2.2 + sx, sz + 17),
+        tu = u - v * turn,
+        tv = v + u * turn
       // Level where the arms meet, so that the summit isn't a needle.
       let star = 0.1 + r
-      for (const [ax, az, long] of out) {
-        const along = u * ax + v * az,
-          across = hypot(u * az - v * ax, 0.07),
+      for (let i = 0; i < many; i++) {
+        const { ax, az, long } = out[i],
+          along = tu * ax + tv * az,
+          across = hypot(tu * az - tv * ax, 0.07),
           n = along > 0 ? along / long + across * 1.1 : across * 1.1 - along * 1.8
         star = under(star, n, r * 0.45 + 0.03)
       }
@@ -333,8 +337,18 @@ export function createHeight({ shape, w, h, d, seed, sharp, rugged, margin, flat
             const u = min(1, t / lerp(1, 0.2, flat))
             return lerp(heights.peak.tall(u, sharp), ease(u), flat)
           }
-  // From the middle of its base, not turned.
+  // From the middle of its base, not turned. An island asks twice at each spot, for its top
+  // and its underside.
+  let lastX = NaN,
+    lastZ = NaN,
+    last = 0
   return (x, z) => {
+    if (x === lastX && z === lastZ) return last
+    lastX = x
+    lastZ = z
+    return (last = height(x, z))
+  }
+  function height(x, z) {
     const q = side(x, z)
     if (q >= 1) return past(q)
     let up = tall(1 - q, sharp) * h

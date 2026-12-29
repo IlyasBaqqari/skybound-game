@@ -327,7 +327,7 @@ export function volumes(game, getDraft, shown = () => true) {
   }
   // How the columns of a mould change each square of some of the ground: not at all, only
   // above or below it, or right at its surface, so that it has to go.
-  function around(i0, j0, i1, j1, { split, rise, levels }, each) {
+  function around(i0, j0, i1, j1, { split, rise, levels }, each, done) {
     const { heights } = surface,
       { stride: s } = grid,
       steps = Math.ceil(split),
@@ -337,8 +337,10 @@ export function volumes(game, getDraft, shown = () => true) {
       asked = new Array(wide * (Math.floor(j1 * split) + steps - b0))
     for (let j = j0; j <= j1; j++)
       for (let i = i0; i <= i1; i++) {
-        const k = j * s + i,
-          low = Math.min(heights[k], heights[k + 1], heights[k + s], heights[k + s + 1]),
+        const k = j * s + i
+        if (done?.[k]) continue
+        if (done) done[k] = 1
+        const low = Math.min(heights[k], heights[k + 1], heights[k + s], heights[k + s + 1]),
           high = Math.max(heights[k], heights[k + 1], heights[k + s], heights[k + s + 1])
         let some = false,
           open = false
@@ -355,12 +357,13 @@ export function volumes(game, getDraft, shown = () => true) {
       }
   }
   // These columns have been worked on. Take the squares they change out of the flat ground.
-  function mark({ a0, a1, b0, b1 }, from = mould) {
+  // `done` notes the squares seen, for boxes that overlap.
+  function mark({ a0, a1, b0, b1 }, from = mould, done) {
     const { split } = from,
       touched = new Set(),
       i1 = Math.min(grid.stride - 2, Math.ceil((a1 + 1) / split) - 1),
       j1 = Math.min(grid.zGrid.length - 2, Math.ceil((b1 + 1) / split) - 1)
-    around(Math.floor(a0 / split), Math.floor(b0 / split), i1, j1, from, (k, some, open, i, j) => {
+    const take = (k, some, open, i, j) => {
       if (!some) return
       const tile = tileOf((j >> 3) * 1024 + (i >> 3))
       tile.moulded = from
@@ -368,7 +371,8 @@ export function volumes(game, getDraft, shown = () => true) {
       if (!open) return
       tile.cells.add(k)
       if (!hidden.has(k)) tile.fresh.push(k)
-    })
+    }
+    around(Math.floor(a0 / split), Math.floor(b0 / split), i1, j1, from, take, done)
     return touched
   }
   // A stroke made on one land shape goes wherever that shape goes. `from` is where the shape
@@ -435,7 +439,9 @@ export function volumes(game, getDraft, shown = () => true) {
         !region || (box ? region.intersectsBox(box) : touches(op, region)),
       again = ops.filter(inside),
       changed = new Set()
-    for (const part of mould.lay(region)) for (const tile of mark(part)) changed.add(tile)
+    const seen = new Uint8Array(surface.heights.length)
+    for (const part of mould.lay(region))
+      for (const tile of mark(part, mould, seen)) changed.add(tile)
     again.forEach(({ op, at, box }, n) => {
       if (box) {
         const part = mould.apply(at)

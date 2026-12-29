@@ -869,14 +869,21 @@ export function createLandPieces(coarse = false, ground = () => 0) {
   function near(x, z) {
     const cell = cells.get(floor(z / CELL) * 4096 + floor(x / CELL))
     if (!cell) return null
-    let key = ''
+    // Numbers are quicker to compare than text, and hold up to 30 pieces.
+    let bits = 0,
+      key = ''
+    const few = cell.all.length <= 30
     for (let i = 0; i < cell.all.length; i++) {
       const { min: from, max: to } = cell.all[i].box
-      if (x > from.x && x < to.x && z > from.z && z < to.z) key += i + ','
+      if (x > from.x && x < to.x && z > from.z && z < to.z) {
+        if (few) bits |= 1 << i
+        else key += i + ','
+      }
     }
-    if (!key) return null
-    let found = cell.sets.get(key)
+    if (!bits && !key) return null
+    let found = cell.sets.get(bits || key)
     if (found) return found
+    if (few) key = cell.all.map((_, i) => (bits & (1 << i) ? i + ',' : '')).join('')
     const here = key
         .split(',')
         .slice(0, -1)
@@ -895,8 +902,8 @@ export function createLandPieces(coarse = false, ground = () => 0) {
           own: all.filter((p) => p.hollow && !p.joined),
         }
       })
-    found = { here, sets }
-    cell.sets.set(key, found)
+    found = { here, sets, plain: here.every((p) => p.height) }
+    cell.sets.set(bits || key, found)
     return found
   }
 
@@ -964,7 +971,7 @@ export function createLandPieces(coarse = false, ground = () => 0) {
     FAR = coarse ? 2 : 4,
     SPAN = BLOCK + 1 + FAR * 2,
     PARTS = 12
-  let slopes = new Map()
+  const slopes = new Map()
   const seen = new Float64Array(SPAN * SPAN),
     lows = new Float64Array(SPAN * SPAN)
   function survey(name, floats, bi, bj) {
@@ -1006,6 +1013,7 @@ export function createLandPieces(coarse = false, ground = () => 0) {
     return block
   }
   const lie = new Float64Array(PARTS)
+  let last = {}
   function slope({ name, floats }, x, z) {
     const gx = x / STEP,
       gz = z / STEP,
@@ -1013,9 +1021,15 @@ export function createLandPieces(coarse = false, ground = () => 0) {
       j = floor(gz),
       bi = floor(i / BLOCK),
       bj = floor(j / BLOCK),
-      key = name + '/' + floats + '/' + (bj * 4096 + bi)
-    let block = slopes.get(key)
-    if (!block) slopes.set(key, (block = survey(name, floats, bi, bj)))
+      n = bj * 4096 + bi
+    // Columns are asked about row by row, so it is nearly always the same block again.
+    if (last.n !== n || last.floats !== floats || last.name !== name) {
+      const key = name + '/' + floats + '/' + n
+      let found = slopes.get(key)
+      if (!found) slopes.set(key, (found = survey(name, floats, bi, bj)))
+      last = { n, name, floats, block: found }
+    }
+    const { block } = last
     const u = gx - i,
       v = gz - j,
       a = ((j - bj * BLOCK) * (BLOCK + 1) + i - bi * BLOCK) * PARTS,
@@ -1027,6 +1041,7 @@ export function createLandPieces(coarse = false, ground = () => 0) {
   }
   // Forget the slopes that a change inside a box could reach.
   function resurvey({ min: from, max: to }) {
+    last = {}
     const wide = BLOCK * STEP,
       over = (FAR + 1) * STEP
     for (const key of slopes.keys()) {
@@ -1050,26 +1065,29 @@ export function createLandPieces(coarse = false, ground = () => 0) {
     wide2[0] = lie[n + 2]
     wide2[1] = lie[n + 3]
   }
+  const partOf = (set) => ({
+    set,
+    hi: -Infinity,
+    lo: -Infinity,
+    slant: 1,
+    under: 1,
+    piece: null,
+    base: null,
+    joined: false,
+    // How much of its own colours show, out of what lies around it.
+    fade: 1,
+  })
   function stand(set, x, z, top) {
     const { heights, from, floats } = set,
-      part = {
-        set,
-        hi: -Infinity,
-        lo: -Infinity,
-        slant: 1,
-        under: 1,
-        piece: null,
-        base: null,
-        joined: false,
-        // How much of its own colours show, out of what lies around it.
-        fade: 1,
-      }
-    if (!heights.length || (floats && !heights.some((p) => p.down))) return part
+      // What a group comes to where it has no heights. Every such place shares it.
+      nothing = (set.nothing ??= partOf(set))
+    if (!heights.length || (floats && !heights.some((p) => p.down))) return nothing
     const y = raise(set, x, z)
-    if (y < -5000 || y < up.down) return part
+    if (y < -5000 || y < up.down) return nothing
     const { down, spread, rugged, cliffs, lowRugged, lowCliffs, piece, joined, floor: level } = up
     // Too far down for its foot to show.
-    if (joined && y < top - spread * 2 - 12) return part
+    if (joined && y < top - spread * 2 - 12) return nothing
+    const part = partOf(set)
     slope(set, x, z)
     lieOf(0)
     const base = joined ? top : level,
@@ -1158,7 +1176,7 @@ export function createLandPieces(coarse = false, ground = () => 0) {
       low = min(low, box.min.y)
       high = max(high, box.max.y)
     }
-    return { x, z, parts, range: high < low ? null : [low - 3, high + 3] }
+    return { x, z, parts, plain: found.plain, range: high < low ? null : [low - 3, high + 3] }
   }
   // Several rocks or hollows as one, then weathered as one.
   let owner = null
@@ -1201,9 +1219,24 @@ export function createLandPieces(coarse = false, ground = () => 0) {
   // How far a point is from the finished land. `land` is how far it is above the land with no
   // pieces on it. `made` says which piece it belongs to and how deep in the land a hollow is.
   const made = { piece: null, deep: 0 }
-  function measure({ x, z, parts }, y, land) {
+  function measure({ x, z, parts, plain }, y, land) {
     let v = land,
       piece = null
+    // Nothing here but heights, as in most places.
+    if (plain) {
+      for (let i = 0; i < parts.length; i++) {
+        const part = parts[i]
+        if (part.hi === -Infinity) continue
+        const far = max((y - part.hi) * part.slant, (part.lo - y) * part.under)
+        if (far < v) {
+          v = far
+          piece = part.piece
+        }
+      }
+      made.deep = 0
+      made.piece = piece
+      return v
+    }
     for (const part of parts) {
       const { set } = part
       let far =
