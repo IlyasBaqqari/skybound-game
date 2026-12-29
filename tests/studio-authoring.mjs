@@ -1,6 +1,6 @@
 // New worlds and levels in Studio: made, built, played and saved as files.
 import assert from 'node:assert/strict'
-import { openStudio } from './helpers/studio.mjs'
+import { findInScene, openStudio } from './helpers/studio.mjs'
 
 const studio = await openStudio()
 const { page, root, get, click, open, opened, said, save, set, slide, drag, shot, files, errors } =
@@ -9,7 +9,6 @@ const middle = [695, 430]
 const probe = (name, ...args) =>
   page.evaluate(([name, args]) => window.studioProbe[name](...args), [name, args])
 const chip = (name) => get('category').getByText(name, { exact: true }).click()
-const placed = get('objects').locator('button')
 // What was last written for a world.
 const written = (id) => JSON.parse(files[id])
 async function create(kind, name, picks = {}) {
@@ -207,7 +206,7 @@ try {
   assert.match(await get('quota').textContent(), /1 \/ 500/)
   await open('Sprint')
   await click('sceneTab')
-  assert.equal(await get('objects').getByText('masonry').count(), 1)
+  assert.equal(await get('sceneAll').getByText('Castle block').count(), 1)
   // A file changed by someone else is never overwritten without a warning.
   await click('bookmark')
   files.sprint += '\n'
@@ -249,8 +248,7 @@ try {
     assert.ok((await get('areaList').locator('button').count()) >= 14, title)
   }
   await click('sceneTab')
-  await get('findOriginal').fill('log')
-  await get('originals').locator('button').first().click()
+  await findInScene(get, 'log')
   await get('marksOn').waitFor()
   await click('marksOn')
   await click('undo')

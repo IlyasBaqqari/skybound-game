@@ -170,5 +170,5 @@ export function createCamera(studio) {
   $('top').onclick = () => lookFrom(0, 1, 0.001)
   $('front').onclick = () => lookFrom(0, 0.12, 1)
   $('side').onclick = () => lookFrom(1, 0.12, 0)
-  Object.assign(studio, { motion, focus, home, stepGlide, overhead, travel })
+  Object.assign(studio, { motion, focus, home, glide, stepGlide, overhead, travel })
 }

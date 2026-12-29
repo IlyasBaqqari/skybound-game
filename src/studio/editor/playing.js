@@ -20,6 +20,7 @@ export function createPlaying(studio) {
     nameParts,
     navigation,
     notify,
+    props,
     race,
     region,
     runner,
@@ -73,6 +74,8 @@ export function createPlaying(studio) {
       ? (p.heading ?? T.MathUtils.degToRad(p.yaw || 0))
       : camera.rotation.clone().reorder('YXZ').y
     if (studio.draft.world) return playFile(p, facing)
+    studio.applySight(true)
+    props.sync(studio.draft.objects.filter((o) => o.kind === 'Prop'))
     studio.volume.play(true)
     studio.basins.play(true)
     studio.minimap.paint()

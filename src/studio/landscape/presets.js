@@ -228,7 +228,7 @@ export const landscapes = {
   archipelago: {
     name: 'Island clusters',
     around: ['sky', -60],
-    islands: { layout: 'clusters', count: 34, size: 26, rise: 70, spread: 220, gap: 5, hills: 0.4 },
+    islands: { layout: 'clusters', count: 34, size: 26, rise: 70, spread: 220, gap: 5 },
   },
   spiral: {
     name: 'Island spiral',

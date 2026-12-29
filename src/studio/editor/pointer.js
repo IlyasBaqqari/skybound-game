@@ -45,7 +45,7 @@ export function createPointer(studio) {
     const ground = studio.volume.hit(ray),
       reach = ground ? ray.ray.origin.distanceTo(ground) : Infinity,
       [model] = ray.intersectObjects(
-        layer.children.filter((m) => m !== props.root),
+        layer.children.filter((m) => m !== props.root && m.visible),
         true,
       ),
       solid = [model, props.hit(ray.ray), native.pick(ray)]
@@ -53,7 +53,10 @@ export function createPointer(studio) {
         .sort((a, b) => a.distance - b.distance)[0]
     return solid && solid.distance < reach ? solid.point : ground
   }
-  let down
+  let down,
+    // What was selected before the first press of a double click.
+    held = null,
+    pressed = 0
   let hover
   let hoverId
   const ring = new T.Mesh(
@@ -87,13 +90,17 @@ export function createPointer(studio) {
   }
   function pickPiece() {
     // Props are found through their lists, as only the ones in view are drawn.
-    const [model] = ray.intersectObjects(
-        layer.children.filter((m) => m !== props.root && m.visible),
-        true,
-      ),
-      prop = props.root.visible ? props.hit(ray.ray) : null,
+    const land = studio.draft.objects.some((o) => o.kind === 'Land')
+        ? studio.volume.hit(ray)
+        : null,
+      piece = land && studio.volume.pieceAt(land),
+      reach = piece ? ray.ray.origin.distanceTo(land) : Infinity,
+      [model] = ray.intersectObjects(studio.reachable(), true),
+      prop = props.root.visible ? props.hit(ray.ray, studio.isLocked) : null,
       stock = native.pick(ray),
       near = (hit) => hit?.distance ?? Infinity
+    if (reach < Math.min(near(model), near(prop), near(stock)))
+      return studio.isLocked(piece.id) ? null : piece.id
     if (near(stock) < Math.min(near(model), near(prop))) return stock.piece?.id ?? null
     if (near(prop) < near(model)) return prop.id
     if (!model) return null
@@ -101,7 +108,8 @@ export function createPointer(studio) {
     while (obj.parent !== layer) obj = obj.parent
     return obj.userData.id
   }
-  function preview(id) {
+  // `many` is for several pieces at once that are not a group.
+  function preview(id, many = null) {
     if (studio.areas.get(id) || (!id && studio.areas.visible)) {
       clearHover()
       studio.areas.highlight(id ?? studio.selected)
@@ -116,11 +124,15 @@ export function createPointer(studio) {
       return
     }
     const r = native.entries.get(id)
-    const together = r ? [] : studio.groups.members(id)
+    const together = r
+      ? []
+      : many?.length > 1
+        ? studio.draft.objects.filter((p) => many.includes(p.id))
+        : studio.groups.members(id)
     const o = r
       ? (studio.draft.edits[id] ?? native.describe(r))
       : together.length
-        ? { name: studio.groups.titleOf(together) }
+        ? { name: many ? studio.groups.titleOf(together) : studio.groups.nameOf(id, together) }
         : studio.draft.objects.find((m) => m.id === id)
     if (!o || o.removed) return
     hoverId = id
@@ -184,7 +196,7 @@ export function createPointer(studio) {
               ? 1
               : +$('poolRadius').value
             : +$('worldRadius').value,
-          settings = studio.liquid ? {} : tipSettings(),
+          settings = studio.liquid ? {} : { ...tipSettings(), ...studio.edgePreview(e, ray.ray) },
           edge = tipOf({ radius: 1, ...settings }).at
         mask.show(
           p,
@@ -243,6 +255,9 @@ export function createPointer(studio) {
   })
   viewport.addEventListener('pointerdown', (e) => {
     ui.activeElement?.blur()
+    if (e.timeStamp - pressed > 500) held = studio.selected
+    pressed = e.timeStamp
+    studio.dropPoint()
     studio.pointer = null
     clearHover()
     down =
@@ -282,14 +297,23 @@ export function createPointer(studio) {
       fields()
       studio.bare = true
       // The sea is only drawn again when an edit reached it.
-      studio.basins.rebuild(studio.shorelineDirty)
+      const shore = studio.shorelineDirty || studio.finishing?.shore
+      studio.finishing = Object.assign(() => studio.basins.rebuild(shore), { shore })
       studio.shorelineDirty = false
+      studio.invalidate()
       studio.minimap.refresh()
     }
     studio.painting = false
     studio.stroking = null
     studio.lastStamp = null
   }
+  // Twice on a land piece that is already selected adds a point to it there.
+  viewport.addEventListener('dblclick', (e) => {
+    if (studio.brush || studio.liquid || studio.asset || held !== studio.selected) return
+    cast(e.clientX, e.clientY)
+    const p = studio.volume.hit(ray)
+    if (p) studio.addPoint(p)
+  })
   viewport.addEventListener('pointercancel', endStroke)
   window.addEventListener('blur', endStroke)
   viewport.addEventListener('pointerup', (e) => {
@@ -331,9 +355,12 @@ export function createPointer(studio) {
       const p = hit()
       if (p) place(p, e.shiftKey)
       else notify('Aim at terrain or a structure')
+    } else if (e.shiftKey || e.metaKey || e.ctrlKey) {
+      const id = pick()
+      if (id) studio.pickMore(id)
     } else {
       select(picked(pick()))
     }
   })
-  Object.assign(studio, { ray, cast, hit, ring, clearHover, cursor })
+  Object.assign(studio, { ray, cast, hit, ring, preview, clearHover, cursor })
 }

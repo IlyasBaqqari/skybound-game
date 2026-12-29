@@ -6,24 +6,23 @@ import { plainTint } from '../../worlds/format/format.js'
 // Colours, materials and effects in the inspector.
 export function createLook(studio) {
   const { $, change, current, everyone, isGroup, redraw, styled } = studio
+  const isLand = (o) => o.kind === 'Terrain' || o.kind === 'Land'
   // The colours a piece shows until you choose others.
   function usualColour(o, side) {
     const tint = o.kind === 'Platform' && platformStyles[o.style].tint,
-      top =
-        o.kind === 'Terrain'
-          ? (surfaces[o.surface] ??
-            surfaces[studio.draft.world ? groundOf(studio.draft.world) : 'grass'])
-          : surfaces[o.material]
+      top = isLand(o)
+        ? (surfaces[o.surface] ??
+          surfaces[studio.draft.world ? groundOf(studio.draft.world) : 'grass'])
+        : surfaces[o.material]
     if (side)
       return (surfaces[o.sides] ?? surfaces[top?.sides])?.color ?? own(o.color) ?? usualColour(o)
     if (tint) return plainTint(o.material)
-    if (o.kind === 'Terrain' && !surfaces[o.surface] && studio.draft.world?.ground.color)
+    if (isLand(o) && !surfaces[o.surface] && studio.draft.world?.ground.color)
       return studio.draft.world.ground.color
     return top?.color ?? '#ffffff'
   }
   function lookFields(o, none) {
-    const sides =
-        o.kind === 'Platform' || o.kind === 'Terrain' || (o.kind === 'Prop' && o.material),
+    const sides = o.kind === 'Platform' || isLand(o) || (o.kind === 'Prop' && o.material),
       base = usualColour(o)
     studio.forms.fields(none ? null : o)
     $('lookConfig').hidden = none
@@ -38,7 +37,7 @@ export function createLook(studio) {
     $('sidesField').hidden = !made || !o.material || parts.length > 0
     $('sides').value = o.sides ?? ''
     const usual = o.color === base || (!own(o.color) && styled(o))
-    $('colourName').textContent = o.kind === 'Terrain' ? 'Top colour' : 'Colour'
+    $('colourName').textContent = isLand(o) ? 'Top colour' : 'Colour'
     $('color').value = usual ? base : o.color
     $('colourReset').hidden = usual || !styled(o)
     $('sideField').hidden = !sides
@@ -47,7 +46,7 @@ export function createLook(studio) {
     $('effectField').hidden = !styled(o)
     $('effect').value = o.effect ?? 'standard'
     for (const option of $('effect').options)
-      option.hidden = o.kind === 'Terrain' && !!effects[option.value].pieces
+      option.hidden = isLand(o) && !!effects[option.value].pieces
   }
   // White means no colour of its own, so a chosen white is a hair darker.
   const chosen = (value) => (value === '#ffffff' ? '#fefefe' : value)
@@ -59,7 +58,7 @@ export function createLook(studio) {
       change()
       for (const o of some) {
         // Glass needs a piece of its own, so land in a mixed group keeps its look.
-        if (id === 'effect' && o.kind === 'Terrain' && effects[value]?.pieces) continue
+        if (id === 'effect' && isLand(o) && effects[value]?.pieces) continue
         apply(o, value)
       }
       redraw()

@@ -58,7 +58,6 @@ const percent = (v) => Math.round(v * 100) + '%',
   says = {
     centre: either('Peak', 'Bowl'),
     rim: either('Up', 'Down'),
-    dome: either('Dome', 'Dish'),
     river: (v) => (v ? v + ' m' : 'Off'),
     terraces: (v) => v || 'Off',
   },

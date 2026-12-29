@@ -12,11 +12,14 @@ import { makeIslands } from '../src/worlds/format/islands.js'
 import { landOf } from '../src/worlds/format/landscape.js'
 import { pullFace } from '../src/studio/extrude.js'
 import { collider, colliders } from '../src/worlds/format/assets.js'
+import { touches } from '../src/core/angled-shapes.js'
 import { propModel } from '../src/worlds/format/styles.js'
 import { createScenery } from '../src/worlds/format/scenery.js'
 import { shapes } from '../src/worlds/format/terrain.js'
 import { angles } from '../src/worlds/shared/pieces.js'
 import { carved } from '../src/worlds/format/carved.js'
+import { clear, RISE } from '../src/worlds/format/mould.js'
+import { createLandPieces, pieceDefaults, pieceShapes } from '../src/worlds/format/land-pieces.js'
 import { column, gaps, volumes } from '../src/worlds/format/volume.js'
 
 assert.deepEqual(column(0, 0, 15, [{ x: 0, y: 6, z: 0, radius: 3, mode: 'Dig' }]), [
@@ -388,8 +391,13 @@ for (const [id, { layer, islands, cover }] of Object.entries(landscapes)) {
     scene.traverse((mesh) => {
       const at = mesh.geometry?.attributes.position
       if (!at) return
-      for (let n = 0; n < at.count; n += 3)
-        faces.push([0, 1, 2].map((m) => new T.Vector3().fromBufferAttribute(at, n + m)))
+      const { index } = mesh.geometry
+      for (let n = 0; n < (index ?? at).count; n += 3)
+        faces.push(
+          [0, 1, 2].map((m) =>
+            new T.Vector3().fromBufferAttribute(at, index ? index.getX(n + m) : n + m),
+          ),
+        )
     })
     let leaks = 0
     for (let x = -11.03; x < 7; x += 0.71)
@@ -530,18 +538,19 @@ for (const [id, { layer, islands, cover }] of Object.entries(landscapes)) {
           ray.set(p, up)
           const drawn =
               ray.intersectObject(model).reduce((n, h) => n + Math.sign(h.face.normal.y), 0) > 0,
-            felt = boxes.some(
-              (b) =>
-                p.y < b.y &&
-                p.y > b.bottom &&
-                Math.abs(p.x - b.x) < b.w / 2 &&
-                Math.abs(p.z - b.z) < b.d / 2,
+            felt = boxes.some((b) =>
+              b.faces
+                ? touches(b, p.x, p.y, p.z, 0)
+                : p.y < b.y &&
+                  p.y > b.bottom &&
+                  Math.abs(p.x - b.x) < b.w / 2 &&
+                  Math.abs(p.z - b.z) < b.d / 2,
             )
           total++
           wrong += drawn !== felt
         }
     assert.ok(wrong / total < 0.05, JSON.stringify(change) + ' ' + wrong + ' of ' + total)
-    assert.ok(boxes.length < 420)
+    assert.ok(boxes.length <= 24, boxes.length + ' shapes')
   }
   // Players run through leaves, and a straight building keeps its plain boxes.
   const tree = colliders({ ...piece, style: 'any-tree', w: 9, h: 9, d: 9 })
@@ -549,6 +558,66 @@ for (const [id, { layer, islands, cover }] of Object.entries(landscapes)) {
   assert.ok(colliders(piece).length < 9)
 }
 
+// Land pieces skip the levels that are clearly inside or outside. A stretched or tilted one
+// must never skip past thin land, and every piece is saved and read back the same.
+{
+  let seed = 7
+  const chance = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 2 ** 32,
+    from = (a, b) => a + chance() * (b - a),
+    kinds = Object.keys(pieceShapes),
+    all = []
+  for (let n = 0; n < 240; n++) {
+    const shape = kinds[n % kinds.length],
+      tilt = n % 3 === 0,
+      hollow = n % 4 === 1,
+      o = {
+        id: 'land-' + n,
+        kind: 'Land',
+        name: pieceShapes[shape].name,
+        ...pieceDefaults,
+        ...pieceShapes[shape].options,
+        shape,
+        ...{ x: 0, y: hollow ? -20 : 14, z: 0 },
+        ...{ w: from(8, 90), h: from(4, 60), d: from(8, 90) },
+        pitch: tilt ? from(-90, 90) : 0,
+        yaw: from(0, 360),
+        roll: tilt ? from(-90, 90) : 0,
+        leanX: n % 5 ? 0 : from(-20, 20),
+        sharp: chance(),
+        hollow,
+        seed: n,
+        soft: from(0, 12),
+        joined: n % 7 > 0,
+        points: n % 5 ? undefined : [[0.2, 0.8, 0.1, 0.1, from(-0.5, 0.5), -0.1, 0.4]],
+        surface: 'ground',
+        sides: 'auto',
+        color: '#ffffff',
+      },
+      land = createLandPieces()
+    all.push(o)
+    land.set([o])
+    const { min, max } = land.list[0].box
+    for (let c = 0; c < 30; c++) {
+      const [x, z] = [from(min.x, max.x), from(min.z, max.z)],
+        here = land.near(x, z),
+        col = here && land.column(here, x, z, 14)
+      if (!col?.range) continue
+      const [low, high] = col.range,
+        at = (k) => land.measure(col, k * RISE, k * RISE - 14)
+      for (let k = Math.floor(low / RISE); k * RISE <= high; k++) {
+        const v = at(k)
+        for (let skip = clear(v, RISE); skip > 0 && k * RISE <= high; skip--)
+          assert.equal(at(++k) < 0, v < 0, shape + ' ' + n + ' skips past land')
+      }
+    }
+  }
+  const draft = read({ ...emptyWorld({ id: 'try', name: 'Try' }), pieces: [] })
+  draft.objects.push(...all)
+  const file = write(draft)
+  assert.equal(file.pieces.length, all.length)
+  assert.deepEqual(write(read(JSON.parse(JSON.stringify(file)))).pieces, file.pieces)
+}
+
 console.log(
-  'Studio geometry passed: both grids, connected and separate basins, rim clipping, ray parity, all six local face drags, packed land, holes without gaps, landscapes, digging and growing, bent and tilted hitboxes',
+  'Studio geometry passed: both grids, connected and separate basins, rim clipping, ray parity, all six local face drags, packed land, holes without gaps, landscapes, digging and growing, bent and tilted hitboxes, land pieces',
 )

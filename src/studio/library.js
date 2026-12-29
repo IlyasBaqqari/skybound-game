@@ -1,8 +1,9 @@
 import { catalog, gameplay, variant } from '../worlds/format/assets.js'
 import { pickupName } from '../worlds/format/format.js'
 import { platformStyles, propStyles } from '../worlds/format/styles.js'
+import { oldShapes, pieceShapes, startOf } from '../worlds/format/land-pieces.js'
+import { landGroups } from './land-groups.js'
 import { surfaces } from '../worlds/format/surfaces.js'
-import { shapes } from '../worlds/format/terrain.js'
 
 // Every category says what a piece is, never how it was made, so each has one place to be.
 // Inside are the types it holds, in order.
@@ -17,7 +18,7 @@ const shelves = {
     'Rooftops',
   ],
   Gameplay: ['Essentials', 'Collectibles', 'Powers', 'Gates'],
-  Land: ['Land shapes', 'Boulders and crystals'],
+  Rocks: ['Boulders and crystals'],
   Plants: ['Trees', 'Shrubs and flowers', 'Cacti'],
   Buildings: ['Houses and towers', 'Arches and stairs', 'Landmarks'],
   Decoration: ['Posts and fences', 'Signs and shade', 'Boats and sails', 'Balloons'],
@@ -57,6 +58,19 @@ const kindNames = {
   finish: 'Finish gates',
 }
 
+// Hollows are drawn dark, as the space they leave.
+const inside = { Water: '#38b4d8', Lava: '#ff6a21' }
+export const pieceLook = (id, liquid = null) => ({
+  ...variant('Land', id),
+  liquid,
+  ...(pieceShapes[id].options.hollow && {
+    color: inside[liquid] ?? '#41535a',
+    sideColor: '#22333a',
+  }),
+})
+// Placed from their own cards rather than as an empty basin.
+export const liquidKinds = ['Water', 'Lava']
+
 // Category, then type, then variants. Every list uses the same three levels.
 export function createLibrary($, native, thumbnail, game, store, tools) {
   const { session, terrain } = game
@@ -66,15 +80,6 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
   let tab = 'kitTab',
     category = 'Platforms',
     ticket = 0
-  const landItems = () =>
-    Object.entries(shapes).map(([id, { name, size }]) => ({
-      type: 'Land shapes',
-      name,
-      note: size[0] + ' × ' + size[2] + ' m',
-      asset: 'land-' + id,
-      picture: 'land-' + id,
-      load: () => variant('Terrain', id),
-    }))
   function card(item) {
     const b = document.createElement('button')
     b.className = 'card'
@@ -93,7 +98,7 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
       else choose(o, o.kind)
       mark(b)
     }
-    thumbnail(b.firstChild, item.load, item.picture)
+    thumbnail(b.firstChild, item.look ?? item.load, item.picture)
     return b
   }
   // Say which of the pieces a world has only one of are already in it.
@@ -113,6 +118,57 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
     if (only === 'checkpoint')
       return level() || terrain.region.isles || terrain.region.file?.rules === 'checkpoint'
     return true
+  }
+  const across = (id) => {
+    const { size } = startOf(id)
+    return size[0] + ' × ' + size[2] + ' m'
+  }
+  const landItems = () => [
+    ...Object.entries(pieceShapes)
+      .filter(([id]) => id !== 'pool' && !oldShapes.includes(id))
+      .map(([id, { name, options }]) => ({
+        type: 'Land shapes',
+        hollow: !!options.hollow,
+        name,
+        note: across(id),
+        asset: 'piece-' + id,
+        picture: 'piece-' + id,
+        load: () => variant('Land', id),
+        look: () => pieceLook(id),
+      })),
+    ...landGroups.map(({ id, name, load }) => ({
+      type: 'Land shapes',
+      whole: true,
+      name,
+      note: 'Group',
+      asset: 'group-' + id,
+      picture: 'group-' + id,
+      load,
+    })),
+    ...liquidKinds.map((liquid) => ({
+      type: 'Land shapes',
+      liquid,
+      name: liquid,
+      note: across('pool'),
+      asset: 'piece-' + liquid.toLowerCase(),
+      picture: 'piece-' + liquid.toLowerCase(),
+      load: () => ({ ...variant('Land', 'pool'), name: liquid, liquid }),
+      look: () => pieceLook('pool', liquid),
+    })),
+  ]
+  // The land shapes on the Terrain page.
+  function landCards() {
+    if ($('shapeCards').childElementCount) return
+    for (const item of landItems())
+      $(
+        item.whole
+          ? 'wholeCards'
+          : item.liquid
+            ? 'liquidCards'
+            : item.hollow
+              ? 'hollowCards'
+              : 'shapeCards',
+      ).append(card(item))
   }
   function kitItems() {
     const items = tools.presets().map((item) => ({ ...item, type: shapeTypes[item.shape] }))
@@ -146,7 +202,8 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
         load: () => variant(kind),
       })
     }
-    items.push(...landItems())
+    // Land lives in Terrain, and a search here finds it too.
+    if (terrain.region.file) items.push(...landItems())
     for (const [id, { name }] of Object.entries(surfaces))
       items.push({
         type: 'By material',
@@ -230,7 +287,8 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
     const fits = async (k) => {
       if (!k.startsWith(prefix)) return false
       return (
-        !terrain.region.file || ['Platform', 'Prop', 'Terrain'].includes((await store.get(k))?.kind)
+        !terrain.region.file ||
+        ['Platform', 'Prop', 'Terrain', 'Land', 'Group'].includes((await store.get(k))?.kind)
       )
     }
     const usable = await Promise.all(keys.map(async (k) => (await fits(k)) && k))
@@ -295,10 +353,10 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
     const query = $('search').value.trim().toLowerCase()
     const items = await { kitTab: kitItems, nativeTab: sceneItems, savedTab: savedItems }[tab]()
     if (mine !== ticket) return
-    chips([...new Set(items.map((i) => i.category))])
+    chips([...new Set(items.map((i) => i.category).filter(Boolean))])
     const visible = items.filter((i) =>
       query
-        ? (i.name + ' ' + i.type + ' ' + i.category + ' ' + (i.note ?? ''))
+        ? (i.name + ' ' + i.type + ' ' + (i.category ?? '') + ' ' + (i.note ?? ''))
             .toLowerCase()
             .includes(query)
         : i.category === category,
@@ -362,12 +420,10 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
   }
   return {
     allowed,
+    landCards,
     filter,
     sync,
     save,
-    fillShapes() {
-      if (!$('shapeCards').childElementCount) $('shapeCards').append(...landItems().map(card))
-    },
     clear: () => mark(null),
     reset: () => openTab('kitTab'),
   }

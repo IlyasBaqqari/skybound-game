@@ -61,17 +61,20 @@ export function createActions(studio) {
     studio.selected = o.id
     redraw()
   }
+  // Land stands on the ground itself, and everything else on whatever is there.
+  const under = ({ kind, x, z }) =>
+    kind === 'Terrain' || kind === 'Land' ? surface.baseHeight(x, z) : surface.height(x, z)
   $('ground').onclick = () => {
     if (isGroup()) {
       change()
       for (const { o } of studio.bunch.list) {
-        const y = o.kind === 'Terrain' ? surface.baseHeight(o.x, o.z) : surface.height(o.x, o.z)
+        const y = under(o)
         if (Number.isFinite(y)) o.y = y
       }
       return redraw()
     }
     const o = current(),
-      y = o.kind === 'Terrain' ? surface.baseHeight(o.x, o.z) : surface.height(o.x, o.z)
+      y = under(o)
     if (Number.isFinite(y)) {
       change()
       o.y = y
@@ -80,6 +83,8 @@ export function createActions(studio) {
   }
   $('delete').onclick = () => {
     if (!current()) return
+    if (studio.everyone().some((o) => studio.isLocked(o.id)))
+      return notify('Unlock it in Scene first')
     change()
     if (isArea()) studio.areas.remove(studio.selected)
     else if (isGroup()) {
@@ -134,17 +139,26 @@ export function createActions(studio) {
       return notify('This ' + (session.mode ? 'level' : 'world') + ' has no room for another group')
     change()
     const used = names(),
-      group = uid('group', used),
+      // Those in groups stay in groups like them, and the rest stay on their own.
+      groups = new Map(),
+      groupOf = (id) => {
+        if (id && !groups.has(id)) groups.set(id, uid('group', used))
+        return groups.get(id)
+      },
+      copies = [],
       step = studio.bunch.from.w + 2
     for (const old of list) {
-      const o = { ...copyOf(old), group, x: old.x + step }
+      const o = { ...copyOf(old), group: groupOf(old.group), x: old.x + step }
+      if (!o.group) delete o.group
       o.id = uid(o.style ?? o.shape ?? o.kind, used)
       const from = surface.height(old.x, old.z),
         to = surface.height(o.x, o.z)
-      if (Math.abs(old.y - from) < 0.4 && Number.isFinite(to)) o.y += to - from
+      if (o.kind !== 'Land' && Math.abs(old.y - from) < 0.4 && Number.isFinite(to)) o.y += to - from
       studio.draft.objects.push(o)
+      copies.push(o.id)
     }
-    studio.selected = group
+    if (studio.selected === '*') studio.picks = new Set(copies)
+    else studio.selected = [...groups.values()][0]
     redraw()
   }
 }

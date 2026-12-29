@@ -37,6 +37,7 @@ export function checkWorld(draft, landUnder = () => 0) {
       (p) =>
         p.solid &&
         p.kind !== 'Terrain' &&
+        p.kind !== 'Land' &&
         Math.hypot(p.x - o.x, p.z - o.z) < Math.max(p.w, p.d) / 2 &&
         p.y <= o.y + 1,
     )

@@ -146,7 +146,7 @@ export function createScenes($, tools) {
   // ---- Level sets
   const manage = createLevelSets(files, { notify, changed: () => dialog.open && render() })
   // What this browser keeps with a world made in Studio: its music and its picture.
-  const keptWith = (id) => ['scene:' + id, 'picture:' + id]
+  const keptWith = (id) => ['scene:' + id, 'picture:' + id, 'sight:' + id]
   const isOpen = (id) => started && id === current()
   const more = createSceneMenu($, {
     files,

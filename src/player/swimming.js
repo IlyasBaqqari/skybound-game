@@ -24,7 +24,7 @@ export function createSwimming({
   const { waterAt, deepWater, wet } = water
   const { clearFlight } = recovery
   const { body, runner, poses } = avatar
-  const { move } = collision
+  const { move, readGround, openLand, meetRoof } = collision
   const { height } = surface
   const { finishLanding } = landing
 
@@ -83,6 +83,8 @@ export function createSwimming({
       lastZ = pos.z
     move('x', player.vx * dt)
     move('z', player.vz * dt)
+    openLand.settle(lastX, pos.y, lastZ)
+    meetRoof(lastX, pos.y, lastZ)
     // A bank too steep to stand on can't be climbed out onto.
     const held =
       !deepWater(pos.x, pos.z) &&
@@ -96,7 +98,7 @@ export function createSwimming({
     if (!held && shallow) {
       player.swimming = false
       player.loose = 0
-      fieldFloor.y = bed
+      readGround()
       finishLanding(fieldFloor)
       player.apex = bed
       return

@@ -23,20 +23,20 @@ export function createBrushes(studio) {
   const sculpting = {
     Raise: {
       help: 'Drag to lift the land. One drag lifts it evenly. Hold still to keep going up.',
-      use: { worldRadius: 14, strength: 4, hardness: 0.1 },
+      use: { worldRadius: 14, strength: 4, hardness: 0.1, uneven: 0, jagged: 0.3 },
       strength: 'Height',
       flip: 'Lower',
     },
     Lower: {
       help: 'Drag to sink the land. Hold still to keep going down.',
-      use: { worldRadius: 14, strength: 4, hardness: 0.1 },
+      use: { worldRadius: 14, strength: 4, hardness: 0.1, uneven: 0, jagged: 0.3 },
       strength: 'Depth',
       flip: 'Raise',
     },
     Level: {
       mode: 'Flatten',
       help: 'Makes everything as high as the spot where you start. Raise it to build a plateau.',
-      use: { worldRadius: 16, lift: 0, hardness: 0.6 },
+      use: { worldRadius: 16, lift: 0, hardness: 0.6, uneven: 0, jagged: 0.3 },
     },
     Slope: {
       help: 'Drag from one place to another for a smooth ramp between them.',
@@ -48,13 +48,13 @@ export function createBrushes(studio) {
     },
     Roughen: {
       help: 'Adds natural bumps. Hold still to make them bigger.',
-      use: { worldRadius: 20, strength: 1.5, hardness: 0.2 },
+      use: { worldRadius: 20, strength: 1.5, hardness: 0.2, uneven: 0, jagged: 0.3 },
       strength: 'Bump height',
       flip: 'Smooth',
     },
     Terrace: {
       help: 'Cuts slopes into steps.',
-      use: { worldRadius: 24, strength: 4, hardness: 0.5 },
+      use: { worldRadius: 24, strength: 4, hardness: 0.5, uneven: 0, jagged: 0.3 },
       strength: 'Step height',
     },
     Erase: {
@@ -63,18 +63,20 @@ export function createBrushes(studio) {
       use: { worldRadius: 14, amount: 1, hardness: 0.3 },
     },
     Dig: {
-      help: 'Drag to push the land in, on the ground, a wall or a ceiling. Hold still to go deeper, so holding on a bank digs a cave.',
-      use: { worldRadius: 6, strength: 3, hardness: 0.4 },
+      help: 'Digs straight in where you look. Drag for a trench, or hold still to go deeper.',
+      use: { worldRadius: 6, strength: 3, hardness: 0.4, uneven: 0, jagged: 0.3 },
       strength: 'Depth',
       flip: 'Grow',
+      along: 'view',
       ball: true,
       solid: true,
     },
     Grow: {
-      help: 'Drag to build the land out, the way it faces: up from the ground, sideways from a cliff or down from a ledge. Hold still to keep going.',
-      use: { worldRadius: 6, strength: 3, hardness: 0.2 },
+      help: 'Builds the land out the way it faces: up from the ground or sideways from a cliff. Hold still to keep going.',
+      use: { worldRadius: 6, strength: 3, hardness: 0.2, uneven: 0, jagged: 0.3 },
       strength: 'Height',
       flip: 'Dig',
+      along: 'land',
       ball: true,
       solid: true,
     },
@@ -91,7 +93,7 @@ export function createBrushes(studio) {
         ? brushLimits.dig
         : brushLimits.radius
   const modeOf = (id) => sculpting[id]?.mode ?? id,
-    sliders = ['worldRadius', 'strength', 'lift', 'amount', 'hardness']
+    sliders = ['worldRadius', 'strength', 'lift', 'amount', 'hardness', 'uneven', 'jagged']
   // Which tool this press uses. Shift gives the opposite, and Cmd or Ctrl smooths.
   function strokeFor(e = {}) {
     const { flip } = sculpting[studio.brush] ?? {},
@@ -146,8 +148,8 @@ export function createBrushes(studio) {
   let target = 'both'
   const targetHelp = {
     both: 'Everything under the brush, so hills and the ground change together.',
-    ground: 'Only the base ground. Shapes stay as they are, even where they overlap.',
-    shapes: 'Only the shapes you placed. The ground around them stays as it is.',
+    ground: 'Only the base ground. Old shapes stay as they are, even where they overlap.',
+    shapes: 'Only the old shapes. The ground around them stays as it is.',
   }
   function tipButtons() {
     for (const b of $('brushTips').children) {
@@ -155,11 +157,20 @@ export function createBrushes(studio) {
       // Nothing holds up the middle of a ring once it is dug.
       b.hidden = ball() && b.dataset.tip === 'ring'
     }
-    const anywhere = !!sculpting[studio.brush]?.solid
-    $('brushTarget').hidden = anywhere
+    const { solid: anywhere = false, along } = sculpting[studio.brush] ?? {}
+    $('digWay').hidden = !anywhere
+    $('alongView').classList.toggle('on', along === 'view')
+    $('alongLand').classList.toggle('on', along === 'land')
+    $('alongInfo').textContent =
+      along === 'view'
+        ? 'Straight along the way you are looking, whatever the land does.'
+        : 'The way the land faces, so it goes straight down into flat ground from any angle.'
+    // Only older worlds have shapes that these brushes work on.
+    const plain = anywhere || !lands().length
+    if (!lands().length) target = 'both'
+    $('brushTarget').hidden = $('targetTitle').hidden = $('targetInfo').hidden = plain
     for (const id of ['Both', 'Ground', 'Shapes'])
       $('target' + id).classList.toggle('on', id.toLowerCase() === target)
-    $('targetInfo').hidden = anywhere
     $('targetInfo').textContent = targetHelp[target]
   }
   $('brushTips').onclick = (e) => {
@@ -173,6 +184,38 @@ export function createBrushes(studio) {
       target = id.toLowerCase()
       tipButtons()
     }
+  for (const [id, along] of [
+    ['alongView', 'view'],
+    ['alongLand', 'land'],
+  ])
+    $(id).onclick = () => {
+      sculpting[studio.brush].along = along
+      tipButtons()
+    }
+  // How smooth or jagged the edges are only matters once they are uneven.
+  const slideUneven = $('uneven').oninput
+  $('uneven').oninput = (e) => {
+    slideUneven?.call($('uneven'), e)
+    $('jaggedBox').hidden = !+$('uneven').value
+  }
+  // The edge changes with every stroke, and the highlight on the land shows the next one.
+  const roll = () => Math.floor(Math.random() * 1000)
+  let seed = roll()
+  function edgeSettings(id) {
+    if (!('uneven' in sculpting[id].use) || !('uneven' in sculpting[studio.brush].use)) return {}
+    const uneven = number('uneven', 0, 1)
+    return uneven ? { uneven, jagged: number('jagged', 0, 1), seed } : {}
+  }
+  function edgePreview(e, { direction }) {
+    const { id, solid } = studio.painting ? studio.stroking : strokeFor(e),
+      from = studio.strokeStart?.()
+    return {
+      ...edgeSettings(id),
+      ...(from && { from }),
+      ...(solid &&
+        sculpting[id].along === 'view' && { sight: direction.clone().negate().toArray() }),
+    }
+  }
   // Only what differs from a plain round brush.
   function tipSettings() {
     const turn = number('brushTurn', 0, 360) % 360,
@@ -185,13 +228,25 @@ export function createBrushes(studio) {
     if (studio.brush === 'Tunnel' && tall !== 1) op.tall = tall
     return op
   }
-  // The three pages of the terrain tool: its tab, and what it shows.
+  // The two pages of the terrain tool: its tab, and what it shows.
   const landPages = {
+    shapes: ['landShapes', 'shapePage'],
     scape: ['landScape', 'scapePage'],
     brushes: ['landBrushes', 'brushPage'],
-    shapes: ['landShapes', 'shapePage'],
   }
+  // Placing one or many works the same for assets and land, so they share its controls.
+  const lendScatter = (page) =>
+    page === 'shapePage'
+      ? $(page).append($('scatterBox'))
+      : $(page).children[0].after($('scatterBox'))
   function landPage(name) {
+    // The original worlds keep the ground they came with.
+    if (name === 'shapes' && !studio.draft.world) name = 'scape'
+    $('landShapes').hidden = !studio.draft.world
+    if (name === 'shapes') {
+      lendScatter('shapePage')
+      studio.variants.landCards()
+    }
     studio.landPageName = name
     for (const [key, [tab, page]] of Object.entries(landPages)) {
       $(page).hidden = key !== name
@@ -199,13 +254,13 @@ export function createBrushes(studio) {
     }
     studio.landscape.outline()
     if (name === 'brushes') return landTool(lastBrush)
-    if (name === 'shapes') studio.variants.fillShapes()
     if (studio.brush || studio.liquid) select(null)
   }
   for (const [name, [tab]] of Object.entries(landPages)) $(tab).onclick = () => landPage(name)
   function openTool(key) {
     studio.routes.draw()
     studio.landscape.outline()
+    if (key === 'library') lendScatter('palette')
     if (key === 'terrainTab') landPage(studio.landPageName)
     else if (key === 'waterTab') landTool(lastLiquid)
     else if (key === 'pathsTab') studio.paths.open()
@@ -213,6 +268,7 @@ export function createBrushes(studio) {
     else if (studio.brush || studio.liquid || isArea()) select(null)
     else tool('select')
     if (key === 'worldTab') studio.hub.render()
+    if (key === 'sceneTab') studio.hierarchy()
     $('landReadout').textContent = ''
   }
   for (const shape of ['box', 'circle', 'polygon'])
@@ -261,10 +317,12 @@ export function createBrushes(studio) {
       amount: clamp(read('amount'), 0, 1),
       lift: read('lift'),
       hardness: clamp(read('hardness'), 0, 0.95),
-      tip: tipSettings(),
+      tip: { ...tipSettings(), ...edgeSettings(id) },
       target,
+      along: sculpting[id].along,
     }
   }
-  Object.assign(studio, { landTool, tipSettings, openTool, landHit, ball, strokeFor, landSettings })
+  Object.assign(studio, { landTool, tipSettings, edgePreview, reseed: () => (seed = roll()) })
+  Object.assign(studio, { openTool, landHit, ball, strokeFor, landSettings })
   Object.assign(studio, createStrokes(studio))
 }

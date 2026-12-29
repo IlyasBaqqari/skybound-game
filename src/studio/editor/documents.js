@@ -80,6 +80,7 @@ export function createDocuments(studio) {
       const index = file && studio.files.preview(next.draft)
       const eye = kept?.history && [camera.position.clone(), orbit.target.clone()]
       studio.level = n
+      await studio.loadSight(n)
       studio.basins.clear()
       studio.volume.clear()
       studio.landText = ''
@@ -98,8 +99,6 @@ export function createDocuments(studio) {
       if (!file && n < 3) studio.game.tide.showPieces(true, true)
       native.capture()
       studio.areas.capture()
-      studio.sourcePage = 0
-      $('findOriginal').value = ''
       session.paused = true
       actor.avatar.runner.visible = false
       studio.original = surface.heights.slice()
@@ -122,7 +121,9 @@ export function createDocuments(studio) {
         chrome.open(file ? 'worldTab' : 'library')
         home()
       }
-      refresh(!!(studio.draft.brushes.length || studio.draft.volumes.length))
+      // Take up the land the game has just worked out, where there is any.
+      const { brushes, volumes, objects } = studio.draft
+      refresh(!!(brushes.length || volumes.length || objects.some((o) => o.kind === 'Land')))
       studio.variants.reset()
       studio.landscape.reset()
       setDirty(!!kept?.dirty)

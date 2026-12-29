@@ -51,7 +51,12 @@ export function createHistory(studio) {
     // Replica geometry is immutable; keep a single copy throughout undo history.
     const copy = structuredClone({ ...studio.draft, objects: [] })
     copy.objects = studio.draft.objects.map(keep)
-    return { draft: copy, music: studio.music, selected: studio.selected }
+    return {
+      draft: copy,
+      music: studio.music,
+      selected: studio.selected,
+      picks: new Set(studio.picks),
+    }
   }
   function change(soil = false) {
     // Any edit can cover the ground or clear it, so plant the grass again once it's done.
@@ -77,25 +82,46 @@ export function createHistory(studio) {
       ...world,
       ground: { ...world.ground, height: 0, sea: 0, below: 0, open: 0 },
     })
+  const groundMade = ({ world, land, brushes, volumes, pools }) =>
+    JSON.stringify([world, land, brushes, volumes, pools])
   function restore(from, to) {
     if (!from.length) return
     const entry = from.pop()
     to.push(snapshot(entry.soil))
     if (entry.soil) {
+      const { brushes, volumes, objects } = studio.draft,
+        same = (a, b) => a.length === b.length && a.every((item, i) => item === b[i]),
+        // Dig and Grow leave the ground's own heights alone, so only they need undoing.
+        only =
+          same(brushes, entry.brushes) &&
+          [...entry.strokes].every(
+            ([id, strokes]) => objects.find((item) => item.id === id)?.strokes === strokes,
+          ),
+        moved = [...volumes, ...entry.volumes].filter(
+          (op) => volumes.includes(op) !== entry.volumes.includes(op),
+        )
       studio.draft.brushes = entry.brushes
       studio.draft.volumes = entry.volumes
       for (const [id, strokes] of entry.strokes) {
         const o = studio.draft.objects.find((item) => item.id === id)
         if (o) o.strokes = strokes
       }
-      studio.rebuildTerrain()
+      if (only && studio.volume.restroke(moved)) studio.basins.rebuild(false)
+      else studio.rebuildTerrain()
       studio.refitLand()
       studio.fields()
       renderer.shadowMap.needsUpdate = true
     } else {
       const activeTool = studio.brush || studio.liquid
-      const before = fixed(studio.draft.world)
-      ;({ draft: studio.draft, music: studio.music, selected: studio.selected } = revive(entry))
+      const before = fixed(studio.draft.world),
+        ground = groundMade(studio.draft),
+        { brushes, volumes } = studio.draft
+      ;({
+        draft: studio.draft,
+        music: studio.music,
+        selected: studio.selected,
+        picks: studio.picks,
+      } = revive(entry))
       // Settings such as the climate need the world built again.
       if (fixed(studio.draft.world) !== before)
         return studio.load(studio.level, true, {
@@ -104,7 +130,10 @@ export function createHistory(studio) {
           dirty: true,
           history: true,
         })
-      studio.refresh(true)
+      // The ground is as it was, so only what stands on it is drawn again.
+      const same = groundMade(studio.draft) === ground
+      if (same) Object.assign(studio.draft, { brushes, volumes })
+      studio.refresh(!same)
       studio.landscape.render()
       if (activeTool) studio.landTool(activeTool)
     }

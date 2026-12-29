@@ -22,13 +22,15 @@
   display: none;
 }
 #viewport,
-#faces {
+#faces,
+#pieceHandles {
   position: absolute;
   inset: 0;
   outline: none;
   touch-action: none;
 }
-#faces {
+#faces,
+#pieceHandles {
   overflow: hidden;
   pointer-events: none;
 }
@@ -48,11 +50,91 @@
 .face:active {
   cursor: grabbing;
 }
+/* Dots on a land piece, each with its name once the pointer is near. */
+.pieceHandle {
+  position: absolute;
+  width: 26px;
+  min-height: 0;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  transform: translate(-50%, -50%);
+}
+.pieceHandle::before {
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: var(--face);
+  box-shadow:
+    0 0 0 2px var(--deep),
+    0 1px 6px #0008;
+  content: '';
+}
+.pieceHandle::after {
+  position: absolute;
+  left: 24px;
+  top: 50%;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: var(--deep);
+  color: var(--face);
+  content: attr(data-name);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.pieceHandle:hover::before,
+.pieceHandle:active::before {
+  inset: 4px;
+}
+.pieceHandle:hover::after,
+.pieceHandle:active::after,
+.pieceHandle:focus-visible::after {
+  opacity: 1;
+}
+.pieceHandle:active {
+  cursor: grabbing;
+}
+/* Good places to pull from, before they are points. */
+.pieceHandle.offer {
+  opacity: 0.45;
+}
+.pieceHandle.offer::before {
+  inset: 8px;
+}
+.pieceHandle.offer:is(:hover, :active) {
+  opacity: 1;
+}
+.pieceHandle.chosen::before {
+  background: #ff8744;
+}
+#landforms {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke-width: 2.4;
+}
+#landforms path {
+  fill: currentColor;
+  fill-opacity: 0.06;
+}
+#landforms path.near {
+  stroke-dasharray: 7 7;
+  fill-opacity: 0;
+  opacity: 0.75;
+}
 #bar,
 #panel,
 #right,
 #cam,
 #dock,
+#landBar,
 #fly,
 #testing,
 .popover {
@@ -349,6 +431,47 @@ section {
   grid-template-columns: repeat(3, 1fr);
   gap: 4px;
 }
+.savedViews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+#marks {
+  display: contents;
+}
+#marks > span {
+  position: relative;
+}
+.savedViews button {
+  width: 29px;
+  height: 27px;
+  min-height: 27px;
+  padding: 0;
+  font-size: 13px;
+}
+#bookmark svg {
+  width: 14px;
+  height: 14px;
+  margin: auto;
+}
+#marks .gone {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: none;
+  width: 15px;
+  height: 15px;
+  min-height: 0;
+  border-radius: 50%;
+}
+#marks .gone svg {
+  width: 9px;
+  height: 9px;
+}
+#marks > span:hover .gone {
+  display: block;
+}
 .views button {
   min-height: 29px;
   padding: 2px;
@@ -400,6 +523,224 @@ section {
   height: 20px;
   margin: 0 4px;
   border-left: 1px solid var(--edge-line);
+}
+
+/* What is selected, along the bottom. The tools sit on top of it, by name only. */
+#landBar {
+  position: absolute;
+  left: calc(var(--l) + var(--gap) * 2);
+  right: var(--gap);
+  bottom: var(--gap);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  height: 100px;
+  padding: 10px 14px;
+  border-radius: var(--round-l);
+  container-type: inline-size;
+}
+.minimal #landBar {
+  left: var(--gap);
+}
+.land #dock {
+  left: calc(var(--l) + var(--gap) * 2);
+  bottom: calc(var(--gap) * 2 + 100px);
+  transform: none;
+}
+.minimal.land #dock {
+  left: var(--gap);
+}
+.land :is(#hint, #dockTools > button span, #extrude) {
+  display: none;
+}
+.land #dockTools > button {
+  width: 40px;
+  padding: 0;
+}
+.land #nav {
+  max-height: calc(100% - var(--top) - 164px);
+}
+#landBar > div {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+#landBar > div:not([hidden]) ~ div {
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+}
+#landBar .segmented {
+  margin: 0;
+}
+.segmented.tall {
+  flex-direction: column;
+}
+.segmented.tall button {
+  min-height: 34px;
+}
+#landShape {
+  display: flex;
+  gap: 5px;
+}
+#landShape button {
+  width: 60px;
+  padding: 0 0 5px;
+  background: var(--raised);
+  font-size: 12px;
+  line-height: 1.2;
+  overflow: hidden;
+}
+#landShape button:hover {
+  background: var(--control);
+}
+#landShape button.on {
+  background: var(--control);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+#landShape b {
+  display: block;
+  margin-top: 3px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#landMany p {
+  margin: 0 6px 0 0;
+}
+#landMany :is(b, small) {
+  display: block;
+  white-space: nowrap;
+}
+#landMany b {
+  font-size: 17px;
+}
+#landMany button {
+  height: 48px;
+  padding-inline: 16px;
+}
+#landBar #landFeel {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 480px;
+}
+#landBar .slide {
+  flex: 1 1 0;
+  min-width: 74px;
+  margin: 0;
+}
+#landPoint .slide {
+  width: 220px;
+}
+#landFeel output,
+#landSlope .slide > span:first-child,
+#landLevel .slide > span:first-child {
+  display: none;
+}
+.pair {
+  display: flex;
+  gap: 10px;
+  height: 36px;
+}
+.pair .menu {
+  flex: 1;
+}
+/* The slope takes the room of the surface's name. */
+.pair:has(> :is(#landSlope, #landLevel):not([hidden])) > div {
+  flex: none;
+}
+.pair:has(> :is(#landSlope, #landLevel):not([hidden])) #landSurface span {
+  display: none;
+}
+#landSlope,
+#landLevel {
+  width: 122px;
+}
+#landSlope input,
+#landLevel input {
+  margin: 0;
+}
+#landLook h3 {
+  display: none;
+}
+#landBar .ends small {
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+#landBar #landGround {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 190px;
+}
+#landSurface {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+#landSurface i {
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+}
+#landSurface span {
+  flex: 1;
+  text-align: left;
+}
+#landSurface svg {
+  width: 15px;
+  height: 15px;
+}
+#landBar #landActs {
+  gap: 4px;
+}
+#landActs .iconOnly {
+  height: 38px;
+}
+#landNumbers {
+  font-variant-numeric: tabular-nums;
+}
+#landBar .popover {
+  bottom: calc(100% + 34px);
+  cursor: default;
+}
+#landGround .popover {
+  bottom: calc(100% + 78px);
+  width: 310px;
+}
+#landGround .popover select {
+  width: 168px;
+}
+#landBar .popover.wide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 26px;
+  width: 560px;
+  margin: 0;
+  padding: 6px 18px 16px;
+}
+#landBar .popover.wide .row {
+  grid-column: 1 / -1;
+  margin: 14px 0 0;
+}
+#landDetail .slide {
+  margin-top: 13px;
+}
+@container (max-width: 1190px) {
+  #landShape {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+  }
+  #landShape button {
+    width: 50px;
+    min-height: 0;
+    padding: 0;
+  }
+  #landShape b {
+    display: none;
+  }
 }
 
 /* Short messages, and the numbers behind the picture. */
@@ -542,10 +883,10 @@ section {
 }
 /* No room for both panels, so a selected piece folds the tool away to its icons. */
 @media (max-width: 1040px) {
-  #work.selected {
+  #work:is(.selected, .land) {
     --l: var(--rail);
   }
-  .selected #left,
+  :is(.selected, .land) #left,
   #prevScene,
   #nextScene,
   #save span {

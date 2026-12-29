@@ -8,9 +8,25 @@ export function createProps(layer, stands) {
   const root = new T.Group(),
     batches = new Map(),
     spots = new Map()
+  // Ones that are hidden while editing.
+  let unseen = new Set()
   layer.add(root)
   const sign = (o) =>
-    [o.id, o.x, o.y, o.z, o.w, o.h, o.d, o.pitch, o.yaw, o.roll, o.color, o.repeat].join()
+    [
+      unseen.has(o.id),
+      o.id,
+      o.x,
+      o.y,
+      o.z,
+      o.w,
+      o.h,
+      o.d,
+      o.pitch,
+      o.yaw,
+      o.roll,
+      o.color,
+      o.repeat,
+    ].join()
 
   // Only styles and squares that changed are built again.
   function sync(objects) {
@@ -28,6 +44,9 @@ export function createProps(layer, stands) {
         batch?.remove()
         batch = Object.assign(drawProps(list, stands, root), { text })
         batches.set(key, batch)
+        const gone = list.flatMap((o, i) => (unseen.has(o.id) ? i : []))
+        for (const i of gone) blank(batch, i)
+        if (gone.length) batch.touch()
       }
       list.forEach((o, i) => spots.set(o.id, [batch, i]))
     }
@@ -39,13 +58,20 @@ export function createProps(layer, stands) {
     batch.bounds = null
   }
 
-  function hit(ray) {
+  function blank(batch, i) {
+    const [from, to] = batch.span(i)
+    batch.data.fill(0, from * 16, to * 16)
+    for (let n = from; n < to; n++) batch.data[n * 16 + 15] = 1
+  }
+
+  // `skip` says which ones the ray goes through.
+  function hit(ray, skip = () => false) {
     let best = null
     for (const batch of batches.values()) {
-      const found = hitCopies(batch, ray)
+      const nth = (n) => batch.starts.findLastIndex((from) => from <= n),
+        found = hitCopies(batch, ray, (n) => skip(batch.list[nth(n)].id))
       if (!found || (best && best.distance <= found.distance)) continue
-      const i = batch.starts.findLastIndex((from) => from <= found.n)
-      best = { ...found, id: batch.list[i].id }
+      best = { ...found, id: batch.list[nth(found.n)].id }
     }
     return best
   }
@@ -53,18 +79,18 @@ export function createProps(layer, stands) {
     root,
     sync,
     hit,
+    veil: (ids) => (unseen = ids),
     move(o) {
       const [batch, i] = spots.get(o.id) ?? []
       if (!batch) return
       batch.move(o, i)
+      if (unseen.has(o.id)) blank(batch, i)
       touched(batch)
     },
     hide(id) {
       const [batch, i] = spots.get(id) ?? []
       if (!batch) return
-      const [from, to] = batch.span(i)
-      batch.data.fill(0, from * 16, to * 16)
-      for (let n = from; n < to; n++) batch.data[n * 16 + 15] = 1
+      blank(batch, i)
       touched(batch)
     },
     // A tinted copy of some props, to show what the pointer or selection holds.

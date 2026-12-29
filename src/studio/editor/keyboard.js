@@ -31,6 +31,7 @@ export function createKeyboard(studio) {
         }
         return
       }
+      if (e.code === 'Escape' && ui.activeElement?.id === 'rowName') return studio.stopNaming()
       if (
         ui.activeElement?.matches(
           'input:not([type=range]):not([type=checkbox]),select,textarea,audio',
@@ -76,7 +77,9 @@ export function createKeyboard(studio) {
         Home: 'home',
       }[e.code]
       if (view) $(view).click()
-      if (e.code === 'Delete' || e.code === 'Backspace') $('delete').click()
+      if (e.code === 'Delete' || e.code === 'Backspace')
+        if (studio.pointChosen() >= 0) studio.removePoint()
+        else $('delete').click()
       if (e.code === 'F5') {
         e.preventDefault()
         play()

@@ -40,6 +40,7 @@ export function createModel(studio) {
         'bookmarks',
       ].flatMap((key) => (studio.draft[key] ?? []).map((o) => o.id)),
     )
+    for (const id of Object.keys(studio.draft.groups ?? {})) used.add(id)
     for (const o of studio.draft.objects) {
       if (o.group) used.add(o.group)
       for (const stroke of o.strokes ?? []) used.add(stroke.id)
@@ -67,7 +68,7 @@ export function createModel(studio) {
   const number = (id, min, max) => clamp(Number($(id).value) || 0, min, max)
   const copyOf = (o) => (o.arrows ? { ...o, arrows: o.arrows.map((a) => ({ ...a })) } : { ...o })
   const beginning = () => studio.draft.objects.find((o) => o.kind === 'Start') ?? race.start
-  const styled = (o) => ['Platform', 'Prop', 'Terrain'].includes(o.kind)
+  const styled = (o) => ['Platform', 'Prop', 'Terrain', 'Land'].includes(o.kind)
   const randomSeed = () => Math.floor(Math.random() * 10000)
   const snap = () => Number($('snap').value) || 0
   // How many more of a kind this scene can hold.

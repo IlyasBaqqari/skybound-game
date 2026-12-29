@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { fitTerrain } from '../../worlds/format/assets.js'
 import { brushLimits, tipOf } from '../../worlds/format/brush.js'
-import { strokeLimits } from '../../worlds/format/mould.js'
+import { strokeBox, strokeLimits } from '../../worlds/format/mould.js'
 import { strokeOnGround } from '../../worlds/format/sculpt.js'
+import { createTrimmer } from './trim.js'
 
 const { lerp } = T.MathUtils
 const tidy = (v) => +v.toFixed(3),
@@ -41,6 +42,12 @@ export function createStrokes(studio) {
       started: false,
     }
   }
+  // The page can stall with the button down. That isn't holding still.
+  function allow(held, now) {
+    const gap = now - (held.seen ?? now)
+    if (gap > 120) held.still += gap - 120
+    held.seen = now
+  }
   const full = () => notify('This world has as many strokes as it can hold')
   function extend(p) {
     const { op, live } = stroke,
@@ -52,6 +59,7 @@ export function createStrokes(studio) {
       far = resting ? 0 : Math.hypot(x - ax, z - az),
       now = performance.now()
     let boxes = []
+    allow(stroke, now)
     stroke.at = [clientX, clientY]
     if (!stroke.started) {
       if (live && studio.draft.brushes.length >= 4000) return full()
@@ -196,11 +204,13 @@ export function createStrokes(studio) {
   // The stroke follows the land as it was when you pressed, so going over a spot twice
   // doesn't move it twice.
   let mould = null
+  const trim = createTrimmer()
   function press(p, mode) {
-    const { radius, strength, hardness, tip } = settings(),
+    const { radius, strength, hardness, tip, along } = settings(),
       now = performance.now(),
       { ray } = studio.ray
     if (mould) {
+      allow(mould, now)
       mould.missed = now < mould.next && p
       if (mould.missed) return
     }
@@ -215,8 +225,8 @@ export function createStrokes(studio) {
       { clientX, clientY } = studio.held,
       resting = mould.at?.[0] === clientX && mould.at[1] === clientY,
       room = (op.strength + radius) * 2,
-      along = ray.origin.distanceTo(p),
-      spot = resting ? null : studio.volume.trace(ray, along - room, along + room),
+      away = ray.origin.distanceTo(p),
+      spot = resting ? null : studio.volume.trace(ray, away - room, away + room),
       last = op.path.at(-1),
       far = spot && last ? Math.hypot(spot.x - last[0], spot.y - last[1], spot.z - last[2]) : 0
     mould.at = [clientX, clientY]
@@ -224,20 +234,32 @@ export function createStrokes(studio) {
       if (op.path.length >= strokeLimits.points) return
       // A quick flick leaves a long gap, so follow the land between the two.
       const steps = last ? Math.min(12, Math.ceil(far / (radius * 0.6))) : 1,
-        points = []
+        from = mould.sight
+      let seen = null
       for (let i = 1; i <= steps; i++) {
         const sight = ray.clone()
-        if (i < steps)
-          sight.direction.lerpVectors(mould.sight, ray.direction, i / steps).normalize()
-        const at = i < steps ? studio.volume.trace(sight, along - room, along + room) : spot
+        if (i < steps) sight.direction.lerpVectors(from, ray.direction, i / steps).normalize()
+        const at = i < steps ? studio.volume.trace(sight, away - room, away + room) : spot
         if (!at) continue
-        const way = studio.volume.facing(at, Math.max(1.5, radius * 0.7))
-        points.push([...at.toArray(), ...way.toArray()].map(tidy))
+        // Straight back towards you, or the way the land faces.
+        const way =
+          along === 'view'
+            ? sight.direction.clone().negate()
+            : studio.volume.facing(at, Math.max(1.5, radius * 0.7))
+        live.to([...at.toArray(), ...way.toArray()].map(tidy))
+        open(op, op.path.slice(-2))
+        seen = sight.direction.clone()
+        // Leave the rest of a long way for the next frame.
+        if (i < steps && performance.now() - now > 8) {
+          mould.at = null
+          break
+        }
       }
-      live.to(...points)
-      mould.sight = ray.direction.clone()
+      mould.sight = seen ?? from ?? ray.direction.clone()
       mould.still = now
       mould.grew = null
+      // Big strokes take longer to draw, so leave the page room to breathe.
+      mould.next = mould.at ? now + (performance.now() - now) * 1.5 : 0
     } else if (last && now - mould.still > pause) {
       const passed = Math.min(0.25, (now - (mould.grew ?? now)) / 1000)
       mould.grew = now
@@ -245,15 +267,26 @@ export function createStrokes(studio) {
       op.strength = Math.min(strokeLimits.strength[1], op.strength + base * growth * passed)
       op.strength = tidy(op.strength)
       live.again()
+      open(op, op.path)
+      // Any more often than this looks the same.
+      mould.next = now + Math.max(45, (performance.now() - now) * 2)
       $('landReadout').textContent =
         (op.mode === 'Dig' ? 'In ' : 'Out ') + op.strength.toFixed(1) + ' m'
     } else return
     studio.lastStamp = p.clone()
-    refit([op])
     grass.touch(p.x, p.z, radius)
     motion()
-    // Big strokes take longer to draw, so leave the page room to breathe.
-    mould.next = now + (performance.now() - now) * 1.5
+  }
+  // Open up the land shapes a digging stroke has reached.
+  function open(op, path) {
+    if (op.mode !== 'Dig' || !path.length) return
+    const { terrain } = studio.volume,
+      box = strokeBox({ ...op, path })
+    for (const id of op.on ?? []) {
+      const mesh = models.get(id)?.children[0],
+        hole = terrain.holes(terrain.find(id)).find(({ ops }) => ops?.includes(op))
+      if (mesh && hole && !trim(mesh, hole, box)) refit([op])
+    }
   }
   function add(ops) {
     studio.draft.volumes.push(...ops)
@@ -266,7 +299,9 @@ export function createStrokes(studio) {
     const { terrain } = studio.volume
     studio.refitLand(
       lands().filter((o) =>
-        terrain.holes(terrain.find(o.id)).some((hole) => ops.includes(hole.op ?? hole)),
+        terrain
+          .holes(terrain.find(o.id))
+          .some((hole) => (hole.ops ?? [hole]).some((op) => ops.includes(op))),
       ),
     )
   }
@@ -335,15 +370,33 @@ export function createStrokes(studio) {
   function lift() {
     if (bore) drill()
     if (mould) {
-      if (mould.missed && studio.held) {
+      // Finish the way to where you let go.
+      for (let i = 0; i < 12 && studio.held && (mould.missed || !mould.at); i++) {
         mould.next = 0
-        press(mould.missed, mould.op.mode)
+        press(mould.missed || studio.lastStamp, mould.op.mode)
       }
       mould.live.end()
       if (!mould.op.path.length) studio.draft.volumes.pop()
+      else {
+        // The shapes it cut are built again properly, after a frame without any of this.
+        const { op } = mould
+        setTimeout(() => {
+          if (!studio.draft.volumes.includes(op)) return
+          refit([op])
+          motion()
+        }, 60)
+      }
     }
     mould = null
     stroke = null
+    studio.reseed()
   }
-  return { paint, lift }
+  // Where the stroke in hand began, which is what its uneven edge is measured from.
+  const began = new T.Vector3()
+  function strokeStart() {
+    const { path } = mould?.op ?? stroke?.op ?? {}
+    if (!path?.length) return null
+    return path[0].length === 2 ? began.set(path[0][0], 0, path[0][1]) : began.fromArray(path[0])
+  }
+  return { paint, lift, strokeStart }
 }

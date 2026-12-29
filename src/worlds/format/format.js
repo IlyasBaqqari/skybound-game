@@ -7,6 +7,7 @@ import { strokeLimits } from './mould.js'
 import { platformStyles, propStyles, readMaterials } from './styles.js'
 import { discs, edges, skies, skyLimits } from './sky.js'
 import { effects, surfaces } from './surfaces.js'
+import { readPiece, writePiece } from './land-pieces.js'
 import { bumpsOf, bumpy, limits, seedOf, seeds, shapes } from './terrain.js'
 
 // The world file. Studio and the game both read it through this module, and it
@@ -368,10 +369,20 @@ export function read(file) {
     readTerrain(item, where, { bad, body, one, amount, point, claim, colour, effectOf, groupOf }),
   )
   objects.push(...terrain)
+  objects.push(
+    ...each('pieces', (item, where) =>
+      readPiece(item, where, { body, one, amount, point, colour, effectOf, groupOf }),
+    ),
+  )
 
   const known = new Map(objects.map((o) => [o.id, o]))
   for (const group of new Set(objects.map((o) => o.group)))
     if (known.has(group)) bad('group ' + group, 'has the same name as a piece')
+  // Groups can have a name for people, apart from the id their pieces share.
+  const groups = {}
+  for (const [id, name] of Object.entries(file.groups ?? {}))
+    if (typeof name === 'string' && name.trim()) groups[id] = name.trim().slice(0, 60)
+    else bad('groups ' + id, 'must be the name of a group')
   const zone = (item, where, name, usual) => {
     const [w, h, d] = point(item.size, where + ' "size"')
     const o = {
@@ -506,6 +517,7 @@ export function read(file) {
       mist: amount(file.light?.mist, 'light.mist', 1, 0, 10),
     },
     sky: readSky(file.sky),
+    groups: Object.keys(groups).length ? groups : undefined,
     bookmarks: each('views', (item, where) => {
       const [ex, ey, ez] = point(item.eye, where + ' "eye"'),
         [x, y, z] = point(item.target, where + ' "target"')
@@ -729,6 +741,7 @@ export function write(draft) {
       form: trimForm(propStyles[o.style].type, o.form),
     })),
     terrain: of('Terrain').map((o) => writeTerrain(o, { xyz, size, turn, num })),
+    pieces: of('Land').map((o) => writePiece(o, { xyz, size, turn, num })),
     land: writeLand(draft.land, num),
     strokes: draft.brushes.map((b) => ({
       id: b.id,
@@ -768,8 +781,16 @@ export function write(draft) {
         width: num(p.width),
         points: p.points.map((v) => [num(v.x), num(v.z)]),
       })),
+    groups: groupNames(draft),
     views: draft.bookmarks.map((b) => ({ id: b.id, eye: xyz(b.eye), target: xyz(b.target) })),
   }
+}
+
+// Only for groups that still have something in them.
+function groupNames({ groups = {}, objects }) {
+  const used = new Set(objects.map((o) => o.group)),
+    kept = Object.entries(groups).filter(([id]) => used.has(id))
+  return kept.length ? Object.fromEntries(kept) : undefined
 }
 
 function writeTerrain(o, { xyz, size }) {

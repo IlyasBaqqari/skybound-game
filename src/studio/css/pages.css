@@ -58,6 +58,19 @@
   overflow: hidden;
   text-align: left;
 }
+/* Every land shape fits on the page at once. */
+#shapePage .cards {
+  grid-template-columns: repeat(3, 1fr);
+}
+#shapePage .cards {
+  padding-bottom: 4px;
+}
+#shapePage h3 {
+  margin: 11px 0 7px;
+}
+#shapePage .card small {
+  display: none;
+}
 .card:hover {
   background: var(--control);
 }
@@ -316,19 +329,143 @@
 .areaRow.gone {
   color: var(--soft);
 }
-#objects,
-#originals {
-  max-height: 34vh;
-  overflow: auto;
+/* The page stays put and only its rows scroll. */
+#sceneList:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-inline: 8px;
 }
-.fileWorld #objects {
-  max-height: 56vh;
+#sceneList > :is(h2, .searchBox) {
+  margin-inline: 8px;
 }
-#objects .groupRow {
-  font-weight: 700;
+#sceneRows {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
 }
-#objects .inGroup {
-  padding-left: 26px;
+#sceneAll {
+  position: relative;
+}
+.treeRow {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 31px;
+  padding-right: 5px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: default;
+}
+.treeRow:hover {
+  background: var(--raised);
+}
+.treeRow.on {
+  background: #3c5c62;
+}
+.treeRow.within {
+  background: #21414780;
+}
+.treeRow.into {
+  background: #2f5a55;
+}
+.treeRow.off :is(.sign, .name) {
+  opacity: 0.45;
+}
+.sectionRow {
+  padding-top: 6px;
+  color: var(--soft);
+  font-size: 13px;
+}
+.sectionRow:hover {
+  background: none;
+  color: white;
+}
+/* Only as wide as its words, as clicking twice beside them does something else. */
+.treeRow .name {
+  flex: 0 1 auto;
+  margin-right: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.treeRow input {
+  flex: 1;
+  min-width: 0;
+  height: 25px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 6px;
+}
+.treeRow svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+.treeRow :is(button, .turn) {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 4px;
+  border-radius: 6px;
+  background: none;
+  color: var(--soft);
+}
+.treeRow .turn {
+  width: 16px;
+  margin-right: -3px;
+  padding: 4px 0;
+}
+.treeRow .turn svg {
+  width: 13px;
+}
+.treeRow button:hover {
+  color: white;
+}
+/* Hide and lock wait until the pointer is near, unless they are in use. */
+.treeRow .sight:not(.on) {
+  display: none;
+}
+.treeRow:hover .sight {
+  display: block;
+}
+.treeRow .sign {
+  color: var(--soft);
+}
+.treeRow .sign:is(.terrain, .tree) {
+  color: #a8cf7c;
+}
+.treeRow .sign.hollow {
+  color: #a9b5c9;
+}
+.treeRow .sign.water {
+  color: #6cc6ee;
+}
+.treeRow .sign.lava {
+  color: #ff8a56;
+}
+.treeRow .sign:is(.gem, .bolt, .group) {
+  color: var(--gold);
+}
+.treeRow .sign:is(.flag, .portal, .puzzle) {
+  color: var(--mint);
+}
+#dragTag {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: var(--control);
+  box-shadow: var(--shade);
+  font-size: 13.5px;
+  pointer-events: none;
 }
 
 /* World: a tile for each of its pages, then what it needs. */

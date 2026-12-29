@@ -1,7 +1,8 @@
 import { Color, SRGBColorSpace } from 'three'
 import { portals } from './portal.js'
 import { hasLagoon } from '../solara-isles/wave-park.js'
-import { isleSites, islandPaths, atLava } from '../solara-isles/isles.js'
+import { isleSites, islandPaths } from '../solara-isles/isles.js'
+import { lavaLevel } from './lava.js'
 import { riftSites, paths } from '../saffron-rift/rift.js'
 import { buildAtlas, highlandLabels } from '../../ui/atlas.js'
 import { worldZones } from './areas.js'
@@ -125,7 +126,7 @@ export function createNavigation({
       climate: region.climate,
       height,
       wet,
-      lavaAt: (x, z) => region.lavaAt?.(x, z) !== undefined || (region.isles && atLava(x, z)),
+      lavaAt: (x, z) => lavaLevel(region, x, z) !== undefined,
       platforms,
     }
   }
@@ -144,7 +145,9 @@ export function createNavigation({
     if (!region.file) list.forEach((area, i) => (area.zone = zones.get('area:' + i)))
     // Studio paints its own chart once the draft is in place.
     if (region.studio && (region.editing || !region.file)) return
-    drawAtlas({ areas: list, runs, mountainPath, ...atlasDetails() })
+    // A playtest makes do with the detail of Studio's own map, so it starts sooner.
+    const samples = region.studio ? 307 : undefined
+    drawAtlas({ areas: list, runs, mountainPath, samples, ...atlasDetails() })
   }
 
   // Studio paints the same chart from edited ground, paths and areas.

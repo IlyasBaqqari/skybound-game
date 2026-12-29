@@ -261,6 +261,13 @@ export function pathEditor(game, $, draft, change, focus, notify, arm, newId) {
       choose(null)
       setMode('draw')
     },
+    // For the scene list, which opens this page at one of them.
+    rows: all,
+    choose(id) {
+      choose(all().find((p) => p.id === id))
+      setMode('edit')
+      $('pathFocus').click()
+    },
     paint,
     lines: () => all().map((p) => p.points),
     down,

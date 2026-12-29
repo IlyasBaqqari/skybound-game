@@ -33,7 +33,7 @@ export function panel() {
     $('fallRules').hidden = !fileLevel
     $('seaBox').hidden = $('hub').hidden = $('fileSettings').hidden = !isFile
     $('hubSummary').hidden = !isFile
-    $('worldStat').hidden = $('tierFold').hidden = $('originalBox').hidden = isFile
+    $('worldStat').hidden = $('tierFold').hidden = isFile
   }
   function open(key) {
     for (const [other, id] of tools) {
@@ -111,6 +111,8 @@ export function panel() {
     strength: metres,
     hardness: percent,
     amount: percent,
+    uneven: percent,
+    jagged: percent,
     lift: metres,
     depth: metres,
     poolRadius: metres,

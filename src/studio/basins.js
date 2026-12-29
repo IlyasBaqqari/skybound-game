@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { levelFor, pieceName } from '../worlds/format/land-pieces.js'
 import { createPools } from '../worlds/format/pools.js'
 
 // Studio's pool panel and tools. The liquids themselves are in pools.js.
@@ -20,7 +21,8 @@ export function createBasins(game, volume, tools) {
   }
   const title = (body) => {
     if (body.natural) return region.isles || game.session.mode ? 'the sea' : 'the natural water'
-    return body.kind + ' ' + (getDraft().pools.indexOf(body.pools[0]) + 1)
+    const [p] = body.pools
+    return p.piece ? p.piece.name : body.kind + ' ' + (getDraft().pools.indexOf(p) + 1)
   }
   function element(tag, text, parent) {
     const node = document.createElement(tag)
@@ -28,9 +30,14 @@ export function createBasins(game, volume, tools) {
     parent.append(node)
     return node
   }
+  // A pool is either placed by itself or part of a hollow in the land.
+  function raise(p, y) {
+    if (p.piece) p.piece.level = levelFor(p.piece, y)
+    else p.y = y
+  }
   function setLevel(body, value) {
     change()
-    for (const p of body.pools) p.y = value
+    for (const p of body.pools) raise(p, value)
     rebuild()
   }
   function details(row, body) {
@@ -51,7 +58,10 @@ export function createBasins(game, volume, tools) {
     const swap = element('button', 'Change to ' + (p.kind === 'Water' ? 'lava' : 'water'), actions)
     swap.onclick = () => {
       change()
-      for (const pool of body.pools) pool.kind = p.kind === 'Water' ? 'Lava' : 'Water'
+      const next = p.kind === 'Water' ? 'Lava' : 'Water'
+      for (const pool of body.pools)
+        if (pool.piece) pool.piece.liquid = next
+        else pool.kind = next
       rebuild()
     }
     const stamp = p.carve && getDraft().brushes.find((s) => s.id === p.carve)
@@ -69,6 +79,7 @@ export function createBasins(game, volume, tools) {
     drain.onclick = () => {
       change()
       getDraft().pools = getDraft().pools.filter((pool) => !body.pools.includes(pool))
+      for (const { piece } of body.pools) if (piece) piece.liquid = null
       chosen = null
       rebuild()
     }
@@ -240,7 +251,7 @@ export function createBasins(game, volume, tools) {
     if (state === 'dry')
       return abandon('Nothing holds liquid here. Lower the ground or dig a pool.')
     if (state === 'under') return abandon('There is already liquid in this column')
-    if (state === 'full') for (const pool of body.pools) pool.y = p.y = body.level
+    if (state === 'full') for (const pool of body.pools) raise(pool, body.level)
     chosen = p
     list()
     report(p)
@@ -254,8 +265,48 @@ export function createBasins(game, volume, tools) {
     fill,
     hit,
     play: liquids.play,
+    // What a filled hollow ended up with: how high it stands, and whether it is at the brim.
+    filling(o) {
+      const found = liquids.solved?.pieces.get(o.id)
+      if (!found) return null
+      const { p, state, body } = found
+      return { state, level: body?.level ?? p.y, brim: !!body?.spill }
+    },
+    // Everything that shares its liquid, to be raised and changed with it.
+    sharing(o) {
+      const { p = { piece: o }, body } = liquids.solved?.pieces.get(o.id) ?? {}
+      return body && !body.natural ? [...body.pools] : [p]
+    },
+    pour(pools, y) {
+      for (const p of pools) raise(p, y)
+    },
+    turn(pools, liquid) {
+      for (const p of pools)
+        if (!p.piece) p.kind = liquid ?? p.kind
+        else {
+          const { piece } = p,
+            named = piece.name !== pieceName(piece)
+          piece.liquid = liquid
+          if (!named) piece.name = pieceName(piece)
+        }
+    },
     cancel() {
       moving = null
     },
+    // Each body of liquid once, for the scene list.
+    rows: () =>
+      getDraft().pools.flatMap((pool) => {
+        const { state, body } = liquids.solved?.results.get(pool) ?? {}
+        if (state === 'joined' && !body.natural) return []
+        return {
+          pool,
+          name: pool.kind + ' ' + (getDraft().pools.indexOf(pool) + 1),
+          show() {
+            chosen = pool
+            focus({ x: pool.x, y: body?.level ?? pool.y, z: pool.z }, 26)
+            list()
+          },
+        }
+      }),
   }
 }

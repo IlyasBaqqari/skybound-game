@@ -1,7 +1,9 @@
 import { mechanics } from '../core/mechanics.js'
 import { inCurve } from '../core/curves.js'
-import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
+import { column, over, slopeOf, wallBeside, wallMet } from '../core/angled-shapes.js'
+import { lavaLevel } from '../worlds/shared/lava.js'
 import { hardFall } from './flight-limits.js'
+import { createOpenLand } from './open-land.js'
 import * as T from 'three'
 
 // Steady enough to charge a Super Jump or change gear on.
@@ -21,14 +23,23 @@ export function createCollision({
   fieldFloor,
 }) {
   const { wet, waterAt } = water
-  const { height } = surface
+  const { height, land, grid } = surface
 
-  // How much open ground rises per metre along x and z.
+  // How much the ground rises per metre along x and z. The top of a piece knows its slope
+  // exactly. Land is measured, without counting pieces that only stand beside it.
   function gradient(reach, x = pos.x, z = pos.z) {
+    const piece = grid.pieceFloor && slopeAt(x, z, land(x, z))
+    if (piece) return [...slopeOf(piece, x, z)]
     return [
-      (height(x + reach, z) - height(x - reach, z)) / (2 * reach),
-      (height(x, z + reach) - height(x, z - reach)) / (2 * reach),
+      (land(x + reach, z) - land(x - reach, z)) / (2 * reach),
+      (land(x, z + reach) - land(x, z - reach)) / (2 * reach),
     ]
+  }
+  // Note the ground under the runner, and the piece it belongs to, if any.
+  function readGround() {
+    fieldFloor.y = land(pos.x, pos.z)
+    fieldFloor.piece = grid.pieceFloor ? slopeAt(pos.x, pos.z, fieldFloor.y) : null
+    if (fieldFloor.piece) fieldFloor.y = topAt(fieldFloor.piece, pos)
   }
   // Somewhere to come back to after a crash. Open ground has to be gentle all
   // around, so neither a slope nor a narrow ledge on a cliff will do, even when
@@ -46,10 +57,21 @@ export function createCollision({
     emptyCell = []
   const cellIndex = (x, z) => Math.floor(x / 16) + 128 * Math.floor(z / 16)
 
+  // Pieces with sloping tops, which count as ground.
+  const slopes = new Map()
+
   function indexIsles() {
     cells.clear()
-    if (!region.isles && !region.file) return
-    for (const p of platforms) {
+    slopes.clear()
+    fill(
+      slopes,
+      platforms.filter((p) => p.sloped),
+    )
+    grid.pieceFloor = slopes.size ? pieceFloor : undefined
+    if (region.isles || region.file) fill(cells, platforms)
+  }
+  function fill(cells, list) {
+    for (const p of list) {
       const w = p.w * 0.5 + 1,
         d = p.d * 0.5 + 1
       for (let x = Math.floor((p.x - w) / 16); x <= Math.floor((p.x + w) / 16); x++) {
@@ -68,33 +90,57 @@ export function createCollision({
       : platforms
   }
 
+  // The highest sloping top here that is over `y` and not overhead. Someone under a leaning
+  // slab is not on it, so far-off spots are judged by where the runner is.
+  function slopeAt(x, z, y, from) {
+    const feet = from ?? pos.y,
+      reach = from === undefined ? 0.5 + 1.5 * Math.hypot(x - pos.x, z - pos.z) : 0.5
+    let found = null
+    for (const p of slopes.get(cellIndex(x, z)) || emptyCell) {
+      if (p.bottom > feet + reach || p.y <= y) continue
+      const [low, high] = column(p, x, z) || nowhere
+      if (high <= y || low > feet + reach) continue
+      if (reach > 0.5 && (column(p, pos.x, pos.z) || nowhere)[0] > feet + 0.5) continue
+      y = high
+      found = p
+    }
+    return found
+  }
+  const nowhere = [-Infinity, -Infinity]
+  function pieceFloor(x, z, y, from) {
+    const p = slopeAt(x, z, y, from)
+    return p ? column(p, x, z)[1] : y
+  }
+  // The top of a platform at a spot over it, and its underside if it has one.
+  const topAt = (p, { x, z }) => (p.sloped ? (column(p, x, z, 0.23) || nowhere)[1] : p.y)
+  const baseAt = (p, { x, z }) => (p.faces ? (column(p, x, z, 0.23) || nowhere)[0] : p.bottom)
+
   function below() {
     let top =
-      region.isles && atLava(pos.x, pos.z)
-        ? lavaY
-        : wet(pos.x, pos.z)
-          ? waterAt(pos.x, pos.z)
-          : height(pos.x, pos.z)
-    for (const p of localPlatforms()) if (p.y <= pos.y && p.y > top && inside(p)) top = p.y
+      lavaLevel(region, pos.x, pos.z) ??
+      (wet(pos.x, pos.z) ? waterAt(pos.x, pos.z) : height(pos.x, pos.z))
+    for (const p of localPlatforms())
+      if (!p.sloped && p.y <= pos.y && p.y > top && inside(p)) top = p.y
     return top
   }
 
   function inside(p, point = pos) {
     if (p.kind === 'bend') return inCurve(p, point)
     if (p.radius) return Math.hypot(point.x - p.x, point.z - p.z) < p.radius
+    if (p.sloped) return !!column(p, point.x, point.z, 0.23)
+    if (p.faces) return over(p, point.x, point.z, 0.23)
     return Math.abs(point.x - p.x) < p.w / 2 + 0.23 && Math.abs(point.z - p.z) < p.d / 2 + 0.23
   }
   const STEP_HEIGHT = 0.8,
     HEAD_HEIGHT = 1.96
 
-  function canStep(p, feet = pos.y) {
+  function canStep(p, feet = pos.y, top = p.y) {
     return (
       player.ground &&
       player.vy <= 0 &&
       p.kind !== 'tree' &&
-      !p.steep &&
-      p.y >= feet &&
-      p.y <= feet + (p.autoStep ? 1.1 : STEP_HEIGHT) + 0.0001
+      top >= feet &&
+      top <= feet + (p.autoStep ? 1.1 : STEP_HEIGHT) + 0.0001
     )
   }
 
@@ -106,12 +152,14 @@ export function createCollision({
 
   function shiftAxis(point, axis, delta, allowStep) {
     if (!delta) return false
-    const old = point[axis]
+    const old = point[axis],
+      { x, z } = point
     point[axis] = T.MathUtils.clamp(old + delta, -region.limit, region.limit)
     let blocked = false
     for (const p of localPlatforms(point)) {
       if (
         p.kind === 'bend' ||
+        p.faces ||
         p.y <= point.y + 0.001 ||
         (allowStep && canStep(p)) ||
         !inside(p, point) ||
@@ -128,52 +176,166 @@ export function createCollision({
         blocked = true
       }
     }
-    return blocked
+    struck.x = struck.z = 0
+    return pushOut(point, x, z, allowStep) || blocked
   }
+  // Stop at the walls of angled pieces, and slide along them. Corners between two take a
+  // few goes. If there's no way out, the step isn't taken.
+  const struck = { x: 0, z: 0 }
+  function pushOut(point, fromX, fromZ, allowStep) {
+    let blocked = false
+    for (let round = 0; round < 4; round++) {
+      let moved = false
+      for (const p of localPlatforms(point)) {
+        if (!p.faces || p.y <= point.y + 0.001) continue
+        const wall = wallMet(
+          p,
+          fromX,
+          fromZ,
+          point.x,
+          point.z,
+          point.y,
+          point.y + HEAD_HEIGHT,
+          0.23,
+        )
+        if (!wall || (allowStep && canStep(p, pos.y, topAt(p, point)))) continue
+        point.x += wall.x * (wall.depth + 0.001)
+        point.z += wall.z * (wall.depth + 0.001)
+        struck.x = wall.x
+        struck.z = wall.z
+        blocked = moved = true
+      }
+      if (!moved) return blocked
+    }
+    point.x = fromX
+    point.z = fromZ
+    return true
+  }
+
+  const openLand = createOpenLand({
+    surface,
+    pos,
+    player,
+    powerState,
+    effects,
+    gradient,
+    STEP_HEIGHT,
+    HEAD_HEIGHT,
+  })
 
   // Lets a Super Run end at the first solid wall it touches.
   const hooks = {}
   function move(axis, delta) {
     if (!shiftAxis(pos, axis, delta, true)) return
-    if (hooks.impact?.(axis, delta)) return
+    const angled = struck.x || struck.z
+    if (hooks.impact?.(axis, delta, angled ? struck : null)) return
     effects.approach = Math.max(effects.approach, Math.hypot(player.vx, player.vz))
-    if (axis === 'x') player.vx = 0
+    if (angled) stopInto(struck)
+    else if (axis === 'x') player.vx = 0
     else player.vz = 0
   }
+  function stopInto(wall) {
+    const into = Math.min(0, player.vx * wall.x + player.vz * wall.z)
+    player.vx -= wall.x * into
+    player.vz -= wall.z * into
+  }
+  // Land overhead stops heads, and its sides are walls like any other. True when a Super Run
+  // has crashed into one.
+  function meetRoof(lastX, lastY, lastZ) {
+    const met = grid.volumeContact?.(
+      pos,
+      { x: lastX, y: lastY, z: lastZ },
+      HEAD_HEIGHT,
+      STEP_HEIGHT,
+    )
+    if (!met) return false
+    if (met.roof) player.vy = Math.min(0, player.vy)
+    else {
+      if (hooks.impact?.(null, 0, met)) return true
+      stopInto(met)
+    }
+    return false
+  }
 
+  // The wall of a platform next to the runner.
+  function straightSide(p) {
+    if (underDeck(p, pos.y)) return null
+    const x = pos.x - p.x,
+      z = pos.z - p.z
+    const ex = Math.abs(x) - p.w / 2,
+      ez = Math.abs(z) - p.d / 2
+    const across = ex > ez,
+      gap = Math.max(ex, ez)
+    const n = Math.sign(across ? x : z)
+    if (gap < 0.18 || gap > 0.92 || Math.min(ex, ez) > 0.18) return null
+    return {
+      nx: across ? n : 0,
+      nz: across ? 0 : n,
+      gap,
+      top: p.y,
+      deep: across ? p.w : p.d,
+    }
+  }
+  function angledSide(p) {
+    const wall = wallBeside(p, pos.x, pos.y, pos.y + HEAD_HEIGHT, pos.z, 0.92, 0.18)
+    if (!wall || wall.gap < 0.18 || wall.top < pos.y + 0.025) return null
+    if (wall.low > pos.y + HEAD_HEIGHT) return null
+    const { x: nx, z: nz, gap, top, deep } = wall,
+      back = gap + 0.35
+    return {
+      nx,
+      nz,
+      gap,
+      top,
+      deep,
+      steep:
+        p.sloped &&
+        Math.hypot(...slopeOf(p, pos.x - nx * back, pos.z - nz * back)) >=
+          mechanics.slope.slideGrade,
+    }
+  }
   function nearbyWall(dx, dz, sprinting = false) {
     let best = Infinity,
       hit = null
     for (const p of localPlatforms()) {
-      if (p.kind === 'bend' || p.kind === 'tree' || p.y < pos.y + 0.025 || underDeck(p, pos.y))
-        continue
-      const x = pos.x - p.x,
-        z = pos.z - p.z
-      const ex = Math.abs(x) - p.w / 2,
-        ez = Math.abs(z) - p.d / 2
-      const axis = ex > ez ? 'x' : 'z',
-        gap = Math.max(ex, ez)
-      const n = Math.sign(axis === 'x' ? x : z)
-      if (gap < 0.18 || gap > 0.92 || Math.min(ex, ez) > 0.18) continue
-      const inward = -n * (axis === 'x' ? dx : dz)
+      if (p.kind === 'bend' || p.kind === 'tree' || p.y < pos.y + 0.025) continue
+      const side = p.faces ? angledSide(p) : straightSide(p)
+      if (!side) continue
+      const { nx, nz, gap, top } = side
+      const inward = -(nx * dx + nz * dz)
       // Extend the catch slightly for a parallel sprint on a high wall.
       // Never extend vault reach or pull a head-on approach onto a wall.
       const assist =
         sprinting &&
         p.striped &&
-        p.y - pos.y > HEAD_HEIGHT &&
+        top - pos.y > HEAD_HEIGHT &&
         Math.abs(inward) < 0.55 &&
-        Math.abs(axis === 'x' ? player.vz : player.vx) > 4.2
+        Math.abs(player.vz * nx - player.vx * nz) > 4.2
       if (inward < -0.2 || (!assist && (gap > 0.56 || (gap > 0.42 && inward < 0.2)))) continue
       // At a corner prefer a reachable lip to a closer sheer wall.
       const reachable =
-        !p.steep && p.y - pos.y <= HEAD_HEIGHT && player.apex - pos.y < hardFall(powerState)
+        !side.steep && top - pos.y <= HEAD_HEIGHT && player.apex - pos.y < hardFall(powerState)
       const rank = gap + (reachable ? 0 : 1)
       if (rank >= best) continue
       best = rank
-      hit = { p, axis, n, inward, reachable, gap }
+      // The direction out of the wall, how far the runner is from the lip of it, and how
+      // much floor there is behind that. A sloping top is climbed onto as ground.
+      const sloping = p.sloped && reachable
+      hit = {
+        p: sloping ? { kind: 'land', y: top } : p,
+        land: sloping || undefined,
+        nx,
+        nz,
+        inward,
+        reachable,
+        gap,
+        lip: gap,
+        deep: side.deep,
+      }
     }
-    return hit
+    if (hit) return hit
+    // Land can be vaulted, but never run along or kicked off.
+    return player.apex - pos.y < hardFall(powerState) ? openLand.ledge(dx, dz) : null
   }
 
   function edgeReady(speed) {
@@ -193,6 +355,7 @@ export function createCollision({
       localPlatforms().some((p) => p.piece === piece && p.y > y - 0.7 && inside(p, { x, z }))
     )
       return false
+    if (player.ground.faces) return !over(player.ground, x, z, 0)
     return (
       Math.abs(x - player.ground.x) > player.ground.w / 2 ||
       Math.abs(z - player.ground.z) > player.ground.d / 2
@@ -200,7 +363,11 @@ export function createCollision({
   }
   return {
     hooks,
+    openLand,
     gradient,
+    readGround,
+    meetRoof,
+    baseAt,
     canRespawnHere,
     indexIsles,
     localPlatforms,

@@ -1,8 +1,7 @@
 import { chance } from './noise.js'
-import { shapes } from './terrain.js'
 
-// Sky islands made from a few numbers. They come out as ordinary floating land shapes, so
-// each one can be moved, resized or sculpted afterwards like any other.
+// Sky islands made from a few numbers. They come out as ordinary land pieces, so
+// each one can be moved, resized or pulled about afterwards like any other.
 export const arrangements = {
   scatter: 'Scattered',
   clusters: 'Clusters',
@@ -31,22 +30,11 @@ export const islandGroups = [
     },
   ],
   [
-    'Top',
+    'Look',
     {
-      hills: ['Hills', 0, 1, 0.25, 0.01],
-      dome: ['Dome or dish', -1, 1, 0.15, 0.01],
-      bumps: ['Bumps', 0, 2, 0.4, 0.01],
-      rough: ['Uneven outline', 0, 1, 0.5, 0.01],
-      edge: ['Edge slope', 0, 1, 0.15, 0.01],
-    },
-  ],
-  [
-    'Sides',
-    {
-      belly: ['Pointed', 0.15, 1, 0.95, 0.01],
-      drip: ['Rough underside', 0, 1, 0.3, 0.01],
-      crag: ['Cragginess', 0, 1, 0.2, 0.01],
-      tilt: ['Tilt', 0, 20, 0, 1],
+      sharp: ['Sharpness', 0, 1, 0.45, 0.01],
+      weather: ['Weathering', 0, 1, 0.6, 0.01],
+      cliffs: ['Cliffs', 0, 1, 0.3, 0.01],
     },
   ],
 ]
@@ -126,14 +114,12 @@ export function makeIslands(settings, ground, limit) {
     if (!found) continue
     placed.push(found)
     made.push({
-      kind: 'Terrain',
+      kind: 'Land',
       id: PREFIX + (n + 1),
       name: 'Sky island ' + (n + 1),
       shape: 'island',
-      pitch: 0,
-      roll: 0,
+      ...{ pitch: 0, roll: 0, leanX: 0, leanZ: 0 },
       yaw: Math.round(roll(n, 9) * 359),
-      ...shapes.island.options,
       x: round(found.x),
       // The flat of the top sits at the chosen height.
       y: round(found.top - h),
@@ -142,16 +128,13 @@ export function makeIslands(settings, ground, limit) {
       h: round(h),
       d: round(d),
       seed: Math.floor(roll(n, 10) * 9999),
-      rough: o.rough,
-      bumps: o.bumps,
-      dome: o.dome,
-      hills: round(o.hills * (0.4 + 0.6 * roll(n, 16))),
-      edge: o.edge,
-      tiltX: Math.round((roll(n, 14) - 0.5) * 2 * o.tilt),
-      tiltZ: Math.round((roll(n, 15) - 0.5) * 2 * o.tilt),
-      crag: o.crag,
-      belly: o.belly,
-      drip: o.drip,
+      joined: true,
+      hollow: false,
+      sharp: o.sharp,
+      bumps: o.weather,
+      cliffs: o.cliffs,
+      soft: 4,
+      spread: 0,
       surface: o.surface,
       sides: 'auto',
       color: '#ffffff',
@@ -165,6 +148,6 @@ export function makeIslands(settings, ground, limit) {
 // Whether someone has changed an island since it was made.
 export const untouched = (o, made) =>
   !!made &&
-  !o.strokes?.length &&
+  !o.points?.length &&
   !o.group &&
   Object.keys(made).every((k) => (o[k] ?? null) === (made[k] ?? null))

@@ -1,3 +1,4 @@
+import { outOf } from './land-pieces.js'
 import { gaps } from './volume.js'
 
 // A body of liquid is the open space connected to its source below one level.
@@ -10,8 +11,18 @@ export function liquidSolver(surface, volume) {
   // The two world grids share one buffer, so its full length can be stale.
   const size = () => surface.grid.stride * surface.grid.zGrid.length
   const openings = (k) => (isCut[k] ? cuts.get(k) : undefined)
-  function refresh() {
+  // Whether a square has more to it than one height. `aloft` is for land in the air.
+  let high = new Set()
+  const layered = (cell) => !!surface.grid.cutMask?.has(cell) || high.has(cell)
+  function refresh(pools) {
     cuts = volume.openings()
+    high = new Set()
+    const s = surface.grid.stride
+    // Only a pool can be up there. The sea never is.
+    for (const [n, open] of pools.length && volume.aloft ? volume.aloft() : []) {
+      if (!cuts.has(n)) cuts.set(n, open)
+      for (const cell of [n, n - 1, n - s, n - s - 1]) high.add(cell)
+    }
     isCut = new Uint8Array(size())
     for (const k of cuts.keys()) isCut[k] = 1
   }
@@ -120,9 +131,35 @@ export function liquidSolver(surface, volume) {
     }
     return { ...flood(sources, levelAt, true), kind: 'Water', natural: true, pools: [] }
   }
+  // Water and lava never mix. Where both reach, each spot goes to the hollow it is nearest
+  // to the middle of. Other pools and the sea count as being at the rim.
+  const near = ({ pools }, x, z) =>
+    pools.length ? Math.min(...pools.map(({ piece }) => (piece ? outOf(piece, x, z) : 1))) : 1
+  function part(body, other) {
+    const { xGrid: X, zGrid: Z, stride: s } = surface.grid
+    let met = false
+    for (const k of body.list) {
+      const both = body.mask[k] & other.mask[k]
+      if (!both) continue
+      const [x, z] = [X[k % s], Z[Math.floor(k / s)]],
+        loser = near(body, x, z) < near(other, x, z) ? other : body
+      loser.mask[k] &= ~both
+      ;(loser.lost ??= new Set()).add(k)
+      met = true
+    }
+    if (!met) return
+    for (const [one, two] of [
+      [body, other],
+      [other, body],
+    ]) {
+      one.list = one.list.filter((k) => one.mask[k])
+      // Above zero on its own side of the seam.
+      ;(one.seams ??= []).push((x, z) => near(two, x, z) - near(one, x, z))
+    }
+  }
   // Higher liquid takes over whatever it reaches. Anything it meets joins it.
   function solve(pools, seeds, levelAt) {
-    refresh()
+    refresh(pools)
     const sea = natural(seeds, levelAt)
     const results = new Map(),
       bodies = []
@@ -131,6 +168,13 @@ export function liquidSolver(surface, volume) {
       .sort((a, b) => (b.body?.level ?? -Infinity) - (a.body?.level ?? -Infinity))
     for (const { p, body } of candidates) {
       if (!body) {
+        results.set(p, { state: 'dry' })
+        continue
+      }
+      for (const other of [...bodies, sea])
+        if (other.kind !== body.kind && (p.piece || other.pools.some(({ piece }) => piece)))
+          part(body, other)
+      if (!body.list.length) {
         results.set(p, { state: 'dry' })
         continue
       }
@@ -161,7 +205,7 @@ export function liquidSolver(surface, volume) {
   function contains(body, level, x, z, feet) {
     const { cell, corners } = triangle(x, z)
     if (!corners.some((k) => body.mask[k])) return false
-    if (!surface.grid.cutMask?.has(cell)) return surface.baseHeight(x, z) < level
+    if (!layered(cell)) return surface.baseHeight(x, z) < level
     const layers = volume.spans(x, z, surface.baseHeight(x, z))
     if (!layers) return surface.baseHeight(x, z) < level
     const open = gaps(layers)
@@ -185,6 +229,21 @@ export function liquidSolver(surface, volume) {
       depth = []
     let volume = 0
     for (const k of body.list) for (const n of [k, k - 1, k - s, k - s - 1]) squares.add(n)
+    // What is left of a triangle on this side of each seam.
+    const trim = (poly) =>
+      body.seams.reduce(
+        (left, side) =>
+          left.flatMap((a, n) => {
+            const b = left[(n + 1) % left.length],
+              [p, q] = [side(a[0], a[1]), side(b[0], b[1])],
+              t = p / (p - q)
+            return [
+              ...(p >= 0 ? [a] : []),
+              ...(p >= 0 !== q >= 0 ? [a.map((v, i) => v + t * (b[i] - v))] : []),
+            ]
+          }),
+        poly,
+      )
     function emit(poly, level) {
       for (let i = 2; i < poly.length; i++) {
         const a = poly[0],
@@ -201,19 +260,21 @@ export function liquidSolver(surface, volume) {
     function clip(ids, cut) {
       const source = ids.find((k) => body.mask[k])
       if (source === undefined) return
+      // Up to a seam it is drawn as if it had both sides, then cut along the line between.
+      const seam = !!body.lost && ids.some((k) => body.lost.has(k)),
+        has = (k) => body.mask[k] || (seam && body.lost.has(k) ? 255 : 0),
+        put = (poly) => emit(seam ? trim(poly) : poly, level)
       const level = levelAt(source),
         poly = []
       if (cut) {
         let any = false
         for (const k of ids) {
           const open = openings(k) ?? [[heights[k], Infinity]]
-          const g = open.findIndex(
-            ([lo, hi], i) => body.mask[k] & (1 << i) && lo < level && hi > level,
-          )
+          const g = open.findIndex(([lo, hi], i) => has(k) & (1 << i) && lo < level && hi > level)
           any ||= g >= 0
           poly.push([X[k % s], Z[Math.floor(k / s)], g < 0 ? 0 : level - open[g][0]])
         }
-        if (any) emit(poly, level)
+        if (any) put(poly)
         return
       }
       for (let i = 0; i < 3; i++) {
@@ -221,18 +282,21 @@ export function liquidSolver(surface, volume) {
           b = ids[(i + 1) % 3],
           x = X[a % s],
           z = Z[Math.floor(a / s)]
-        if (body.mask[a]) poly.push([x, z, level - heights[a]])
-        if (!body.mask[a] !== !body.mask[b]) {
-          const t = (level - heights[a]) / (heights[b] - heights[a])
+        if (has(a)) poly.push([x, z, level - heights[a]])
+        if (!has(a) !== !has(b)) {
+          // Under water on both sides, it ends halfway between them.
+          const dry = has(a) ? b : a,
+            t = heights[dry] < level ? 0.5 : (level - heights[a]) / (heights[b] - heights[a])
           poly.push([x + t * (X[b % s] - x), z + t * (Z[Math.floor(b / s)] - z), 0])
         }
       }
-      emit(poly, level)
+      put(poly)
     }
     for (const k of squares) {
       const i = k % s
       if (k < 0 || i === s - 1 || k + s + 1 >= size()) continue
-      const cut = !!grid.cutMask?.has(k)
+      // The sea draws its own open squares, so it only needs those that are really cut.
+      const cut = cutOnly ? !!grid.cutMask?.has(k) : layered(k)
       if (cutOnly && !cut) continue
       clip([k, k + s, k + 1], cut)
       clip([k + s, k + s + 1, k + 1], cut)

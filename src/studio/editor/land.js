@@ -14,8 +14,8 @@ export function createLand(studio) {
   const mark = (item) => marks.get(item) ?? (marks.set(item, ++marked), marked)
   // A stroke that digs changes while it is drawn.
   const holeMark = (hole) =>
-    hole.op
-      ? [mark(hole.op), hole.path.length, hole.op.strength, hole.path[0]].join(':')
+    hole.ops
+      ? hole.ops.map((op) => [mark(op), op.path.length, op.strength].join(':')).join()
       : mark(hole)
   const brief = (key, value) => (key === 'strokes' && value ? mark(value) : value)
   // Changes when the ground under a shape does, and not for brushwork elsewhere.
@@ -76,12 +76,35 @@ export function createLand(studio) {
       studio.soil +
       '/' +
       studio.strokes.length +
-      JSON.stringify([lands(), studio.draft.volumes.map(mark)], brief)
+      JSON.stringify(
+        [
+          lands(),
+          studio.draft.volumes.map(mark),
+          studio.draft.objects.filter((o) => o.kind === 'Land'),
+          [...studio.sight.hidden],
+        ],
+        brief,
+      )
     if (text === studio.landText) return
     studio.landText = text
     studio.volume.land()
-    if (studio.draft.pools.length || studio.draft.world?.ground.sea != null)
-      studio.basins.rebuild(true)
+    const wet = studio.draft.pools.length || studio.draft.world?.ground.sea != null || filled()
+    // Once more after the last of it has been emptied.
+    if (wet || wasWet) studio.basins.rebuild(true)
+    wasWet = !!wet
+    // The land may only be drawn roughly yet, so liquids settle again once it is done.
+    studio.liquidDue = !!wet
+  }
+  let wasWet = false
+  const filled = () => studio.draft.objects.some((o) => o.kind === 'Land' && o.liquid)
+  // Land pieces are being dragged. Draw them roughly, once for each frame.
+  function sketchPieces() {
+    studio.volume.sketch()
+    if (filled()) studio.basins.rebuild()
+  }
+  function sketchLandPieces() {
+    studio.sketchDue = true
+    studio.invalidate()
   }
   function refitLand(some = lands()) {
     for (const o of some) if (models.has(o.id)) fitTerrain(models.get(o.id), o)
@@ -143,6 +166,8 @@ export function createLand(studio) {
     brief,
     settle,
     syncLand,
+    sketchLandPieces,
+    sketchPieces,
     refitLand,
     rebuildTerrain,
     layGround,

@@ -3,6 +3,7 @@ import { readForm } from '../worlds/format/generic.js'
 import { platformStyles, propStyles, readMaterials, settingsType } from '../worlds/format/styles.js'
 import { objectLimit } from '../worlds/format/format.js'
 import { brushLimits, tipNames, strokeModes } from '../worlds/format/brush.js'
+import { mostPoints, pieceLimits, pieceShapes } from '../worlds/format/land-pieces.js'
 import { strokeLimits } from '../worlds/format/mould.js'
 import { effects, surfaces } from '../worlds/format/surfaces.js'
 import { limits, shapes } from '../worlds/format/terrain.js'
@@ -50,6 +51,8 @@ export function validate({ draft, music }) {
     (o.tip === undefined || tipNames.includes(o.tip)) &&
     num(o.turn ?? 0, 3600) &&
     [o.stretch ?? 1, o.tall ?? 1].every((n) => num(n, 10) && n >= 0.1) &&
+    [o.uneven ?? 0, o.jagged ?? 0].every((n) => num(n, 1) && n >= 0) &&
+    num(o.seed ?? 0) &&
     [undefined, 'both', 'ground', 'shapes'].includes(o.target)
   const xyz = (o) => num(o.x) && num(o.y) && num(o.z)
   check(draft?.version === 2 && Array.isArray(draft.objects) && draft.objects.length <= objectLimit)
@@ -70,6 +73,11 @@ export function validate({ draft, music }) {
           o.radius >= 0.5 &&
           tipped(o),
       ),
+  )
+  check(
+    draft.groups === undefined ||
+      (draft.groups &&
+        Object.values(draft.groups).every((name) => typeof name === 'string' && name.length <= 60)),
   )
   for (const zones of [draft.pois, draft.oob]) check(Array.isArray(zones) && zones.length <= 150)
   const areaIds = new Set()
@@ -173,6 +181,18 @@ export function validate({ draft, music }) {
     if (['Platform', 'Prop'].includes(o.kind)) {
       check(o.sides == null || Object.hasOwn(surfaces, o.sides))
       o.materials = readMaterials(o, o.materials, 'piece', () => check(false))
+    }
+    if (o.kind === 'Land') {
+      check(Object.hasOwn(pieceShapes, o.shape))
+      for (const [key, [min, max]] of Object.entries(pieceLimits))
+        check(o[key] === undefined || (num(o[key], max) && o[key] >= min))
+      check(o.liquid == null || ['Water', 'Lava'].includes(o.liquid))
+      check(num(o.leanX ?? 0, 400) && num(o.leanZ ?? 0, 400) && num(o.seed ?? 1, 1e4))
+      check((o.points ?? []).length <= mostPoints)
+      for (const p of [...(o.points ?? []), o.grain ?? []])
+        check(Array.isArray(p) && p.every((n) => num(n, 3000)))
+      check(o.surface === 'ground' || Object.hasOwn(surfaces, o.surface))
+      check(o.sides === 'auto' || Object.hasOwn(surfaces, o.sides))
     }
     if (o.kind === 'Terrain') {
       check(Object.hasOwn(shapes, o.shape))

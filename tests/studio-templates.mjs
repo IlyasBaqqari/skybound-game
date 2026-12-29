@@ -45,7 +45,7 @@ try {
     assert.ok(file.start.at[1] > floor + 2, id + ' starts on dry land')
     for (const { at } of file.props) assert.ok(at[1] > floor + 1, id + ' has a plant in the water')
     // The start stands on the ground the game builds, not above or under it.
-    if (!file.terrain) {
+    {
       const [x, y, z] = file.start.at
       const ground = await page.evaluate(([x, z]) => window.studioProbe.height(x, z), [x, z])
       assert.ok(Math.abs(ground - y) < 0.6, `${id} starts at ${y} on ground at ${ground}`)

@@ -35,6 +35,7 @@ export function createHandles(studio) {
     change,
     (s) => {
       if (s.kind === 'Terrain') studio.volume.land()
+      if (s.kind === 'Land') studio.sketchLandPieces()
       positionAsset(models.get(s.id), s)
       if (isArea()) studio.areas.follow(s)
       else commitSource()
@@ -82,6 +83,10 @@ export function createHandles(studio) {
     if (isGroup()) moveGroup()
     if (o.kind === 'Platform') fitPlatform(m, o)
     if (o.kind === 'Prop') fitProp(m, o)
+    if (o.kind === 'Land') {
+      positionAsset(m, o)
+      studio.sketchLandPieces()
+    }
     if (o.kind === 'Terrain') {
       studio.volume.land()
       fitTerrain(m, o)

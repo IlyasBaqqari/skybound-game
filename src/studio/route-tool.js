@@ -242,6 +242,11 @@ export function createRouteTool($, helpers, tools) {
   return {
     render,
     draw,
+    choose(id) {
+      open(id)
+      const first = find(current()?.steps[0]?.id)
+      if (first) tools.focus({ x: first.x, y: first.y, z: first.z }, 30)
+    },
     stop: () => setAdding(false),
     get adding() {
       return adding

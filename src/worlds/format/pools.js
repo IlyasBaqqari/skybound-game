@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { lavaMaterial } from '../solara-isles/eruption.js'
+import { poolOf } from './land-pieces.js'
 import { liquidSolver } from './liquids.js'
 
 // Pools, the sea and tunnels share one solver, so liquids join where they meet.
@@ -91,7 +92,11 @@ export function createPools(game, volume, getDraft) {
     if (!seeds) return
     clearDrawing()
     const restore = volume.stamp()
-    solved = solver.solve(getDraft().pools, seeds, levelAt)
+    const { objects, pools } = getDraft(),
+      filled = objects.filter((o) => o.kind === 'Land' && o.liquid).map(poolOf)
+    solved = solver.solve([...pools, ...filled], seeds, levelAt)
+    // The land pieces that are filled, by id.
+    solved.pieces = new Map(filled.map((p) => [p.piece.id, { p, ...solved.results.get(p) }]))
     const { sea, bodies } = solved,
       { flooded } = surface
     let changed = redrawSea

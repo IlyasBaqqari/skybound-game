@@ -1,4 +1,4 @@
-import { noise } from './noise.js'
+import { hash, noise } from './noise.js'
 
 // The shapes a brush can have. The game, the land shapes and Studio's cursor
 // all measure strokes with this, so what you see is what gets carved.
@@ -139,6 +139,62 @@ export function tipOf(op) {
   return result
 }
 
+// ---- Uneven edges
+// Bumps in three dimensions, from about -1 to 1. `fade` rounds them off, and without it
+// they keep straight sides and sharp corners.
+export function lumpy(x, y, z, seed, fade) {
+  const i = Math.floor(x),
+    j = Math.floor(y),
+    k = Math.floor(z),
+    ease = (t) => (fade ? t * t * (3 - 2 * t) : t),
+    u = ease(x - i),
+    v = ease(y - j),
+    w = ease(z - k),
+    row = (b, c) => {
+      const g = c + Math.imul(b, 7919)
+      return hash(i, g, seed) * (1 - u) + hash(i + 1, g, seed) * u
+    },
+    low = row(j, k) * (1 - v) + row(j + 1, k) * v,
+    high = row(j, k + 1) * (1 - v) + row(j + 1, k + 1) * v
+  return (low * (1 - w) + high * w) / 2147483648 - 1
+}
+const ridge = (n) => 1 - 2.6 * abs(n)
+// How big the bumps are, for a brush of some size.
+const lumps = (radius) => [max(2, radius * 0.7), max(1.4, radius * 0.3)]
+const stray = 0.55
+// How a stroke's edge strays from its shape. `uneven` is by how much, and `jagged` goes from
+// soft lumps to sharp, broken rock. `rough` is what to add to a distance that is 1 at the
+// edge, and `reach` the furthest the edge can get.
+const even = { reach: 1, rough: null },
+  edges = new WeakMap()
+export function edgeOf(op) {
+  if (!op.uneven) return even
+  if (edges.has(op)) return edges.get(op)
+  const { uneven, jagged = 0, seed = 0, radius } = op,
+    [size, small] = lumps(radius),
+    most = uneven * stray,
+    a = (-(op.spin ?? 0) * PI) / 180,
+    c = cos(a),
+    s = sin(a)
+  const edge = {
+    reach: 1 + most,
+    rough(dx, y, dz) {
+      const x = dx * c + dz * s,
+        z = dz * c - dx * s
+      let n = 0
+      if (jagged < 1) n += (1 - jagged) * 1.5 * lumpy(x / size, y / size, z / size, seed, true)
+      if (jagged > 0)
+        n +=
+          jagged *
+          (0.7 * lumpy(x / size, y / size, z / size, seed, false) +
+            0.4 * ridge(lumpy(x / small, y / small, z / small, seed + 1, false)))
+      return max(-1, min(1, n)) * most
+    },
+  }
+  edges.set(op, edge)
+  return edge
+}
+
 // Only what differs from a plain round brush is kept in a file.
 export function readTip(item, where, { one, amount }) {
   const op = {}
@@ -148,6 +204,11 @@ export function readTip(item, where, { one, amount }) {
   for (const key of ['stretch', 'tall'])
     if (item[key] !== undefined && item[key] !== 1)
       op[key] = amount(item[key], where + ' "' + key + '"', undefined, ...brushLimits[key])
+  if (item.uneven) {
+    op.uneven = amount(item.uneven, where + ' "uneven"', 0, 0, 1)
+    if (item.jagged) op.jagged = amount(item.jagged, where + ' "jagged"', 0, 0, 1)
+    op.seed = amount(item.seed, where + ' "seed"', 0)
+  }
   if (item.target !== undefined && item.target !== 'both')
     op.target = one(item.target, Object.keys(targets), where + ' "target"')
   return op
@@ -157,11 +218,38 @@ export const writeTip = (op, num) => ({
   turn: op.turn ? num(op.turn) : undefined,
   stretch: op.stretch === undefined ? undefined : num(op.stretch),
   tall: op.tall === undefined ? undefined : num(op.tall),
+  uneven: op.uneven ? num(op.uneven) : undefined,
+  jagged: op.uneven && op.jagged ? num(op.jagged) : undefined,
+  seed: op.uneven ? op.seed : undefined,
   target: op.target,
 })
 
-// The same measures for the cursor drawn on the land.
+// The same measures for the cursor drawn on the land. `edgeNumbers` is what the uneven edge
+// needs to know.
+export const edgeNumbers = ({ uneven = 0, jagged = 0, radius }) => [
+  uneven * stray,
+  jagged,
+  ...lumps(radius),
+]
 export const tipShader = `
+ float brushHash(ivec3 p,int seed){
+  uint h=uint(p.x)*374761393u^uint(p.z+p.y*7919)*668265263u^uint(seed+1)*1442695041u;
+  h=(h^(h>>15))*2246822519u; h=(h^(h>>13))*3266489917u;
+  return float(h^(h>>16))/2147483648.-1.;
+ }
+ float brushBumps(vec3 p,int seed,bool fade){
+  ivec3 i=ivec3(floor(p)); vec3 f=fract(p); if(fade) f=f*f*(3.-2.*f);
+  ivec2 e=ivec2(1,0);
+  return mix(
+   mix(mix(brushHash(i,seed),brushHash(i+e.xyy,seed),f.x),mix(brushHash(i+e.yxy,seed),brushHash(i+e.xxy,seed),f.x),f.y),
+   mix(mix(brushHash(i+e.yyx,seed),brushHash(i+e.xyx,seed),f.x),mix(brushHash(i+e.yxx,seed),brushHash(i+e.xxx,seed),f.x),f.y),f.z);
+ }
+ float edgeStray(vec3 p,vec4 edge,int seed){
+  float n=0.;
+  if(edge.y<1.) n+=(1.-edge.y)*1.5*brushBumps(p/edge.z,seed,true);
+  if(edge.y>0.) n+=edge.y*(.7*brushBumps(p/edge.z,seed,false)+.4*(1.-2.6*abs(brushBumps(p/edge.w,seed+1,false))));
+  return clamp(n,-1.,1.)*edge.x;
+ }
  float tipRadius(vec2 p){
   float q=length(p); vec2 a=abs(p); float t=atan(p.y,p.x);
   if(brushTip==1) return max(a.x,a.y);
@@ -226,7 +314,9 @@ const falloff = (r, hard) => {
 // Works a stroke into a grid of heights, all at once or as it is being drawn. `grid` finds
 // columns and rows, and reads and writes the height of a point.
 export function strokeOn(grid, op) {
-  const { at, reach } = tipOf(op),
+  const { at, reach: plain } = tipOf(op),
+    { reach: loose, rough } = edgeOf(op),
+    reach = plain * loose,
     { wide, deep, X, Z, column, row, read, write, start } = grid,
     hard = op.hardness || 0,
     round = (!op.tip || op.tip === 'round') && (op.stretch ?? 1) === 1,
@@ -307,6 +397,8 @@ export function strokeOn(grid, op) {
         } else
           for (let n = 0; n <= steps; n++)
             r = min(r, at(u - (dx * n) / steps, v - (dz * n) / steps))
+        if (r >= loose) continue
+        if (rough) r += rough(X(i) - op.path[0][0], 0, Z(j) - op.path[0][1])
         if (r >= 1) continue
         const k = j * wide + i,
           w = falloff(r, hard)

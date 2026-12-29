@@ -4,9 +4,9 @@ import { pickupName } from '../worlds/format/format.js'
 import { gateStyles } from '../worlds/format/gates.js'
 import { discs, edges, skies, skyLimits } from '../worlds/format/sky.js'
 import { effects, surfaces } from '../worlds/format/surfaces.js'
-import { bumpy, limits, seeds, shapes } from '../worlds/format/terrain.js'
 import { icon } from './dom.js'
-import { landGroups, landStep } from './land-controls.js'
+import { pieceLimits } from '../worlds/format/land-pieces.js'
+import { pieceControls } from './editor/piece-panel.js'
 import { environments } from './scenes.js'
 import { templates } from './templates/index.js'
 
@@ -78,7 +78,7 @@ const bar = (mark) => `
 // ---- The panel on the left, a page per tool
 const assets = `
  <section id="palette"><h2>Assets</h2>
- <div class="sticky">${segmented('placeMode', [
+ <div id="scatterBox"><div class="sticky">${segmented('placeMode', [
    ['placeOne', 'Place one'],
    ['placeMany', 'Scatter many'],
  ])}</div>
@@ -86,7 +86,7 @@ const assets = `
  <input type="range" id="scatterRange" min="0" max="100" aria-label="Copies">
  ${wideSlider('radius', 'Spread', 1, 450, 24)}${slider('apart', 'Space between', 0, 60, 2, 0.5)}${slider('vary', 'Size variety', 0, 80, 15, 5)}
  ${toggle('scatterTurn', 'Turn at random', true)}${toggle('scatterDry', 'Keep out of water', true)}
- <p class="note" id="scatterNote"></p></div>
+ <p class="note" id="scatterNote"></p></div></div>
  <label class="searchBox">${icon('search')}<input type="search" id="search" placeholder="Search assets" aria-label="Search assets"></label>
  ${segmented('assetTabs', [
    ['kitTab', 'Library'],
@@ -114,10 +114,11 @@ const sculptTools = ['Raise', 'Lower', 'Level', 'Slope', 'Smooth', 'Roughen', 'T
 const terrain = `
  <section id="land"><h2>Terrain</h2>
  ${segmented('landMode', [
-   ['landScape', 'Landscape'],
-   ['landBrushes', 'Sculpt'],
    ['landShapes', 'Shapes'],
+   ['landBrushes', 'Sculpt'],
+   ['landScape', 'Landscape'],
  ])}
+ <div id="shapePage"><h3>Build up</h3><div id="shapeCards" class="cards"></div><h3>Carve out</h3><div id="hollowCards" class="cards"></div><h3>Fill</h3><div id="liquidCards" class="cards"></div><h3>Ready-made</h3><div id="wholeCards" class="cards"></div></div>
  <div id="scapePage"><p class="note" id="scapeLegacy">Landscapes are for worlds made in Studio. This original keeps its own ground, which you can still sculpt.</p>
  <div id="scapeFields">
  <div class="pageHead"><h3 id="scapeTitle"></h3><button id="scapeClear" title="Remove the landscape">Clear</button><button id="scapeMore"></button></div>
@@ -127,17 +128,23 @@ const terrain = `
  <h3>Around the world</h3><div id="scapeAround" class="lines"></div>
  <label id="scapeFollow" class="check" title="Keep what you placed standing on the land as it changes"><span>Pieces follow the ground</span><input id="scapeKeep" type="checkbox" checked></label>
  <input hidden id="scapeFile" type="file" accept="image/*"></div></div>
- <div id="shapePage"><p class="note">Place a shape, then move, turn and resize it like anything else. Shapes that touch can blend together.</p><div id="shapeCards" class="cards"></div></div>
  <div id="brushPage">
  <div id="brushes"><div class="tiles four">${buttons(sculptTools)}</div><h3>Holes and overhangs</h3><div class="tiles three">${buttons(digTools)}</div></div>
  <p id="brushInfo" class="note"></p>
  ${wideSlider('worldRadius', 'Size', 0.5, 200, 14)}${wideSlider('strength', '<i id="strengthName">Height</i>', 0.05, 60, 4)}${slider('lift', 'Raise by', -40, 80, 0, 0.5)}${slider('amount', 'Amount', 0.05, 1, 0.7, 0.05)}${slider('hardness', 'Edge hardness', 0, 0.95, 0.1, 0.05)}
+ ${slider('uneven', 'Random edges', 0, 1, 0, 0.05)}<div id="jaggedBox">${slider('jagged', 'Smooth to jagged', 0, 1, 0.3, 0.05)}</div>
  <details class="fold"><summary>More</summary>
- <h3>Works on</h3>
+ <div id="digWay"><h3>Direction</h3>
+ ${segmented('digAlong', [
+   ['alongView', 'My view'],
+   ['alongLand', 'The land'],
+ ])}
+ <p id="alongInfo" class="note"></p></div>
+ <h3 id="targetTitle">Works on</h3>
  ${segmented('brushTarget', [
    ['targetBoth', 'Both'],
    ['targetGround', 'Ground'],
-   ['targetShapes', 'Shapes'],
+   ['targetShapes', 'Old shapes'],
  ])}
  <p id="targetInfo" class="note"></p>
  <h3>Brush shape</h3>
@@ -215,10 +222,8 @@ const puzzlePage = `
 
 const scenePage = `
  <section id="sceneList"><h2>Scene</h2>
- <h3>Placed pieces</h3><label class="searchBox">${icon('search')}<input id="findPlaced" type="search" placeholder="Search placed pieces" aria-label="Search placed pieces"></label><div id="objects" class="list"></div>
- <div id="originalBox"><h3>Original pieces</h3><label class="searchBox">${icon('search')}<input id="findOriginal" type="search" placeholder="Search by name or place" aria-label="Search original pieces"></label>
- <div id="originals" class="list"></div><div class="row"><button id="prevPage">Previous</button><button id="nextPage">Next</button></div></div>
- <h3>Saved views</h3><div id="marks" class="list"></div><button id="bookmark" class="wide">Save this view</button></section>`
+ <label class="searchBox">${icon('search')}<input id="findPlaced" type="search" placeholder="Search" aria-label="Search the scene"></label>
+ <div id="sceneRows" role="tree" aria-label="Scene"><div id="sceneAll"></div><p id="sceneNone" class="note" hidden></p></div></section>`
 
 const plainEffects = Object.fromEntries(Object.entries(effects).filter(([, e]) => !e.pieces))
 const worldPage = `
@@ -308,19 +313,16 @@ const compass = [
   [180, 'down', '↓'],
   [135, 'down right', '↘'],
 ]
-const landRows = landGroups
-  .map(([title, group], i) => {
-    const rows = Object.entries(group).map(([k, name]) => {
-      const range = { ...limits, seed: seeds, bumps: bumpy }[k]
-      return slider('land-' + k, name, ...range, range[0], landStep(k, range))
-    })
-    if (title === 'Top')
-      rows.push(
-        `<label id="capField">Cap surface<select id="landCap">${choices(surfaces)}</select></label>`,
-      )
-    if (title === 'Unevenness')
-      rows.splice(1, 0, '<button id="landShuffle" class="wide">Try another seed</button>')
-    return `<details class="fold landGroup" ${i < 2 ? 'open' : ''}><summary>${title}</summary>${rows.join('')}</details>`
+const ended = (html, [low, high]) =>
+  html.replace(
+    '</label>',
+    `<span class="ends"><small>${low}</small><small>${high}</small></span></label>`,
+  )
+// Each setting of a land shape by itself, behind the bar's numbers button.
+const pieceRows = Object.entries(pieceControls)
+  .map(([key, { name, ends }]) => {
+    const [min, max] = pieceLimits[key]
+    return ended(slider('piece-' + key, name, min, max, 0, max > 1 ? 0.5 : 0.01), ends)
   })
   .join('')
 const axis = (id, name, more = '') =>
@@ -334,11 +336,12 @@ const inspector = `
  <div id="groupConfig"><p class="note" id="groupInfo"></p>
  <div id="groupSizeField">${slider('groupSize', 'Resize the pieces', 25, 300, 100)}</div>
  ${toggle('groupFollow', 'Follow the ground', true)}
- <div class="row"><button id="groupShuffle">Vary them again</button><button id="ungroup">Ungroup</button></div></div>
+ <div class="row"><button id="groupShuffle">Vary them again</button><button id="ungroup">Ungroup</button><button id="regroup">Group</button></div></div>
  <div id="memberConfig"><p class="note">One piece of a group.</p><div class="row"><button id="wholeGroup">Select the group</button><button id="leaveGroup">Take it out</button></div></div>
+ <div id="numbersHome"><div id="numbers">
  <h3>Position (m)</h3><div class="triple" id="location">${axis('x', 'X')}${axis('y', 'Y')}${axis('z', 'Z')}</div>
  <h3 id="sizeTitle">Size (m)</h3><div class="triple" id="dimensions">${axis('w', 'Width')}${axis('h', 'Height')}${axis('d', 'Depth')}</div>
- <h3>Rotation (°)</h3><div class="triple">${axis('pitch', 'Pitch', ' id="pitchField"')}${axis('yaw', 'Yaw')}${axis('roll', 'Roll', ' id="rollField"')}</div>
+ <h3>Rotation (°)</h3><div class="triple">${axis('pitch', 'Pitch', ' id="pitchField"')}${axis('yaw', 'Yaw')}${axis('roll', 'Roll', ' id="rollField"')}</div></div></div>
  <label id="hintField">Hint<input id="pieceHint" maxlength="120" placeholder="Where to look"></label>
  <div id="switchBox">
  <label id="solidField" class="check"><span>Solid</span><input type="checkbox" id="solid"></label>
@@ -347,20 +350,13 @@ const inspector = `
  <div id="presetConfig"><h3>Preset</h3><select id="preset" aria-label="Preset"></select>
  ${toggle('presetSized', 'Take its size too')}
  <div class="row"><button id="presetSave" title="Keep these settings to use again">Save as preset</button><button id="presetManage">Manage</button></div></div>
- <div id="lookConfig"><h3>Look</h3>
+ <div id="lookHome"><div id="lookConfig"><h3>Look</h3>
  <div id="colourField" class="pick"><span id="colourName">Colour</span><button id="colourReset" title="Use the original colour">Reset</button><input id="color" type="color" aria-label="Colour"></div>
  ${colour('sideColor', 'Side colour', 'sideReset', ' id="sideField"')}
  <label id="materialField"><span id="materialName">Material</span><select id="material"><option value="">Original</option><option value="mixed" hidden disabled>Mixed</option>${choices(surfaces)}</select></label>
  <label id="sidesField">Side material<select id="sides"><option value="">Match the material</option>${choices(surfaces)}</select></label>
- <label id="effectField">Effect<select id="effect">${choices(effects)}</select></label></div>
- <div id="landConfig"><h3>Land</h3>
- <label>Shape<select id="landShape">${choices(shapes)}</select></label>
- <label>Surface<select id="landSurface"><option value="ground">Match the ground</option>${choices(surfaces)}</select></label>
- <label>Sides<select id="landSides"><option value="auto">Match the surface</option>${choices(surfaces)}</select></label>
- <label class="check" id="floatField"><span>Grow from the ground</span><input id="landGrounded" type="checkbox"></label>
- <div class="row"><button id="landSculpt">Use brushes</button><button id="landClean">Clear brushwork</button></div>
- ${landRows}
- <button id="landReset" class="wide">Reset to the preset</button></div>
+ <label id="effectField">Effect<select id="effect">${choices(effects)}</select></label></div></div>
+ <p class="note" id="oldLand">An old land shape. It can be moved, resized or deleted. New land is made from the shapes in Terrain.</p>
  <div id="formConfig"></div>
  <div id="platformConfig">
  <div id="paintField"><span>Paint</span><div class="chips swatches" id="paint"></div></div>
@@ -379,6 +375,29 @@ const inspector = `
  <div class="actions"><button id="saveVariant">Save to library</button><button id="measure">Measure to next</button><button id="customise">Replace with an editable platform</button><button id="revert">Restore the original</button></div>
  <p class="note" id="partOf"></p><p class="note" id="report"></p></section></aside>`
 
+// ---- Selected land, along the bottom
+// Settings that are only sometimes needed open from a button, and take the shared fields for
+// numbers and colours with them.
+const landBar = `
+ <div id="landBar" role="toolbar" aria-label="Land" hidden>
+ <div id="landOne">
+ <div class="segmented tall" id="landWay"><button id="landAdd">Add</button><button id="landCarve">Carve out</button></div>
+ <div id="landShape" role="group" aria-label="Shape"></div></div>
+ <div id="landMany"><p><b id="landCount"></b><small id="landParts"></small></p>
+ ${iconButton('landJoin', 'join', 'Blend these into one landform', 'Join')}${iconButton('landSplit', 'split', 'Keep each of these to itself', 'Separate')}</div>
+ <div id="landPoint">${ended(slider('pointReach', 'Pulls', 0.08, 1, 0.34, 0.01), ['A little land', 'A lot'])}${iconButton('pointRemove', 'delete', 'Remove this point (Delete)', 'Remove point')}</div>
+ <div id="landFeel">${ended(slider('landEdges', 'Edges', 0, 1, 0.5, 0.01), ['Smooth', 'Jagged'])}${ended(slider('landBlend', 'Blend', 0, 1, 0.5, 0.01), ['Crisp', 'Soft'])}</div>
+ <div id="landGround"><div class="segmented" role="group" aria-label="Ground"><button id="groundApart" title="Doesn’t blend into the ground">Apart</button><button id="groundJoin" title="Blends into the ground where they touch">Join</button><button id="groundExtend" title="The ground stretches to stay connected, wherever you move it">Extend</button></div><div class="segmented" id="landFill" role="group" aria-label="Filled with"><button id="fillNone">Empty</button><button id="fillWater">Water</button><button id="fillLava">Lava</button></div>
+ <div class="pair"><div class="menu up"><button id="landSurface" aria-haspopup="true" aria-expanded="false"><i></i><span></span>${icon('up')}</button><div class="popover" hidden>
+ <label>Surface<select id="pieceSurface"><option value="ground">Match the ground</option>${choices(surfaces)}</select></label>
+ <label>Sides<select id="pieceSides"><option value="auto">Match the surface</option>${choices(surfaces)}</select></label><div id="landLook"></div></div></div>
+ <div id="landSlope" title="How steeply the ground comes up">${ended(slider('piece-flare', 'Slopes', 0, 1, 0.5, 0.01), ['Steep', 'Gentle'])}</div>
+ <div id="landLevel" title="How full it is">${ended(slider('piece-level', 'Level', 0, 1, 0.5, 0.01), ['Low', 'Brim'])}</div></div></div>
+ <div id="landActs"><button id="landAlone" class="iconOnly" title="Separate from its landform" aria-label="Separate from its landform">${icon('split')}</button>${iconButton('pieceSeed', 'shuffle', 'Try another version')}
+ <div class="menu up"><button id="landNumbers" class="iconOnly" aria-haspopup="true" aria-expanded="false" title="Exact numbers" aria-label="Exact numbers">123</button><div class="popover wide" hidden><div id="landPlace"></div><div id="landDetail">${pieceRows}${toggle('landCuts', 'Cut into the ground too')}</div>
+ <div class="row"><button id="landDrop">Drop to the ground</button><button id="pointsClear">Clear points</button><button id="landKeep">Save to library</button></div></div></div>
+ ${iconButton('landCopy', 'copy', 'Duplicate (Cmd/Ctrl + D)')}${iconButton('landDelete', 'delete', 'Delete')}</div></div>`
+
 // ---- Over the view
 const over = `
  <div id="nav"><div id="map"><canvas id="minimap" width="392" height="392" title="Click to travel"></canvas>${iconButton('expandMap', 'expand', 'Open the full map')}</div>
@@ -389,7 +408,8 @@ const over = `
    ['orbit', 'Orbit'],
  ])}
  <label class="slide" title="Scroll while holding the right button to change it"><span>Speed<output id="speedOut">30</output></span><input id="speed" type="range" value="30" min="3" max="150"></label>
- <div class="views"><button id="focus" title="Frame the selection (F)">Focus</button><button id="home" title="Go to the start (Home)">Start</button><button id="overview" title="See the whole scene">All</button><button id="top" title="Look straight down (8)">Top</button><button id="front" title="Look north (9)">Front</button><button id="side" title="Look west (0)">Side</button></div></div>
+ <div class="views"><button id="focus" title="Frame the selection (F)">Focus</button><button id="home" title="Go to the start (Home)">Start</button><button id="overview" title="See the whole scene">All</button><button id="top" title="Look straight down (8)">Top</button><button id="front" title="Look north (9)">Front</button><button id="side" title="Look west (0)">Side</button></div>
+ <div class="savedViews"><span id="marks"></span>${iconButton('bookmark', 'add', 'Save this view')}</div></div>
  <div id="readout"><span id="landReadout"></span><span id="stats"></span></div></div>
  <div id="fly"><button data-key="Q">Down</button><button data-key="W">Forward</button><button data-key="E">Up</button><button data-key="A">Left</button><button data-key="S">Back</button><button data-key="D">Right</button></div>
  <div id="dock"><div id="hint"></div><div id="dockTools" role="toolbar" aria-label="Edit and view">
@@ -537,7 +557,8 @@ export const layout = (logo, mark, grid) => `
  <aside id="left">
  ${assets}${terrain}${water}${pathPage}${areaPage}${routePage}${puzzlePage}${scenePage}${worldPage}${skyPage}${musicPage}
  </aside></div>
- ${inspector}${over}${windows(logo)}
+ ${inspector}${over}${landBar}${windows(logo)}
+ <div id="dragTag" hidden></div>
  <div id="busy" hidden>${grid}${logo}<i></i><span id="busyText"></span></div>
  </div>
  <div id="testing" hidden><button id="back" class="accent">Back to Studio ${key('Esc')}</button>${iconButton('restart', 'restart', 'Start again', 'Retry')}<button id="devOpen" class="withIcon" title="Developer tools">${icon('tools')}<span>Dev tools</span>${key('`')}</button><span id="run"></span></div>`

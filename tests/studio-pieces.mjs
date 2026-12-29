@@ -79,22 +79,19 @@ try {
     await page.waitForTimeout(2500)
     return page.evaluate(() => window.studioProbe.runner())
   }
-  const spots = await page.evaluate(
-    ([x, z]) => window.studioProbe.boxes().filter((b) => Math.hypot(b.x - x, b.z - z) < 12),
+  const shapes = await page.evaluate(
+    ([x, z]) => window.studioProbe.boxes().filter((b) => Math.hypot(b.x - x, b.z - z) < 12).length,
     [x, z],
   )
-  assert.ok(spots.length > 10)
+  assert.ok(shapes > 2 && shapes <= 24, shapes + ' shapes')
+  const solid = (dx, dz) => page.evaluate((at) => window.studioProbe.solid(...at), [x + dx, z + dz])
   const [w, , d] = house.size ?? [8, 7, 7],
-    empty = [-1, 1]
-      .flatMap((s) => [
-        [(s * w) / 2 - s * 0.8, 0],
-        [0, (s * d) / 2 - s * 0.8],
-      ])
-      .find(([dx, dz]) =>
-        spots.every(
-          (b) => Math.abs(x + dx - b.x) > b.w / 2 + 0.4 || Math.abs(z + dz - b.z) > b.d / 2 + 0.4,
-        ),
-      )
+    spots = [-1, 1].flatMap((s) => [
+      [(s * w) / 2 - s * 0.8, 0],
+      [0, (s * d) / 2 - s * 0.8],
+    ])
+  let empty
+  for (const spot of spots) if (!empty && !(await solid(...spot))) empty = spot
   if (empty) {
     const fell = await land(...empty)
     assert.ok(Math.abs(fell.y - fell.bed) < 0.3, JSON.stringify(fell))

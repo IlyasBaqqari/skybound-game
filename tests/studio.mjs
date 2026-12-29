@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { loopWindow } from '../src/studio/music.js'
-import { openStudio } from './helpers/studio.mjs'
+import { launchBrowser } from './helpers/browser.mjs'
+import { findInScene, openStudio } from './helpers/studio.mjs'
 
 assert.deepEqual(
   loopWindow(
@@ -13,7 +14,8 @@ assert.deepEqual(
 )
 
 const studio = await openStudio()
-const { page, root, get, click, open, opened, said, save, set, drag, slide, shot, errors } = studio
+const { page, root, get, click, row, open, opened, said, save, set, drag, slide, shot, errors } =
+  studio
 const middle = [695, 430]
 try {
   // The menu comes first. Everything built in code is marked, and nothing else is.
@@ -39,7 +41,7 @@ try {
   assert.deepEqual(names, [
     'Platforms',
     'Gameplay',
-    'Land',
+    'Rocks',
     'Plants',
     'Buildings',
     'Decoration',
@@ -129,14 +131,18 @@ try {
   assert.equal(await get('roll').inputValue(), '15')
   await click('undo')
   await set('y', 108)
-  const placed = get('objects').locator('button')
+  // Every piece has a button to hide it. Copies share a row, so there are few enough here.
+  const placed = async () => {
+    await click('sceneTab')
+    return get('sceneAll').locator('.treeRow [data-act=hidden]').count()
+  }
   await click('clone')
   await click('undo')
-  assert.equal(await placed.count(), 1)
+  assert.equal(await placed(), 1)
   await click('redo')
-  assert.equal(await placed.count(), 2)
+  assert.equal(await placed(), 2)
   await click('delete')
-  assert.equal(await placed.count(), 1)
+  assert.equal(await placed(), 1)
   await click('terrainTab')
   await click('landBrushes')
   await get('brushes').getByText('Raise', { exact: true }).click()
@@ -179,7 +185,7 @@ try {
   await open('Highland Park')
   await said('with your saved draft')
   await click('sceneTab')
-  await get('objects').getByText('Timber deck').click()
+  await row('Timber deck').click()
   assert.equal(await get('y').inputValue(), '108')
   const height = 108 + Number(await get('h').inputValue())
   await click('play')
@@ -206,7 +212,7 @@ try {
     buffer: Buffer.from(JSON.stringify(broken)),
   })
   await said('Invalid Skybound Studio file')
-  assert.equal(await placed.count(), 1)
+  assert.equal(await placed(), 1)
   // Leaving asks about changes that aren't saved.
   await click('browse')
   await get('catalogue').locator('.openScene').filter({ hasText: 'Meadow Run' }).first().click()
@@ -223,15 +229,13 @@ try {
     await click('settingsTab')
     await get('shape').selectOption('Coin')
     await click('sceneTab')
-    await get('findOriginal').fill('collectible')
-    await get('originals').locator('button').first().click()
+    await findInScene(get, 'collectible')
     await set('x', 23)
     await click('delete')
     assert.match(await get('quota').textContent(), RegExp(total - 1 + ' / ' + total))
     await click('undo')
     assert.equal(await get('x').inputValue(), '23')
-    await get('findOriginal').fill(name === 'Highland Park' ? 'oak' : 'palm')
-    await get('originals').locator('button').first().click()
+    await findInScene(get, name === 'Highland Park' ? 'oak' : 'palm')
     await set('z', 32)
     await click('revert')
     await save()
@@ -242,11 +246,11 @@ try {
   await click('worldTab')
   await click('settingsTab')
   await click('course')
-  assert.equal(await placed.count(), 9)
   await click('sceneTab')
-  await get('objects').getByText('Timber deck · 1').click()
+  // The deck it starts on is already selected, so its row is open.
+  await row('Timber deck · 1').click()
   await click('measure')
-  await get('objects').getByText('Timber deck · 2').click()
+  await row('Timber deck · 2').click()
   assert.match(await get('report').textContent(), /Gap 4.0 m/)
   await shot('route')
   await click('play')
@@ -256,6 +260,17 @@ try {
   await click('back')
   await opened('Meadow Run')
   assert.deepEqual(errors, [])
+
+  // A file an ad blocker stops is reported, instead of loading forever.
+  const browser = await launchBrowser({ loading: true })
+  try {
+    const blocked = await browser.newPage()
+    await blocked.route('**/src/worlds/format/assets.js', (route) => route.abort())
+    await blocked.goto(page.url(), { waitUntil: 'commit' })
+    await blocked.locator('#loading.failed').getByText('An ad blocker may have').waitFor()
+  } finally {
+    await browser.close()
+  }
   console.log(
     'Studio passed: menu, assets, water, lava, undo, redo, music, save, export, reload, import, play and originals',
   )

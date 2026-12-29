@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { showDetail } from '../../worlds/shared/tokens.js'
+import { edgesOf } from '../../core/angled-shapes.js'
 import { dispose, colliders } from '../../worlds/format/assets.js'
 import { groundPads } from '../../worlds/format/gates.js'
 import { followSun, hazeAt } from '../../core/view.js'
@@ -70,11 +71,20 @@ export function createView(studio) {
       ...studio.draft.objects.filter((o) => o.solid).flatMap(colliders),
     ]) {
       if (!p.w || !p.d) continue
+      const color = p.studio ? 0x58ffab : 0xff8a45
+      if (p.faces) {
+        const lines = new T.BufferGeometry().setAttribute(
+          'position',
+          new T.Float32BufferAttribute(edgesOf(p).flat(2), 3),
+        )
+        boxes.add(new T.LineSegments(lines, new T.LineBasicMaterial({ color })))
+        continue
+      }
       const box = new T.Box3(
         new T.Vector3(p.x - p.w / 2, p.bottom ?? p.y - 0.35, p.z - p.d / 2),
         new T.Vector3(p.x + p.w / 2, p.y, p.z + p.d / 2),
       )
-      boxes.add(new T.Box3Helper(box, p.studio ? 0x58ffab : 0xff8a45))
+      boxes.add(new T.Box3Helper(box, color))
     }
   }
   $('collision').onchange = showCollision
@@ -103,7 +113,8 @@ export function createView(studio) {
   const count = (a, b, c, d) =>
     Number(studio.keys.has('Key' + a) || studio.keys.has(c)) -
     Number(studio.keys.has('Key' + b) || studio.keys.has(d))
-  let wasPlaying = false
+  let wasPlaying = false,
+    planted = null
   let last = 0
   let frames = 0
   let resolution = renderer.getPixelRatio()
@@ -129,7 +140,8 @@ export function createView(studio) {
     isolated = value
     game.blocks.parent.visible = !value
     for (const [id, m] of models)
-      if (m.parent === layer) m.visible = !value || !!studio.volume.terrain.find(id)
+      if (m.parent === layer)
+        m.visible = !studio.isHidden(id) && (!value || !!studio.volume.terrain.find(id))
     props.root.visible = !value
     stands.grove.visible = !value
     renderer.shadowMap.needsUpdate = true
@@ -149,10 +161,15 @@ export function createView(studio) {
     for (const r of game.rings) showDetail(r, camera.position)
     stands.sort(camera)
     if (studio.bare && !studio.painting && !studio.dragging) {
-      grass.plant([
-        ...studio.draft.objects.filter((o) => o.kind === 'Platform' && o.solid !== false),
-        ...groundPads(studio.draft),
-      ])
+      grass.plant(
+        [
+          ...studio.draft.objects.filter((o) => o.kind === 'Platform' && o.solid !== false),
+          ...groundPads(studio.draft),
+        ],
+        // The first time, there is nothing to leave standing.
+        planted === studio.draft.id,
+      )
+      planted = studio.draft.id
       studio.bare = false
     }
     if (grass.follow(orbit.target, camera)) invalidate()
@@ -177,6 +194,8 @@ export function createView(studio) {
     isolate(chrome.tool === 'terrainTab' && $('isolate').checked)
     if (wasPlaying) {
       layer.visible = true
+      studio.applySight()
+      studio.syncLand()
       studio.dev?.stop()
       invalidate()
       studio.volume.play(false)
@@ -234,6 +253,18 @@ export function createView(studio) {
       camera.position.add(delta)
     }
     orbit.update()
+    // Land that changed is drawn over a few frames when there is a lot of it.
+    if (studio.volume.catchUp(6)) invalidate()
+    else if (studio.liquidDue) {
+      studio.liquidDue = false
+      studio.basins.rebuild(true)
+      invalidate()
+    } else if (studio.finishing && !studio.painting) {
+      const finish = studio.finishing
+      studio.finishing = null
+      finish()
+      invalidate()
+    }
     if (studio.held && studio.painting && !studio.pointer && performance.now() >= studio.nextStamp)
       studio.pointer = studio.held
     if (studio.pointer && !studio.dragging && !studio.loading) {
@@ -242,7 +273,13 @@ export function createView(studio) {
     }
     if (!studio.brush && !studio.liquid) studio.ring.visible = false
     camera.updateMatrixWorld()
+    if (studio.sketchDue) {
+      studio.sketchDue = false
+      studio.sketchPieces()
+      renderer.shadowMap.needsUpdate = true
+    }
     studio.drawFaces(studio.mode === 'extrude')
+    studio.drawPieceHandles()
     draw()
     if (!$('nav').hidden) studio.minimap.draw()
     frames++

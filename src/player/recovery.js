@@ -29,7 +29,7 @@ export function createRecovery({
   abilities,
   chargeFX,
   collision,
-  height,
+  surface,
   water,
   session,
   controls,
@@ -40,7 +40,7 @@ export function createRecovery({
 }) {
   const { body, limbs, runner } = avatar
   const { below } = collision
-  const ragdoll = createRagdoll({ avatar, pos, collision, height, water, onSplash: spray.impact }),
+  const ragdoll = createRagdoll({ avatar, pos, collision, surface, water, onSplash: spray.impact }),
     hit = new T.Vector3()
   const { peakX, peakZ } = mountain
 

@@ -5,6 +5,7 @@
 //   shine    0 is matt, 1 is polished
 //   matter   how the game's own shading paints it
 //   covers   where that shading already draws the pattern: on flat 'faces', or 'always'
+//   high     what its top and its sides turn into on high land
 //   natural  the ground's shading draws it, so the pattern is only for pieces
 const make = (name, color, pattern, options) => ({
   name,
@@ -17,8 +18,16 @@ const make = (name, color, pattern, options) => ({
 const turf = { matter: 'turf', covers: 'always', natural: true },
   stone = { matter: 'stone', covers: 'always', natural: true }
 export const surfaces = {
-  grass: make('Grass', '#8cb14f', 'blades', { sides: 'dirt', ...turf }),
-  meadow: make('Dry meadow', '#bdb35a', 'blades', { sides: 'dirt', ...turf }),
+  grass: make('Grass', '#8cb14f', 'blades', {
+    sides: 'dirt',
+    high: ['#7f9c52', '#94877f'],
+    ...turf,
+  }),
+  meadow: make('Dry meadow', '#bdb35a', 'blades', {
+    sides: 'dirt',
+    high: ['#a59c5c', '#9a8a7c'],
+    ...turf,
+  }),
   jungle: make('Jungle grass', '#6fa95a', 'blades', { sides: 'rock', ...turf }),
   sand: make('Sand', '#e2ab66', 'ripples', { sides: 'sandstone', natural: true }),
   sandstone: make('Sandstone', '#c27a4c', 'layers', { natural: true }),

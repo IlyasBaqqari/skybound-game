@@ -87,21 +87,25 @@ export function createLanding({
         along * along * (3 - 2 * along) +
         pace * (along ** 3 - along * along) +
         0.55 * pace * (1 - high) * (along ** 3 - 2 * along * along + along)
-    pos.y = lerp(c.y, c.p.y, up) + 0.1 * (1 - high) * Math.sin(Math.PI * c.t) ** 2
-    pos[c.axis] = c.from - c.n * c.travel * Math.min(1, over)
+    pos.y = lerp(c.y, c.top, up) + 0.1 * (1 - high) * Math.sin(Math.PI * c.t) ** 2
+    pos.x = c.from.x - c.nx * c.travel * Math.min(1, over)
+    pos.z = c.from.z - c.nz * c.travel * Math.min(1, over)
     player.camY = T.MathUtils.damp(player.camY, pos.y, 10, dt)
     // Turn part of the way to the ledge. They keep heading wherever they were going.
-    const across = c.axis === 'x' ? 'z' : 'x',
-      side = c.axis === 'x' ? player.vz : player.vx,
+    const out = player.vx * c.nx + player.vz * c.nz,
       ahead = Math.max(0.1, Math.hypot(player.vx, player.vz)),
-      way = { [c.axis]: -c.n, [across]: (side / ahead) * lerp(1, 0.7, high) }
+      share = lerp(1, 0.7, high) / ahead,
+      way = {
+        x: (player.vx - out * c.nx) * share - c.nx,
+        z: (player.vz - out * c.nz) * share - c.nz,
+      }
     const angle = Math.atan2(-way.x, -way.z) - runner.rotation.y
     runner.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 12)
     // Hands plant on the platform just inside its lip, either side of the runner.
-    const lip = c.p[c.axis] + (c.n * (c.axis === 'x' ? c.p.w : c.p.d)) / 2,
-      yaw = runner.rotation.y,
-      right = { x: Math.cos(yaw), z: -Math.sin(yaw) }
-    c.hold ??= pos[across]
+    const yaw = runner.rotation.y,
+      right = { x: Math.cos(yaw), z: -Math.sin(yaw) },
+      // Only the part of it that runs along the lip.
+      off = right.x * c.nx + right.z * c.nz
     const planted = lerp(0.62, 0.76, high)
     c.running = c.t > planted
     if (c.running) {
@@ -114,13 +118,14 @@ export function createLanding({
       poses.stride(player.phase, speed)
     } else
       poses.climb(c.t, high, c.lead, (k) => ({
-        [c.axis]: lip - c.n * 0.09,
-        [across]: c.hold + k * right[across] * 0.36,
+        x: c.from.x - c.nx * (c.lip + 0.09) + k * (right.x - off * c.nx) * 0.36,
+        z: c.from.z - c.nz * (c.lip + 0.09) + k * (right.z - off * c.nz) * 0.36,
         y: c.p.y + 0.05,
       }))
     if (c.t === 1) {
       player.climb = null
-      finishLanding(c.p)
+      if (c.land) fieldFloor.y = c.top
+      finishLanding(c.land ? fieldFloor : c.p)
       player.apex = pos.y
       effects.approach = 0
     }

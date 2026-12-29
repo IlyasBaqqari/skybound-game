@@ -6,6 +6,9 @@ import { markers, pickupName } from '../../worlds/format/format.js'
 const clamp = T.MathUtils.clamp
 const round = (n) => Math.round(n * 100) / 100
 
+// What a saved group can hold.
+const saved = ['Platform', 'Prop', 'Terrain', 'Land']
+
 // The panel for whatever is selected: its name, place, size and kind.
 export function createInspector(studio) {
   const {
@@ -20,7 +23,6 @@ export function createInspector(studio) {
     isGroup,
     isLevel,
     kit,
-    landFields,
     lands,
     lookFields,
     models,
@@ -60,9 +62,12 @@ export function createInspector(studio) {
   }
   function fields() {
     const o = current()
-    $('work').classList.toggle('selected', !!o)
-    $('right').hidden = !o
-    outline.visible = !!o && !isArea()
+    // Land has a bar along the bottom instead of the panel.
+    const land = studio.isLand()
+    $('work').classList.toggle('selected', !!o && !land)
+    $('right').hidden = !o || land
+    studio.landBar(land)
+    outline.visible = !!o && !isArea() && !land
     if (!o) return
     const area = isArea(),
       source = native.entries.get(o.id),
@@ -84,8 +89,7 @@ export function createInspector(studio) {
     const show = (id, value) => ($(id).hidden = !value)
     show('areaDetails', area)
     show('platformConfig', style)
-    show('landConfig', o.kind === 'Terrain')
-    if (o.kind === 'Terrain') landFields(o)
+    show('oldLand', o.kind === 'Terrain')
     show('pitchField', !upright(o) && !fixedSize(o))
     show('rollField', !upright(o) && !fixedSize(o))
     show('ground', !area)
@@ -99,11 +103,11 @@ export function createInspector(studio) {
     )
     show('dimensions', !fixed)
     show('sizeTitle', !fixed)
-    $('sizeTitle').textContent = group ? 'Spread (m)' : 'Size (m)'
+    $('sizeTitle').textContent = group && !land ? 'Spread (m)' : 'Size (m)'
     show('groupConfig', group)
     show('memberConfig', !group && o.group)
-    $('rename').disabled = group
-    $('h').parentElement.hidden = group
+    $('rename').disabled = studio.selected === '*'
+    $('h').parentElement.hidden = group && !land
     if (group) groupFields()
     show('repeatField', o.kind === 'Prop')
     $('repeat').checked = !!o.repeat
@@ -114,7 +118,9 @@ export function createInspector(studio) {
       'saveVariant',
       !area &&
         !source?.root &&
-        (o.native || ['Platform', 'Prop', 'Replica', 'Terrain'].includes(o.kind)),
+        (o.native ||
+          ['Platform', 'Prop', 'Replica', 'Terrain', 'Land'].includes(o.kind) ||
+          (group && studio.bunch.list.every((item) => saved.includes(item.o.kind)))),
     )
     show('customise', !area && !o.removed && source?.p && !source.stand)
     $('partOf').textContent = studio.draft.world ? studio.routes.describe(o.id) : ''
@@ -128,6 +134,7 @@ export function createInspector(studio) {
         !style &&
         !fixed &&
         o.kind !== 'Terrain' &&
+        o.kind !== 'Land' &&
         !gameplay.includes(o.kind),
     )
     const [first = o] = group ? studio.bunch.list.map((item) => item.o) : []
@@ -165,9 +172,14 @@ export function createInspector(studio) {
     $('groupInfo').textContent =
       studio.bunch.list.length +
       (studio.bunch.list.length === 1 ? ' piece. ' : ' pieces. ') +
-      'Click any of them to edit just that one. Escape comes back to the group.'
+      (studio.selected === '*'
+        ? ''
+        : 'Click any of them to edit just that one. Escape comes back to the group.')
     $('groupSizeField').hidden = [...kinds].every((kind) => fixedSize({ kind }))
     $('groupSize').value = 100
+    const loose = studio.selected === '*'
+    $('regroup').hidden = !loose
+    $('ungroup').hidden = loose
     $('groupSizeOut').textContent = 'As placed'
   }
   let resizing = false
@@ -190,6 +202,7 @@ export function createInspector(studio) {
       })
       if (o.kind === 'Prop') props.move(o)
       else if (o.kind !== 'Terrain') positionAsset(models.get(o.id), o)
+      if (o.kind === 'Land') studio.sketchLandPieces()
     }
   }
   $('groupSize').onchange = () => {
@@ -200,8 +213,17 @@ export function createInspector(studio) {
     if (!isGroup()) return
     change()
     for (const { o } of studio.bunch.list)
-      if (o.kind === 'Terrain') o.seed = randomSeed()
+      if (o.kind === 'Terrain' || o.kind === 'Land') o.seed = randomSeed()
       else o.yaw = Math.random() * 360
+    redraw()
+  }
+  // Pieces picked one by one become a group that stays.
+  $('regroup').onclick = () => {
+    if (studio.selected !== '*') return
+    change()
+    const group = studio.uid('group')
+    for (const { o } of studio.bunch.list) o.group = group
+    studio.selected = group
     redraw()
   }
   $('ungroup').onclick = () => {
@@ -247,7 +269,10 @@ export function createInspector(studio) {
     }
     commitSource()
     // Neighbours and water settle around a land shape once it has moved.
-    if (o.kind === 'Terrain') {
+    if (o.kind === 'Land') {
+      positionAsset(models.get(o.id), o)
+      syncLand()
+    } else if (o.kind === 'Terrain') {
       syncLand()
       for (const land of lands()) positionAsset(models.get(land.id), land)
     } else positionAsset(models.get(o.id), o)
@@ -266,7 +291,22 @@ export function createInspector(studio) {
   }
   editPlatform('guides', (o, value) => (o.guides = value))
   editPlatform('ink', (o, value) => (o.ink = value))
-  $('saveVariant').onclick = () => studio.variants.save(current())
+  $('saveVariant').onclick = () => {
+    if (!isGroup()) return studio.variants.save(current())
+    const { x, y, z } = current(),
+      list = studio.bunch.list.map(({ o }) => o)
+    studio.variants.save({
+      kind: 'Group',
+      name: studio.groups.titleOf(list),
+      x: 0,
+      y: 0,
+      z: 0,
+      w: 1,
+      h: 1,
+      d: 1,
+      pieces: list.map(({ id, group, ...o }) => ({ ...o, x: o.x - x, y: o.y - y, z: o.z - z })),
+    })
+  }
   $('marksOn').onchange = () => {
     change()
     studio.sourceObject.hideMarks = !$('marksOn').checked
@@ -281,6 +321,11 @@ export function createInspector(studio) {
       const o = current()
       if (!o) return
       change()
+      if (k === 'rename' && isGroup()) {
+        const name = $(k).value.trim()
+        if (name) studio.draft.groups = { ...studio.draft.groups, [studio.selected]: name }
+        return redraw()
+      }
       if (k === 'rename') o.name = $(k).value.trim() || o.kind
       else if (k === 'solid') o.solid = $(k).checked
       else if (fixedSize(o) && 'whd'.includes(k)) return

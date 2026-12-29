@@ -2,8 +2,9 @@ import { createSteering } from './steering.js'
 import { createJumps } from './jumps.js'
 import { createWalls } from './walls.js'
 import { mechanics } from '../core/mechanics.js'
+import { over } from '../core/angled-shapes.js'
 import { curves, contactCurve, slideCurve } from '../core/curves.js'
-import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
+import { lavaLevel } from '../worlds/shared/lava.js'
 import { gravityFor, hardFall } from './flight-limits.js'
 import { toast } from '../ui/hud.js'
 import { footfall } from './gait.js'
@@ -44,6 +45,9 @@ export function createLocomotion({
     edgeReady,
     nearbyWall,
     HEAD_HEIGHT,
+    baseAt,
+    readGround,
+    meetRoof,
     STEP_HEIGHT,
     move,
     localPlatforms,
@@ -51,6 +55,7 @@ export function createLocomotion({
     canStep,
     below,
     canRespawnHere,
+    openLand,
   } = collision
   const { height } = surface
   const { wet, waterAt, deepWater } = water
@@ -68,7 +73,7 @@ export function createLocomotion({
     feedback,
     terrain,
   })
-  const { tryVault, runBend, runWall, wallKick } = createWalls({ actor, signals })
+  const { tryVault, runBend, runWall, wallKick } = createWalls({ actor, signals, openLand })
   const {
     checkFooting,
     slide,
@@ -105,7 +110,10 @@ export function createLocomotion({
         const p = player.ground
         if (
           p === fieldFloor ||
-          (Math.abs(pos.x - p.x) < p.w / 2 - 0.14 && Math.abs(pos.z - p.z) < p.d / 2 - 0.14)
+          (p.faces && over(p, pos.x, pos.z, -0.14)) ||
+          (!p.faces &&
+            Math.abs(pos.x - p.x) < p.w / 2 - 0.14 &&
+            Math.abs(pos.z - p.z) < p.d / 2 - 0.14)
         )
           player.safe = { x: pos.x, y: pos.y, z: pos.z, surface: p }
       }
@@ -126,10 +134,11 @@ export function createLocomotion({
     return stride
   }
   // Any solid wall ends a Super Run in an explosion, however slight the touch.
-  function hitWall(axis, delta = 0) {
+  function hitWall(axis, delta = 0, way = null) {
     if (!powerState.surfTime || player.crash || player.flight || race.won) return false
     const out = new T.Vector3()
-    if (axis) out[axis] = -Math.sign(delta)
+    if (way) out.set(way.x, 0, way.z)
+    else if (axis) out[axis] = -Math.sign(delta)
     wreck('wall', axis ? out : undefined)
     return true
   }
@@ -194,12 +203,9 @@ export function createLocomotion({
     )
   }
   function checkCeiling(p, lastY) {
-    if (
-      p.bottom !== undefined &&
-      lastY + HEAD_HEIGHT <= p.bottom &&
-      pos.y + HEAD_HEIGHT > p.bottom
-    ) {
-      pos.y = p.bottom - HEAD_HEIGHT
+    const base = baseAt(p, pos)
+    if (base !== undefined && lastY + HEAD_HEIGHT <= base && pos.y + HEAD_HEIGHT > base) {
+      pos.y = base - HEAD_HEIGHT
       player.vy = 0
     }
   }
@@ -209,6 +215,8 @@ export function createLocomotion({
     for (const p of localPlatforms()) {
       if (!inside(p)) continue
       checkCeiling(p, lastY)
+      // A sloping top is ground, like a hill.
+      if (p.sloped) continue
       if ((canWalkOnto(p, lastY) || (lastY >= p.y && pos.y <= p.y)) && (!floor || p.y > floor.y))
         floor = p
     }
@@ -551,12 +559,17 @@ export function createLocomotion({
     // Don't run back up a bank only to slide off it again, over and over. Jumping
     // onto one is fine, and slides back down. Decks above a bank are no part of it.
     if (player.ground && player.ground !== fieldFloor) player.repelled = false
-    else if (player.ground && !powerState.surfTime && (player.repelled || wet(lastX, lastZ)))
+    else if (
+      player.ground &&
+      !powerState.surfTime &&
+      ((player.repelled && !surface.grid.shaped) || wet(lastX, lastZ))
+    )
       player.repelled = holdAtBank(lastX, lastZ) && player.repelled
     player.vy -= gravityFor(powerState) * dt
     pos.y += player.vy * dt
-    surface.grid.volumeContact?.(pos, player, lastX, lastY, lastZ, dt, powerState.surfTime > 0)
-    fieldFloor.y = height(pos.x, pos.z)
+    const settled = openLand.settle(lastX, lastY, lastZ)
+    if (meetRoof(lastX, lastY, lastZ)) return
+    readGround()
     const strideDistance = Math.hypot(pos.x - lastX, pos.z - lastZ)
     const level = waterAt(pos.x, pos.z)
     const overWater = fieldFloor.y < level && wet(pos.x, pos.z)
@@ -575,6 +588,7 @@ export function createLocomotion({
     if (grip && rise > 0 && powerState.surfTime > 0)
       powerState.surfTime = Math.max(0.001, powerState.surfTime - rise * climbDrain(slope))
     if (
+      !settled &&
       !grip &&
       // Meeting a hillside in the air during a Super Run lands on it.
       !(powerState.surfTime > 0 && slope <= mechanics.superRun.climbLimit) &&
@@ -589,7 +603,9 @@ export function createLocomotion({
       if (player.crash) return
     }
     let floor = platformFloor(lastY)
-    if (mechanics.lava.burns && region.isles && atLava(pos.x, pos.z) && pos.y <= lavaY) return
+    // Where a slope starts on a deck, it's the slope they walk up.
+    if (floor && fieldFloor.piece && fieldFloor.y > floor.y) floor = null
+    if (mechanics.lava.burns && pos.y <= lavaLevel(region, pos.x, pos.z)) return
     if (!floor && !player.ground) floor = gateLanding(lastY)
     if (player.vy <= 0 && (pos.y <= level || grip) && (!floor || floor.y < level) && overWater) {
       if (powerState.surfTime > 0) {
@@ -602,7 +618,7 @@ export function createLocomotion({
     }
     // A face too steep to slide down can't be landed on either.
     if (!floor && !player.ground && !powerState.surfTime && pos.y <= fieldFloor.y && slipDown()) {
-      fieldFloor.y = height(pos.x, pos.z)
+      readGround()
     } else if (
       !floor &&
       (grip ||

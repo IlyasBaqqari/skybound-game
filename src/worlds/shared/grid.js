@@ -33,9 +33,16 @@ export function createGrid({ region }) {
           heights[k + grid.stride] * (1 - a)
     return y
   }
-  function height(x, z) {
+  // The land here. Where it has layers, `from` is the height to look down from, or the
+  // runner's own.
+  function land(x, z, from) {
     const y = baseHeight(x, z)
-    return grid.volumeFloor?.(x, z, y) ?? y
+    return grid.volumeFloor?.(x, z, y, from) ?? y
   }
-  return { wideGrid, localX, localZ, grid, heights, flooded, axisIndex, height, baseHeight }
+  // What there is to stand on: the land, or the sloping top of a piece on it.
+  function height(x, z, from) {
+    const y = land(x, z, from)
+    return grid.pieceFloor?.(x, z, y, from) ?? y
+  }
+  return { wideGrid, localX, localZ, grid, heights, flooded, axisIndex, height, land, baseHeight }
 }

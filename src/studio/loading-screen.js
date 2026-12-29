@@ -51,6 +51,12 @@ window.onerror = window.onunhandledrejection = (event) => {
   const detail = screen?.querySelector('.error small')
   if (detail) detail.textContent ||= event.reason?.message ?? event.message ?? String(event)
 }
+// A file that never arrives, as when an ad blocker dislikes its name, only shows up here.
+addEventListener('error', ({ target }) => {
+  if (target.tagName !== 'SCRIPT') return
+  const message = 'A file didn’t load. An ad blocker may have stopped it.'
+  window.onerror?.({ message })
+}, true)
 </script>`
 
 export function studioLoading(html) {

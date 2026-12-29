@@ -1,4 +1,4 @@
-import { atLava, lavaY } from '../worlds/solara-isles/isles.js'
+import { lavaLevel } from '../worlds/shared/lava.js'
 import { portalAt } from '../worlds/shared/portal.js'
 import { legacyCount, worlds } from '../worlds/registry.js'
 
@@ -11,13 +11,13 @@ export function createWarp(game) {
   const UNSAFE_KINDS = new Set(['ramp', 'tree', 'pad', 'bend'])
 
   function isWalkablePlatform(p) {
-    if (!p || UNSAFE_KINDS.has(p.kind) || p.wall || p.rail || p.railSide) return false
+    if (!p || UNSAFE_KINDS.has(p.kind) || p.wall || p.rail || p.railSide || p.sloped) return false
     if (p.radius) return p.radius >= 1.6
     return p.w >= 2.2 && p.d >= 2.2
   }
 
   function isPlatformOverlappingHoriz(p, x, z, pad = 0.42) {
-    if (p.kind === 'bend') return collision.inside(p, { x, y: p.y, z })
+    if (p.kind === 'bend' || p.faces) return collision.inside(p, { x, y: p.y, z })
     if (p.radius) return Math.hypot(x - p.x, z - p.z) < p.radius + pad
     if (p.w == null || p.d == null) return false
     return Math.abs(x - p.x) < p.w / 2 + pad && Math.abs(z - p.z) < p.d / 2 + pad
@@ -29,9 +29,8 @@ export function createWarp(game) {
     if (Math.abs(x) >= limit || Math.abs(z) >= limit) return false
 
     // Never stand on or near lava; only allow elevated walkable decks over the caldera.
-    if (region.isles && atLava(x, z)) {
-      if (!floorPlatform || y <= lavaY + 3) return false
-    }
+    const lava = lavaLevel(region, x, z)
+    if (lava !== undefined && (!floorPlatform || y <= lava + 3)) return false
 
     const groundY = surface.height(x, z)
     const waterY = water.waterAt(x, z)

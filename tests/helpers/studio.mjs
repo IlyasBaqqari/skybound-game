@@ -52,6 +52,8 @@ export async function openStudio({ viewport = { width: 1390, height: 860 } } = {
       },
       opened: (title) =>
         page.waitForFunction((s) => document.title === 'Skybound Studio · ' + s, title),
+      // A row of the scene list, by name.
+      row: (name) => sceneRows(get).filter({ hasText: name }).first(),
       // The short message at the bottom.
       said: (text) => get('status').filter({ hasText: text }).waitFor({ state: 'attached' }),
       async open(title) {
@@ -93,6 +95,17 @@ export async function openStudio({ viewport = { width: 1390, height: 860 } } = {
     await server.close()
     throw e
   }
+}
+
+const sceneRows = (get) => get('sceneAll').locator('.treeRow:not(.sectionRow)')
+// Search the scene list and select one of the pieces it finds.
+export async function findInScene(get, text, index = 0) {
+  await get('findPlaced').fill(text)
+  const rows = sceneRows(get),
+    single = rows.filter({ hasNot: get('sceneAll').page().locator('button.turn') })
+  while ((await single.count()) <= index)
+    await rows.locator('button[aria-label="Open"]').first().click()
+  await single.nth(index).click()
 }
 
 // Answers Studio's file requests as its server does.

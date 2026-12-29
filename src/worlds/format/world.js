@@ -145,6 +145,7 @@ export function createFileWorlds(game) {
       base: groundOf(draft.world),
       baseColor: draft.world.ground.color,
       baseEffect: draft.world.ground.effect,
+      made: region.shelf?.made,
     })
     for (const o of of('Collectible')) {
       const area = navigation.areaAt(o),

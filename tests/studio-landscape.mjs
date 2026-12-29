@@ -26,6 +26,7 @@ try {
   await get('busy').waitFor({ state: 'hidden' })
 
   await click('terrainTab')
+  await click('landScape')
   const plain = await print()
   await root.locator('[data-preset="mountains"]').click()
   await settle()
@@ -78,7 +79,7 @@ try {
   await click('islandsAdd')
   await settle()
   assert.equal(await root.locator('.layer').count(), 2)
-  for (const name of ['Size', 'Top', 'Sides', 'Layout']) await tab(name).click()
+  for (const name of ['Size', 'Look', 'Layout']) await tab(name).click()
   await slide('island-count', 5)
   await click('scapeArea')
   await settle()

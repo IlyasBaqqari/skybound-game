@@ -1,4 +1,5 @@
 import { MathUtils, Vector3 } from 'three'
+import { touches } from './angled-shapes.js'
 import { mechanics } from './mechanics.js'
 
 const { damp, lerp, smoothstep } = MathUtils
@@ -117,9 +118,13 @@ export class FollowCamera {
     const solid = this.solid()
     if (solid) {
       if (solid(point.x, point.y, point.z)) return true
-    } else if (point.y < this.height(point.x, point.z) + 0.25) return true
+    } else if (point.y < this.height(point.x, point.z, point.y) + 0.25) return true
     for (const p of this.localPlatforms(point)) {
       if (p.kind === 'tree') continue
+      if (p.faces) {
+        if (touches(p, point.x, point.y, point.z, 0.18)) return true
+        continue
+      }
       if (p.bottom !== undefined ? point.y < p.bottom : p.kind === 'bridge' && point.y < p.y - 1)
         continue
       if (point.y < p.y + 0.16 && this.inside(p, point)) return true
@@ -144,7 +149,7 @@ export class FollowCamera {
     // Easing in can't leave it under the ground, as when they tumble past the foot of a hill.
     if (open < this.reach) {
       const { x, y, z } = sample.copy(aim).lerp(camera.position, this.reach)
-      if (y < this.height(x, z) + mechanics.camera.near.tight) this.reach = open
+      if (y < this.height(x, z, y) + mechanics.camera.near.tight) this.reach = open
     }
     if (this.reach > 0.999) return
     camera.position.lerpVectors(aim, camera.position, this.reach)

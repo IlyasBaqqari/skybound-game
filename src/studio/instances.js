@@ -18,7 +18,8 @@ function around({ shape, data, count }) {
   return all
 }
 // Clear `bounds` on the list whenever a copy moves.
-export function hitCopies(list, ray) {
+// `skip` says which copies the ray goes through.
+export function hitCopies(list, ray, skip = () => false) {
   const { shape, data, count } = list
   if (!shape.boundingSphere) shape.computeBoundingSphere()
   list.bounds ??= around(list)
@@ -33,7 +34,7 @@ export function hitCopies(list, ray) {
     if (!ray.intersectsSphere(ball)) continue
     probe.matrixWorld.copy(matrix)
     const [found] = caster.intersectObject(probe, false)
-    if (found && (!best || found.distance < best.distance)) best = { ...found, n }
+    if (found && (!best || found.distance < best.distance) && !skip(n)) best = { ...found, n }
   }
   return best
 }

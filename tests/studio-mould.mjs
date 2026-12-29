@@ -14,6 +14,11 @@ async function brush(name) {
   await click('landBrushes')
   await get('brushes').getByText(name, { exact: true }).click()
 }
+async function along(way) {
+  const more = root.locator('details:has(#' + way + ')')
+  if (!(await more.evaluate((el) => el.open))) await more.locator('summary').click()
+  await click(way)
+}
 try {
   await click('newWorld')
   await get('newName').fill('Clay')
@@ -26,6 +31,7 @@ try {
   await drag([560, 380], [840, 380])
   await shot('grow')
   await brush('Dig')
+  await along('alongLand')
   await drag([560, 560], [840, 560])
   await shot('dig')
   await save()
@@ -56,28 +62,54 @@ try {
   await click('undo')
   await save()
   assert.equal(saved().dug.length, 2)
+  // A playtest starts from the land as it stands, so it has to follow every edit.
+  const [x, y, z] = dug[2].path[Math.floor(dug[2].path.length / 2)]
+  await click('play')
+  assert.ok(Math.abs((await probe('height', x, z)) - y) < 0.05, 'undone in the playtest too')
+  await click('back')
 
-  // A sphere is a land shape of its own, and both brushes work on its side.
+  // Dig goes straight where you look, however the land lies, and its edge can be uneven.
+  await brush('Dig')
+  await along('alongView')
+  await get('uneven').fill('0.8')
+  await get('jagged').fill('0.5')
+  await page.mouse.move(1000, 700)
+  await page.mouse.down()
+  await page.mouse.move(1060, 700, { steps: 5 })
+  await page.mouse.up()
+  await shot('dig-along-view')
+  await save()
+  const looked = saved().dug.at(-1)
+  assert.equal(looked.uneven, 0.8)
+  assert.equal(looked.jagged, 0.5)
+  assert.ok(looked.seed >= 0, 'the same bumps come back')
+  assert.ok(looked.path[0][4] < 0.9, 'digs the way you look ' + looked.path[0])
+  await click('undo')
+  await along('alongLand')
+
+  // Both brushes work on the side of a rock.
+  await click('terrainTab')
   await click('landShapes')
-  await get('shapeCards').locator('button', { hasText: 'Sphere' }).click()
+  await get('shapeCards').locator('[data-asset="piece-ball"]').click()
+  await get('hint').getByText('Place').waitFor()
   await page.mouse.click(1000, 400)
-  await get('inspector').waitFor()
+  await get('landBar').waitFor()
   await page.keyboard.press('Escape')
-  await shot('sphere')
+  await shot('rock')
   await brush('Dig')
   await page.mouse.move(1000, 330)
   await page.mouse.down()
   await page.waitForTimeout(900)
   await page.mouse.up()
-  await shot('sphere-dug')
+  await shot('rock-dug')
   await save()
-  assert.equal(saved().terrain[0].shape, 'sphere')
+  assert.equal(saved().pieces[0].shape, 'ball')
   const hole = saved().dug.at(-1)
   assert.equal(saved().dug.length, 3)
   assert.ok(hole.strength > 3.2, 'holding still goes deeper')
-  assert.ok(hole.path[0][4] < 0.95, 'faces the way the sphere does')
+  assert.ok(hole.path[0][4] < 0.95, 'faces the way the rock does')
   assert.deepEqual(errors, [])
-  console.log('Studio clay passed: even strokes, back and forth, undo, files, sphere')
+  console.log('Studio digging passed: even strokes, back and forth, undo, files, rocks')
 } catch (e) {
   await shot('failed-mould')
   throw e

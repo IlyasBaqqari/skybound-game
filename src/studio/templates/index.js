@@ -3,7 +3,7 @@ import { landOf } from '../../worlds/format/landscape.js'
 import { chance, noise } from '../../worlds/format/noise.js'
 import { propModel, propStyles } from '../../worlds/format/styles.js'
 import { makeIslands } from '../../worlds/format/islands.js'
-import { createTerrain } from '../../worlds/format/terrain.js'
+import { createLandPieces } from '../../worlds/format/land-pieces.js'
 import { dressLand, landscapes, skyIslands } from '../landscape/presets.js'
 import { starterCourse } from '../starter-course.js'
 import testWorld from './test-world.json'
@@ -100,7 +100,7 @@ export const templates = {
     name: 'Sky islands',
     about: 'Floating land over a floor of clouds.',
     climate: 'highland',
-    land: { around: ['clouds', -30], islands: { count: 34, size: 34, rise: 46, hills: 0.25 } },
+    land: { around: ['clouds', -30], islands: { count: 34, size: 34, rise: 46 } },
     seed: 4,
     sky: { preset: 'clear', edge: { kind: 'floating' } },
     plants: { 'highland-2': 70, 'highland-3': 40, ...meadow },
@@ -120,9 +120,9 @@ export const templates = {
   },
   test: {
     name: 'Test world',
-    about: 'Every platform, prop, material and land shape, laid out to try moves on.',
+    about: 'Every platform, prop, material and land piece, laid out to try moves on.',
     only: 'world',
-    fixed: true,
+    fixed: testWorld,
   },
 }
 
@@ -130,7 +130,7 @@ export const templates = {
 export function fromTemplate(id, options) {
   const plan = templates[id]
   if (plan.fixed)
-    return read({ ...structuredClone(testWorld), id: options.id, name: options.name })
+    return read({ ...structuredClone(plan.fixed), id: options.id, name: options.name })
   if (plan.plain) {
     const file = emptyWorld(options)
     return read(id === 'course' ? starterCourse(file) : file)
@@ -154,7 +154,7 @@ export function fromTemplate(id, options) {
     start = draft.objects.find((o) => o.kind === 'Start')
   // Without ground, start on the biggest island near the middle.
   const home = draft.objects
-    .filter((o) => o.kind === 'Terrain')
+    .filter((o) => o.kind === 'Land')
     .sort((a, b) => worth(b) - worth(a))[0]
   ;[start.x, start.z] = home ? [home.x, home.z] : draft.land.clearing.at
   start.y = top(start.x, start.z) ?? ground.height
@@ -183,20 +183,17 @@ const worth = (o) => Math.min(o.w, o.d) - Math.hypot(o.x, o.z) / 12
 function topsOf(draft, limit) {
   const { sea, below } = draft.world.ground,
     heightAt = landOf(draft, limit),
-    islands = draft.objects.filter((o) => o.kind === 'Terrain'),
-    terrain = createTerrain(),
+    pieces = createLandPieces(),
     floor = sea ?? below?.at ?? -Infinity
-  terrain.set(islands)
+  pieces.set(draft.objects.filter((o) => o.kind === 'Land'))
   return (x, z) => {
     let best = heightAt(x, z)
     if (best < floor + 1.2) best = null
-    for (const { id } of islands) {
-      const p = terrain.find(id),
-        [lx, lz] = p.local(x, z),
-        d = p.depthAt(lx, lz)
-      // Stay in from the rim, where the top falls away.
-      if (d > 1.5) best = Math.max(best ?? -Infinity, p.top(d, lx, lz))
-    }
+    const here = pieces.near(x, z)
+    // Stay in from the rim, where the land is thin.
+    if (here)
+      for (const { hi, lo } of pieces.column(here, x, z, best ?? floor).parts)
+        if (hi - lo > 2) best = Math.max(best ?? -Infinity, hi)
     return best
   }
 }

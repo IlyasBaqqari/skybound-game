@@ -1,11 +1,25 @@
 import * as T from 'three'
 import { catalog, gameplay } from '../../worlds/format/assets.js'
 import { objectLimit, pickupName } from '../../worlds/format/format.js'
+import { isHollow } from '../../worlds/format/land-pieces.js'
 import { scatterSpots } from '../groups.js'
 import { trainingRoute } from '../routes.js'
 
 const clamp = T.MathUtils.clamp
 const vec = (v) => ({ x: v.x, y: v.y, z: v.z })
+// How far above where you click land goes. Islands hang in the air, rocks are sunk in a little,
+// and hollows are centred on the spot, so that they open where you clicked. A basin has its
+// rim there.
+const restOf = ({ shape, h }) =>
+  shape === 'island'
+    ? 22
+    : shape === 'pool'
+      ? -h
+      : isHollow(shape)
+        ? -0.45 * h
+        : shape === 'ball'
+          ? -0.12 * h
+          : 0
 
 // Places new pieces, one at a time or scattered as a group.
 export function createPlacing(studio) {
@@ -77,9 +91,15 @@ export function createPlacing(studio) {
     notify('Practice route ready · Play here starts on deck 1')
   }
   // Scatter places many at once. Props are cheap to draw, the rest less so.
-  const scattered = ['Platform', 'Prop', 'Terrain', 'Replica', ...gameplay]
+  const scattered = ['Platform', 'Prop', 'Terrain', 'Land', 'Replica', ...gameplay]
   const scatterMost = (kind) =>
-    kind === 'Prop' ? 2000 : kind === 'Terrain' ? 40 : kind === 'Replica' ? 100 : 300
+    kind === 'Prop'
+      ? 2000
+      : kind === 'Terrain' || kind === 'Land'
+        ? 40
+        : kind === 'Replica'
+          ? 100
+          : 300
   let many = false
   const spreading = () =>
     many &&
@@ -112,7 +132,7 @@ export function createPlacing(studio) {
     $('apartOut').textContent = apart ? apart + ' m' : 'Any'
     $('varyOut').textContent = vary ? '± ' + Math.round(vary * 100) + '%' : 'None'
     $('scatterNote').textContent =
-      'Pick an asset, then click the ground. It lands as one group. Up to 2,000 props, 300 platforms or pickups, or 40 land shapes at once.'
+      'Pick an asset, then click the ground. It lands as one group. Up to 2,000 props, 300 platforms or pickups, or 40 land pieces at once.'
   }
   $('placeOne').onclick = () => setMany(false)
   $('placeMany').onclick = () => setMany(true)
@@ -124,7 +144,30 @@ export function createPlacing(studio) {
   for (const id of ['scatter', 'radius', 'apart', 'vary']) $(id).oninput = scatterText
   $('scatter').onchange = () => ($('scatter').value = spread().count)
   setMany(false)
+  // A saved group, put down as it was saved.
+  function placeGroup(point, repeat) {
+    const saved = studio.variant
+    if (studio.draft.objects.length + saved.pieces.length > objectLimit)
+      return notify('No room for more of these here')
+    change()
+    const used = names(),
+      group = uid('group', used)
+    for (const one of saved.pieces) {
+      const o = { ...structuredClone(one), group }
+      o.x += point.x
+      o.y += point.y
+      o.z += point.z
+      o.id = uid(o.style ?? o.shape ?? o.kind, used)
+      studio.draft.objects.push(o)
+    }
+    // A ready-made one has a name of its own.
+    if (saved.called) studio.draft.groups = { ...studio.draft.groups, [group]: saved.called }
+    studio.selected = group
+    redraw()
+    if (repeat) chooseVariant(saved, 'Group')
+  }
   function place(point, repeat) {
+    if (studio.asset === 'Group') return placeGroup(point, repeat)
     if (studio.asset === 'Out of bounds') return studio.areas.drop(point)
     if (studio.asset === 'Collectible' && !studio.draft.world && !session.mode) {
       if (!studio.relocate) return
@@ -202,10 +245,11 @@ export function createPlacing(studio) {
       if (group && wanted.turn)
         o.yaw = def.solid ? Math.floor(Math.random() * 4) * 90 : Math.round(Math.random() * 72) * 5
       if (group === undefined) delete o.group
-      if (kind === 'Terrain') {
+      if (kind === 'Terrain' || kind === 'Land') {
         if (group) o.seed = randomSeed()
         else o.seed ??= randomSeed()
       }
+      if (kind === 'Land') o.y += restOf(o)
       studio.draft.objects.push(o)
       studio.selected = group ?? o.id
     })

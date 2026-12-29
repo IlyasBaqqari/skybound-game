@@ -367,7 +367,7 @@ const recovery = createRecovery({
   abilities,
   chargeFX,
   collision,
-  height,
+  surface,
   water,
   session,
   controls,
@@ -569,6 +569,7 @@ const flightGearControls = createFlight({
 // Levels built from a file run their own course.
 const levelCourse = createCourse({
   region,
+  platforms,
   race,
   trials,
   player,
@@ -576,7 +577,7 @@ const levelCourse = createCourse({
   terrain,
   transition,
   recovery,
-  nearDeck,
+  gates,
   feedback,
 })
 const { turn, boundaries } = createEdges({

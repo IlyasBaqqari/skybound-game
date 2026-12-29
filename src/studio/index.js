@@ -37,8 +37,11 @@ import { createCamera } from './editor/camera.js'
 import { createLand } from './editor/land.js'
 import { createSelection } from './editor/selection.js'
 import { createSceneList } from './editor/scene-list.js'
+import { createSight } from './editor/sight.js'
 import { createLook } from './editor/look.js'
-import { createLandPanel } from './editor/land-panel.js'
+import { createLandforms } from './editor/landforms.js'
+import { createPieceHandles } from './editor/piece-handles.js'
+import { createPiecePanel } from './editor/piece-panel.js'
 import { createInspector } from './editor/inspector.js'
 import { createHandles } from './editor/handles.js'
 import { createActions } from './editor/actions.js'
@@ -120,6 +123,7 @@ export async function createStudio(game) {
     audio,
     test,
     kit,
+    thumbnail,
     native,
     props,
     mask,
@@ -166,9 +170,10 @@ export async function createStudio(game) {
 
     // The selected id. Originals, areas and groups are edited through a stand-in.
     selected: null,
+    // Several picked together. While they are, the selected id is `*`.
+    picks: new Set(),
     sourceObject: null,
     bunch: null,
-    sourcePage: 0,
     measuring: null,
     dragging: false,
 
@@ -179,8 +184,8 @@ export async function createStudio(game) {
     relocate: null,
     brush: '',
     liquid: '',
-    // The page of the terrain tool: scape, brushes or shapes.
-    landPageName: 'scape',
+    // The page of the terrain tool: shapes, brushes or scape.
+    landPageName: 'shapes',
 
     // The stroke being painted.
     pointer: null,
@@ -214,10 +219,13 @@ export async function createStudio(game) {
   createLand(studio)
   createSelection(studio)
   createSceneList(studio)
+  createSight(studio)
   createLook(studio)
-  createLandPanel(studio)
+  createPiecePanel(studio)
   createInspector(studio)
   createHandles(studio)
+  createPieceHandles(studio)
+  createLandforms(studio)
   createActions(studio)
   createSettings(studio)
   createDocuments(studio)
@@ -256,6 +264,7 @@ export async function createStudio(game) {
 
   studio.groups = createGroups({
     getDraft: () => studio.draft,
+    picks: () => studio.picks,
     height: (x, z) => surface.height(x, z),
   })
   studio.files = createFiles()
@@ -279,6 +288,7 @@ export async function createStudio(game) {
     change,
     select,
     show,
+    focus,
     notify,
     redraw,
     newId: uid,
@@ -387,7 +397,22 @@ export async function createStudio(game) {
     closed: () => studio.setDirty(false),
     notify,
   })
-  studio.volume = volumes(game, () => studio.draft)
+  // The land and its shapes as they stand, for a playtest to start from.
+  region.shelf = {
+    shapes: () =>
+      new Map(
+        studio.draft.objects
+          .filter((o) => o.kind === 'Terrain')
+          .map(({ id }) => [id, models.get(id)?.children[0]?.geometry])
+          // One cut by a stroke that isn't finished has to be built again.
+          .filter(([, geometry]) => geometry && geometry.userData.used === undefined),
+      ),
+  }
+  studio.volume = volumes(
+    game,
+    () => studio.draft,
+    (o) => test.active || !studio.isHidden(o.id),
+  )
   studio.minimap = createMinimap(game, {
     $,
     getDraft: () => studio.draft,

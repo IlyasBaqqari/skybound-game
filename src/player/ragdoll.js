@@ -1,5 +1,6 @@
 import { mechanics } from '../core/mechanics.js'
 import { inCurve } from '../core/curves.js'
+import { nearestFace, over, WALL } from '../core/angled-shapes.js'
 import * as T from 'three'
 
 // A limp runner, thrown by whatever speed they hit the ground with. Fourteen points held
@@ -76,9 +77,10 @@ const ROUNDS = 6,
   vectors = (n) => Array.from({ length: n }, () => new T.Vector3())
 
 // `onSplash` hears where they went into the water, its level and the drop that would match.
-export function createRagdoll({ avatar, pos, collision, height, water, onSplash }) {
+export function createRagdoll({ avatar, pos, collision, surface, water, onSplash }) {
   const { runner, body, limbs, head, trunk } = avatar,
-    { localPlatforms, inside } = collision
+    { localPlatforms, inside } = collision,
+    { height, grid } = surface
   const points = vectors(COUNT),
     // Where each was a step ago, which is also how fast it's going.
     last = vectors(COUNT),
@@ -196,12 +198,30 @@ export function createRagdoll({ avatar, pos, collision, height, water, onSplash 
     was.x += x * back
     was.z += z * back
   }
+  // Caves have roofs and hanging sides.
+  function underRoof(p, was, r) {
+    const low = { x: p.x, y: p.y - r, z: p.z }
+    if (!grid.volumeContact(low, { x: was.x, y: was.y - r, z: was.z }, 2 * r, 0)) return
+    p.set(low.x, low.y + r, low.z)
+  }
+  // The same for an angled piece: out by its nearest face. Sloping tops are ground already.
+  function keepOutOf(p, i, at, r) {
+    if (!p.sloped && last[i].y >= p.y + r - 0.12)
+      return over(p, at.x, at.z, 0.23) && lift(i, p.y + r - at.y)
+    const face = nearestFace(p, at.x, at.y, at.z, r)
+    if (!face) return
+    const { x, y, z, depth } = face,
+      flat = Math.hypot(x, z)
+    if (y >= WALL) return !p.sloped && lift(i, depth / y)
+    if (flat > 0.05) return eject(i, x / flat, z / flat, depth / flat)
+  }
   // Keep a point out of one platform. It comes to rest on top, or stops against the side.
   function keepOut(p, i) {
     const at = points[i],
       r = size[i],
       rise = p.y + r - at.y
     if (rise < 0) return
+    if (p.faces) return keepOutOf(p, i, at, r)
     const from = last[i].y >= p.y + r - 0.12
     if (p.kind === 'bend' ? !inCurve(p, at) || !from : from && !inside(p, at)) return
     if (from) return lift(i, rise)
@@ -225,12 +245,12 @@ export function createRagdoll({ avatar, pos, collision, height, water, onSplash 
   }
 
   // Which way the ground faces at a point, measured across twice `reach`.
-  function incline(target, { x, z }, reach) {
+  function incline(target, { x, y, z }, reach) {
     target
       .set(
-        height(x - reach, z) - height(x + reach, z),
+        height(x - reach, z, y) - height(x + reach, z, y),
         2 * reach,
-        height(x, z - reach) - height(x, z + reach),
+        height(x, z - reach, y) - height(x, z + reach, y),
       )
       .normalize()
   }
@@ -278,7 +298,8 @@ export function createRagdoll({ avatar, pos, collision, height, water, onSplash 
       a.y = Math.min(a.y, highest * dt) - gravity.normal * dt * dt
       wade(i, a, level, dt)
       p.add(a)
-      const ground = sunk ?? height(p.x, p.z)
+      if (grid?.volumeContact) underRoof(p, last[i], size[i])
+      const ground = sunk ?? height(p.x, p.z, Math.max(p.y, last[i].y) - size[i])
       fall[i] = Math.max(0, -a.y)
       // Each part lies on its own bit of ground, so a dip cradles them instead of carrying
       // them along it.

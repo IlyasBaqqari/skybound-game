@@ -7,6 +7,7 @@ import {join} from 'node:path'
 import {check} from 'prettier'
 import {createServer} from 'vite'
 import {injectMain,launchBrowser} from '../helpers/browser.mjs'
+import {findInScene} from '../helpers/studio.mjs'
 
 const servers=[],errors=[]
 async function serve(mode,options={}){
@@ -68,8 +69,7 @@ try{
  await studio.route('**/__studio/edits',route=>{sent=route.request().postDataJSON();return route.fulfill({status:204})})
  async function pick(search,index=0){
   await click('sceneTab')
-  await get('findOriginal').fill(search)
-  await get('originals').locator('button').nth(index).click()
+  await findInScene(get,search,index)
  }
  async function shift(search,change,index){
   await pick(search,index)

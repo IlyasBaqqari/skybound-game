@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { column } from '../../core/angled-shapes.js'
 import { quality } from '../../core/quality.js'
 import { matter, randomFrom, sceneryMaterial } from '../../core/art.js'
 
@@ -141,8 +142,9 @@ export function createGrass({ scene, surface, water, region, session, platforms,
   const shade = new T.Color()
 
   // Read the painted paths once per world, then clear the ground under decks. Studio
-  // plants again after an edit, and brings the decks it's still holding.
-  function plant(decks = []) {
+  // plants again after an edit, and brings the decks it's still holding. That is `gentle`:
+  // what stands stays until its turn comes, a few cells each frame.
+  function plant(decks = [], gentle = false) {
     const width = region.wide ? 1080 : 800,
       edge = (span - width) / 2
     pen.clearRect(0, 0, span, span)
@@ -157,10 +159,11 @@ export function createGrass({ scene, surface, water, region, session, platforms,
         z1 = Math.ceil(p.z + p.d / 2 + 540)
       if (p.y - height(p.x, p.z) > 9) continue
       for (let z = Math.max(0, z0); z < Math.min(span, z1); z++)
-        for (let x = Math.max(0, x0); x < Math.min(span, x1); x++) blocked[z * span + x] = 1
+        for (let x = Math.max(0, x0); x < Math.min(span, x1); x++)
+          if (!p.faces || column(p, x - 539.5, z - 539.5, 0.7)) blocked[z * span + x] = 1
     }
     for (const ring of rings) {
-      ring.fresh = true
+      if (!gentle) ring.fresh = true
       for (const s of ring.slots) s.x = NaN
     }
   }
@@ -287,6 +290,7 @@ export function createGrass({ scene, surface, water, region, session, platforms,
     const drop = at.y - height(at.x, at.z)
     let stale = false,
       waiting = false
+    const until = performance.now() + 2
     for (const ring of rings) {
       const { cell, reach, side, slots, field } = ring
       field.visible = session.mode !== 3 && drop < reach * cell
@@ -312,6 +316,8 @@ export function createGrass({ scene, surface, water, region, session, platforms,
           s.x = cx
           s.z = cz
           sow(ring, s, cx, cz)
+          // Land with caves and shapes takes longer to read. The rest can wait a frame.
+          if (!ring.fresh && performance.now() > until) left = 0
         }
       ring.fresh = false
       // The last of a new batch is in.

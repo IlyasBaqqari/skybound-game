@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { tipOf } from './brush.js'
+import { cubes } from './cubes.js'
 import { RISE, SPLIT } from './mould.js'
 
 // Draws the squares of ground that were dug or added to.
@@ -20,7 +21,31 @@ const tets = [
   [1, 5, 4, 6],
   [1, 4, 0, 6],
 ]
+// For every way a tetrahedron's corners can be in or out of the land: the edges its surface
+// crosses, each from the solid end to the open one, then an open corner.
+const cases = tets.map((tet) =>
+  Array.from({ length: 16 }, (_, mask) => {
+    const solid = tet.filter((_, n) => mask & (1 << n)),
+      open = tet.filter((_, n) => !(mask & (1 << n)))
+    if (!solid.length || !open.length) return null
+    const edges =
+      solid.length === 2
+        ? [
+            [solid[0], open[0]],
+            [solid[0], open[1]],
+            [solid[1], open[1]],
+            [solid[1], open[0]],
+          ]
+        : solid.flatMap((p) => open.map((q) => [p, q]))
+    return { from: edges.map(([p]) => p), to: edges.map(([, q]) => q), open: open[0] }
+  }),
+)
 export const earth = new T.Color(0x786253)
+const brown = new T.Vector3(earth.r, earth.g, earth.b),
+  bare = [earth.r, earth.g, earth.b],
+  // Inside a hollow there is little light, so the stone there is paler.
+  pale = new T.Color(0xb79d85).toArray(),
+  none = [0, 0, 0]
 
 const below = (v) => v[0] < 0 && v[1] < 0 && v[2] < 0 && v[3] < 0
 const above = (v) => v[0] >= 0 && v[1] >= 0 && v[2] >= 0 && v[3] >= 0
@@ -52,7 +77,7 @@ function slice(v) {
   return low.length === 1 ? high.map((n) => cross(low[0], n)) : low.map((n) => cross(n, high[0]))
 }
 // Cut a face along a flat value, into the part below zero and the rest.
-function split(face, v) {
+function halve(face, v) {
   const at = face.map((p) => read(p, v))
   if (at.every((n) => n >= 0)) return [null, face]
   if (at.every((n) => n < 0)) return [face, null]
@@ -88,7 +113,7 @@ function divide(faces, sides, own, past = false) {
     if (same) continue
     const inside = []
     for (const face of faces) {
-      const [low, high] = split(face, v)
+      const [low, high] = halve(face, v)
       if (low) inside.push(low)
       if (high) outside.push(high)
     }
@@ -96,13 +121,84 @@ function divide(faces, sides, own, past = false) {
   }
   return [outside, faces]
 }
+// Points are written straight into one long list that is used again for every mesh.
+const PARTS = [
+  ['position', 3],
+  ['normal', 3],
+  ['color', 3],
+  ['cliff', 3],
+  ['uv', 2],
+  ['finish', 3],
+]
+const WIDE = 17
+let store = new Float32Array(WIDE * 6000),
+  order = new Uint32Array(20000),
+  edges = new Int32Array(0)
+function createParts(finished) {
+  let count = 0,
+    corners = 0
+  const parts = {
+    // Whether any face has a finish, which few do.
+    painted: false,
+    get count() {
+      return count
+    },
+    // Where to write another point: its place, light, colour, side colour, map and finish.
+    point() {
+      const at = count++ * WIDE
+      if (at + WIDE > store.length) {
+        const more = new Float32Array(store.length * 2)
+        more.set(store)
+        store = more
+      }
+      return at
+    },
+    // Three of these make a face.
+    corner(n) {
+      if (corners === order.length) {
+        const more = new Uint32Array(order.length * 2)
+        more.set(order)
+        order = more
+      }
+      order[corners++] = n
+    },
+    // A point that belongs to one face alone.
+    next() {
+      parts.corner(count)
+      return parts.point()
+    },
+    geometry() {
+      const geometry = new T.BufferGeometry(),
+        wide = finished && parts.painted ? WIDE : WIDE - 3,
+        packed = new Float32Array(count * wide)
+      if (wide === WIDE) packed.set(store.subarray(0, count * WIDE))
+      else
+        for (let n = 0, to = 0; n < count * WIDE; n += WIDE - wide)
+          for (let k = 0; k < wide; k++) packed[to++] = store[n++]
+      const all = new T.InterleavedBuffer(packed, wide)
+      let from = 0
+      for (const [name, size] of PARTS) {
+        if (name === 'finish' && wide < WIDE) break
+        geometry.setAttribute(name, new T.InterleavedBufferAttribute(all, size, from))
+        from += size
+      }
+      const short = count < 65536 ? Uint16Array : Uint32Array
+      geometry.setIndex(new T.BufferAttribute(new short(order.subarray(0, corners)), 1))
+      return geometry
+    },
+  }
+  return parts
+}
 export function carved(surface, ground, cells, ops, mould, square) {
   const {
       grid: { xGrid: X, zGrid: Z, stride: s },
       heights,
     } = surface,
     { color, cliff, normal } = ground.geometry.attributes,
-    made = { position: [], normal: [], color: [], cliff: [], uv: [] },
+    { split, rise } = mould ?? { split: SPLIT, rise: RISE },
+    // One block can also cover several squares.
+    steps = Array.from({ length: Math.ceil(split) }, (_, n) => n),
+    made = createParts(!!mould),
     span = X.at(-1) * 2,
     way = new T.Vector3(),
     out = new T.Vector3(),
@@ -110,15 +206,14 @@ export function carved(surface, ground, cells, ops, mould, square) {
     B = new T.Vector3(),
     points = Array.from({ length: 8 }, () => [0, 0, 0]),
     ways8 = Array.from({ length: 8 }, () => new T.Vector3())
-  if (mould) made.finish = []
   // The block being drawn from the mould, with how its corners look.
-  let block = null
+  let part = null
   // A brush made of several solids, such as a cross, is the same as several brushes.
   const solids = ops
     .filter((op) => op.target !== 'shapes')
     .flatMap((op) => {
-      const { reach, rise, solids } = tipOf(op)
-      return solids.map((sides) => ({ op, dig: op.mode === 'Dig', sides, reach, rise }))
+      const { reach, rise: tall, solids } = tipOf(op)
+      return solids.map((sides) => ({ op, dig: op.mode === 'Dig', sides, reach, tall }))
     })
   // The ground's own numbers part of the way across its square.
   function between(k, u, w, from, into) {
@@ -138,9 +233,21 @@ export function carved(surface, ground, cells, ops, mould, square) {
       ? heights[k] * (1 - u - w) + heights[k + 1] * u + heights[k + s] * w
       : heights[k + s + 1] * (u + w - 1) + heights[k + s] * (1 - u) + heights[k + 1] * (1 - w)
 
+  function begin(x, y, z, way) {
+    const at = made.next()
+    store[at] = x
+    store[at + 1] = y
+    store[at + 2] = z
+    store[at + 3] = way.x
+    store[at + 4] = way.y
+    store[at + 5] = way.z
+    store[at + 12] = 0.5 + x / span
+    store[at + 13] = 0.5 - z / span
+    return at
+  }
   // Add one face. A side of a brush takes its light from its true, curved shape.
   function put(k, i, j, face, tet, solid, side) {
-    if (block && !solid) return coat(k, i, j, face, tet)
+    if (part && !solid) return coat(k, i, j, face, tet)
     const spots = face.map((p) => {
       const at = [0, 0, 0]
       tet.forEach((n, c) => {
@@ -175,19 +282,16 @@ export function carved(surface, ground, cells, ops, mould, square) {
         const [x, y, z] = spots[n],
           u = (x - X[i]) / (X[i + 1] - X[i]),
           w = (z - Z[j]) / (Z[j + 1] - Z[j])
-        made.position.push(x, y, z)
-        made.normal.push(ways[n].x, ways[n].y, ways[n].z)
-        made.uv.push(0.5 + x / span, 0.5 - z / span)
-        for (const [name, from] of [
-          ['color', color],
-          ['cliff', cliff],
-        ])
-          if (solid?.dig) made[name].push(earth.r, earth.g, earth.b)
-          else {
-            between(k, u, w, from, out)
-            made[name].push(out.x, out.y, out.z)
-          }
-        made.finish?.push(0, 0, 0)
+        const at = begin(x, y, z, ways[n])
+        for (const [skip, from] of [
+          [6, color],
+          [9, cliff],
+        ]) {
+          if (solid?.dig) out.set(earth.r, earth.g, earth.b)
+          else between(k, u, w, from, out)
+          out.toArray(store, at + skip)
+        }
+        store.fill(0, at + 14, at + 17)
       }
     }
   }
@@ -206,18 +310,18 @@ export function carved(surface, ground, cells, ops, mould, square) {
         tet.forEach((c, m) => n.addScaledVector(ways8[c], p[m]))
         return n
       }),
-      bare = face.map((p) => tet.reduce((sum, c, m) => sum + p[m] * block.soil[c], 0))
+      bare = face.map((p) => tet.reduce((sum, c, m) => sum + p[m] * part.soil[c], 0))
     // Air is the way the numbers rise. Where the corners disagree, a face goes by that alone.
     const [p0, p1, p2, p3] = tet.map((n) => points[n]),
       edges = [p1, p2, p3].map((p) => new T.Vector3(p[0] - p0[0], p[1] - p0[1], p[2] - p0[2])),
-      rises = [1, 2, 3].map((n) => block.values[tet[n]] - block.values[tet[0]]),
+      rises = [1, 2, 3].map((n) => part.values[tet[n]] - part.values[tet[0]]),
       size = edges[0].dot(out.crossVectors(edges[1], edges[2]))
     way.set(0, 0, 0)
     for (let n = 0; n < 3; n++)
       way.addScaledVector(out.crossVectors(edges[(n + 1) % 3], edges[(n + 2) % 3]), rises[n] / size)
     way.normalize()
     for (const n of facing) if (n.normalize().dot(way) < 0.2) n.copy(way)
-    const look = block.look?.(way)
+    const look = part.look?.(way)
     for (let c = 2; c < spots.length; c++) {
       let [a, b, d] = [0, c - 1, c]
       A.fromArray(spots[b]).sub(out.fromArray(spots[a]))
@@ -230,22 +334,17 @@ export function carved(surface, ground, cells, ops, mould, square) {
           u = (x - X[i]) / (X[i + 1] - X[i]),
           w = (z - Z[j]) / (Z[j + 1] - Z[j]),
           mud = T.MathUtils.smoothstep(bare[n], 0.5, 2.2)
-        made.position.push(x, y, z)
-        made.normal.push(facing[n].x, facing[n].y, facing[n].z)
-        made.uv.push(0.5 + x / span, 0.5 - z / span)
-        for (const [name, from] of [
-          ['color', color],
-          ['cliff', cliff],
+        const at = begin(x, y, z, facing[n])
+        for (const [skip, name, from] of [
+          [6, 'color', color],
+          [9, 'cliff', cliff],
         ]) {
-          if (look) out.set(look[name].r, look[name].g, look[name].b)
+          if (look) out.fromArray(look[name])
           else between(k, u, w, from, out)
-          made[name].push(
-            out.x + (earth.r - out.x) * mud,
-            out.y + (earth.g - out.y) * mud,
-            out.z + (earth.b - out.z) * mud,
-          )
+          out.lerp(brown, mud).toArray(store, at + skip)
         }
-        made.finish.push(...(look ? look.finish({ x, y, z }) : [0, 0, 0]))
+        store.set(look ? look.finish(x, y, z) : none, at + 14)
+        if (look) made.painted = true
       }
     }
   }
@@ -277,7 +376,7 @@ export function carved(surface, ground, cells, ops, mould, square) {
         if (!whole) return
         let faces = [whole]
         for (const [n, other] of sides.entries())
-          if (n !== m) faces = faces.map((f) => split(f, other)[0]).filter(Boolean)
+          if (n !== m) faces = faces.map((f) => halve(f, other)[0]).filter(Boolean)
         for (const later of active.slice(order + 1)) [faces] = divide(faces, later.sides, side)
         // Digging shows where there was land before, and adding where there was air.
         for (let n = order - 1; n >= 0 && faces.length; n--) {
@@ -290,7 +389,7 @@ export function carved(surface, ground, cells, ops, mould, square) {
         for (let face of faces) {
           if (flush) {
             if (flush > 0 === solid.dig) continue
-          } else if (base === null) face = split(face, soil)[solid.dig ? 0 : 1]
+          } else if (base === null) face = halve(face, soil)[solid.dig ? 0 : 1]
           else if (base !== solid.dig) continue
           if (face) put(k, i, j, face, tet, solid, solid.sides[m])
         }
@@ -328,27 +427,38 @@ export function carved(surface, ground, cells, ops, mould, square) {
       )
     const moulded =
       !!mould &&
-      [0, 1, 2].some((b) => [0, 1, 2].some((a) => mould.levels(i * SPLIT + a, j * SPLIT + b)))
+      steps.some((b) =>
+        steps.some((a) => mould.levels(Math.floor(i * split) + a, Math.floor(j * split) + b)),
+      )
     if (!local.length && !moulded) {
       flat(k, i, j)
       continue
     }
     let lo = Math.min(...corners),
       hi = Math.max(...corners)
-    for (const { op, rise } of local) {
-      lo = Math.min(lo, op.y - rise)
-      hi = Math.max(hi, op.y + rise)
+    // A block wider than a square can't draw part of one. It has no exact edges to follow.
+    if (split < 1) {
+      const [a, b] = [Math.floor(i * split), Math.floor(j * split)]
+      let whole = true
+      for (let y = Math.floor(lo / rise); y <= Math.floor(hi / rise); y++)
+        whole &&= mould.drawn(a, b, y)
+      if (!whole) flat(k, i, j)
+      continue
     }
-    const from = Math.floor(lo / RISE) - 1,
-      to = Math.ceil(hi / RISE) + 1,
-      row = SPLIT + 1
+    for (const { op, tall } of local) {
+      lo = Math.min(lo, op.y - tall)
+      hi = Math.max(hi, op.y + tall)
+    }
+    const from = Math.floor(lo / rise) - 1,
+      to = Math.ceil(hi / rise) + 1,
+      row = split + 1
     // The ground, then every brush, at each corner of the blocks in this square.
     const floor = new Float64Array(row * row)
     for (let b = 0; b < row; b++)
-      for (let a = 0; a < row; a++) floor[b * row + a] = floorAt(k, a / SPLIT, b / SPLIT)
-    const layers = local.map(({ op, rise, sides, ...rest }) => {
-      const first = Math.max(from, Math.floor((op.y - rise) / RISE)),
-        last = Math.min(to, Math.ceil((op.y + rise) / RISE)),
+      for (let a = 0; a < row; a++) floor[b * row + a] = floorAt(k, a / split, b / split)
+    const layers = local.map(({ op, tall, sides, ...rest }) => {
+      const first = Math.max(from, Math.floor((op.y - tall) / rise)),
+        last = Math.min(to, Math.ceil((op.y + tall) / rise)),
         values = sides.map((side) => {
           const all = new Float64Array(row * row * (last - first + 1))
           let n = 0
@@ -356,27 +466,27 @@ export function carved(surface, ground, cells, ops, mould, square) {
             for (let b = 0; b < row; b++)
               for (let a = 0; a < row; a++)
                 all[n++] = side(
-                  X[i] + (wide * a) / SPLIT - op.x,
-                  y * RISE - op.y,
-                  Z[j] + (deep * b) / SPLIT - op.z,
+                  X[i] + (wide * a) / split - op.x,
+                  y * rise - op.y,
+                  Z[j] + (deep * b) / split - op.z,
                 )
           return all
         })
-      return { solid: { op, rise, sides, ...rest }, first, last, values }
+      return { solid: { op, tall, sides, ...rest }, first, last, values }
     })
     const soil = new Float64Array(8)
     for (let y = from; y < to; y++) {
       const here = layers.filter((l) => y >= l.first && y < l.last)
-      for (let b = 0; b < SPLIT; b++)
-        for (let a = 0; a < SPLIT; a++) {
-          if (moulded && mould.drawn(i * SPLIT + a, j * SPLIT + b, y)) continue
+      for (let b = 0; b < split; b++)
+        for (let a = 0; a < split; a++) {
           let under = 0
           for (let n = 0; n < 8; n++) {
             const u = a + (n & 1),
               w = b + ((n >> 1) & 1)
-            soil[n] = (y + (n >> 2)) * RISE - floor[w * row + u]
+            soil[n] = (y + (n >> 2)) * rise - floor[w * row + u]
             if (soil[n] < 0) under++
           }
+          if (!here.length && (!under || under === 8)) continue
           const near = []
           for (const { solid, first, values } of here) {
             const block = values.map((all) => {
@@ -388,10 +498,11 @@ export function carved(surface, ground, cells, ops, mould, square) {
             if (!block.some((v) => v.every((n) => n >= 0))) near.push({ solid, values: block })
           }
           if (!near.length && (!under || under === 8)) continue
+          if (moulded && mould.drawn(i * split + a, j * split + b, y)) continue
           for (let n = 0; n < 8; n++) {
-            points[n][0] = X[i] + (wide * (a + (n & 1))) / SPLIT
-            points[n][1] = (y + (n >> 2)) * RISE
-            points[n][2] = Z[j] + (deep * (b + ((n >> 1) & 1))) / SPLIT
+            points[n][0] = X[i] + (wide * (a + (n & 1))) / split
+            points[n][1] = (y + (n >> 2)) * rise
+            points[n][2] = Z[j] + (deep * (b + ((n >> 1) & 1))) / split
           }
           for (const tet of tets)
             draw(
@@ -409,81 +520,322 @@ export function carved(surface, ground, cells, ops, mould, square) {
   function mouldBlocks() {
     // Holes that came after the strokes keep their exact edges.
     const later = solids.filter(({ op }) => !mould.baked(op)),
-      [i0, j0, i1, j1] = square.map((n) => n * SPLIT)
+      [i0, j0, i1, j1] = square.map((n) => Math.ceil(n * split)),
+      ranges = []
+    let low = Infinity,
+      high = -Infinity
     for (let b = j0; b < j1; b++)
       for (let a = i0; a < i1; a++) {
         const range = mould.levels(a, b)
+        ranges.push(range)
         if (!range) continue
-        const i = Math.floor(a / SPLIT),
-          j = Math.floor(b / SPLIT),
-          cols = mould.corners(a, b),
-          near = later.filter(
-            ({ op, reach }) =>
-              op.x + reach > cols[0].x &&
-              op.x - reach < cols[3].x &&
-              op.z + reach > cols[0].z &&
-              op.z - reach < cols[3].z,
-          )
-        for (let y = range[0]; y <= range[1]; y++) {
-          if (!mould.drawn(a, b, y)) continue
-          const v = new Float64Array(8)
-          let under = 0
-          for (let n = 0; n < 8; n++) {
-            v[n] = mould.value(cols[n & 3], y + (n >> 2))
-            if (v[n] < 0) under++
-          }
-          for (let n = 0; n < 8; n++) {
-            points[n][0] = cols[n & 3].x
-            points[n][1] = (y + (n >> 2)) * RISE
-            points[n][2] = cols[n & 3].z
-          }
-          const holes = near.flatMap((solid) => {
-            const { op } = solid,
-              values = solid.sides.map((side) =>
-                points.map(([x, h, z]) => side(x - op.x, h - op.y, z - op.z)),
-              )
-            return values.some((list) => list.every((n) => n >= 0)) ? [] : [{ solid, values }]
-          })
-          if (!holes.length && (!under || under === 8)) continue
-          const soil = [],
-            u = (a % SPLIT) / SPLIT,
-            w = (b % SPLIT) / SPLIT
-          for (let n = 0; n < 8; n++) {
-            const col = cols[n & 3],
-              level = y + (n >> 2)
-            soil.push(mould.soil(col, level))
-            mould.normal(col, level, ways8[n])
-            // Ease into the light of the ground around it.
-            const share = mould.reached(col, level)
-            if (share < 0.3 && Math.abs(points[n][1] - col.ground) < 1.5)
-              ways8[n].lerp(
-                between(
-                  j * s + i,
-                  Math.min(1, u + (n & 1) / SPLIT),
-                  Math.min(1, w + ((n >> 1) & 1) / SPLIT),
-                  normal,
-                  new T.Vector3(),
-                ),
-                1 - share / 0.3,
-              )
-          }
-          const owner = mould.owner(cols[0], (y + 0.5) * RISE)
-          block = { soil, values: v, look: owner && ((way) => mould.look(owner, way)) }
-          for (const tet of tets)
-            draw(
-              j * s + i,
-              i,
-              j,
-              tet,
-              tet.map((n) => v[n]),
-              holes,
-            )
-          block = null
+        low = Math.min(low, range[0])
+        high = Math.max(high, range[1])
+      }
+    if (high < low) return
+    // Everything about this tile in flat lists, with one more point on every side.
+    const wide = i1 - i0 + 3,
+      layer = wide * (j1 - j0 + 3),
+      bottom = low - 1,
+      tall = high + 4 - bottom,
+      size = layer * tall,
+      cols = new Array(layer),
+      value = new Float32Array(size),
+      share = new Float32Array(size),
+      stone = new Float32Array(size),
+      lofty = mould.tones?.(),
+      soil = new Float32Array(size),
+      light = new Float32Array(size * 3),
+      lit = new Uint8Array(size),
+      tone = new Float32Array(layer * 9),
+      toned = new Uint8Array(layer)
+    for (let b = -1, m = 0; b <= j1 - j0 + 1; b++)
+      for (let a = -1; a <= i1 - i0 + 1; a++, m++) {
+        const col = (cols[m] = mould.columnAt(i0 + a, j0 + b))
+        for (let n = 0, k = m; n < tall; n++, k += layer) {
+          value[k] = mould.value(col, bottom + n)
+          if (!col.v) continue
+          share[k] = mould.reached(col, bottom + n)
+          soil[k] = mould.soil(col, bottom + n)
+          stone[k] = mould.stony(col, bottom + n)
         }
       }
+    // The ground's colours and light at a column.
+    function shade(m) {
+      if (toned[m]) return
+      toned[m] = 1
+      const { a, b } = cols[m],
+        i = Math.min(s - 2, Math.floor(a / split)),
+        j = Math.min(Z.length - 2, Math.floor(b / split))
+      for (const [skip, from] of [
+        [0, color],
+        [3, cliff],
+        [6, normal],
+      ])
+        between(j * s + i, a / split - i, b / split - j, from, out).toArray(tone, m * 9 + skip)
+    }
+    // The way the surface faces at a point, eased into the ground around the stroke.
+    function face(k) {
+      if (lit[k]) return
+      lit[k] = 1
+      const m = k % layer,
+        col = cols[m]
+      let x = (value[k + 1] - value[k - 1]) / (cols[m + 1].x - cols[m - 1].x || 1),
+        y = (value[k + layer] - value[k - layer]) / (2 * rise),
+        z = (value[k + wide] - value[k - wide]) / (cols[m + wide].z - cols[m - wide].z || 1),
+        long = Math.hypot(x, y, z) || 1
+      x /= long
+      y /= long
+      z /= long
+      const level = (bottom + (k - m) / layer) * rise
+      if (share[k] < 0.3 && Math.abs(level - col.ground) < 1.5) {
+        shade(m)
+        const t = 1 - share[k] / 0.3,
+          at = m * 9 + 6
+        x += (tone[at] - x) * t
+        y += (tone[at + 1] - y) * t
+        z += (tone[at + 2] - z) * t
+      }
+      light[k * 3] = x
+      light[k * 3 + 1] = y
+      light[k * 3 + 2] = z
+    }
+    const corner = [0, 1, wide, wide + 1, layer, layer + 1, layer + wide, layer + wide + 1],
+      ids = new Int32Array(12),
+      spot = { x: 0, y: 0, z: 0 },
+      // Next to a hole with exact edges, faces have to be split the way the hole's are.
+      exact = later.length > 0
+    if (edges.length < size * 8) edges = new Int32Array(size * 8)
+    edges.fill(-1, 0, size * 8)
+    // Where the surface crosses between a solid corner and an open one. The blocks around
+    // that edge share the point.
+    function cross(p, q, kind, m) {
+      const key = Math.min(p, q) * 8 + kind
+      if (edges[key] >= 0) return edges[key]
+      const t = value[p] / (value[p] - value[q]),
+        mp = p % layer,
+        mq = q % layer,
+        yp = (bottom + (p - mp) / layer) * rise,
+        yq = (bottom + (q - mq) / layer) * rise,
+        id = (edges[key] = made.count),
+        at = made.point()
+      face(p)
+      face(q)
+      shade(mp)
+      shade(mq)
+      store[at] = cols[mp].x + (cols[mq].x - cols[mp].x) * t
+      store[at + 1] = yp + (yq - yp) * t
+      store[at + 2] = cols[mp].z + (cols[mq].z - cols[mp].z) * t
+      let x = light[p * 3] + (light[q * 3] - light[p * 3]) * t,
+        y = light[p * 3 + 1] + (light[q * 3 + 1] - light[p * 3 + 1]) * t,
+        z = light[p * 3 + 2] + (light[q * 3 + 2] - light[p * 3 + 2]) * t
+      const long = Math.sqrt(x * x + y * y + z * z) || 1,
+        mud = T.MathUtils.smoothstep(soil[p] + (soil[q] - soil[p]) * t, 0.5, 2.2),
+        bareRock = stone[p] + (stone[q] - stone[p]) * t
+      store[at + 3] = x / long
+      store[at + 4] = y / long
+      store[at + 5] = z / long
+      for (let i = 0; i < 6; i++) {
+        let own = tone[mp * 9 + i] + (tone[mq * 9 + i] - tone[mp * 9 + i]) * t
+        if (bareRock > 0 && lofty) own += (lofty[i] - own) * bareRock
+        store[at + 6 + i] =
+          own + (bare[i % 3] + (pale[i % 3] - bare[i % 3]) * Math.max(0, -bareRock) - own) * mud
+      }
+      store[at + 12] = 0.5 + store[at] / span
+      store[at + 13] = 0.5 - store[at + 2] / span
+      // Kept for faces with colours of their own.
+      store[at + 14] = 0
+      store[at + 15] = 0
+      store[at + 16] = 0
+      muds[id] = mud
+      ends[id] = [p, q, t]
+      return id
+    }
+    function block(k, m, look) {
+      if (!exact) {
+        let solid = 0
+        for (let n = 0; n < 8; n++) if (value[k + corner[n]] < 0) solid |= 1 << n
+        for (const loop of cubes[solid]) {
+          for (let c = 0; c < loop.length; c++) {
+            const [p, q] = loop[c]
+            ids[c] = cross(k + corner[p], k + corner[q], p ^ q, m)
+          }
+          fan(loop.length, false, look)
+        }
+        return
+      }
+      for (let n = 0; n < 6; n++) {
+        const tet = tets[n],
+          found =
+            cases[n][
+              (value[k + corner[tet[0]]] < 0 ? 1 : 0) |
+                (value[k + corner[tet[1]]] < 0 ? 2 : 0) |
+                (value[k + corner[tet[2]]] < 0 ? 4 : 0) |
+                (value[k + corner[tet[3]]] < 0 ? 8 : 0)
+            ]
+        if (!found) continue
+        const { from, to, open } = found
+        for (let c = 0; c < from.length; c++)
+          ids[c] = cross(k + corner[from[c]], k + corner[to[c]], from[c] ^ to[c], m)
+        spot.x = cols[m + corner[open & 3]].x
+        spot.y = (bottom + (k - m) / layer + (open >> 2)) * rise
+        spot.z = cols[m + corner[open & 3]].z
+        fan(from.length, true, look)
+      }
+    }
+    // Fill in one flat-ish face from its corners. `find` works out which way it faces from
+    // `spot`, which is on its open side.
+    function fan(size, find, look) {
+      for (let c = 2; c < size; c++) {
+        const a = ids[0] * WIDE,
+          b = ids[c - 1] * WIDE,
+          d = ids[c] * WIDE,
+          ax = store[a],
+          ay = store[a + 1],
+          az = store[a + 2],
+          bx = store[b] - ax,
+          by = store[b + 1] - ay,
+          bz = store[b + 2] - az,
+          dx = store[d] - ax,
+          dy = store[d + 1] - ay,
+          dz = store[d + 2] - az
+        let x = by * dz - bz * dy,
+          y = bz * dx - bx * dz,
+          z = bx * dy - by * dx
+        const long = Math.sqrt(x * x + y * y + z * z)
+        if (long < 1e-6) continue
+        const turned = find && x * (spot.x - ax) + y * (spot.y - ay) + z * (spot.z - az) < 0,
+          scale = (turned ? -1 : 1) / long
+        x *= scale
+        y *= scale
+        z *= scale
+        const paint = look && look(way.set(x, y, z)),
+          second = turned ? ids[c] : ids[c - 1],
+          third = turned ? ids[c - 1] : ids[c]
+        point(ids[0], x, y, z, paint)
+        point(second, x, y, z, paint)
+        point(third, x, y, z, paint)
+      }
+    }
+    // One corner of a face, shared with its neighbours unless its light or colour can't be.
+    function point(id, x, y, z, paint) {
+      const from = id * WIDE,
+        bent = store[from + 3] * x + store[from + 4] * y + store[from + 5] * z <= 0.2
+      if (!bent && !paint) return made.corner(id)
+      // Faces with the same look can share a corner too.
+      const look = paint ? paint.key + 1 : 0
+      if (!bent && worn[id] === look && wornBy[id] === paint.owner) return made.corner(copies[id])
+      if (!bent) {
+        worn[id] = look
+        wornBy[id] = paint.owner
+        copies[id] = made.count
+      }
+      const at = made.next()
+      store.copyWithin(at, from, from + WIDE)
+      if (bent) {
+        store[at + 3] = x
+        store[at + 4] = y
+        store[at + 5] = z
+      }
+      if (!paint) return
+      const mud = muds[id],
+        [p, q, t] = ends[id],
+        own = fade(p) + (fade(q) - fade(p)) * t
+      for (let i = 0; i < 6; i++) {
+        const color = (i < 3 ? paint.color : paint.cliff)[i % 3],
+          now = store[at + 6 + i]
+        store[at + 6 + i] = now + (color + (bare[i % 3] - color) * mud - now) * own
+      }
+      if (own < 0.5) return
+      store.set(paint.finish(store[at], store[at + 1], store[at + 2]), at + 14)
+      made.painted = true
+    }
+    // How much a corner shows its piece's own colours, out of the land's around it.
+    const fades = new Float32Array(size).fill(-1),
+      fade = (k) => {
+        if (fades[k] < 0) fades[k] = mould.fade(cols[k % layer], bottom + Math.floor(k / layer))
+        return fades[k]
+      }
+    const ends = [],
+      muds = [],
+      worn = [],
+      wornBy = [],
+      copies = [],
+      looks = new Map(),
+      lookOf = (col, y) => {
+        const o = mould.owner(col, y)
+        if (!o) return null
+        if (!looks.has(o)) looks.set(o, mould.look(o))
+        return looks.get(o)
+      }
+    for (let b = j0, r = 0; b < j1; b++)
+      for (let a = i0; a < i1; a++, r++) {
+        const range = ranges[r]
+        if (!range) continue
+        const m = (b - j0 + 1) * wide + a - i0 + 1,
+          [first, last] = [cols[m], cols[m + wide + 1]],
+          near = later.filter(
+            ({ op, reach }) =>
+              op.x + reach > first.x &&
+              op.x - reach < last.x &&
+              op.z + reach > first.z &&
+              op.z - reach < last.z,
+          )
+        for (let y = range[0]; y <= range[1]; y++) {
+          const k = (y - bottom) * layer + m
+          let under = 0,
+            touched = false
+          for (let n = 0; n < 8; n++) {
+            if (value[k + corner[n]] < 0) under++
+            if (share[k + corner[n]] > 0) touched = true
+          }
+          if (!touched) continue
+          const holes = near.length ? holesIn(near, m, y) : near
+          if (!holes.length) {
+            if (under && under < 8) block(k, m, lookOf(first, (y + 0.5) * rise))
+          } else cutBlock(a, b, k, m, y, holes)
+        }
+      }
+    function holesIn(near, m, y) {
+      for (let n = 0; n < 8; n++) {
+        const col = cols[m + corner[n & 3]]
+        points[n][0] = col.x
+        points[n][1] = (y + (n >> 2)) * rise
+        points[n][2] = col.z
+      }
+      return near.flatMap((solid) => {
+        const { op } = solid,
+          values = solid.sides.map((side) =>
+            points.map(([x, h, z]) => side(x - op.x, h - op.y, z - op.z)),
+          )
+        return values.some((list) => list.every((n) => n >= 0)) ? [] : [{ solid, values }]
+      })
+    }
+    // A block that a hole with exact edges goes through.
+    function cutBlock(a, b, k, m, y, holes) {
+      const values = corner.map((n) => value[k + n]),
+        i = Math.floor(a / split),
+        j = Math.floor(b / split)
+      corner.forEach((c, n) => {
+        face(k + c)
+        ways8[n].fromArray(light, (k + c) * 3)
+      })
+      part = {
+        soil: corner.map((n) => soil[k + n]),
+        values,
+        look: lookOf(cols[m], (y + 0.5) * rise),
+      }
+      for (const tet of tets)
+        draw(
+          j * s + i,
+          i,
+          j,
+          tet,
+          tet.map((n) => values[n]),
+          holes,
+        )
+      part = null
+    }
   }
-  const geometry = new T.BufferGeometry()
-  for (const name in made)
-    geometry.setAttribute(name, new T.Float32BufferAttribute(made[name], name === 'uv' ? 2 : 3))
-  return geometry
+  return made.geometry()
 }

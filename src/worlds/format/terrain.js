@@ -493,8 +493,8 @@ const cellOf = (x, z) => floor(x / CELL) * 4096 + floor(z / CELL)
 export function createTerrain() {
   let list = [],
     digs = [],
-    // Where strokes have dug, each with how far away it is.
-    strokes = []
+    // Strokes that dig, how far a point is from what they dug and whether they reach a box.
+    strokes = { ops: [] }
   const cells = new Map(),
     none = []
   function set(objects, dug = []) {
@@ -594,11 +594,18 @@ export function createTerrain() {
   const holes = (p) =>
     digs
       .filter((op) => hypot(op.x - p.o.x, op.z - p.o.z) < p.reach + tipOf(op).reach)
-      .concat(strokes.filter(({ op }) => op.on?.includes(p.o.id)))
+      .concat(dugBy(p.o.id) ?? [])
+  // What strokes have dug counts as one hole, however many there were.
+  function dugBy(id) {
+    const ops = strokes.ops.filter((op) => op.on?.includes(id))
+    if (!ops.length) return null
+    const { away, reaches } = strokes
+    return { ops, away, reaches, radius: min(...ops.map((op) => op.radius)) }
+  }
   return {
     set,
-    dig(list) {
-      strokes = list
+    dig(ops, away, reaches) {
+      strokes = { ops, away, reaches }
     },
     holes,
     near,
@@ -688,18 +695,30 @@ export function coverOf(o, base, baseColor, baseEffect) {
     effect: o.effect ?? (surfaces[o.surface] ? null : baseEffect),
   }
 }
-// The same for a face of it that was dug or grown, facing any way.
-export function faceOf(o, facing, base, baseColor, baseEffect) {
+// The same for faces of it that were dug or grown, facing any way.
+export function faceOf(o, base, baseColor, baseEffect) {
   const { surface, side, upper, lower, natural, effect } = coverOf(o, base, baseColor, baseEffect),
-    flat = facing.y > STEEP,
-    kind = flat ? surface : side,
-    code = landCode(kind, effect),
-    way = facing.clone()
-  return {
-    color: new T.Color(natural || flat ? upper : lower),
-    cliff: new T.Color(!natural && flat ? upper : lower),
-    finish: (at) => [...flatten(way, at, kind.pattern === 'planks'), code],
-  }
+    list = (color) => new T.Color(color).toArray(),
+    // Seen from above, and from either side.
+    ways = [
+      [0, 1, 0],
+      [1, 0, 0],
+      [0, 0, 1],
+    ].map((way) => new T.Vector3(...way)),
+    owner = o.id ?? o,
+    kinds = [side, surface].map((kind, flat) => {
+      const code = landCode(kind, effect),
+        boards = kind.pattern === 'planks'
+      return ways.map((way, axis) => ({
+        color: list(natural || flat ? upper : lower),
+        cliff: list(!natural && flat ? upper : lower),
+        finish: (x, y, z) => [...flatten(way, { x, y, z }, boards), code],
+        owner,
+        // Faces that share this look the same. Plain ground has no pattern to line up.
+        key: natural && code < 0 ? 0 : 1 + flat * 3 + axis,
+      }))
+    })
+  return ({ x, y, z }) => kinds[+(y > STEEP)][abs(y) > STEEP ? 0 : abs(x) > abs(z) ? 1 : 2]
 }
 
 // Draw one shape in its own space, in metres, with its base at the origin.
@@ -783,7 +802,13 @@ export function buildTerrain(
   function cut(a, b, c, near = holes, depth = 0) {
     const at = [a, b, c].map(spotOf)
     const far = max(...at.map((q, i) => dist(q, at[(i + 1) % 3])))
-    near = near.filter((op) => away(op, at[0]) < far)
+    near = near.filter((op) => {
+      if (!op.reaches) return away(op, at[0]) < far
+      const [low, high] = [min, max].map((pick) =>
+        [0, 1, 2].map((axis) => pick(at[0][axis], at[1][axis], at[2][axis])),
+      )
+      return op.reaches(...low, ...high)
+    })
     if (!near.length) return draw(a, b, c)
     const within = near.some((op) => at.every((q) => away(op, q) < -far * 0.6))
     if (within) return

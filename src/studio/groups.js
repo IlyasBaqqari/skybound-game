@@ -2,13 +2,28 @@ import * as T from 'three'
 
 // Pieces that share a group are held as one. The group itself is never stored,
 // only its id on each piece, so it can't get out of step with them.
-export function createGroups({ getDraft, height }) {
-  const members = (id) => (id ? getDraft().objects.filter((o) => o.group === id) : [])
+// Several pieces that are only picked together, for now, have the id `*`.
+export function createGroups({ getDraft, height, picks = () => new Set() }) {
+  const members = (id) =>
+    id ? getDraft().objects.filter((o) => (id === '*' ? picks().has(o.id) : o.group === id)) : []
   const { degToRad, radToDeg } = T.MathUtils
 
   function titleOf(list) {
     const names = new Set(list.map((o) => o.name.replace(/ \d+$/, '')))
-    return (names.size === 1 ? [...names][0] : 'Mixed group') + ' × ' + list.length
+    if (names.size === 1) return [...names][0] + ' × ' + list.length
+    // The biggest thing in it says the most about it.
+    const { name } = list.reduce((a, b) => (b.w * b.d * b.h > a.w * a.d * a.h ? b : a))
+    return name.replace(/ \d+$/, '') + ' and ' + (list.length - 1) + ' more'
+  }
+  // The name it was given, or one from a readable id such as `sky-island`.
+  function nameOf(id, list = members(id)) {
+    const own = getDraft().groups?.[id]
+    if (own) return own
+    // Ids that Studio made up say nothing: `group-k3f9`, `land-2`, or a long random one.
+    if (id === '*' || /^(group|land)-|-(?=[a-z]*\d)[a-z0-9]{4}$|[0-9a-f]{12}$/.test(id))
+      return titleOf(list)
+    const words = id.replace(/-set$/, '').replace(/[-_]+/g, ' ')
+    return words[0].toUpperCase() + words.slice(1)
   }
   // A box around the pieces, standing on the lowest one.
   function get(id) {
@@ -24,7 +39,7 @@ export function createGroups({ getDraft, height }) {
     return {
       id,
       kind: 'Group',
-      name: titleOf(list),
+      name: nameOf(id, list),
       x: (min.x + max.x) / 2,
       y: min.y,
       z: (min.z + max.z) / 2,
@@ -53,28 +68,41 @@ export function createGroups({ getDraft, height }) {
           d: o.d,
           yaw: o.yaw ?? 0,
           // How far above the ground it stood, for those that stood on it.
-          lift: Math.abs(o.y - ground) < 0.4 ? o.y - ground : null,
+          // Land pieces keep their places in what they build together.
+          lift: o.kind !== 'Land' && Math.abs(o.y - ground) < 0.4 ? o.y - ground : null,
         }
       }),
     }
   }
   function carry({ from, list }, to, follow) {
+    // Land is one shape made of many, so stretching it stretches them all.
+    const land = list.every(({ o }) => o.kind === 'Land'),
+      tall = land ? to.h / from.h : 1
     const turn = degToRad(to.yaw - from.yaw),
       [cos, sin] = [Math.cos(turn), Math.sin(turn)],
       across = to.w / from.w,
       along = to.d / from.d,
       moved = to.x !== from.x || to.z !== from.z || turn || across !== 1 || along !== 1
-    for (const { o, x, y, z, yaw, lift } of list) {
+    for (const { o, x, y, z, w, h, d, yaw, lift } of list) {
       const dx = (x - from.x) * across,
         dz = (z - from.z) * along
       o.x = to.x + dx * cos + dz * sin
       o.z = to.z - dx * sin + dz * cos
       const ground = follow && moved && lift !== null ? height(o.x, o.z) + lift : y
-      o.y = (Number.isFinite(ground) ? ground : y) + to.y - from.y
+      o.y = land
+        ? to.y + (y - from.y) * tall
+        : (Number.isFinite(ground) ? ground : y) + to.y - from.y
+      if (land) {
+        const own = degToRad(yaw - from.yaw),
+          [c, s] = [Math.cos(own), Math.sin(own)]
+        o.w = w * Math.hypot(across * c, along * s)
+        o.d = d * Math.hypot(across * s, along * c)
+        o.h = h * tall
+      }
       o.yaw = turn ? yaw + radToDeg(turn) : yaw
     }
   }
-  return { members, titleOf, get, grab, carry }
+  return { members, titleOf, nameOf, get, grab, carry }
 }
 
 const TRIES = 14

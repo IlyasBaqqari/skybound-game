@@ -39,7 +39,8 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `puzzle` | `name`, `reward` (`jump`, `dash`, `surf` or `null`) and 4, 8 or 12 `pieces` with an optional `hint` |
 | `collectibles`, `pickups` | `id` and `at`. Pickups also have a `kind`: `Jump`, `Dash`, `Run` or `Flow bolt` |
 | `platforms`, `props` | `style` is a key in [styles.js](styles.js). Both can have a `material`, `color`, `sideColor`, `effect` and [`form`](#form). Platforms can also have `guides`, `ink`, `arrows` and `paint`, and props `"solid": true` and `"repeat": true`, which fills their size with whole copies |
-| `terrain` | Land shapes. See [terrain](#terrain) and [materials](#materials) |
+| `pieces` | Land pieces, which join into each other. See [land pieces](#land-pieces) |
+| `terrain` | Older land shapes, which Studio no longer adds. See [terrain](#terrain) and [materials](#materials) |
 | `strokes`, `dug` | Brush [strokes](#strokes) on the ground, applied in order, and [digging and growing](#dug), which can make caves and overhangs |
 | `pools` | Water or lava. Each fills the hollow around it up to `at[1]` |
 | `paths` | Ground paths: `style`, `width` and `[x, z]` `points` |
@@ -75,15 +76,50 @@ A level can be in one of the `levelSets` in `progression.json`, by its `id`. The
 
 - **Any piece** takes `taper`, `bulge`, `twist` (degrees), `bend`, `leanX`, `leanZ`, `rough`, `roughSize` and `seed`.
 - **Blank pieces** have styles that start with `any-`, such as `any-platform` or `any-tree`. Each has settings of its own, listed with their limits in [generic.js](generic.js). A setting the piece doesn't have is reported with the ones it does.
-- Collision follows the shape a piece is given, including bends and tilts. Players run through leaves.
+- Collision follows the shape a piece is given, including bends and tilts. A piece is wrapped in one solid shape, or a few angled ones when it bends, by [hitboxes.js](hitboxes.js). Tilted tops are slopes to run up or slide down. Players run through leaves.
 
 [presets.json](../presets.json) holds the presets saved in Studio, as `id`, `name`, `type`, `style`, `size` and the same look and `form` keys. The ready-made ones are in [presets.js](presets.js). Presets are copied into a piece, so a world file never depends on them.
 
 ## Groups
 
-Give platforms, props, pickups, collectibles or land shapes the same `group`, such as `"group": "pine-wood"`, and Studio picks them up as one. The name only has to be shared by the group and used by nothing else. The game ignores it.
+Give platforms, props, pickups, collectibles or land shapes the same `group`, such as `"group": "pine-wood"`, and Studio picks them up as one. The name only has to be shared by the group and used by nothing else. Give a group a name people can read with `"groups": { "pine-wood": "Pine wood" }` at the top of the file. The game ignores it, except that [land pieces](#land-pieces) only join others of their own group.
+
+## Land pieces
+
+Shapes that join each other and the ground, for mountains, caves and sky islands. Mountains are joined first and weathered after, so ridges and gullies carry on from one into the next. The game works out the finished land once, as it loads, then draws it and collides with it from the same numbers. `at` is the middle of the base, before any turn.
+
+```json
+"pieces": [
+  { "id": "summit", "shape": "peak", "at": [0, 14, -110], "size": [120, 74, 110], "group": "mountain" },
+  { "id": "shoulder", "shape": "peak", "at": [40, 14, -88], "size": [76, 42, 72], "group": "mountain" },
+  { "id": "cave", "shape": "cave", "at": [0, 14, -92], "size": [40, 14, 32], "group": "mountain" }
+]
+```
+
+| Key | What it does |
+| --- | --- |
+| `shape` | `cone` (a plain peak), `peak` (a whole mountain with arms), `ridge`, `mound` (a hill), `mesa` (a plateau), `island`, `ball` (a rock), `cave`, `passage` or `pool` (a basin, open above). `block` and `slab` still load |
+| `size`, `turn` | Width, height and depth up to 400 m, and pitch, yaw and roll in degrees. Mountains and islands only turn level, or hang upside down with `[180, 0, 0]` |
+| `lean` | How far the top sits from above the base, as `[x, z]` in metres |
+| `sharp` | `0` for a round top or corners, `1` for sharp ones. A ball has none |
+| `soft` | How gently it joins other pieces, up to 40 m |
+| `spread` | How far its foot runs out into the ground, up to 40 m |
+| `bumps`, `seed` | How weathered it is, from `0` to `1`, and which version of the shape it is |
+| `cliffs` | How much its steep sides stand out in ledges, from `0` to `1` |
+| `points` | Up to 24 points dragged on it, each `[x, y, z, dx, dy, dz, reach]`: where on the piece, how far it was pulled and how much of the land follows, all as shares of its size |
+| `joined` | `false` keeps it apart from the ground, such as for a sky island. A hollow piece then only cuts its own group |
+| `raised` | `true` brings the ground up or down to meet it, wherever it sits |
+| `flare` | How far that ground slopes out, from `0` for steep to `1` for gentle. `0.5` unless set |
+| `hollow` | `true` takes the shape out of the land instead. Caves, passages and pools always do |
+| `liquid`, `level` | `water` or `lava` to fill a hollow piece, and how full: `0` is empty and `1` is up to the rim. It never rises past where the land lets it out |
+| `group` | Pieces only join others with the same group. Those without one count as a group together |
+| `surface`, `sides`, `color`, `sideColor`, `effect` | As for [terrain](#terrain). A hollow piece is `rock` unless set |
+
+Make walls and roofs at least 2 m thick, as the land is kept on a 0.75 m grid.
 
 ## Terrain
+
+These are from before [land pieces](#land-pieces). Worlds that have them keep them, and Studio can still move, resize and delete them.
 
 A land shape is described by a few numbers, so it stays sharp at any size and the runner collides with what is drawn. `at` is the middle of its base. Leave out `size` or any option to use the shape's own default, listed in [terrain.js](terrain.js).
 
@@ -119,9 +155,9 @@ A land shape is described by a few numbers, so it stays sharp at any size and th
 | `float` | `true` leaves it in the air instead of growing it from the ground |
 
 - Shapes turn level, with `yaw`. They can't tip over.
-- Runners can climb a slope of about 1.1 metres up for each metre along, and step up 0.8 metres. Steeper land slides them back down.
+- Runners can climb a slope of about 1.1 metres up for each metre along, and step up 0.8 metres. Steeper land slides them back down. They can vault low ledges with a flat top, but can't run along land or kick off it.
 - `dug` works on land shapes as well as the ground. See [dug](#dug).
-- A stroke can have a `tip` from [brush.js](brush.js), with `turn` in degrees and `stretch`. Balls in `dug` also take `tall`. `target` is `ground` or `shapes` when a stroke only applies to one.
+- A stroke can have a `tip` from [brush.js](brush.js), with `turn` in degrees and `stretch`. Balls in `dug` also take `tall`. `target` is `ground` or `shapes` when a stroke only applies to one. `uneven` is how far its edge strays from that shape, from 0 to 1, `jagged` takes the edge from smooth lumps at 0 to broken rock at 1, and `seed` picks the pattern.
 
 ## Landscape
 
@@ -140,7 +176,7 @@ A land shape is described by a few numbers, so it stays sharp at any size and th
 | `layers` | Up to 12, laid over each other in order. Each has a `pattern`, a `seed` and any settings that differ from the usual. `mix` is `blend`, `add`, `highest` or `lowest`. `area` keeps it to a circle, with `at`, `radius` and `fade` |
 | `clearing` | Level ground to start from, whatever the land does around it |
 | `cover` | A second surface `low` down, another `high` up, and one for steep `sides` |
-| `islands` | The settings the sky islands were made with: `layout`, `seed`, `surface` and those in [islands.js](islands.js). The islands themselves are in `terrain`, so they can be edited. Their IDs start with `sky-island-` |
+| `islands` | The settings the sky islands were made with: `layout`, `seed`, `surface` and those in [islands.js](islands.js). The islands themselves are in `pieces`, so they can be edited. Their IDs start with `sky-island-` |
 
 ## Strokes
 
@@ -154,7 +190,7 @@ A stroke with a `path` of `[x, z]` points moves the land under it once, however 
 
 Each item in `dug` has an `id`, a `mode` of `Dig` or `Grow` and a `radius`, and is one of two kinds:
 
-- **A stroke** has a `path` of `[x, y, z, nx, ny, nz]` points: a place on the land's surface, then the way the land faces there. It moves that surface in or out by `strength` metres, evenly along the path, with `hardness` for its edges. `on` lists the land shapes it was made on. Shapes that aren't listed are left alone. A stroke on a single shape moves and turns with it, and `from` is the `[x, y, z, yaw]` that shape had when the stroke was made.
+- **A stroke** has a `path` of `[x, y, z, nx, ny, nz]` points: a place on the land's surface, then the way to push. That is the way the land faces there, or back towards the camera for one made straight along the view. It moves that surface in or out by `strength` metres, evenly along the path, with `hardness` for its edges. `on` lists the land shapes it was made on. Shapes that aren't listed are left alone. A stroke on a single shape moves and turns with it, and `from` is the `[x, y, z, yaw]` that shape had when the stroke was made.
 - **A ball** has `at` instead, and cuts or adds a sphere with crisp edges. Studio's Tunnel makes a row of them.
 
 [mould.js](mould.js) works out the strokes and [volume.js](volume.js) draws and collides with the result.
@@ -185,4 +221,4 @@ Everything is optional, and a world without `sky` looks like the originals.
 | `clouds` | `amount`, `height` in metres, `size`, `flat` and `color` |
 | `edge` | The far scenery: `kind`, `amount`, `height`, `fade` and `color`. It is only decoration, beyond where players can go |
 
-[test-world.json](../../studio/templates/test-world.json), which Studio offers as a start for new worlds, has every platform, prop, material and land shape laid out by type, with steps, gaps, slopes and walls to try moves on.
+[test-world.json](../../studio/templates/test-world.json), which Studio offers as a start for new worlds, has every platform, prop, material and piece of land laid out by type, with steps, gaps, slopes and walls to try moves on.

@@ -6,6 +6,7 @@ import { reaches } from './gates.js'
 // order, a finish, and whatever sends the player back.
 export function createCourse({
   region,
+  platforms,
   race,
   trials,
   player,
@@ -13,7 +14,7 @@ export function createCourse({
   terrain,
   transition,
   recovery,
-  nearDeck,
+  gates,
   feedback,
 }) {
   const { fieldFloor } = terrain
@@ -24,7 +25,14 @@ export function createCourse({
     inside = false,
     warned = null,
     finished = null
-  const at = (p) => (p.deck && p.style !== 'hoop' && nearDeck(p)) || reaches(p, pos)
+  const at = (p) => (p.deck && p.style !== 'hoop' && gates.nearDeck(p)) || reaches(p, pos)
+  // A finish takes foot contact, as in the game's own levels. Hoops are flown through.
+  const crossed = (p) =>
+    p.style === 'hoop'
+      ? reaches(p, pos)
+      : platforms.includes(p)
+        ? gates.standsOn(p)
+        : !!player.ground && reaches(p, pos)
   function begin() {
     spawns = transition.spawns
     stood = dry = inside = false
@@ -74,6 +82,7 @@ export function createCourse({
     finished = { time, best }
     trials.attempt = null
     race.checkpoint = race.start
+    gates.cheer()
     feedback('Finish', 1.6)
     toast('Finished in ' + time.toFixed(2) + 's · Best ' + best.toFixed(2) + 's')
   }
@@ -87,7 +96,7 @@ export function createCourse({
     while (must < last && !points[must].save) must++
     for (let i = attempt.next; i <= must; i++) {
       const p = points[i]
-      if (!at(p)) continue
+      if (!(i === last ? crossed(p) : at(p))) continue
       if (i === last) return finish()
       attempt.next = i + 1
       if (p.save) {
@@ -104,18 +113,16 @@ export function createCourse({
   function lost() {
     const { ground } = player,
       { falls, bounds } = region.level
+    // The sloping top of a piece is not the ground below the course.
+    const landed = ground === fieldFloor && !fieldFloor.piece
     // Only once the player has been somewhere safe, so no start can loop.
-    if (ground && ground !== fieldFloor && ground.surface !== fieldFloor) stood = true
+    if (ground && !landed && ground.surface !== fieldFloor) stood = true
     if (!player.swimming) dry = true
     const head = { x: pos.x, y: pos.y + 1.7, z: pos.z },
       out = bounds.some((zone) => contains(zone, pos) || contains(zone, head)),
       left = out && inside
     if (!out) inside = true
-    return (
-      left ||
-      (falls.ground && stood && ground === fieldFloor) ||
-      (falls.water && dry && player.swimming)
-    )
+    return left || (falls.ground && stood && landed) || (falls.water && dry && player.swimming)
   }
   return {
     load(next) {

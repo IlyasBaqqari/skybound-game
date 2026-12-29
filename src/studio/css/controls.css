@@ -313,6 +313,13 @@ label > input:not([type]) {
   width: 100%;
   margin-top: 2px;
 }
+/* What each end of a slider means. */
+.slide .ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  opacity: 0.65;
+}
 .slide i {
   font-style: normal;
 }

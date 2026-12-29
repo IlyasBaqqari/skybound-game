@@ -57,7 +57,9 @@ export function createScenery(scene, stands) {
   // than the paint on pieces does, such as the colour of steep sides, so keep it all.
   function shape(objects, material, options) {
     const land = gather(objects, (o) =>
-      buildTerrain(o, material, options).geometry.applyMatrix4(terrainMatrix(o)),
+      (
+        options.made?.get(o.id)?.clone() ?? buildTerrain(o, material, options).geometry
+      ).applyMatrix4(terrainMatrix(o)),
     )
     for (const pieces of land.values()) merge(pieces, mergeGeometries(pieces), material)
   }

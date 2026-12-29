@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { makeAsset, positionAsset, dispose } from '../../worlds/format/assets.js'
+import { markers } from '../../worlds/format/format.js'
 import { jumpGuide } from '../routes.js'
 
 // What is selected, which tool has hold of it, and drawing the scene again after an edit.
@@ -9,6 +10,7 @@ export function createSelection(studio) {
     brief,
     chrome,
     current,
+    everyone,
     fixedSize,
     gizmo,
     helpers,
@@ -30,6 +32,7 @@ export function createSelection(studio) {
     upright,
   } = studio
   let sourceProxy
+  const locked = () => everyone().some((o) => studio.isLocked(o?.id))
   // Select something and bring it into view.
   function show(id) {
     select(id)
@@ -51,6 +54,7 @@ export function createSelection(studio) {
     if (fixedSize(current()) && ['scale', 'extrude'].includes(studio.mode))
       studio.mode = 'translate'
     if (isGroup() && studio.mode === 'extrude') studio.mode = 'scale'
+    if (locked()) studio.mode = 'select'
     studio.variants.clear()
     for (const b of $('brushes').children) b.classList.remove('on')
     for (const k of ['select', 'translate', 'rotate', 'scale', 'extrude'])
@@ -61,7 +65,7 @@ export function createSelection(studio) {
       gizmo.attach(models.get(studio.selected))
       // Areas stay upright, so they only turn.
       gizmo.showX = gizmo.showZ = !(upright(current()) && studio.mode === 'rotate')
-      gizmo.showY = !(isGroup() && studio.mode === 'scale')
+      gizmo.showY = !(isGroup() && studio.mode === 'scale') || studio.isLand()
       studio.fields()
     }
     $('hint').textContent =
@@ -103,8 +107,41 @@ export function createSelection(studio) {
   // Pieces in a group come as one. Once the group is held, a click picks one out.
   function picked(id) {
     const group = studio.draft.objects.find((o) => o.id === id)?.group
-    if (!group || studio.selected === group) return id
+    if (!group || studio.selected === group || studio.groups.members(group).length < 2) return id
     return studio.draft.objects.find((o) => o.id === studio.selected)?.group === group ? id : group
+  }
+  // Things that can be held several at a time.
+  const joins = (o) => !!o && !markers[o.kind]
+  // Take a piece, or its whole group, into what is selected, or let go of it. Inside a group
+  // it is one piece at a time.
+  function pickMore(id) {
+    const find = (id) => studio.draft.objects.find((o) => o.id === id),
+      held = new Set(everyone().map((o) => o?.id)),
+      whole = studio.groups.members(find(id)?.group),
+      some = whole.filter((o) => held.has(o.id)).length,
+      inside = some > 0 && some < whole.length,
+      ids = whole.length && !inside ? whole.map((o) => o.id) : [id]
+    if (!joins(find(id))) return
+    pickToo(ids)
+  }
+  // Add these to what is held, or let go of them if they all are.
+  function pickToo(ids) {
+    const held = new Set(everyone().flatMap((o) => o?.id ?? [])),
+      gone = ids.every((one) => held.has(one))
+    for (const one of ids) held[gone ? 'delete' : 'add'](one)
+    pickAll([...held])
+  }
+  // Hold exactly these. All of a group is the group, and one is only itself.
+  function pickAll(ids) {
+    if (ids.length < 2) return select(ids[0] ?? null)
+    const some = new Set(ids),
+      list = studio.draft.objects.filter((o) => some.has(o.id) && joins(o))
+    if (list.length < 2) return select(list[0]?.id ?? null)
+    const { group } = list[0]
+    if (group && list.every((o) => o.group === group))
+      if (studio.groups.members(group).length === list.length) return select(group)
+    studio.picks = new Set(list.map((o) => o.id))
+    select('*')
   }
   const glowMaterial = new T.MeshBasicMaterial({
     color: 0x83ffed,
@@ -129,7 +166,10 @@ export function createSelection(studio) {
     studio.groups.carry(studio.bunch, studio.sourceObject, $('groupFollow').checked)
     for (const { o } of studio.bunch.list)
       if (o.kind === 'Prop') props.move(o)
-      else if (o.kind === 'Terrain') {
+      else if (o.kind === 'Land') {
+        positionAsset(models.get(o.id), o)
+        studio.sketchLandPieces()
+      } else if (o.kind === 'Terrain') {
         // Land is drawn again once it lands.
         models.get(o.id).position.copy(o)
         models.get(o.id).rotation.y = T.MathUtils.degToRad(o.yaw)
@@ -178,6 +218,7 @@ export function createSelection(studio) {
       helpers.add(glow)
     } else if (studio.draft.objects.some((o) => o.id === id)) lift(id)
     else studio.selected = null
+    studio.applySight()
     studio.areas.show(
       chrome.tool === 'areasTab' || isArea() || (isLevel() && $('boundsShow').checked),
     )
@@ -270,5 +311,17 @@ export function createSelection(studio) {
     studio.light()
     studio.skyTool.render()
   }
-  Object.assign(studio, { show, tool, picked, dim, moveGroup, select, redraw, refresh })
+  Object.assign(studio, {
+    show,
+    tool,
+    picked,
+    pickMore,
+    pickToo,
+    pickAll,
+    dim,
+    moveGroup,
+    select,
+    redraw,
+    refresh,
+  })
 }

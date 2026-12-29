@@ -2,8 +2,8 @@ import * as T from 'three'
 import { angles } from '../shared/pieces.js'
 import { own } from './materials.js'
 import { crease, dress, paintFor } from './shading.js'
-import { bends, bent } from './deform.js'
-import { hitboxes } from './hitboxes.js'
+import { bent } from './deform.js'
+import { placeShape, prism, shapesOf } from './hitboxes.js'
 import { footprint, formOf, slices, types } from './generic.js'
 import {
   buildPlatform,
@@ -16,7 +16,8 @@ import {
 } from './styles.js'
 import { markers, pickupName, plainTint } from './format.js'
 import { surfaces } from './surfaces.js'
-import { buildTerrain, shapes } from './terrain.js'
+import { pieceDefaults, pieceModel, pieceShapes, startOf } from './land-pieces.js'
+import { buildTerrain, faceOf, shapes } from './terrain.js'
 
 // Asset origins are on the ground. Dimensions double as the collision contract.
 export const catalog = {}
@@ -32,6 +33,7 @@ asset('Gameplay', 'Dash', '#c899ff', 1, 1, 1)
 asset('Gameplay', 'Run', '#ffd457', 1, 1, 1)
 asset('Gameplay', 'Flow bolt', '#9dff45', 1, 1, 1)
 asset('Terrain', 'Terrain', '#ffffff', 20, 6, 20)
+asset('Terrain', 'Land', '#ffffff', 40, 10, 40)
 asset('Terrain', 'Replica', '#ffffff', 1, 1, 1)
 for (const [name, { w, h, d }] of Object.entries(markers)) asset('World', name, '#ffffff', w, h, d)
 export const gameplay = ['Collectible', 'Jump', 'Dash', 'Run', 'Flow bolt']
@@ -68,6 +70,24 @@ export function variant(kind, id, material = null) {
       [w, h, d] = size
     return { ...catalog.Terrain, kind, shape: id, name, w, h, d, ...options }
   }
+  if (kind === 'Land') {
+    const { name } = pieceShapes[id],
+      { size, options } = startOf(id),
+      [w, h, d] = size
+    return {
+      ...catalog.Land,
+      kind,
+      shape: id,
+      name,
+      w,
+      h,
+      d,
+      ...pieceDefaults,
+      ...options,
+      surface: 'ground',
+      sides: 'auto',
+    }
+  }
   return { ...catalog[kind], kind, name: pickupName(kind) }
 }
 // What a piece does during a playtest.
@@ -82,6 +102,7 @@ export function makeAsset(o, kit) {
   const root = new T.Group()
   if (o.kind === 'Terrain') root.userData.land = kit.land
   else if (o.kind === 'Replica') root.add(copyOf(o))
+  else if (o.kind === 'Group') for (const one of o.pieces) root.add(makeAsset(one, kit))
   else if (markers[o.kind]) root.add(kit.marker(o.kind))
   else if (gameplay.includes(o.kind)) {
     const pickup = kit.model(o.kind, o)
@@ -153,12 +174,43 @@ export function fitTerrain(root, o, scale = root.scale) {
   if (root.userData.built !== key) wear(root, buildTerrain(o, material, options), key)
   unstretch(root, scale)
 }
+// Land pieces are drawn as part of the land, so theirs is a model that only shows in pictures
+// and while the pointer is over it.
+const unseen = new T.MeshBasicMaterial({ visible: false })
+unseen.userData.shared = true
+function fitPiece(root, o) {
+  const key = JSON.stringify([
+    [o.shape, o.w, o.h, o.d, o.sharp, o.bumps, o.cliffs, o.seed],
+    [o.leanX, o.leanZ, o.points],
+  ])
+  if (root.userData.built !== key) {
+    const mesh = new T.Mesh(pieceModel(o), unseen)
+    mesh.raycast = () => {}
+    if (!root.userData.id) {
+      const { position, normal } = mesh.geometry.attributes,
+        colors = new Float32Array(position.count * 3),
+        look = faceOf(o, 'grass'),
+        // Bare rock shows where it is steep, as it does in the world.
+        rock = o.surface === 'ground' && new T.Color(surfaces.grass.high[1]).toArray(),
+        way = new T.Vector3()
+      for (let i = 0; i < position.count; i++) {
+        way.fromBufferAttribute(normal, i)
+        colors.set(rock && way.y < 0.78 ? rock : look(way).color, i * 3)
+      }
+      mesh.geometry.setAttribute('color', new T.BufferAttribute(colors, 3))
+      mesh.material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
+    }
+    wear(root, mesh, key)
+  }
+  unstretch(root, root.scale)
+}
 export function positionAsset(root, o) {
   root.position.set(o.x, o.y, o.z)
   root.scale.set(o.w, o.h, o.d)
   root.rotation.copy(angles(o))
   if (o.kind === 'Platform' && platformStyles[o.style]) fitPlatform(root, o)
   if (o.kind === 'Terrain') fitTerrain(root, o)
+  if (o.kind === 'Land') fitPiece(root, o)
   if (o.kind === 'Prop') fitProp(root, o)
 }
 // Throw a piece away, but not the paints and models it shares with others.
@@ -186,7 +238,8 @@ export function collider(o) {
     bottom: style?.open && level ? o.y + o.h - Math.min(o.h, style.open) : o.y + box.min.y,
     kind: style?.kind ?? 'deck',
     striped: style?.striped || o.guides === 'Wall run' || undefined,
-    radius: (style?.round || circular(o)) && o.w === o.d && level ? o.w / 2 : undefined,
+    radius:
+      (style?.round || circular(o)) && o.w === o.d && level && !bent(o.form) ? o.w / 2 : undefined,
     studio: true,
   }
 }
@@ -195,65 +248,71 @@ function circular(o) {
   const type = settingsType(o)
   if (type !== 'platform' && type !== 'solid') return false
   const f = formOf(type, o.form)
-  return f.sides > 16 && !f.hollow && f.arc >= 360
+  return f.sides > 16 && !f.hollow && f.arc >= 360 && !(f.dome && type === 'solid')
 }
 
-// Cut a flat outline into straight strips that run along the world, which is
-// all the runner can collide with. Finer strips follow the shape more closely.
-function strips(loops, o, scale, bottom, top) {
-  const a = T.MathUtils.degToRad(o.yaw),
-    [c, s] = [Math.cos(a), Math.sin(a)],
-    placed = loops.map((loop) =>
-      loop.map(([x, z]) => [
-        o.x + x * scale[0] * c + z * scale[1] * s,
-        o.z - x * scale[0] * s + z * scale[1] * c,
-      ]),
-    ),
-    zs = placed.flat().map((p) => p[1]),
-    [from, to] = [Math.min(...zs), Math.max(...zs)],
-    n = T.MathUtils.clamp(Math.ceil((to - from) / 0.75), 3, 28),
-    each = (to - from) / n,
-    list = []
-  for (let i = 0; i < n; i++) {
-    const z = from + (i + 0.5) * each,
-      hits = []
-    for (const loop of placed)
-      loop.forEach((p, k) => {
-        const q = loop[(k + 1) % loop.length]
-        if (p[1] <= z !== q[1] <= z) hits.push(p[0] + ((q[0] - p[0]) * (z - p[1])) / (q[1] - p[1]))
-      })
-    hits.sort((a, b) => a - b)
-    for (let k = 0; k + 1 < hits.length; k += 2)
-      if (hits[k + 1] - hits[k] > 0.05)
-        list.push({
-          x: (hits[k] + hits[k + 1]) / 2,
-          y: top,
-          z,
-          w: hits[k + 1] - hits[k],
-          d: each,
-          bottom,
-        })
-  }
-  return list
+// The shapes that make up a piece, before it is turned and put in its place. Plain ones come
+// from their settings. Anything bent, hollow or uneven is worked out from its model.
+const known = new Map()
+function solids(o) {
+  const { w, h, d, kind, style, form } = o,
+    key = JSON.stringify([kind, style, w, h, d, form])
+  if (!known.has(key)) known.set(key, plainSolids(o) ?? shapesOf(...modelOf(o)))
+  if (known.size > 600) known.delete(known.keys().next().value)
+  return known.get(key)
 }
-// A piece's own shape in the world, without the look it was given: leaves stay leaves
-// whatever they are made of.
-function followed(o) {
-  const plain = { ...o, material: null, materials: undefined, effect: null, arrows: [] },
-    { geometry } =
-      o.kind === 'Platform' ? buildPlatform({ ...plain, guides: 'None' }) : propModel(plain),
-    size = o.kind === 'Platform' ? [1, 1, 1] : [o.w, o.h, o.d],
-    list = hitboxes(
-      geometry,
-      new T.Matrix4().compose(
-        new T.Vector3(o.x, o.y, o.z),
-        new T.Quaternion().setFromEuler(angles(o)),
-        new T.Vector3(...size),
+function modelOf(o) {
+  const plain = { ...o, material: null, materials: undefined, effect: null, arrows: [] }
+  // Leaves stay leaves whatever they are made of.
+  return o.kind === 'Platform'
+    ? [buildPlatform({ ...plain, guides: 'None' }).geometry, [1, 1, 1]]
+    : [propModel(plain).geometry, [o.w, o.h, o.d]]
+}
+function plainSolids(o) {
+  const { w, h, d } = o,
+    type = settingsType(o)
+  if (bent(o.form)) return null
+  const block = (x0, y0, z0, x1, y1, z1) =>
+    prism(
+      [
+        [x0, z0],
+        [x1, z0],
+        [x1, z1],
+        [x0, z1],
+      ],
+      y0,
+      y1,
+    )
+  if (!type) {
+    if (o.kind !== 'Platform') return null
+    const { open, round } = platformStyles[o.style] ?? {},
+      bottom = open ? h - Math.min(h, open) : 0
+    if (!round) return [block(-w / 2, bottom, -d / 2, w / 2, h, d / 2)]
+    return [prism(ring(w, d), bottom, h)]
+  }
+  const f = formOf(type, o.form)
+  if (type === 'platform' || type === 'solid') {
+    if (f.notch || f.hollow || f.arc < 360 || (f.dome && type === 'solid')) return null
+    const [loop] = footprint(f),
+      outline = loop.filter((_, i) => loop.length <= 24 || i % 2 === 0)
+    return slices(f, type === 'platform').map(([low, high, s]) =>
+      prism(
+        outline.map(([x, z]) => [x * w * s, z * d * s]),
+        low * h,
+        high * h,
       ),
     )
-  if (o.kind === 'Platform') geometry.dispose()
-  return list
+  }
+  const { boxes } = types[type]
+  // A pitched roof is a slope, so it comes from the model.
+  if (!boxes || (f.roof && f.roof !== 'flat')) return null
+  return boxes(f, o).map((box) => block(...box))
 }
+const ring = (w, d) =>
+  Array.from({ length: 24 }, (_, i) => [
+    (w / 2) * Math.sin((i * Math.PI) / 12),
+    (d / 2) * Math.cos((i * Math.PI) / 12),
+  ])
 // Everything the runner can touch on a piece. Most need one box, or a few along their
 // outline. Anything bent, tilted or uneven follows its model.
 export function colliders(o) {
@@ -272,89 +331,38 @@ export function colliders(o) {
       })
     })
   }
-  const whole = collider(o),
-    type = settingsType(o)
+  const whole = collider(o)
+  // A round deck that stands level is a true circle.
+  if (whole.radius) return rounds(o, whole)
+  const turn = new T.Matrix4().makeRotationFromEuler(angles(o)).elements,
+    rows = [0, 4, 8, 1, 5, 9, 2, 6, 10].map((n) => turn[n]),
+    shapes = solids(o).map((shape) => placeShape(shape, rows, o)),
+    top = shapes.reduce((high, s) => Math.max(high, s.y), -Infinity),
+    level = shapes.filter((s) => !s.sloped && s.y > top - 0.01)
+  if (!shapes.length) return [whole]
+  // A route can start its step from a top that is one shape.
+  if (o.kind === 'Platform' && level.length === 1) {
+    level[0].deck = true
+    shapes.sort((a, b) => !!b.deck - !!a.deck)
+  }
   // The map draws the whole piece once.
-  const parts = (list) =>
-    list.length
-      ? list.map((p, i) => ({
-          ...whole,
-          radius: undefined,
-          ...p,
-          ...(list.length > 1 && { piece: whole, plan: i ? null : whole }),
-        }))
-      : [whole]
-  const tilted = o.pitch || o.roll
-  if (o.kind === 'Platform' && bent(o.form) && !tilted) {
-    // Its top stays exactly as it was, and everything below follows the bend.
-    const flat = Object.fromEntries(Object.entries(o.form).filter(([key]) => !(key in bends))),
-      under = o.y + o.h - Math.min(0.5, o.h / 2),
-      deck = colliders({ ...o, repeat: false, form: flat })
-        .filter((p) => p.y > o.y + o.h - 0.01)
-        .map(({ x, y, z, w, d, radius }) => ({ x, y, z, w, d, radius, bottom: under }))
-    // A route can start its step from a top that is one box.
-    if (deck.length === 1) deck[0].deck = true
-    return parts([
-      ...deck,
-      ...followed(o)
-        .filter((p) => p.bottom < under - 0.05)
-        .map((p) => ({ ...p, y: Math.min(p.y, under) })),
-    ])
-  }
-  const exact = o.kind === 'Platform' ? 1 : type === 'solid' || types[type]?.boxes
-  if (tilted || bent(o.form) || !exact) return parts(followed(o))
-  if (!type) return [whole]
-  const f = formOf(type, o.form),
-    square = !(o.yaw % 90),
-    { boxes } = types[type]
-  if (boxes)
-    return parts(
-      boxes(f, o).flatMap(([x0, y0, z0, x1, y1, z1]) =>
-        strips(
-          [
-            [
-              [x0, z0],
-              [x1, z0],
-              [x1, z1],
-              [x0, z1],
-            ],
-          ],
-          o,
-          [1, 1],
-          o.y + y0,
-          o.y + y1,
-        ).reduce(square ? joined : (list, p) => [...list, p], []),
-      ),
-    )
-  const levels = slices(f, type === 'platform')
-  if (circular(o) && o.w === o.d)
-    return parts(
-      levels.map(([a, b, s]) => ({
-        y: o.y + b * o.h,
-        bottom: o.y + a * o.h,
-        w: o.w * s,
-        d: o.d * s,
-        radius: (o.w * s) / 2,
-      })),
-    )
-  const box = f.sides === 4 && !f.notch && !f.hollow && f.arc >= 360 && f.corner < 0.35,
-    loops = footprint(f)
-  return parts(
-    levels.flatMap(([a, b, s]) => {
-      const list = strips(loops, o, [o.w * s, o.d * s], o.y + a * o.h, o.y + b * o.h)
-      return box && square ? list.reduce(joined, []) : list
-    }),
-  )
+  return shapes.map((shape, i) => ({
+    ...whole,
+    ...shape,
+    ...(shapes.length > 1 && { piece: whole, plan: i ? null : whole }),
+  }))
 }
-// Strips that line up are one box.
-function joined(list, p) {
-  const last = list.at(-1)
-  if (last && Math.abs(last.w - p.w) < 1e-6 && Math.abs(last.x - p.x) < 1e-6 && last.y === p.y) {
-    const from = last.z - last.d / 2,
-      to = p.z + p.d / 2
-    last.z = (from + to) / 2
-    last.d = to - from
-    return list
-  }
-  return [...list, { ...p }]
+function rounds(o, whole) {
+  const type = settingsType(o)
+  if (!type) return [whole]
+  const list = slices(formOf(type, o.form), type === 'platform')
+  return list.map(([a, b, s], i) => ({
+    ...whole,
+    y: o.y + b * o.h,
+    bottom: o.y + a * o.h,
+    w: o.w * s,
+    d: o.d * s,
+    radius: (o.w * s) / 2,
+    ...(list.length > 1 && { piece: whole, plan: i ? null : whole }),
+  }))
 }
