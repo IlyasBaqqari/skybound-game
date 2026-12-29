@@ -47,7 +47,10 @@ export function createSceneList(studio) {
         key: 'pool:' + (pool.id ?? i),
         name,
         sign: pool.kind === 'Lava' ? 'lava' : 'water',
-        open: visit('waterTab', show),
+        open: visit('terrainTab', () => {
+          studio.landPage('pools')
+          show()
+        }),
       })),
       routes: [
         ...(draft.routes ?? []).map((r) => ({

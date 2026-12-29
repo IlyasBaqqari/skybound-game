@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { openStudio } from './helpers/studio.mjs'
 
-// Playtests start as a player who has finished the game. The developer tools can
-// go back to an earlier save, which lasts until Studio is opened again.
+// Playtests start as a player who has finished the game, unless World's Playtest page says
+// otherwise. The developer tools can go back to an earlier save, which lasts until Studio
+// is opened again.
 const studio = await openStudio()
 const { page, get, click, open, errors, shot } = studio
 const game = (code) => page.evaluate(code)
@@ -44,8 +45,76 @@ try {
   await page.reload()
   await get('browser').waitFor()
   assert.equal(await game(() => skyboundDev.state().collected[0]), 300)
+
+  // A save chosen in World, for a world made here. Nothing loads again until Play.
+  const state = () => game(() => skyboundDev.state())
+  const kept = (key) => page.evaluate((key) => JSON.parse(localStorage[key] ?? '{}'), key)
+  const held = async () => (await kept('skybound-equipment-v1')).owned.sort()
+  const choose = (id, value) => get(id).selectOption(value)
+  const playtestPage = async () => {
+    await click('worldTab')
+    await click('playtestTab')
+  }
+  const playAgain = async () => {
+    const loaded = page.waitForEvent('load')
+    await click('spawn')
+    await loaded
+    await playing()
+  }
+  await click('newWorld')
+  await get('newName').fill('Early')
+  await click('createScene')
+  await studio.opened('Early')
+  await get('busy').waitFor({ state: 'hidden' })
+  await click('worldTab')
+  assert.match(await get('playtestTab').textContent(), /All unlocked/)
+  await shot('playtest-world')
+  await playtestPage()
+  await choose('playFrom', 'rift-portal-ready')
+  assert.deepEqual(
+    await Promise.all(['jump', 'dash', 'surf'].map((kind) => get('play-' + kind).inputValue())),
+    ['1', '0', '0'],
+  )
+  assert.equal(await get('power').locator('[value=Dash]').isDisabled(), true)
+  await get('play-glider').setChecked(false)
+  await get('play-wingsuit').setChecked(true)
+  await choose('power', 'Jump')
+  await shot('playtest')
+  await playAgain()
+  let now = await state()
+  assert.deepEqual([now.collected[0], now.slots, now.powers], [200, 1, ['jump']])
+  assert.deepEqual(await held(), ['wingsuit'])
+  await leave()
+
+  // Gear and badges need no loading.
+  await game(() => (window.sameLoad = true))
+  await playtestPage()
+  await get('play-glider').setChecked(true)
+  await choose('play-jump', '3')
+  await click('spawn')
+  await playing()
+  assert.equal(await game(() => window.sameLoad), true)
+  assert.deepEqual(await held(), ['glider', 'wingsuit'])
+  assert.equal((await kept('skybound-badges-v1')).jump, 3)
+  await leave()
+
+  // The choice is there next time, and going back to everything takes one more load.
+  await click('worldTab')
+  assert.match(await get('playtestTab').textContent(), /Custom/)
+  await playtestPage()
+  await get('playSlot').setChecked(true)
+  await playAgain()
+  assert.equal((await state()).slots, 2)
+  await leave()
+  await playtestPage()
+  assert.equal(await get('play-jump').inputValue(), '3')
+  await choose('playFrom', 'completionist-100')
+  await playAgain()
+  now = await state()
+  assert.deepEqual([now.collected.slice(0, 3), now.slots], [[300, 300, 500], 3])
+  await leave()
   assert.deepEqual(errors, [])
-  console.log('Studio player passed: everything unlocked, gear, earlier saves')
+  console.log('Studio player passed: everything unlocked, gear, earlier saves, a chosen save')
 } catch (e) {
   await shot('failed-player')
   throw e

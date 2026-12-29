@@ -759,6 +759,17 @@ export function mountDevTools(game, host) {
   return {
     arrive,
     finish: () => save.finish(PRESETS.find((p) => p.id === 'completionist-100')),
+    // Set the player up as chosen. Returns whether the page has to load again first.
+    start(choice, full) {
+      const preset = PRESETS.find((p) => p.id === choice.from)
+      if (full ? save.finish(preset) : save.start(preset, choice)) return true
+      for (const [kind, level] of Object.entries(choice.powers))
+        if (level) game.setBadge(kind, level)
+      for (const id of Object.keys(items))
+        if (game.equipment.owns(id) !== choice.gear.includes(id))
+          game.setGear(id, choice.gear.includes(id))
+      return false
+    },
     get testing() {
       return backup.testing
     },

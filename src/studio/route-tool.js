@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { dispose, variant } from './assets.js'
-import { buildGate, gateColours, gateStyles, layoutSteps, roleOf } from '../worlds/format/gates.js'
-import { node } from './dom.js'
+import { buildGate, gateColours, layoutSteps, roleOf } from '../worlds/format/gates.js'
+import { createRouteList } from './route-list.js'
 
 // Routes are the short named courses in a world. A level has one, its course.
 // Each lists its steps in order. A step is a platform, a prop, or a spot on the
@@ -13,7 +13,7 @@ export function createRouteTool($, helpers, tools) {
   helpers.add(lines, gates)
   let active = null,
     adding = false,
-    // The step whose gate is being edited.
+    // The step that is picked, whose gate can be changed.
     focused = null,
     drawn = ''
   const routes = () => getDraft().routes ?? []
@@ -79,68 +79,80 @@ export function createRouteTool($, helpers, tools) {
   }
   function setAdding(value) {
     adding = value && !!current()
-    $('stepsAdd').classList.toggle('on', adding)
-    $('stepsAdd').textContent = adding ? 'Done adding' : 'Add steps'
     if (adding)
       $('hint').textContent = 'Click platforms, props, land or the ground in order · Esc when done'
-  }
-  function open(id) {
-    active = id
-    setAdding(false)
-    render()
+    list.draw()
   }
   function edit(fn) {
     change()
-    fn(current())
+    fn()
     redraw()
   }
-  function move(i, by) {
-    edit(({ steps }) => steps.splice(i + by, 0, ...steps.splice(i, 1)))
+  // Markers exist only for their route. Platforms stay.
+  function dropMarkers(steps) {
+    const ids = new Set(steps.map((s) => s.id)),
+      draft = getDraft()
+    draft.objects = draft.objects.filter((o) => o.kind !== 'Route step' || !ids.has(o.id))
   }
-  function removeStep(i) {
-    edit((route) => {
-      const [{ id }] = route.steps.splice(i, 1)
-      // Markers exist only for their route. Platforms stay.
-      if (find(id)?.kind === 'Route step')
-        getDraft().objects = getDraft().objects.filter((o) => o.id !== id)
-    })
+  function create() {
+    change()
+    const names = new Set(routes().map((r) => r.name))
+    let n = routes().length + 1
+    while (names.has('Route ' + n)) n++
+    const route = { id: newId('Route'), name: 'Route ' + n, skill: '', steps: [] }
+    getDraft().routes.push(route)
+    active = route.id
+    select(null)
+    setAdding(true)
+    list.reveal(route.id)
   }
-  function stepRow(route, step, i) {
-    const o = find(step.id),
-      role = roleOf(route.steps, i),
-      gate = step.gate && step.gate !== 'auto' ? gateStyles[step.gate] : '',
-      middle = i > 0 && i < route.steps.length - 1
-    const icon = (text, title, onclick, disabled = false) =>
-      node('button', { textContent: text, title, ariaLabel: title, onclick, disabled })
-    return node(
-      'div',
-      { className: 'item step ' + role + (focused === step.id ? ' on' : '') },
-      node('i', { textContent: i + 1 }),
-      node('button', {
-        className: 'name',
-        textContent:
-          { start: 'Start', end: isCourse() ? 'Finish' : 'End', check: 'Checkpoint', step: 'Step' }[
-            role
-          ] +
-          ' · ' +
-          (o?.kind === 'Route step' ? 'Ground' : (o?.name ?? 'Missing')) +
-          (gate && ' · ' + gate),
-        onclick: () => {
-          focused = step.id
-          show(step.id)
-        },
-      }),
-      middle &&
-        icon(
-          step.checkpoint ? '⚑' : '⚐',
-          step.checkpoint ? 'Remove checkpoint' : 'Make checkpoint',
-          () => edit((r) => (r.steps[i].checkpoint = !step.checkpoint)),
-        ),
-      icon('↑', 'Move earlier', () => move(i, -1), !i),
-      icon('↓', 'Move later', () => move(i, 1), i === route.steps.length - 1),
-      icon('×', 'Remove step', () => removeStep(i)),
-    )
-  }
+  const list = createRouteList($, {
+    find,
+    routes: () => (getDraft().world ? routes() : []),
+    isCourse,
+    active: current,
+    focused: () => focused,
+    adding: (route) => adding && route === current(),
+    preview: tools.preview,
+    create,
+    // Its line stands out from the rest, and what players do there can be changed.
+    open(route) {
+      active = route.id
+      select(null)
+    },
+    pick: (step) => select(step.id),
+    visit(route, step) {
+      if (step) return show(step.id)
+      const first = find(route.steps[0]?.id)
+      if (first) tools.focus({ x: first.x, y: first.y, z: first.z }, 30)
+    },
+    add(route) {
+      const value = !(adding && route === current())
+      active = route.id
+      select(null)
+      setAdding(value)
+    },
+    rename: (route, name) => edit(() => (route.name = name)),
+    remove(route) {
+      edit(() => {
+        getDraft().routes = routes().filter((r) => r !== route)
+        dropMarkers(route.steps)
+      })
+    },
+    removeStep(route, step) {
+      edit(() => {
+        route.steps = route.steps.filter((s) => s !== step)
+        dropMarkers([step])
+      })
+    },
+    check: (step) => edit(() => (step.checkpoint = !step.checkpoint)),
+    move(from, step, to, at) {
+      edit(() => {
+        from.steps = from.steps.filter((s) => s !== step)
+        to.steps.splice(at, 0, step)
+      })
+    },
+  })
   const focus = (route = current()) => route?.steps.find((s) => s.id === focused)
   function stepFields(route) {
     const step = focus(route)
@@ -152,13 +164,15 @@ export function createRouteTool($, helpers, tools) {
     $('stepColor').value =
       step.color ?? '#' + (role === 'check' ? 0xffb44a : 0x28ffd2).toString(16).padStart(6, '0')
     $('stepReset').hidden = !step.color
+    $('stepGate').title = free
+      ? 'Scale the step to change how much space counts'
+      : 'It takes the size of its piece'
     $('stepNote').textContent =
-      (step.gate === 'none'
-        ? 'Nothing is drawn, so your own pieces mark the spot. It still counts. '
+      step.gate === 'none'
+        ? 'Nothing is drawn here, but it still counts.'
         : step.gate === 'hoop'
-          ? 'Players have to go through the ring. '
-          : '') +
-      (free ? 'Scale the step to change how much space counts.' : 'It takes the size of its piece.')
+          ? 'Players have to go through the ring.'
+          : ''
   }
   const restyle = (fn) => {
     const step = focus()
@@ -180,70 +194,32 @@ export function createRouteTool($, helpers, tools) {
       gates.clear()
       return
     }
-    if (!current()) active = null
-    const course = isCourse()
-    $('routeNew').hidden = $('routeList').hidden = $('routeDelete').hidden = course
-    $('routeSkill').parentElement.hidden = course
-    $('routeList').replaceChildren(
-      ...routes().map((r) =>
-        node(
-          'button',
-          {
-            className: r.id === active ? 'on' : '',
-            onclick: () => open(r.id === active ? null : r.id),
-          },
-          r.name + ' · ' + r.steps.length + (r.steps.length === 1 ? ' step' : ' steps'),
-        ),
-      ),
-    )
+    // Whatever is picked in the world is brought into view here.
+    const picked = ownerOf(tools.selected()),
+      fresh = picked && tools.selected() !== focused
+    if (picked) {
+      active = picked.id
+      focused = tools.selected()
+    } else if (!adding) focused = null
     const route = current()
-    $('routeEditor').hidden = !route
-    if (route) {
-      $('routeName').value = route.name
-      $('routeSkill').value = route.skill
-      const picked = route.steps.find((s) => s.id === tools.selected())
-      if (picked) focused = picked.id
-      $('stepList').replaceChildren(...route.steps.map((step, i) => stepRow(route, step, i)))
-      stepFields(route)
-    }
+    if (!route) active = null
+    $('routesNote').hidden = routes().some((r) => r.steps.length)
+    $('skillField').hidden = !route || !!focused || isCourse()
+    if (route) $('routeSkill').value = route.skill
+    stepFields(route)
+    $('routeMore').hidden = $('skillField').hidden && $('stepEditor').hidden
+    if (fresh) list.reveal(focused)
+    else list.draw()
     draw()
   }
-  $('routeNew').onclick = () => {
-    change()
-    const route = {
-      id: newId('Route'),
-      name: 'Route ' + (routes().length + 1),
-      skill: '',
-      steps: [],
-    }
-    getDraft().routes.push(route)
-    active = route.id
-    redraw()
-    setAdding(true)
-  }
-  $('stepsAdd').onclick = () => {
-    const value = !adding
-    select(null)
-    setAdding(value)
-  }
-  $('routeName').onchange = () => edit((r) => (r.name = $('routeName').value.trim() || r.name))
-  $('routeSkill').onchange = () => edit((r) => (r.skill = $('routeSkill').value.trim()))
-  $('routeDelete').onclick = () => {
-    change()
-    const route = current(),
-      ids = new Set(route.steps.map((s) => s.id)),
-      draft = getDraft()
-    draft.routes = draft.routes.filter((r) => r !== route)
-    draft.objects = draft.objects.filter((o) => o.kind !== 'Route step' || !ids.has(o.id))
-    active = null
-    setAdding(false)
-    redraw()
-  }
+  $('routeSkill').onchange = () => edit(() => (current().skill = $('routeSkill').value.trim()))
   return {
     render,
     draw,
     choose(id) {
-      open(id)
+      active = id
+      select(null)
+      list.reveal(id)
       const first = find(current()?.steps[0]?.id)
       if (first) tools.focus({ x: first.x, y: first.y, z: first.z }, 30)
     },
@@ -254,6 +230,7 @@ export function createRouteTool($, helpers, tools) {
     reset() {
       active = focused = null
       drawn = ''
+      list.reset()
       setAdding(false)
     },
     // A click in the world while adding: on a platform, or on open ground.
@@ -288,9 +265,13 @@ export function createRouteTool($, helpers, tools) {
         })
       }
       current().steps.push({ id: step, checkpoint: false, gate: 'auto', color: null })
-      focused = step
       redraw()
+      focused = step
       setAdding(true)
+      stepFields(current())
+      $('routeMore').hidden = false
+      $('skillField').hidden = true
+      list.reveal(step)
     },
     // Where a piece sits in a route, for the inspector.
     describe(id) {

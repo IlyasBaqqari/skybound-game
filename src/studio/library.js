@@ -1,5 +1,5 @@
 import { catalog, gameplay, solidKinds, variant } from './assets.js'
-import { liquids, pickupName } from '../worlds/format/format.js'
+import { crates, liquids, pickupName, singles } from '../worlds/format/format.js'
 import { platformStyles, propStyles } from '../worlds/format/styles.js'
 import { oldShapes, pieceShapes, startOf } from '../worlds/format/land-pieces.js'
 import { landGroups } from './land-groups.js'
@@ -17,7 +17,6 @@ const shelves = {
     'Stonework',
     'Rooftops',
   ],
-  Gameplay: ['Essentials', 'Collectibles', 'Powers', 'Gates'],
   Rocks: ['Boulders and crystals'],
   Plants: ['Trees', 'Shrubs and flowers', 'Cacti'],
   Buildings: ['Houses and towers', 'Arches and stairs', 'Landmarks'],
@@ -68,7 +67,6 @@ export const pieceLook = (id, liquid = null) => ({
     sideColor: '#22333a',
   }),
 })
-// Placed from their own cards rather than as an empty basin.
 
 // Category, then type, then variants. Every list uses the same three levels.
 export function createLibrary($, native, thumbnail, game, store, tools) {
@@ -87,6 +85,7 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
     b.children[2].textContent = item.note ?? ''
     b.title = item.name + (item.note ? ' · ' + item.note : '')
     if (item.asset) b.dataset.asset = item.asset
+    if (item.key) b.dataset.key = ''
     b.onclick = async () => {
       // There is only one, so its card leads to it.
       const there = tools.placed(item.asset)
@@ -100,12 +99,20 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
     thumbnail(b.firstChild, item.look ?? item.load, item.picture)
     return b
   }
-  // Say which of the pieces a world has only one of are already in it.
+  // What a card says about how many there are.
+  function tally(kind) {
+    const n = tools.count(kind)
+    if (singles.includes(kind)) return n ? 'Placed' : ''
+    if (!terrain.region.file || level()) return ''
+    if (kind === 'Collectible') return n + ' of ' + tools.quota()
+    return kind === 'Puzzle piece' && n ? n + ' placed' : ''
+  }
   function sync() {
-    for (const kind of ['Start', 'Portal']) {
-      const b = $('tiles').querySelector(`[data-asset="${kind}"]`)
-      if (b)
-        b.lastChild.textContent = tools.placed(kind) ? 'Placed · Show it' : 'One per ' + scope()
+    for (const b of $('left').querySelectorAll('.card[data-key]')) {
+      const { asset } = b.dataset
+      b.lastChild.textContent = tally(asset)
+      b.classList.toggle('there', singles.includes(asset) && !!tools.count(asset))
+      b.title = tools.placed(asset) ? 'Show it' : 'Place ' + b.children[1].textContent
     }
   }
   function mark(b) {
@@ -169,12 +176,66 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
               : 'shapeCards',
       ).append(card(item))
   }
+  // Everything a world is played for, by what it is.
+  function keyItems() {
+    const { file } = terrain.region,
+      world = !!file && !level(),
+      item = (type, kind, name = pickupName(kind), more) => ({
+        type,
+        key: true,
+        name,
+        asset: kind,
+        load: () => variant(kind),
+        ...more,
+      })
+    return [
+      ...(file || level() ? [item('Essentials', 'Start')] : []),
+      ...(world ? [item('Essentials', 'Portal')] : []),
+      ...(world
+        ? Object.keys(crates).map((kind) => item('Gear crates', kind, kind.replace(' crate', '')))
+        : []),
+      ...gameplay
+        .filter((kind) => !(kind === 'Flow bolt' && level()))
+        .map((kind) => item('Collectibles and powers', kind)),
+      ...Object.entries(platformStyles)
+        .filter(([, s]) => s.only && allowed(s.only) && !s.type)
+        .map(([id, s]) =>
+          item('Gates', id, s.name, { picture: id, load: () => variant('Platform', id) }),
+        ),
+      ...(world ? [item('Puzzle', 'Puzzle piece')] : []),
+    ]
+  }
+  // The Key items page. Its cards only change with the kind of scene.
+  let made = ''
+  function keyCards() {
+    const items = keyItems(),
+      text = items.map((i) => i.asset).join() + level()
+    if (text !== made) {
+      made = text
+      const box = $('keyCards'),
+        types = Map.groupBy(items, (i) => i.type)
+      // The scatter controls may be on loan to this page.
+      $('palette').append($('scatterBox'))
+      box.replaceChildren(
+        ...[...types].flatMap(([type, list]) => {
+          const head = document.createElement('h3'),
+            grid = document.createElement('div')
+          head.textContent = type
+          grid.className = 'cards'
+          grid.append(...list.map(card))
+          if (type === 'Collectibles and powers') grid.id = 'pickupCards'
+          return [head, grid]
+        }),
+      )
+    }
+    sync()
+  }
   function kitItems() {
     const items = tools.presets().map((item) => ({ ...item, type: shapeTypes[item.shape] }))
     for (const [id, s] of Object.entries(platformStyles))
-      if (allowed(s.only) && !s.type)
+      if (!s.only && !s.type)
         items.push({
-          type: s.only ? 'Gates' : s.group,
+          type: s.group,
           name: s.name,
           note: s.world,
           asset: id,
@@ -191,18 +252,10 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
           picture: id,
           load: () => variant('Prop', id),
         })
-    for (const kind of gameplay) {
-      if (kind === 'Flow bolt' && level()) continue
-      items.push({
-        type: kind === 'Collectible' ? 'Collectibles' : 'Powers',
-        name: pickupName(kind),
-        note: kind === 'Collectible' ? (level() ? 'Course ring' : 'World reward') : 'Pickup',
-        asset: kind,
-        load: () => variant(kind),
-      })
-    }
-    // Land lives in Terrain, and a search here finds it too.
+    // Land lives in Terrain and what a world is played for in Key items. A search here finds
+    // them too.
     if (terrain.region.file) items.push(...landItems())
+    items.push(...keyItems())
     for (const [id, { name }] of Object.entries(surfaces))
       items.push({
         type: 'By material',
@@ -212,27 +265,6 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
         picture: 'material-' + id,
         load: () => variant('Platform', 'block', id),
       })
-    if (level())
-      items.push({
-        type: 'Essentials',
-        name: 'Start',
-        note: 'One per level',
-        asset: 'Start',
-        load: () => variant('Start'),
-      })
-    if (terrain.region.file && !level())
-      for (const [kind, note] of [
-        ['Puzzle piece', 'Up to 12'],
-        ['Start', 'One per world'],
-        ['Portal', 'One per world'],
-      ])
-        items.push({
-          type: 'Essentials',
-          name: kind,
-          note,
-          asset: kind,
-          load: () => variant(kind),
-        })
     const place = ({ type }) => Object.values(shelves).flat().indexOf(type)
     return items
       .map((item) => ({ ...item, category: shelfOf(item.type) }))
@@ -417,6 +449,7 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
   return {
     allowed,
     landCards,
+    keyCards,
     filter,
     sync,
     save,

@@ -1,5 +1,6 @@
 import { tips } from '../worlds/format/brush.js'
 import { types as powers } from '../player/abilities.js'
+import { items } from '../player/equipment.js'
 import { guides, pathStyles, pickupName, rules, sizes } from '../worlds/format/format.js'
 import { gateStyles } from '../worlds/format/gates.js'
 import { discs, edges, skies, skyLimits } from '../worlds/format/sky.js'
@@ -7,6 +8,7 @@ import { effects, surfaces } from '../worlds/format/surfaces.js'
 import { icon } from './dom.js'
 import { pieceLimits } from '../worlds/format/land-pieces.js'
 import { pieceControls } from './editor/piece-panel.js'
+import { stages } from './playtest-save.js'
 import { tokenShapes } from './project.js'
 import { environments } from './scenes.js'
 import { templates } from './templates/index.js'
@@ -46,8 +48,8 @@ const key = (text) => `<kbd>${text}</kbd>`
 export const tools = [
   ['library', 'palette', 'Assets', 'assets'],
   ['terrainTab', 'land', 'Terrain', 'terrain'],
-  ['waterTab', 'liquids', 'Water', 'water'],
   ['pathsTab', 'pathTools', 'Paths', 'paths'],
+  ['keyTab', 'keyItems', 'Key items', 'key'],
   [],
   ['worldTab', 'world', 'World', 'world'],
   [],
@@ -57,11 +59,11 @@ export const tools = [
 // only world files have.
 export const worldPages = [
   ['settingsTab', 'worldSettings', 'Settings', 'settings'],
-  ['skyTab', 'skyTools', 'Sky', 'sky'],
+  ['skyTab', 'skyTools', 'Surroundings', 'sky'],
   ['routesTab', 'routeTools', 'Routes', 'route', 'file'],
-  ['puzzleTab', 'puzzleTools', 'Puzzle', 'puzzle', 'world'],
   ['areasTab', 'areaTools', 'Places', 'place'],
   ['audioTab', 'sound', 'Music', 'music'],
+  ['playtestTab', 'playtestPage', 'Playtest', 'play'],
 ]
 const back = `<button class="back" title="Back to the overview">${icon('left')}<span>World</span></button>`
 
@@ -121,6 +123,7 @@ const terrain = `
    ['landShapes', 'Shapes'],
    ['landBrushes', 'Sculpt'],
    ['landScape', 'Landscape'],
+   ['landPools', 'Pools'],
  ])}
  <div id="shapePage"><h3>Build up</h3><div id="shapeCards" class="cards"></div><h3>Carve out</h3><div id="hollowCards" class="cards"></div><h3>Fill</h3><div id="liquidCards" class="cards"></div><h3>Ready-made</h3><div id="wholeCards" class="cards"></div></div>
  <div id="scapePage"><p class="note" id="scapeLegacy">Landscapes are for worlds made in Studio. This original keeps its own ground, which you can still sculpt.</p>
@@ -129,9 +132,20 @@ const terrain = `
  <div id="scapePresets" class="scapes"></div><div id="scapeSpread" class="lines"></div>
  <div class="row scapeActs"><button id="scapeVary" title="Six more like the one you have">Variations</button><button id="scapeSurprise" title="Something new altogether">Surprise me</button></div>
  <div id="scapeLayers"></div>
- <h3>Around the world</h3><div id="scapeAround" class="lines"></div>
  <label id="scapeFollow" class="check" title="Keep what you placed standing on the land as it changes"><span>Pieces follow the ground</span><input id="scapeKeep" type="checkbox" checked></label>
  <input hidden id="scapeFile" type="file" accept="image/*"></div></div>
+ <div id="poolPage"><div id="poolTools">
+ ${segmented('liquidKind', [
+   ['pond', 'Water'],
+   ['magma', 'Lava'],
+ ])}
+ ${segmented('liquidMode', [
+   ['carve', 'Dig a pool'],
+   ['hollow', 'Fill a hollow'],
+ ])}
+ <p class="note" id="liquidInfo"></p>
+ ${wideSlider('poolRadius', 'Radius', 2, 150, 12)}${wideSlider('depth', 'Depth', 0.1, 100, 3)}
+ <h3>In this scene</h3></div><div id="pools"></div></div>
  <div id="brushPage">
  <div id="brushes"><div class="tiles four">${buttons(sculptTools)}</div><h3>Holes and overhangs</h3><div class="tiles three">${buttons(digTools)}</div></div>
  <p id="brushInfo" class="note"></p>
@@ -161,21 +175,6 @@ const terrain = `
  ${slider('brushTurn', 'Turn', 0, 360, 0, 1)}${wideSlider('stretch', 'Stretch', 0.1, 10, 1)}${wideSlider('brushTall', 'Height', 0.1, 10, 1)}
  ${toggle('isolate', 'Show only the ground')}</details></div></section>`
 
-const water = `
- <section id="liquids"><h2>Water and lava</h2>
- ${segmented('liquidKind', [
-   ['pond', 'Water'],
-   ['magma', 'Lava'],
- ])}
- ${segmented('liquidMode', [
-   ['carve', 'Dig a pool'],
-   ['hollow', 'Fill a hollow'],
- ])}
- <p class="note" id="liquidInfo"></p>
- ${wideSlider('poolRadius', 'Radius', 2, 150, 12)}${wideSlider('depth', 'Depth', 0.1, 100, 3)}
- <h3>In this scene</h3><div id="pools"></div>
- <div id="seaBox"><h3>Around the world</h3><div id="waterAround"></div></div></section>`
-
 const pathPage = `
  <section id="pathTools"><h2>Paths</h2>
  ${segmented('pathMode', [
@@ -200,34 +199,29 @@ const areaPage = `
  <h3 id="areasHere">In this world</h3><div id="areaList"></div><p class="note" id="areaRest"></p></section>`
 
 const routePage = `
- <section id="routeTools">${back}<h2 id="routesTitle">Routes</h2>
+ <section id="routeTools" class="treePage">${back}<h2 id="routesTitle">Routes</h2>
  <p class="note" id="routesNote"></p>
- <button id="routeNew" class="accent wide">New route</button>
- <div id="routeList" class="list"></div>
- <div id="routeEditor" hidden>
- <label>Name<input id="routeName" maxlength="45"></label>
- <label>What to do<input id="routeSkill" maxlength="80" placeholder="Jump between the decks"></label>
- <h3>Steps</h3><div id="stepList"></div>
+ <div id="routeRows" class="treeRows" role="tree" aria-label="Routes"></div>
+ <div id="routeMore">
+ <label id="skillField">What to do<input id="routeSkill" maxlength="80" placeholder="Jump between the decks"></label>
  <div id="stepEditor"><label>Gate<select id="stepGate">${named(gateStyles)}</select></label>
  ${colour('stepColor', 'Gate colour', 'stepReset')}
  <p class="note" id="stepNote"></p>
- <button id="stepAll" class="wide">Use this gate for every step</button></div>
- <button id="stepsAdd" class="accent wide">Add steps</button>
- <button id="routeDelete" class="danger wide">Delete route</button></div></section>`
+ <button id="stepAll" class="wide">Use this gate for every step</button></div></div></section>`
 
-const puzzlePage = `
- <section id="puzzleTools">${back}<h2>Puzzle</h2>
- <p id="puzzleState" class="summary"></p>
- <label>Name<input id="puzzleName" maxlength="45" placeholder="Puzzle name"></label>
- <label>Reward<select id="puzzleReward"><option value="">Nothing extra</option>${choices(powers)}</select></label>
- <p class="note">The original worlds already give one of these powers each. A second puzzle for the same power is another way to earn it.</p>
- <h3>Pieces</h3><div id="pieceList"></div>
- <button id="puzzleAdd" class="accent wide">Add piece</button></section>`
+// What a world is played for, apart from what it is built of. The cards come from library.js.
+const keyPage = `
+ <section id="keyItems"><h2>Key items</h2>
+ <div id="keyCards"></div>
+ <div id="puzzleBox"><p id="puzzleState" class="summary"></p>
+ <div id="puzzleFields"><label>Name<input id="puzzleName" maxlength="45" placeholder="Puzzle name"></label>
+ <label title="The original worlds give one of each. A second is another way to earn it.">Reward<select id="puzzleReward"><option value="">Nothing extra</option>${choices(powers)}</select></label>
+ <div id="pieceList"></div></div></div></section>`
 
 const scenePage = `
- <section id="sceneList"><h2>Scene</h2>
+ <section id="sceneList" class="treePage"><h2>Scene</h2>
  <label class="searchBox">${icon('search')}<input id="findPlaced" type="search" placeholder="Search" aria-label="Search the scene"></label>
- <div id="sceneRows" role="tree" aria-label="Scene"><div id="sceneAll"></div><p id="sceneNone" class="note" hidden></p></div></section>`
+ <div id="sceneRows" class="treeRows" role="tree" aria-label="Scene"><div id="sceneAll"></div><p id="sceneNone" class="note" hidden></p></div></section>`
 
 const plainEffects = Object.fromEntries(Object.entries(effects).filter(([, e]) => !e.pieces))
 const worldPage = `
@@ -240,7 +234,7 @@ const worldPage = `
        `<button id="${id}">${icon(sign)}<span>${name}</span><small></small></button>`,
    )
    .join('')}</div>
- <div id="hub" hidden><h3>To play it</h3><div id="checks"></div></div>
+ <div id="hub" hidden><h3 id="checksTitle">Still to do</h3><div id="checks"></div></div>
  <div id="levelBox"><h3>To play it</h3><div id="levelChecks"></div></div></section>
  <section id="worldSettings">${back}<h2>Settings</h2>
  <div id="fileSettings">
@@ -254,7 +248,6 @@ const worldPage = `
  <label>Surface<select id="groundSurface"><option value="">Match the environment</option>${choices(surfaces)}</select></label>
  ${colour('groundColor', 'Colour', 'groundReset')}
  <label>Effect<select id="groundEffect">${choices(plainEffects)}</select></label>
- <h3>Around the world</h3><div id="worldAround"></div>
  <div id="fallRules"><h3>Falling off</h3>
  ${toggle('fallGround', 'Touching the ground sends you back')}${toggle('fallWater', 'Touching water sends you back')}
  <p class="note">Shapes and platforms are always safe. Draw other places to avoid with Bounds.</p></div></div>
@@ -269,30 +262,46 @@ const worldPage = `
  <label>Gap (m)<input id="gap" type="number" min="0" max="18" step=".5" value="4"></label>
  <label>Rise (m)<input id="rise" type="number" min="-4" max="4" step=".25" value=".5"></label>
  <button id="course" class="wide">Create six decks</button>
- <p class="note">Built above the view centre, with a checkpoint and a finish.</p></div>
- <h3>Playtest</h3>
- <label>Starting power<select id="power"><option>None</option>${['Jump', 'Dash', 'Run'].map((kind) => `<option value="${kind}">${pickupName(kind)}</option>`).join('')}</select></label>
- <p class="note">You play with everything unlocked. To try an earlier save, press ${key('`')} in a playtest.</p></section>`
+ <p class="note">Built above the view centre, with a checkpoint and a finish.</p></div></section>`
+
+const levels = `<option value="0">Locked</option>${[1, 2, 3].map((n) => `<option value="${n}">Level ${n}</option>`).join('')}`
+const playtestPage = `
+ <section id="playtestPage" class="lines">${back}<h2>Playtest</h2>
+ <label>Play as<select id="playFrom">${named(stages)}</select></label>
+ <h3>Powers</h3>
+ ${Object.entries(powers)
+   .map(([kind, { name }]) => `<label>${name}<select id="play-${kind}">${levels}</select></label>`)
+   .join('')}
+ ${toggle('playSlot', 'Extra power slot')}
+ <label>Start holding<select id="power"><option value="">Nothing</option>${['Jump', 'Dash', 'Run'].map((kind) => `<option value="${kind}">${pickupName(kind)}</option>`).join('')}</select></label>
+ <h3>Gear</h3>
+ ${Object.entries(items)
+   .map(([id, { name }]) => toggle('play-' + id, name))
+   .join('')}</section>`
 
 const skyId = (k) => 'sky-' + k.replace('.', '-')
 const skySlider = (k, name, step = 0.01) => slider(skyId(k), name, ...skyLimits[k], step)
 const skyColour = (k, name) => colour(skyId(k), name, skyId(k) + '-reset')
 const skyPage = `
- <section id="skyTools" class="lines">${back}<h2>Sky</h2>
- <label>Preset<select id="skyPreset">${choices(skies)}</select></label>
+ <section id="skyTools" class="lines">${back}<h2>Surroundings</h2>
+ <label>Sky<select id="skyPreset">${choices(skies)}</select></label>
+ <h3>Around the world</h3><div id="skyAround"></div>
+ <label>Scenery<select id="sky-edge-kind">${named(edges)}</select></label>
+ <div id="edgeMore">${skySlider('edge.amount', 'Amount')}${skySlider('edge.height', 'Height')}${skySlider('edge.fade', 'Fade into fog')}${skyColour('edge.color', 'Colour')}</div>
  <h3>Light</h3>
- ${slider('sun', 'Sun', 0, 3, 1, 0.05)}${slider('fill', 'Ambient', 0, 3, 1, 0.05)}${slider('mist', 'Haze', 0, 4, 1, 0.05)}
+ ${slider('sun', 'Sun', 0, 3, 1, 0.05)}${slider('fill', 'Ambient', 0, 3, 1, 0.05)}
  <button id="resetLight" class="wide">Reset light</button>
+ <h3>Fog</h3>
+ ${slider('mist', 'Thickness', 0, 10, 1, 0.05)}${skyColour('haze', 'Colour')}
+ ${toggle('fogLayer', 'Changes with height')}
+ <div id="fogFields">${skySlider('fog.above', 'Higher up', 0.05)}${skySlider('fog.from', 'Starts at', 1)}${skySlider('fog.over', 'Blends over', 1)}</div>
  <h3>Colours</h3>
- ${skyColour('top', 'Sky')}${skyColour('horizon', 'Horizon')}${skyColour('haze', 'Haze')}${skyColour('sun', 'Sunlight')}
+ ${skyColour('top', 'Sky')}${skyColour('horizon', 'Horizon')}${skyColour('sun', 'Sunlight')}
  <label>In the sky<select id="sky-disc"><option value="">Match the environment</option>${named(discs)}</select></label>
  ${skySlider('stars', 'Stars')}
  <h3>Clouds</h3>
  ${skySlider('clouds.amount', 'Density')}${skySlider('clouds.height', 'Height', 1)}${skySlider('clouds.size', 'Size')}${skySlider('clouds.flat', 'Flatness')}${skyColour('clouds.color', 'Colour')}
  <button id="skyClouds" class="wide">Use the original clouds</button>
- <h3>Around the edge</h3>
- <label>Scenery<select id="sky-edge-kind">${named(edges)}</select></label>
- <div id="edgeMore">${skySlider('edge.amount', 'Amount')}${skySlider('edge.height', 'Height')}${skySlider('edge.fade', 'Fade into haze')}${skyColour('edge.color', 'Colour')}</div>
  <button id="skyReset" class="wide danger">Reset the whole sky</button></section>`
 
 const musicPage = `
@@ -566,7 +575,7 @@ export const layout = (logo, mark, grid) => `
    )
    .join('')}</nav>
  <aside id="left">
- ${assets}${terrain}${water}${pathPage}${areaPage}${routePage}${puzzlePage}${scenePage}${worldPage}${skyPage}${musicPage}
+ ${assets}${terrain}${pathPage}${areaPage}${routePage}${keyPage}${scenePage}${worldPage}${skyPage}${musicPage}${playtestPage}
  </aside></div>
  ${inspector}${over}${landBar}${scapeBar}${windows(logo)}
  <div id="dragTag" hidden></div>

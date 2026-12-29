@@ -59,14 +59,18 @@
   text-align: left;
 }
 /* Every land shape fits on the page at once. */
-#shapePage .cards {
+#shapePage .cards,
+#keyItems .cards {
   grid-template-columns: repeat(3, 1fr);
-}
-#shapePage .cards {
   padding-bottom: 4px;
 }
-#shapePage h3 {
+#shapePage h3,
+#keyItems h3 {
   margin: 11px 0 7px;
+}
+#keyItems .card :is(b, small) {
+  padding: 0 7px;
+  font-size: 12px;
 }
 #shapePage .card small {
   display: none;
@@ -305,16 +309,20 @@
   color: var(--soft);
 }
 /* The page stays put and only its rows scroll. */
-#sceneList:not([hidden]) {
+.treePage:not([hidden]) {
   display: flex;
   flex-direction: column;
   height: 100%;
   padding-inline: 8px;
 }
-#sceneList > :is(h2, .searchBox) {
+.treePage > :not(.treeRows) {
   margin-inline: 8px;
 }
-#sceneRows {
+.treePage > .back {
+  align-self: start;
+  margin-inline: 2px;
+}
+.treeRows {
   flex: 1;
   min-height: 0;
   overflow: hidden auto;
@@ -412,6 +420,10 @@
 .treeRow .sign {
   color: var(--soft);
 }
+.treeRow small {
+  flex: none;
+  color: var(--soft);
+}
 .treeRow .sign:is(.terrain, .tree) {
   color: #a8cf7c;
 }
@@ -429,6 +441,63 @@
 }
 .treeRow .sign:is(.flag, .portal, .puzzle) {
   color: var(--mint);
+}
+/* Routes: every row is drawn, as there are never many. */
+#routeRows .treeRow {
+  position: relative;
+  margin-bottom: 1px;
+}
+#routeRows .stepRow {
+  padding-left: 22px;
+}
+#routeRows .treeRow:not(.stepRow, .pressRow) {
+  padding-left: 6px;
+}
+.treeRow .count {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: var(--control);
+  color: var(--soft);
+  font-weight: 700;
+  font-size: 12px;
+}
+.treeRow .count:is(.start, .check, .end) {
+  color: var(--deep);
+}
+.treeRow .count.start {
+  background: var(--mint);
+}
+.treeRow .count.check {
+  background: var(--gold);
+}
+.treeRow .count.end {
+  background: var(--accent);
+}
+.treeRow .sight[data-act='check'].on {
+  color: var(--gold);
+}
+.pressRow {
+  padding-left: 6px;
+  color: var(--soft);
+}
+.pressRow:hover {
+  color: white;
+}
+/* Where a dragged step would land. */
+.treeRow.before {
+  box-shadow: 0 -2px 0 var(--mint);
+}
+.treeRow.after {
+  box-shadow: 0 2px 0 var(--mint);
+}
+#routeMore {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 #dragTag {
   position: fixed;
@@ -579,26 +648,6 @@
 .item input {
   flex: 1;
   min-height: 28px;
-}
-.step.start > i {
-  background: var(--flow);
-  color: var(--deep);
-}
-.step.check > i {
-  background: var(--gold);
-  color: var(--deep);
-}
-.step.end > i {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-#routeList {
-  margin-top: 8px;
-}
-#routeEditor {
-  margin-top: 14px;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
 }
 #trackName {
   overflow-wrap: anywhere;

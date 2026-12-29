@@ -3,8 +3,8 @@ import { edges, resolveSky, skies, skyLimits } from '../worlds/format/sky.js'
 const colours = ['top', 'horizon', 'haze', 'sun', 'clouds.color', 'edge.color']
 const id = (key) => 'sky-' + key.replace('.', '-')
 
-// The Sky page. Everything shows as you change it, and a whole drag is one
-// undo step. Only what you choose is kept in the draft.
+// The sky, light and scenery on the Surroundings page. Everything shows as you change it, and
+// a whole drag is one undo step. Only what you choose is kept in the draft.
 export function createSkyTool($, { getDraft, change, apply, climate }) {
   function put(key, value) {
     const { sky } = getDraft(),
@@ -35,8 +35,11 @@ export function createSkyTool($, { getDraft, change, apply, climate }) {
     ($(k + 'Out').textContent = $(k).value > 0 ? Math.round($(k).value * 100) + '%' : 'None')
   function label(key) {
     const value = +$(id(key)).value
-    $(id(key) + 'Out').textContent =
-      key === 'clouds.height' ? value + ' m' : value ? Math.round(value * 100) + '%' : 'None'
+    $(id(key) + 'Out').textContent = ['clouds.height', 'fog.from', 'fog.over'].includes(key)
+      ? value + ' m'
+      : value
+        ? Math.round(value * 100) + '%'
+        : 'None'
   }
   for (const key of Object.keys(skyLimits)) {
     let sliding = false
@@ -77,6 +80,16 @@ export function createSkyTool($, { getDraft, change, apply, climate }) {
     apply()
     render()
   }
+  // Starts out clearing a little above the ground, which is what fog mostly does.
+  $('fogLayer').onchange = () => {
+    const { ground } = getDraft().world ?? {}
+    change()
+    if ($('fogLayer').checked)
+      getDraft().sky.fog = { above: 0, from: (ground?.height ?? 14) + 6, over: 30 }
+    else delete getDraft().sky.fog
+    apply()
+    render()
+  }
   $('skyClouds').onclick = () => edit('clouds')
   // A preset replaces the colours and clouds, and keeps the scenery.
   $('skyPreset').onchange = () => {
@@ -86,6 +99,7 @@ export function createSkyTool($, { getDraft, change, apply, climate }) {
     draft.sky = {
       ...(value !== 'auto' && { preset: value }),
       ...(draft.sky.edge && { edge: draft.sky.edge }),
+      ...(draft.sky.fog && { fog: draft.sky.fog }),
     }
     draft.light = { sun: 1, fill: 1, mist: draft.light.mist, ...skies[value].light }
     apply()
@@ -115,6 +129,8 @@ export function createSkyTool($, { getDraft, change, apply, climate }) {
       $(id(key)).value = at(key) ?? '#ffffff'
       $(id(key) + '-reset').hidden = chosen(key) === undefined
     }
+    $('fogLayer').checked = !!draft.sky.fog
+    $('fogFields').hidden = !draft.sky.fog
     $('skyClouds').hidden = !draft.sky.clouds
     for (const k of ['sun', 'fill', 'mist']) {
       $(k).value = draft.light[k]

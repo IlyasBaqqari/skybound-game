@@ -5,7 +5,7 @@ import { liquids, zoneShapes } from '../../worlds/format/format.js'
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 
-// The terrain brushes and the water tool.
+// The terrain brushes, and the older tool for pools.
 export function createBrushes(studio) {
   const { $, isArea, lands, layer, models, number, orbit, select, tool } = studio
   function pour(way) {
@@ -229,32 +229,44 @@ export function createBrushes(studio) {
     if (studio.brush === 'Tunnel' && tall !== 1) op.tall = tall
     return op
   }
-  // The two pages of the terrain tool: its tab, and what it shows.
+  // The pages of the terrain tool: its tab, and what it shows.
   const landPages = {
     shapes: ['landShapes', 'shapePage'],
     scape: ['landScape', 'scapePage'],
     brushes: ['landBrushes', 'brushPage'],
+    pools: ['landPools', 'poolPage'],
   }
   // Placing one or many works the same for assets and land, so they share its controls.
   const lendScatter = (page) =>
-    page === 'shapePage'
-      ? $(page).append($('scatterBox'))
+    page === 'shapePage' || page === 'keyCards'
+      ? $(page === 'keyCards' ? 'pickupCards' : page).after($('scatterBox'))
       : $(page).children[0].after($('scatterBox'))
+  // Water is a land shape now. The original worlds have no shapes, and some worlds still have
+  // pools from before, so only those need this.
+  function poolTab() {
+    const { world, pools } = studio.draft
+    $('landPools').hidden = !!world && !pools.length && studio.landPageName !== 'pools'
+  }
   function landPage(name) {
+    const { world, pools } = studio.draft
+    if (name === 'pools' && world && !pools.length) name = 'shapes'
     // The original worlds keep the ground they came with.
-    if (name === 'shapes' && !studio.draft.world) name = 'scape'
-    $('landShapes').hidden = !studio.draft.world
+    if (name === 'shapes' && !world) name = 'scape'
+    $('landShapes').hidden = !world
+    $('poolTools').hidden = !!world
     if (name === 'shapes') {
       lendScatter('shapePage')
       studio.variants.landCards()
     }
     studio.landPageName = name
+    poolTab()
     for (const [key, [tab, page]] of Object.entries(landPages)) {
       $(page).hidden = key !== name
       $(tab).classList.toggle('on', key === name)
     }
     studio.landscape.outline()
     if (name === 'brushes') return landTool(lastBrush)
+    if (name === 'pools' && !world) return landTool(lastLiquid)
     if (studio.brush || studio.liquid) select(null)
   }
   for (const [name, [tab]] of Object.entries(landPages)) $(tab).onclick = () => landPage(name)
@@ -263,12 +275,16 @@ export function createBrushes(studio) {
     studio.landscape.outline()
     if (key === 'library') lendScatter('palette')
     if (key === 'terrainTab') landPage(studio.landPageName)
-    else if (key === 'waterTab') landTool(lastLiquid)
     else if (key === 'pathsTab') studio.paths.open()
     else if (key === 'areasTab') select(isArea() ? studio.selected : null)
     else if (studio.brush || studio.liquid || isArea()) select(null)
     else tool('select')
     if (key === 'worldTab') studio.hub.render()
+    if (key === 'keyTab') {
+      studio.variants.keyCards()
+      lendScatter('keyCards')
+      studio.hub.render()
+    }
     if (key === 'sceneTab') studio.hierarchy()
     $('landReadout').textContent = ''
   }
@@ -324,6 +340,6 @@ export function createBrushes(studio) {
     }
   }
   Object.assign(studio, { landTool, tipSettings, edgePreview, reseed: () => (seed = roll()) })
-  Object.assign(studio, { openTool, landHit, ball, strokeFor, landSettings })
+  Object.assign(studio, { openTool, landPage, poolTab, landHit, ball, strokeFor, landSettings })
   Object.assign(studio, createStrokes(studio))
 }

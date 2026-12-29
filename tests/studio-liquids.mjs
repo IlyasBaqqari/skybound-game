@@ -87,6 +87,30 @@ try {
   await save()
   check('and empties', !(await at(x, z)) && !pieces()[0].liquid, [await at(x, z), pieces()])
 
+  // A hollow made with the brushes fills too, well past the shape itself.
+  await put([])
+  await click('terrainTab')
+  await click('landBrushes')
+  await get('brushes').getByText('Lower', { exact: true }).click()
+  await slide('worldRadius', 60)
+  await slide('strength', 10)
+  await page.mouse.click(780, 480)
+  await settle()
+  await click('landShapes')
+  await get('liquidCards').locator('[data-asset="piece-water"]').click()
+  await page.mouse.click(780, 480)
+  await get('landBar').waitFor()
+  await settle()
+  const low = await middle(root.locator('[data-handle="level"]'))
+  await drag(low, [low[0], low[1] - 90])
+  await settle()
+  await save()
+  const [dip] = pieces(),
+    out = dip.at[0] + dip.size[0] / 2 + 6,
+    beyond = await at(out, dip.at[2])
+  check('a sculpted hollow fills', beyond?.kind === 'Water', [dip, out, beyond])
+  await shot('liquid-hollow')
+
   // The same liquids join, and share one level. Water and lava stay apart.
   await put([pool('a', -12, 'water'), pool('b', 12, 'water', { level: 0.5 })])
   const [left, right] = [await at(-12, -60), await at(12, -60)]

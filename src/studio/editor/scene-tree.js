@@ -1,10 +1,10 @@
 import { isHollow } from '../../worlds/format/land-pieces.js'
-import { pickups } from '../../worlds/format/format.js'
+import { crates, pickups } from '../../worlds/format/format.js'
 import { solidKinds } from '../assets.js'
 
 // The scene as a tree: sections, then groups, then pieces. Many of the same piece share a row.
 const sections = {
-  essentials: 'Essentials',
+  essentials: 'Key items',
   land: 'Land',
   water: 'Water and lava',
   buildings: 'Buildings and props',
@@ -16,6 +16,7 @@ const homes = {
   Start: 'essentials',
   Portal: 'essentials',
   'Puzzle piece': 'essentials',
+  ...Object.fromEntries(Object.keys(crates).map((kind) => [kind, 'essentials'])),
   Terrain: 'land',
   Land: 'land',
   Collectible: 'collectibles',
@@ -26,6 +27,7 @@ const signs = {
   Start: 'flag',
   Portal: 'portal',
   'Puzzle piece': 'puzzle',
+  ...Object.fromEntries(Object.keys(crates).map((kind) => [kind, 'crate'])),
   Terrain: 'terrain',
   Collectible: 'gem',
   Platform: 'box',
@@ -145,6 +147,7 @@ const words = {
   box: 'building platform',
   tree: 'prop scenery',
   gem: 'collectible',
+  crate: 'gear crate paraglider wingsuit',
   bolt: 'pickup power',
   route: 'route course',
   paths: 'path road',

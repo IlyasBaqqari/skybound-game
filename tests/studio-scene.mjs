@@ -53,7 +53,7 @@ try {
   // Sections, clean names, and one row for many of the same thing.
   const [oak] = (await names()).filter((name) => name.endsWith('× 5'))
   assert.deepEqual(await names(), [
-    'Essentials',
+    'Key items',
     'Start',
     'Land',
     'Far hills',

@@ -43,9 +43,8 @@ try {
 
   // A Tropical world uses slices, a Desert one uses coins, and both can be tinted.
   await create('World', 'Dune', { newEnv: 'rift' })
-  await click('library')
-  await chip('Gameplay')
-  await root.locator('[data-asset="Collectible"]').click()
+  await click('keyTab')
+  await root.locator('[data-asset="Collectible"]:visible').click()
   await page.mouse.click(...middle)
   await get('inspector').waitFor()
   // World's first page leads to the rest, and each leads back.
@@ -65,13 +64,13 @@ try {
   await get('skyPreset').selectOption('sunset')
   await root.locator('.back:visible').click()
   assert.match(await get('skyTab').textContent(), /Sunset/)
-  await click('puzzleTab')
-  await get('puzzleReward').selectOption('jump')
-  await root.locator('.back:visible').click()
+  await click('keyTab')
+  await root.locator('[data-asset="Puzzle piece"]:visible').click()
+  await page.mouse.click(620, 520)
+  await get('inspector').waitFor()
+  await click('worldTab')
   assert.equal(await root.locator('[data-check="pieces"]').count(), 1)
-  await click('puzzleTab')
-  await get('puzzleReward').selectOption('')
-  await root.locator('.back:visible').click()
+  await click('undo')
   assert.equal(await root.locator('[data-check="pieces"]').count(), 0)
   await click('settingsTab')
   await get('tint').fill('#ff0088')
@@ -85,9 +84,8 @@ try {
 
   await create('World', 'Atoll', { newEnv: 'isles', newType: 'checkpoint' })
   assert.match(await get('quota').textContent(), /0 \/ 500/)
-  await click('library')
-  await chip('Gameplay')
-  await root.locator('[data-asset="Collectible"]').click()
+  await click('keyTab')
+  await root.locator('[data-asset="Collectible"]:visible').click()
   await page.mouse.click(...middle)
   await get('inspector').waitFor()
   // Places are drawn from above, and count what is inside.
@@ -144,14 +142,25 @@ try {
   await page.mouse.down()
   await page.waitForFunction((h) => window.studioProbe.height(0, 0) > h + 6, flat)
   await page.mouse.up()
-  await click('waterTab')
-  await click('carve')
-  await slide('depth', 4)
-  await page.mouse.click(...middle)
+  // Worlds from before water was a land shape keep their pools, and only they have the tab.
+  assert.equal(await get('landPools').isVisible(), false)
+  await save()
+  const top = await probe('height', 0, 0)
+  files.tarn = JSON.stringify({
+    ...written('tarn'),
+    strokes: [
+      ...written('tarn').strokes,
+      { id: 'dig', mode: 'Excavate', at: [0, top - 4, 0], radius: 12, strength: 1, hardness: 0.48 },
+    ],
+    pools: [{ id: 'tarn', kind: 'Water', at: [0, top - 0.35, 0], bed: top - 4, carve: 'dig' }],
+  })
+  await open('Highland Park')
+  await open('Tarn')
   await page.waitForFunction(() => window.studioProbe.raised())
-  // Filling the same place again selects that water instead of adding more.
-  await page.mouse.click(...middle)
-  await page.mouse.click(...middle)
+  await click('sceneTab')
+  await studio.row('Water 1').click()
+  assert.equal(await get('poolPage').isVisible(), true)
+  assert.equal(await get('poolTools').isVisible(), false)
   assert.equal(await get('pools').locator('.pool').count(), 1)
   await shot('pool')
   const pool = await probe('raised')
@@ -166,16 +175,42 @@ try {
     return swimming && y > level - 1.3
   }, pool.level)
   await click('back')
+  // It can still be changed, moved and drained. The tab goes with the last of them.
+  await click('terrainTab')
+  await click('landPools')
+  await get('pools')
+    .getByText(/Water 1/)
+    .click()
+  await get('pools').getByText('Change to lava').click()
+  await get('pools')
+    .getByText(/Lava 1/)
+    .waitFor()
+  await click('undo')
+  await get('pools')
+    .getByText(/Water 1/)
+    .click()
+  await click('top')
+  await page.waitForTimeout(500)
+  await get('pools').getByText('Move', { exact: true }).click()
+  await page.mouse.click(1060, 430)
   await save()
+  assert.ok(written('tarn').pools[0].at[0] > 4, 'The pool should move')
+  // Clicks go back to selecting, so another one doesn't dig a second pool.
+  await page.mouse.click(620, 430)
+  await get('pools').getByText('Drain', { exact: true }).click()
+  await save()
+  assert.equal(written('tarn').pools, undefined)
+  await click('landShapes')
+  assert.equal(await get('landPools').isVisible(), false)
   console.log('Hilltop pool passed')
 
   // A level has its own tools, and starts with a course when asked.
   await create('Level', 'Sprint', { newStart: 'course' })
   assert.ok(written('sprint').routes.length > 0)
   assert.equal(await get('areasTab').locator('span').textContent(), 'Bounds')
+  await click('keyTab')
+  assert.equal(await root.locator('[data-asset="Flow bolt"]:visible').count(), 0)
   await click('library')
-  await chip('Gameplay')
-  assert.equal(await root.locator('[data-asset="Flow bolt"]').count(), 0)
   await chip('Platforms')
   await root.locator('[data-asset="masonry"]').click()
   await page.mouse.click(...middle)
