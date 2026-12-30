@@ -189,13 +189,13 @@ export function createRecovery({
     powerState.boostJump = powerState.autoChute = false
     abilities.charge = null
     abilities.auto = null
-    if (session.mode) {
-      abilities.stack.length = 0
-      for (const p of abilities.items) {
+    if (session.mode) abilities.stack.length = 0
+    // A world's launch pads are ready again too, so a missed jump can be retried at once.
+    for (const p of abilities.items)
+      if (session.mode || p.pad) {
         p.cooldown = 0
         p.claimed = false
       }
-    }
     transition.wipe = 0
     transition.spawns = (transition.spawns ?? 0) + 1
     transition.returning = false

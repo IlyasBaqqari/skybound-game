@@ -64,11 +64,11 @@ export function drawPractice(
   if (mode === 13 && nextGate > 64) {
     el.hidden = false
     el.textContent = launch
-      ? armed !== 'surf'
-        ? 'Collect gold, then purple'
-        : stack[1]
+      ? !armed
+        ? 'Collect purple, then gold'
+        : armed === 'surf' || surfTime
           ? 'Run to the ramp · Save Dash'
-          : 'Now collect purple'
+          : 'Now collect gold'
       : park.flying || usingPower
         ? 'Full Dash through the violet hoop'
         : 'Ride the ramp, then Dash'

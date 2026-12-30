@@ -52,10 +52,10 @@ function harness(){
  orders(){
  for(const sequence of ['012','021','102','120','201','210']){
  for(const s of tide.stats)s.bits=0
- for(const [idx,id] of [...sequence].entries()){
+ for(const id of sequence){
  const p=tide.stats[id]
  p.bits=(1<<p.total)-1;abilities.stack=[];abilities.points=0
- ok(abilities.capacity===[1,1,2][idx],'slots '+sequence)
+ ok(abilities.capacity===1,'slots '+sequence)
  abilities.gain(12);hud()
  ok(!$('points').hidden&&!abilities.armed,'flow '+sequence)
  for(const a of tide.stats)ok(abilities.owns(a.kind)===tide.has(a.kind),'owned '+a.kind)
@@ -89,10 +89,9 @@ function harness(){
  ok(!o.root.visible,'piece '+o.i)
  }
  ok(session.paused&&$('puzzle').open&&$('puzzle').classList.contains('celebrate'),'puzzle reveal')
- const slots=[2,1,1][i]
- ok(abilities.capacity===slots&&$('puzzlePrize').textContent.includes(slots+' power slot'),'prize')
+ ok(abilities.capacity===1&&$('puzzlePrize').textContent.includes('1 power slot'),'prize')
  },
  resumed(){ok(!session.paused,'resume')},
- saved(){ok(abilities.capacity===2&&!$('puzzle').open,'saved')}
+ saved(){ok(abilities.capacity===1&&!$('puzzle').open,'saved')}
  }
 }

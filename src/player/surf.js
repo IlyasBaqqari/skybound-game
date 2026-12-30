@@ -26,6 +26,7 @@ export function createSurf({
 
   abilities.has = (kind) => tide.has(kind)
   abilities.sliceCount = () => closet.slices
+  abilities.banked = () => powerState.banked > 0
   // Trial pads loan the required move in levels. World pads instead demonstrate
   // a locked power without changing the player's inventory.
   abilities.trial = (item) => {

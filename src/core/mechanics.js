@@ -228,7 +228,17 @@ export const mechanics = {
     leapLift: 17,
     leapAway: 16,
   },
-  pickups: { reach: 2.25, landedReach: 2.85, superJumpReach: 4 },
+  pickups: {
+    reach: 2.25,
+    landedReach: 2.85,
+    superJumpReach: 4,
+    // Seconds before a power taken in a world can be taken again.
+    powerReturn: 30,
+    // Sooner for a pad in a course or one that fires a locked power at once, and for a sea buoy
+    // that tops up a borrowed run.
+    padReturn: 2,
+    buoyReturn: 9,
+  },
   // Angles in degrees, distances in metres.
   camera: {
     fov: 56,

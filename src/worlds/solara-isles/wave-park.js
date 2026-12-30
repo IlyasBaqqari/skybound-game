@@ -416,9 +416,9 @@ export function waterPark() {
       last.waterStart = true
       function launch() {
         if (relay) {
-          // Super Run fires first, so gold comes first. Violet waits for it.
-          runPickup(x + dx * 0.7, last.y, z + dz * 0.7)
-          kit.dashPickup(x + dx * 5.4, last.y, z + dz * 5.4)
+          // Super Run fires first, so gold comes last. It waits for violet.
+          kit.dashPickup(x + dx * 0.7, last.y, z + dz * 0.7)
+          runPickup(x + dx * 5.4, last.y, z + dz * 5.4, false, 'dash')
         } else runPickup(x + dx * 3.6, last.y, z + dz * 3.6)
         const [rx, rz] = aim(relay ? 95 : len - 28)
         ramp(rx, rz, dx, dz, angle, i === 2 ? 12 : 17)

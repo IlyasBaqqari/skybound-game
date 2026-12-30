@@ -9,9 +9,9 @@ What exists from the [vision](VISION.md) so far. The code is the authority on de
 - **Movement:** 36 m/s² gravity. Flow chains raise jumps by up to 20%.
 - **Flow Charge:** nine points, then E for four seconds of light gravity that lasts until landing. Super Jumps get it too and rise higher.
 - **Falls:** fatal from 16 m, or 25 m in the light gravity of a Flow Charge or Super Run.
-- **Powers:** pickups are used oldest first, with one of each kind at most. Jump and Dash charge in two stages. Solid walls kill a Super Run.
+- **Powers:** pickups are used newest first, with one of each kind at most. Jump and Dash charge in two stages. Solid walls kill a Super Run.
 - **Badges:** puzzles earn level I. Levels II and III work as described in the vision, but only the developer tools can set them.
-- **Extra pickups:** solving a puzzle adds more of that power around every world. A collected pickup is ready again as soon as there is a free slot for it.
+- **Extra pickups:** solving a puzzle adds more of that power around every world. A collected pickup is ready again after 30 seconds, once there is a free slot for it.
 - **Gear:** Q uses one selected item, swapped while standing still. The paraglider waits on the Highland summit and the wingsuit on Sunspire. The wingsuit has an emergency parachute.
 - **Menu:** Gear, Outfits and Wraps share one menu. Undiscovered gear stays hidden and locked outfits are silhouettes.
 - **Presentation:** discovery cards, a longer portal unlock, Return to Portal and a new town fountain.

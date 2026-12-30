@@ -194,7 +194,7 @@ Open **World → Playtest** or **Level → Playtest**. Studio remembers the prof
 
 | Baseline | Useful for |
 | --- | --- |
-| All unlocked | Default. Try the complete collection, gear and three slots |
+| All unlocked | Default. Try the complete collection, gear and two slots |
 | New player | Test a clean Playground after onboarding |
 | At Saffron Rift | Test the first portal milestone |
 | At Solara Isles | Test arrival in the third world |

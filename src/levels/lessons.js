@@ -35,7 +35,7 @@ const lessons = {
     '#cb8cff',
     'Hold Shift to aim each Dash, then let go.',
     'Hold Power to aim each Dash, then let go.',
-    'Near the end, store both purple orbs. Dash through the first hoop, then aim again in mid-air. The oldest orb fires first.',
+    'Near the end, store both purple orbs. Dash through the first hoop, then aim again in mid-air. The newest orb fires first.',
   ],
   13: [
     'From ramp to pier',
@@ -43,7 +43,7 @@ const lessons = {
     '#f2cb4f',
     'Tap Shift to run. Hold it in the air to aim Dash.',
     'Tap Power to run. Hold it in the air to aim Dash.',
-    'On the last dock, take the gold orb, then the purple. Ride the ramp and dash through the violet hoop to the pier.',
+    'On the last dock, take the purple orb, then the gold. Ride the ramp and dash through the violet hoop to the pier.',
   ],
   26: [
     'Three in reserve',
@@ -51,7 +51,7 @@ const lessons = {
     '#c995ff',
     'Hold Shift to charge each move, then let go.',
     'Hold Power to charge each move, then let go.',
-    'Near the finish, store a Jump and two Dashes. Launch up, then cross the gap with both Dashes. The largest orb fires first.',
+    'Near the finish, store two Dashes, then a Jump. Launch up, then cross the gap with both Dashes. The largest orb fires first.',
   ],
   1: [
     'Find your rhythm',

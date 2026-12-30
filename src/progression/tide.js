@@ -2,6 +2,7 @@ import * as T from 'three'
 import { surfTrail } from '../effects/surf-trail.js'
 import { column } from '../effects/column.js'
 import { createOrb } from '../effects/orb.js'
+import { mechanics } from '../core/mechanics.js'
 import { createAura } from '../effects/aura.js'
 import { createPieces, drawBoard, loadPicture } from './jigsaw.js'
 import { granted, worldProgress } from '../worlds/format/progress.js'
@@ -81,7 +82,7 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
     ]
     $('puzzleHint').textContent = finished
       ? kind
-        ? controls[kinds.indexOf(kind)] + ' The oldest stored power always goes first.'
+        ? controls[kinds.indexOf(kind)] + ' The newest stored power always goes first.'
         : 'Every piece of this puzzle has been found.'
       : sites.find((p, i) => !(bits & (1 << i))).hint || 'Look for the tall beams of light.'
     $('puzzleTip').hidden = finished
@@ -89,13 +90,7 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
     if (finished && kind) {
       const slots = capacity()
       const bonus =
-        !celebrate || theme.progress
-          ? ''
-          : count === 1
-            ? 'Power storage unlocked  ·  '
-            : count === 3
-              ? 'Extra slot  ·  '
-              : ''
+        !celebrate || theme.progress ? '' : count === 1 ? 'Power storage unlocked  ·  ' : ''
       $('puzzlePrize').textContent = bonus + slots + ' power slot' + (slots === 1 ? '' : 's')
     }
   }
@@ -353,7 +348,10 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
           keep(o.i)
           o.root.visible = false
           refresh(o.i)
-        } else if (ready(o, running) && start(8)) o.rest = o.charger ? 9 : 38
+        } else if (ready(o, running) && start(8)) {
+          const { powerReturn, buoyReturn } = mechanics.pickups
+          o.rest = o.charger && !complete() ? buoyReturn : powerReturn
+        }
       }
     },
     // Play stops for a crash, but whatever was left in the air goes on and fades.

@@ -61,16 +61,16 @@ try{
  assert.equal(await run('slots',0),0)
  if(process.env.SHOTS){await run('slice');await shot('slice')}
  await run('earn',449)
- assert.equal(await run('slots',3),2)
+ assert.equal(await run('slots',3),1)
  await inspect('slot',small)
  await run('earn',450)
  assert(await page.isVisible('.slotPrize'))
- assert.equal(await run('slots',3),3)
+ assert.equal(await run('slots',3),2)
  await shot('notification')
  await click('unlocked')
  assert.equal(await page.textContent('.upcoming b'),'500')
  await close('closeRewards')
- for(const n of [0,1,2,3])assert.equal(await run('slots',n),[1,2,2,3][n])
+ for(const n of [0,1,2,3])assert.equal(await run('slots',n),[1,2,2,2][n])
  await inspect('last',small)
  await run('picker')
  await shot('picker')
@@ -102,7 +102,7 @@ function harness(){
  picker(){
  for(const kind of ['dash','surf','jump'])abilities.store(kind)
  hud()
- if(abilities.stack.join()!=='dash,surf,jump')throw Error('three stored powers')
+ if(abilities.stack.join()!=='surf,dash')throw Error('two stored powers')
  },
  slice(){
  const r=rings[0]

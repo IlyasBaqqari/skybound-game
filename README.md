@@ -30,7 +30,7 @@ Open the generated **dist/index.html** directly in your browser. The single file
 | --- | --- |
 | Move and look | WASD or arrows to move, drag or use Z/X to turn |
 | Sprint and jump | Double-tap W or Up and hold the second press. Space jumps |
-| Use the oldest stored power | Hold Shift and release at a charge stage. Tap Shift for Super Run |
+| Use the newest stored power | Hold Shift and release at a charge stage. Tap Shift for Super Run |
 | Use flight gear | Q in the air for the paraglider. For the wingsuit, press Q on the ground, launch and let it open automatically. Q in flight commits you to the emergency parachute |
 | Spend a full Flow gauge | E |
 | Map, puzzle and gear | M, J and O or G |

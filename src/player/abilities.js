@@ -8,6 +8,8 @@ import { flowInFlight } from '../ui/flow-text.js'
 
 export const sliceSlotCost = progression.worlds.find((world) => world.id === 'solara-isles')
   .rewards['Extra power slot']
+// The first puzzle solved opens a slot and enough slices add another, in either order.
+export const slotsEarned = (solved, slices) => Number(solved >= 1) + Number(slices >= sliceSlotCost)
 export const types = {
   jump: {
     name: 'Super Jump',
@@ -16,6 +18,7 @@ export const types = {
   surf: { name: 'Super Run', color: '#ffda1f' },
   dash: { name: 'Super Dash', color: '#b875ff' },
 }
+export const mostSlots = slotsEarned(Object.keys(types).length, sliceSlotCost)
 const $ = (id) => document.getElementById(id)
 const meter = $('bank')
 // Front faces of the pickups. Two chevrons or three angular wake stripes.
@@ -50,6 +53,7 @@ export class Abilities {
     this.world = world
     this.has = () => false
     this.sliceCount = () => 0
+    this.banked = () => false
     this.items = []
     this.badges = createBadges()
     // When the pickups were last drawn, and the seconds since the time before.
@@ -84,10 +88,7 @@ export class Abilities {
     return !mechanics.storage.needsPuzzle || this.has(kind)
   }
   get capacity() {
-    // Storage milestones add together even if the slice reward comes first.
-    const solved = this.solved
-    const earned =
-      Number(solved >= 1) + Number(solved >= 3) + Number(this.sliceCount() >= sliceSlotCost)
+    const earned = slotsEarned(this.solved, this.sliceCount())
     const free = !earned && !mechanics.storage.needsPuzzle ? 1 : 0
     return Math.min(mechanics.storage.maxSlots, earned + free + mechanics.storage.extraSlots)
   }
@@ -139,12 +140,14 @@ export class Abilities {
     const limit = this.inLevel ? Infinity : this.level(kind) > 2 ? 2 : 1
     return held >= limit || this.stack.length >= this.slots
   }
+  // The newest power goes to the front, to be used first. One already charging or banked keeps
+  // its place until it's fired.
   store(kind) {
     if (this.refuses(kind)) return false
-    this.stack.push(kind)
+    const inUse = (this.charge !== null && !this.auto) || this.banked()
+    this.stack.splice(inUse ? 1 : 0, 0, kind)
     return true
   }
-  // The oldest power always goes first.
   spend() {
     if (mechanics.storage.powersAreSpent) this.stack.shift()
   }
@@ -191,8 +194,8 @@ export class Abilities {
     this.add({ kind, x, y: y + 1.55, z, pad: levelPad })
   }
   // The player must move into these, even when spawning on their launch deck.
-  placeRun(x, y, z, refill = false) {
-    this.add({ kind: 'surf', x, y: y + 1.95, z, refill })
+  placeRun(x, y, z, refill = false, after = null) {
+    this.add({ kind: 'surf', x, y: y + 1.95, z, refill, after })
   }
   add(item) {
     const orb = createOrb(item.kind, types[item.kind].color)
@@ -247,17 +250,18 @@ export class Abilities {
         item.taken = false
         continue
       }
-      // A collected pickup is ready again once the player has moved off it.
+      // A collected pickup also waits until the player has moved off it.
       if (item.taken) continue
       // Some course pickups only count once an earlier one is stored.
       if (item.after && !this.stack.includes(item.after)) continue
+      const { powerReturn, padReturn } = mechanics.pickups
       if (this.trial?.(item)) {
-        item.cooldown = item.refill ? Infinity : item.pad ? 2 : 26
+        item.cooldown = item.refill ? Infinity : item.pad ? padReturn : powerReturn
       } else {
         this.lend(item)
         if (!this.store(item.kind)) continue
         item.taken = !item.pad
-        item.cooldown = item.pad ? 2 : this.inLevel ? Infinity : 0
+        item.cooldown = !this.inLevel ? powerReturn : item.pad ? padReturn : Infinity
       }
     }
   }
@@ -319,7 +323,7 @@ export class Abilities {
       )
       $('ready').classList.toggle('running', running)
 
-      // Collection order from the left. The oldest is next and stands out.
+      // The newest is on the left. It's next and stands out.
       const icons = $('stack').children
       const shown = Math.max(1, slots, this.stack.length)
       $('ready').style.setProperty('--slots', shown)

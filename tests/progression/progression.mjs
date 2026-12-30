@@ -144,9 +144,9 @@ function harness(){
  region.selectedWorld=2;build(0)
  ok(abilities.capacity===1,'dash persisted')
  findAll(12)
- ok(abilities.capacity===2,'second puzzle storage reward')
+ ok(abilities.capacity===1,'run does not grant storage')
  for(const kind of ['jump','surf','dash'])abilities.store(kind)
- ok(abilities.stack.join()==='jump,surf','full storage refuses more')
+ ok(abilities.stack.join()==='jump','full storage refuses more')
  spawn();abilities.stack=['surf'];player.ground=seaFloor;pos.set(315,5,454);player.apex=player.camY=5;player.yaw=1.57
  tap('ShiftLeft')
  for(let j=0;j<20;j++)tick(4)

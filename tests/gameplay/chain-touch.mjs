@@ -60,7 +60,7 @@ function harness(){
  if(id===13){
  race.checkpoint=route.find(p=>p.relayLaunch)
  spawn();tick(2)
- ok(abilities.armed==='surf','gold comes first after water retry')
+ ok(abilities.armed==='dash','purple comes first after water retry')
  }
  }
  const p=player.ground

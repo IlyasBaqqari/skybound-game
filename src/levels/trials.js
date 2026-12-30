@@ -4,7 +4,7 @@ import { addBend } from '../core/curves.js'
 // turns, the first and second transfer, then the local architecture.
 // Positive numbers are climbs in metres, negatives are dash gaps.
 // Only these marked transfers use stored powers. The sequence is written
-// in firing order, which is also the order of the pickups on the approach.
+// in firing order. The newest power fires first, so the approach has its pickups in reverse.
 // Two jumps in a row meet on a ledge halfway up.
 const pair = { moves: ['jump', 'jump'], rise: 56, gap: 11.6 }
 const crossing = { moves: ['dash', 'dash'], rise: 1.6, gap: 44 }
@@ -225,7 +225,7 @@ export function trial(level, kit) {
         p.sequence = combo
         p.required = power
         const title = combo.map((k) => (k === 'jump' ? 'Jump' : 'Dash')).join(' → ')
-        for (const [index, kind] of combo.entries()) {
+        for (const [index, kind] of combo.toReversed().entries()) {
           const source = route.at(-1 - combo.length + index)
           source.relay = p
           source.firstPower = !index

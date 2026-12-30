@@ -68,17 +68,17 @@ Press J or tap the puzzle counter for your picture and a clue. Look for glowing 
 | Saffron Rift | 8 purple | Super Dash |
 | Solara Isles | 12 yellow | Super Run |
 
-Solve these in any order. Each unlocks its **level I badge**, lets you store that power and adds spare pickups across the worlds. The first puzzle adds one storage slot, the second adds only its badge and power, and the third adds another slot. **450 Solara slices** independently add one, even if you collect them first. The maximum is three.
+Solve these in any order. Each unlocks its **level I badge**, lets you store that power and adds spare pickups across the worlds. The first puzzle you solve adds one storage slot. The second and third add only their badge and power. **450 Solara slices** add another slot, even if you collect them first. The maximum is two.
 
 Before unlocking a power you can sample it. A loose blue pickup launches you 13 m, a marked jump pad launches you 30 m, a linked purple pad aims and fires across its gap, and a gold island pickup starts an eight-second run.
 
 | Situation | What happens to your powers and Flow |
 | --- | --- |
-| Playground pickup | First in, first out. The larger leftmost icon fires next. Hold one of each kind, or two of a kind at badge III, within your slot limit. Full or duplicate pickups wait. Move off a collected pickup before trying again |
-| Levels pickup | Courses lend proficiency II regardless of badges. Normally one slot, with two or three for marked trial sequences. Duplicates are allowed. Ordinary pads replace leftovers, while sequence pickups build the queue |
-| Crash or failed attempt that triggers a respawn | Lose Flow points and active effects. Keep unused Playground powers. Levels clear the queue and reset pickups |
-| Manual respawn with R | Keep unspent Flow points. Active effects and banked charge end. The same mode-specific queue rules apply |
-| Travel to another world or load another course | Start with an empty queue and gauge. Earned badges, slots, gear and collections stay saved |
+| Playground pickup | The newest power fires first. It's the larger icon on the left. Hold one of each kind, or two of a kind at badge III, within your slot limit. A pickup shrinks to a small light for 30 seconds after you take it, and whenever you have no room for it. Launch pads are ready again as soon as you respawn |
+| Levels pickup | Courses lend proficiency II regardless of badges. Normally one slot, with two or three for marked trial sequences. Duplicates are allowed. Ordinary pads replace leftovers, while sequence pickups add to what you hold |
+| Crash or failed attempt that triggers a respawn | Lose Flow points and active effects. Keep unused Playground powers. Levels clear your powers and reset pickups |
+| Manual respawn with R | Keep unspent Flow points. Active effects and banked charge end. The same rules for stored powers apply |
+| Travel to another world or load another course | Start with no stored powers and an empty gauge. Earned badges, slots, gear and collections stay saved |
 
 ### Badges and charging
 
@@ -157,7 +157,7 @@ Stand still in the glow for **2.5 seconds** to travel. Movement cancels the coun
 
 Start at Amber Gate on the southwest plateau. The Silk Road practice route begins directly ahead. Follow the trails north to the rooftop bazaar and Palm Reach, or head east along the southern rim to the locks, salt gardens and Copper Mine. A missed jump can become a swim. Look for low docks leading back up from the water. Mint gates mark 16 timed ground routes with separate times in each direction.
 
-At the southwest foot of the **Sunspire**, follow the white coins and arrows around the mesa. The five pairs of green crystals mark checkpoints. Blue pads grant Super Jump for the next cliff, purple pads grant Super Dash for the longer crossings. Locked moves activate automatically on these pads. With the power unlocked, hold Shift on the pad and release at II. These pads recharge in two seconds. To try **Sunwake**, prepare the wingsuit on the deck with Q, sprint off the east side of the observatory and steer through five aerial hoops toward Sailport. Press Q for the parachute to land, or aim for open water.
+At the southwest foot of the **Sunspire**, follow the white coins and arrows around the mesa. The five pairs of green crystals mark checkpoints. Blue pads grant Super Jump for the next cliff, purple pads grant Super Dash for the longer crossings. Locked moves activate automatically on these pads, which are ready again in two seconds. With the power unlocked, hold Shift on the pad and release at II. You can take a power from the same pad again after 30 seconds, or as soon as you respawn. To try **Sunwake**, prepare the wingsuit on the deck with Q, sprint off the east side of the observatory and steer through five aerial hoops toward Sailport. Press Q for the parachute to land, or aim for open water.
 
 At **Starwatch** on the northern rim, start at the south arch. Follow the blue coins clockwise around the tower. Use the four Super Jump pads to reach the observatory at 194 m. Hold each jump to full charge, then steer onto the next terrace. For **Starlight**, check the wingsuit is ready, follow the red arrows west off the runway and bank through seven hoops towards Palm Reach. Your time starts at the first hoop and ends at the mint hoop. Use Q for the emergency parachute or splash down in the lagoon.
 
@@ -233,7 +233,7 @@ Finish by landing on the chequered deck. Flying over it or passing the edge does
 
 ### Master Trials
 
-Keep the approach pickups until the last stripe. Collect them in firing order and use full charges for the marked sequences. A checkpoint retry resets the pickups. On a **Ready suit → Super Jump** launch, prepare the wingsuit on the ground **before** holding Shift. Release at II and let the suit deploy as you descend.
+Keep the approach pickups until the last stripe. They're laid out so the last one you collect fires first. Use full charges for the marked sequences. A checkpoint retry resets the pickups. On a **Ready suit → Super Jump** launch, prepare the wingsuit on the ground **before** holding Shift. Release at II and let the suit deploy as you descend.
 
 | Trial | Slots | How to finish the transfer |
 | --- | ---: | --- |
@@ -241,8 +241,8 @@ Keep the approach pickups until the last stripe. Collect them in firing order an
 | Jetstream | 1 | Alternate flights with footwork. Check readiness after each landing |
 | Crown Ascent | 2 | Store two Jumps for the **56 m climb**. Jump to the ledge 28 m up, land, then charge again for the top |
 | Night Express | 2 | Aim across the diagonal gaps. Dash twice, aiming again in mid-air. Later Jump, then Dash |
-| Storm Crest | 2 | Jump into Dash. At the last dock take gold then purple, tap to run up the ramp and charge Dash in the air for the pier |
-| Grandmaster | 3 | Double Dash, then Jump into Dash. For the last combination store Jump, Dash, Dash and fire both Dashes in the air |
+| Storm Crest | 2 | Jump into Dash. At the last dock take purple then gold, tap to run up the ramp and charge Dash in the air for the pier |
+| Grandmaster | 3 | Double Dash, then Jump into Dash. For the last combination store Dash, Dash, Jump, then jump and fire both Dashes in the air |
 
 ## Reset progress
 
