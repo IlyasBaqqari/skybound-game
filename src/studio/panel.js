@@ -1,4 +1,5 @@
 import css from './css/studio.css?inline'
+import { createUiSounds } from '../ui/ui-sounds.js'
 import { layout, tools as rail, worldPages } from './layout.js'
 import { createScrub } from './scrub.js'
 
@@ -19,6 +20,7 @@ export function panel() {
     grid = document.querySelector('#loading .grid'),
     mark = `<svg class="mark" viewBox="0 0 39 35" aria-hidden="true">${logo.querySelector('g').outerHTML}</svg>`
   ui.innerHTML = `<style>${css}</style>` + layout(logo.outerHTML, mark, grid.outerHTML)
+  createUiSounds(ui)
   const work = $('work')
 
   let onTool = () => {},
