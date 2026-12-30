@@ -174,5 +174,12 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
       player.prepared = suit.visible = false
       equipment.select(id)
     },
+    // The same from a number key. Says what happened, or nothing if the key has no use here.
+    equipNumber(number) {
+      const id = Object.keys(items)[number - 1]
+      if (session.mode || !equipment.owns(id) || equipment.current === id) return ''
+      this.equip(id)
+      return equipment.current === id ? items[id].name + ' equipped' : 'Stand still to swap'
+    },
   }
 }

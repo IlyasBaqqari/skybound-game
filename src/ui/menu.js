@@ -47,6 +47,8 @@ export function createMenu({
   effects,
   resetInput,
   closet,
+  kit,
+  feedback,
   tide,
   abilities,
   rings,
@@ -204,12 +206,21 @@ export function createMenu({
     $('score').blur()
   }
 
+  const canOpenGear = () =>
+    journey.ready && !transition.wipe && !session.paused && !player.crash && !portal.busy
+
   function openOutfits(event) {
-    if (!journey.ready || transition.wipe || session.paused || player.crash || portal.busy) return
+    if (!canOpenGear()) return
     session.paused = true
     resetInput()
     // Always the Gear page, unless the player clicked the notice for a new reward.
     closet.open('kit', event?.currentTarget === $('unlocked'))
+  }
+
+  // A number key swaps gear wherever the Gear page could.
+  function swapGear(number) {
+    const result = canOpenGear() && kit.equipNumber(number)
+    if (result) feedback(result, 1)
   }
 
   function openChart() {
@@ -233,5 +244,5 @@ export function createMenu({
   $('pause').onclick = () => {
     if (!transition.wipe && !portal.busy) menu()
   }
-  return { changeMode, menu, openOutfits, openChart }
+  return { changeMode, menu, openOutfits, swapGear, openChart }
 }

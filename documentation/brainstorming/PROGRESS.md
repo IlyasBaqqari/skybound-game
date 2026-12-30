@@ -13,7 +13,7 @@ What exists from the [vision](VISION.md) so far. The code is the authority on de
 - **Badges:** puzzles earn level I. Levels II and III work as described in the vision, but only the developer tools can set them.
 - **Extra pickups:** solving a puzzle adds more of that power around every world. A collected pickup is ready again after 30 seconds, unless one of its kind is already held.
 - **Borrowed powers:** before its badge, a pickup gives its power for four seconds at level I, or until the next pickup. Charging pauses the countdown.
-- **Gear:** Q uses one selected item, swapped while standing still. The paraglider waits on the Highland summit and the wingsuit on Sunspire. The wingsuit has an emergency parachute.
+- **Gear:** Q uses one selected item, swapped while standing still, from the menu or with its number key. The paraglider waits on the Highland summit and the wingsuit on Sunspire. The wingsuit has an emergency parachute.
 - **Menu:** Gear, Outfits and Wraps share one menu. Undiscovered gear stays hidden and locked outfits are silhouettes.
 - **Presentation:** discovery cards, a longer portal unlock, Return to Portal and a new town fountain.
 - **Saves:** a save from an incompatible version starts a new game. Nothing converts old saves.

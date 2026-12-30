@@ -14,6 +14,7 @@ export function bindInput({
   tour,
   closet,
   openOutfits,
+  swapGear,
   resume,
   forwardPress,
   keys,
@@ -71,6 +72,9 @@ export function bindInput({
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') pressPower(e.code)
     if (e.code === 'KeyJ') openChart()
     if (e.code === 'KeyR') requestRespawn()
+    // Browsers use these with other keys held, such as to change tab.
+    const number = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1]
+    if (number && !e.ctrlKey && !e.metaKey && !e.altKey) swapGear(number)
   }
   window.onkeyup = (e) => {
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') releasePower(e.code)

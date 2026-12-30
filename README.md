@@ -34,6 +34,7 @@ Open the generated **dist/index.html** directly in your browser. The single file
 | Use flight gear | Q in the air for the paraglider. For the wingsuit, press Q on the ground, launch and let it open automatically. Q in flight commits you to the emergency parachute |
 | Spend a full Flow gauge | E |
 | Map, puzzle and gear | M, J and O or G |
+| Swap gear while standing still | 1 for the paraglider, 2 for the wingsuit |
 | Respawn or pause | R or Esc |
 
 On touch, move with the stick, swipe to look and tap the runner button to sprint. See [controls and settings](documentation/PLAYING.md#controls) for auto-run, first person and touch layout.

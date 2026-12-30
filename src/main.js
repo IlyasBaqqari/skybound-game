@@ -296,6 +296,7 @@ const navigation = createNavigation({
 })
 const input = createControls({ powerState, player, pos, abilities, $, session })
 const { cancelHold, resetInput, resume, keys, controls, forwardPress } = input
+const kit = createKit({ equipment, abilities, tide, actor, session, suit })
 const {
   portal,
   closet,
@@ -331,7 +332,7 @@ const {
   camera,
   equipment,
   badges: abilities.badges,
-  kit: createKit({ equipment, abilities, tide, actor, session, suit }),
+  kit,
 })
 const finds = createFinds({
   scene,
@@ -390,7 +391,7 @@ const recovery = createRecovery({
   portal,
 })
 
-const { changeMode, menu, openOutfits, openChart } = createMenu({
+const { changeMode, menu, openOutfits, swapGear, openChart } = createMenu({
   tour,
   journey,
   session,
@@ -402,6 +403,8 @@ const { changeMode, menu, openOutfits, openChart } = createMenu({
   effects,
   resetInput,
   closet,
+  kit,
+  feedback,
   tide,
   abilities,
   rings,
@@ -811,6 +814,7 @@ bindInput({
   tour,
   closet,
   openOutfits,
+  swapGear,
   resume,
   forwardPress,
   keys,

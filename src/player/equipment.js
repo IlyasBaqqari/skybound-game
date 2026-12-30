@@ -1,5 +1,6 @@
 // The one piece of equipment in use. Ownership and selection persist in the
-// Playground. Courses lend whatever they need without touching either.
+// Playground. Courses lend whatever they need without touching either. Number keys follow this
+// order, so new items go at the end.
 export const items = {
   glider: {
     name: 'Paraglider',

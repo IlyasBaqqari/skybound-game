@@ -12,7 +12,7 @@ Each world gets a short tour on the first visit. When control returns in Saffron
 
 - Move with WASD or the arrow keys. Drag to look, or turn with Z and X. Press M for the map.
 - With Auto-run off, double-tap W or Up within 270 ms and keep holding the second press to sprint. Release to slow down. At the Playground boundary your runner automatically turns inland.
-- Space jumps. Hold either Shift key to charge a stored power and release it to fire. Tap Shift to start a Super Run. Q uses your equipped gear and E starts a Flow Charge. O or G opens the Gear menu.
+- Space jumps. Hold either Shift key to charge a stored power and release it to fire. Tap Shift to start a Super Run. Q uses your equipped gear and E starts a Flow Charge. O or G opens the Gear menu. The number keys swap gear without it: 1 for the paraglider, 2 for the wingsuit.
 - On touch screens, use the stick to move and swipe to look. Tap the runner to toggle sprinting. To put the stick on the right and the buttons on the left, switch on **Swap controls** in Settings. The jump arrow also cancels a manual power charge. Hold the coloured power button beside it to charge the next stored power. The gear button is dimmed until you can use it, and Flow Charge appears when it's ready. In portrait, speed and altitude sit beside the map.
 - R respawns you at your last checkpoint. Escape pauses the game. Pause also leads to Levels, Progress, Gear and Settings. Tap the gear button beside the collectible count to open the Gear menu.
 
@@ -99,7 +99,7 @@ Hold Shift or the coloured power button. **Release at a pulse.** Between pulses 
 
 ## Equipment and flight
 
-Find the **paraglider** in the crate at the Highland Park summit and the **wingsuit** on Sunspire's Sunwake launch deck in Saffron Rift. Finding gear selects it. Stand still on solid ground to switch in Gear. Courses lend their own equipment and leave your Playground selection alone.
+Find the **paraglider** in the crate at the Highland Park summit and the **wingsuit** on Sunspire's Sunwake launch deck in Saffron Rift. Finding gear selects it. Stand still on solid ground to switch, in Gear or with the number keys. Courses lend their own equipment and leave your Playground selection alone.
 
 Watch the clearance above the speed display. It measures the surface directly below you. Steer with A/D or the stick. Banks take about a second to build, so turn early. Push forward to fly faster, pull back to slow down.
 
