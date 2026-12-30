@@ -177,7 +177,7 @@ export function createMovementSounds({
       const left = clamp(banked / mechanics.superJump.bankTime, 0, 1)
       hold('jump_held', 0.3 + 0.7 * left, 0.8 + 0.2 * left)
     }
-    if (flowTime > 0) hold('flow_hum', 1, 1, EASE)
+    if (flowTime > 0) hold('flow_hum', 1, 1, 0.45)
   }
 
   return function step() {
