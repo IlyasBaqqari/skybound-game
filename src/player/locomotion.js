@@ -424,6 +424,7 @@ export function createLocomotion({
     } else if (!player.leap || player.takeoff) takeOff()
     if (surfing && velocity > 4) poseSuperRun(dt)
     else if (grounded) {
+      player.armsUp = 0
       poses.stride(player.backwards ? -player.phase : player.phase, velocity)
       player.stood = velocity < 0.1 ? player.stood + dt : 0
       poses.rest(player.stood, dt)
@@ -439,10 +440,43 @@ export function createLocomotion({
         up: T.MathUtils.smoothstep(player.vy, -9, 7),
         t: leap.span ? leap.time / leap.span : 1,
       })
+      player.armsUp = T.MathUtils.damp(player.armsUp, player.reaching ? 1 : 0, 16, dt)
+      poses.reachUp(player.armsUp)
     }
     if (!surfing) poseWall(dt)
     poseSlide(dt)
     flail(dt)
+  }
+
+  // A ledge being walked into that's too high to step onto but low enough to climb without a jump.
+  function ledgeOnFoot(dx, dz) {
+    if (powerState.surfTime || player.pivot || player.buffer > 0) return null
+    const hit = nearbyWall(dx, dz)
+    if (!hit?.reachable || hit.inward < 0.55 || canStep(hit.p)) return null
+    const rise = hit.p.y - pos.y
+    return rise > STEP_HEIGHT && rise <= mechanics.climb.onFoot ? hit : null
+  }
+  // Whether this jump ends with their hands on a ledge ahead, instead of clearing it.
+  function willCatch({ p, inward }) {
+    const above = player.peak === null ? 0 : p.y - player.peak
+    return inward > 0.55 && above > 0 && above <= mechanics.climb.reach
+  }
+  // A jump on the spot reaches for a ledge in front of them, if it won't clear it anyway. They
+  // drift up to it on the way.
+  function ledgeAhead() {
+    if (player.peak === null || player.kicked) return null
+    const { aside, drift } = mechanics.climb,
+      yaw = runner.rotation.y,
+      hit = nearbyWall(-Math.sin(yaw), -Math.cos(yaw), false, aside)
+    if (!hit || hit.inward < 0.7 || !willCatch(hit)) return null
+    const { nx, nz } = hit,
+      into = -(player.vx * nx + player.vz * nz)
+    player.reaching = true
+    if (hit.gap > 0.35 && into < drift) {
+      player.vx -= nx * (drift - into)
+      player.vz -= nz * (drift - into)
+    }
+    return hit.reachable ? hit : null
   }
 
   function advanceTimers(dt, input) {
@@ -467,6 +501,8 @@ export function createLocomotion({
       tumble(dt)
       return
     }
+    player.peak = null
+    player.reaching = false
     updateRuns(dt)
     tickFlow(dt)
     pickups(dt)
@@ -521,7 +557,18 @@ export function createLocomotion({
     player.edgeTime = Math.max(0, player.edgeTime - dt)
     if (!player.sliding && edgeReady(speed)) player.edgeTime = 0.15
     const bend = !player.ground && curves.length ? contactCurve(pos, sprint) : null
-    let hit = !player.ground || player.sliding ? nearbyWall(dx, dz, sprint) : null
+    if (
+      !player.ground &&
+      player.vy > -3 &&
+      !park.flying &&
+      !powerState.leap &&
+      !powerState.surfTime
+    )
+      player.peak = pos.y + Math.max(0, player.vy) ** 2 / (2 * gravityFor(powerState))
+    let hit
+    if (player.ground && !player.sliding) hit = input > 0.5 ? ledgeOnFoot(dx, dz) : null
+    else hit = (input ? null : ledgeAhead()) ?? nearbyWall(dx, dz, sprint)
+    if (hit && willCatch(hit)) player.reaching = true
     // From a slide the runner can still climb onto a ledge they steer into.
     if (player.sliding && !(hit?.reachable && hit.inward > 0.2 && hit.p.y - pos.y > STEP_HEIGHT))
       hit = null

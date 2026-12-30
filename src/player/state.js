@@ -60,6 +60,11 @@ export function createPlayer(avatar, abilities) {
     soar: null,
     kickLock: 0,
     climb: null,
+    // How high an ordinary jump will take them, while they're in one.
+    peak: null,
+    // Whether they're under a ledge that jump will catch, and how far their arms are up for it.
+    reaching: false,
+    armsUp: 0,
     pivot: null,
     // On ground too steep to stand on: whether it has given way, whether it is so
     // steep the runner is dropping down it, seconds spent on it so far, a spot that

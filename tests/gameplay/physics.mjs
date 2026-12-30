@@ -151,7 +151,7 @@ function run(){
  setup(35,1,19.4,null);player.vz=-14;keys.add('KeyW');player.buffer=.15;tick()
  assert(player.climb&&player.climb.p===lip&&!player.kicked&&!player.buffer,'prioritize vault')
  tick(48);assert(player.ground===lip&&player.vz< -11,'carry through vault')
- setup(35,.5,19.4,null);player.vz=-12;keys.add('KeyW');player.buffer=.15;tick()
+ setup(35,.1,19.4,null);player.vz=-12;keys.add('KeyW');player.buffer=.15;tick()
  assert(player.kicked&&!player.climb&&player.vz>8,'kick above reach')
  // Running along a lip, a vault carries on along it instead of pulling the runner straight in.
  {const wide=lip.w;lip.w=14;collision.indexPlatforms()
@@ -168,6 +168,28 @@ function run(){
  setup(35,0,20);setTouchSprint(true);keys.add('KeyW');player.pace=1;player.vz=-15;tick(13)
  assert(player.ground===lip&&player.vz< -14.8&&!player.climb,'automatic step')
  platforms.pop();collision.indexPlatforms()
+ // Walking or running into a waist-high ledge climbs it, and never just lifts the runner onto it.
+ {const deck={x:35,z:17,w:8,d:4,kind:'bridge',y:15.3};platforms.push(deck);collision.indexPlatforms()
+ const walk=(y,n)=>{deck.y=y;setup(35,0,20.4);keys.add('KeyW');for(let i=0;i<n&&!player.climb;i++)tick()}
+ walk(15.3,60);assert(player.climb?.p===deck,'climb on foot')
+ for(let i=0;i<90&&player.climb;i++)tick();assert(player.ground===deck,'climb on foot ends on top')
+ walk(15.6,60);assert(!player.climb&&pos.y<14.1,'too high to climb on foot')
+ // A jump reaches a much higher edge with their arms up, holding forward or not. With room
+ // underneath, they still end up on top of it.
+ for(const [held,z] of [[true,20.4],[true,19.7],[false,19.8],[false,19.4]]){
+ deck.y=17.6;setup(35,0,z);runner.rotation.y=0;player.buffer=.15;if(held)keys.add('KeyW')
+ let up=false;for(let i=0;i<150&&player.ground!==deck;i++){tick();up||=player.reaching}
+ assert(up&&player.ground===deck,'reach a high ledge '+(held?'forward ':'still ')+z)}
+ // Straight up under the middle of it, their head stops at the beams.
+ deck.y=16.8;setup(35,0,17);player.buffer=.15;let top=0
+ for(let i=0;i<120;i++){tick();top=Math.max(top,pos.y)}
+ assert(player.ground!==deck&&pos.y<14.1&&top>14.05&&top<14.6,'the underside stops a jump')
+ // Too narrow to stop on: they carry on over it at the speed they came.
+ Object.assign(deck,{w:6,d:1.3,kind:'deck',y:15.1});collision.indexPlatforms()
+ setup(35,0,21);setTouchSprint(true);keys.add('KeyW');player.pace=1;player.vz=-15
+ let climbed=false,jump=0;for(let i=0;i<90;i++){const y=pos.y;tick();climbed||=!!player.climb;jump=Math.max(jump,pos.y-y)}
+ assert(climbed&&jump<.2&&pos.z<16&&player.vz< -13,'vault a bench')
+ platforms.pop();collision.indexPlatforms()}
  // Running downhill at the lip of High Peak should also prime an edge jump.
  let ridge=false
  for(let z=-204;z<-150;z+=2){

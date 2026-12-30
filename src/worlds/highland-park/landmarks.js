@@ -424,7 +424,7 @@ export function createLandmarks({
     platform(-18, 7.3, -41, 6, 1.6)
     for (let i = 0; i < 6; i++)
       platform(-13 + i * 5, 0.9 + i * 0.7, 12, 3, 3, i === 2 ? 'pad' : 'deck')
-    platform(-6, 1.1, 0, 1.3, 6, 'deck', false).autoStep = true
+    platform(-6, 1.1, 0, 1.3, 6, 'deck', false)
     platform(6, 1.4, -3, 2, 2, 'crate')
     platform(10, 2.7, 1, 4, 3)
     platform(14, 3.5, -3, 3, 4, 'pad')

@@ -27,7 +27,7 @@ Each world gets a short tour on the first visit. When control returns in Saffron
 
 Steer in the air to curve your trajectory. Pressing back brakes gradually. Line up tight turns on the ground before takeoff. Normal ground and swimming speed is 9 m/s. After a dive, wait until you rise near the surface to jump out. Sprinting takes you from 11 m/s to 15 m/s in about 1.7 seconds. Sprint has no cooldown or stamina limit. Faster jumps travel farther with a lower arc.
 
-Jump from the edge of a platform or a downhill lip for extra height and distance. Step over rises up to 0.8 m. Keep pushing towards a reachable ledge to vault automatically. A vault takes priority over a wall kick.
+Jump from the edge of a platform or a downhill lip for extra height and distance. Step over rises up to 0.8 m. Walk or run into a ledge up to 1.4 m high to vault it. For a higher one, jump and hold forward, or just jump while facing it from close by: the runner reaches up and climbs any edge within 2.4 m of their feet. A vault takes priority over a wall kick.
 
 Sprint and jump almost parallel to a tall wall to run along it for up to 1.3 seconds. Follow the mint markings and keep pressing forward around an inside bend. Jump near the wall to kick away once per flight.
 

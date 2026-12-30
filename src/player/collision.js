@@ -186,9 +186,13 @@ export function createCollision({
       player.vy <= 0 &&
       p.kind !== 'tree' &&
       top >= feet &&
-      top <= feet + (p.autoStep ? 1.1 : STEP_HEIGHT) + 0.0001
+      top <= feet + STEP_HEIGHT + 0.0001
     )
   }
+
+  // Whether the jump the runner is in will bring this platform's edge within reach. Its side
+  // counts as a wall until then, so they rise beside it instead of drifting underneath.
+  const catches = (p) => player.peak !== null && p.y - player.peak <= mechanics.climb.reach
 
   const underDeck = (p, y) => y + HEAD_HEIGHT <= undersideOf(p) + 0.001
 
@@ -205,7 +209,7 @@ export function createCollision({
         p.y <= point.y + 0.001 ||
         (allowStep && canStep(p)) ||
         !inside(p, point) ||
-        underDeck(p, point.y)
+        (underDeck(p, point.y) && !(point === pos && catches(p)))
       )
         continue
       const cross = axis === 'x' ? 'z' : 'x'
@@ -237,7 +241,9 @@ export function createCollision({
           point.x,
           point.z,
           point.y,
-          point.y + HEAD_HEIGHT,
+          point === pos && catches(p)
+            ? Math.max(point.y + HEAD_HEIGHT, p.y)
+            : point.y + HEAD_HEIGHT,
           0.23,
         )
         if (!wall || (allowStep && canStep(p, pos.y, topAt(p, point)))) continue
@@ -302,7 +308,7 @@ export function createCollision({
 
   // The wall of a platform next to the runner.
   function straightSide(p) {
-    if (underDeck(p, pos.y)) return null
+    if (underDeck(p, pos.y) && !catches(p)) return null
     const x = pos.x - p.x,
       z = pos.z - p.z
     if (p.radius) {
@@ -329,7 +335,7 @@ export function createCollision({
   function angledSide(p) {
     const wall = wallBeside(p, pos.x, pos.y, pos.y + HEAD_HEIGHT, pos.z, 0.92, 0.18)
     if (!wall || wall.gap < 0.18 || wall.top < pos.y + 0.025) return null
-    if (wall.low > pos.y + HEAD_HEIGHT) return null
+    if (wall.low > pos.y + HEAD_HEIGHT && !catches(p)) return null
     const { x: nx, z: nz, gap, top, lean, deep } = wall,
       back = gap + lean + 0.35
     return {
@@ -345,7 +351,11 @@ export function createCollision({
           mechanics.slope.slideGrade,
     }
   }
-  function nearbyWall(dx, dz, sprinting = false) {
+  // Arms only go up for a ledge the runner is heading at. Running along a wall, it has to be
+  // no higher than their head.
+  const reachFor = (inward) => (inward > 0.55 ? mechanics.climb.reach : HEAD_HEIGHT)
+  // `far` is how close a wall has to be.
+  function nearbyWall(dx, dz, sprinting = false, far = 0.56) {
     let best = Infinity,
       hit = null
     for (const p of localPlatforms()) {
@@ -362,12 +372,14 @@ export function createCollision({
         top - pos.y > HEAD_HEIGHT &&
         Math.abs(inward) < 0.55 &&
         Math.abs(player.vz * nx - player.vx * nz) > 4.2
-      if (inward < -0.2 || (!assist && (gap > 0.56 || (gap > 0.42 && inward < 0.2)))) continue
+      if (inward < -0.2 || (!assist && (gap > far || (gap > 0.42 && inward < 0.2)))) continue
       // At a corner prefer a reachable lip to a closer sheer wall.
       const reachable =
-        !side.steep && top - pos.y <= HEAD_HEIGHT && player.apex - pos.y < hardFall(powerState)
+        !side.steep && top - pos.y <= reachFor(inward) && player.apex - pos.y < hardFall(powerState)
       const rank = gap + (reachable ? 0 : 1)
-      if (rank >= best) continue
+      // Where two are flush, such as a deck over its own support, the higher one is the lip.
+      const flush = hit && Math.abs(rank - best) < 0.05
+      if (flush ? top <= hit.p.y : rank >= best) continue
       best = rank
       // The direction out of the wall, how far the runner is from the lip of it, and how
       // much floor there is behind that. A sloping top is climbed onto as ground.
@@ -401,7 +413,7 @@ export function createCollision({
     })
   }
   // How much of a vault there's room for. It has to end on top of what's being climbed, with
-  // nothing else in the way. `side` is how far it goes along the lip.
+  // nothing else in the way. `side` is how far it goes along the lip. Nothing if it can't be done.
   function vaultRoom(hit, travel, side) {
     const { p, nx, nz } = hit,
       least = hit.lip + 0.35,
@@ -412,6 +424,7 @@ export function createCollision({
       if (hit.land) return Math.abs(floor(far, share) - p.y) <= 0.4
       return inside(p, { x, z }) && !obstructed(p, x, z, p.y)
     }
+    if (!hit.land && (!fits(least, 0) || obstructed(p, pos.x, pos.z, p.y))) return null
     const step = 0.15,
       along = Math.ceil(Math.hypot(side.x, side.z) / step)
     let share = 0
@@ -426,6 +439,12 @@ export function createCollision({
       const next = Math.min(furthest, far + step)
       if (!fits(next, share)) break
       far = next
+    }
+    // Fast enough to be past the far side of something narrow, they carry on over it.
+    if (hit.deep && travel > hit.lip + hit.deep) {
+      let next = far
+      while (next < travel && !obstructed(p, ...at(next, share), p.y)) next += step
+      if (next >= travel) far = travel
     }
     return {
       travel: far,

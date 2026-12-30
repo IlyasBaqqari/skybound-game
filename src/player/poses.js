@@ -470,6 +470,15 @@ export function createPoses({ body, limbs, pose }) {
     pose.grips = limbs.map(({ k }) => ({ ...grip(k), hold: k === -lead ? grasp : grasp * high }))
   }
 
+  // Arms up for a ledge they're about to catch, over whatever pose the jump gave them.
+  function reachUp(amount) {
+    limbs.forEach(({ arm, k }, i) => {
+      arm.rotation.x = lerp(arm.rotation.x, 2.45, amount)
+      arm.rotation.z = lerp(arm.rotation.z, k * 0.12, amount)
+      if (pose.elbows) pose.elbows[i] = lerp(pose.elbows[i], 0.25, amount)
+    })
+  }
+
   // A long drop: rocking on their front, arms windmilling and legs pedalling for ground
   // that isn't there. `amount` eases it in over whatever pose came before.
   function flail(amount, t) {
@@ -637,6 +646,7 @@ export function createPoses({ body, limbs, pose }) {
     stir,
     climb,
     swim,
+    reachUp,
     flail,
     dash,
     wingsuit,

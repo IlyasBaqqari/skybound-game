@@ -20,11 +20,13 @@ export function createWalls({ actor, signals, vaultRoom }) {
       share = Math.min(1, pace / carry)
     // Only as far over as the run was already taking them. Whatever part of it goes along the
     // lip carries on through the climb.
-    const { travel, side, y } = vaultRoom(
+    const room = vaultRoom(
       hit,
       Math.min(3, forward * scale * share * duration * (1 - wait) * 0.9),
       { x: sideX * scale * share * duration, z: sideZ * scale * share * duration },
     )
+    if (!room) return false
+    const { travel, side, y } = room
     player.climb = {
       ...hit,
       t: 0,
@@ -45,6 +47,7 @@ export function createWalls({ actor, signals, vaultRoom }) {
     player.vz = (sideZ - nz * forward) * scale
     player.vy = player.buffer = player.grace = player.edgeTime = 0
     feedback('Vault', 0.25)
+    return true
   }
   // `nx` and `nz` point from the wall to the runner.
   function lean(nx, nz) {
@@ -119,8 +122,7 @@ export function createWalls({ actor, signals, vaultRoom }) {
     const rise = hit.p.y - pos.y
     // A rising jump which already clears the lip keeps its natural arc.
     if (player.vy <= 3 && (hit.inward > 0.2 || into > 1 || (player.buffer > 0 && !input))) {
-      beginVault(hit, speed, dx, dz, rise)
-      return true
+      return beginVault(hit, speed, dx, dz, rise)
     }
     return false
   }

@@ -129,7 +129,7 @@ export function createOpenLand({
     // Somewhere to stand within reach, up a face too steep to walk.
     for (let far = gap; far <= gap + 1.3; far += 0.1) {
       const high = rise(far)
-      if (high > HEAD_HEIGHT) break
+      if (high > (inward > 0.55 ? mechanics.climb.reach : HEAD_HEIGHT)) break
       if (high < 0.35 || rise(far + 0.3) - high > 0.3 * mechanics.slope.settleGrade) continue
       if (high < (far - gap) * mechanics.slope.slideGrade) return null
       return { ...hit, lip: far, reachable: true, p: { kind: 'land', y: pos.y + high } }
