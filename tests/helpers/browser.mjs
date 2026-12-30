@@ -10,7 +10,7 @@ export const baseURL='http://localhost:'+port
 // load event. An open document holds that event back until the game is built or has failed.
 const holdLoad=()=>addEventListener('DOMContentLoaded',()=>{
  const screen=document.getElementById('loading')
- const ready=()=>screen.matches('[popover],.failed')
+ const ready=()=>screen.matches(':modal,.failed')
  if(!screen||ready())return
  const frame=document.createElement('iframe')
  frame.hidden=true

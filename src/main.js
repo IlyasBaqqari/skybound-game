@@ -109,7 +109,7 @@ import { createWorldBuilder } from './worlds/shared/build.js'
 import { createLoading } from './ui/loading.js'
 
 const inStudio = import.meta.env.DEV && import.meta.env.MODE === 'studio'
-const loading = await createLoading({ tip: !inStudio })
+const loading = await createLoading()
 
 // Live state is shared by reference. Position stays on the runner.
 const session = { mode: 0, paused: false }
@@ -811,6 +811,7 @@ const grass = createGrass({
 })
 
 bindInput({
+  loading,
   $,
   charging,
   flightGearControls,
@@ -1150,7 +1151,7 @@ for (const type of ['input', 'click', 'keyup'])
 
 function frame(now) {
   requestAnimationFrame(frame)
-  if (loading.holding(now)) {
+  if (loading.holding()) {
     previous = now
     return
   }

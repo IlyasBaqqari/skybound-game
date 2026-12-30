@@ -3,6 +3,7 @@ import * as T from 'three'
 import { mechanics } from './mechanics.js'
 
 export function bindInput({
+  loading,
   $,
   charging,
   flightGearControls,
@@ -34,7 +35,8 @@ export function bindInput({
   $('flowCharge').onpointerdown = pressFlow
   $('useGear').onpointerdown = useEquipment
   window.onblur = () => {
-    if (!session.paused && race.started && !transition.wipe && !portal.busy) menu()
+    const playing = !session.paused && race.started && !loading.holding()
+    if (playing && !transition.wipe && !portal.busy) menu()
     resetInput()
   }
   window.onkeydown = (e) => {
