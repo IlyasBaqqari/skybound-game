@@ -102,7 +102,7 @@ function harness(){
  picker(){
  for(const kind of ['dash','surf','jump'])abilities.store(kind)
  hud()
- if(abilities.stack.join()!=='surf,dash')throw Error('two stored powers')
+ if(abilities.stack.join()!=='jump,surf')throw Error('two stored powers')
  },
  slice(){
  const r=rings[0]

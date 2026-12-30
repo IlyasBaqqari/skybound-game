@@ -96,9 +96,9 @@ function harness(){
  const o=abilities.items[0]
  abilities.tick(0,new T.Vector3(o.x,o.y-1.55,o.z),null,true)
  const {borrowTime,borrowReturn,borrowClose}=mechanics.pickups
- ok(abilities.armed==='jump'&&abilities.borrowed.left===borrowTime&&!abilities.stack.length&&player.vy<=0,'held, not fired')
+ ok(abilities.armed==='jump'&&abilities.borrowed.left===borrowTime&&player.vy<=0,'held, not fired')
  ok(abilities.level('jump')===1&&!abilities.twoStage,'level I before the badge')
- ok(!abilities.items.some(i=>abilities.ready(i)),'one borrowed power at a time')
+ ok(!abilities.items.some(i=>abilities.ready(i)),'one of each kind')
  const air=new T.Vector3(0,900,0),wait=s=>abilities.tick(s,air,null,true)
  // The case starts lit and pulses faster over three stretches of its time.
  const lit=fifths=>{abilities.borrowed.left=fifths*borrowTime/5;hud();return Number($('ready').style.getPropertyValue('--pulse'))}
@@ -136,26 +136,32 @@ function harness(){
  tap('ShiftLeft');ok(!powerState.boostJump&&abilities.stack.length===1,'a tap is too short')
  key('ShiftLeft');tick(76);key('ShiftLeft',true)
  ok(powerState.boostJump&&abilities.stack.length===0,'stage one jump')
- // A borrowed power keeps to the slots there are.
+ // Newest first, whether it's stored or borrowed, and the oldest makes way.
  spawn();abilities.charge=null
  const air=new T.Vector3(0,900,0),wait=s=>abilities.tick(s,air,null,true)
- const slots=()=>{hud();return [...$('stack').children].filter(i=>!i.hidden).map(i=>i.dataset.power+(i.classList.contains('lost')?'!':'')).join()}
- const {sliceCount}=abilities,{borrowTime,borrowClose}=mechanics.pickups
- abilities.borrow('dash',()=>{});ok(slots()==='dash','fills the only slot')
- wait(borrowTime);ok(slots()==='dash!'&&!$('ready').classList.contains('lost'),'only the orb goes')
- wait(borrowClose);ok(slots()==='empty','and leaves the slot')
- abilities.store('jump');ok(!abilities.turnsAway('dash')&&abilities.borrow('dash',()=>{})&&slots()==='dash','takes over a full slot')
- abilities.spend();ok(slots()==='empty','for good')
- let back=0
- abilities.borrow('dash',()=>back++);ok(!abilities.turnsAway('jump')&&abilities.store('jump')&&slots()==='jump'&&!abilities.borrowed&&back===1,'a stored power replaces it')
- abilities.stack.length=0
+ const slots=()=>{hud();return [...$('stack').children].filter(i=>!i.hidden).map(i=>i.dataset.power).join()}
+ const {sliceCount}=abilities,{borrowTime}=mechanics.pickups,back=[]
+ const lend=kind=>abilities.borrow(kind,()=>back.push(kind)),shut=()=>$('ready').classList.contains('lost')
+ lend('dash');ok(slots()==='dash','borrowing fills the only slot')
+ wait(borrowTime);ok(slots()==='empty'&&!shut()&&back.join()==='dash','its time runs out, and only the orb goes')
+ ok($('stack').querySelector('.going path, .going svg')&&!$('stack').querySelector('.coming'),'zipping shut')
+ abilities.store('jump');ok(!abilities.turnsAway('dash')&&lend('dash')&&slots()==='dash','it takes over a full slot')
+ ok(abilities.store('jump')&&slots()==='jump'&&!abilities.borrowed&&back.length===2,'and gives it up again')
+ ok(!abilities.store('jump')&&abilities.turnsAway('jump'),'one of each kind')
  abilities.sliceCount=()=>450
- abilities.borrow('dash',()=>{});abilities.store('jump');ok(slots()==='dash,jump','or joins it when there is room')
- abilities.spend();abilities.stack.length=0
- abilities.store('jump');abilities.borrow('dash',()=>{});ok(slots()==='dash,jump','a free slot comes first')
- wait(borrowTime);wait(borrowClose);ok(slots()==='jump,empty','the stored power stays')
- abilities.sliceCount=sliceCount
- powerState.banked=5;ok(abilities.turnsAway('dash')&&!abilities.borrow('dash',()=>{}),'a banked jump keeps its slot')
+ lend('dash');ok(slots()==='dash,jump','the older one moves along')
+ lend('surf');ok(slots()==='surf,jump'&&back.at(-1)==='dash','a borrowed one goes instead')
+ abilities.stack=['dash','jump'];abilities.borrowed=null;lend('surf');ok(slots()==='surf,dash','the oldest makes way')
+ abilities.stack=['surf','dash'];abilities.store('jump');ok(slots()==='jump,dash'&&!abilities.borrowed&&back.at(-1)==='surf','a stored one wipes a borrowed one')
+ abilities.stack=['jump'];lend('dash');wait(borrowTime);ok(slots()==='jump,empty','the other moves back')
+ {const [first,second]=$('stack').children
+ ok(first.querySelector('.going+.coming')&&second.querySelector('.going')&&!second.querySelector('.coming'),'out of one slot and into the next')
+ ok(first.querySelector('.coming.wait'),'once it has gone')}
+ lend('dash');spawn();ok(abilities.stack.join()==='jump'&&!abilities.borrowed,'a respawn ends it too')
+ // A banked jump keeps its place, and its slot when there's only one.
+ abilities.stack=['jump','dash'];powerState.banked=5;lend('surf');ok(abilities.stack.join()==='jump,surf','behind a banked jump')
+ abilities.loseBorrow();abilities.sliceCount=sliceCount
+ ok(abilities.turnsAway('dash')&&!lend('dash')&&abilities.armed==='jump','a banked jump keeps its slot')
  powerState.banked=0;abilities.stack.length=0
  },
  rift(){
@@ -192,7 +198,7 @@ function harness(){
  findAll(12)
  ok(abilities.capacity===1,'run does not grant storage')
  for(const kind of ['jump','surf','dash'])abilities.store(kind)
- ok(abilities.stack.join()==='jump','full storage refuses more')
+ ok(abilities.stack.join()==='dash','the newest takes the only slot')
  spawn();abilities.stack=['surf'];player.ground=seaFloor;pos.set(315,5,454);player.apex=player.camY=5;player.yaw=1.57
  tap('ShiftLeft')
  for(let j=0;j<20;j++)tick(4)

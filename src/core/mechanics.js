@@ -244,8 +244,10 @@ export const mechanics = {
     // back this soon after it's used or lost, and takes another half a second.
     borrowTime: 4,
     borrowReturn: 1.4,
-    // Its case takes this long to zip shut when it's lost.
+    // Before there's any storage, its case takes this long to zip shut when it's lost.
     borrowClose: 0.3,
+    // Powers take this long to shrink out of a storage slot, then as long again to grow into another.
+    swapTime: 0.2,
   },
   // Angles in degrees, distances in metres.
   camera: {

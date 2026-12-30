@@ -76,9 +76,9 @@ export function renderPowers(ui) {
         type: 'button',
         text: 'Clear Stack',
         onclick: () => {
+          abilities.loseBorrow()
           abilities.stack.length = abilities.points = powerState.surfTime = 0
           abilities.charge = null
-          abilities.endBorrow()
           setStatus('Cleared stored powers & Flow meter')
           render()
         },

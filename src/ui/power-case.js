@@ -3,16 +3,41 @@ import { powerIcon, types } from '../player/powers.js'
 
 const $ = (id) => document.getElementById(id)
 
-// `role` says what the power is doing there, such as being next to go.
-export function drawSlot(slot, power, role = '') {
+// Whether any slot is about to lose the power it shows.
+export const leaving = (slots, held) =>
+  [...slots].some(({ dataset }, i) => {
+    const power = dataset.power ?? 'empty'
+    return power !== 'empty' && power !== held[i]?.kind
+  })
+
+// `role` says what the power is doing there, such as being next to go. When a slot changes hands,
+// the old orb shrinks away and the new one grows in. The `change` can make the new one 'wait' for
+// others to leave first, or 'cut' straight to it.
+export function drawSlot(slot, power, role = '', change = '') {
   const key = power || 'empty',
     label = power ? (role && role + ', ') + types[power].name : 'Empty slot'
-  if (slot.dataset.power === key && slot.getAttribute('aria-label') === label) return
+  if (slot.getAttribute('aria-label') !== label) {
+    slot.setAttribute('role', 'img')
+    slot.setAttribute('aria-label', label)
+  }
+  if (slot.dataset.power === key) return
   slot.dataset.power = key
-  slot.style.setProperty('--tint', types[power]?.color || '#849cb6')
-  slot.setAttribute('role', 'img')
-  slot.setAttribute('aria-label', label)
-  slot.innerHTML = power ? powerIcon(power) : ''
+  const tint = types[power]?.color || '#849cb6'
+  slot.style.setProperty('--tint', tint)
+  const old = slot.querySelector('.orb:not(.going)')
+  slot.replaceChildren()
+  if (old && change !== 'cut') {
+    old.className = 'orb going'
+    old.onanimationend = () => old.remove()
+    slot.append(old)
+  }
+  if (!power) return
+  const orb = document.createElement('span')
+  orb.className = change === 'cut' ? 'orb' : `orb coming ${change}`.trim()
+  orb.style.setProperty('--tint', tint)
+  orb.innerHTML = powerIcon(power)
+  orb.onanimationend = () => orb.classList.remove('coming', 'wait')
+  slot.append(orb)
 }
 
 // What a charge, a banked jump, a run or a borrowed power shows in the case around the slots.

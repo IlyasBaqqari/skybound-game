@@ -99,16 +99,26 @@ body{--bar:36px}
 /* At work it always opens by the same amount, for a charge's reading or a longer bar on a run. */
 #ready:is(.running,.charging){--room:52px}
 #stack{display:flex;align-items:center;gap:var(--space)}
-#stack i{position:relative;display:grid;place-items:center;flex:none;width:var(--slot);height:var(--slot);border-radius:50%;color:white;
- --orb:radial-gradient(circle at 33% 26%,#ffffffe0 0 5%,#fff0 24%),radial-gradient(circle at 50% 118%,color-mix(in srgb,var(--tint) 55%,white) 0,transparent 52%),radial-gradient(circle,color-mix(in srgb,var(--tint) 58%,#0d1f2c) 25%,var(--tint) 96%);background:var(--orb);
+/* Each slot is a shallow dish pressed into the case, and a power's orb fills it. */
+#stack i{position:relative;flex:none;width:var(--slot);height:var(--slot);border-radius:50%;background:var(--socket);box-shadow:var(--sunk)}
+.orb{position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;color:white;
+ background:radial-gradient(circle at 33% 26%,#ffffffe0 0 5%,#fff0 24%),radial-gradient(circle at 50% 118%,color-mix(in srgb,var(--tint) 55%,white) 0,transparent 52%),radial-gradient(circle,color-mix(in srgb,var(--tint) 58%,#0d1f2c) 25%,var(--tint) 96%);
  box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--tint) 55%,white),0 0 8px color-mix(in srgb,var(--tint) 50%,transparent)}
+/* Powers change slots by shrinking out of one, then growing into the next. A slot that's no longer
+   needed stays until its orb is gone, and the case waits for it before drawing in. */
+.orb.going{animation:shrinkAway var(--swap) both}
+.orb.coming{animation:growIn var(--swap) both}
+.orb.wait{animation-delay:var(--swap)}
+@keyframes shrinkAway{0%{transform:none;animation-timing-function:ease-out}30%{transform:scale(1.12);animation-timing-function:ease-in}to{transform:scale(0)}}
+@keyframes growIn{0%{transform:scale(0);animation-timing-function:ease-out}70%{transform:scale(1.12);animation-timing-function:ease-in-out}to{transform:none}}
+#stack i[hidden]:has(.going){display:block!important}
+#ready:has(i[hidden] .going){transition-delay:var(--swap),0s}
 #stack i:first-child{width:var(--next-slot);height:var(--next-slot)}
-/* An empty slot is a shallow dish pressed into the case. */
-#stack i[data-power=empty]{background:var(--socket);box-shadow:var(--sunk)}
 #stack svg{position:relative;width:58%;height:58%;filter:drop-shadow(0 1px 1px color-mix(in srgb,var(--tint) 45%,#06121c))}
 #stack i[data-power=surf] svg{stroke-width:2.6}
 #stack i:first-child:not([data-power=empty])::before{content:'';position:absolute;inset:-7px;z-index:-1;border-radius:50%;
- background:repeating-conic-gradient(from 8deg,var(--tint) 0 9deg,transparent 26deg 45deg);-webkit-mask:radial-gradient(circle,#000 56%,transparent 71%);mask:radial-gradient(circle,#000 56%,transparent 71%);opacity:.75;animation:flare 9s linear infinite}
+ background:repeating-conic-gradient(from 8deg,var(--tint) 0 9deg,transparent 26deg 45deg);-webkit-mask:radial-gradient(circle,#000 56%,transparent 71%);mask:radial-gradient(circle,#000 56%,transparent 71%);opacity:.75;transition:opacity .2s;animation:flare 9s linear infinite}
+#stack i:has(.coming)::before{opacity:0!important;transition:none}
 @keyframes flare{to{transform:rotate(1turn)}}
 /* A charge, or the time left on a run, fills the case from the left. */
 #charge{position:absolute;inset:0;z-index:-1;border-radius:inherit;overflow:hidden}
@@ -130,11 +140,8 @@ body{--bar:36px}
 #ready.borrowed #stack i::before{display:none}
 /* A run or a banked jump has the case to itself, so there the orb pulses instead. */
 #ready:is(.running,.banked) #stack i.borrowed{box-shadow:0 0 calc(3px + 7px*var(--pulse)) calc(4px*var(--pulse)) color-mix(in srgb,var(--tint) calc(100%*var(--pulse)),transparent)}
-/* When it's lost, it swells a touch, then zips shut and leaves its slot empty. With no storage
-   yet, the case goes with it. */
-#stack i.lost{background:var(--socket);box-shadow:var(--sunk)}
-#ready #stack i.lost::before{content:'';position:absolute;inset:0;border-radius:50%;z-index:0;background:var(--orb);-webkit-mask:none;mask:none;opacity:1}
-#ready #stack i.lost::before,#stack i.lost svg,#ready.lost{animation:zipShut var(--close) both}
+/* When it's lost and there's no storage yet, the whole case zips shut. */
+#ready.lost{animation:zipShut var(--close) both}
 @keyframes zipShut{0%{transform:none;animation-timing-function:ease-out}30%{transform:scale(1.14);animation-timing-function:cubic-bezier(.6,0,.9,.4)}80%{transform:scale(.5,.12);filter:brightness(1.5);opacity:1}to{transform:scale(0,.06);filter:brightness(2);opacity:0}}
 
 /* Flow is dark glass with a row of slits, lit the way the runner's eyes are: nearly white, with
@@ -343,7 +350,9 @@ body{--bar:36px}
 @media(max-width:1000px) and (max-height:480px){#help{display:none}}
 @media(max-height:760px) and (pointer:fine){#help{font-size:13px;gap:4px 10px;padding:9px 12px}}
 @media(prefers-reduced-motion:reduce){#stack i::before,#flowKey,#fall svg,#gearChip,#points::after,#lit,#lit i::after{animation:none!important}
- #ready.lost,#ready #stack i.lost svg{animation-name:fadeOut}}
+ #ready.lost,.orb.going{animation-name:fadeOut}
+ .orb.coming{animation-name:fadeIn}}
+@keyframes fadeIn{from{opacity:0}}
 @keyframes fadeOut{to{opacity:0}}
 
 /* The Flow count over the runner's head. --heat runs from 0 to 1 as a chain grows. */

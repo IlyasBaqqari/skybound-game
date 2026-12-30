@@ -204,7 +204,7 @@ export function createWarp(game) {
   // Course progress and stored powers carry over.
   function place(x, y, z, yaw = player.yaw, ground = null) {
     const { nextGate } = race
-    const stack = [...abilities.stack]
+    const stack = abilities.stack.filter((kind) => kind !== abilities.borrowed?.kind)
     recovery.spawn()
     recovery.clearFlight()
     race.nextGate = nextGate

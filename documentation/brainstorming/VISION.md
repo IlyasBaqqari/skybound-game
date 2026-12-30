@@ -102,8 +102,8 @@ Playground supplies consumable powers through environmental pickups. Before earn
 
 The first solved puzzle opens one shared slot. Keep that limit for a substantial part of the game. A later milestone adds a second slot and a near-endgame milestone adds a third. The exact milestones remain open.
 
-- Use last in, first out (LIFO). The HUD puts the newest item first and emphasises it. Shift always acts on that item. No selection, reordering, discarding or swapping. Spend an unwanted power to make room.
-- Full storage rejects collection. Each power has a cap of one until its own Tier III badge permits two. The total cap stays three. Two Jumps and a Dash are possible at mastery. Three Jumps are never possible in Playground.
+- Use last in, first out (LIFO). The HUD puts the newest item first and emphasises it. Shift always acts on that item. No selection or reordering.
+- Full storage drops the oldest power to make room for a new one. Each power has a cap of one until its own Tier III badge permits two. The total cap stays three. Two Jumps and a Dash are possible at mastery. Three Jumps are never possible in Playground.
 - Death preserves unused items in order. A power used during a failed attempt stays spent. Changing worlds or switching modes clears the queue. Equipment and badges persist.
 - Levels can loan powers, capacity and proficiency independently, including duplicate chains. Restore the course inventory at its checkpoints. Keep these grants out of Playground saves.
 
@@ -399,6 +399,7 @@ Dates record when the design was entered into this plan. Append later changes he
 | 2026-12-22 | Project owner | Reset saves from before Plan 4 once, on first load. Supersedes the requirements to migrate them or keep them usable, and "Avoid automatic resets". | A major update warrants a fresh start, and the owner is the only current player. Avoids building and testing a migration. Old progress is lost. |
 | 2026-12-30 | Project owner | Stored powers fire newest first (LIFO). A power taken in a world returns after 30 seconds. Only the first puzzle and 450 slices grant slots. Supersedes FIFO consumables. | Stops one pickup filling every slot. |
 | 2026-12-30 | Project owner | Before its badge, a power is held for four seconds at level I instead of firing at once. Charging pauses the countdown. The pickup returns about two seconds after it's used or lost. | Lets players aim and time a power they haven't earned. |
+| 2026-12-30 | Project owner | A new power always takes the first slot and moves the others along. The oldest is dropped when there's no room. A borrowed power is lost at the next pickup instead of moving along. Supersedes "Full storage rejects collection". | The newest pickup is always the one in hand. |
 
 ## Reviews
 
