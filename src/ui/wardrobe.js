@@ -5,7 +5,7 @@ import { outfits, outfitStarts } from '../cosmetics/outfits.js'
 import { studio } from './studio.js'
 import { createGuideCard } from './guide-card.js'
 import { marks } from './gear.js'
-import { badge } from './badge.js'
+import { wrapMedal } from './badge.js'
 import '../../styles/wardrobe.css'
 import { fileCounts, worldProgress } from '../worlds/format/progress.js'
 import { accessible, legacyCount, nextWorld, worlds } from '../worlds/registry.js'
@@ -174,7 +174,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
       if (!partial(area)) continue
       const medal = document.createElement('span')
       medal.className = 'medal'
-      medal.innerHTML = badge(
+      medal.innerHTML = wrapMedal(
         `<svg viewBox="0 0 32 32" aria-hidden="true">${sheet}</svg>`,
         area.found / area.total,
       )

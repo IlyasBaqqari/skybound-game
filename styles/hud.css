@@ -16,12 +16,15 @@ header{position:absolute;top:var(--pad);left:var(--pad);right:var(--pad);display
 .right{display:flex;gap:10px;margin-left:auto}
 #clock{position:absolute;left:50%;transform:translateX(-50%)}
 #clock svg{color:var(--accent)}
-/* Readings are pills, and things to press for a menu are squares. */
+/* Readings are pills, pause is a square and the gear button is a circle. */
 :is(#clock,#score,#puzzleButton){border-radius:var(--round-full);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 #time{width:106px;text-align:center}
 .free :is(#clock,#route){display:none}
 :is(#outfits,#pause,#score,#puzzleButton){box-shadow:var(--shade)}
 header .right :is(#outfits,#pause){width:48px;padding:0}
+#outfits{border-radius:50%}
+/* The backpack fills more of its box than the pause bars, so a smaller box leaves them the same height. */
+#outfits svg{width:20px;height:20px}
 #score:disabled{color:white}
 :is(#score,#puzzleButton){padding:0 20px 0 15px}
 /* A jigsaw piece in the colour of the world's badge, with a thick edge and a lit rim. */
@@ -40,7 +43,8 @@ header .right :is(#outfits,#pause){width:48px;padding:0}
  body{--hud-row:calc(var(--pad) + 50px)}
  header .right{gap:6px}
  header .right :is(#outfits,#pause){width:40px}
- header :is(#outfits,#pause) svg{width:20px;height:20px}
+ header #outfits svg{width:17px;height:17px}
+ header #pause svg{width:20px;height:20px}
  #brand svg{height:27px}
  :is(#clock,#score,#puzzleButton){font-size:17px}
  :is(#score,#puzzleButton){padding:0 13px 0 10px}
