@@ -1,5 +1,6 @@
 import { RUN } from './speeds.js'
 import { mechanics } from '../core/mechanics.js'
+import { types } from './powers.js'
 import * as T from 'three'
 
 export function createSurf({
@@ -24,6 +25,13 @@ export function createSurf({
   abilities.has = (kind) => tide.has(kind)
   abilities.sliceCount = () => closet.slices
   abilities.banked = () => powerState.banked > 0
+  abilities.running = () => powerState.surfTime > 0
+  // A new run in every way, with a fresh start to return to after a crash.
+  abilities.renew = () => {
+    powerState.surfTime = 0
+    startSurf(mechanics.superRun.duration)
+    abilities.onTake?.(types.surf.color)
+  }
   // Only the marked fuel gates on Tidal Lift refill a run in progress.
   abilities.refuel = (item) => {
     if (!item.refill || !powerState.surfTime) return false
@@ -60,6 +68,11 @@ export function createSurf({
   // `orb` floats over the sea, and rests once it's taken.
   function collectRun(orb) {
     const { powerReturn, borrowReturn } = mechanics.pickups
+    if (abilities.renews('surf')) {
+      abilities.renew()
+      orb.rest = abilities.owns('surf') ? powerReturn : borrowReturn
+      return
+    }
     if (!abilities.owns('surf')) {
       abilities.borrow('surf', () => (orb.rest = borrowReturn))
       return

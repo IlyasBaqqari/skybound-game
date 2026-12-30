@@ -24,6 +24,7 @@ export class Abilities {
     this.has = () => false
     this.sliceCount = () => 0
     this.banked = () => false
+    this.running = () => false
     this.items = []
     this.badges = createBadges()
     // When the pickups were last drawn, and the seconds since the time before.
@@ -198,8 +199,14 @@ export class Abilities {
     this.world.add(orb.mesh)
     this.items.push({ ...item, orb, root: orb.mesh, cooldown: 0 })
   }
+  // Touching a Super Run in the Playground while one is in use starts it again, so there's no
+  // need for room to store it. Courses are timed around storing theirs.
+  renews(kind) {
+    return kind === 'surf' && !this.inLevel && this.running()
+  }
   // The Playground turns away a power there's no room for. Courses always make room.
   turnsAway(kind) {
+    if (this.renews(kind)) return false
     return !this.inLevel && (this.owns(kind) ? this.refuses(kind) : !!this.borrowed)
   }
   // Whether touching a pickup now would do anything.
@@ -232,7 +239,8 @@ export class Abilities {
       }
       if (!allowed || this.charge !== null || item.cooldown > 0) continue
       const locked = !this.inLevel && !this.owns(item.kind)
-      if (locked && this.borrowed) continue
+      const renewed = this.renews(item.kind)
+      if (locked && this.borrowed && !renewed) continue
       if (item.pad) {
         if (item.claimed) continue
         item.claimed = true
@@ -250,7 +258,11 @@ export class Abilities {
       if (item.after && !this.stack.includes(item.after)) continue
       const { powerReturn, padReturn, borrowReturn } = mechanics.pickups
       if (this.refuel?.(item)) item.cooldown = Infinity
-      else if (locked)
+      else if (renewed) {
+        this.renew()
+        item.taken = !item.pad
+        item.cooldown = locked ? borrowReturn : powerReturn
+      } else if (locked)
         this.borrow(item.kind, () => {
           item.cooldown = borrowReturn
           item.claimed = false

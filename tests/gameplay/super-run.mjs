@@ -51,8 +51,18 @@ function harness(){
  powerState.surfTime=0;ok(icons()==='empty','the icon goes with the run');powerState.surfTime=20
  const charger=tide.items.filter(o=>o.orb)[1]
  pos.copy(charger.root.position);pos.y-=1.5;player.ground=seaFloor;powerState.surfTime=5;tick()
- ok(abilities.armed==='surf'&&powerState.surfTime<5,'also store while running')
- pressPower();ok(!abilities.armed&&powerState.surfTime===20,'manual recharge')
+ ok(!abilities.armed&&powerState.surfTime>19.9&&charger.rest>29,'another pickup starts the run again')
+ // The same with one already stored, and before the badge, when nothing is left to borrow.
+ abilities.stack=['surf'];charger.rest=0;powerState.surfTime=5;tick()
+ ok(abilities.stack.join()==='surf'&&powerState.surfTime>19.9,'a stored run is kept')
+ powerState.surfTime=5;pressPower();ok(!abilities.armed&&powerState.surfTime===20,'manual recharge')
+ tide.stats[2].bits=0;charger.rest=0;powerState.surfTime=5;tick()
+ ok(!abilities.borrowed&&powerState.surfTime>19.9&&charger.rest<2,'starts again without the badge')
+ tide.stats[2].bits=4095;build(0)
+ const land=abilities.items.find(i=>i.kind==='surf')
+ place(land.x,land.z,0,land.y-1.5,null);startSurf(20);powerState.surfTime=5;tick()
+ ok(!abilities.stack.length&&powerState.surfTime>19.9&&land.cooldown>29,'and on land')
+ powerState.surfTime=20
  // Badge level I burns out partway up a hill, where level II climbs on. Some of
  // these lines meet a tree or a bridge, so compare the clear ones.
  const climb=level=>{const clear=[]
