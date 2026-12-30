@@ -1,7 +1,5 @@
-"""The list of sounds every bank has to make, and the pieces the banks share.
-
-How loud a sound is compared with the others belongs here, so changing bank never changes the
-mix."""
+"""The list of sounds the game needs, how loud each one is compared with the others, and the pieces
+the recipes are built from."""
 import random
 
 import sfxkit
@@ -233,8 +231,6 @@ def grains(seed, start, length, count, low, high, size=0.012, gain=0.0, fall=6, 
 
 # Instruments that were really played, by MIDI note, each starting on its pluck or hammer.
 NYLON = {45: 'd361576', 48: 'd361573', 51: 'd361580', 54: 'd361579', 69: 'd361578', 72: 'd361584', 81: 'd361585'}
-PIANO = {60: 'd334538@0.064', 65: 'd334541@0.128', 67: 'd334540@0.163', 71: 'd334539@0.145', 77: 'd351324'}
-ELECTRIC_PIANO = {50: 'd371492@0.043', 57: 'd371489@0.05', 74: 'd371496@0.053', 81: 'd371487@0.046', 86: 'd371495@0.052', 93: 'd371494@0.03'}
 BAMBOO = {67.22: 'd130533', 73.09: 'd130527', 74.49: 'd130531', 77.28: 'd130525'}
 # A clean electric guitar, stopped short with the palm.
 MUTED = {58.72: 'd56109@0.023', 61.9: 'd56115@0.039', 62.71: 'd56117@0.033', 65.01: 'd56121@0.042', 65.99: 'd56123@0.038'}
@@ -254,6 +250,11 @@ def fall_off(length):
 def fading(length, hold=0.25):
     """An envelope that falls evenly to nothing, so the room a recording was made in isn't heard."""
     return [[0, 0], [0.002, 1], [round(hold * length, 4), 1, 'db'], [length, 0.003]]
+
+
+def swelling(length, top, floor=0.05):
+    """An envelope that grows to its loudest at `top`, a share of the length, then goes."""
+    return [[0, floor, 'db'], [round(top * length, 4), 1, 'cos'], [length, 0]]
 
 
 def buzz(start, length, gain=0.0, mains=100, env=None, seed=1):
@@ -282,42 +283,11 @@ def pad(start, length, midis, gain=0.0, attack=0.15, wave='triangle', cutoff=240
             for i, m in enumerate(midis) for bend, down in ((1, 0), (1.0035, 8))]
 
 
-def brass(start, length, midis, gain=0.0, attack=0.05):
-    """A section of horns: saws whose tone opens with the breath."""
-    attack = min(attack, length * 0.3)
-    shape = [[0, 0, 'cos'], [attack, 1], [length * 0.45, 0.8, 'cos'], [length, 0]]
-    curve = [[0, 350, 'exp'], [attack * 1.6, 2600, 'exp'], [length * 0.5, 1500, 'exp'], [length, 500]]
-    return [tone(start, length, round(pitch(m) * bend, 2), 'saw', env=shape, gain=gain - 1.5 * i - down,
-                 filt={'type': 'lowpass', 'cutoff': curve, 'q': 0.8}, vibrato={'rate_hz': 5.2, 'depth_cents': 9})
-            for i, m in enumerate(midis) for bend, down in ((1, 0), (1.005, 7))]
-
-
 # A real vibraphone, by MIDI note. Its bars are 12 cents sharp.
 VIBES = {64: 'd116359', 68: 'd116363', 72: 'd116367', 74: 'd116369', 76: 'd116371', 79: 'd116374', 81: 'd116376', 84: 'd116379', 88: 'd116383'}
-# Wine glasses, tapped.
-GLASS = {80: 'd255650', 81: 'd255651'}
 
 
-def struck(notes, start, midi, gain, ring, soft, filt=None):
-    near = min(notes, key=lambda n: abs(n - midi))
-    shape = [[0, 0, 'cos'], [soft, 1, 'db'], [ring, 0.001]]
-    return cut(notes[near], start, ring, gain, round((midi - near) * 100 - 12), filt, env=shape)
-
-
-def vibes(start, midi, gain=0.0, ring=1.4, soft=0.012):
-    """`soft` is how long it takes to speak. A little hides the mallet."""
-    return struck(VIBES, start, midi, gain, ring, soft)
-
-
-def glass(start, midi, gain=0.0, ring=1.2, soft=0.006, filt=None):
-    return struck(GLASS, start, midi, gain, ring, soft, filt)
-
-
-# A distorted guitar holding a high E, and a low A picked clean.
-GUITAR = {76: 'd12030', 45: 'e338386@0.017'}
-
-
-def guitar(start, midi, gain=0.0, ring=0.6, filt=None):
-    near = min(GUITAR, key=lambda n: abs(n - midi))
-    shape = [[0, 0], [0.004, 1], [round(ring * 0.6, 4), 0.7, 'cos'], [ring, 0]]
-    return cut(GUITAR[near], start, ring, gain, round((midi - near) * 100), filt or lp(4500), env=shape, drive=0.75 if near == 45 else 0.2)
+def vibes(start, midi, gain=0.0, ring=1.4):
+    """Speaks a little slowly, which hides the mallet."""
+    near = min(VIBES, key=lambda n: abs(n - midi))
+    return cut(VIBES[near], start, ring, gain, round((midi - near) * 100 - 12), env=[[0, 0, 'cos'], [0.012, 1, 'db'], [ring, 0.001]])
