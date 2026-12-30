@@ -1,6 +1,14 @@
 import { mechanics } from '../core/mechanics.js'
 import { inCurve } from '../core/curves.js'
-import { column, over, slopeOf, wallBeside, wallMet } from '../core/angled-shapes.js'
+import {
+  WALL,
+  column,
+  over,
+  slopeOf,
+  wallBeside,
+  wallMet,
+  underside,
+} from '../core/angled-shapes.js'
 import { lavaLevel } from '../worlds/shared/lava.js'
 import { hardFall } from './flight-limits.js'
 import { createOpenLand } from './open-land.js'
@@ -24,12 +32,27 @@ export function createCollision({
 }) {
   const { wet, waterAt } = water
   const { height, land, grid } = surface
+  // How far across the leaning end of a slab can be.
+  const LIP = 0.5
 
   // How much the ground rises per metre along x and z. The top of a piece knows its slope
   // exactly. Land is measured, without counting pieces that only stand beside it.
   function gradient(reach, x = pos.x, z = pos.z) {
     const piece = grid.pieceFloor && slopeAt(x, z, land(x, z))
-    if (piece) return [...slopeOf(piece, x, z)]
+    if (piece) {
+      const slope = [...slopeOf(piece, x, z, 0.23)],
+        steep = Math.hypot(...slope)
+      if (steep < mechanics.slope.slideGrade) return slope
+      // The end of a tilted slab leans back. That's a lip to step over, not a hill, as long as
+      // it is narrow and there is gentle floor straight after it.
+      const lipX = (slope[0] / steep) * LIP,
+        lipZ = (slope[1] / steep) * LIP,
+        floor = column(piece, x + lipX, z + lipZ)
+      if (!floor || floor[1] > pos.y + STEP_HEIGHT || column(piece, x - lipX, z - lipZ))
+        return slope
+      const after = slopeOf(piece, x + lipX, z + lipZ)
+      return Math.hypot(...after) < mechanics.slope.slideGrade ? [...after] : slope
+    }
     return [
       (land(x + reach, z) - land(x - reach, z)) / (2 * reach),
       (land(x, z + reach) - land(x, z - reach)) / (2 * reach),
@@ -40,6 +63,13 @@ export function createCollision({
     fieldFloor.y = land(pos.x, pos.z)
     fieldFloor.piece = grid.pieceFloor ? slopeAt(pos.x, pos.z, fieldFloor.y) : null
     if (fieldFloor.piece) fieldFloor.y = topAt(fieldFloor.piece, pos)
+  }
+  // Whether a piece's sloping top starts here, over a deck. The end of a tilted slab leans back
+  // over the deck it meets, and is a wall, so it doesn't count.
+  const steepest = Math.sqrt(1 - WALL ** 2) / WALL
+  function slopeStarts(deck) {
+    const { piece, y } = fieldFloor
+    return !!piece && y > deck.y && Math.hypot(...slopeOf(piece, pos.x, pos.z, 0.23)) < steepest
   }
   // Somewhere to come back to after a crash. Open ground has to be gentle all
   // around, so neither a slope nor a narrow ledge on a cliff will do, even when
@@ -120,16 +150,24 @@ export function createCollision({
   }
   // The top of a platform at a spot over it, and its underside if it has one.
   const topAt = (p, { x, z }) => (p.sloped ? (column(p, x, z, 0.23) || nowhere)[1] : p.y)
-  const baseAt = (p, { x, z }) => (p.faces ? (column(p, x, z, 0.23) || nowhere)[0] : p.bottom)
+  const baseAt = (p, { x, z }) => (p.faces ? underside(p, x, z, 0.23) : p.bottom)
 
   function below() {
-    let top =
+    return deckOver(
+      pos,
       lavaLevel(region, pos.x, pos.z) ??
-      (wet(pos.x, pos.z) ? waterAt(pos.x, pos.z) : height(pos.x, pos.z))
-    for (const p of localPlatforms())
-      if (!p.sloped && p.y <= pos.y && p.y > top && inside(p)) top = p.y
+        (wet(pos.x, pos.z) ? waterAt(pos.x, pos.z) : height(pos.x, pos.z)),
+      pos.y,
+    )
+  }
+  // The highest level deck at a spot that is between two heights, or the lower one if none is.
+  function deckOver(point, top, limit) {
+    for (const p of localPlatforms(point))
+      if (!p.sloped && p.y <= limit && p.y > top && inside(p, point)) top = p.y
     return top
   }
+  // The land or deck to stand on at a spot, no higher than `limit`.
+  const floorAt = (x, z, limit) => deckOver({ x, z }, height(x, z), limit)
 
   function inside(p, point = pos) {
     if (p.kind === 'bend') return inCurve(p, point)
@@ -226,6 +264,7 @@ export function createCollision({
     powerState,
     effects,
     gradient,
+    floorAt,
     STEP_HEIGHT,
     HEAD_HEIGHT,
   })
@@ -269,6 +308,13 @@ export function createCollision({
     if (underDeck(p, pos.y)) return null
     const x = pos.x - p.x,
       z = pos.z - p.z
+    if (p.radius) {
+      // Runners stop right against a round deck, whichever side they come from.
+      const out = Math.hypot(x, z),
+        gap = out - p.radius
+      if (gap < -0.05 || gap > 0.92) return null
+      return { nx: x / out, nz: z / out, gap, top: p.y, deep: p.radius * 2 }
+    }
     const ex = Math.abs(x) - p.w / 2,
       ez = Math.abs(z) - p.d / 2
     const across = ex > ez,
@@ -287,13 +333,14 @@ export function createCollision({
     const wall = wallBeside(p, pos.x, pos.y, pos.y + HEAD_HEIGHT, pos.z, 0.92, 0.18)
     if (!wall || wall.gap < 0.18 || wall.top < pos.y + 0.025) return null
     if (wall.low > pos.y + HEAD_HEIGHT) return null
-    const { x: nx, z: nz, gap, top, deep } = wall,
-      back = gap + 0.35
+    const { x: nx, z: nz, gap, top, lean, deep } = wall,
+      back = gap + lean + 0.35
     return {
       nx,
       nz,
       gap,
       top,
+      lip: gap + lean,
       deep,
       steep:
         p.sloped &&
@@ -336,7 +383,7 @@ export function createCollision({
         inward,
         reachable,
         gap,
-        lip: gap,
+        lip: side.lip ?? gap,
         deep: side.deep,
       }
     }
@@ -373,6 +420,7 @@ export function createCollision({
     openLand,
     gradient,
     readGround,
+    slopeStarts,
     meetRoof,
     baseAt,
     canRespawnHere,

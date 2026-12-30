@@ -47,6 +47,8 @@ export function createLocomotion({
     HEAD_HEIGHT,
     baseAt,
     readGround,
+    slopeStarts,
+    gradient,
     meetRoof,
     STEP_HEIGHT,
     move,
@@ -210,6 +212,16 @@ export function createLocomotion({
     }
   }
 
+  // What a jump gains from running up a sloping piece. Without it the slope rises to meet the
+  // runner about as fast as they leave it.
+  function liftFromSlope() {
+    const { piece } = fieldFloor
+    if (!piece || player.ground !== fieldFloor || powerState.surfTime) return 0
+    const [x, z] = gradient(0.3),
+      { slopeCarry, slopeLift, slopeFade } = mechanics.jump,
+      climb = Math.min(x * player.vx + z * player.vz, (piece.y - pos.y) / slopeFade)
+    return T.MathUtils.clamp(climb * slopeCarry, 0, slopeLift)
+  }
   function platformFloor(lastY) {
     let floor = null
     for (const p of localPlatforms()) {
@@ -502,6 +514,7 @@ export function createLocomotion({
     clearFace()
     if (player.ground) {
       player.grace = player.sliding ? 0 : 0.14
+      player.slopeLift = liftFromSlope()
       player.contact += dt
     } else player.airTime += dt
     player.edgeTime = Math.max(0, player.edgeTime - dt)
@@ -515,7 +528,9 @@ export function createLocomotion({
     // Do not let the wall-kick grace period steal a buffered vault.
     if (player.wall && player.wall.p.y - pos.y <= HEAD_HEIGHT) player.wallTime = 0
     if (hit?.reachable) {
-      if (tryVault(hit, input, speed, dx, dz)) return
+      // Just off an edge, a jump beats climbing a lip no higher than a step.
+      const hops = player.buffer > 0 && player.grace > 0 && hit.p.y - pos.y <= STEP_HEIGHT
+      if (!hops && tryVault(hit, input, speed, dx, dz)) return
     } else if (powerState.surfTime) {
       // Walls end a Super Run, so there is nothing to run along or kick from.
       player.wallTime = 0
@@ -604,7 +619,7 @@ export function createLocomotion({
     }
     let floor = platformFloor(lastY)
     // Where a slope starts on a deck, it's the slope they walk up.
-    if (floor && fieldFloor.piece && fieldFloor.y > floor.y) floor = null
+    if (floor && slopeStarts(floor)) floor = null
     if (mechanics.lava.burns && pos.y <= lavaLevel(region, pos.x, pos.z)) return
     if (!floor && !player.ground) floor = gateLanding(lastY)
     if (player.vy <= 0 && (pos.y <= level || grip) && (!floor || floor.y < level) && overWater) {

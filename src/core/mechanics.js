@@ -18,6 +18,11 @@ export const mechanics = {
     // An edge jump adds this much launch speed upwards, and this much forwards.
     edgeBonus: 1.4,
     edgeSpeed: 1.2,
+    // Jumping up a sloping piece adds this share of the climb, up to slopeLift. It fades out
+    // over the last slopeFade seconds of slope, so the top gives an ordinary jump.
+    slopeCarry: 0.7,
+    slopeLift: 4,
+    slopeFade: 0.25,
     // The ring an edge jump leaves, in metres and seconds.
     edgeEffect: { ringSize: 0.95, ringTime: 0.42 },
     wallKick: 13.2,

@@ -70,7 +70,8 @@ export function createJumps({ actor, progress, practiceRuns, feedback, terrain }
     boostJump(fast, edge)
     player.vy =
       T.MathUtils.lerp(walking, running, T.MathUtils.smoothstep(speed, WALK, RUN)) +
-      (edge ? edgeBonus : 0)
+      (edge ? edgeBonus : 0) +
+      player.slopeLift
     // A chain lifts the next jump. Launch speed grows with the root of height.
     const { firstLift, secondLift, fullLift } = mechanics.flow
     const lift = [1, firstLift, secondLift, fullLift][Math.min(3, player.chain)]
