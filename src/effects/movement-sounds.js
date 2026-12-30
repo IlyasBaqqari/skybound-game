@@ -13,6 +13,8 @@ const STONE = ['rock', 'stone', 'alpine', 'ruin', 'masonry', 'house', 'roof', 'a
 const LANDING = { step: 3, heavy: 13, full: 26 }
 // The same for water. Slower than `medium` is a hop in, and `deep` is a plunge from up high.
 const WATER = { hop: 9, medium: 13, deep: 22 }
+// Falling in faster than this takes them under, and they come up again.
+const UNDER = 4
 // Wind starts just above a run and is at its loudest here.
 const FAST = 42
 
@@ -31,7 +33,9 @@ export function createMovementSounds({
   const tint = new T.Color()
   let was = null,
     // They went in hard enough to go under, and haven't come up yet.
-    plunged = false
+    plunged = false,
+    // How fast they went in.
+    sank = 0
 
   // Which foot is down changes at each footfall, as `footfall` in gait.js counts them.
   const stride = () => Math.floor(player.phase / Math.PI - 0.72)
@@ -85,13 +89,15 @@ export function createMovementSounds({
   function waterSounds(now) {
     if (now.swimming && !was.swimming) {
       splash(was.falling)
-      plunged = was.falling > WATER.medium
+      plunged = was.falling > UNDER
+      sank = was.falling
     } else if (!now.swimming) {
       plunged = false
-      if (was.swimming && player.takeoff?.breach) play('surface')
+      // Leaping out throws up more water than walking out of it.
+      if (was.swimming) play('surface', { gain: player.vy > 2 ? 1 : 0.45 })
     } else if (plunged && player.vy > 0 && player.under < 0.4) {
       plunged = false
-      play('emerge')
+      play('emerge', { gain: 0.6 + 0.4 * smoothstep(sank, UNDER, WATER.deep) })
     } else if (now.stride !== was.stride && player.under < 0.6)
       play('stroke', { gain: 0.4 + 0.6 * clamp(player.stroke, 0, 1) })
   }
