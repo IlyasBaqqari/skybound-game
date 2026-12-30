@@ -547,7 +547,7 @@ const parts={
    const dev=skyboundDev,out={},said=f=>{try{f();return ''}catch(e){return e.message}}
    out.start=dev.state();dev.warp.toLandmark(0,'pine ridge');out.warped=dev.backup.testing
    const a=dev.warp.landmarks[0].find(a=>a.name==='Pine Ridge');out.pine=Math.hypot(game.pos.x-a.x,game.pos.z-a.z)<=(a.radius||55)
-   out.errors=[()=>dev.warp.toLandmark(0,'Nowhere'),()=>dev.warp.toLandmark(9,0),()=>dev.switches.set('gravity',2)].map(said)
+   out.errors=[()=>dev.warp.toLandmark(0,'Nowhere'),()=>dev.warp.toLandmark(999,0),()=>dev.switches.set('gravity',2)].map(said)
    dev.switches.set('gravityScale',2);out.gravity=[game.mechanics.gravity.normal,dev.settings().gravityScale];out.names=Object.keys(dev.settings()).length
    game.player.vx=3;game.player.vz=4;game.player.ground=null;out.moving=dev.state()
    dev.warp.toLevel(14);out.level=dev.state();return out

@@ -36,6 +36,7 @@ export function createPlayer(avatar, abilities) {
     dome: false,
     pace: 0,
     edgeTime: 0,
+    slopeLift: 0,
     wall: null,
     runTime: 0,
     // Seconds since they last moved.

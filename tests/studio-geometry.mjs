@@ -13,6 +13,7 @@ import { landOf } from '../src/worlds/format/landscape.js'
 import { pullFace } from '../src/studio/extrude.js'
 import { collider, colliders } from '../src/worlds/format/colliders.js'
 import { touches } from '../src/core/angled-shapes.js'
+import { buildSolidPlatform } from '../src/worlds/format/generic.js'
 import { propModel } from '../src/worlds/format/styles.js'
 import { createScenery } from '../src/worlds/format/scenery.js'
 import { createTerrain, shapes } from '../src/worlds/format/terrain.js'
@@ -29,6 +30,26 @@ assert.deepEqual(column(0, 0, 15, [{ x: 0, y: 6, z: 0, radius: 3, mode: 'Dig' }]
 assert.deepEqual(column(0, 0, 15, [{ x: 0, y: 16, z: 0, radius: 3, mode: 'Grow' }]), [
   [-Infinity, 19],
 ])
+
+// Every face of a solid looks outwards, cut ones too, so none can be seen through. The faces of
+// a closed shape cancel out, and one that looked inwards wouldn't.
+for (const form of [{ arc: 90 }, { arc: 200 }, { arc: 60, hollow: 0.8 }, { hollow: 0.5 }]) {
+  const { position } = buildSolidPlatform(
+      { sides: 17, ...form },
+      { w: 10, h: 4, d: 10 },
+      new T.Color(),
+    ).attributes,
+    [a, b, c] = [new T.Vector3(), new T.Vector3(), new T.Vector3()],
+    sum = new T.Vector3()
+  let volume = 0
+  for (let i = 0; i < position.count; i += 3) {
+    ;[a, b, c].forEach((v, k) => v.fromBufferAttribute(position, i + k))
+    volume += a.dot(b.clone().cross(c)) / 6
+    sum.add(b.sub(a).cross(c.sub(a)))
+  }
+  const said = JSON.stringify([form, sum.length(), volume])
+  assert.ok(sum.length() < 0.01 && volume > 1, 'a closed shape ' + said)
+}
 
 for (const isles of [false, true]) {
   const surface = createGrid({ region: { wide: isles } })

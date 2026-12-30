@@ -10,6 +10,13 @@ const LIMIT = 110,
 export const flowHeat = (chain) =>
   T.MathUtils.clamp((chain - 2) / (mechanics.flow.liveliest - 2), 0, 1)
 
+// How the ground leans along one axis, from how far it rises half a metre on each side. At an
+// edge one side is a drop, so the gentler side counts, and a drop on both sides counts as level.
+function leaning(ahead, behind) {
+  const rise = 2 * (Math.abs(ahead) < Math.abs(behind) ? ahead : -behind)
+  return Math.abs(rise) < mechanics.slope.slideGrade ? rise : 0
+}
+
 // What a good jump leaves on the ground behind it. Chained jumps throw green sparks, more
 // with every link. Edge jumps push a soft ring through the dust.
 export function createTakeoff({ scene, spray, surface, fieldFloor }) {
@@ -21,8 +28,9 @@ export function createTakeoff({ scene, spray, surface, fieldFloor }) {
     let grade = 0,
       way = 0
     if (ground === fieldFloor) {
-      const sx = surface.height(x + 0.5, z) - surface.height(x - 0.5, z),
-        sz = surface.height(x, z + 0.5) - surface.height(x, z - 0.5)
+      const rise = (dx, dz) => surface.height(x + dx, z + dz) - y,
+        sx = leaning(rise(0.5, 0), rise(-0.5, 0)),
+        sz = leaning(rise(0, 0.5), rise(0, -0.5))
       grade = Math.hypot(sx, sz)
       way = Math.atan2(sx, sz)
     }

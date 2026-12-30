@@ -54,7 +54,7 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 { "id": "over-the-gap", "at": [12, 20, -30], "size": [6, 4, 6], "yaw": 45, "gate": "none" }
 ```
 
-`gate` is a key in [gates.js](gates.js). Without one, the step looks as it always has. `none` draws nothing, so existing pieces or land can mark the way. `size` is the space players have to enter, for a step with its own place.
+`gate` is a key in [gates.js](gates.js). Without one, the step looks as it always has. `none` draws nothing, so existing pieces or land can mark the way. `size` is the space players have to enter, for a step with its own place. Checkpoints count from 6 m around that.
 
 ## Levels
 

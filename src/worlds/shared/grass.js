@@ -72,7 +72,8 @@ function tuft(coarse) {
 }
 
 export function createGrass({ scene, surface, water, region, session, platforms, paving, tint }) {
-  const { height } = surface
+  // Grass grows on the land, not on sloping planks laid over it.
+  const height = surface.land
   const eye = { value: new T.Vector3() }
   // Each tuft is kept as its place, turn and height, colour, and where it starts and stops.
   const NOTE = 11

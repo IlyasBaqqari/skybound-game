@@ -18,7 +18,7 @@ export function column({ faces }, x, z, room = 0) {
       up = faces[i + 1],
       b = faces[i + 2]
     let far = faces[i + 3] - a * x - b * z
-    if (room && abs(up) < WALL) far += room * hypot(a, b)
+    if (room && up < WALL) far += room * hypot(a, b)
     if (abs(up) < 1e-4) {
       if (far < 0) return null
     } else if (up > 0) high = min(high, far / up)
@@ -28,6 +28,19 @@ export function column({ faces }, x, z, room = 0) {
   span[0] = low
   span[1] = high
   return span
+}
+
+// How high the underside of a shape is over a spot. A wall that leans out a little is no
+// ceiling, however close someone stands to it.
+export function underside(shape, x, z, room) {
+  if (!column(shape, x, z, room)) return -Infinity
+  const { faces } = shape
+  let low = -Infinity
+  for (let i = 0; i < faces.length; i += 4) {
+    const up = faces[i + 1]
+    if (up <= -WALL) low = max(low, (faces[i + 3] - faces[i] * x - faces[i + 2] * z) / up)
+  }
+  return low
 }
 
 // Whether a spot is over a level deck, or within `room` of its edge.
@@ -65,14 +78,17 @@ export function nearestFace({ faces }, x, y, z, room) {
   return way
 }
 
-// The slope of a shape's top at a spot, in metres climbed per metre along x and z.
+// The slope of a shape's top at a spot, in metres climbed per metre along x and z. `room` is
+// how much wider than drawn its walls count as, the same as for its height.
 const grade = [0, 0]
-export function slopeOf({ faces }, x, z) {
+export function slopeOf({ faces }, x, z, room = 0) {
   let high = Infinity
   for (let i = 0; i < faces.length; i += 4) {
     const up = faces[i + 1]
     if (up < 1e-4) continue
-    const y = (faces[i + 3] - faces[i] * x - faces[i + 2] * z) / up
+    let far = faces[i + 3] - faces[i] * x - faces[i + 2] * z
+    if (room && up < WALL) far += room * hypot(faces[i], faces[i + 2])
+    const y = far / up
     if (y >= high) continue
     high = y
     grade[0] = -faces[i] / up
@@ -88,6 +104,16 @@ const met = { x: 0, z: 0, depth: 0 }
 export function wallMet(shape, fromX, fromZ, x, z, feet, head, room) {
   if (abs(x - shape.x) > shape.w / 2 + room || abs(z - shape.z) > shape.d / 2 + room) return null
   const { faces } = shape
+  // A face that leans out over the body only reaches as high as the shape does here, so the
+  // low end of a tilted slab is met at its edge and not at head height above it.
+  let highest = head
+  for (let i = 0; i < faces.length; i += 4) {
+    const up = faces[i + 1]
+    if (up < 1e-4) continue
+    const far = faces[i + 3] - faces[i] * x - faces[i + 2] * z
+    highest = min(highest, (up < WALL ? far + room * hypot(faces[i], faces[i + 2]) : far) / up)
+  }
+  if (highest <= feet) return null
   let latest = -1,
     wall = false
   for (let i = 0; i < faces.length; i += 4) {
@@ -96,12 +122,14 @@ export function wallMet(shape, fromX, fromZ, x, z, feet, head, room) {
       b = faces[i + 2],
       flat = hypot(a, b),
       top = up >= WALL,
-      far = faces[i + 3] - up * (up > 0 ? feet : head) + (top ? -0.001 : room * flat),
+      far = faces[i + 3] - up * (up > 0 ? feet : highest) + (top ? -0.001 : room * flat),
       depth = far - a * x - b * z,
       before = far - a * fromX - b * fromZ
     if (depth <= 1e-6) return null
-    if (before > 0.002) continue
-    const when = -before / (depth - before || 1)
+    // Going up or down beside a leaning wall brings it closer, so being a little way into one
+    // still counts as only just meeting it.
+    if (before > 0.002 + (abs(up) < WALL ? abs(up) * 0.3 : 0)) continue
+    const when = before > 0.002 ? 0 : -before / (depth - before || 1)
     if (when < latest) continue
     latest = when
     wall = !top && flat > 0.05
@@ -156,7 +184,7 @@ export function edgesOf({ faces }) {
 
 // The wall of a shape beside a body: which way it faces, how far off it is, how high it goes
 // there, and how much there is to stand on behind its edge.
-const beside = { x: 0, z: 0, gap: 0, low: 0, top: 0, deep: 0 }
+const beside = { x: 0, z: 0, gap: 0, low: 0, top: 0, lean: 0, deep: 0 }
 export function wallBeside(shape, x, feet, head, z, reach, slack) {
   const { faces } = shape
   let found = false
@@ -170,24 +198,32 @@ export function wallBeside(shape, x, feet, head, z, reach, slack) {
     const gap = (a * x + b * z + up * (up > 0 ? feet : head) - faces[i + 3]) / flat
     if (gap > reach) return null
     if (gap <= beside.gap) continue
-    // Past the end of a wall is no longer beside it.
-    if (beside.gap > slack && gap > slack) return null
     found = true
     beside.gap = gap
     beside.x = a / flat
     beside.z = b / flat
   }
   if (!found || beside.gap < 0) return null
+  // Past the end of the wall is no longer beside it. On a round shape the next side is only
+  // just turned away, so look straight across at this one instead of at how far off both are.
   const { x: nx, z: nz, gap } = beside,
-    edge = column(shape, x - nx * (gap + 0.02), z - nz * (gap + 0.02), slack)
+    at = (far, room) => column(shape, x - nx * (gap + far), z - nz * (gap + far), room),
+    edge = at(0.02, slack)
   if (!edge) return null
   beside.low = edge[0]
   beside.top = edge[1]
-  beside.deep = 0
-  while (
-    beside.deep < 3 &&
-    column(shape, x - nx * (gap + beside.deep), z - nz * (gap + beside.deep))
-  )
-    beside.deep += 0.25
+  // A wall that leans away has its ledge further in than its foot.
+  beside.lean = 0
+  while (beside.lean < 0.7) {
+    const next = at(beside.lean + 0.12, slack)
+    if (!next || next[1] < beside.top + 0.2) break
+    beside.top = next[1]
+    beside.lean += 0.1
+  }
+  // Just past a corner, look as far along the wall as the edge was found. There is always
+  // some floor behind an edge, and asking exactly on it could round to none.
+  const room = at(0.02) ? 0 : slack
+  beside.deep = 0.25
+  while (beside.deep < 3 && at(beside.deep, room)) beside.deep += 0.25
   return beside
 }
