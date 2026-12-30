@@ -122,13 +122,30 @@ export const mechanics = {
     minHeight: 10,
     suitOpenTime: 0.7,
     chuteOpenTime: 0.4,
-    // Leaning forward or back changes speed and sink by these amounts.
+    // The wingsuit flies between three positions: level with nothing held, diving forward and
+    // pulled back. Speed always costs height, and the turn is in radians a second. A dive
+    // carves wide, and a slow suit turns in little more than half the room of a level one.
     wingsuitSpeed: 25,
+    wingsuitSink: 8,
+    wingsuitTurn: 1.65,
+    diveSpeed: 36,
+    diveSink: 18,
+    diveTurn: 1.2,
+    // Looking down steepens a dive towards these, so it's faster overall but covers less
+    // ground. It starts just below the usual view and is all the way there by the second
+    // angle, both in radians of camera pitch.
+    steepSpeed: 30,
+    steepSink: 52,
+    steepView: [0.25, 1.05],
+    brakeSpeed: 19,
+    brakeSink: 5.5,
+    brakeTurn: 2.2,
+    // How quickly it tips from one to another.
+    tipRate: 3.5,
+    // Leaning the glider forward or back changes its speed by this much.
     gliderSpeed: 7,
     speedLean: 5,
-    wingsuitSink: 7,
     gliderSink: 3,
-    sinkLean: 2,
     // The wingsuit's emergency parachute drops almost straight down.
     domeSpeed: 2.2,
     domeSink: 4.2,

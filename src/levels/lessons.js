@@ -18,7 +18,7 @@ const lessons = {
     '#7ac8e9',
     'Press Q on the ledge to ready the wingsuit, then jump.',
     'Tap the wingsuit button on the ledge, then jump.',
-    'The suit opens as you fall. Bank through the hoops and dive at the rings on the water. Deep water is safe at any speed.',
+    'The suit opens as you fall. Bank through the hoops. Push forward to dive faster or pull back to stay up. Finish in the rings on the water, which is safe at any speed.',
   ],
 
   24: [

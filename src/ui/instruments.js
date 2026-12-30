@@ -112,6 +112,7 @@ export function createInstruments({
       camera,
       crash: player.crash,
       flight: player.flight,
+      speed: Math.hypot(player.vx, player.vz),
     })
     showAltitude(context, pull)
     drawFeedback({

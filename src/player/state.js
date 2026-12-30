@@ -20,6 +20,10 @@ export function createPlayer(avatar, abilities) {
     airTime: 0,
     flight: '',
     deploy: 0,
+    // How far the wingsuit is tipped, from -1 in a full dive to 1 pulled right back.
+    lean: 0,
+    // How far looking down has steepened the dive, from 0 to 1.
+    steep: 0,
     apex: 0,
     safe: null,
     crash: null,

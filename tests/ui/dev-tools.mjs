@@ -186,7 +186,7 @@ const parts={
   assert.equal(await page.evaluate(()=>{const {switches}=skyboundDev,{superRun}=game.mechanics;switches.set('infiniteSurf',true);const cost=superRun.hillDrain+superRun.climbDrain+superRun.slopeJumpCost;switches.reset();return cost}),0,'hills are free too')
   near('surfDrainScale',2,1);assert(result.infiniteSurf[0]>1.8&&result.infiniteSurf[1]===0)
   assert.deepEqual(result.surfDuration,[20,40]);near('surfSpeedScale',22.5,11.25)
-  near('flightSpeedScale',25,12.5);near('flightSinkScale',7,3.5)
+  near('flightSpeedScale',25,12.5);near('flightSinkScale',8,4)
   near('wallRunDurationScale',1.3,.65)
   assert(result.timeScale[0]>.3);near('timeScale',result.timeScale[0],result.timeScale[0]/2)
   for(const key of ['anyAltitudeFlight','pickupRadiusScale'])assert.deepEqual(result[key],[false,true],key)

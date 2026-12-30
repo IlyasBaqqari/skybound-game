@@ -48,6 +48,7 @@ export function createRecovery({
   function clearFlight(keepReady = false) {
     player.flight = ''
     player.deploy = 0
+    player.lean = player.steep = 0
     player.dome = false
     player.prepared = keepReady && player.prepared
     ready.visible = player.prepared
@@ -272,9 +273,10 @@ export function createRecovery({
       player.deploy = OPEN_SUIT
       player.prepared = suit.visible = true
       spread(1)
-      player.vx = -25 * Math.sin(player.yaw)
-      player.vz = -25 * Math.cos(player.yaw)
-      player.vy = -7
+      const { wingsuitSpeed, wingsuitSink } = mechanics.flight
+      player.vx = -wingsuitSpeed * Math.sin(player.yaw)
+      player.vz = -wingsuitSpeed * Math.cos(player.yaw)
+      player.vy = -wingsuitSink
     }
   }
   return { clearFlight, nearSummit, wreck, tumble, requestRespawn, fallAway, spawn }

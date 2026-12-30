@@ -22,7 +22,7 @@ const guides = {
     line: 'Leap from a ledge and carve through the air.',
     steps: [
       ['Q', 'Wingsuit', 'Ready it on the ground, then leave the edge'],
-      ['A D', 'Stick', 'Bank left and right'],
+      ['W A S D', 'Stick', 'Bank, dive for speed or pull back to stay up'],
       ['Q', 'Parachute', 'Open the parachute to drop in softly'],
     ],
   },

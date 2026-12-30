@@ -111,7 +111,18 @@ Jump first. Press Q with **more than 10 m** of clearance. During a rising Super 
 
 1. Press **Q on the ground** to prepare the suit. Q again on the ground stows it. You can't prepare it after takeoff.
 2. Launch into open air. As you start descending with more than 10 m of clearance the suit opens automatically over 0.7 seconds. It waits if a deck is within reach or you still hold powers in a multi-slot trial chain.
-3. Bank through the hoops. W dives and S brakes. For a solid landing, aim just short of passing over the target and press **Q in flight**. The emergency parachute takes 0.4 seconds to fill, then drops almost vertically with limited drift. It has no minimum activation height, but hitting solid ground before it fills can end the run. **Once deployed, it stays out until landing.** For a water finish, dive into deep water.
+3. Bank through the hoops with A and D. Speed costs height, and how you're tipped changes how you turn:
+
+   | Hold | Forward speed | Descent | Turn |
+   | --- | ---: | ---: | --- |
+   | Nothing | 25 m/s | 8 m/s | Normal |
+   | W, to dive | 36 m/s | 18 m/s | Wide, rolled hard over |
+   | W, looking right down | 30 m/s | 52 m/s | Wide, rolled hard over |
+   | S, to pull back | 19 m/s | 5.5 m/s | Tight, almost flat |
+
+   Looking level or up gives the ordinary dive. The further down you look, the steeper it gets: faster overall, but covering less ground. The speed readout includes the drop.
+
+   For a solid landing, aim just short of passing over the target and press **Q in flight**. The emergency parachute takes 0.4 seconds to fill, then drops almost vertically with limited drift. It has no minimum activation height, but hitting solid ground before it fills can end the run. **Once deployed, it stays out until landing.** For a water finish, dive into deep water.
 4. A normal landing leaves the suit ready. Check the HUD before pressing Q at the next launch. A ground respawn stows it. Air checkpoints can restart you already flying.
 
 ## Playground

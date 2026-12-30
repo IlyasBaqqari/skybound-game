@@ -93,24 +93,27 @@ export function createHanging({ body, canopy, dome, poses, calm }) {
     suit.pitch.at = -1.33
   }
 
-  // Flying flat. `open` runs from 0 to 1 as the suit is pulled taut. Pushing forward tips the
-  // body into a dart, and pulling back lifts the chest into the wind.
-  function glide(dt, amount, roll, push) {
+  // Flying flat. `open` runs from 0 to 1 as the suit is pulled taut. Pushing forward points
+  // the body down into a dart, further for a `steep` dive, and pulling back lifts the chest
+  // into the wind.
+  function glide(dt, amount, roll, push, steep) {
     clock += dt
     const e = smoothstep(amount, 0, 1),
       reach = clamp(swing(suit.push, clamp(push, -1, 1) * e, dt), -1.1, 1.1),
       dive = max(0, -reach),
       slow = max(0, reach)
-    const pitch = swing(suit.pitch, -1.33 - 0.25 * dive + 0.36 * slow, dt)
-    // A dart rolls hard into its turns, and a slow wide suit leans gently.
-    const most = 0.78 + 0.04 * dive - 0.18 * slow,
+    const pitch = swing(suit.pitch, -1.33 - (0.52 + 0.6 * steep) * dive + 0.36 * slow, dt)
+    // A dive rolls right over to carve its wide turns. A slow wide suit stays flatter and
+    // swings its nose round instead.
+    const most = 0.78 + 0.24 * dive - 0.2 * slow,
+      swivel = 0.26 + 0.26 * slow - 0.08 * dive,
       bank = swing(suit.roll, roll * most * e, dt),
       lead = clamp(roll * e - bank / most, -1, 1)
     // Banking turns the body about its own length. The nose dips and leads it into the turn.
-    body.rotation.set((pitch - 0.07 * Math.abs(bank)) * e, bank, -bank * 0.26)
+    body.rotation.set((pitch - 0.07 * Math.abs(bank)) * e, bank, -bank * swivel)
     from.copy(waist).lerp(level, e)
     pin(body, waist, from)
-    poses.wingsuit(amount, { roll: bank / 0.78, lead, push: reach, time: clock })
+    poses.wingsuit(amount, { roll: bank / Math.max(0.78, most), lead, push: reach, time: clock })
     fill = slow - dive
   }
 

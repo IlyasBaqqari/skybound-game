@@ -139,8 +139,23 @@ function fill(m, s) {
   scale('pickups', s.pickupRadiusScale, ['reach', 'landedReach', 'superJumpReach'])
 
   if (s.anyAltitudeFlight) m.flight.minHeight = 0.01
-  scale('flight', s.flightSpeedScale, ['wingsuitSpeed', 'gliderSpeed', 'speedLean', 'domeSpeed'])
-  scale('flight', s.flightSinkScale, ['wingsuitSink', 'gliderSink', 'sinkLean', 'domeSink'])
+  scale('flight', s.flightSpeedScale, [
+    'wingsuitSpeed',
+    'diveSpeed',
+    'steepSpeed',
+    'brakeSpeed',
+    'gliderSpeed',
+    'speedLean',
+    'domeSpeed',
+  ])
+  scale('flight', s.flightSinkScale, [
+    'wingsuitSink',
+    'diveSink',
+    'steepSink',
+    'brakeSink',
+    'gliderSink',
+    'domeSink',
+  ])
 
   m.camera.fov += s.cameraFov
   m.camera.portraitFov += s.cameraFov

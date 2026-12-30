@@ -216,7 +216,7 @@ export function drawPractice(
 }
 
 // Return the glider cue for the same target we projected onto the screen.
-export function drawTarget({ gate, pos, yaw, camera, crash, flight }) {
+export function drawTarget({ gate, pos, yaw, camera, crash, flight, speed }) {
   const marker = $('target')
   marker.hidden = true
   if (!gate) return false
@@ -243,8 +243,9 @@ export function drawTarget({ gate, pos, yaw, camera, crash, flight }) {
       ' m · ↓ ' +
       Math.round(drop) +
       ' m'
-    // The parachute drops almost straight down, so wait until the pad is close.
-    pull = !goal.pool && !goal.hoop && flight === 'glide' && dist < 19
+    // The parachute drops almost straight down, so wait until the pad is close. A dive
+    // carries further while it opens.
+    pull = !goal.pool && !goal.hoop && flight === 'glide' && dist < Math.max(19, speed * 0.76)
   }
   const hint = goal.pool
     ? 'Splashdown'

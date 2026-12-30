@@ -240,6 +240,27 @@ export function createFlight({
     openGlider()
   }
 
+  // The speed, sink and turn of the wingsuit for how far it's tipped, and how steeply.
+  function suitFlight() {
+    const { flight } = mechanics
+    const { lean, steep } = player
+    const { lerp } = T.MathUtils
+    const blend = (level, dive, brake) => lerp(level, lean < 0 ? dive : brake, Math.abs(lean))
+    return {
+      speed: blend(
+        flight.wingsuitSpeed,
+        lerp(flight.diveSpeed, flight.steepSpeed, steep),
+        flight.brakeSpeed,
+      ),
+      sink: blend(
+        flight.wingsuitSink,
+        lerp(flight.diveSink, flight.steepSink, steep),
+        flight.brakeSink,
+      ),
+      turn: blend(flight.wingsuitTurn, flight.diveTurn, flight.brakeTurn),
+    }
+  }
+
   function fly(dt, x, z) {
     player.deploy += dt
     if (player.flight === 'opening' && player.deploy >= OPEN_SUIT - 1e-8) player.flight = 'glide'
@@ -251,31 +272,36 @@ export function createFlight({
     const brake = player.flight === 'land' ? 1 : 0
     const falling = player.flight === 'chute' && !suit.visible
     const roll = T.MathUtils.clamp(x, -1, 1)
-    player.yaw -= roll * dt * (player.dome ? 0.9 : 1.65 - brake * 0.45)
     const fromSuit = suit.visible
-    const { wingsuitSpeed, gliderSpeed, speedLean, wingsuitSink, gliderSink, sinkLean } =
-      mechanics.flight
-    const { domeSpeed, domeSink } = mechanics.flight
+    const tip = player.flight === 'opening' ? 0 : T.MathUtils.clamp(z, -1, 1)
+    player.lean = T.MathUtils.damp(player.lean, tip, mechanics.flight.tipRate, dt)
+    // Holding a dive, it follows the camera down.
+    const down = tip < 0 ? T.MathUtils.smoothstep(player.pitch, ...mechanics.flight.steepView) : 0
+    player.steep = T.MathUtils.damp(player.steep, down, mechanics.flight.tipRate, dt)
+    const suited = suitFlight()
+    player.yaw -= roll * dt * (player.dome ? 0.9 : fromSuit ? suited.turn : 1.65 - brake * 0.45)
+    const { gliderSpeed, speedLean, gliderSink, domeSpeed, domeSink } = mechanics.flight
     const drift = player.dome && player.flight === 'land'
     // Under the dome, neutral input falls straight and steering barely drifts.
     const glide = player.dome
       ? -domeSpeed * T.MathUtils.clamp(z, -1, 1)
       : gliderSpeed - speedLean * z
-    const speed = fromSuit ? (wingsuitSpeed - speedLean * z) * (1 - brake) + glide * brake : glide
+    const speed = fromSuit ? suited.speed * (1 - brake) + glide * brake : glide
     if (!falling) {
       player.vx = T.MathUtils.damp(player.vx, -Math.sin(player.yaw) * speed, 5, dt)
       player.vz = T.MathUtils.damp(player.vz, -Math.cos(player.yaw) * speed, 5, dt)
     }
     // Reduce sink on low approaches so a late opening or a wide turn
-    // doesn't compound into a missed final landing. Never gain altitude.
-    let sink = drift ? -domeSink : (-wingsuitSink + sinkLean * z) * (1 - brake) - gliderSink * brake
+    // doesn't compound into a missed final landing. Never gain altitude, and
+    // never soften a dive the player asked for.
+    let sink = drift ? -domeSink : -suited.sink * (1 - brake) - gliderSink * brake
 
     const airTarget = session.mode && gateAt()
     if (!drift && airTarget && (airSchool() || airTarget.dive) && player.flight !== 'opening') {
       const distance = Math.hypot(airTarget.x - pos.x, airTarget.z - pos.z)
       const deficit = airTarget.y + distance * 0.29 - pos.y
       const relief = T.MathUtils.smoothstep(deficit, 2, 13)
-      sink *= 1 - 0.5 * relief
+      sink *= 1 - 0.5 * relief * (1 + Math.min(0, player.lean))
     }
     player.vy = falling
       ? player.vy - mechanics.gravity.normal * dt
@@ -293,7 +319,7 @@ export function createFlight({
     for (const p of localPlatforms())
       if (!p.sloped && inside(p) && from >= p.y && p.y > surface.y) surface = p
     runner.rotation.y = player.yaw
-    if (fromSuit && !brake && !player.dome) hanging.glide(dt, open, roll, z)
+    if (fromSuit && !brake && !player.dome) hanging.glide(dt, open, roll, z, player.steep)
     else hanging.hang(dt, roll, z, brake ? pos.y - surface.y : 99)
     player.camY = T.MathUtils.damp(player.camY, pos.y, 12, dt)
     if (surface.y < pos.y) surface = gateLanding(from) || surface
