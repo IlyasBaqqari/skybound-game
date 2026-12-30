@@ -27,12 +27,9 @@ export function createSurf({
   abilities.sliceCount = () => closet.slices
   abilities.banked = () => powerState.banked > 0
   abilities.running = () => powerState.surfTime > 0
-  // A new run in every way, with a fresh start to return to after a crash.
   abilities.renew = () => {
-    powerState.surfTime = 0
     startSurf(mechanics.superRun.duration)
     abilities.onTake?.(types.surf.color)
-    play('run_start')
   }
   // Only the marked fuel gates on Tidal Lift refill a run in progress.
   abilities.refuel = (item) => {
@@ -52,8 +49,10 @@ export function createSurf({
     powerState.runStart = place && { ...place, heading: player.yaw }
   }
 
+  // One started during another is a new run in every way, with a fresh start to return to after a
+  // crash. A course keeps its first, so a second run can't move where a crash sends them.
   function startSurf(seconds) {
-    if (!powerState.surfTime) markRunStart()
+    if (!powerState.surfTime || !abilities.inLevel) markRunStart()
     powerState.surfTime = powerState.surfSpan = Math.max(powerState.surfTime, seconds)
     powerState.surfYaw =
       Math.hypot(player.vx, player.vz) > 2 ? Math.atan2(-player.vx, -player.vz) : player.yaw
@@ -66,6 +65,7 @@ export function createSurf({
       player.ground = seaFloor
     }
     chargeFX.fire('surf', 0.75)
+    play('run_start')
   }
 
   // `orb` floats over the sea, and rests once it's taken.
