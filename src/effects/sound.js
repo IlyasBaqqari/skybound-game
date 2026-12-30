@@ -171,12 +171,13 @@ export function hold(id, level = 1, rate = 1, fade = 0.08) {
 // The same for a loop from any set. `ease` is how slowly it changes, in seconds, and `part` is how
 // far through the loop it starts.
 export function holdFrom(set, id, { level = 1, rate = 1, fade = 0.08, ease = 0.05, part = 0 }) {
-  if (context.state !== 'running') return
+  // At nothing, one that's going is left to fade out as if the calls had stopped.
+  if (context.state !== 'running' || level < 0.01) return
   const { held, list, shift } = set,
     now = context.currentTime
   let loop = held.get(id)
   if (!loop) {
-    if (level < 0.01 || !list[id]) return
+    if (!list[id]) return
     const [from, length] = list[id][0]
     loop = voice(set, rate)
     const { source } = loop

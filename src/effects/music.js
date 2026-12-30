@@ -41,7 +41,7 @@ export function createMusic({ session, region, climate }) {
     playing = null
   // Gets the music for this place while the screen is covered, so that it's there from the start.
   function prepare() {
-    // Nothing is fetched for a player who has turned it off.
+    // Nothing is decoded for a player who has turned it off.
     if (!playing && !gainOf('music')) return
     const { track, volume, loop } = withUsual(region.music ?? originalMusic(session, region)),
       name = track ?? usualMusic(climate(), session.mode || region.level),

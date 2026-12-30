@@ -117,20 +117,20 @@ export function createMovementSounds({
       if (stepped && now.runTime > was.runTime) play('wall_step')
       return
     }
+    if (was.ground && now.turning && !was.turning) return play('skid')
+    const { falling } = was
+    if (was.ground ? !stepped : falling < LANDING.step) return
     const surface = underfoot()
     if (!was.ground) {
-      const { falling } = was
-      if (falling < LANDING.step) return
       const weight = smoothstep(falling, LANDING.heavy, LANDING.full)
       if (surface === 'water' && now.surfing)
         play('run_splash', { gain: clamp(0.35 + falling / 25, 0, 1) })
       else if (surface === 'water') splash(falling)
       else play('land_' + surface, { gain: clamp(0.3 + falling / 25, 0, 1) })
       if (weight > 0.05) play('land_heavy', { gain: 0.25 + 0.75 * weight })
-    } else if (now.turning && !was.turning) play('skid')
-    else if (stepped && now.surfing)
+    } else if (now.surfing)
       play(surface === 'water' ? 'run_skim' : 'step_' + surface, { gain: SPRINT })
-    else if (stepped && speed > 1 && !player.sliding)
+    else if (speed > 1 && !player.sliding)
       play('step_' + surface, { gain: clamp(0.4 + (0.6 * speed) / RUN, 0, 1) })
   }
 
