@@ -1,0 +1,102 @@
+"""Renders the sound banks and packs each into one MP3 and a list of where its sounds are.
+
+    uv run --no-project --python 3.12 --with numpy python tools/sounds/build.py SKILL WORK [bank ...]
+
+SKILL is the folder of the sound-effects skill, which does the synthesis. WORK is where the
+masters and their audition pages go. Keep it out of the repository."""
+import json
+import shutil
+import subprocess
+import sys
+import wave
+from pathlib import Path
+
+import numpy as np
+
+here = Path(__file__).resolve().parent
+skill, work, *chosen = sys.argv[1:]
+skill, work = Path(skill), Path(work)
+sys.path[:0] = [str(here), str(skill / 'scripts')]
+from common import LOOPS, SOUNDS  # noqa: E402
+from sfxkit import save, sound  # noqa: E402
+
+BANKS = ['toybox', 'arcade', 'open_air', 'skytech', 'storybook']
+RATE = 48000
+# Silence around each sound. An MP3 smears a little, and browsers trim its start differently.
+GAP = int(0.05 * RATE)
+# A loop carries on into its neighbours for this long, so its ends join up after encoding.
+WRAP = int(0.1 * RATE)
+# The game finds this click to see where the browser made the file start.
+MARK = int(0.1 * RATE)
+
+
+def project(name):
+    bank = __import__(name)
+    made = bank.make()
+    if set(made) != set(SOUNDS):
+        sys.exit(f'{name}: missing {set(SOUNDS) - set(made)}, extra {set(made) - set(SOUNDS)}')
+    chains = getattr(bank, 'CHAINS', {})
+    sounds = []
+    for key, (kind, level, variants, note) in SOUNDS.items():
+        extra = {'trim_db': level, 'variants': variants}
+        if key in LOOPS:
+            extra.update(use='loop', loop={'seconds': LOOPS[key]})
+        elif variants > 1:
+            extra['vary'] = {'pitch_cents': 45, 'time_pct': 5, 'cutoff_cents': 160, 'gain_db': 1.5}
+        if kind == 'ui' or key.startswith('step_') or key in LOOPS:
+            extra['style'] = False
+        chain = {**getattr(bank, 'CHAIN', {}), **chains.get(key, {})}
+        sounds.append(sound(key, kind, note, made[key], chain=chain or None, **extra))
+    path = work / f'{name}.json'
+    save(path, bank.TITLE, sounds, style=bank.STYLE, level={'mode': 'match', 'ceiling_dbtp': -1, 'limit_db': 8, 'target_lufs': -17})
+    return path
+
+
+def read(path):
+    with wave.open(str(path)) as f:
+        width, raw = f.getsampwidth(), f.readframes(f.getnframes())
+    if width == 3:
+        parts = np.frombuffer(raw, np.uint8).reshape(-1, 3).astype(np.int32)
+        return (((parts[:, 0] | parts[:, 1] << 8 | parts[:, 2] << 16) << 8) >> 8) / 2 ** 23
+    return np.frombuffer(raw, np.int16) / 2 ** 15
+
+
+def pack(name, render):
+    click = np.zeros(MARK + GAP)
+    click[MARK:MARK + 24] = 0.7
+    # The player looks for this click, to see how much silence a browser adds to the front.
+    places = {'marker': [[round(MARK / RATE, 5), round(24 / RATE, 5)]]}
+    parts, at = [click], len(click)
+    for key, (_, _, variants, _) in SOUNDS.items():
+        places[key] = []
+        for i in range(variants):
+            data = read(next(render.rglob(f'{key}_{i + 1:02}.wav')))
+            if key in LOOPS:
+                data = np.concatenate([data[-WRAP:], data, data[:WRAP]])
+                places[key].append([round((at + WRAP) / RATE, 5), LOOPS[key]])
+            else:
+                places[key].append([round(at / RATE, 5), round(len(data) / RATE, 5)])
+            parts += [data, np.zeros(GAP)]
+            at += len(data) + GAP
+    whole = np.concatenate(parts)
+    master = work / f'{name}.wav'
+    with wave.open(str(master), 'wb') as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(RATE)
+        f.writeframes((np.clip(whole, -1, 1) * 32767).round().astype(np.int16).tobytes())
+    out = here.parents[1] / 'assets' / 'sounds'
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', master, '-c:a', 'libmp3lame', '-b:a', '96k',
+                    '-map_metadata', '-1', out / f'{name}.mp3'], check=True)
+    rows = ',\n'.join(f'  "{k}": {json.dumps(v)}' for k, v in places.items())
+    (out / f'{name}.json').write_text('{\n' + rows + '\n}\n')
+    print(f'{name}: {at / RATE:.1f} s, {(out / f"{name}.mp3").stat().st_size // 1024} KB')
+
+
+for name in chosen or BANKS:
+    work.mkdir(parents=True, exist_ok=True)
+    path, render = project(name), work / f'{name}_render'
+    if render.exists():
+        shutil.rmtree(render)
+    subprocess.run([sys.executable, skill / 'scripts' / 'sfx.py', 'render', path, '--output', render], check=True)
+    pack(name, render)
