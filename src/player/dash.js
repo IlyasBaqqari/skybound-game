@@ -26,7 +26,7 @@ export function createDash({
   const LEVEL_VIEW = 0.13,
     SLACK = 0.16
   function tilt() {
-    if (abilities.auto || abilities.level('dash') < 3) return 0
+    if (abilities.level('dash') < 3) return 0
     const look = LEVEL_VIEW - player.pitch
     const most = T.MathUtils.degToRad(mechanics.superDash.maxTilt)
     return Math.sign(look) * Math.min(most, Math.max(0, Math.abs(look) - SLACK))

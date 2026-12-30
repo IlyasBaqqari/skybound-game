@@ -33,6 +33,8 @@ try{
  frame(previous)
  }
  window.clearGear=()=>{clearFlight();spawn()}
+ window.gearInHand=()=>equipment.current
+ window.moving=v=>{player.vx=v}
  window.progress=()=>[race.score,areas[2].found,areas[2].total]
  `)
  const shot=async n=>{if(process.env.SHOTS)await page.screenshot({path:'test-artifacts/gear-'+n+'.png'})}
@@ -44,6 +46,12 @@ try{
  const close=async()=>{await page.click('#closeLooks');await page.waitForFunction(()=>!document.querySelector('#wardrobe').open,null,{polling:25})}
  await page.goto(baseURL)
  await page.evaluate(()=>{window.complete('Pine Ridge',true);window.clearGear()})
+ // Number keys swap gear, but only where the Gear page could.
+ const press=async key=>{await page.keyboard.press(key);return page.evaluate(()=>window.gearInHand())}
+ assert.deepEqual([await press('2'),await press('Meta+1'),await press('3'),await press('1')],['wingsuit','wingsuit','wingsuit','glider'])
+ await page.evaluate(()=>window.moving(5));assert.equal(await press('2'),'glider','not on the move')
+ await page.evaluate(()=>window.moving(0));await page.keyboard.press('Escape');assert.equal(await press('2'),'glider','not while paused')
+ await page.keyboard.press('Escape')
  await open()
  const started=page.locator('#patterns .cards').first().locator('[data-locked]')
  assert(await started.count()>0)
@@ -130,9 +138,10 @@ try{
  // Escape during a crate's reveal shows the instructions. The game stays paused behind them.
  const finder=await browser.newPage({viewport:{width:900,height:600}})
  await finder.addInitScript(existingPlayer)
- await injectMain(finder,`window.openCrate=()=>{pos.copy(mountain.mountainPath.at(-1));finds.step(pos,true)};window.isPaused=()=>session.paused`)
+ await injectMain(finder,`window.openCrate=()=>{pos.copy(mountain.mountainPath.at(-1));finds.step(pos,true)};window.isPaused=()=>session.paused;window.gearInHand=()=>equipment.current`)
  await finder.goto(baseURL)
  // Browsers only let a page keep a dialog open once the player has done something.
+ await finder.keyboard.press('1');assert.equal(await finder.evaluate(()=>window.gearInHand()),null,'nothing found yet')
  await finder.keyboard.press('KeyW');await finder.evaluate(()=>window.openCrate())
  // Hold the reveal still, so a slow machine can't finish it before Escape.
  await finder.evaluate(()=>{window.frames=window.requestAnimationFrame;window.requestAnimationFrame=()=>0})

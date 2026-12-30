@@ -1,9 +1,11 @@
 import * as T from 'three'
 import { surfTrail } from '../effects/surf-trail.js'
-import { column } from '../effects/column.js'
+import { beacon, beaconParticles, beamStrength, drawBeacon } from '../effects/beacons.js'
+import { particlePool } from '../effects/particles.js'
 import { createOrb } from '../effects/orb.js'
 import { createAura } from '../effects/aura.js'
 import { createPieces, drawBoard, loadPicture } from './jigsaw.js'
+import { createPieceFlight, times } from './piece-flight.js'
 import { granted, worldProgress } from '../worlds/format/progress.js'
 const $ = (id) => document.getElementById(id)
 const { sin, hypot } = Math
@@ -33,14 +35,36 @@ const puzzles = [
     key: 'skybound-solara-jigsaw-v1',
   },
 ]
-const gold = 0xffd51a
+const { lerp } = T.MathUtils
+const gold = 0xffd51a,
+  white = new T.Color(0xffffff),
+  // A Flow bolt lights every piece up for `scanTime`, and then they settle over `scanFade`.
+  scanned = new T.Color(0x36ff70),
+  scannedAura = new T.Color(0x4dff80),
+  scanTime = 10,
+  scanFade = 2
+// Pieces float this far above the ground. Their beams fade out over `arrive` as the runner gets
+// close. The rings and glints show up to `near`.
+const float = 1.5,
+  arrive = [50, 100],
+  near = 90
 // A puzzle that only completes a picture.
 const plain = 0x5fe3c0
 const kinds = puzzles.map((p) => p.kind)
 // Which drawing suits each kind of world.
 const scenes = { highland: 'jump', rift: 'dash', isles: 'surf' }
 
-export function createTide(scene, pause, capacity, onComplete, turnsAway, light, speedAura) {
+export function createTide(
+  scene,
+  pause,
+  capacity,
+  onComplete,
+  turnsAway,
+  light,
+  speedAura,
+  collect,
+  view,
+) {
   const group = new T.Group()
   scene.add(group)
   const stats = puzzles.map((p) => {
@@ -59,7 +83,10 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
   let theme = stats[0],
     timer,
     playTime = 0,
-    scan = 0
+    // Seconds of a Flow bolt's light left. It carries on below zero while the light fades.
+    scan = -scanFade,
+    // The last piece, until the picture opens for it.
+    finale = null
   const complete = (p = theme) => p.bits === (1 << p.total) - 1
   const dialog = $('puzzle'),
     mini = $('puzzleProgress'),
@@ -81,7 +108,7 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
     ]
     $('puzzleHint').textContent = finished
       ? kind
-        ? controls[kinds.indexOf(kind)] + ' The oldest stored power always goes first.'
+        ? controls[kinds.indexOf(kind)] + ' The newest stored power always goes first.'
         : 'Every piece of this puzzle has been found.'
       : sites.find((p, i) => !(bits & (1 << i))).hint || 'Look for the tall beams of light.'
     $('puzzleTip').hidden = finished
@@ -89,13 +116,7 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
     if (finished && kind) {
       const slots = capacity()
       const bonus =
-        !celebrate || theme.progress
-          ? ''
-          : count === 1
-            ? 'Power storage unlocked  ·  '
-            : count === 3
-              ? 'Extra slot  ·  '
-              : ''
+        !celebrate || theme.progress ? '' : count === 1 ? 'Power storage unlocked  ·  ' : ''
       $('puzzlePrize').textContent = bonus + slots + ' power slot' + (slots === 1 ? '' : 's')
     }
   }
@@ -165,13 +186,22 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
     showHint(finished, celebrate)
     if (last < 0) return
     clearTimeout(timer)
-    if (celebrate) {
-      onComplete?.(theme.kind)
-      celebratePiece(piece, last, total)
-      return
-    }
-    mini.querySelector('canvas').getContext('2d').drawImage(board, 0, 0, 200, 150)
+    celebratePiece(piece, last, total)
+  }
+  // The small board, as it was before the piece on its way or with that piece in place.
+  function drawMini(without = 0) {
+    const { bits, total, picture, count } = theme,
+      board = mini.querySelector('canvas'),
+      n = without ? count - 1 : count
+    if (without) drawBoard($('picture'), $('lastTile'), picture, { bits: bits ^ without, total })
+    board.getContext('2d').drawImage($('picture'), 0, 0, board.width, board.height)
+    if (without) drawBoard($('picture'), $('lastTile'), picture, { bits, total })
     mini.querySelector('b').textContent = n + ' / ' + total + ' pieces'
+    button.querySelector('span').textContent = n
+  }
+  function openMini() {
+    clearTimeout(timer)
+    for (const a of mini.getAnimations()) a.cancel()
     mini.hidden = false
     mini.animate(
       [
@@ -180,7 +210,52 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
       ],
       { duration: 250 },
     )
-    timer = setTimeout(() => (mini.hidden = true), 2350)
+  }
+  function closeMini() {
+    mini.animate(
+      { transform: ['translate(-50%,0)', 'translate(-50%,-14px)'], opacity: [1, 0] },
+      { duration: 450, easing: 'ease-in' },
+    ).onfinish = () => (mini.hidden = true)
+  }
+  function land() {
+    drawMini()
+    clearTimeout(timer)
+    timer = setTimeout(closeMini, times.rest * 1000)
+  }
+  // Saved as soon as it's touched. Everything after that is for show.
+  function pickUp(o, pos) {
+    const { x, y, z } = o.root.position,
+      bit = 1 << o.i
+    flight.settle()
+    theme.bits |= bit
+    keep(o.i)
+    o.root.visible = false
+    collect?.({ x, y, z }, theme.tint)
+    const { picture, total } = theme,
+      colour = '#' + tone.set(theme.tint).getHexString(),
+      trip = { time: playTime, at: o.root.position, pos, picture, colour, i: o.i, total }
+    refresh()
+    button.querySelector('span').textContent = theme.count - 1
+    if (!complete()) {
+      flight.start({
+        ...trip,
+        open: () => {
+          drawMini(bit)
+          openMini()
+        },
+        land,
+      })
+      return
+    }
+    // The last one spins up too, and then the whole picture opens for it to drop into.
+    onComplete?.(theme.kind)
+    flight.start(trip)
+    finale = { i: o.i, at: playTime + (flight.calm ? 0 : times.finale) }
+  }
+  function openFinale() {
+    const { i } = finale
+    finale = null
+    refresh(i)
   }
   const jigsaw = createPieces(12)
   const items = Array.from({ length: 37 }, (_, i) => {
@@ -190,20 +265,25 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
     if (!puzzle) {
       const orb = createOrb('surf', gold)
       root.add(orb.mesh)
-      return { root, icon: orb.mesh, orb, i, rest: 0 }
+      return { root, icon: orb.mesh, orb, i, rest: 0, essential: false }
     }
     const icon = jigsaw.meshes[i],
       aura = createAura(),
-      beam = column(gold)
+      beam = beacon(gold)
+    beam.position.y = -float
     // The light rides on the piece, so they rise and fall together.
     icon.add(aura.mesh)
     root.add(icon, beam)
     return { root, icon, aura, beam, i, piece: true, rest: 0 }
   })
+  const flight = createPieceFlight({ group, model: jigsaw.meshes[0], mini, view })
+  const motes = particlePool(group, 4 * beaconParticles + 6),
+    glow = { ring: new T.Color(), glint: new T.Color() },
+    tone = new T.Color(),
+    auraTone = new T.Color(),
+    foot = new T.Vector3()
   const fx = surfTrail(scene, light, speedAura)
-  // A borrowed run has to end before the next one, except at the buoys that top it up.
-  const ready = (o, running) =>
-    o.rest <= 0 && !(running && !o.charger && !complete()) && !turnsAway('surf')
+  const ready = (o) => o.rest <= 0 && !turnsAway('surf')
   let drawn = 0
   function keep(i) {
     if (theme.progress) {
@@ -230,7 +310,7 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
     jigsaw.paint(theme.tint)
     for (const [i, p] of pieces.entries()) {
       const o = items[i]
-      o.root.position.set(p.x, p.y + 1.5, p.z)
+      o.root.position.set(p.x, p.y + float, p.z)
       o.root.visible = !(theme.bits & (1 << i))
       o.rest = 0
     }
@@ -249,12 +329,13 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
       return button.hidden ? null : theme
     },
     get scan() {
-      return scan
+      return Math.max(0, scan)
     },
     reveal() {
-      scan = 10
+      scan = scanTime
     },
     show() {
+      if (finale) return openFinale()
       refresh()
       mini.hidden = true
       dialog.showModal()
@@ -312,7 +393,9 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
       group.visible = index >= 0
       button.hidden = index < 0
       mini.hidden = true
-      scan = 0
+      flight.stop()
+      finale = null
+      scan = -scanFade
       for (const o of items) o.root.visible = false
       if (index < 0) return
       begin(stats[index], pieces)
@@ -327,19 +410,21 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
         const offset = (pad.w / 2 - 0.72) / hypot(dx, dz)
         return { x: pad.x - dz * offset, y: pad.y, z: pad.z + dx * offset }
       })
+      // The flag courses and ramps can't be finished without theirs. The shoals are a shortcut.
       for (const [i, p] of [...shoals, ...buoys].entries()) {
         const item = items[i + 12]
-        item.charger = !!p.wave
+        item.essential = i >= shoals.length
         item.root.position.set(p.x, p.y + 1.5, p.z)
         item.root.visible = true
         item.rest = 0
       }
     },
-    step(dt, pos, onSea, running, canCollect, start) {
+    step(dt, pos, onSea, running, canCollect, collectRun) {
       playTime += dt
-      scan = Math.max(0, scan - dt)
+      scan = Math.max(-scanFade, scan - dt)
       fx.step(dt, pos, onSea, running)
       if (!group.visible) return
+      if (finale && playTime >= finale.at) openFinale()
       for (const o of items) {
         if (o.rest > 0) {
           o.rest -= dt
@@ -349,11 +434,8 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
         const v = o.root.position
         if (Math.abs(pos.y + 1 - v.y) > 1.86 || hypot(pos.x - v.x, pos.z - v.z) > 1.47) continue
         if (o.piece) {
-          theme.bits |= 1 << o.i
-          keep(o.i)
-          o.root.visible = false
-          refresh(o.i)
-        } else if (ready(o, running) && start(8)) o.rest = o.charger ? 9 : 38
+          pickUp(o, pos)
+        } else if (ready(o)) collectRun(o)
       }
     },
     // Play stops for a crash, but whatever was left in the air goes on and fades.
@@ -368,26 +450,39 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
       const frame = Math.min(0.1, time - drawn)
       drawn = time
       if (!group.visible) return
+      const lit = T.MathUtils.smoothstep(scan, -scanFade, 0)
+      tone.set(theme.tint).lerp(scanned, lit)
+      auraTone.set(theme.tint).lerp(scannedAura, lit)
+      for (const [name, pale] of [
+        ['ring', 0.3],
+        ['glint', 0.45],
+      ])
+        glow[name].copy(tone).lerp(white, pale)
+      motes.begin()
       for (const o of items) {
         if (!o.root.visible) continue
         o.icon.position.y = 0.19 * sin(time * 2.7 + o.i)
         if (o.orb) {
-          o.orb.show(ready(o, surf > 0), false, time, frame)
+          o.orb.show(ready(o), false, time, frame)
           continue
         }
         const dist = pos.distanceTo(o.root.position)
         o.icon.rotation.y = yaw + 0.42 * sin(time * 2 + o.i)
-        const lit = scan > 0
-        o.beam.material.color.set(lit ? 0x36ff70 : theme.tint)
-        o.aura.show(lit ? 0x4dff80 : theme.tint, time)
-        o.beam.material.opacity = lit
-          ? 0.87 + 0.11 * sin(playTime * 8)
-          : 0.34 *
-            T.MathUtils.smoothstep(dist, 50, 100) *
-            (1 - T.MathUtils.smoothstep(dist, 195, 435))
-        o.beam.scale.x = o.beam.scale.z = lit ? 2.9 : 1.65
-        o.beam.visible = lit || (dist > 50 && dist < 435)
+        o.beam.material.color.copy(tone)
+        o.aura.show(auraTone, time)
+        o.beam.material.opacity = lerp(
+          beamStrength(dist) * T.MathUtils.smoothstep(dist, ...arrive),
+          0.87 + 0.11 * sin(playTime * 8),
+          lit,
+        )
+        o.beam.scale.x = o.beam.scale.z = lerp(1.9, 2.9, lit)
+        o.beam.visible = o.beam.material.opacity > 0
+        if (dist > near) continue
+        foot.copy(o.root.position).y -= float
+        drawBeacon(motes, foot, time, glow, 1 - T.MathUtils.smoothstep(dist, near - 30, near))
       }
+      flight.draw(playTime, pos, motes, glow.glint)
+      motes.end()
     },
   }
 }

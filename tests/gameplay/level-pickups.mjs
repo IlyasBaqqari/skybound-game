@@ -44,7 +44,7 @@ function harness(){
  // Land on the pads in order with no powers unlocked in the playground.
  for(const p of abilities.items.filter(i=>i.pad)){
  player.ground=null;pos.set(p.x,p.pad.y,p.z);finishLanding(p.pad)
- check(!abilities.auto&&abilities.armed===p.kind,'pickup '+p.kind)
+ check(!abilities.borrowed&&abilities.armed===p.kind,'pickup '+p.kind)
  }
  check(abilities.stack.length===1,'one slot')
  for(const kind of ['jump','dash']){

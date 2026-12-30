@@ -1,5 +1,6 @@
 import { mechanics } from '../core/mechanics.js'
 import { inCurve } from '../core/curves.js'
+import { undersideOf } from '../core/open-decks.js'
 import {
   WALL,
   column,
@@ -150,7 +151,7 @@ export function createCollision({
   }
   // The top of a platform at a spot over it, and its underside if it has one.
   const topAt = (p, { x, z }) => (p.sloped ? (column(p, x, z, 0.23) || nowhere)[1] : p.y)
-  const baseAt = (p, { x, z }) => (p.faces ? underside(p, x, z, 0.23) : p.bottom)
+  const baseAt = (p, { x, z }) => (p.faces ? underside(p, x, z, 0.23) : undersideOf(p))
 
   function below() {
     return deckOver(
@@ -185,20 +186,31 @@ export function createCollision({
       player.vy <= 0 &&
       p.kind !== 'tree' &&
       top >= feet &&
-      top <= feet + (p.autoStep ? 1.1 : STEP_HEIGHT) + 0.0001
+      top <= feet + STEP_HEIGHT + 0.0001
     )
   }
 
-  function underDeck(p, y) {
-    return p.bottom !== undefined
-      ? y + HEAD_HEIGHT < p.bottom
-      : p.kind === 'bridge' && p.y - y > 2.6
+  // Whether the jump the runner is in will bring this platform's edge within reach. Its side
+  // counts as a wall until then, so they rise beside it instead of drifting underneath.
+  const catches = (p) =>
+    player.peak !== null &&
+    p.y - player.peak <= mechanics.climb.reach &&
+    p.y - pos.y <= mechanics.climb.overhead
+
+  const underDeck = (p, y) => y + HEAD_HEIGHT <= undersideOf(p) + 0.001
+
+  // How high a body meets the walls of an angled piece. That stretches up to a ledge overhead
+  // that a jump will catch, but never beside a wall that leans out, as it would put them inside.
+  function headFor(p, point) {
+    const head = point.y + HEAD_HEIGHT
+    return point === pos && catches(p) && underside(p, p.x, p.z, 0) > head ? p.y : head
   }
 
   function shiftAxis(point, axis, delta, allowStep) {
     if (!delta) return false
     const old = point[axis],
       { x, z } = point
+    flat.x = flat.z = 0
     point[axis] = T.MathUtils.clamp(old + delta, -region.limit, region.limit)
     let blocked = false
     for (const p of localPlatforms(point)) {
@@ -208,7 +220,7 @@ export function createCollision({
         p.y <= point.y + 0.001 ||
         (allowStep && canStep(p)) ||
         !inside(p, point) ||
-        underDeck(p, point.y)
+        (underDeck(p, point.y) && !(point === pos && catches(p)))
       )
         continue
       const cross = axis === 'x' ? 'z' : 'x'
@@ -219,6 +231,10 @@ export function createCollision({
       if ((edge - old) * Math.sign(delta) >= -0.002) {
         point[axis] = edge
         blocked = true
+        if (p.radius) {
+          flat.x = (point.x - p.x) / extentOf(p, point)
+          flat.z = (point.z - p.z) / extentOf(p, point)
+        } else flat[axis] = -Math.sign(delta)
       }
     }
     struck.x = struck.z = 0
@@ -227,22 +243,16 @@ export function createCollision({
   // Stop at the walls of angled pieces, and slide along them. Corners between two take a
   // few goes. If there's no way out, the step isn't taken.
   const struck = { x: 0, z: 0 }
+  // The same for the straight and round ones.
+  const flat = { x: 0, z: 0 }
+  const extentOf = (p, point) => Math.hypot(point.x - p.x, point.z - p.z) || 1
   function pushOut(point, fromX, fromZ, allowStep) {
     let blocked = false
     for (let round = 0; round < 4; round++) {
       let moved = false
       for (const p of localPlatforms(point)) {
         if (!p.faces || p.y <= point.y + 0.001) continue
-        const wall = wallMet(
-          p,
-          fromX,
-          fromZ,
-          point.x,
-          point.z,
-          point.y,
-          point.y + HEAD_HEIGHT,
-          0.23,
-        )
+        const wall = wallMet(p, fromX, fromZ, point.x, point.z, point.y, headFor(p, point), 0.23)
         if (!wall || (allowStep && canStep(p, pos.y, topAt(p, point)))) continue
         point.x += wall.x * (wall.depth + 0.001)
         point.z += wall.z * (wall.depth + 0.001)
@@ -276,11 +286,16 @@ export function createCollision({
     const angled = struck.x || struck.z
     if (hooks.impact?.(axis, delta, angled ? struck : null)) return
     effects.approach = Math.max(effects.approach, Math.hypot(player.vx, player.vz))
-    if (angled) stopInto(struck)
-    else if (axis === 'x') player.vx = 0
+    if (angled) {
+      stopInto(struck)
+      return
+    }
+    player.brace = flat.x || flat.z ? { ...flat } : null
+    if (axis === 'x') player.vx = 0
     else player.vz = 0
   }
   function stopInto(wall) {
+    player.brace = { x: wall.x, z: wall.z }
     const into = Math.min(0, player.vx * wall.x + player.vz * wall.z)
     player.vx -= wall.x * into
     player.vz -= wall.z * into
@@ -305,7 +320,8 @@ export function createCollision({
 
   // The wall of a platform next to the runner.
   function straightSide(p) {
-    if (underDeck(p, pos.y)) return null
+    const above = underDeck(p, pos.y)
+    if (above && !catches(p)) return null
     const x = pos.x - p.x,
       z = pos.z - p.z
     if (p.radius) {
@@ -313,7 +329,7 @@ export function createCollision({
       const out = Math.hypot(x, z),
         gap = out - p.radius
       if (gap < -0.05 || gap > 0.92) return null
-      return { nx: x / out, nz: z / out, gap, top: p.y, deep: p.radius * 2 }
+      return { nx: x / out, nz: z / out, gap, top: p.y, deep: p.radius * 2, above }
     }
     const ex = Math.abs(x) - p.w / 2,
       ez = Math.abs(z) - p.d / 2
@@ -327,12 +343,14 @@ export function createCollision({
       gap,
       top: p.y,
       deep: across ? p.w : p.d,
+      above,
     }
   }
   function angledSide(p) {
     const wall = wallBeside(p, pos.x, pos.y, pos.y + HEAD_HEIGHT, pos.z, 0.92, 0.18)
     if (!wall || wall.gap < 0.18 || wall.top < pos.y + 0.025) return null
-    if (wall.low > pos.y + HEAD_HEIGHT) return null
+    const above = wall.low > pos.y + HEAD_HEIGHT
+    if (above && !catches(p)) return null
     const { x: nx, z: nz, gap, top, lean, deep } = wall,
       back = gap + lean + 0.35
     return {
@@ -342,15 +360,22 @@ export function createCollision({
       top,
       lip: gap + lean,
       deep,
+      above,
       steep:
         p.sloped &&
         Math.hypot(...slopeOf(p, pos.x - nx * back, pos.z - nz * back)) >=
           mechanics.slope.slideGrade,
     }
   }
-  function nearbyWall(dx, dz, sprinting = false) {
+  // Arms only go up for a ledge the runner is heading at. Running along a wall, it has to be
+  // no higher than their head.
+  const reachFor = (inward) => (inward > 0.55 ? mechanics.climb.reach : HEAD_HEIGHT)
+  // `far` is how close a wall has to be.
+  function nearbyWall(dx, dz, sprinting = false, far = 0.56) {
     let best = Infinity,
-      hit = null
+      nearest = Infinity,
+      hit = null,
+      wall = null
     for (const p of localPlatforms()) {
       if (p.kind === 'bend' || p.kind === 'tree' || p.y < pos.y + 0.025) continue
       const side = p.faces ? angledSide(p) : straightSide(p)
@@ -365,12 +390,18 @@ export function createCollision({
         top - pos.y > HEAD_HEIGHT &&
         Math.abs(inward) < 0.55 &&
         Math.abs(player.vz * nx - player.vx * nz) > 4.2
-      if (inward < -0.2 || (!assist && (gap > 0.56 || (gap > 0.42 && inward < 0.2)))) continue
+      if (inward < -0.2 || (!assist && (gap > far || (gap > 0.42 && inward < 0.2)))) continue
       // At a corner prefer a reachable lip to a closer sheer wall.
       const reachable =
-        !side.steep && top - pos.y <= HEAD_HEIGHT && player.apex - pos.y < hardFall(powerState)
+        !side.steep && top - pos.y <= reachFor(inward) && player.apex - pos.y < hardFall(powerState)
       const rank = gap + (reachable ? 0 : 1)
-      if (rank >= best) continue
+      if (!side.above && rank < nearest) {
+        nearest = rank
+        wall = { p, nx, nz, inward, gap }
+      }
+      // Where two are flush, such as a deck over its own support, the higher one is the lip.
+      const flush = hit && Math.abs(rank - best) < 0.05
+      if (flush ? top <= hit.p.y : rank >= best) continue
       best = rank
       // The direction out of the wall, how far the runner is from the lip of it, and how
       // much floor there is behind that. A sloping top is climbed onto as ground.
@@ -385,11 +416,69 @@ export function createCollision({
         gap,
         lip: side.lip ?? gap,
         deep: side.deep,
+        above: side.above,
       }
     }
-    if (hit) return hit
+    if (hit) {
+      // A ledge still over their head has no side to run along or kick off, but whatever is
+      // under it may have.
+      hit.wall = hit.above ? wall : hit
+      return hit
+    }
     // Land can be vaulted, but never run along or kicked off.
     return player.apex - pos.y < hardFall(powerState) ? openLand.ledge(dx, dz) : null
+  }
+
+  // Whether anything but `own` is in the way of a body standing here.
+  function obstructed(own, x, z, feet) {
+    const point = { x, z }
+    return localPlatforms(point).some((p) => {
+      if (p === own || p.kind === 'bend') return false
+      if (p.y <= feet + 0.05 || underDeck(p, feet) || !inside(p, point)) return false
+      if (!p.faces) return true
+      const under = p.sloped ? (column(p, x, z, 0.23) || nowhere)[0] : baseAt(p, point)
+      return topAt(p, point) > feet + 0.05 && !(under > feet + HEAD_HEIGHT)
+    })
+  }
+  // How much of a vault there's room for. It has to end on top of what's being climbed, with
+  // nothing else in the way. `side` is how far it goes along the lip. Nothing if it can't be done.
+  function vaultRoom(hit, travel, side) {
+    const { p, nx, nz } = hit,
+      least = hit.lip + 0.35,
+      at = (far, share) => [pos.x - nx * far + side.x * share, pos.z - nz * far + side.z * share],
+      floor = (far, share) => floorAt(...at(far, share), p.y + 0.4)
+    const fits = (far, share) => {
+      const [x, z] = at(far, share)
+      if (hit.land) return Math.abs(floor(far, share) - p.y) <= 0.4
+      return inside(p, { x, z }) && !obstructed(p, x, z, p.y)
+    }
+    if (!hit.land && (!fits(least, 0) || obstructed(p, pos.x, pos.z, p.y))) return null
+    const step = 0.15,
+      along = Math.ceil(Math.hypot(side.x, side.z) / step)
+    let share = 0
+    for (let i = 1; i <= along; i++) {
+      const next = i / along
+      if (!fits(least, next) || obstructed(p, ...at(0, next), pos.y)) break
+      share = next
+    }
+    const furthest = Math.min(travel, hit.deep ?? Infinity)
+    let far = least
+    while (far < furthest) {
+      const next = Math.min(furthest, far + step)
+      if (!fits(next, share)) break
+      far = next
+    }
+    // Fast enough to be past the far side of something narrow, they carry on over it.
+    if (hit.deep && travel > hit.lip + hit.deep) {
+      let next = far
+      while (next < travel && !obstructed(p, ...at(next, share), p.y)) next += step
+      if (next >= travel) far = travel
+    }
+    return {
+      travel: far,
+      side: { x: side.x * share, z: side.z * share },
+      y: hit.land ? floor(far, share) : p.y,
+    }
   }
 
   function edgeReady(speed) {
@@ -435,6 +524,7 @@ export function createCollision({
     shiftAxis,
     move,
     nearbyWall,
+    vaultRoom,
     edgeReady,
   }
 }

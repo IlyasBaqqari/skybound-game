@@ -78,6 +78,8 @@ function harness(){
  tide.step(.01,pos,false,false,true,startSurf)
  ok(!o.root.visible,'collect piece '+o.i)
  }
+ ok(!session.paused&&!$('puzzle').open,'last piece spins up first')
+ tide.step(1,pos,false,false,false,startSurf)
  ok(session.paused&&$('puzzle').open,'paused on completion')
  $('puzzle').close();resume()
  }
@@ -93,12 +95,32 @@ function harness(){
  ok(abilities.items.length>1&&abilities.items.every(o=>o.kind==='jump'),'only blue pickups')
  const o=abilities.items[0]
  abilities.tick(0,new T.Vector3(o.x,o.y-1.55,o.z),null,true)
- ok(!abilities.armed&&player.vy>28&&player.vy<33,'instant small jump')
+ const {borrowTime,quickReturn,borrowClose}=mechanics.pickups
+ ok(abilities.armed==='jump'&&abilities.borrowed.left===borrowTime&&player.vy<=0,'held, not fired')
+ ok(abilities.level('jump')===1&&!abilities.twoStage,'level I before the badge')
+ ok(!abilities.items.some(i=>abilities.ready(i)),'one of each kind')
+ const air=new T.Vector3(0,900,0),wait=s=>abilities.tick(s,air,null,true)
+ // The case starts lit and pulses faster over three stretches of its time.
+ const lit=fifths=>{abilities.borrowed.left=fifths*borrowTime/5;hud();return Number($('ready').style.getPropertyValue('--pulse'))}
+ ok([5,4,3,2.5,2,1.75,1,.25].every(t=>lit(t)>.99)&&[4.5,3.5,2.75,2.25,1.875,.125].every(t=>lit(t)<.01),'pulse pace')
+ abilities.borrowed.left=2
+ wait(.5);abilities.charge=0;wait(3);ok(abilities.borrowed.left===1.5,'charging stops the clock')
+ abilities.charge=null;wait(1);ok(abilities.borrowed.left===.5,'cancelling carries on')
+ wait(.5);hud()
+ ok(!abilities.armed&&!$('ready').hidden&&$('ready').classList.contains('lost'),'time runs out')
+ wait(borrowClose);hud();ok($('ready').hidden,'case closes')
+ ok(!abilities.ready(o),'pickup rests');wait(quickReturn);ok(abilities.ready(o),'pickup returns')
+ abilities.borrow('jump',()=>{});abilities.spend();hud()
+ ok(!abilities.armed&&$('ready').hidden,'used without the closing animation')
  spawn()
  const b=bolts[0];pos.copy(b.o.position);pos.y--
  pickups(.01);tide.draw(0,pos,player.yaw,0,null,false,0,powerState.tip,0)
  ok(abilities.points===4&&tide.scan===10&&tide.items[0].beam.visible&&tide.items[0].beam.material.color.getHex()===0x36ff70,'green reveal')
- tide.step(10.01,pos,false,false,false,startSurf);ok(!tide.scan,'end reveal')
+ const beamNow=()=>{tide.draw(0,pos,player.yaw,0,null,false,0,powerState.tip,0);const {scale,material}=tide.items[0].beam;return [scale.x,material.color.getHex()]}
+ tide.step(10.01,pos,false,false,false,startSurf);ok(!tide.scan&&beamNow()[0]>2.8,'end reveal')
+ tide.step(1,pos,false,false,false,startSurf);const [width,colour]=beamNow()
+ ok(width>2&&width<2.8&&colour!==0x36ff70&&colour!==tide.stats[0].tint,'reveal fades')
+ tide.step(1.1,pos,false,false,false,startSurf);ok(beamNow()[0]===1.9&&beamNow()[1]===tide.stats[0].tint,'reveal settles')
  return tide.stats.map(p=>p.count)
  },
  jump(){
@@ -114,6 +136,33 @@ function harness(){
  tap('ShiftLeft');ok(!powerState.boostJump&&abilities.stack.length===1,'a tap is too short')
  key('ShiftLeft');tick(76);key('ShiftLeft',true)
  ok(powerState.boostJump&&abilities.stack.length===0,'stage one jump')
+ // Newest first, whether it's stored or borrowed, and the oldest makes way.
+ spawn();abilities.charge=null
+ const air=new T.Vector3(0,900,0),wait=s=>abilities.tick(s,air,null,true)
+ const slots=()=>{hud();return [...$('stack').children].filter(i=>!i.hidden).map(i=>i.dataset.power).join()}
+ const {sliceCount}=abilities,{borrowTime}=mechanics.pickups,back=[]
+ const lend=kind=>abilities.borrow(kind,()=>back.push(kind)),shut=()=>$('ready').classList.contains('lost')
+ lend('dash');ok(slots()==='dash','borrowing fills the only slot')
+ wait(borrowTime);ok(slots()==='empty'&&!shut()&&back.join()==='dash','its time runs out, and only the orb goes')
+ ok($('stack').querySelector('.going path, .going svg')&&!$('stack').querySelector('.coming'),'zipping shut')
+ abilities.store('jump');ok(!abilities.turnsAway('dash')&&lend('dash')&&slots()==='dash','it takes over a full slot')
+ ok(abilities.store('jump')&&slots()==='jump'&&!abilities.borrowed&&back.length===2,'and gives it up again')
+ ok(!abilities.store('jump')&&abilities.turnsAway('jump'),'one of each kind')
+ abilities.sliceCount=()=>450
+ lend('dash');ok(slots()==='dash,jump','the older one moves along')
+ lend('surf');ok(slots()==='surf,jump'&&back.at(-1)==='dash','a borrowed one goes instead')
+ abilities.stack=['dash','jump'];abilities.borrowed=null;lend('surf');ok(slots()==='surf,dash','the oldest makes way')
+ abilities.stack=['surf','dash'];abilities.store('jump');ok(slots()==='jump,dash'&&!abilities.borrowed&&back.at(-1)==='surf','a stored one wipes a borrowed one')
+ abilities.stack=['jump'];lend('dash');wait(borrowTime);ok(slots()==='jump,empty','the other moves back')
+ {const [first,second]=$('stack').children
+ ok(first.querySelector('.going+.coming')&&second.querySelector('.going')&&!second.querySelector('.coming'),'out of one slot and into the next')
+ ok(first.querySelector('.coming.wait'),'once it has gone')}
+ lend('dash');spawn();ok(abilities.stack.join()==='jump'&&!abilities.borrowed,'a respawn ends it too')
+ // A banked jump keeps its place, and its slot when there's only one.
+ abilities.stack=['jump','dash'];powerState.banked=5;lend('surf');ok(abilities.stack.join()==='jump,surf','behind a banked jump')
+ abilities.loseBorrow();abilities.sliceCount=sliceCount
+ ok(abilities.turnsAway('dash')&&!lend('dash')&&abilities.armed==='jump','a banked jump keeps its slot')
+ powerState.banked=0;abilities.stack.length=0
  },
  rift(){
  region.selectedWorld=1;build(0)
@@ -122,15 +171,18 @@ function harness(){
  const misses=[]
  for(const o of pads){
  const target=o.pad.dashTo
- ok(target,'auto aim')
+ ok(target,'pad has a target')
  spawnAt(o.pad);o.claimed=false;o.cooldown=0
- tick();ok(!!powerState.hover&&abilities.auto,'automatic charge')
- tick(110);ok(!!powerState.dash,'automatic release')
+ tick();ok(abilities.borrowed?.kind==='dash'&&!powerState.hover,'pad lends a dash')
+ player.yaw=Math.atan2(pos.x-target.x,pos.z-target.z)
+ key('ShiftLeft');tick(110);ok(abilities.chargeStage===2,'pad lends the full charge')
+ key('ShiftLeft',true);ok(!!powerState.dash&&!abilities.borrowed,'dash spends it')
  while(powerState.dash)tick()
- if(Math.hypot(pos.x-target.x,pos.z-target.z)>3.8||pos.y<target.y)misses.push([o.x,o.z,target.x,target.z,pos.x,pos.z,pos.y,target.y])
+ tick(150)
+ if(player.ground!==target)misses.push([o.x,o.z,target.x,target.z,pos.x,pos.z,pos.y,target.y])
  }
- console.log('Automatic targets',JSON.stringify(misses))
- ok(!misses.length,'missed auto dash '+JSON.stringify(misses))
+ console.log('Missed pad dashes',JSON.stringify(misses))
+ ok(!misses.length,'missed pad dash '+JSON.stringify(misses))
  spawn();findAll(8)
  ok(abilities.capacity===1,'dash does not grant storage')
  abilities.store('dash');key('ShiftRight');tick(107)
@@ -144,9 +196,9 @@ function harness(){
  region.selectedWorld=2;build(0)
  ok(abilities.capacity===1,'dash persisted')
  findAll(12)
- ok(abilities.capacity===2,'second puzzle storage reward')
+ ok(abilities.capacity===1,'run does not grant storage')
  for(const kind of ['jump','surf','dash'])abilities.store(kind)
- ok(abilities.stack.join()==='jump,surf','full storage refuses more')
+ ok(abilities.stack.join()==='dash','the newest takes the only slot')
  spawn();abilities.stack=['surf'];player.ground=seaFloor;pos.set(315,5,454);player.apex=player.camY=5;player.yaw=1.57
  tap('ShiftLeft')
  for(let j=0;j<20;j++)tick(4)
@@ -229,7 +281,7 @@ function harness(){
  region.selectedWorld=0;build(0);frame(previous)
  },
  equipped(){
- return paint.shell.color.getHex()===0x262451&&suit.children[0].material.map&&completed()===28&&abilities.capacity===2
+ return paint.shell.color.getHex()===0x262451&&suit.children[0].material.map&&completed()===28&&abilities.capacity===1
  }
  }
 }

@@ -97,7 +97,10 @@ export function createView({
   const { sky, sun } = lighting
 
   function updateSpeed(dt) {
-    const speed = powerState.dash ? 43 : park.riding ? 24 : Math.hypot(player.vx, player.vz)
+    const { flight, dome } = player
+    // Most of a steep wingsuit dive is straight down, so its speed counts that too.
+    const drop = dome || flight === 'opening' || flight === 'glide' ? player.vy : 0
+    const speed = powerState.dash ? 43 : park.riding ? 24 : Math.hypot(player.vx, player.vz, drop)
     $('speed').textContent = speed.toFixed(1)
     speedEffects(speed, session.paused || portal.cinematic ? 0 : dt)
   }

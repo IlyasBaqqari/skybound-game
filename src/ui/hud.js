@@ -2,15 +2,21 @@ import * as T from 'three'
 import { types, powerIcon } from '../player/abilities.js'
 import { mechanics } from '../core/mechanics.js'
 import { marks } from './gear.js'
-import { HARD_FALL, OPEN_SUIT, OPEN_CHUTE } from '../player/flight-limits.js'
+import { createPopup } from './popup.js'
+import { HARD_FALL, OPEN_SUIT, canopyTime, parachuteCarry } from '../player/flight-limits.js'
 
 const $ = (id) => document.getElementById(id)
 
+const routeWords = createPopup($('toast')),
+  sideWords = createPopup($('combo')),
+  toastTime = 1400
 let toastTimer
+// Words across the top about a route or a world. Nothing at all clears them at once.
 export function toast(msg) {
-  $('toast').textContent = msg
   clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => ($('toast').textContent = ''), 1400)
+  if (!msg) return routeWords.clear()
+  routeWords.show(msg, 'route')
+  toastTimer = setTimeout(() => routeWords.show(''), toastTime)
 }
 
 export function formatTime(t) {
@@ -27,9 +33,9 @@ export function drawProgress(score, elapsed, passed, total) {
     .forEach((b, i) => b.classList.toggle('active', i <= passed))
 }
 
-export function drawPowerButton(kind, flight, auto) {
+export function drawPowerButton(kind, flight) {
   const actionButton = $('activate')
-  actionButton.hidden = !kind || !!flight || !!auto
+  actionButton.hidden = !kind || !!flight
   if (kind && actionButton.dataset.power !== kind) {
     actionButton.dataset.power = kind
     actionButton.style.setProperty('--power', types[kind].color)
@@ -64,11 +70,11 @@ export function drawPractice(
   if (mode === 13 && nextGate > 64) {
     el.hidden = false
     el.textContent = launch
-      ? armed !== 'surf'
-        ? 'Collect gold, then purple'
-        : stack[1]
+      ? !armed
+        ? 'Collect purple, then gold'
+        : armed === 'surf' || surfTime
           ? 'Run to the ramp · Save Dash'
-          : 'Now collect purple'
+          : 'Now collect gold'
       : park.flying || usingPower
         ? 'Full Dash through the violet hoop'
         : 'Ride the ramp, then Dash'
@@ -216,7 +222,7 @@ export function drawPractice(
 }
 
 // Return the glider cue for the same target we projected onto the screen.
-export function drawTarget({ gate, pos, yaw, camera, crash, flight }) {
+export function drawTarget({ gate, pos, yaw, camera, crash, flight, speed }) {
   const marker = $('target')
   marker.hidden = true
   if (!gate) return false
@@ -243,8 +249,9 @@ export function drawTarget({ gate, pos, yaw, camera, crash, flight }) {
       ' m · ↓ ' +
       Math.round(drop) +
       ' m'
-    // The parachute drops almost straight down, so wait until the pad is close.
-    pull = !goal.pool && !goal.hoop && flight === 'glide' && dist < 19
+    // The parachute drops almost straight down once it's open, so wait until the suit will
+    // carry them to the pad, with a moment to react.
+    pull = !goal.pool && !goal.hoop && flight === 'glide' && dist < parachuteCarry(speed) + 4
   }
   const hint = goal.pool
     ? 'Splashdown'
@@ -273,14 +280,14 @@ function flightHint(context, state, canQueue, safeDrop) {
   const high = clearance > mechanics.flight.minHeight
   const left = (limit) => Math.max(0, limit - deploy).toFixed(1) + ' s'
   if (item === 'glider') {
-    if (flight === 'chute') return 'Paraglider · ' + left(OPEN_CHUTE)
+    if (flight === 'chute') return 'Paraglider · ' + left(canopyTime(dome))
     if (flight)
       return safeDrop ? 'Q · Close paraglider' : 'Paraglider open · Too high to close safely'
     if (boostJump && (canQueue || autoChute || high))
       return autoChute ? 'Q · Cancel paraglider' : 'Q · Paraglider at the top'
     return !ground && high ? 'Q · Paraglider' : ''
   }
-  if (dome) return flight === 'chute' ? 'Parachute · ' + left(OPEN_CHUTE) : 'Parachute open'
+  if (dome) return flight === 'chute' ? 'Parachute · ' + left(canopyTime(dome)) : 'Parachute open'
   if (flight === 'opening') return 'Wingsuit · ' + left(OPEN_SUIT)
   if (flight === 'glide') {
     if (gate?.pool) return 'Dive into the water'
@@ -307,6 +314,24 @@ function drawAltitude({ value, depth, showing, color, note }) {
   gauge.style.setProperty('--fill', upRail(value).toFixed(1) + '%')
   $('alt').textContent = (value < 10 ? value.toFixed(1) : Math.round(value)) + ' m'
   $('zone').textContent = note
+}
+
+// The gear button fills as a canopy opens, then flashes once when it's out. One that was already
+// open, as at an air checkpoint, doesn't flash.
+function showOpening(button, flight, share) {
+  const { chute } = button.dataset
+  let now = ''
+  if (flight === 'chute') {
+    now = 'opening'
+    button.style.setProperty('--share', Math.min(1, share))
+    button.onanimationend = flashed
+  } else if (flight === 'land') now = chute === 'opening' || chute === 'opened' ? 'opened' : 'open'
+  if (chute !== now) button.dataset.chute = now
+}
+
+// Leaving it marked would flash it again whenever the HUD came back, as after a pause.
+function flashed({ currentTarget }) {
+  if (currentTarget.dataset.chute === 'opened') currentTarget.dataset.chute = 'open'
 }
 
 export function drawFlight(context, state) {
@@ -346,27 +371,29 @@ export function drawFlight(context, state) {
       ? !canFly || (!autoChute && !canQueue && !chuteOn && clearance <= mechanics.flight.minHeight)
       : dome || (!ground && !suitOn))
   const on = item === 'glider' ? chuteOn || autoChute : prepared || !!flight
-  const name = item === 'glider' ? 'Paraglider' : suitOn ? 'Parachute' : 'Wingsuit'
-  if (item && button.dataset.item !== item) {
-    button.dataset.item = item
-    button.querySelector('svg').innerHTML = marks[item]
-    $('gearChip').querySelector('svg').innerHTML = marks[item]
+  // In the air, the wingsuit's button is for its parachute.
+  const mark = item === 'wingsuit' && (suitOn || dome) ? 'parachute' : item
+  const name = { glider: 'Paraglider', parachute: 'Parachute' }[mark] ?? 'Wingsuit'
+  if (item && button.dataset.mark !== mark) {
+    button.dataset.mark = mark
+    button.querySelector('svg').innerHTML = marks[mark]
+    $('gearChip').querySelector('svg').innerHTML = marks[mark]
   }
-  flightButton(button, on, on && !suitOn ? 'Stow ' + name.toLowerCase() : name)
+  flightButton(button, on, on && mark !== 'parachute' ? 'Stow ' + name.toLowerCase() : name)
+  for (const gear of [button, $('gearChip')])
+    showOpening(gear, flight, state.deploy / canopyTime(dome))
   $('gearChip').hidden = !item
   $('gearChip').classList.toggle('on', on)
   // There's still room to open it and be saved.
   $('gearChip').classList.toggle('saves', falling && !on && clearance > mechanics.flight.minHeight)
-  $('gearChip').querySelector('span').textContent = dome
-    ? 'Parachute open'
-    : prepared && !flight
-      ? 'Wingsuit ready'
-      : name
+  $('gearChip').querySelector('span').textContent =
+    dome && flight === 'land' ? 'Parachute open' : prepared && !flight ? 'Wingsuit ready' : name
   $('flowCharge').hidden = !flowReady || !!flight || swimming
 }
 
 export function drawFeedback(state) {
-  const { crash, flowFlash, action, actionTime, surfTime, runMessage, firstPerson } = state
+  const { crash, flowFlash, action, actionKind, actionTime, surfTime, runMessage, firstPerson } =
+    state
   $('boost').classList.toggle('injured', !!crash)
   $('boost').classList.toggle('burning', !!crash?.burning)
   // A wall hit flashes yellow before the usual red.
@@ -377,5 +404,5 @@ export function drawFeedback(state) {
     : flowFlash > 0
       ? Math.sin(Math.PI * (flowFlash / 0.78) ** 3)
       : 0
-  $('combo').textContent = actionTime > 0 && (!surfTime || runMessage) ? action : ''
+  sideWords.show(actionTime > 0 && (!surfTime || runMessage) ? action : '', actionKind)
 }

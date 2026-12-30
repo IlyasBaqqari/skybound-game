@@ -71,25 +71,24 @@ export function createLanding({
   function mantle(dt) {
     const c = player.climb
     c.t = Math.min(1, c.t + dt / c.duration)
-    const { smoothstep, lerp } = T.MathUtils
+    const { lerp } = T.MathUtils
     // Up the face first, then over the top, so the body never passes through the edge. The
     // climb picks up whatever speed they arrived with and eases out at the top.
-    const high = smoothstep(c.rise, 0.85, 1.25),
+    const { high, wait } = c,
       rising = lerp(0.54, 0.8, high),
       at = Math.min(1, c.t / rising),
       push = T.MathUtils.clamp((c.lift * c.duration * rising) / c.rise, 0.5, 2.2),
       up = at * at * (3 - 2 * at) + push * at * (1 - at) ** 2,
       // Forward pace joins the run's on both sides, so nothing lurches as they stand up.
-      wait = 0.25 * high,
       along = Math.max(0, (c.t - wait) / (1 - wait)),
-      pace = (Math.hypot(player.vx, player.vz) * c.duration * (1 - wait)) / c.travel,
+      pace = (-(player.vx * c.nx + player.vz * c.nz) * c.duration * (1 - wait)) / c.travel,
       over =
         along * along * (3 - 2 * along) +
         pace * (along ** 3 - along * along) +
         0.55 * pace * (1 - high) * (along ** 3 - 2 * along * along + along)
     pos.y = lerp(c.y, c.top, up) + 0.1 * (1 - high) * Math.sin(Math.PI * c.t) ** 2
-    pos.x = c.from.x - c.nx * c.travel * Math.min(1, over)
-    pos.z = c.from.z - c.nz * c.travel * Math.min(1, over)
+    pos.x = c.from.x - c.nx * c.travel * Math.min(1, over) + c.side.x * c.t
+    pos.z = c.from.z - c.nz * c.travel * Math.min(1, over) + c.side.z * c.t
     player.camY = T.MathUtils.damp(player.camY, pos.y, 10, dt)
     // Turn part of the way to the ledge. They keep heading wherever they were going.
     const out = player.vx * c.nx + player.vz * c.nz,
@@ -101,7 +100,7 @@ export function createLanding({
       }
     const angle = Math.atan2(-way.x, -way.z) - runner.rotation.y
     runner.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 12)
-    // Hands plant on the platform just inside its lip, either side of the runner.
+    // Hands plant on the platform just inside its lip, either side of where the runner is by then.
     const yaw = runner.rotation.y,
       right = { x: Math.cos(yaw), z: -Math.sin(yaw) },
       // Only the part of it that runs along the lip.
@@ -118,8 +117,8 @@ export function createLanding({
       poses.stride(player.phase, speed)
     } else
       poses.climb(c.t, high, c.lead, (k) => ({
-        x: c.from.x - c.nx * (c.lip + 0.09) + k * (right.x - off * c.nx) * 0.36,
-        z: c.from.z - c.nz * (c.lip + 0.09) + k * (right.z - off * c.nz) * 0.36,
+        x: c.from.x + c.side.x * 0.35 - c.nx * (c.lip + 0.09) + k * (right.x - off * c.nx) * 0.36,
+        z: c.from.z + c.side.z * 0.35 - c.nz * (c.lip + 0.09) + k * (right.z - off * c.nz) * 0.36,
         y: c.p.y + 0.05,
       }))
     if (c.t === 1) {

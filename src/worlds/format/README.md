@@ -38,7 +38,7 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `routes` | `name`, `skill` and `steps`. A step is `{ "object": "deck-1" }` for a platform, or has its own `id` and `at` on open ground. Add `"checkpoint": true` to save progress there. See [steps](#steps) |
 | `puzzle` | `name`, `reward` (`jump`, `dash`, `surf` or `null`) and 4, 8 or 12 `pieces` with an optional `hint` |
 | `gear` | Crates with equipment inside: `id`, `at` and `item`, which is `glider` or `wingsuit`. One of each at most |
-| `collectibles`, `pickups` | `id` and `at`. Pickups also have a `kind`: `Jump`, `Dash`, `Run` or `Flow bolt` |
+| `collectibles`, `pickups` | `id` and `at`. Pickups also have a `kind`: `Jump`, `Dash`, `Run` or `Flow bolt`. Powers can have `"essential": true`, which brings them back quickly even with the badge, and Jump and Dash `"fullCharge": true`, which lends level II beside them |
 | `platforms`, `props` | `style` is a key in [styles.js](styles.js). Both can have a `material`, `color`, `sideColor`, `effect` and [`form`](#form). Platforms can also have `guides`, `ink`, `arrows` and `paint`, and props `"solid": true` and `"repeat": true`, which fills their size with whole copies |
 | `pieces` | Land pieces, which join into each other. See [land pieces](#land-pieces) |
 | `terrain` | Older land shapes, which Studio no longer adds. See [terrain](#terrain) and [materials](#materials) |

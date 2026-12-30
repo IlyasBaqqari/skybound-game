@@ -20,10 +20,12 @@ export function createRecovery({
   resetInput,
   effects,
   feedback,
+  notice,
   pos,
   transition,
   spray,
   takeoff,
+  collect,
   chase,
   park,
   abilities,
@@ -48,6 +50,7 @@ export function createRecovery({
   function clearFlight(keepReady = false) {
     player.flight = ''
     player.deploy = 0
+    player.lean = player.steep = player.bank = player.bankRate = 0
     player.dome = false
     player.prepared = keepReady && player.prepared
     ready.visible = player.prepared
@@ -159,7 +162,7 @@ export function createRecovery({
   // and ends where they last stood.
   function fallAway() {
     if (transition.wipe || player.crash || race.won) return
-    feedback('Fell too far', 1.2)
+    notice('Fell too far', 1.2)
     requestRespawn(true)
     transition.fell = true
   }
@@ -169,6 +172,7 @@ export function createRecovery({
     effects.victoryLeft = 0
     spray.clear()
     takeoff.clear()
+    collect.clear()
     calmFlow()
     chase.bankPitch = 0
     park.reset()
@@ -187,14 +191,14 @@ export function createRecovery({
     powerState.dash = null
     powerState.boostJump = powerState.autoChute = false
     abilities.charge = null
-    abilities.auto = null
-    if (session.mode) {
-      abilities.stack.length = 0
-      for (const p of abilities.items) {
+    abilities.loseBorrow()
+    if (session.mode) abilities.stack.length = 0
+    // A world's essential ones are ready again too, so a missed jump can be retried at once.
+    for (const p of abilities.items)
+      if (session.mode || p.essential) {
         p.cooldown = 0
         p.claimed = false
       }
-    }
     transition.wipe = 0
     transition.spawns = (transition.spawns ?? 0) + 1
     transition.returning = false
@@ -238,7 +242,6 @@ export function createRecovery({
       for (const p of route) if (p.airLine) p.airIndex = 0
     }
     if (p.kind === 'portal' || p.surface?.kind === 'portal') portal.suppressUntilExit()
-    for (const item of abilities.items) item.receive = false
     const heading =
       session.mode || p.kind === 'portal' || p.facing || rerun
         ? p.heading || 0
@@ -272,9 +275,10 @@ export function createRecovery({
       player.deploy = OPEN_SUIT
       player.prepared = suit.visible = true
       spread(1)
-      player.vx = -25 * Math.sin(player.yaw)
-      player.vz = -25 * Math.cos(player.yaw)
-      player.vy = -7
+      const { wingsuitSpeed, wingsuitSink } = mechanics.flight
+      player.vx = -wingsuitSpeed * Math.sin(player.yaw)
+      player.vz = -wingsuitSpeed * Math.cos(player.yaw)
+      player.vy = -wingsuitSink
     }
   }
   return { clearFlight, nearSummit, wreck, tumble, requestRespawn, fallAway, spawn }

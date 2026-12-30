@@ -36,7 +36,6 @@ export function createSwimming({
     powerState.dash = null
     powerState.boostJump = powerState.autoChute = false
     abilities.charge = null
-    abilities.auto = null
     clearFlight(true)
     park.reset()
     powerState.floating = powerState.coasting = powerState.dashCarry = false

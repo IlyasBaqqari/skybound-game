@@ -1,8 +1,11 @@
 import * as T from 'three'
 import { makeCrate } from '../cosmetics/crate.js'
-import { column } from '../effects/column.js'
-import { kinds, particlePool } from '../effects/particles.js'
+import { beacon, beaconParticles, beamStrength, drawBeacon } from '../effects/beacons.js'
+import { particlePool } from '../effects/particles.js'
 import { items } from '../player/equipment.js'
+
+const light = { ring: 0xffe08a, glint: 0xffe9a0 },
+  foot = { x: 0, y: 0, z: 0 }
 
 // One crate on show, with its light and glints.
 function createCrate(scene) {
@@ -11,26 +14,17 @@ function createCrate(scene) {
   scene.add(root)
   const { crate } = makeCrate()
   crate.scale.setScalar(0.85)
-  const beam = column(0xffd45c)
-  beam.scale.set(1.9, 0.8, 1.9)
-  const motes = particlePool(root, 20)
+  const beam = beacon(0xffd45c, 0.8)
+  const motes = particlePool(root, beaconParticles)
   root.add(crate, beam)
   return {
     root,
-    draw(time) {
+    draw(time, pos) {
+      beam.material.opacity = beamStrength(pos.distanceTo(root.position))
       crate.rotation.y = time * 0.9
       crate.position.y = 1.35 + 0.12 * Math.sin(time * 2)
       motes.begin()
-      for (let i = 0; i < 2; i++) {
-        const t = (time * 0.4 + i / 2) % 1
-        motes.put(kinds.ring, 0, 0.1, 0, 0.8 + 1.1 * t, 0xffe08a, Math.min(1, 4 * t), t, i, 1)
-      }
-      for (let i = 0; i < 16; i++) {
-        const a = i * 2.4 + time * 0.7,
-          t = (time * 0.3 + i * 0.618) % 1
-        const size = 0.15 * Math.sin(Math.PI * t)
-        motes.put(kinds.glint, 1.1 * Math.sin(a), 0.2 + 2.6 * t, 1.1 * Math.cos(a), size, 0xffe9a0)
-      }
+      drawBeacon(motes, foot, time, light)
       motes.end()
     },
   }
@@ -87,8 +81,8 @@ export function createFinds({
       if (!equipment.find(found.id)) equipment.select(found.id)
       onFind(found.id)
     },
-    draw(time) {
-      for (const { crate } of waiting) crate.draw(time)
+    draw(time, pos) {
+      for (const { crate } of waiting) crate.draw(time, pos)
     },
   }
 }

@@ -166,6 +166,11 @@ Choose an audio file up to 32 MiB as a local reference track. Set volume and loo
 
 In a world, place a start, a portal and enough collectibles to meet the goal. The two rule sets allow up to 300 or 500 items. Keep objects inside the world boundary. Choosing an existing start, portal or equipment crate takes you to it. Each world can have one paraglider crate and one wingsuit crate. Place Jump, Dash, Run or Flow bolt pickups where players need them.
 
+Each power has its own switches, and the original ones in the game's worlds have them too:
+
+- **Needed to progress:** it comes back soon after it's used, even once the player has its badge. Leave it off for extras, which then take 30 seconds.
+- **Lends the full charge:** charging beside it, or anywhere on its deck, reaches level II whatever the player's badge. Super Run has no charge, so it doesn't have this one.
+
 Place the first puzzle piece to reveal the puzzle name, reward and hints. Use 4, 8 or 12 pieces and give each a clue. A puzzle can grant a power or have no extra reward. Missing hints are advisory. An incomplete puzzle blocks adding the world to the game.
 
 World settings control collectible shape, tint and scale. To move a collectible in a full legacy world, choose **Key items → Collectible**, select the existing item and click its destination. This preserves its ID and reward ownership.
@@ -194,7 +199,7 @@ Open **World → Playtest** or **Level → Playtest**. Studio remembers the prof
 
 | Baseline | Useful for |
 | --- | --- |
-| All unlocked | Default. Try the complete collection, gear and three slots |
+| All unlocked | Default. Try the complete collection, gear and two slots |
 | New player | Test a clean Playground after onboarding |
 | At Saffron Rift | Test the first portal milestone |
 | At Solara Isles | Test arrival in the third world |

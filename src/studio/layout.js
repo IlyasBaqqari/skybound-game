@@ -1,4 +1,5 @@
 import { tips } from '../worlds/format/brush.js'
+import { mechanics } from '../core/mechanics.js'
 import { types as powers } from '../player/abilities.js'
 import { items } from '../player/equipment.js'
 import { guides, pathStyles, pickupName, rules, sizes } from '../worlds/format/format.js'
@@ -33,8 +34,8 @@ const slider = (id, name, min, max, value, step = 1) =>
 // Covers a huge range, with as much of the handle's travel for small sizes.
 const wideSlider = (id, name, min, max, value) =>
   `<label class="slide"><span>${name}<output id="${id}Out"></output></span><input type="range" id="${id}" data-log data-min="${min}" data-max="${max}" data-value="${value}"></label>`
-const toggle = (id, text, on = false) =>
-  `<label class="check"><span>${text}</span><input id="${id}" type="checkbox"${on ? ' checked' : ''}></label>`
+const toggle = (id, text, on = false, more = '') =>
+  `<label class="check"${more}><span>${text}</span><input id="${id}" type="checkbox"${on ? ' checked' : ''}></label>`
 const colour = (id, name, resetId, more = '') =>
   `<div class="pick"${more}><span>${name}</span><button id="${resetId}" title="Use the original colour">Reset</button><input id="${id}" type="color" aria-label="${name}"></div>`
 const iconButton = (id, name, title, text = '') =>
@@ -356,6 +357,9 @@ const inspector = `
  <h3 id="sizeTitle">Size (m)</h3><div class="triple" id="dimensions">${axis('w', 'Width')}${axis('h', 'Height')}${axis('d', 'Depth')}</div>
  <h3>Rotation (°)</h3><div class="triple">${axis('pitch', 'Pitch', ' id="pitchField"')}${axis('yaw', 'Yaw')}${axis('roll', 'Roll', ' id="rollField"')}</div></div></div>
  <label id="hintField">Hint<input id="pieceHint" maxlength="120" placeholder="Where to look"></label>
+ <div id="powerFlags"><h3>Pickup</h3>
+ ${toggle('essential', 'Needed to progress', false, ' id="essentialField" title="Comes back soon after it’s used, even once its badge is earned. Others take ' + mechanics.pickups.powerReturn + ' seconds"')}
+ ${toggle('fullCharge', 'Lends the full charge', false, ' id="fullChargeField" title="Charges to level II beside it, whatever the player’s badge"')}</div>
  <div id="switchBox">
  <label id="solidField" class="check"><span>Solid</span><input type="checkbox" id="solid"></label>
  <label id="repeatField" class="check"><span>Add copies instead of stretching</span><input id="repeat" type="checkbox"></label>

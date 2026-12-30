@@ -1,6 +1,7 @@
 import { nextWorld, worlds } from '../worlds/registry.js'
 import { mechanics } from '../core/mechanics.js'
 import { toast } from '../ui/hud.js'
+import { boltColor, ringColor } from '../worlds/shared/tokens.js'
 
 export function createPickups({
   effects,
@@ -25,6 +26,7 @@ export function createPickups({
   controls,
   closet,
   finds,
+  collect,
 }) {
   const { requestRespawn } = recovery
 
@@ -60,6 +62,7 @@ export function createPickups({
       ) {
         abilities.gain(mechanics.flow.boltPoints)
         tide.reveal()
+        collect.take(b.o.position, boltColor, 'bolt')
         effects.flowFlash = 0.78
         b.cooldown = 24
       }
@@ -71,6 +74,7 @@ export function createPickups({
     if (!r.visible) return
     r.visible = false
     race.score++
+    collect.take(r.position, r.area?.color ?? ringColor)
     update()
     if (r.area) r.area.found++
     const { goal, token } = worlds[region.worldIndex]

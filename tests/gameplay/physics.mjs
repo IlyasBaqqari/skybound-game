@@ -151,12 +151,74 @@ function run(){
  setup(35,1,19.4,null);player.vz=-14;keys.add('KeyW');player.buffer=.15;tick()
  assert(player.climb&&player.climb.p===lip&&!player.kicked&&!player.buffer,'prioritize vault')
  tick(48);assert(player.ground===lip&&player.vz< -11,'carry through vault')
- setup(35,.5,19.4,null);player.vz=-12;keys.add('KeyW');player.buffer=.15;tick()
+ setup(35,.1,19.4,null);player.vz=-12;keys.add('KeyW');player.buffer=.15;tick()
  assert(player.kicked&&!player.climb&&player.vz>8,'kick above reach')
+ // Running along a lip, a vault carries on along it instead of pulling the runner straight in.
+ {const wide=lip.w;lip.w=14;collision.indexPlatforms()
+ setup(31,1.2,19.4,null);player.yaw=-1.3;player.vx=10.6;player.vz=-2.9;keys.add('KeyW');tick()
+ const c=player.climb;assert(c,'glancing vault');const {x,z}=c.from
+ for(let n=0;n<90&&player.climb;n++)tick()
+ assert(player.ground===lip&&pos.x-x>2.5&&z-pos.z<1.6,'glancing vault keeps its line')
+ // Anything standing on the platform stops it going further in.
+ const crate={x:35,z:16,w:14,d:2,kind:'deck',y:19};platforms.push(crate);collision.indexPlatforms()
+ setup(35,1.2,19.4,null);player.vz=-14;keys.add('KeyW');tick();assert(player.climb,'vault before a crate')
+ for(let n=0;n<90&&player.climb;n++)tick();assert(pos.z>17.2,'vault stops short of a crate')
+ platforms.pop();lip.w=wide;collision.indexPlatforms()}
  lip.y=14.8
  setup(35,0,20);setTouchSprint(true);keys.add('KeyW');player.pace=1;player.vz=-15;tick(13)
  assert(player.ground===lip&&player.vz< -14.8&&!player.climb,'automatic step')
  platforms.pop();collision.indexPlatforms()
+ // Holding forward against a wall a little off square faces it and stays put, on foot or in a
+ // jump. Coming in at a real angle still slides along it.
+ {const wall={x:35,z:15,w:30,d:4,kind:'deck',y:24};platforms.push(wall);collision.indexPlatforms()
+ const press=(yaw,jump)=>{setup(35,0,18.2);player.yaw=runner.rotation.y=yaw;keys.add('KeyW');tick(60)
+ if(jump)player.buffer=.15;const {x}=pos;let turned=0
+ for(let i=0;i<36;i++){tick();turned=Math.max(turned,Math.abs(runner.rotation.y-yaw))}
+ return {turned,slid:Math.abs(pos.x-x)}}
+ for(const jump of [false,true]){
+ for(const yaw of [.1,-.2,.4]){const {turned,slid}=press(yaw,jump);assert(turned<.45&&slid<.03,'face a wall '+[yaw,jump,turned,slid])}
+ assert(press(1,jump).slid>1.5,'slide along a wall')}
+ platforms.pop();collision.indexPlatforms()}
+ // Walking or running into a waist-high ledge climbs it, and never just lifts the runner onto it.
+ {const deck={x:35,z:17,w:8,d:4,kind:'bridge',y:15.3};platforms.push(deck);collision.indexPlatforms()
+ const walk=(y,n)=>{deck.y=y;setup(35,0,20.4);keys.add('KeyW');for(let i=0;i<n&&!player.climb;i++)tick()}
+ walk(15.3,60);assert(player.climb?.p===deck,'climb on foot')
+ for(let i=0;i<90&&player.climb;i++)tick();assert(player.ground===deck,'climb on foot ends on top')
+ walk(15.6,60);assert(!player.climb&&pos.y<14.1,'too high to climb on foot')
+ // A jump reaches a much higher edge with their arms up, holding forward or not. With room
+ // underneath, they still end up on top of it.
+ for(const [held,z] of [[true,20.4],[true,19.7],[false,19.8],[false,19.4]]){
+ deck.y=17.6;setup(35,0,z);runner.rotation.y=0;player.buffer=.15;if(held)keys.add('KeyW')
+ let up=false;for(let i=0;i<150&&player.ground!==deck;i++){tick();up||=player.reaching}
+ assert(up&&player.ground===deck,'reach a high ledge '+(held?'forward ':'still ')+z)}
+ // Straight up under the middle of it, their head stops at the beams.
+ deck.y=16.8;setup(35,0,17);player.buffer=.15;let top=0
+ for(let i=0;i<120;i++){tick();top=Math.max(top,pos.y)}
+ assert(player.ground!==deck&&pos.y<14.1&&top>14.05&&top<14.6,'the underside stops a jump')
+ // Too narrow to stop on: they carry on over it at the speed they came.
+ Object.assign(deck,{w:6,d:1.3,kind:'deck',y:15.1});collision.indexPlatforms()
+ setup(35,0,21);setTouchSprint(true);keys.add('KeyW');player.pace=1;player.vz=-15
+ let climbed=false,jump=0;for(let i=0;i<90;i++){const y=pos.y;tick();climbed||=!!player.climb;jump=Math.max(jump,pos.y-y)}
+ assert(climbed&&jump<.2&&pos.z<16&&player.vz< -13,'vault a bench')
+ // A Super Jump goes under a deck far overhead, and there's no wall in the air to kick off.
+ platforms.pop();const high={x:35,z:17,w:12,d:6,kind:'bridge',y:34};platforms.push(high);collision.indexPlatforms()
+ setup(35,0,21.5);keys.add('KeyW');powerState.boostJump=true;player.ground=null;player.grace=0;player.vy=46;player.vz=-9
+ for(let i=0;i<30;i++){if(i===8)player.buffer=.15;tick()}
+ assert(!player.kicked&&pos.z<20&&player.vz< -8,'under a high deck')
+ powerState.boostJump=false
+ // A ledge with no room to stand on it is still a wall to kick off.
+ Object.assign(high,{w:8,d:4,kind:'deck',y:40})
+ const plinth={x:35,z:17,w:8,d:4.4,kind:'deck',y:16};platforms.push(plinth);collision.indexPlatforms()
+ for(const late of [0,4,8]){
+ setup(35,.4,19.9,null);player.apex=pos.y;player.vz=-8;player.vy=2;keys.add('KeyW');tick(6+late);player.buffer=.1;tick(4)
+ assert(player.kicked&&!player.climb&&player.vz>4,'kick off a wall with a plinth '+late)}
+ // So is what holds up a ledge that's still overhead.
+ Object.assign(high,{y:17.7,bottom:17.1});Object.assign(plinth,{d:4,y:17.1});collision.indexPlatforms()
+ setup(35,0,19.35);keys.add('KeyW');player.buffer=.15;tick(5)
+ assert(player.vy>3&&!player.kicked&&pos.y+1.96<high.bottom,'under a ledge')
+ player.buffer=.1;tick(3);assert(player.kicked,'kick off the wall under a ledge')
+ platforms.pop()
+ platforms.pop();collision.indexPlatforms()}
  // Running downhill at the lip of High Peak should also prime an edge jump.
  let ridge=false
  for(let z=-204;z<-150;z+=2){
@@ -345,7 +407,7 @@ function run(){
  assert(player.flight==='opening','summit launch')
  tick(181);assert(player.flight==='glide','flight')
  keys.clear();tick(320)
- useEquipment();assert(gear.dome.visible,'released from the pack');tick(47);assert(player.flight==='chute','still gathered before safe landing')
+ useEquipment();assert(gear.dome.visible,'released from the pack');tick(Math.round(OPEN_DOME*120)-1);assert(player.flight==='chute','still gathered before safe landing')
  tick(1);assert(player.flight==='land','safe exactly at full span')
  for(let n=0;n<8000&&player.flight;n++)tick()
  assert(!player.crash&&(player.ground||player.swimming)&&!player.flight,'safe landing')

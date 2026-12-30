@@ -8,7 +8,7 @@ const LIFE = 0.62
 // How far a ghost's shape reaches beyond its joints, in metres.
 const FLESH = 0.6
 
-const skinned = (pars, move) => `#include <common>
+export const skinned = (pars, move) => `#include <common>
 #include <skinning_pars_vertex>
 varying vec3 n,v;
 ${pars}
@@ -31,6 +31,9 @@ const outline = (whole) => {
   husk(s, whole)
   return s.finish(true).whole
 }
+let soft
+// The runner melted into one soft shape, shared by everything that glows round them.
+export const envelopeShape = () => (soft ??= outline(true))
 
 // Super Run's light: a golden aura that clings to the runner and streams off them, and
 // yellow ghosts of where they were a moment ago.
@@ -63,7 +66,7 @@ export function createSpeedAura(scene, body) {
 
   // Two envelopes, one tight and bright and one loose and soft. Only their far sides are
   // drawn, so they surround the runner without covering them.
-  const envelope = outline(true)
+  const envelope = envelopeShape()
   const envelopes = [
     [0.045, 0.34, 0.95, 0.6],
     [0.13, 0.95, 0.6, 0.5],

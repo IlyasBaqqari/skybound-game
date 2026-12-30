@@ -18,6 +18,8 @@ import { createTerrain } from './worlds/shared/terrain.js'
 import { createPlayer } from './player/state.js'
 import { waterSpray } from './effects/spray.js'
 import { createTakeoff } from './effects/takeoff.js'
+import { createCollect } from './effects/pickup-burst.js'
+import { createPowerGlow } from './effects/power-glow.js'
 import { createDamp } from './effects/damp.js'
 import { cutAhead } from './cosmetics/cutting.js'
 import { createFeedback } from './effects/feedback.js'
@@ -107,7 +109,7 @@ const loading = await createLoading({ tip: !inStudio })
 // Live state is shared by reference. Position stays on the runner.
 const session = { mode: 0, paused: false }
 const signals = createFeedback()
-const { effects, feedback } = signals
+const { effects, feedback, notice } = signals
 const $ = (id) => document.getElementById(id)
 const display = createRenderer()
 const { scene, camera, renderer } = display
@@ -216,6 +218,7 @@ const bolts = []
 const abilities = new Abilities(world)
 const actor = createPlayer(avatar, abilities)
 const { player, powerState, pos } = actor
+const collect = createCollect(scene, pos)
 const tide = createTide(
   scene,
   () => {
@@ -227,8 +230,12 @@ const tide = createTide(
   (kind) => abilities.turnsAway(kind),
   avatar.light,
   avatar.speedAura,
+  (at, tint) => collect.take(at, tint, 'piece'),
+  { camera, inside: () => firstPerson.on },
 )
 const spares = createSpares({ region: terrain.region, session, abilities })
+const powerGlow = createPowerGlow(avatar.body, () => firstPerson.on)
+abilities.onTake = powerGlow.take
 const chargeFX = chargeEffect(runner, avatar.body, avatar.light, createBoom(scene))
 
 const decks = createPlatforms({
@@ -289,6 +296,7 @@ const navigation = createNavigation({
 })
 const input = createControls({ powerState, player, pos, abilities, $, session })
 const { cancelHold, resetInput, resume, keys, controls, forwardPress } = input
+const kit = createKit({ equipment, abilities, tide, actor, session, suit })
 const {
   portal,
   closet,
@@ -324,7 +332,7 @@ const {
   camera,
   equipment,
   badges: abilities.badges,
-  kit: createKit({ equipment, abilities, tide, actor, session, suit }),
+  kit,
 })
 const finds = createFinds({
   scene,
@@ -363,10 +371,12 @@ const recovery = createRecovery({
   resetInput,
   effects,
   feedback,
+  notice,
   pos,
   transition,
   spray,
   takeoff,
+  collect,
   chase,
   park,
   abilities,
@@ -382,7 +392,7 @@ const recovery = createRecovery({
   portal,
 })
 
-const { changeMode, menu, openOutfits, openChart } = createMenu({
+const { changeMode, menu, openOutfits, swapGear, openChart } = createMenu({
   tour,
   journey,
   session,
@@ -394,6 +404,8 @@ const { changeMode, menu, openOutfits, openChart } = createMenu({
   effects,
   resetInput,
   closet,
+  kit,
+  notice,
   tide,
   abilities,
   rings,
@@ -426,6 +438,7 @@ const pickupSystem = createPickups({
   controls,
   closet,
   finds,
+  collect,
 })
 const { takeRing, collectRings } = pickupSystem
 const gates = createGates({
@@ -467,11 +480,8 @@ const surf = createSurf({
   powerState,
   chargeFX,
   feedback,
-  session,
   player,
   pos,
-  holdPower: () => holdPower(),
-  hoverStep: (value) => hoverStep(value),
   avatar,
   seaFloor,
   water,
@@ -494,6 +504,7 @@ const charging = createCharging({
   portal,
   cancelHold,
   feedback,
+  notice,
   race,
   startSurf,
   chargeFX,
@@ -501,7 +512,6 @@ const charging = createCharging({
   plotDash,
   dashTilt,
 })
-const { holdPower, hoverStep } = charging
 const landing = createLanding({
   pos,
   powerState,
@@ -545,6 +555,7 @@ const flightGearControls = createFlight({
   platforms,
   collision,
   feedback,
+  notice,
   powerState,
   endSurf,
   player,
@@ -584,6 +595,7 @@ const levelCourse = createCourse({
   recovery,
   gates,
   feedback,
+  notice,
 })
 const { turn, boundaries } = createEdges({
   player,
@@ -599,7 +611,7 @@ const { turn, boundaries } = createEdges({
   beginGuide,
   powerState,
   region,
-  feedback,
+  notice,
   abilities,
 })
 const { stepSpecial } = createSpecialMoves({
@@ -651,6 +663,7 @@ const { step } = createSimulation({
   water,
   spray,
   takeoff,
+  collect,
   damp: createDamp({ scene, spray, avatar, pos, player, fieldFloor, surface, water }),
   fieldFloor,
   region,
@@ -805,6 +818,7 @@ bindInput({
   tour,
   closet,
   openOutfits,
+  swapGear,
   resume,
   forwardPress,
   keys,
@@ -834,6 +848,7 @@ const { dashTrail, showDashAim } = aim
 const { speedEffects } = createSpeedEffects({
   chargeFX,
   drawAura: flowAura(runner, avatar.light),
+  powerGlow,
   abilities,
   chase,
   powerState,
@@ -1145,7 +1160,7 @@ function frame(now) {
     acc -= steps / 120
     while (steps-- > 0 && !session.paused) step(1 / 120)
     animate(now)
-    finds.draw(now * 0.001)
+    finds.draw(now * 0.001, pos)
   }
 
   // The world stands still behind a menu, so there's no need to keep drawing it. The last
@@ -1183,7 +1198,7 @@ if (inStudio) {
       build,
       actor,
       recovery,
-      feedback,
+      notice,
       platforms,
       collision,
       geometry,

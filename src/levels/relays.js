@@ -42,7 +42,7 @@ export function createRelays({ race, decks, route, geometry, blocks, abilities, 
       arrow.rotation.y = -angle
       if (prev !== race.start)
         chevron(arrow, landing ? color : navy, 0, -prev.w * 0.31, 0.58, 1.48, 0.04, 0.35, 0.52)
-      if (launch) abilities.place(move, x, y, z, p)
+      if (launch) abilities.placeLaunch(move, p)
       if (landing) {
         p.required = move
         prev.launch = move === 'jump' ? 'Jump ' + lift + ' m up' : 'Dash ' + gap + ' m from edge'
@@ -143,7 +143,7 @@ export function createRelays({ race, decks, route, geometry, blocks, abilities, 
         0.35,
         0.52,
       )
-      if (launch) abilities.place(kind, x, y, z, p)
+      if (launch) abilities.placeLaunch(kind, p)
       if (landing) {
         p.required = kind
         p.airMove = true

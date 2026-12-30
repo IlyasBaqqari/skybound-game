@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { worlds } from '../worlds/registry.js'
+import { flagsFor } from '../worlds/format/format.js'
 import { editMatrix, fixed, matchEdits, worldEdits } from '../worlds/shared/edits.js'
 
 const rounded = (values, places) => values.map((v) => +v.toFixed(places) || 0)
@@ -21,7 +22,9 @@ function toEdits(native, draft) {
     const turn = rounded([o.pitch || 0, o.yaw || 0, o.roll || 0], 2)
     const turned = turn.some((n) => n % 360)
     if (o.hideMarks && !o.removed) skip('Hidden markings stay in Studio')
-    if (same && !turned && !o.removed) continue
+    // Only what differs from how it was built.
+    const flags = flagsFor(b.kind).filter((flag) => (o[flag] ?? b[flag]) !== b[flag])
+    if (same && !turned && !o.removed && !flags.length) continue
     const reason = fixed(r.type)
     if (reason) {
       skip(reason)
@@ -44,6 +47,7 @@ function toEdits(native, draft) {
       const scale = rounded([o.w / b.w, o.h / b.h, o.d / b.d], 4)
       if (scale.some((n) => n !== 1)) edit.scale = scale
       if (turned) edit.turn = turn
+      for (const flag of flags) edit[flag] = o[flag]
     }
     edits.push(edit)
   }
@@ -69,6 +73,7 @@ export function fromEdits(native, world) {
         [pitch, yaw, roll] = edit.turn ?? [0, 0, 0]
       Object.assign(o, new T.Vector3(o.x, o.y, o.z).applyMatrix4(matrix))
       Object.assign(o, { w: o.w * scale.x, h: o.h * scale.y, d: o.d * scale.z, pitch, yaw, roll })
+      for (const flag of flagsFor(o.kind)) o[flag] = edit[flag] ?? o[flag]
     }
     edits[o.id] = o
   }

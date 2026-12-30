@@ -17,6 +17,7 @@ export function createCharging({
   portal,
   cancelHold,
   feedback,
+  notice,
   race,
   startSurf,
   chargeFX,
@@ -71,8 +72,8 @@ export function createCharging({
     let nextY = h.base + lift
     // A charged rise must respect the same overhead arches as a normal jump.
     for (const p of localPlatforms()) {
-      if (p.bottom === undefined || !inside(p)) continue
       const base = baseAt(p, pos)
+      if (base === undefined || !inside(p)) continue
       if (pos.y + HEAD_HEIGHT > base + 0.001) continue
       if (nextY + HEAD_HEIGHT >= base) {
         nextY = base - HEAD_HEIGHT
@@ -125,13 +126,12 @@ export function createCharging({
   function pressJump() {
     if (
       (powerState.hover || powerState.airCharge) &&
-      !abilities.auto &&
       !session.paused &&
       !transition.wipe &&
       !portal.busy
     ) {
       cancelHold()
-      feedback('Cancelled', 0.42)
+      notice('Cancelled', 0.42)
       return
     }
     if (
@@ -186,18 +186,15 @@ export function createCharging({
         abilities.charge = 0
         return
       }
-      feedback('Super Jump needs solid ground', 0.8, true)
+      notice('Super Jump needs solid ground', 0.8, true)
       return
     }
     if (powerState.hoverSpent && !player.ground) {
-      feedback('Land before charging again', 0.8, true)
+      notice('Land before charging again', 0.8, true)
       return
     }
     powerState.powerHold = source
-    const { ground } = player
-    abilities.lent = abilities.items.some(
-      ({ kind, pad }) => pad && pad === ground && kind === abilities.armed,
-    )
+    abilities.lent = !!player.ground && abilities.lends(player.ground, pos)
     abilities.charge = 0
     holdPower()
     hoverStep(0)
@@ -215,7 +212,7 @@ export function createCharging({
   // while charging never banks by accident.
   function bankJump(moving) {
     const h = powerState.hover
-    if (abilities.auto || abilities.armed !== 'jump' || abilities.level('jump') < 3) return false
+    if (abilities.armed !== 'jump' || abilities.level('jump') < 3) return false
     if (abilities.chargeStage < 2) return false
     if (!moving) h.still = true
     if (!moving || !h.still) return false
@@ -229,14 +226,20 @@ export function createCharging({
   }
   function tickBank(dt) {
     if (!powerState.banked) return
-    powerState.banked = Math.max(0, powerState.banked - dt)
-    if (powerState.banked) return
+    if (powerState.banked > dt) {
+      powerState.banked -= dt
+      return
+    }
+    spendBank()
+    notice('Banked jump lost', 0.9, true)
+  }
+  // Spent while it still counts as banked, so a borrowed power isn't taken in its place.
+  function spendBank() {
     abilities.spend()
-    feedback('Banked jump lost', 0.9, true)
+    powerState.banked = 0
   }
   function launchBanked() {
-    powerState.banked = 0
-    abilities.spend()
+    spendBank()
     abilities.burst('jump')
     chargeFX.fire('jump', 1)
     player.ground = null
@@ -259,9 +262,9 @@ export function createCharging({
       return
     }
     if (session.paused || transition.wipe) return
-    if (player.climb || (!abilities.auto && !abilities.chargeStage)) {
+    if (player.climb || !abilities.chargeStage) {
       cancelHold()
-      feedback('Hold longer', 0.5)
+      notice('Hold longer', 0.5)
       return
     }
     powerState.powerHold = null
@@ -276,16 +279,8 @@ export function createCharging({
     abilities.lent = false
     chargeFX.fire(kind, strength)
     abilities.burst(kind)
-    const assisted = abilities.auto
     if (session.mode === 13 && powerState.surfTime) endSurf()
-    if (!assisted) {
-      abilities.spend()
-    } else {
-      player.yaw = assisted.angle
-      for (const other of abilities.items)
-        if (other.pad && other.pad === assisted.target) other.receive = true
-      abilities.auto = null
-    }
+    abilities.spend()
     player.buffer = player.grace = player.edgeTime = player.wallTime = 0
     // Each fired move owns a new fall, even during a long drop.
     player.apex = pos.y
@@ -306,7 +301,6 @@ export function createCharging({
     collectRings()
   }
   return {
-    holdPower,
     hoverStep,
     bankJump,
     tickBank,

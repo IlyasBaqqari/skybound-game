@@ -46,12 +46,14 @@ function harness(){
  resetInput();spawn()
  pos.copy(line[0]);player.ground=null;player.apex=player.camY=5;player.grace=player.vy=player.vx=player.vz=0
  player.yaw=Math.atan2(pos.x-line[1].x,pos.z-line[1].z)
- step(1/120)
- ok(trials.attempt?.dir===dir&&powerState.surfTime>7.9,name+' launch')
+ step(1/120);ok(abilities.borrowed?.kind==='surf'&&!powerState.surfTime,name+' lends a run')
+ pressPower();step(1/120)
+ ok(trials.attempt?.dir===dir&&powerState.surfTime>19.9,name+' launch')
  for(const p of line.slice(1)){
  let n=0
  while(Math.hypot(pos.x-p.x,pos.z-p.z)>.45&&n++<360){
  player.yaw=Math.atan2(pos.x-p.x,pos.z-p.z);step(1/120)
+ if(abilities.armed)pressPower()
  }
  ok(n<360&&!player.crash&&powerState.surfTime>0,name+' gate '+p.stage)
  }

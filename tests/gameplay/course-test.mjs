@@ -41,9 +41,9 @@ function harness(){
  const item=abilities.items.find(i=>i.kind==='surf'&&Math.hypot(i.x-pos.x,i.z-pos.z)<8)
  const r=park.ramps[origin.relayLaunch?1:initial/8]
  const pts=route.slice(initial,initial+7),t=route[initial+7]
+ // Gold waits just past violet on the relay deck.
+ if(origin.relayLaunch){const violet=abilities.items.find(i=>i.kind==='dash'&&Math.hypot(i.x-item.x,i.z-item.z)<8);approach(violet.x,violet.z)}
  approach(item.x,item.z)
- // Violet waits just past gold on the relay deck.
- if(origin.relayLaunch){const violet=abilities.items.find(i=>i.after==='surf');approach(violet.x,violet.z)}
  player.yaw=player.ground.heading
  tap('ShiftLeft')
  let j=0,hopped=false,kick=false
@@ -139,7 +139,7 @@ function harness(){
  const drop=pos.y-t.y
  if(!jumped&&Math.hypot(pos.x-prev.x,pos.z-prev.z)>4){tap('Space');jumped=true}
  if(player.flight)controls.stickZ=0
- if(player.flight==='glide'&&guide===t&&d<16)useEquipment()
+ if(player.flight==='glide'&&guide===t&&d<parachuteCarry(Math.hypot(player.vx,player.vz))+1)useEquipment()
  if(player.flight==='land')controls.stickZ=player.dome?-Math.min(1,d/4):T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
  }else if(rail){
  if(!jumped&&Math.hypot(pos.x-prev.x,pos.z-prev.z)>3.42){tap('Space');jumped=true}

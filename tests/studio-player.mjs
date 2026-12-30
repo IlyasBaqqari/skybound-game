@@ -20,7 +20,7 @@ try {
   const gear = page.locator('#outfits')
   await gear.waitFor()
   assert.deepEqual(await game(() => skyboundDev.state().collected.slice(0, 3)), [300, 300, 500])
-  assert.equal(await game(() => skyboundDev.state().slots), 3)
+  assert.equal(await game(() => skyboundDev.state().slots), 2)
   assert.match(await get('run').textContent(), /· 0 collectibles/)
   await shot('player')
   await gear.click()
@@ -129,7 +129,7 @@ try {
   await choose('playFrom', 'completionist-100')
   await playAgain()
   now = await state()
-  assert.deepEqual([now.collected.slice(0, 3), now.slots], [[300, 300, 500], 3])
+  assert.deepEqual([now.collected.slice(0, 3), now.slots], [[300, 300, 500], 2])
 
   // A blank save has as little as a new player, but still has the welcome to come.
   await game(() => skyboundDev.loadPreset('fresh-save'))

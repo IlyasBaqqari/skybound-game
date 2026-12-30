@@ -77,7 +77,7 @@ export function createInstruments({
       abilities.frame,
       chase.firstPerson,
     )
-    drawPowerButton(abilities.armed, player.flight, abilities.auto)
+    drawPowerButton(abilities.armed, player.flight)
     const gate = session.mode ? gateAt() : null
     const compact = matchMedia('(pointer:coarse),(max-width:650px)').matches
     const context = {
@@ -112,6 +112,7 @@ export function createInstruments({
       camera,
       crash: player.crash,
       flight: player.flight,
+      speed: Math.hypot(player.vx, player.vz),
     })
     showAltitude(context, pull)
     drawFeedback({
@@ -119,6 +120,7 @@ export function createInstruments({
       crash: player.crash,
       flowFlash: effects.flowFlash,
       action: effects.action,
+      actionKind: effects.actionKind,
       actionTime: effects.actionTime,
       surfTime: powerState.surfTime,
       runMessage: effects.runMessage,

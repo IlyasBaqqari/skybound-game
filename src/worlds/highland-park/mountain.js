@@ -82,7 +82,7 @@ export function createMountain({
         platform(mid.x, 12, mid.z, 3.5, 3.5, 'rock', true, mid.y - 11.8)
       } else {
         const p = highland.getPointAt(t - 7 / pathLength)
-        platform(p.x, 2, p.z, 4.4, 4.4, 'pad', false, p.y - 1.55).autoStep = true
+        platform(p.x, 2, p.z, 4.4, 4.4, 'pad', false, p.y - 1.55)
         collectible(mid.x, mid.y + 2.5, mid.z)
       }
     }

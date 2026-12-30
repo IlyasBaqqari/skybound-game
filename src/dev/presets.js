@@ -278,12 +278,12 @@ export const PRESETS = [
   {
     id: 'before-third-power',
     category: 'unlock',
-    name: 'Before Super Run & Slot 2',
+    name: 'Before Super Run',
     badge: '11 / 12',
     accent: '#ffda1f',
     summary:
-      'Jump & Dash solved, 11/12 Solara pieces found. Collect the final piece for Super Run + Slot 2.',
-    tags: ['11/12 jigsaw', 'Slot 2 unlock', 'Near piece'],
+      'Jump & Dash solved, 11/12 Solara pieces found. Collect the final piece for Super Run.',
+    tags: ['11/12 jigsaw', 'Near piece'],
     phase: 'ready',
     seen: 7,
     clearedLevels: [...FOOTWORK_LEVELS, ...FLIGHT_LEVELS, ...JUMP_LEVELS, ...DASH_LEVELS],
@@ -306,8 +306,8 @@ export const PRESETS = [
     badge: '449 / 450',
     accent: '#61ffda',
     summary:
-      'All 3 puzzles solved (2 slots) + 449 Solara slices. Grab 1 slice for the 3rd power slot.',
-    tags: ['449 slices', 'Slot 3 unlock', 'Near slice'],
+      'All 3 puzzles solved (1 slot) + 449 Solara slices. Grab 1 slice for the 2nd power slot.',
+    tags: ['449 slices', 'Slot 2 unlock', 'Near slice'],
     phase: 'ready',
     seen: 7,
     clearedLevels: ALL_REGULAR,
@@ -420,8 +420,8 @@ export const PRESETS = [
     badge: '100%',
     accent: '#ffda72',
     summary:
-      '300 rings, 300 coins, 500 slices, all 28 jigsaw pieces, 3 power slots, all 28 courses & outfits.',
-    tags: ['All worlds', '3 slots', '28/28 courses'],
+      '300 rings, 300 coins, 500 slices, all 28 jigsaw pieces, 2 power slots, all 28 courses & outfits.',
+    tags: ['All worlds', '2 slots', '28/28 courses'],
     phase: 'ready',
     seen: 7,
     clearedLevels: order,

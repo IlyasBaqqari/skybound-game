@@ -1,4 +1,4 @@
-import { sliceSlotCost } from '../../player/abilities.js'
+import { mostSlots, sliceSlotCost } from '../../player/abilities.js'
 import { courseInfo, order, sets } from '../../levels/campaign.js'
 import { worlds } from '../../worlds/registry.js'
 import { button, el, sectionBar } from '../elements.js'
@@ -19,19 +19,15 @@ export function renderCampaign(ui, snap) {
   const { best } = save
   const solvedCount = snap.solved
   const slotBar = el('div', { class: 'dtSlotBar', 'data-section': 'Jigsaws' }, [
-    el('strong', { text: 'Power slots: ' + snap.slots + ' / 3' }),
+    el('strong', { text: 'Power slots: ' + snap.slots + ' / ' + mostSlots }),
     el('span', {
       class: 'dtSlotPill' + (solvedCount >= 1 ? ' on' : ''),
       text: 'Slot 1 · Any 1 puzzle + Flow',
     }),
     el('span', {
-      class: 'dtSlotPill' + (solvedCount >= 3 ? ' on' : ''),
-      text: 'Slot 2 · All 3 puzzles',
-    }),
-    el('span', {
       class: 'dtSlotPill' + (snap.counts[2] >= sliceSlotCost ? ' on' : ''),
       text:
-        'Slot 3 · ' +
+        'Slot 2 · ' +
         sliceSlotCost +
         ' Solara slices (' +
         snap.counts[2] +

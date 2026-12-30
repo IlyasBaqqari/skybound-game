@@ -50,7 +50,7 @@ export async function launchBrowser({webgl=true,loading=false}={}){
 // Append inside the served module so probes share its lexical scope.
 // Only the requesting Playwright page sees the extra code.
 const bindings=`
-import {T,hasLesson,teach,newLesson,lakeLevel,names,levelKey,canEnter,finish,best,clearTimes,completed,lavaY,OPEN_SUIT,OPEN_CHUTE,toast,formatTime,courses,routes,nearRoad,waterline,riverX,bankDistance,lakeRadius,RUN,WALK} from '/tests/helpers/probe-imports.js'
+import {T,hasLesson,teach,newLesson,lakeLevel,names,levelKey,canEnter,finish,best,clearTimes,completed,lavaY,OPEN_SUIT,OPEN_CHUTE,OPEN_DOME,parachuteCarry,toast,formatTime,courses,routes,nearRoad,waterline,riverX,bankDistance,lakeRadius,RUN,WALK} from '/tests/helpers/probe-imports.js'
 const {radar}=radarDisplay
 const {pickups}=pickupSystem
 const {practiceKey}=practiceRuns

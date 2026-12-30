@@ -25,11 +25,12 @@ try{
  await shot('summit',-217,205,-277,-1.64,.34)
  await shot('temple',91,143,-198,-.98,.56)
  await run('pieces',0,6)
+ await run('landing')
  await page.tap('#puzzleButton');await shot('half')
  await page.tap('#closePuzzle');await page.waitForTimeout(80)
  await page.reload();await run('resume')
  await run('pieces',6,12)
- await page.waitForSelector('#puzzle.celebrate[open]');await page.waitForTimeout(1400);await shot('full')
+ await page.waitForSelector('#puzzle[open]');await page.waitForTimeout(1400);await shot('full')
  await page.tap('#closePuzzle');await page.waitForTimeout(80)
  console.log('surf',await run('surf'))
  await shot('surf')
@@ -106,10 +107,13 @@ function harness(){
  }
  assert(!issues.length,'obstructed pickups '+issues)
  const {root,beam}=tide.items[0]
- for(const d of [120,74,48]){
+ const strength={}
+ for(const d of [450,200,120,74,48]){
  tide.draw(0,root.position.clone().add(new T.Vector3(d,0,0)),0,0,null,false,0,powerState.tip,0)
- assert(d<50?!beam.visible:d>=100?beam.material.opacity>.32:beam.material.opacity>0&&beam.material.opacity<.32,'beacon '+d)
+ strength[d]=beam.visible?beam.material.opacity:0
  }
+ // Gone up close, faint from a distance and strong from far away.
+ assert(!strength[48]&&strength[74]>0&&strength[74]<strength[120]&&strength[120]===strength[200]&&strength[200]<.35&&strength[450]>.8,'beacon '+JSON.stringify(strength))
  let shoal=false
  for(let x=400;x<480;x+=.28){
  const y=height(x,401)
@@ -122,7 +126,9 @@ function harness(){
  assert(!abilities.armed&&!abilities.owns('surf'),'locked puzzle')
  const p=tide.items[12].root.position
  place(p.x,p.y-1.5,p.z);tick(1)
- assert(powerState.surfTime===8&&!abilities.armed,'instant eight-second pickup')
+ assert(!powerState.surfTime&&abilities.borrowed?.kind==='surf','held before the badge')
+ key('ShiftRight');key('ShiftRight',true)
+ assert(powerState.surfTime===20&&!abilities.armed,'full level I run')
  tick(55);assert(Math.abs(Math.hypot(player.vx,player.vz)-22.5)<.1,'pickup speed')
  place(460,5,425);tick(2)
  assert(player.swimming,'deep water')
@@ -135,8 +141,26 @@ function harness(){
  place(p.x,p.y-1.5,p.z);tick(1)
  assert(!o.root.visible,'collect '+o.i)
  }
+ // The last piece spins up before the picture opens. Opening it sooner celebrates at once, and
+ // only then.
+ if(end===12){
+ tick(20);assert(!session.paused,'spin up');key('KeyJ')
+ assert($('puzzle').open&&$('puzzle').classList.contains('celebrate'),'opened early')
+ const {bits}=tide.current;assert(bits===4095,'all pieces')
+ $('puzzle').close();session.paused=false;tick(130);assert(!$('puzzle').open,'celebrated once')
+ tide.show()
+ }
  assert(tide.unlocked===(end===12),'completion')
  assert(tide.items.filter(o=>o.piece&&o.root.visible).length===12-end,'saved pieces')
+ },
+ // The sixth piece is saved, but isn't counted until it lands on the board.
+ landing(){
+ const shown=()=>$('puzzleButton').querySelector('span').textContent
+ const draw=()=>tide.draw(1,pos,0,0,null,false,0,0,0)
+ assert(shown()==='5','counted too soon')
+ tide.step(1.6,pos,false,false,false,()=>{});draw()
+ assert(shown()==='6'&&!$('puzzleProgress').hidden,'landed')
+ assert($('puzzleProgress').textContent.includes('6 / 12'),'board count')
  },
  surf(){
  place(458,5,421);tick(1);abilities.stack=['surf']

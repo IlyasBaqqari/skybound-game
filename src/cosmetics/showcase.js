@@ -180,6 +180,12 @@ export function createShowcase(gl, stage, paint) {
 
   // How long the crate takes to open and hand its contents over.
   const opened = 0.8
+  // How high each item waits over the crate, then where it rests on its card and how large. The
+  // paraglider sits lower, because the eye centres on its canopy and its lines hang far below.
+  const poses = {
+    glider: { wait: 0.24, y: -0.3, size: 1.2 },
+    wingsuit: { wait: 0.38, y: 0.06, size: 0.94 },
+  }
 
   function frame(id, turn, width, height, reach) {
     for (const [name, model] of Object.entries(models)) model.visible = name === id
@@ -221,24 +227,29 @@ export function createShowcase(gl, stage, paint) {
     unveil(target, id, time, { pattern, look }) {
       const { width, height } = target
       dress(id, pattern, look)
-      const out = spring((time - opened) / 0.85)
+      // It follows the lid out small and waits over the crate, then grows once there's no crate
+      // to cut into.
+      const out = spring((time - opened - 0.12) / 0.5)
+      const grown = smoothstep(time, opened + 0.75, opened + 1.35)
+      const { wait, y, size } = poses[id]
       const settle = smoothstep(time, opened, opened + 1.5)
       frame(id, (1 - settle) * 7 + 0.42 * Math.sin(time * 0.9), width, height, 0.86)
       const model = models[id]
       model.visible = time > opened
-      model.position.y = lerp(-0.75, 0.06, out)
-      model.scale.setScalar(Math.max(0.02, 0.94 * out))
+      model.position.y = lerp(lerp(-0.2, wait, out), y, grown)
+      model.scale.setScalar(Math.max(0.02, lerp(0.48 * out, size, grown)))
 
-      const gone = smoothstep(time, opened + 0.7, opened + 1.25)
+      const gone = smoothstep(time, opened + 0.5, opened + 1)
       const tremble = time < opened ? smoothstep(time, 0.35, opened) : 0
       crate.visible = gone < 1
-      crate.scale.setScalar(Math.max(0.01, 0.78 * spring(time / 0.36)))
-      crate.position.set(0.035 * tremble * Math.sin(time * 70), -0.55 - 1.6 * gone, 0)
+      // It shrinks away where it stands, so the edge of the picture never cuts it.
+      crate.scale.setScalar(Math.max(0.01, 0.72 * spring(time / 0.36) * (1 - gone)))
+      crate.position.set(0.035 * tremble * Math.sin(time * 70), -0.18, 0)
       crate.rotation.set(0.24, -0.5, 0.05 * tremble * Math.sin(time * 57))
       const flight = Math.max(0, time - opened)
-      lid.position.set(0.7 * flight, 0.42 + 5.4 * flight - 3.6 * flight * flight, -1.6 * flight)
+      lid.position.set(2.8 * flight, 0.42 + 5.4 * flight - 3.6 * flight * flight, -2.4 * flight)
       lid.rotation.z = -7 * flight
-      lid.visible = flight < 0.9
+      lid.visible = flight < 0.6
       confetti.forEach((bit, i) => {
         bit.visible = flight > 0 && flight < 1.4
         const a = i * 2.4,

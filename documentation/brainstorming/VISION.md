@@ -58,7 +58,7 @@ Start with ordinary parkour, no equipment and access to Flow. Keep advanced tech
 | --- | --- |
 | WASD or arrows | Move, approach and steer |
 | Space | Jump, edge jump or kick away where appropriate |
-| Shift | Use the oldest stored power |
+| Shift | Use the newest stored power |
 | Q | Operate the one selected piece of equipment |
 | E | Activate Flow Charge |
 
@@ -102,12 +102,12 @@ Playground supplies consumable powers through environmental pickups. Before earn
 
 The first solved puzzle opens one shared slot. Keep that limit for a substantial part of the game. A later milestone adds a second slot and a near-endgame milestone adds a third. The exact milestones remain open.
 
-- Use first in, first out (FIFO). The HUD shows collection order and emphasises the oldest item. Shift always acts on that item. No selection, reordering, discarding or swapping. Spend an unwanted power to make room.
-- Full storage rejects collection. Each power has a cap of one until its own Tier III badge permits two. The total cap stays three. Two Jumps and a Dash are possible at mastery. Three Jumps are never possible in Playground.
+- Use last in, first out (LIFO). The HUD puts the newest item first and emphasises it. Shift always acts on that item. No selection or reordering.
+- Full storage drops the oldest power to make room for a new one. Each power has a cap of one until its own Tier III badge permits two. The total cap stays three. Two Jumps and a Dash are possible at mastery. Three Jumps are never possible in Playground.
 - Death preserves unused items in order. A power used during a failed attempt stays spent. Changing worlds or switching modes clears the queue. Equipment and badges persist.
 - Levels can loan powers, capacity and proficiency independently, including duplicate chains. Restore the course inventory at its checkpoints. Keep these grants out of Playground saves.
 
-For example, collecting Jump, Dash and Run commits the player to that order. After spending Jump and dying on the landing, the next respawn still offers Dash followed by Run.
+For example, collecting Jump, Dash and Run commits the player to the reverse order. After spending Run and dying, the next respawn still offers Dash followed by Jump.
 
 ## Badge proficiency
 
@@ -314,7 +314,7 @@ The sequence below separates near-term dependencies from later concepts. Verify 
 - [ ] 1a. Add the one-time [save reset](#save-reset) in the first Plan 4 build that players receive, alongside step 1.
 - [ ] 2. Retune gravity, wall running and sliding. Measure takeoffs, catches, falls, slope exits and respawns.
 - [ ] 3. Separate passive Flow from the four-second charge. Update bindings, green bolts and HUD.
-- [ ] 4. Introduce environmental supply, FIFO, badge ownership and separate level inventories.
+- [ ] 4. Introduce environmental supply, LIFO, badge ownership and separate level inventories.
 - [ ] 5. Implement fixed charges, mastery techniques and Super Run collision rules. Rebuild affected routes and cues.
 - [ ] 6. Connect the Gear screen, puzzle rewards, discoveries and training unlocks. Verify new and returning players.
 - [ ] 7. Rework Highland Park and observe a complete first visit.
@@ -337,7 +337,7 @@ The [current course descriptions](../../README.md) and [trial definitions](../..
 | --- | --- |
 | Second Wind and its final 36 m climb | Replace dependence on ordinary mid-air charging. Check whether a 30 m jump plus a legal catch is sufficient. |
 | Double Jump trial rising 61 m | Two ideal 30 m rises already fall short of the top. Measure actual timing losses and grab reach. Adjust geometry and guide rings together. |
-| Mixed Jump and Dash trials | Pickups currently appear in reverse firing order. If Levels adopt FIFO, reorder pickups, hints and checkpoint reloads together. |
+| Mixed Jump and Dash trials | Pickups appear in reverse firing order, since the newest fires first. Keep pickups, hints and checkpoint reloads in step. |
 | Double Dash crossings spanning 48 m | Check approach, stage, exit input, remaining momentum, landing and checkpoint inventories. Reposition old 30 m dash cues. |
 | Cloud Circuit, Tailwind and airborne flight restarts | Update E prompts, preflight preparation, checkpoint state and dome deployment. Preserve safe water finishes. |
 | Crown Ascent, Night Express and Grandmaster | Check launches that previously opened the wingsuit at the apex. Teach preparation before leaving the ground or change the sequence. |
@@ -369,7 +369,7 @@ These are future implementation checks. For each stage, record measurements, aff
 - [ ] Load a completed pre-Plan 4 save in an isolated profile. Verify it opens as a new game with no old rewards or course access. Earn progress, reload and confirm it stays. Check that a fresh profile and unrelated storage are unaffected.
 - [ ] Measure ordinary and edge jump arcs at several chain counts. Test E on ground, mid-ascent and descent, a final takeoff just before expiry, then landing. Verify four-point bolts, nine-point activation and no power generation.
 - [ ] Try repeated uphill jumps, sideways movement, wall kicks and a mid-slope Run timeout. Verify downhill recovery, alternate legitimate paths and respawns.
-- [ ] Exercise FIFO at every capacity, duplicate caps, rejection when full, a spent power followed by death, unused inventory after respawn and both transition resets. Check course grants never leak.
+- [ ] Exercise LIFO at every capacity, duplicate caps, rejection when full, a spent power followed by death, unused inventory after respawn and both transition resets. Check course grants never leak.
 - [ ] Test release immediately before and after each charge threshold. Check first movement, stopping, expiry and a second Jump under gravity. Compare neutral, forward and backward Dash releases on keyboard and touch.
 - [ ] Verify fatal solid contact at glancing and direct angles, slope launches, ramps, water recovery and the brief death effect. Check collision boundaries at speed.
 - [ ] Play the first ascent without gear, the first glide, grounded wingsuit preparation, irreversible dome descent and water entry. Check touch layouts in both orientations and desktop HUD, map and discovery spoilers.
@@ -397,6 +397,9 @@ Dates record when the design was entered into this plan. Append later changes he
 | 2026-12-19 | Project owner | Keep the cave dark and the ginkgo leaves sparse, only in the sunbeam and the lit patch of water. | Preserve the question of what lies above until the grove reveals it. |
 | 2026-12-19 | Project owner | Resolve the previously open ending with the Heavy Artefact, storm, wings and playable ascent. End failure at the transformation. | The gauntlet tests mastery. The flight lets the player experience the freedom they earned. |
 | 2026-12-22 | Project owner | Reset saves from before Plan 4 once, on first load. Supersedes the requirements to migrate them or keep them usable, and "Avoid automatic resets". | A major update warrants a fresh start, and the owner is the only current player. Avoids building and testing a migration. Old progress is lost. |
+| 2026-12-30 | Project owner | Stored powers fire newest first (LIFO). A power taken in a world returns after 30 seconds. Only the first puzzle and 450 slices grant slots. Supersedes FIFO consumables. | Stops one pickup filling every slot. |
+| 2026-12-30 | Project owner | Before its badge, a power is held for four seconds at level I instead of firing at once. Charging pauses the countdown. The pickup returns about two seconds after it's used or lost. | Lets players aim and time a power they haven't earned. |
+| 2026-12-30 | Project owner | A new power always takes the first slot and moves the others along. The oldest is dropped when there's no room. A borrowed power is lost at the next pickup instead of moving along. Supersedes "Full storage rejects collection". | The newest pickup is always the one in hand. |
 
 ## Reviews
 

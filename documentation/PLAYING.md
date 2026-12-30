@@ -12,7 +12,7 @@ Each world gets a short tour on the first visit. When control returns in Saffron
 
 - Move with WASD or the arrow keys. Drag to look, or turn with Z and X. Press M for the map.
 - With Auto-run off, double-tap W or Up within 270 ms and keep holding the second press to sprint. Release to slow down. At the Playground boundary your runner automatically turns inland.
-- Space jumps. Hold either Shift key to charge a stored power and release it to fire. Tap Shift to start a Super Run. Q uses your equipped gear and E starts a Flow Charge. O or G opens the Gear menu.
+- Space jumps. Hold either Shift key to charge a stored power and release it to fire. Tap Shift to start a Super Run. Q uses your equipped gear and E starts a Flow Charge. O or G opens the Gear menu. The number keys swap gear without it: 1 for the paraglider, 2 for the wingsuit.
 - On touch screens, use the stick to move and swipe to look. Tap the runner to toggle sprinting. To put the stick on the right and the buttons on the left, switch on **Swap controls** in Settings. The jump arrow also cancels a manual power charge. Hold the coloured power button beside it to charge the next stored power. The gear button is dimmed until you can use it, and Flow Charge appears when it's ready. In portrait, speed and altitude sit beside the map.
 - R respawns you at your last checkpoint. Escape pauses the game. Pause also leads to Levels, Progress, Gear and Settings. Tap the gear button beside the collectible count to open the Gear menu.
 
@@ -27,7 +27,9 @@ Each world gets a short tour on the first visit. When control returns in Saffron
 
 Steer in the air to curve your trajectory. Pressing back brakes gradually. Line up tight turns on the ground before takeoff. Normal ground and swimming speed is 9 m/s. After a dive, wait until you rise near the surface to jump out. Sprinting takes you from 11 m/s to 15 m/s in about 1.7 seconds. Sprint has no cooldown or stamina limit. Faster jumps travel farther with a lower arc.
 
-Jump from the edge of a platform or a downhill lip for extra height and distance. Step over rises up to 0.8 m. Keep pushing towards a reachable ledge to vault automatically. A vault takes priority over a wall kick.
+Jump from the edge of a platform or a downhill lip for extra height and distance. Step over rises up to 0.8 m. Walk or run into a ledge up to 1.4 m high to vault it. For a higher one, jump and hold forward, or just jump while facing it from close by: the runner reaches up and climbs any edge within 2.4 m of their feet. A vault takes priority over a wall kick.
+
+Push at a wall more or less head-on and the runner faces it and stays put. Come in at more of an angle to slide along it.
 
 Sprint and jump almost parallel to a tall wall to run along it for up to 1.3 seconds. Follow the mint markings and keep pressing forward around an inside bend. Jump near the wall to kick away once per flight.
 
@@ -60,7 +62,7 @@ A green lightning bolt adds **4 points** and lights up missing puzzle pieces for
 
 ### Puzzles and slots
 
-Press J or tap the puzzle counter for your picture and a clue. Look for glowing columns. The final piece pauses play to complete the picture. Continue returns you to the same spot.
+Press J or tap the puzzle counter for your picture and a clue. Look for glowing columns, which fade out as you get close. A piece you pick up spins into its place in the picture. The final piece pauses play to complete the picture. Continue returns you to the same spot.
 
 | World | Pieces | Power |
 | --- | --- | --- |
@@ -68,17 +70,17 @@ Press J or tap the puzzle counter for your picture and a clue. Look for glowing 
 | Saffron Rift | 8 purple | Super Dash |
 | Solara Isles | 12 yellow | Super Run |
 
-Solve these in any order. Each unlocks its **level I badge**, lets you store that power and adds spare pickups across the worlds. The first puzzle adds one storage slot, the second adds only its badge and power, and the third adds another slot. **450 Solara slices** independently add one, even if you collect them first. The maximum is three.
+Solve these in any order. Each unlocks its **level I badge**, lets you store that power and adds spare pickups across the worlds. The first puzzle you solve adds one storage slot. The second and third add only their badge and power. **450 Solara slices** add another slot, even if you collect them first. The maximum is two.
 
-Before unlocking a power you can sample it. A loose blue pickup launches you 13 m, a marked jump pad launches you 30 m, a linked purple pad aims and fires across its gap, and a gold island pickup starts an eight-second run.
+Before unlocking a power you can borrow it. Its pickup gives you the power for **4 seconds** at level I, and your storage pulses in its colour as the time runs out. It takes the first slot like any other power, but it's lost as soon as you pick up another. Charging it stops the countdown, and cancelling lets it carry on. Marked launch pads still lend the full charge while you stand on them. The pickup returns about two seconds after you use or lose the power.
 
 | Situation | What happens to your powers and Flow |
 | --- | --- |
-| Playground pickup | First in, first out. The larger leftmost icon fires next. Hold one of each kind, or two of a kind at badge III, within your slot limit. Full or duplicate pickups wait. Move off a collected pickup before trying again |
-| Levels pickup | Courses lend proficiency II regardless of badges. Normally one slot, with two or three for marked trial sequences. Duplicates are allowed. Ordinary pads replace leftovers, while sequence pickups build the queue |
-| Crash or failed attempt that triggers a respawn | Lose Flow points and active effects. Keep unused Playground powers. Levels clear the queue and reset pickups |
-| Manual respawn with R | Keep unspent Flow points. Active effects and banked charge end. The same mode-specific queue rules apply |
-| Travel to another world or load another course | Start with an empty queue and gauge. Earned badges, slots, gear and collections stay saved |
+| Playground pickup | The newest power fires first. It's the larger icon on the left. Each new one moves the others along, and the oldest is dropped if there's no room. A jump that's charging or banked keeps its place. Hold one of each kind, or two of a kind at badge III. Once you have its badge, a pickup shrinks to a small light for 30 seconds after you take it, and while you can't hold another of its kind. Ones you need to get on, such as launch pads and the flag courses at sea, always come back in about two seconds, and as soon as you respawn |
+| Levels pickup | Courses lend proficiency II regardless of badges. Normally one slot, with two or three for marked trial sequences. Duplicates are allowed. Ordinary pads replace leftovers, while sequence pickups add to what you hold |
+| Crash or failed attempt that triggers a respawn | Lose Flow points and active effects. Keep unused Playground powers. Levels clear your powers and reset pickups |
+| Manual respawn with R | Keep unspent Flow points. Active effects and banked charge end. The same rules for stored powers apply |
+| Travel to another world or load another course | Start with no stored powers and an empty gauge. Earned badges, slots, gear and collections stay saved |
 
 ### Badges and charging
 
@@ -95,13 +97,13 @@ Hold Shift or the coloured power button. **Release at a pulse.** Between pulses 
 
 **Super Dash** also works in mid-air. Turn the camera to aim and check the ghost's feet against the landing. Hold a direction sufficiently aligned with the dash as it ends to carry speed along that heading, up to 30 m/s on a level dash, fading towards a sprint. Neutral, sideways or backward input, or a blocked dash, leaves no exit speed.
 
-**Super Run** needs a tap, even from water. It travels at 22.5 m/s for 20 seconds on flat ground. Steer early and use Jump as usual. You can spend another stored Run to refresh a partly spent one. Deep water returns you to swimming when it ends. Climbing costs time, especially at I. II removes the extra hill penalty. Jumping off a steep slope costs three seconds and becomes a long leap at III. A half-pipe launch spends the remaining run. A head-on wall hit can cause a crash and return you to the start of your Playground run.
+**Super Run** needs a tap, even from water. It travels at 22.5 m/s for 20 seconds on flat ground. Its icon stays beside your stored powers until the run ends, without using up a slot. Steer early and use Jump as usual. Touching another Super Run pickup outside a course starts the run again in full, and so does spending a stored one. Deep water returns you to swimming when it ends. Climbing costs time, especially at I. II removes the extra hill penalty. Jumping off a steep slope costs three seconds and becomes a long leap at III. A half-pipe launch spends the remaining run. A head-on wall hit can cause a crash and return you to the start of your Playground run.
 
 ## Equipment and flight
 
-Find the **paraglider** in the crate at the Highland Park summit and the **wingsuit** on Sunspire's Sunwake launch deck in Saffron Rift. Finding gear selects it. Stand still on solid ground to switch in Gear. Courses lend their own equipment and leave your Playground selection alone.
+Find the **paraglider** in the crate at the Highland Park summit and the **wingsuit** on Sunspire's Sunwake launch deck in Saffron Rift. Finding gear selects it. Stand still on solid ground to switch, in Gear or with the number keys. Courses lend their own equipment and leave your Playground selection alone.
 
-Watch the clearance above the speed display. It measures the surface directly below you. Steer with A/D or the stick. Push forward to fly faster, pull back to slow down.
+Watch the clearance above the speed display. It measures the surface directly below you. Steer with A/D or the stick. Banks take about a second to build, so turn early. Push forward to fly faster, pull back to slow down.
 
 ### Paraglider
 
@@ -111,7 +113,18 @@ Jump first. Press Q with **more than 10 m** of clearance. During a rising Super 
 
 1. Press **Q on the ground** to prepare the suit. Q again on the ground stows it. You can't prepare it after takeoff.
 2. Launch into open air. As you start descending with more than 10 m of clearance the suit opens automatically over 0.7 seconds. It waits if a deck is within reach or you still hold powers in a multi-slot trial chain.
-3. Bank through the hoops. W dives and S brakes. For a solid landing, aim just short of passing over the target and press **Q in flight**. The emergency parachute takes 0.4 seconds to fill, then drops almost vertically with limited drift. It has no minimum activation height, but hitting solid ground before it fills can end the run. **Once deployed, it stays out until landing.** For a water finish, dive into deep water.
+3. Bank through the hoops with A and D. The suit leans into each turn, so start a little early. Speed costs height, and how you're tipped changes how you turn:
+
+   | Hold | Forward speed | Descent | Turn |
+   | --- | ---: | ---: | --- |
+   | Nothing | 25 m/s | 8 m/s | Normal |
+   | W, to dive | 36 m/s | 18 m/s | Wide, rolled hard over |
+   | W, looking right down | 30 m/s | 52 m/s | Wide, rolled hard over |
+   | S, to pull back | 19 m/s | 5.5 m/s | Tight, almost flat |
+
+   Looking level or up gives the ordinary dive. The further down you look, the steeper it gets: faster overall, but covering less ground. The speed readout includes the drop.
+
+   For a solid landing, aim just short of passing over the target and press **Q in flight**. The emergency parachute takes 0.8 seconds to open. Until then you're still flying the suit, at full speed and descent. The gear button fills with green as it opens and flashes when it's out. Once open it drops almost vertically with limited drift. It has no minimum activation height, but hitting solid ground before it fills can end the run. **Once deployed, it stays out until landing.** For a water finish, dive into deep water.
 4. A normal landing leaves the suit ready. Check the HUD before pressing Q at the next launch. A ground respawn stows it. Air checkpoints can restart you already flying.
 
 ## Playground
@@ -146,7 +159,7 @@ Stand still in the glow for **2.5 seconds** to travel. Movement cancels the coun
 
 Start at Amber Gate on the southwest plateau. The Silk Road practice route begins directly ahead. Follow the trails north to the rooftop bazaar and Palm Reach, or head east along the southern rim to the locks, salt gardens and Copper Mine. A missed jump can become a swim. Look for low docks leading back up from the water. Mint gates mark 16 timed ground routes with separate times in each direction.
 
-At the southwest foot of the **Sunspire**, follow the white coins and arrows around the mesa. The five pairs of green crystals mark checkpoints. Blue pads grant Super Jump for the next cliff, purple pads grant Super Dash for the longer crossings. Locked moves activate automatically on these pads. With the power unlocked, hold Shift on the pad and release at II. These pads recharge in two seconds. To try **Sunwake**, prepare the wingsuit on the deck with Q, sprint off the east side of the observatory and steer through five aerial hoops toward Sailport. Press Q for the parachute to land, or aim for open water.
+At the southwest foot of the **Sunspire**, follow the white coins and arrows around the mesa. The five pairs of green crystals mark checkpoints. Blue pads grant Super Jump for the next cliff, purple pads grant Super Dash for the longer crossings. Face the next ledge, hold Shift on the pad and release at II. This works before you unlock the power too. You can take a power from the same pad again after about two seconds, or as soon as you respawn. To try **Sunwake**, prepare the wingsuit on the deck with Q, sprint off the east side of the observatory and steer through five aerial hoops toward Sailport. Press Q for the parachute to land, or aim for open water.
 
 At **Starwatch** on the northern rim, start at the south arch. Follow the blue coins clockwise around the tower. Use the four Super Jump pads to reach the observatory at 194 m. Hold each jump to full charge, then steer onto the next terrace. For **Starlight**, check the wingsuit is ready, follow the red arrows west off the runway and bank through seven hoops towards Palm Reach. Your time starts at the first hoop and ends at the mint hoop. Use Q for the emergency parachute or splash down in the lagoon.
 
@@ -208,7 +221,7 @@ Finish by landing on the chequered deck. Flying over it or passing the edge does
 
 - **Breeze Basin** lends the paraglider. Jump, open it in the air and steer to the striped terrace.
 - **Blue Plunge** introduces the wingsuit. Ready it on the ledge, jump and dive through the hoops into the bay.
-- **First Flight** lends the wingsuit with its own emergency parachute. Prepare on the ground, fly towards the target and press Q just before you're overhead. Allow time for the chute to fill.
+- **First Flight** lends the wingsuit with its own emergency parachute. Prepare on the ground, fly towards the target and press Q before you're overhead. Allow time for the chute to open.
 - **Skyway Bend** and **Cloudfall Canyon** have multiple launches. Check readiness on each ledge. Bank as you pass each hoop and look ahead to the next. Cloudfall's last descent has seven hoops and three mint air checkpoints before the bay.
 - **Cloud Circuit** starts at 245 m. Follow seven hoops, using the mint checkpoints to restart in flight. Open the emergency parachute over the final target.
 
@@ -222,7 +235,7 @@ Finish by landing on the chequered deck. Flying over it or passing the edge does
 
 ### Master Trials
 
-Keep the approach pickups until the last stripe. Collect them in firing order and use full charges for the marked sequences. A checkpoint retry resets the pickups. On a **Ready suit → Super Jump** launch, prepare the wingsuit on the ground **before** holding Shift. Release at II and let the suit deploy as you descend.
+Keep the approach pickups until the last stripe. They're laid out so the last one you collect fires first. Use full charges for the marked sequences. A checkpoint retry resets the pickups. On a **Ready suit → Super Jump** launch, prepare the wingsuit on the ground **before** holding Shift. Release at II and let the suit deploy as you descend.
 
 | Trial | Slots | How to finish the transfer |
 | --- | ---: | --- |
@@ -230,8 +243,8 @@ Keep the approach pickups until the last stripe. Collect them in firing order an
 | Jetstream | 1 | Alternate flights with footwork. Check readiness after each landing |
 | Crown Ascent | 2 | Store two Jumps for the **56 m climb**. Jump to the ledge 28 m up, land, then charge again for the top |
 | Night Express | 2 | Aim across the diagonal gaps. Dash twice, aiming again in mid-air. Later Jump, then Dash |
-| Storm Crest | 2 | Jump into Dash. At the last dock take gold then purple, tap to run up the ramp and charge Dash in the air for the pier |
-| Grandmaster | 3 | Double Dash, then Jump into Dash. For the last combination store Jump, Dash, Dash and fire both Dashes in the air |
+| Storm Crest | 2 | Jump into Dash. At the last dock take purple then gold, tap to run up the ramp and charge Dash in the air for the pier |
+| Grandmaster | 3 | Double Dash, then Jump into Dash. For the last combination store Dash, Dash, Jump, then jump and fire both Dashes in the air |
 
 ## Reset progress
 

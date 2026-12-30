@@ -41,7 +41,7 @@ export function createIslandKit({
   }
   function power(p, kind) {
     p.launch = kind === 'jump' ? 'Super Jump' : 'Super Dash'
-    abilities.place(kind, p.x, p.y, p.z, p)
+    abilities.placeLaunch(kind, p)
     for (const s of [-1, 1])
       beam(
         kind === 'jump' ? 0x4d9fe0 : 0xa678dc,

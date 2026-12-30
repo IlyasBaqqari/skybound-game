@@ -138,7 +138,7 @@ const parts={
    both('alwaysFullFlow',true,()=>{flow();step(dt);return abilities.points})
    both('extraSlots',1,()=>abilities.capacity)
    const has=abilities.has;abilities.has=()=>false
-   both('flowAlwaysEnabled',true,()=>{flow();abilities.store('surf');return abilities.stack.length})
+   both('flowAlwaysEnabled',true,()=>abilities.capacity)
    abilities.has=has
    // Camera. A paused frame draws the camera without moving the game.
    const {camera,scene,canvas}=game
@@ -186,13 +186,13 @@ const parts={
   assert.equal(await page.evaluate(()=>{const {switches}=skyboundDev,{superRun}=game.mechanics;switches.set('infiniteSurf',true);const cost=superRun.hillDrain+superRun.climbDrain+superRun.slopeJumpCost;switches.reset();return cost}),0,'hills are free too')
   near('surfDrainScale',2,1);assert(result.infiniteSurf[0]>1.8&&result.infiniteSurf[1]===0)
   assert.deepEqual(result.surfDuration,[20,40]);near('surfSpeedScale',22.5,11.25)
-  near('flightSpeedScale',25,12.5);near('flightSinkScale',7,3.5)
+  near('flightSpeedScale',25,12.5);near('flightSinkScale',8,4)
   near('wallRunDurationScale',1.3,.65)
   assert(result.timeScale[0]>.3);near('timeScale',result.timeScale[0],result.timeScale[0]/2)
   for(const key of ['anyAltitudeFlight','pickupRadiusScale'])assert.deepEqual(result[key],[false,true],key)
   assert.deepEqual(result.chainWindowScale,[0,1]);assert.deepEqual(result.chainAirTime,[0,1])
   assert.deepEqual(result.flowGainScale,[4,8]);assert.deepEqual(result.flowBoltGain,[4,9]);assert.deepEqual(result.flowMax,[0,1])
-  assert.deepEqual(result.alwaysFullFlow,[0,9]);assert.deepEqual(result.extraSlots,[2,3]);assert.deepEqual(result.flowAlwaysEnabled,[0,1])
+  assert.deepEqual(result.alwaysFullFlow,[0,9]);assert.deepEqual(result.extraSlots,[1,2]);assert.deepEqual(result.flowAlwaysEnabled,[0,1])
   near('cameraFov',56,76);near('cameraSpeedZoom',74,56);near('cameraDistance',result.cameraDistance[0],result.cameraDistance[0]*2)
   near('cameraHeight',result.cameraHeight[0],result.cameraHeight[0]+2.27);near('cameraSide',0,2);near('lookSpeed',.6,1.2)
   assert(result.cameraThroughWalls[0]<5.1&&result.cameraThroughWalls[1]>6,'camera walls '+result.cameraThroughWalls)
@@ -274,7 +274,7 @@ const parts={
   const page=await tools()
   await refreshing(page,()=>page.evaluate(()=>skyboundDev.loadPreset('before-bonus-slot')))
   const slots=await page.evaluate(()=>{const {abilities,rings,pos}=game;const before=abilities.capacity;const r=rings.filter(r=>r.visible).sort((a,b)=>pos.distanceTo(a.position)-pos.distanceTo(b.position))[0];skyboundDev.warp.place(r.position.x,r.position.y-1,r.position.z);ticks(3);return [before,abilities.capacity]})
-  assert.deepEqual(slots,[2,3],'the 450th slice adds a slot')
+  assert.deepEqual(slots,[1,2],'the 450th slice adds a slot')
   await page.reload();await page.waitForFunction(()=>window.game)
   assert.equal(await page.evaluate(()=>game.closet.slices),450,'and it is saved')
   await page.context().close()

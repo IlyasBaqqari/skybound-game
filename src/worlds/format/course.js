@@ -16,6 +16,7 @@ export function createCourse({
   recovery,
   gates,
   feedback,
+  notice,
 }) {
   const { fieldFloor } = terrain
   let run = null,
@@ -134,7 +135,7 @@ export function createCourse({
       if (transition.wipe || player.crash) return
       if (spawns !== transition.spawns) begin()
       if (lost()) {
-        feedback('Out of bounds', 1.2)
+        notice('Out of bounds', 1.2)
         recovery.requestRespawn(true)
       } else progress()
     },

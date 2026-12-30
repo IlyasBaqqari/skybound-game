@@ -1,5 +1,6 @@
 import { RUN } from './speeds.js'
 import { mechanics } from '../core/mechanics.js'
+import { types } from './powers.js'
 import * as T from 'three'
 
 export function createSurf({
@@ -9,11 +10,8 @@ export function createSurf({
   powerState,
   chargeFX,
   feedback,
-  session,
   player,
   pos,
-  holdPower,
-  hoverStep,
   avatar,
   seaFloor,
   water,
@@ -26,37 +24,20 @@ export function createSurf({
 
   abilities.has = (kind) => tide.has(kind)
   abilities.sliceCount = () => closet.slices
-  // Trial pads loan the required move in levels. World pads instead demonstrate
-  // a locked power without changing the player's inventory.
-  abilities.trial = (item) => {
-    // Only the marked fuel gates on Tidal Lift refill a run in progress.
-    if (item.refill && powerState.surfTime > 0) {
-      powerState.surfTime = Math.min(powerState.surfSpan, powerState.surfTime + 7)
-      chargeFX.fire('surf', 0.6)
-      feedback('Run refilled', 0.55, true)
-      return true
-    }
-    if (session.mode || abilities.owns(item.kind)) return false
-    if (item.kind === 'jump') {
-      player.ground = null
-      player.grace = player.wallTime = player.buffer = 0
-      player.apex = pos.y
-      powerState.boostJump = true
-      player.vy = Math.sqrt(
-        mechanics.superJump.launchFactor * (item.pad ? mechanics.superJump.stageTwoHeight : 13),
-      )
-      abilities.burst('jump')
-      chargeFX.fire('jump', 0.51)
-      return true
-    }
-    const target = item.pad?.dashTo
-    const angle = target ? Math.atan2(pos.x - target.x, pos.z - target.z) : player.yaw
-    const amount = target ? Math.min(30, Math.hypot(target.x - pos.x, target.z - pos.z)) : 14
-    abilities.auto = { kind: 'dash', amount, angle, target }
-    powerState.powerHold = 'auto'
-    abilities.charge = 0
-    holdPower()
-    hoverStep(0)
+  abilities.banked = () => powerState.banked > 0
+  abilities.running = () => powerState.surfTime > 0
+  // A new run in every way, with a fresh start to return to after a crash.
+  abilities.renew = () => {
+    powerState.surfTime = 0
+    startSurf(mechanics.superRun.duration)
+    abilities.onTake?.(types.surf.color)
+  }
+  // Only the marked fuel gates on Tidal Lift refill a run in progress.
+  abilities.refuel = (item) => {
+    if (!item.refill || !powerState.surfTime) return false
+    powerState.surfTime = Math.min(powerState.surfSpan, powerState.surfTime + 7)
+    chargeFX.fire('surf', 0.6)
+    feedback('Run refilled', 0.55, true)
     return true
   }
 
@@ -84,14 +65,21 @@ export function createSurf({
     chargeFX.fire('surf', 0.75)
   }
 
-  function collectRun(seconds) {
-    if (!abilities.owns('surf')) {
-      startSurf(seconds)
-      return true
+  // `orb` floats over the sea, and rests once it's taken.
+  function collectRun(orb) {
+    const rest = () => (orb.rest = abilities.returnTime(orb))
+    if (abilities.renews('surf')) {
+      abilities.renew()
+      rest()
+      return
     }
-    const stored = abilities.store('surf')
-    if (stored) feedback('Super Run stored', 0.65, true)
-    return stored
+    if (!abilities.owns('surf')) {
+      abilities.borrow('surf', rest)
+      return
+    }
+    if (!abilities.store('surf')) return
+    rest()
+    feedback('Super Run stored', 0.65, true)
   }
 
   function endSurf() {

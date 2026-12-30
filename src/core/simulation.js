@@ -23,6 +23,7 @@ export function createSimulation({
   water,
   spray,
   takeoff,
+  collect,
   damp,
   fieldFloor,
   region,
@@ -109,6 +110,7 @@ export function createSimulation({
     movePlayer(dt)
     kickDust(dt)
     takeoff.step(dt)
+    collect.step(dt)
     const water = waterAt(pos.x, pos.z)
     spray.step(
       dt,

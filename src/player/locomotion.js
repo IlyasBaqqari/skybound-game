@@ -58,6 +58,7 @@ export function createLocomotion({
     below,
     canRespawnHere,
     openLand,
+    vaultRoom,
   } = collision
   const { height } = surface
   const { wet, waterAt, deepWater } = water
@@ -75,7 +76,7 @@ export function createLocomotion({
     feedback,
     terrain,
   })
-  const { tryVault, runBend, runWall, wallKick } = createWalls({ actor, signals, openLand })
+  const { tryVault, runBend, runWall, wallKick } = createWalls({ actor, signals, vaultRoom })
   const {
     checkFooting,
     slide,
@@ -394,14 +395,23 @@ export function createLocomotion({
       dt,
     )
   }
-  function poseRunner(dt) {
+  function poseRunner(dt, dx, dz) {
     tipToHill(dt)
     const velocity = Math.hypot(player.vx, player.vz)
     // Dropping down a face, they turn their back to it as in a slide.
     const { fall } = player
     const dropping = player.slipping && !player.ground
-    if (dropping || velocity > 0.2) {
-      const heading = dropping ? Math.atan2(-fall.x, -fall.z) : Math.atan2(-player.vx, -player.vz)
+    const push = dropping ? 0 : pushing(dx, dz)
+    if (dropping || push || velocity > 0.2) {
+      let { x, z } = dropping ? fall : { x: player.vx, z: player.vz }
+      if (push) {
+        // What's left of their speed runs along the wall, but they keep facing it.
+        const [ax, az] = squareUp(dx, dz),
+          share = (1 - push) / Math.max(1, velocity)
+        x = x * share + ax * push
+        z = z * share + az * push
+      }
+      const heading = Math.atan2(-x, -z)
       const angle = heading - runner.rotation.y
       runner.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * dt * 18
     }
@@ -423,6 +433,7 @@ export function createLocomotion({
     } else if (!player.leap || player.takeoff) takeOff()
     if (surfing && velocity > 4) poseSuperRun(dt)
     else if (grounded) {
+      player.armsUp = 0
       poses.stride(player.backwards ? -player.phase : player.phase, velocity)
       player.stood = velocity < 0.1 ? player.stood + dt : 0
       poses.rest(player.stood, dt)
@@ -438,10 +449,62 @@ export function createLocomotion({
         up: T.MathUtils.smoothstep(player.vy, -9, 7),
         t: leap.span ? leap.time / leap.span : 1,
       })
+      player.armsUp = T.MathUtils.damp(player.armsUp, player.reaching ? 1 : 0, 16, dt)
+      poses.reachUp(player.armsUp)
     }
     if (!surfing) poseWall(dt)
     poseSlide(dt)
     flail(dt)
+  }
+
+  // A ledge being walked into that's too high to step onto but low enough to climb without a jump.
+  function ledgeOnFoot(dx, dz) {
+    if (powerState.surfTime || player.pivot || player.buffer > 0) return null
+    const hit = nearbyWall(dx, dz)
+    if (!hit?.reachable || hit.inward < 0.55 || canStep(hit.p)) return null
+    const rise = hit.p.y - pos.y
+    return rise > STEP_HEIGHT && rise <= mechanics.climb.onFoot ? hit : null
+  }
+  // Whether this jump ends with their hands on a ledge ahead, instead of clearing it.
+  function willCatch({ p, inward }) {
+    const above = player.peak === null ? 0 : p.y - player.peak
+    return inward > 0.55 && above > 0 && above <= mechanics.climb.reach
+  }
+  // A jump on the spot reaches for a ledge in front of them, if it won't clear it anyway. They
+  // drift up to it on the way.
+  function ledgeAhead() {
+    if (player.peak === null || player.kicked) return null
+    const { aside, drift } = mechanics.climb,
+      yaw = runner.rotation.y,
+      hit = nearbyWall(-Math.sin(yaw), -Math.cos(yaw), false, aside)
+    if (!hit || hit.inward < 0.7 || !willCatch(hit)) return null
+    const { nx, nz } = hit,
+      into = -(player.vx * nx + player.vz * nz)
+    player.reaching = true
+    if (hit.gap > 0.35 && into < drift) {
+      player.vx -= nx * (drift - into)
+      player.vz -= nz * (drift - into)
+    }
+    return hit.reachable ? hit : null
+  }
+
+  // How squarely a direction points at the wall in the way, from 0 to 1.
+  function pushing(dx, dz) {
+    const { brace } = player,
+      { from, full } = mechanics.brace
+    if (!brace || powerState.surfTime || player.sliding || (player.runTime && !player.ground))
+      return 0
+    return T.MathUtils.smoothstep(-(brace.x * dx + brace.z * dz), from, full)
+  }
+  // Pushing against a wall aims straight at it, so none of the push turns into a drift along it.
+  function squareUp(dx, dz) {
+    const push = pushing(dx, dz)
+    if (!push) return [dx, dz]
+    const { x, z } = player.brace,
+      ax = T.MathUtils.lerp(dx, -x, push),
+      az = T.MathUtils.lerp(dz, -z, push),
+      size = Math.hypot(ax, az)
+    return [ax / size, az / size]
   }
 
   function advanceTimers(dt, input) {
@@ -466,6 +529,8 @@ export function createLocomotion({
       tumble(dt)
       return
     }
+    player.peak = null
+    player.reaching = false
     updateRuns(dt)
     tickFlow(dt)
     pickups(dt)
@@ -486,7 +551,8 @@ export function createLocomotion({
       return
     }
     let speed = Math.hypot(player.vx, player.vz)
-    const alignment = speed ? (player.vx * dx + player.vz * dz) / speed : 1
+    const [ax, az] = squareUp(dx, dz)
+    const alignment = speed ? (player.vx * ax + player.vz * az) / speed : 1
     const sprint = controls.touchSprint || keys.has(controls.sprintKey)
     updatePace(dt, sprint, input, alignment, speed)
     const { walk, jog, run } = mechanics.movement
@@ -502,9 +568,9 @@ export function createLocomotion({
     } else if (powerState.surfTime > 0 && player.kickLock <= 0) {
       speed = steerSurf(dt, input, dx, dz)
     } else if (player.kickLock <= 0 && !player.ground) {
-      steerInAir(dt, input, dx, dz, speed, target, alignment)
+      steerInAir(dt, input, ax, az, speed, target, alignment)
     } else if (input && player.kickLock <= 0) {
-      steerOnGround(dt, input, dx, dz, speed, target, alignment, sprint)
+      steerOnGround(dt, input, ax, az, speed, target, alignment, sprint)
     } else if (player.kickLock <= 0) {
       const drag = Math.exp(-17 * dt)
       player.vx *= drag
@@ -520,7 +586,18 @@ export function createLocomotion({
     player.edgeTime = Math.max(0, player.edgeTime - dt)
     if (!player.sliding && edgeReady(speed)) player.edgeTime = 0.15
     const bend = !player.ground && curves.length ? contactCurve(pos, sprint) : null
-    let hit = !player.ground || player.sliding ? nearbyWall(dx, dz, sprint) : null
+    if (
+      !player.ground &&
+      player.vy > -3 &&
+      !park.flying &&
+      !powerState.leap &&
+      !powerState.surfTime
+    )
+      player.peak = pos.y + Math.max(0, player.vy) ** 2 / (2 * gravityFor(powerState))
+    let hit
+    if (player.ground && !player.sliding) hit = input > 0.5 ? ledgeOnFoot(dx, dz) : null
+    else hit = (input ? null : ledgeAhead()) ?? nearbyWall(dx, dz, sprint)
+    if (hit && willCatch(hit)) player.reaching = true
     // From a slide the runner can still climb onto a ledge they steer into.
     if (player.sliding && !(hit?.reachable && hit.inward > 0.2 && hit.p.y - pos.y > STEP_HEIGHT))
       hit = null
@@ -531,13 +608,13 @@ export function createLocomotion({
       // Just off an edge, a jump beats climbing a lip no higher than a step.
       const hops = player.buffer > 0 && player.grace > 0 && hit.p.y - pos.y <= STEP_HEIGHT
       if (!hops && tryVault(hit, input, speed, dx, dz)) return
-    } else if (powerState.surfTime) {
+    }
+    if (powerState.surfTime) {
       // Walls end a Super Run, so there is nothing to run along or kick from.
       player.wallTime = 0
-    } else if (bend && !player.kicked) {
-      runBend(dt, bend, sprint, speed, dx, dz)
-    } else if (hit && !player.kicked) {
-      runWall(dt, hit, sprint, speed, dx, dz)
+    } else if (!player.ground && !player.kicked && !hit?.reachable) {
+      if (bend) runBend(dt, bend, sprint, speed, dx, dz)
+      else if (hit?.wall) runWall(dt, hit.wall, sprint, speed, dx, dz)
     }
     fadeDashSpeed(dt)
     if (player.buffer > 0 && player.sliding) {
@@ -567,10 +644,11 @@ export function createLocomotion({
         Math.abs(lastY - height(lastX, lastZ)) <= STEP_HEIGHT)
     // A slide already works out its speed over the map.
     const stride = player.sliding ? dt : projectStride(dt, follow, lastX, lastZ)
+    player.brace = null
     move('x', player.vx * stride)
     if (!player.crash) move('z', player.vz * stride)
     if (player.crash) return
-    if (curves.length) slideCurve(pos, lastX, lastZ)
+    if (curves.length) player.brace = slideCurve(pos, lastX, lastZ) ?? player.brace
     // Don't run back up a bank only to slide off it again, over and over. Jumping
     // onto one is fine, and slides back down. Decks above a bank are no part of it.
     if (player.ground && player.ground !== fieldFloor) player.repelled = false
@@ -658,7 +736,7 @@ export function createLocomotion({
       }
       finishLanding(floor)
     } else player.ground = null
-    poseRunner(dt)
+    poseRunner(dt, dx, dz)
     collectRings()
     player.camY = T.MathUtils.damp(
       player.camY,

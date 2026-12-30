@@ -141,7 +141,13 @@ function traverseIsles(){
  if(trials.descent.target){
  const t=trials.descent.target
  const error=player.yaw-Math.atan2(pos.x-t.x,pos.z-t.z)
- controls.stickX=Math.max(-1,Math.min(1,Math.atan2(Math.sin(error),Math.cos(error))*3.9))
+ controls.stickX=Math.max(-1,Math.min(1,Math.atan2(Math.sin(error),Math.cos(error))*2))
+ // Forward dives once the suit is open. Do that with height to spare, and hold back without it.
+ if(player.flight){
+ keys.delete('KeyW')
+ const spare=pos.y-t.y-Math.hypot(pos.x-t.x,pos.z-t.z)*.32
+ controls.stickZ=spare>8?-1:spare<0?1:0
+ }
  }
  step(1/120)
  if(localStorage.getItem('skybound-isles-run-'+name))break

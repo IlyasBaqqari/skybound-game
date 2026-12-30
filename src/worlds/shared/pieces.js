@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { flagsOf } from '../format/format.js'
 
 export function angles(o) {
   const rad = T.MathUtils.degToRad
@@ -106,12 +107,14 @@ export function createPieces({ blocks, stands, platforms, abilities, bolts, tide
     abilities.items.forEach((a, i) => {
       a.root.position.set(a.x, a.y, a.z)
       const type = (a.kind === 'surf' ? 'run' : a.kind) + ' pickup'
-      register('power:' + i, type, a.root, { power: a, pad: a.pad })
+      register('power:' + i, type, a.root, { power: a, pad: a.pad, flags: flagsOf(a) })
     })
     bolts.forEach((b, i) => register('bolt:' + i, 'flow bolt', b.o, { bolt: b }))
     if (!level)
       tide.items.forEach((t, i) => {
-        if (t.root.visible) register('tide:' + i, t.piece ? 'puzzle piece' : 'run token', t.root)
+        if (!t.root.visible) return
+        if (t.piece) register('tide:' + i, 'puzzle piece', t.root)
+        else register('tide:' + i, 'run token', t.root, { token: t, flags: flagsOf(t) })
       })
   }
   // The object under one triangle of an area.
@@ -191,7 +194,7 @@ export function createPieces({ blocks, stands, platforms, abilities, bolts, tide
   }
   // `matrix` maps the original piece to its new place. `scale` and `turn` are
   // the parts of it that pickups and round colliders need separately.
-  function place(r, { matrix, scale, turn, removed, hideMarks, reset }) {
+  function place(r, { matrix, scale, turn, removed, hideMarks, flags }) {
     if (r.root) {
       r.root.position.copy(r.base).applyMatrix4(matrix)
       r.root.rotation.copy(turn)
@@ -200,8 +203,11 @@ export function createPieces({ blocks, stands, platforms, abilities, bolts, tide
       if (removed) r.root.position.y = -10000
       if (r.power) {
         const { x, y, z } = r.root.position
-        Object.assign(r.power, { x, y, z, pad: reset ? r.pad : null })
+        // Once it's moved off its deck, it has to be touched like any other.
+        const moved = r.root.position.distanceTo(r.base) > 0.01
+        Object.assign(r.power, { x, y, z, pad: moved ? null : r.pad })
       }
+      if (r.flags) Object.assign(r.power ?? r.token, r.flags, flags)
       if (r.bolt) r.bolt.y = r.root.position.y
     } else if (r.stand) {
       const next = removed ? nothing : one.multiplyMatrices(matrix, r.matrix)

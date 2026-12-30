@@ -470,6 +470,15 @@ export function createPoses({ body, limbs, pose }) {
     pose.grips = limbs.map(({ k }) => ({ ...grip(k), hold: k === -lead ? grasp : grasp * high }))
   }
 
+  // Arms up for a ledge they're about to catch, over whatever pose the jump gave them.
+  function reachUp(amount) {
+    limbs.forEach(({ arm, k }, i) => {
+      arm.rotation.x = lerp(arm.rotation.x, 2.45, amount)
+      arm.rotation.z = lerp(arm.rotation.z, k * 0.12, amount)
+      if (pose.elbows) pose.elbows[i] = lerp(pose.elbows[i], 0.25, amount)
+    })
+  }
+
   // A long drop: rocking on their front, arms windmilling and legs pedalling for ground
   // that isn't there. `amount` eases it in over whatever pose came before.
   function flail(amount, t) {
@@ -521,7 +530,9 @@ export function createPoses({ body, limbs, pose }) {
   // Flying flat in the wingsuit. `push` below zero sweeps the arms back and draws the legs
   // together into a dart. Above zero it throws everything wide to catch the air. `lead` is
   // how far the shoulders are ahead of a turn that the rest of the body is still following.
-  function wingsuit(open, { roll, lead, push, time }) {
+  // As the parachute opens, both hands `grab` it from the pack, and its `load` pulls the
+  // runner into the pose they hang in.
+  function wingsuit(open, { roll, lead, push, time, grab = 0, load = 0 }) {
     const { reach, whip, kick, snap, twang } = suitOpening(open),
       dive = max(0, -push),
       slow = max(0, push),
@@ -530,7 +541,7 @@ export function createPoses({ body, limbs, pose }) {
         (0.02 + 0.016 * slow - 0.012 * dive) * sin(time * 5.3) +
         0.012 * sin(time * 11.9) +
         0.007 * dive * sin(time * 27)
-    hold('fly', {
+    const flying = {
       // The feet steer: they swing out late, then curve in with the turn.
       legs: [-1, 1].map((k) => [
         0.05 +
@@ -575,7 +586,18 @@ export function createPoses({ body, limbs, pose }) {
       gaze: -0.06 * slow,
       // The eyes stay level with the horizon.
       look: -0.42 * roll + 0.2 * lead,
-    })
+    }
+    if (grab || load) {
+      const mix = (parts, goal, t) =>
+        parts.map((v, i) =>
+          Array.isArray(v) ? v.map((n, j) => lerp(n, goal[j], t)) : lerp(v, goal, t),
+        )
+      flying.arms = mix(mix(flying.arms, [-0.75, 0.2], grab), [0.1, wingArms], load)
+      flying.elbows = mix(mix(flying.elbows, 1.15, grab), 0.62, load)
+      flying.legs = mix(flying.legs, [0.2, 0.2], load)
+      flying.knees = mix(flying.knees, 0.42, load)
+    }
+    hold('fly', flying)
   }
 
   // Hanging in a harness with a handle in each hand. A pull brings one hand down past the
@@ -624,6 +646,7 @@ export function createPoses({ body, limbs, pose }) {
     stir,
     climb,
     swim,
+    reachUp,
     flail,
     dash,
     wingsuit,

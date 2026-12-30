@@ -286,6 +286,8 @@ export function createRoads({
         const w = across ? length : width,
           d = across ? width : length
         const p = { x, z, y, w, d, fastLine: true, kind: kind === 'isle' ? 'rock' : 'bridge' }
+        // The logs and planks both rest on deep beams.
+        if (kind === 'log' || kind === 'pier') p.bottom = y - 1.05
         platforms.push(p)
         path.push(p)
         speedwayDeck({ x, y, z, across, length, width, kind, i, index })

@@ -11,6 +11,21 @@ export const mechanics = {
   // Flow Charge takes three tenths off, close to how the game first felt.
   gravity: { normal: 36, flowCharge: 25.2, superRun: 24, wingsuitOpening: 22 },
   movement: { walk: 9, jog: 11, run: 15, paceTime: 1.65, wallRunTime: 1.3 },
+  climb: {
+    // How far above their feet a runner in the air can catch a ledge with their arms up.
+    reach: 2.4,
+    // A ledge further above their feet than this is only a roof to pass under for now.
+    overhead: 6,
+    // Running into a ledge no higher than this climbs it without a jump.
+    onFoot: 1.4,
+    // A jump on the spot catches a ledge ahead from this far away, drifting up to it this fast.
+    aside: 0.92,
+    drift: 3,
+  },
+  // Heading at a wall squarely enough, a runner faces it and pushes. Otherwise they slide along
+  // it. These are how much of their heading points at the wall when that starts and is complete,
+  // about 37 and 26 degrees off square.
+  brace: { from: 0.8, full: 0.9 },
   jump: {
     // Launch speeds. A faster run gives a flatter jump.
     walking: 10.3,
@@ -122,13 +137,38 @@ export const mechanics = {
     minHeight: 10,
     suitOpenTime: 0.7,
     chuteOpenTime: 0.4,
-    // Leaning forward or back changes speed and sink by these amounts.
+    // The wingsuit's emergency parachute. The suit keeps flying, and falling, until it's open.
+    domeOpenTime: 0.8,
+    // The wingsuit flies between three positions: level with nothing held, diving forward and
+    // pulled back. Speed always costs height, and the turn is in radians a second. A dive
+    // carves wide, and a slow suit turns in little more than half the room of a level one.
     wingsuitSpeed: 25,
+    wingsuitSink: 8,
+    wingsuitTurn: 1.65,
+    diveSpeed: 36,
+    diveSink: 18,
+    diveTurn: 1.2,
+    // Looking down steepens a dive towards these, so it's faster overall but covers less
+    // ground. It starts just below the usual view and is all the way there by the second
+    // angle, both in radians of camera pitch.
+    steepSpeed: 30,
+    steepSink: 52,
+    steepView: [0.25, 1.05],
+    brakeSpeed: 19,
+    brakeSink: 5.5,
+    brakeTurn: 2.2,
+    // How quickly it tips from one to another.
+    tipRate: 3.5,
+    // How firmly the wingsuit, and then the glider or parachute, is drawn into the bank being
+    // held. A bank gathers pace and eases off, so the lower this is the heavier it feels.
+    suitBank: 5,
+    canopyBank: 4,
+    // How quickly anything in flight takes up a new speed or descent.
+    settleRate: 5,
+    // Leaning the glider forward or back changes its speed by this much.
     gliderSpeed: 7,
     speedLean: 5,
-    wingsuitSink: 7,
     gliderSink: 3,
-    sinkLean: 2,
     // The wingsuit's emergency parachute drops almost straight down.
     domeSpeed: 2.2,
     domeSink: 4.2,
@@ -207,7 +247,26 @@ export const mechanics = {
     leapLift: 17,
     leapAway: 16,
   },
-  pickups: { reach: 2.25, landedReach: 2.85, superJumpReach: 4 },
+  pickups: {
+    reach: 2.25,
+    landedReach: 2.85,
+    superJumpReach: 4,
+    // Seconds before a power taken in a world can be taken again, once its badge is earned.
+    powerReturn: 30,
+    // Sooner if it's essential or the badge isn't earned yet. It then takes another half a
+    // second to grow back.
+    quickReturn: 1.4,
+    // Essential pickups in a course. Its other ones are once an attempt.
+    courseReturn: 2,
+    // Before its badge is earned, a power is only held for this long.
+    borrowTime: 4,
+    // A pickup that lends the full charge does so this close to it, and all over its deck.
+    lendReach: 4,
+    // Before there's any storage, its case takes this long to zip shut when it's lost.
+    borrowClose: 0.3,
+    // Powers take this long to shrink out of a storage slot, then as long again to grow into another.
+    swapTime: 0.2,
+  },
   // Angles in degrees, distances in metres.
   camera: {
     fov: 56,

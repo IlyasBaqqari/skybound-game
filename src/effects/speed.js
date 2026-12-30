@@ -3,6 +3,7 @@ import * as T from 'three'
 export function createSpeedEffects({
   chargeFX,
   drawAura,
+  powerGlow,
   abilities,
   chase,
   powerState,
@@ -18,6 +19,7 @@ export function createSpeedEffects({
   function speedEffects(speed, dt) {
     chargeFX.draw(dt, abilities, powerState.banked, powerState.dash)
     drawAura(dt, powerState)
+    powerGlow.draw(dt)
     const intensity = T.MathUtils.smoothstep(speed, 8.6, 17)
     chase.updateLens(dt, {
       speed,

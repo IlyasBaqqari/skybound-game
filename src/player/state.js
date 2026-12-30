@@ -20,6 +20,13 @@ export function createPlayer(avatar, abilities) {
     airTime: 0,
     flight: '',
     deploy: 0,
+    // How far the wingsuit is tipped, from -1 in a full dive to 1 pulled right back.
+    lean: 0,
+    // How far looking down has steepened the dive, from 0 to 1.
+    steep: 0,
+    // How far anything in flight is banked, from -1 to 1 for the right, and how fast that's changing.
+    bank: 0,
+    bankRate: 0,
     apex: 0,
     safe: null,
     crash: null,
@@ -53,6 +60,13 @@ export function createPlayer(avatar, abilities) {
     soar: null,
     kickLock: 0,
     climb: null,
+    // How high an ordinary jump will take them, while they're in one.
+    peak: null,
+    // Whether they're under a ledge that jump will catch, and how far their arms are up for it.
+    reaching: false,
+    armsUp: 0,
+    // The direction out of the wall that stopped them in the last step, if one did.
+    brace: null,
     pivot: null,
     // On ground too steep to stand on: whether it has given way, whether it is so
     // steep the runner is dropping down it, seconds spent on it so far, a spot that

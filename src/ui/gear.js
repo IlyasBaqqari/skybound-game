@@ -9,6 +9,9 @@ export const marks = {
     '<circle cx="16" cy="6" r="3.3" fill="currentColor"/><path fill="currentColor" d="M2.8 6.3 12 10h8l9.2-3.7 1.2 2.8-6.2 8.8-4.1-.4 2.7 10-3.8 1.1-3-8-3 8-3.8-1.1 2.7-10-4.1.4-6.2-8.8z"/>',
   glider:
     '<path fill="currentColor" d="M2 14C2 6 9 2 16 2s14 4 14 12q-3.4-3-7 0-3.4-3-7 0-3.4-3-7 0-3.4-3-7 0Z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="m4 15 11 10m-5-10 6 10 6-10m6 0L17 25"/><rect x="13" y="23" width="6" height="7" rx="2" fill="currentColor"/>',
+  // The wingsuit's own round parachute, with someone hanging under it.
+  parachute:
+    '<path fill="currentColor" d="M3.5 13.5C3.5 6 9 1.5 16 1.5S28.5 6 28.5 13.5q-3.1-2.4-6.2 0-3.2-2.4-6.3 0-3.1-2.4-6.3 0-3.1-2.4-6.2 0Z"/><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="m4.3 14.5 8.7 7.5m-3.2-7.5 4 6.5m13.9-6.5L19 22m3.2-7.5-4 6.5"/><circle cx="16" cy="20.2" r="2.3" fill="currentColor"/><path fill="currentColor" d="M12.6 21.2 14.3 23.3h3.4l1.7-2.1 1.1 1-2.1 3 .8 5.3h-2l-1.2-3.7-1.2 3.7h-2l.8-5.3-2.1-3z"/>',
 }
 // One short line under each item on the left of the menu.
 const lines = {
@@ -170,6 +173,13 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
       if (session.mode || equipment.current === id || !steady()) return
       player.prepared = suit.visible = false
       equipment.select(id)
+    },
+    // The same from a number key. Says what happened, or nothing if the key has no use here.
+    equipNumber(number) {
+      const id = Object.keys(items)[number - 1]
+      if (session.mode || !equipment.owns(id) || equipment.current === id) return ''
+      this.equip(id)
+      return equipment.current === id ? items[id].name + ' equipped' : 'Stand still to swap'
     },
   }
 }

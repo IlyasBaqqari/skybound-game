@@ -10,7 +10,7 @@ import { button, copyText, el } from './elements.js'
 import { createDevHud } from './hud.js'
 import { PRESETS } from './presets.js'
 import { createSaveEditor } from './save.js'
-import { types } from '../player/abilities.js'
+import { mostSlots, types } from '../player/abilities.js'
 import { items } from '../player/equipment.js'
 import { renderSearch } from './search.js'
 import { createShapes } from './shapes.js'
@@ -398,7 +398,7 @@ export function mountDevTools(game, host) {
       chip('Rings', snap.counts[0], worlds[0].total),
       chip('Coins', snap.counts[1], worlds[1].total),
       chip('Slices', snap.counts[2], worlds[2].total),
-      chip('Slots', snap.slots, 3),
+      chip('Slots', snap.slots, mostSlots),
       chip('Levels', snap.cleared, order.length),
     )
   }

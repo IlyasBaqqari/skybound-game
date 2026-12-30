@@ -6,7 +6,8 @@ await page.addInitScript(existingPlayer,{puzzles:'all'})
 page.on('pageerror',console.error)
 await injectMain(page,'window.test='+run.toString())
 function run(){
- abilities.sliceCount=()=>450
+ // One more slot than the game gives, so all three powers fit.
+ abilities.sliceCount=()=>450;mechanics.storage.extraSlots=1
  const results=[]
  const tick=(n=1)=>{for(let i=0;i<n;i++)step(1/120)}
  const assert=(condition,name)=>{if(!condition)throw Error(name+' '+JSON.stringify({pos,vx:player.vx,vy:player.vy,vz:player.vz,contact:player.contact,ground:player.ground,climb:player.climb,wallTime:player.wallTime}))}
@@ -42,15 +43,25 @@ function run(){
  const visit=(d=0)=>abilities.tick(.01,new T.Vector3(item.x+d,item.y-1.55,item.z),null,true)
  // Whether the orb is open to be taken, seen from d metres away.
  const openAt=(d,orb=item)=>{abilities.draw(0,0,20,0,0,0,new T.Vector3(orb.x+d,orb.y,orb.z));return orb.open}
- assert(!item.cooldown&&abilities.armed===item.kind,'pickup')
- // Shut while there is no room for it, but its ember still marks the place.
+ const {powerReturn,quickReturn}=mechanics.pickups
+ assert(item.cooldown===powerReturn&&abilities.armed===item.kind,'pickup')
+ // Shut while it's on its way back, but its ember still marks the place.
  assert(!openAt(0)&&!openAt(76)&&item.root.visible,'shuts without room')
  assert(!openAt(200)&&!item.root.visible,'not drawn far away')
- // Using the power frees the slot, so it opens at once. It takes a step away
- // to collect again.
+ // Using the power frees the slot, but the pickup still takes its time. After that
+ // it takes a step away to collect again.
+ const wait=(seconds,d)=>abilities.tick(seconds,new T.Vector3(item.x+d,item.y-1.55,item.z),null,true)
  abilities.stack.length=0
- assert(openAt(5)&&item.root.visible,'an empty slot opens it');visit();assert(!abilities.stack.length,'still standing on it')
+ wait(powerReturn-1,0);assert(!openAt(5)&&!abilities.stack.length,'an empty slot is not enough')
+ wait(1,0);assert(openAt(5)&&item.root.visible&&!abilities.stack.length,'back, but still standing on it')
  visit(8);visit();assert(abilities.armed===item.kind,'collected again')
+ // Room for two of a kind doesn't bring it back any sooner.
+ abilities.badges.set('jump',3);visit(8);visit();assert(abilities.stack.length===1&&!openAt(5),'no second one yet')
+ wait(powerReturn,8);visit();assert(abilities.stack.join()==='jump,jump','a second one later');abilities.badges.reset()
+ wait(powerReturn,8)
+ // One that's needed to get on is back soon, whatever badge is held.
+ item.essential=true;abilities.stack.length=0;visit();assert(item.cooldown===quickReturn,'essential')
+ abilities.stack.length=0;wait(quickReturn,8);assert(openAt(5),'an essential one is back soon');item.essential=false
  // Every orb shares one material, and only the kind that's stored shuts.
  {const run=abilities.items.find(i=>i.kind==='surf')
  assert(new Set(abilities.items.map(i=>i.root.material)).size===1,'one material for every orb')
@@ -84,9 +95,9 @@ function run(){
  assert(!powerState.flowTime&&Math.abs(slow-player.vy-2.52)<.01,'stays light until landing')
  pad();abilities.points=5;recovery.wreck();assert(!abilities.points,'crash empties Flow')
  player.crash=null
- // The Playground stores one of each power, oldest first, and turns repeats away.
+ // The Playground stores one of each power, newest first, and turns repeats away.
  pad();abilities.stack.length=0
- for(const kind of ['dash','jump','surf'])assert(abilities.store(kind),'store '+kind)
+ for(const kind of ['surf','jump','dash'])assert(abilities.store(kind),'store '+kind)
  for(const kind of ['dash','jump','surf'])assert(!abilities.store(kind),'refuse '+kind)
  item.taken=false
  abilities.tick(0,new T.Vector3(item.x,item.y-1.55,item.z),null,true)
@@ -124,7 +135,7 @@ function run(){
  pad();hold()
  assert(powerState.hover&&abilities.charge===0,'instant Shift activation')
  tick(20);release();assert(!powerState.dash&&abilities.stack.length===3,'short hold cancels')
- tick(60);hold();tick(50);release();assert(powerState.dash&&abilities.armed==='jump','oldest power first')
+ tick(60);hold();tick(50);release();assert(powerState.dash&&abilities.armed==='jump','newest power first')
  tap('Space');tick()
  assert(!powerState.powerHold,'tap during dash does not queue a power')
  while(powerState.dash)tick()
@@ -211,7 +222,7 @@ function run(){
  tap('KeyQ');assert(!player.prepared,'suit stowed');tap('KeyQ')
  player.ground=null;player.grace=0;pos.y=110;player.apex=110
  tick(86);assert(player.flight==='glide'&&suit.visible,'suit opens itself')
- tap('KeyQ');tick(50);assert(player.flight==='land'&&player.dome&&gear.dome.visible&&player.prepared,'parachute')
+ tap('KeyQ');tick(Math.ceil(OPEN_DOME*120)+1);assert(player.flight==='land'&&player.dome&&gear.dome.visible&&player.prepared,'parachute')
  for(let n=0;n<4000&&!player.ground;n++)tick()
  assert(!player.crash&&player.prepared,'still ready after landing')
  const edge=platforms.find(p=>p.x===0&&p.z===-6)
@@ -276,8 +287,14 @@ function run(){
  grounded();assert(abilities.refuses('dash')&&!abilities.badges.set('dash',3)&&!abilities.refuses('dash'),'level III holds two')
  abilities.badges.reset()
  // A marked launch pad lends the second stage, as its landing needs it.
- grounded();abilities.items.push({kind:'dash',pad:player.ground,root:new T.Group(),x:0,y:0,z:0,cooldown:9});hold()
- assert(abilities.twoStage,'marked pad');tap('Space');assert(!abilities.twoStage,'only while charging');abilities.items.pop()
+ grounded();abilities.items.push({kind:'dash',pad:player.ground,fullCharge:true,root:new T.Group(),x:0,y:0,z:0,cooldown:9});hold()
+ assert(abilities.twoStage,'marked pad');tap('Space');assert(!abilities.twoStage,'only while charging')
+ // Without its flag a pad lends nothing. Without a pad, the flag works beside the pickup.
+ const marked=abilities.items.at(-1);marked.fullCharge=false;grounded();hold();assert(!abilities.twoStage,'no flag');tap('Space')
+ for(const [away,lent] of [[3,true],[5,false]]){
+ grounded();Object.assign(marked,{pad:null,fullCharge:true,x:pos.x+away,y:pos.y+1.55,z:pos.z});hold()
+ assert(abilities.twoStage===lent,'lent from '+away+' m');tap('Space')}
+ abilities.items.pop()
   // Level III jump: standing still at full charge, then moving, banks it.
  const master=stack=>{pad();player.pitch=.13;for(const kind of ['jump','dash','surf'])abilities.badges.set(kind,3);abilities.stack=stack}
  master(['jump','jump']);hold();tick(155);keys.add('KeyW');tick(2)
@@ -288,6 +305,11 @@ function run(){
  assert(Math.abs(peak-30)<.5,'banked height')
  master(['jump','dash']);hold();tick(155);keys.add('KeyW');tick(2);keys.clear();release();tick(610)
  assert(!powerState.banked&&abilities.stack.join()==='dash','an unused bank is lost')
+ // A power taken while one is charging or banked waits its turn.
+ master(['jump']);hold();tick(155);abilities.store('surf');assert(abilities.armed==='jump','charging keeps its place')
+ keys.add('KeyW');tick(2);keys.clear();release();abilities.store('dash')
+ assert(powerState.banked&&abilities.stack.join()==='jump,dash,surf','so does a banked jump');tick(610)
+ assert(abilities.stack.join()==='dash,surf','and only the bank is lost')
  master(['jump']);keys.add('KeyW');hold();tick(170);assert(powerState.hover&&!powerState.banked,'holding a direction never banks');keys.clear();tap('Space')
  // The second jump charges in flight, with gravity still pulling.
  master(['jump','jump']);const start=pos.y;hold();tick(151);release();hold();tick(151)

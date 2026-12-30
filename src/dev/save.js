@@ -3,7 +3,7 @@ import { hasLesson } from '../levels/lessons.js'
 import { contains } from '../worlds/shared/areas.js'
 import { legacyCount, worlds } from '../worlds/registry.js'
 import { progressKey, recordKey } from '../worlds/format/progress.js'
-import { sliceSlotCost } from '../player/abilities.js'
+import { mostSlots, sliceSlotCost, slotsEarned } from '../player/abilities.js'
 import { equipmentKey } from '../player/equipment.js'
 import { badgesKey } from '../player/badges.js'
 import { SAVE_VERSION, autoRunKey, isChoice, isGameKey, versionKey } from '../core/save.js'
@@ -250,7 +250,7 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
       const { counts, slots, cleared } = snapshot()
       return (
         journey().phase === 'ready' &&
-        slots === 3 &&
+        slots === mostSlots &&
         cleared === medals.length &&
         worlds.slice(0, legacyCount).every(({ goal }, i) => counts[i] >= goal) &&
         preset.kit.every((id) => parse(get(equipmentKey), {}).owned?.includes(id))
@@ -311,7 +311,7 @@ export function createSaveEditor({ session, region, rings, collections, tide, bu
       counts,
       puzzles,
       solved,
-      slots: Number(solved >= 1) + Number(solved >= 3) + Number(counts[2] >= sliceSlotCost),
+      slots: slotsEarned(solved, counts[2]),
       look: data.look ?? 0,
       gear: data.gear ?? null,
       journey: journey(),

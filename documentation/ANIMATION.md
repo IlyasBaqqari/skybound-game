@@ -120,12 +120,13 @@ Start at the "Now" size for anything new that repeats. Go bigger only for a rare
 - **Stowed:** drapes like a cape from the back and arms.
 - **Opening:** hands take the cape's edges, arms whip out, heels clip in, legs snap straight, and the cloth twangs tight.
 - **Flying:** pulled taut with a small ripple. "Not fixed as in non moving but more taut".
-- **Steering:** forward makes a dart, back spreads wide and tips up, and banking leads with the shoulders. Fun, "but still realistic and not too over the top".
+- **Steering:** forward points down into a dart, back spreads wide and tips up, and banking leads with the shoulders. A dive rolls hard over, and a slow suit stays flatter and swings its nose round. Fun, "but still realistic and not too over the top".
 - **Avoid:** Superman.
 
 **Glider and parachute** (glider liked: "your glider looks better")
 
 - Bursts from the backpack, fills with air and swings overhead. On closing it zips quickly back in.
+- The wingsuit's parachute takes longer: both hands reach back and throw it, it trails out behind as a tube, catches a little air at the crown, then bursts open and hauls the runner upright.
 - The wing tips first and the runner swings after it like a weight on a string. Hands stay on the handles.
 
 ### Water

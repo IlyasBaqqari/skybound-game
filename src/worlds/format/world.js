@@ -3,7 +3,7 @@ import { contains } from '../shared/areas.js'
 import { spanOf } from '../shared/grid.js'
 import { worlds } from '../registry.js'
 import { colliders } from './colliders.js'
-import { crates, pickups, read, sizes, tokenOf } from './format.js'
+import { crates, pickups, powerOf, read, sizes, tokenOf } from './format.js'
 import { groundPads, layoutSteps } from './gates.js'
 import { drawPaths } from './paths.js'
 import { createPools } from './pools.js'
@@ -160,10 +160,9 @@ export function createFileWorlds(game) {
       rings.push(r)
     }
     region.places = rest.total || !areas.length ? [...areas, rest] : areas
-    for (const { kind, x, y, z } of of(...pickups))
-      if (kind === 'Flow bolt') lightning(x, y, z)
-      else if (kind === 'Run') abilities.placeRun(x, y, z)
-      else abilities.place(kind.toLowerCase(), x, y, z)
+    for (const o of of(...pickups))
+      if (o.kind === 'Flow bolt') lightning(o.x, o.y, o.z)
+      else abilities.put(powerOf[o.kind], o)
     steps(decks)
     portal(of('Portal')[0])
     region.start = start(of('Start')[0])

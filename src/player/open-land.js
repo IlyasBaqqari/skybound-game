@@ -90,6 +90,7 @@ export function createOpenLand({
     pos.x -= up.x * into
     pos.z -= up.z * into
     stopInto(up.x, up.z)
+    player.brace = { x: -up.x, z: -up.z }
     if (tooSteep(feet, lastX, lastZ)) {
       pos.x = lastX
       pos.z = lastZ
@@ -129,20 +130,12 @@ export function createOpenLand({
     // Somewhere to stand within reach, up a face too steep to walk.
     for (let far = gap; far <= gap + 1.3; far += 0.1) {
       const high = rise(far)
-      if (high > HEAD_HEIGHT) break
+      if (high > (inward > 0.55 ? mechanics.climb.reach : HEAD_HEIGHT)) break
       if (high < 0.35 || rise(far + 0.3) - high > 0.3 * mechanics.slope.settleGrade) continue
       if (high < (far - gap) * mechanics.slope.slideGrade) return null
       return { ...hit, lip: far, reachable: true, p: { kind: 'land', y: pos.y + high } }
     }
     return null
   }
-  // How far over the lip a vault can go and still end on level ground.
-  function landing(hit, travel) {
-    const spot = (far) => floorAt(pos.x - hit.nx * far, pos.z - hit.nz * far, hit.p.y + 0.4),
-      least = hit.lip + 0.35
-    let far = Math.max(least, travel)
-    while (far > least && Math.abs(spot(far) - hit.p.y) > 0.4) far -= 0.15
-    return { travel: far, y: spot(far) }
-  }
-  return { settle, footing, ledge, landing }
+  return { settle, footing, ledge }
 }

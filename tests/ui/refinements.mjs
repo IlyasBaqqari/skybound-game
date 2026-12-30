@@ -49,7 +49,9 @@ function harness(){
  check(a.bottom<=b.top||b.bottom<=a.top||a.right<=b.left||b.right<=a.left,'level tracker '+innerWidth)
  }
  check(rect('outfits').height===rect('outfits').width,'square')
- for(const icon of document.querySelectorAll('#stack svg,#jump svg,#activate svg')){
+ // Powers grow into their slots, so measure them once they're there.
+ for(const orb of document.querySelectorAll('#stack .orb'))for(const motion of orb.getAnimations())motion.finish()
+ for(const icon of document.querySelectorAll('#stack .orb:not(.going) svg,#jump svg,#activate svg')){
  const width=icon.getBoundingClientRect().width
  const parent=icon.parentElement.getBoundingClientRect().width
  check(width>.46*parent&&width<.87*parent,'svg '+width+'/'+parent+' '+innerWidth)

@@ -113,11 +113,8 @@ export function createLayout({
       collectible,
       practice,
       gate,
-      dashPickup: (x, y, z) => {
-        abilities.place('dash', x, y, z)
-        abilities.items.at(-1).after = 'surf'
-      },
-      runPickup: (x, y, z, refill) => abilities.placeRun(x, y, z, refill),
+      dashPickup: (x, y, z) => abilities.place('dash', x, y, z),
+      runPickup: (...where) => abilities.placeRun(...where),
       token: (x, z, y = 5) => {
         region.area = sliceAreas[22]
         collectible(x, y, z)
