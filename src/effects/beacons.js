@@ -1,8 +1,13 @@
+import { MathUtils } from 'three'
 import { column } from './column.js'
 import { kinds } from './particles.js'
 
 const RINGS = 2,
   GLINTS = 16
+// How strong a beam is nearby and from really far away, and the distances it builds up over.
+const FAINT = 0.24,
+  STRONG = 0.9,
+  FAR = [250, 450]
 // How many particles one beacon needs.
 export const beaconParticles = RINGS + GLINTS
 
@@ -13,6 +18,10 @@ export function beacon(color, height = 1) {
   beam.scale.set(1.9, height, 1.9)
   return beam
 }
+
+// Beams stay faint until they're far enough away to need the help.
+export const beamStrength = (distance) =>
+  MathUtils.lerp(FAINT, STRONG, MathUtils.smoothstep(distance, ...FAR))
 
 // `light` holds the colours of the rings and glints. The spot is the ground under the item.
 export function drawBeacon(pool, { x, y, z }, time, light, alpha = 1) {

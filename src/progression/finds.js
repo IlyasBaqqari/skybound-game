@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { makeCrate } from '../cosmetics/crate.js'
-import { beacon, beaconParticles, drawBeacon } from '../effects/beacons.js'
+import { beacon, beaconParticles, beamStrength, drawBeacon } from '../effects/beacons.js'
 import { particlePool } from '../effects/particles.js'
 import { items } from '../player/equipment.js'
 
@@ -19,7 +19,8 @@ function createCrate(scene) {
   root.add(crate, beam)
   return {
     root,
-    draw(time) {
+    draw(time, pos) {
+      beam.material.opacity = beamStrength(pos.distanceTo(root.position))
       crate.rotation.y = time * 0.9
       crate.position.y = 1.35 + 0.12 * Math.sin(time * 2)
       motes.begin()
@@ -80,8 +81,8 @@ export function createFinds({
       if (!equipment.find(found.id)) equipment.select(found.id)
       onFind(found.id)
     },
-    draw(time) {
-      for (const { crate } of waiting) crate.draw(time)
+    draw(time, pos) {
+      for (const { crate } of waiting) crate.draw(time, pos)
     },
   }
 }

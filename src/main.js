@@ -1147,7 +1147,7 @@ function frame(now) {
     acc -= steps / 120
     while (steps-- > 0 && !session.paused) step(1 / 120)
     animate(now)
-    finds.draw(now * 0.001)
+    finds.draw(now * 0.001, pos)
   }
 
   // The world stands still behind a menu, so there's no need to keep drawing it. The last

@@ -106,10 +106,13 @@ function harness(){
  }
  assert(!issues.length,'obstructed pickups '+issues)
  const {root,beam}=tide.items[0]
- for(const d of [120,74,48]){
+ const strength={}
+ for(const d of [450,200,120,74,48]){
  tide.draw(0,root.position.clone().add(new T.Vector3(d,0,0)),0,0,null,false,0,powerState.tip,0)
- assert(d<50?!beam.visible:d>=100?beam.material.opacity>.95:beam.material.opacity>0&&beam.material.opacity<.95,'beacon '+d)
+ strength[d]=beam.visible?beam.material.opacity:0
  }
+ // Gone up close, faint from a distance and strong from far away.
+ assert(!strength[48]&&strength[74]>0&&strength[74]<strength[120]&&strength[120]===strength[200]&&strength[200]<.35&&strength[450]>.8,'beacon '+JSON.stringify(strength))
  let shoal=false
  for(let x=400;x<480;x+=.28){
  const y=height(x,401)

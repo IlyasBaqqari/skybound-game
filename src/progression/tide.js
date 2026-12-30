@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { surfTrail } from '../effects/surf-trail.js'
-import { beacon, beaconParticles, drawBeacon } from '../effects/beacons.js'
+import { beacon, beaconParticles, beamStrength, drawBeacon } from '../effects/beacons.js'
 import { particlePool } from '../effects/particles.js'
 import { createOrb } from '../effects/orb.js'
 import { createAura } from '../effects/aura.js'
@@ -39,10 +39,9 @@ const gold = 0xffd51a,
   // While Flow bolts light every piece up.
   scanned = 0x36ff70
 // Pieces float this far above the ground. Their beams fade out over `arrive` as the runner gets
-// close and over `leave` far away. The rings and glints show up to `near`.
+// close. The rings and glints show up to `near`.
 const float = 1.5,
   arrive = [50, 100],
-  leave = [195, 435],
   near = 90
 // A puzzle that only completes a picture.
 const plain = 0x5fe3c0
@@ -403,9 +402,9 @@ export function createTide(
         o.aura.show(lit ? 0x4dff80 : theme.tint, time)
         o.beam.material.opacity = lit
           ? 0.87 + 0.11 * sin(playTime * 8)
-          : T.MathUtils.smoothstep(dist, ...arrive) * (1 - T.MathUtils.smoothstep(dist, ...leave))
+          : beamStrength(dist) * T.MathUtils.smoothstep(dist, ...arrive)
         o.beam.scale.x = o.beam.scale.z = lit ? 2.9 : 1.9
-        o.beam.visible = lit || (dist > arrive[0] && dist < leave[1])
+        o.beam.visible = lit || dist > arrive[0]
         if (dist > near) continue
         foot.copy(o.root.position).y -= float
         drawBeacon(motes, foot, time, glow, 1 - T.MathUtils.smoothstep(dist, near - 30, near))
