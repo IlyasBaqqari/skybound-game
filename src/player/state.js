@@ -24,6 +24,9 @@ export function createPlayer(avatar, abilities) {
     lean: 0,
     // How far looking down has steepened the dive, from 0 to 1.
     steep: 0,
+    // How far anything in flight is banked, from -1 to 1 for the right, and how fast that's changing.
+    bank: 0,
+    bankRate: 0,
     apex: 0,
     safe: null,
     crash: null,

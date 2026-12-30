@@ -48,7 +48,7 @@ export function createRecovery({
   function clearFlight(keepReady = false) {
     player.flight = ''
     player.deploy = 0
-    player.lean = player.steep = 0
+    player.lean = player.steep = player.bank = player.bankRate = 0
     player.dome = false
     player.prepared = keepReady && player.prepared
     ready.visible = player.prepared

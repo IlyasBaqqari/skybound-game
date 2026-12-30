@@ -144,6 +144,10 @@ export const mechanics = {
     brakeTurn: 2.2,
     // How quickly it tips from one to another.
     tipRate: 3.5,
+    // How firmly the wingsuit, and then the glider or parachute, is drawn into the bank being
+    // held. A bank gathers pace and eases off, so the lower this is the heavier it feels.
+    suitBank: 5,
+    canopyBank: 4,
     // How quickly anything in flight takes up a new speed or descent.
     settleRate: 5,
     // Leaning the glider forward or back changes its speed by this much.

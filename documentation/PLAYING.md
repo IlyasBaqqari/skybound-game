@@ -101,7 +101,7 @@ Hold Shift or the coloured power button. **Release at a pulse.** Between pulses 
 
 Find the **paraglider** in the crate at the Highland Park summit and the **wingsuit** on Sunspire's Sunwake launch deck in Saffron Rift. Finding gear selects it. Stand still on solid ground to switch in Gear. Courses lend their own equipment and leave your Playground selection alone.
 
-Watch the clearance above the speed display. It measures the surface directly below you. Steer with A/D or the stick. Push forward to fly faster, pull back to slow down.
+Watch the clearance above the speed display. It measures the surface directly below you. Steer with A/D or the stick. Banks take about a second to build, so turn early. Push forward to fly faster, pull back to slow down.
 
 ### Paraglider
 
@@ -111,7 +111,7 @@ Jump first. Press Q with **more than 10 m** of clearance. During a rising Super 
 
 1. Press **Q on the ground** to prepare the suit. Q again on the ground stows it. You can't prepare it after takeoff.
 2. Launch into open air. As you start descending with more than 10 m of clearance the suit opens automatically over 0.7 seconds. It waits if a deck is within reach or you still hold powers in a multi-slot trial chain.
-3. Bank through the hoops with A and D. Speed costs height, and how you're tipped changes how you turn:
+3. Bank through the hoops with A and D. The suit leans into each turn, so start a little early. Speed costs height, and how you're tipped changes how you turn:
 
    | Hold | Forward speed | Descent | Turn |
    | --- | ---: | ---: | --- |

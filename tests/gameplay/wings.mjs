@@ -42,6 +42,23 @@ function run(){
  assert(back.speed<level.speed-4&&back.sink<level.sink-2,'pull back '+JSON.stringify(back))
  assert(dive.sink/dive.speed>level.sink/level.speed&&level.sink/level.speed>back.sink/back.speed,'speed costs height')
  assert(dive.radius>level.radius*1.5&&back.radius<level.radius*.7,'turns '+[dive,level,back].map(f=>f.radius))
+ // A bank builds up and comes back through level, rather than switching from side to side.
+ for(const flight of ['glide','land']){
+ build(0);clearFlight();pos.set(0,400,0)
+ Object.assign(player,{ground:null,grace:0,yaw:0,vx:0,vz:-7,vy:-3,flight,deploy:3,prepared:true})
+ suit.visible=flight==='glide';canopy.visible=!suit.visible
+ const turned=n=>{const yaw=player.yaw;tick(n);return yaw-player.yaw}
+ controls.stickX=1
+ const first=turned(12);tick(168)
+ const full=turned(12)
+ assert(first>0&&first<full*.3&&player.bank>.95,'bank builds '+[flight,first,full])
+ controls.stickX=-1
+ assert(turned(12)>full*.5,'bank carries on '+flight)
+ tick(168)
+ assert(turned(12)<-full*.9&&player.bank<-.95&&player.bank>=-1.01,'bank reverses '+flight)
+ controls.stickX=0;clearFlight()
+ assert(!player.bank&&!player.bankRate,'bank clears '+flight)
+ }
  results.push(['suit',...[level,dive,back].map(f=>[f.speed,f.sink,f.radius].map(n=>+n.toFixed(1)))])
  build(11)
  for(const test of ['glide','respawn','keyboard','late']){

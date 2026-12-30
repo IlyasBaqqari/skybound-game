@@ -280,10 +280,14 @@ export function createFlight({
     // Holding a dive, it follows the camera down.
     const down = tip < 0 ? T.MathUtils.smoothstep(player.pitch, ...mechanics.flight.steepView) : 0
     player.steep = T.MathUtils.damp(player.steep, down, mechanics.flight.tipRate, dt)
+    // The bank has weight behind it, and the turn comes from the bank.
+    const pull = fromSuit ? mechanics.flight.suitBank : mechanics.flight.canopyBank
+    player.bankRate += ((roll - player.bank) * pull - 2 * player.bankRate) * pull * dt
+    player.bank += player.bankRate * dt
     const suited = suitFlight()
     // Until the parachute is open, the suit flies on as before.
     const drift = player.dome && player.flight === 'land'
-    player.yaw -= roll * dt * (drift ? 0.9 : fromSuit ? suited.turn : 1.65 - brake * 0.45)
+    player.yaw -= player.bank * dt * (drift ? 0.9 : fromSuit ? suited.turn : 1.65 - brake * 0.45)
     const { gliderSpeed, speedLean, gliderSink, domeSpeed, domeSink, settleRate } = mechanics.flight
     // Under the dome, neutral input falls straight and steering barely drifts.
     const glide = player.dome
@@ -323,10 +327,10 @@ export function createFlight({
       if (!p.sloped && inside(p) && from >= p.y && p.y > surface.y) surface = p
     runner.rotation.y = player.yaw
     if (fromSuit && !brake) {
-      hanging.glide(dt, open, roll, z, player.steep)
+      hanging.glide(dt, open, roll, player.bank, z, player.steep)
       if (player.dome)
         hanging.stream(player.deploy / opened, Math.hypot(player.vx, player.vz), -player.vy)
-    } else hanging.hang(dt, roll, z, brake ? pos.y - surface.y : 99)
+    } else hanging.hang(dt, roll, player.bank, z, brake ? pos.y - surface.y : 99)
     player.camY = T.MathUtils.damp(player.camY, pos.y, 12, dt)
     if (surface.y < pos.y) surface = gateLanding(from) || surface
     const level = waterAt(pos.x, pos.z)

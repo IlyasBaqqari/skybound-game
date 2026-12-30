@@ -10,9 +10,9 @@ const { sin, max, min } = Math
 export function createHanging({ body, canopy, dome, poses, calm }) {
   // Each value gathers speed towards its goal and swings a little past.
   const weight = (pull, drag) => ({ at: 0, speed: 0, pull, drag })
-  const wing = { roll: weight(46, 9), pitch: weight(38, 6.4) },
+  const wing = { roll: weight(150, 22), pitch: weight(38, 6.4) },
     man = { roll: weight(26, 5.4), pitch: weight(24, 5.2) },
-    suit = { roll: weight(30, 7.2), pitch: weight(34, 8.6), push: weight(26, 8.4) }
+    suit = { pitch: weight(34, 8.6), push: weight(26, 8.4) }
   const all = [wing, man, suit].flatMap(Object.values)
   function swing(w, goal, dt) {
     w.speed += ((goal - w.at) * w.pull - w.speed * w.drag) * dt
@@ -133,8 +133,8 @@ export function createHanging({ body, canopy, dome, poses, calm }) {
 
   // Flying flat. `open` runs from 0 to 1 as the suit is pulled taut. Pushing forward points
   // the body down into a dart, further for a `steep` dive, and pulling back lifts the chest
-  // into the wind.
-  function glide(dt, amount, roll, push, steep) {
+  // into the wind. `banked` is how far over they are, and `roll` how far they're trying to be.
+  function glide(dt, amount, roll, banked, push, steep) {
     clock += dt
     const e = smoothstep(amount, 0, 1),
       lean = clamp(swing(suit.push, clamp(push, -1, 1) * e, dt), -1.1, 1.1),
@@ -145,7 +145,7 @@ export function createHanging({ body, canopy, dome, poses, calm }) {
     // swings its nose round instead.
     const most = 0.78 + 0.24 * dive - 0.2 * slow,
       swivel = 0.26 + 0.26 * slow - 0.08 * dive,
-      bank = swing(suit.roll, roll * most * e, dt),
+      bank = banked * most * e,
       lead = clamp(roll * e - bank / most, -1, 1)
     // Banking turns the body about its own length. The nose dips and leads it into the turn.
     body.rotation.set((pitch - 0.07 * Math.abs(bank)) * e, bank, -bank * swivel)
@@ -163,7 +163,7 @@ export function createHanging({ body, canopy, dome, poses, calm }) {
   }
 
   // Hanging under the glider or parachute. `room` is the height left to fall.
-  function hang(dt, roll, push, room) {
+  function hang(dt, roll, banked, push, room) {
     clock += dt
     if (closing) {
       closing = 0
@@ -187,7 +187,7 @@ export function createHanging({ body, canopy, dome, poses, calm }) {
     const drift = ease * 0.028 * sin(clock * 1.25),
       bob = ease * 0.03 * sin(clock * 0.93 + 1)
     const shown = round ? dome : canopy,
-      tip = swing(wing.roll, -roll * (round ? 0.2 : 0.4) + drift, dt),
+      tip = swing(wing.roll, -banked * (round ? 0.2 : 0.4) + drift, dt),
       dive = swing(wing.pitch, push * (round ? 0.09 : 0.13) + 0.12 * flare, dt)
     // The runner follows the wing late, and swings back when it speeds away.
     const lean = swing(man.roll, tip * 1.05 - wing.roll.speed * 0.1, dt),
