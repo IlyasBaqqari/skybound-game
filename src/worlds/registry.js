@@ -11,7 +11,8 @@ export const worlds = [
 ]
 export const legacyCount = worlds.length
 
-// Files that progression.json doesn't list are drafts. Builds leave them out.
+// Files that progression.json doesn't list are drafts. Builds and
+// `npm run dev:tools` leave them out.
 const files = import.meta.glob('./files/*.json', { eager: true, import: 'default' })
 
 // Add a world file, or replace the copy already here. Studio does this to play

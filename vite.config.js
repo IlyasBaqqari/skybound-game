@@ -98,16 +98,24 @@ const studioFiles = (root) => async (req, res) => {
   }
 }
 // World files that progression.json doesn't list are drafts. Leave them out of the
-// game players get.
+// game players get, and out of the developer tools, which work on that same game.
 const draftWorlds = {
   name: 'draft-worlds',
-  apply: 'build',
+  apply: (_, { command, mode }) => command === 'build' || mode === 'devtools',
   enforce: 'pre',
   async load(id) {
     const [, world] = worldFiles.exec(id) ?? []
     if (!world) return
-    const { worlds } = JSON.parse(await readFile(import.meta.dirname + orderFile, 'utf8'))
+    const { root } = this.environment.config
+    const { worlds } = JSON.parse(await readFile(root + orderFile, 'utf8'))
     if (!worlds.some((w) => w.id === world)) return 'null'
+  },
+  // The page reloads when the list changes. Look at each world again when it does.
+  hotUpdate({ file }) {
+    if (!file.endsWith(orderFile)) return
+    const { moduleGraph } = this.environment
+    for (const [path, modules] of moduleGraph.fileToModulesMap)
+      if (worldFiles.test(path)) for (const module of modules) moduleGraph.invalidateModule(module)
   },
 }
 // Isolate the playtest profile before even the campaign imports read storage.
