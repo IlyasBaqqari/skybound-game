@@ -78,6 +78,7 @@ export function renderPowers(ui) {
         onclick: () => {
           abilities.stack.length = abilities.points = powerState.surfTime = 0
           abilities.charge = null
+          abilities.endBorrow()
           setStatus('Cleared stored powers & Flow meter')
           render()
         },

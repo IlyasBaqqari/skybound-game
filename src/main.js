@@ -467,11 +467,8 @@ const surf = createSurf({
   powerState,
   chargeFX,
   feedback,
-  session,
   player,
   pos,
-  holdPower: () => holdPower(),
-  hoverStep: (value) => hoverStep(value),
   avatar,
   seaFloor,
   water,
@@ -501,7 +498,6 @@ const charging = createCharging({
   plotDash,
   dashTilt,
 })
-const { holdPower, hoverStep } = charging
 const landing = createLanding({
   pos,
   powerState,

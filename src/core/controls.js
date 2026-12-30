@@ -33,7 +33,6 @@ export function createControls({ powerState, player, pos, abilities, $, session 
       powerState.hover = null
     }
     abilities.charge = null
-    abilities.auto = null
     abilities.lent = false
   }
 

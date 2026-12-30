@@ -82,47 +82,57 @@ header .right :is(#outfits,#pause){width:48px;padding:0}
 #help{position:absolute;left:var(--pad);bottom:var(--foot);display:grid;grid-template-columns:auto auto;align-items:center;justify-items:start;gap:6px 11px;height:auto;padding:12px 15px;font-size:14px;color:var(--soft)}
 #help>span{display:flex;gap:3px;justify-self:end}
 #help b{font-weight:600}
-body:has(#ready[hidden]) #help .needsPower,.bare #help{display:none}
+body:has(#ready[hidden]):has(#borrowed[hidden]) #help .needsPower,.bare #help{display:none}
 
 /* Along the bottom: stored powers, Flow, then what Q does. Flow keeps the middle. */
 #bank{position:absolute;left:0;right:0;bottom:var(--foot);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;pointer-events:none}
-#ready{grid-column:1;justify-self:end}
+#cases{grid-column:1;justify-self:end;display:flex;gap:8px}
 #points{grid-column:2}
 #gearChip{grid-column:3;justify-self:start}
 /* Everything along the bottom sits in the same round case, so it reads as one set. */
 body{--bar:36px}
-:is(#ready,#points,#gearChip,#pace){height:var(--bar);position:relative;display:flex;align-items:center;border-radius:var(--round-full);background:var(--dark);box-shadow:var(--shade)}
+:is(.powerCase,#points,#gearChip,#pace){height:var(--bar);position:relative;display:flex;align-items:center;border-radius:var(--round-full);background:var(--dark);box-shadow:var(--shade)}
 
 /* Stored powers sit in a round case as small orbs. The next to go is larger and flares. */
-#ready{--slot:22px;--next-slot:28px;--space:5px;--rim:4px;--room:0px;--live:var(--ability);isolation:isolate;
+.powerCase{--slot:22px;--next-slot:28px;--space:5px;--rim:4px;--room:0px;--live:var(--ability);isolation:isolate;
  width:calc(var(--next-slot) + (var(--slots,1) - 1)*(var(--slot) + var(--space)) + 2*var(--rim) + var(--room));padding:0 var(--rim);transition:width .38s cubic-bezier(.3,1.2,.4,1),box-shadow .25s}
 /* At work it always opens by the same amount, for a charge's reading or a longer bar on a run. */
-#ready:is(.running,.charging){--room:52px}
-#stack{display:flex;align-items:center;gap:var(--space)}
-#stack i{position:relative;display:grid;place-items:center;flex:none;width:var(--slot);height:var(--slot);border-radius:50%;color:white;
+.powerCase:is(.running,.charging){--room:52px}
+.stack{display:flex;align-items:center;gap:var(--space)}
+.stack i{position:relative;display:grid;place-items:center;flex:none;width:var(--slot);height:var(--slot);border-radius:50%;color:white;
  background:radial-gradient(circle at 33% 26%,#ffffffe0 0 5%,#fff0 24%),radial-gradient(circle at 50% 118%,color-mix(in srgb,var(--tint) 55%,white) 0,transparent 52%),radial-gradient(circle,color-mix(in srgb,var(--tint) 58%,#0d1f2c) 25%,var(--tint) 96%);
  box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--tint) 55%,white),0 0 8px color-mix(in srgb,var(--tint) 50%,transparent)}
-#stack i:first-child{width:var(--next-slot);height:var(--next-slot)}
+.stack i:first-child{width:var(--next-slot);height:var(--next-slot)}
 /* An empty slot is a shallow dish pressed into the case. */
-#stack i[data-power=empty]{background:var(--socket);box-shadow:var(--sunk)}
-#stack svg{position:relative;width:58%;height:58%;filter:drop-shadow(0 1px 1px color-mix(in srgb,var(--tint) 45%,#06121c))}
-#stack i[data-power=surf] svg{stroke-width:2.6}
-#stack i:first-child:not([data-power=empty])::before{content:'';position:absolute;inset:-7px;z-index:-1;border-radius:50%;
+.stack i[data-power=empty]{background:var(--socket);box-shadow:var(--sunk)}
+.stack svg{position:relative;width:58%;height:58%;filter:drop-shadow(0 1px 1px color-mix(in srgb,var(--tint) 45%,#06121c))}
+.stack i[data-power=surf] svg{stroke-width:2.6}
+.stack i:first-child:not([data-power=empty])::before{content:'';position:absolute;inset:-7px;z-index:-1;border-radius:50%;
  background:repeating-conic-gradient(from 8deg,var(--tint) 0 9deg,transparent 26deg 45deg);-webkit-mask:radial-gradient(circle,#000 56%,transparent 71%);mask:radial-gradient(circle,#000 56%,transparent 71%);opacity:.75;animation:flare 9s linear infinite}
 @keyframes flare{to{transform:rotate(1turn)}}
 /* A charge, or the time left on a run, fills the case from the left. */
-#charge{position:absolute;inset:0;z-index:-1;border-radius:inherit;overflow:hidden}
-#charge i{position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(color-mix(in srgb,var(--live) 62%,white),var(--live) 38%,color-mix(in srgb,var(--live) 78%,#06202c))}
+.charge{position:absolute;inset:0;z-index:-1;border-radius:inherit;overflow:hidden}
+.charge i{position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(color-mix(in srgb,var(--live) 62%,white),var(--live) 38%,color-mix(in srgb,var(--live) 78%,#06202c))}
 /* Orbs keep a dark rim while the case is lit up behind them. */
-#ready:not(.running,.charging) #charge{opacity:0;transition:opacity .3s}
-#ready:is(.running,.charging) #stack i:not([data-power=empty]){outline:2px solid #0b2026b8}
-#ready:is(.running,.charging) #stack i[data-power=empty]{background:#0b2026a6}
-#ready.charging:not(.banked) #charge::after{content:'';position:absolute;inset-block:0;left:var(--stage-one,50%);width:2px;background:#ffffffd0}
+.powerCase:not(.running,.charging) .charge{opacity:0;transition:opacity .3s}
+.powerCase:is(.running,.charging) .stack i:not([data-power=empty]){outline:2px solid #0b2026b8}
+.powerCase:is(.running,.charging) .stack i[data-power=empty]{background:#0b2026a6}
+.powerCase.charging:not(.banked) .charge::after{content:'';position:absolute;inset-block:0;left:var(--stage-one,50%);width:2px;background:#ffffffd0}
 #ready.aligned{box-shadow:0 0 0 2px var(--mint),0 0 14px #82e2bf80}
-#ready.running{box-shadow:0 0 0 1.5px var(--live),0 0 16px color-mix(in srgb,var(--live) 55%,transparent)}
-#ready[data-stage='2']{box-shadow:0 0 0 2px var(--ability),0 0 20px var(--ability)}
-#chargeStage{position:absolute;right:var(--rim);width:48px;text-align:center;font:var(--title);font-size:21px;color:white;-webkit-text-stroke:2.5px #10272fd9;paint-order:stroke fill;opacity:0;transition:opacity .15s}
-#ready.charging #chargeStage{opacity:1;transition-delay:.12s}
+.powerCase.running{box-shadow:0 0 0 1.5px var(--live),0 0 16px color-mix(in srgb,var(--live) 55%,transparent)}
+.powerCase[data-stage='2']{box-shadow:0 0 0 2px var(--ability),0 0 20px var(--ability)}
+.reading{position:absolute;right:var(--rim);width:48px;text-align:center;font:var(--title);font-size:21px;color:white;-webkit-text-stroke:2.5px #10272fd9;paint-order:stroke fill;opacity:0;transition:opacity .15s}
+.powerCase.charging .reading{opacity:1;transition-delay:.12s}
+/* Before its badge is earned, a power is only held for a moment. Its own case is lit in its
+   colour, and pulses as the time runs out. The orb is smaller, to leave more of the case showing. */
+#borrowed{--next-slot:calc(var(--bar) - 2*var(--rim));--rim:7px}
+#borrowed:not(.charging){box-shadow:var(--shade),0 0 calc(4px + 12px*var(--pulse)) color-mix(in srgb,var(--ability) calc(90%*var(--pulse)),transparent)}
+#borrowed:not(.charging) .charge{opacity:var(--pulse);transition:none}
+#borrowed .stack i::before{display:none}
+#borrowed .stack i{outline:2px solid #0b2026b8}
+/* When it's lost, the case swells a touch, then zips shut into its middle. */
+#borrowed.lost{animation:zipShut var(--close) both}
+@keyframes zipShut{0%{transform:none;animation-timing-function:ease-out}30%{transform:scale(1.14);animation-timing-function:cubic-bezier(.6,0,.9,.4)}80%{transform:scale(.5,.12);filter:brightness(1.5);opacity:1}to{transform:scale(0,.06);filter:brightness(2);opacity:0}}
 
 /* Flow is dark glass with a row of slits, lit the way the runner's eyes are: nearly white, with
    their colour spilling onto the glass around them. The whole bar breathes together. */
@@ -225,7 +235,8 @@ body{--bar:36px}
  #touch{display:block}
  .swapped{--stick-edge:max(18px,env(safe-area-inset-right));--thumb-edge:max(12px,env(safe-area-inset-left))}
  .swapped #touch{direction:rtl}
- :where(.swapped) #ready{grid-column:3;justify-self:start}
+ :where(.swapped) #cases{grid-column:3;justify-self:start}
+ .swapped #cases{flex-direction:row-reverse}
  :is(#help,#gearChip,#flowKey){display:none}
  #stick,#jump,#activate{position:absolute;border-radius:50%;background:#14292f80;border:2px solid #ffffff70}
  #stick{inset-inline-start:var(--stick-edge);bottom:34px;width:var(--stick);height:var(--stick);display:grid;place-items:center}
@@ -257,9 +268,9 @@ body{--bar:36px}
  #map.large #place{font-size:14px}
  #map.large #place b{font-size:25px}
  body{--bar:32px}
- #ready{--slot:20px;--next-slot:25px;--space:4px;--rim:3.5px}
- #ready:is(.running,.charging){--room:42px}
- #chargeStage{font-size:16px;width:40px}
+ .powerCase{--slot:20px;--next-slot:25px;--space:4px;--rim:3.5px}
+ .powerCase:is(.running,.charging){--room:42px}
+ .reading{font-size:16px;width:40px}
  #points{--slit:12px;--gap:5px;padding:0 12px}
  #cells{height:11px}
 
@@ -288,8 +299,8 @@ body{--bar:36px}
 @media(orientation:portrait) and (max-width:900px) and (pointer:coarse),(orientation:portrait) and (max-width:650px){
  #fall{bottom:36%}
  #bank{display:block;bottom:0}
- #ready{position:absolute;right:var(--thumb-edge);bottom:calc(var(--thumb) + 102px)}
- .swapped #ready{right:auto;left:var(--thumb-edge)}
+ #cases{position:absolute;right:var(--thumb-edge);bottom:calc(var(--thumb) + 102px)}
+ .swapped #cases{right:auto;left:var(--thumb-edge)}
  /* Slim enough to pass under the stick and Jump. */
  #points{position:absolute;left:50%;height:24px;transform:translateX(-50%);bottom:max(7px,env(safe-area-inset-bottom))}
 }
@@ -316,19 +327,21 @@ body{--bar:36px}
 /* On the smallest phones held sideways, stored powers stand over Flow, clear of the stick. */
 @media(max-width:660px) and (max-height:610px) and (orientation:landscape){
  #bank{gap:6px}
- #ready{grid-column:2;justify-self:center}
+ #cases{grid-column:2;justify-self:center}
 }
 /* With hands swapped the stick is under the chart, so Sprint goes beside it, and so do the readings. */
 @media(max-height:380px) and (orientation:landscape){
  .swapped #sprint{inset-inline-start:calc(var(--stick-edge) + var(--stick) + 10px);bottom:calc(11px + var(--stick)/2)}
  .swapped #meter{right:calc(var(--stick-edge) + var(--stick) + 10px)}
 }
-@media(max-width:780px) and (max-height:380px) and (orientation:landscape){.swapped #ready{grid-column:2;justify-self:center}}
+@media(max-width:780px) and (max-height:380px) and (orientation:landscape){.swapped #cases{grid-column:2;justify-self:center}}
 /* In a narrow window the key list sits above the bar instead of beside it. */
 @media(max-width:1000px){#help{bottom:calc(var(--foot) + 60px)}}
 @media(max-width:1000px) and (max-height:480px){#help{display:none}}
 @media(max-height:760px) and (pointer:fine){#help{font-size:13px;gap:4px 10px;padding:9px 12px}}
-@media(prefers-reduced-motion:reduce){#stack i::before,#flowKey,#fall svg,#gearChip,#points::after,#lit,#lit i::after{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.stack i::before,#flowKey,#fall svg,#gearChip,#points::after,#lit,#lit i::after{animation:none!important}
+ #borrowed.lost{animation-name:fadeOut}}
+@keyframes fadeOut{to{opacity:0}}
 
 /* The Flow count over the runner's head. --heat runs from 0 to 1 as a chain grows. */
 #flow{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2;font:italic 800 26px 'Barlow Condensed'}

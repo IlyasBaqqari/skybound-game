@@ -234,10 +234,14 @@ export const mechanics = {
     superJumpReach: 4,
     // Seconds before a power taken in a world can be taken again.
     powerReturn: 30,
-    // Sooner for a pad in a course or one that fires a locked power at once, and for a sea buoy
-    // that tops up a borrowed run.
+    // Sooner for a pad in a course.
     padReturn: 2,
-    buoyReturn: 9,
+    // Before its badge is earned, a power is only held for this long. Its pickup starts to grow
+    // back this soon after it's used or lost, and takes another half a second.
+    borrowTime: 5,
+    borrowReturn: 1.4,
+    // Its case takes this long to zip shut when it's lost.
+    borrowClose: 0.3,
   },
   // Angles in degrees, distances in metres.
   camera: {

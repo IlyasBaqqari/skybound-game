@@ -3,49 +3,19 @@ import progression from '../worlds/progression.json'
 import { mechanics } from '../core/mechanics.js'
 import { createBadges } from './badges.js'
 import { createOrb } from '../effects/orb.js'
+import { drawBorrowed, drawSlot, fillCase } from '../ui/power-case.js'
+import { types } from './powers.js'
 import { drawFlowBar } from '../ui/flow-bar.js'
 import { flowInFlight } from '../ui/flow-text.js'
 
+export { glyphs, powerIcon, types } from './powers.js'
 export const sliceSlotCost = progression.worlds.find((world) => world.id === 'solara-isles')
   .rewards['Extra power slot']
 // The first puzzle solved opens a slot and enough slices add another, in either order.
 export const slotsEarned = (solved, slices) => Number(solved >= 1) + Number(slices >= sliceSlotCost)
-export const types = {
-  jump: {
-    name: 'Super Jump',
-    color: '#3dbaff',
-  },
-  surf: { name: 'Super Run', color: '#ffda1f' },
-  dash: { name: 'Super Dash', color: '#b875ff' },
-}
 export const mostSlots = slotsEarned(Object.keys(types).length, sliceSlotCost)
 const $ = (id) => document.getElementById(id)
 const meter = $('bank')
-// Front faces of the pickups. Two chevrons or three angular wake stripes.
-export const glyphs = {
-  jump: 'M4.5 10.6 12 4.5l7.5 6.1M4.5 19.5l7.5-6.1 7.5 6.1',
-  dash: 'M4.5 4.5l6.1 7.5-6.1 7.5M13.4 4.5l6.1 7.5-6.1 7.5',
-  surf: 'M3 5l6 3.4 6-3.4 6 3.4M3 10.3l6 3.4 6-3.4 6 3.4M3 15.6l6 3.4 6-3.4 6 3.4',
-}
-export function powerIcon(kind) {
-  return (
-    '<svg class="actionMark" viewBox="0 0 24 24" aria-hidden="true"><path d="' +
-    glyphs[kind] +
-    '"/></svg>'
-  )
-}
-function drawSlot(slot, power, next) {
-  const key = power || 'empty'
-  if (slot.dataset.power === key) return
-  slot.dataset.power = key
-  slot.style.setProperty('--tint', types[power]?.color || '#849cb6')
-  slot.setAttribute('role', 'img')
-  slot.setAttribute(
-    'aria-label',
-    power ? (next ? 'Next power, ' : '') + types[power].name : 'Empty slot',
-  )
-  slot.innerHTML = power ? powerIcon(power) : ''
-}
 // Playground pickups are only a few pixels tall beyond this many metres.
 const viewRange = 180
 export class Abilities {
@@ -66,7 +36,8 @@ export class Abilities {
     // Storage in the advanced trials is sized to the longest transfer.
     this.trialSlots = level === 26 ? 3 : [24, 25, 13].includes(level) ? 2 : 0
     this.stage = 0
-    this.auto = null
+    this.borrowed = null
+    this.closing = 0
     this.lent = false
     this.flash = 0
     this.points = 0
@@ -92,19 +63,24 @@ export class Abilities {
     const free = !earned && !mechanics.storage.needsPuzzle ? 1 : 0
     return Math.min(mechanics.storage.maxSlots, earned + free + mechanics.storage.extraSlots)
   }
-  get armed() {
-    return this.auto?.kind ?? this.stack[0] ?? null
+  // A borrowed power goes before the stored ones, as it won't last. A banked jump is already
+  // on its way, so it stays first.
+  get borrowing() {
+    return !!this.borrowed && !this.banked()
   }
-  // What a power can do here: 0 when locked, or its badge level. Courses lend
+  get armed() {
+    return (this.borrowing ? this.borrowed.kind : this.stack[0]) ?? null
+  }
+  // What a power can do here. It's level I until its badge says otherwise, and courses lend
   // level II, whatever has been earned.
   level(kind) {
     if (this.inLevel) return 2
-    return this.owns(kind) ? this.badges.level(kind) : 0
+    return this.owns(kind) ? this.badges.level(kind) : 1
   }
   // Two charge stages from level II. Marked launch pads also lend the second one,
   // because their landings are that far away.
   get twoStage() {
-    return !!this.auto || this.lent || this.level(this.armed) > 1
+    return this.lent || this.level(this.armed) > 1
   }
   get duration() {
     const { superJump, superDash } = mechanics
@@ -144,12 +120,32 @@ export class Abilities {
   // its place until it's fired.
   store(kind) {
     if (this.refuses(kind)) return false
-    const inUse = (this.charge !== null && !this.auto) || this.banked()
+    const inUse = this.charge !== null || this.banked()
     this.stack.splice(inUse ? 1 : 0, 0, kind)
     return true
   }
+  // Before its badge is earned, a power can be held for a few seconds, one at a time. `giveBack`
+  // lets its pickup return.
+  borrow(kind, giveBack) {
+    if (this.borrowed) return false
+    this.borrowed = { kind, left: mechanics.pickups.borrowTime, giveBack }
+    this.closing = 0
+    return true
+  }
+  endBorrow() {
+    this.borrowed?.giveBack()
+    this.borrowed = null
+  }
+  // Gone without being used, so its case zips shut.
+  loseBorrow() {
+    if (!this.borrowed) return
+    this.endBorrow()
+    this.closing = mechanics.pickups.borrowClose
+  }
   spend() {
-    if (mechanics.storage.powersAreSpent) this.stack.shift()
+    if (!mechanics.storage.powersAreSpent) return
+    if (this.borrowing) this.endBorrow()
+    else this.stack.shift()
   }
   get fraction() {
     return Math.min(1, (this.charge || 0) / this.duration)
@@ -169,7 +165,6 @@ export class Abilities {
   // Where the aiming ghost stands. It leaves the runner and passes each stage's
   // distance as that stage arrives.
   get reach() {
-    if (this.auto) return this.auto.amount * this.fraction
     const { stageOneDistance, stageTwoDistance } = mechanics.superDash
     const { fraction, stageOneAt } = this
     return !this.twoStage || fraction < stageOneAt
@@ -179,11 +174,10 @@ export class Abilities {
   // The furthest a dash can go from here, which is as far as it needs plotting.
   get longestDash() {
     const { stageOneDistance, stageTwoDistance } = mechanics.superDash
-    return this.auto?.amount ?? (this.twoStage ? stageTwoDistance : stageOneDistance)
+    return this.twoStage ? stageTwoDistance : stageOneDistance
   }
   get distance() {
     if (!this.armed) return 0
-    if (this.auto) return this.auto.amount
     const { superJump, superDash, superRun } = mechanics
     const full = this.chargeStage === 2
     if (this.armed === 'jump') return full ? superJump.stageTwoHeight : superJump.stageOneHeight
@@ -204,7 +198,7 @@ export class Abilities {
   }
   // The Playground turns away a power there's no room for. Courses always make room.
   turnsAway(kind) {
-    return !this.inLevel && this.owns(kind) && this.refuses(kind)
+    return !this.inLevel && (this.owns(kind) ? this.refuses(kind) : !!this.borrowed)
   }
   // Whether touching a pickup now would do anything.
   ready(item) {
@@ -219,7 +213,10 @@ export class Abilities {
   }
   tick(dt, pos, ground, allowed) {
     this.flash = Math.max(0, this.flash - dt)
+    this.closing = Math.max(0, this.closing - dt)
+    // Charging a borrowed power stops the clock, which carries on if the charge is cancelled.
     if (this.charge !== null) this.charge = Math.min(this.duration, this.charge + dt)
+    else if (this.borrowed && (this.borrowed.left -= dt) <= 0) this.loseBorrow()
     if (this.chargeStage !== this.stage) {
       this.stage = this.chargeStage
       if (this.stage) this.onStage?.(this.stage)
@@ -227,18 +224,13 @@ export class Abilities {
     for (const item of this.items) {
       item.cooldown = Math.max(0, item.cooldown - dt)
       // Entering a pad grants one power. Waiting on it cannot fill the stack.
-      if (item.receive && ground) {
-        item.receive = false
-        if (ground === item.pad) {
-          item.claimed = true
-          continue
-        }
-      }
       if (item.pad && ground !== item.pad) {
         item.claimed = false
         continue
       }
       if (!allowed || this.charge !== null || item.cooldown > 0) continue
+      const locked = !this.inLevel && !this.owns(item.kind)
+      if (locked && this.borrowed) continue
       if (item.pad) {
         if (item.claimed) continue
         item.claimed = true
@@ -254,10 +246,14 @@ export class Abilities {
       if (item.taken) continue
       // Some course pickups only count once an earlier one is stored.
       if (item.after && !this.stack.includes(item.after)) continue
-      const { powerReturn, padReturn } = mechanics.pickups
-      if (this.trial?.(item)) {
-        item.cooldown = item.refill ? Infinity : item.pad ? padReturn : powerReturn
-      } else {
+      const { powerReturn, padReturn, borrowReturn } = mechanics.pickups
+      if (this.refuel?.(item)) item.cooldown = Infinity
+      else if (locked)
+        this.borrow(item.kind, () => {
+          item.cooldown = borrowReturn
+          item.claimed = false
+        })
+      else {
         this.lend(item)
         if (!this.store(item.kind)) continue
         item.taken = !item.pad
@@ -287,69 +283,75 @@ export class Abilities {
         ? (size * flowTime) / mechanics.flow.chargeTime
         : this.points - flowInFlight()
     drawFlowBar(stored, flowTime > 0, this.frame)
-    const full = stored >= size && !flowTime,
-      running = remaining > 0 && this.charge === null && !banked,
-      kind = running ? 'surf' : this.armed
+    const full = stored >= size && !flowTime
     meter.classList.toggle('full', full)
     meter.classList.toggle('flowing', flowTime > 0)
     $('flowKey').hidden = !full
-    const slots = this.inLevel ? this.trialSlots : this.capacity
-    $('ready').hidden = !kind && !slots
-    $('ready').classList.toggle('charging', this.charge !== null || banked > 0)
-    $('ready').classList.toggle('banked', banked > 0)
-    const active =
-      this.charge !== null || banked ? kind : this.flash ? this.last : running ? 'surf' : null
+    // A charge shows in the case that holds its power.
+    const charging = this.charge !== null,
+      running = remaining > 0 && !charging && !banked,
+      borrowing = charging && this.borrowing,
+      ownCharge = charging && !borrowing
+    const reading = {
+      stage: this.chargeStage,
+      stageOne: this.stageOneAt,
+      label: ['Hold', 'I', 'II'][this.chargeStage],
+      fill: this.charge / this.duration,
+    }
+    drawBorrowed(this.borrowed, borrowing ? reading : null, this.closing > 0)
+
+    const slots = this.inLevel ? this.trialSlots : this.capacity,
+      kind = running ? 'surf' : this.stack[0]
+    const active = charging
+      ? this.armed
+      : banked
+        ? kind
+        : this.flash
+          ? this.last
+          : running
+            ? 'surf'
+            : null
     $('aura').hidden = !active
-    $('ready').classList.toggle('stored', !!kind && !running && !banked && this.charge === null)
     if (active) {
       $('aura').style.color = types[active].color
       $('aura').style.opacity = running
         ? 0.4
-        : this.charge !== null
+        : charging
           ? [0.3, 0.6, 0.95][this.chargeStage]
           : banked
             ? 0.6
             : this.flash * 1.72
     }
-    if (kind || slots) {
-      const info = types[kind] || { color: '#b5c8db' }
-      meter.style.setProperty('--ability', info.color)
-      $('ready').style.setProperty('--next', types[this.stack[0]]?.color || info.color)
-      // A steep climb burns through a run faster, and turns it redder.
-      const burn = Math.round(T.MathUtils.clamp(grade, 0, 1) * 20) / 20
-      $('ready').style.setProperty(
-        '--live',
-        running ? `hsl(${48 - 34 * burn} 100% ${56 - 6 * burn}%)` : info.color,
-      )
-      $('ready').classList.toggle('running', running)
-
-      // The newest is on the left. It's next and stands out.
-      const icons = $('stack').children
-      const shown = Math.max(1, slots, this.stack.length)
-      $('ready').style.setProperty('--slots', shown)
-      for (let i = 0; i < icons.length; i++) {
-        const stored = this.stack[i]
-        icons[i].hidden = i >= shown
-        drawSlot(icons[i], stored, i === 0)
-      }
-      const pending = this.charge === null
-      $('ready').style.setProperty('--stage-one', this.stageOneAt * 100 + '%')
-      $('ready').dataset.stage = banked ? 2 : pending ? '' : this.chargeStage
-      const label = banked
-        ? Math.ceil(banked) + ' s'
-        : pending
-          ? ''
-          : ['Hold', 'I', 'II'][this.chargeStage]
-      // The last reading stays while the case closes over it.
-      if (label) $('chargeStage').textContent = label
-      const fill = running
-        ? remaining / span
-        : banked
-          ? banked / mechanics.superJump.bankTime
-          : pending
-            ? 0
-            : this.charge / this.duration
-      $('charge').firstChild.style.transform = `translateX(${(fill - 1) * 100}%)`
+    const ready = $('ready')
+    ready.hidden = !kind && !slots
+    ready.classList.toggle('charging', ownCharge || banked > 0)
+    ready.classList.toggle('banked', banked > 0)
+    ready.classList.toggle('running', running)
+    if (ready.hidden) return
+    // The newest is on the left. It's next and stands out.
+    const icons = $('stack').children
+    const shown = Math.max(1, slots, this.stack.length)
+    ready.style.setProperty('--slots', shown)
+    for (let i = 0; i < icons.length; i++) {
+      icons[i].hidden = i >= shown
+      drawSlot(icons[i], this.stack[i], i === 0)
     }
+    const color = types[kind]?.color ?? '#b5c8db'
+    // A steep climb burns through a run faster, and turns it redder.
+    const burn = Math.round(T.MathUtils.clamp(grade, 0, 1) * 20) / 20
+    fillCase(ready, {
+      color,
+      live: running ? `hsl(${48 - 34 * burn} 100% ${56 - 6 * burn}%)` : color,
+      ...(ownCharge
+        ? reading
+        : banked
+          ? {
+              stage: 2,
+              stageOne: this.stageOneAt,
+              label: Math.ceil(banked) + ' s',
+              fill: banked / mechanics.superJump.bankTime,
+            }
+          : { fill: running ? remaining / span : 0 }),
+    })
   }
 }

@@ -93,7 +93,23 @@ function harness(){
  ok(abilities.items.length>1&&abilities.items.every(o=>o.kind==='jump'),'only blue pickups')
  const o=abilities.items[0]
  abilities.tick(0,new T.Vector3(o.x,o.y-1.55,o.z),null,true)
- ok(!abilities.armed&&player.vy>28&&player.vy<33,'instant small jump')
+ const {borrowTime,borrowReturn,borrowClose}=mechanics.pickups
+ ok(abilities.armed==='jump'&&abilities.borrowed.left===borrowTime&&!abilities.stack.length&&player.vy<=0,'held, not fired')
+ ok(abilities.level('jump')===1&&!abilities.twoStage,'level I before the badge')
+ ok(!abilities.items.some(i=>abilities.ready(i)),'one borrowed power at a time')
+ const air=new T.Vector3(0,900,0),wait=s=>abilities.tick(s,air,null,true)
+ // The case starts lit and pulses once a second, then twice, then four times.
+ const lit=left=>{abilities.borrowed.left=left;hud();return Number($('borrowed').style.getPropertyValue('--pulse'))}
+ ok([5,4,3,2.5,2,1.75,1,.25].every(t=>lit(t)>.99)&&[4.5,3.5,2.75,2.25,1.875,.125].every(t=>lit(t)<.01),'pulse pace')
+ abilities.borrowed.left=2
+ wait(.5);abilities.charge=0;wait(3);ok(abilities.borrowed.left===1.5,'charging stops the clock')
+ abilities.charge=null;wait(1);ok(abilities.borrowed.left===.5,'cancelling carries on')
+ wait(.5);hud()
+ ok(!abilities.armed&&!$('borrowed').hidden&&$('borrowed').classList.contains('lost'),'time runs out')
+ wait(borrowClose);hud();ok($('borrowed').hidden,'case closes')
+ ok(!abilities.ready(o),'pickup rests');wait(borrowReturn);ok(abilities.ready(o),'pickup returns')
+ abilities.borrow('jump',()=>{});abilities.spend();hud()
+ ok(!abilities.armed&&$('borrowed').hidden,'used without the closing animation')
  spawn()
  const b=bolts[0];pos.copy(b.o.position);pos.y--
  pickups(.01);tide.draw(0,pos,player.yaw,0,null,false,0,powerState.tip,0)
@@ -122,15 +138,18 @@ function harness(){
  const misses=[]
  for(const o of pads){
  const target=o.pad.dashTo
- ok(target,'auto aim')
+ ok(target,'pad has a target')
  spawnAt(o.pad);o.claimed=false;o.cooldown=0
- tick();ok(!!powerState.hover&&abilities.auto,'automatic charge')
- tick(110);ok(!!powerState.dash,'automatic release')
+ tick();ok(abilities.borrowed?.kind==='dash'&&!powerState.hover,'pad lends a dash')
+ player.yaw=Math.atan2(pos.x-target.x,pos.z-target.z)
+ key('ShiftLeft');tick(110);ok(abilities.chargeStage===2,'pad lends the full charge')
+ key('ShiftLeft',true);ok(!!powerState.dash&&!abilities.borrowed,'dash spends it')
  while(powerState.dash)tick()
- if(Math.hypot(pos.x-target.x,pos.z-target.z)>3.8||pos.y<target.y)misses.push([o.x,o.z,target.x,target.z,pos.x,pos.z,pos.y,target.y])
+ tick(150)
+ if(player.ground!==target)misses.push([o.x,o.z,target.x,target.z,pos.x,pos.z,pos.y,target.y])
  }
- console.log('Automatic targets',JSON.stringify(misses))
- ok(!misses.length,'missed auto dash '+JSON.stringify(misses))
+ console.log('Missed pad dashes',JSON.stringify(misses))
+ ok(!misses.length,'missed pad dash '+JSON.stringify(misses))
  spawn();findAll(8)
  ok(abilities.capacity===1,'dash does not grant storage')
  abilities.store('dash');key('ShiftRight');tick(107)

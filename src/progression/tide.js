@@ -2,7 +2,6 @@ import * as T from 'three'
 import { surfTrail } from '../effects/surf-trail.js'
 import { column } from '../effects/column.js'
 import { createOrb } from '../effects/orb.js'
-import { mechanics } from '../core/mechanics.js'
 import { createAura } from '../effects/aura.js'
 import { createPieces, drawBoard, loadPicture } from './jigsaw.js'
 import { granted, worldProgress } from '../worlds/format/progress.js'
@@ -196,9 +195,7 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
     return { root, icon, aura, beam, i, piece: true, rest: 0 }
   })
   const fx = surfTrail(scene, light, speedAura)
-  // A borrowed run has to end before the next one, except at the buoys that top it up.
-  const ready = (o, running) =>
-    o.rest <= 0 && !(running && !o.charger && !complete()) && !turnsAway('surf')
+  const ready = (o) => o.rest <= 0 && !turnsAway('surf')
   let drawn = 0
   function keep(i) {
     if (theme.progress) {
@@ -324,13 +321,12 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
       })
       for (const [i, p] of [...shoals, ...buoys].entries()) {
         const item = items[i + 12]
-        item.charger = !!p.wave
         item.root.position.set(p.x, p.y + 1.5, p.z)
         item.root.visible = true
         item.rest = 0
       }
     },
-    step(dt, pos, onSea, running, canCollect, start) {
+    step(dt, pos, onSea, running, canCollect, collectRun) {
       playTime += dt
       scan = Math.max(0, scan - dt)
       fx.step(dt, pos, onSea, running)
@@ -348,10 +344,7 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
           keep(o.i)
           o.root.visible = false
           refresh(o.i)
-        } else if (ready(o, running) && start(8)) {
-          const { powerReturn, buoyReturn } = mechanics.pickups
-          o.rest = o.charger && !complete() ? buoyReturn : powerReturn
-        }
+        } else if (ready(o)) collectRun(o)
       }
     },
     // Play stops for a crash, but whatever was left in the air goes on and fades.
@@ -370,7 +363,7 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
         if (!o.root.visible) continue
         o.icon.position.y = 0.19 * sin(time * 2.7 + o.i)
         if (o.orb) {
-          o.orb.show(ready(o, surf > 0), false, time, frame)
+          o.orb.show(ready(o), false, time, frame)
           continue
         }
         const dist = pos.distanceTo(o.root.position)

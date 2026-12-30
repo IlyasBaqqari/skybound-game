@@ -261,7 +261,7 @@ export function waterPark() {
         [-463, 198, 0, 1, 74],
       ]) {
         ramp(x, z, dx, dz, degrees)
-        buoys.push({ x: x - 7 * dx + 4.5 * dz, z: z - 7 * dz + 4.5 * dx, y: 5, wave: true })
+        buoys.push({ x: x - 7 * dx + 4.5 * dz, z: z - 7 * dz + 4.5 * dx, y: 5 })
       }
     }
     function hurdle(p, aim, bend, dx, dz) {

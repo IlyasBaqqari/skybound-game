@@ -188,7 +188,7 @@ export function createRecovery({
     powerState.dash = null
     powerState.boostJump = powerState.autoChute = false
     abilities.charge = null
-    abilities.auto = null
+    abilities.loseBorrow()
     if (session.mode) abilities.stack.length = 0
     // A world's launch pads are ready again too, so a missed jump can be retried at once.
     for (const p of abilities.items)
@@ -239,7 +239,6 @@ export function createRecovery({
       for (const p of route) if (p.airLine) p.airIndex = 0
     }
     if (p.kind === 'portal' || p.surface?.kind === 'portal') portal.suppressUntilExit()
-    for (const item of abilities.items) item.receive = false
     const heading =
       session.mode || p.kind === 'portal' || p.facing || rerun
         ? p.heading || 0

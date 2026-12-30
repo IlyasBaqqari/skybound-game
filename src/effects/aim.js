@@ -66,7 +66,7 @@ export function createAim({
     const { dash } = powerState
     const longest = abilities.longestDash
     const path = dash || plotDash(longest, player.yaw)
-    const stage = dash || abilities.auto ? 2 : abilities.chargeStage
+    const stage = dash ? 2 : abilities.chargeStage
     // Turn a distance into a place along the plotted path, which walls cut short.
     const along = (metres) => Math.min(path.count, (metres / longest) * path.ticks)
     const progress = dash ? path.count : along(abilities.reach)

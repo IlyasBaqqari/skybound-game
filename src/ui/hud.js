@@ -27,9 +27,9 @@ export function drawProgress(score, elapsed, passed, total) {
     .forEach((b, i) => b.classList.toggle('active', i <= passed))
 }
 
-export function drawPowerButton(kind, flight, auto) {
+export function drawPowerButton(kind, flight) {
   const actionButton = $('activate')
-  actionButton.hidden = !kind || !!flight || !!auto
+  actionButton.hidden = !kind || !!flight
   if (kind && actionButton.dataset.power !== kind) {
     actionButton.dataset.power = kind
     actionButton.style.setProperty('--power', types[kind].color)

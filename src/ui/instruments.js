@@ -77,7 +77,7 @@ export function createInstruments({
       abilities.frame,
       chase.firstPerson,
     )
-    drawPowerButton(abilities.armed, player.flight, abilities.auto)
+    drawPowerButton(abilities.armed, player.flight)
     const gate = session.mode ? gateAt() : null
     const compact = matchMedia('(pointer:coarse),(max-width:650px)').matches
     const context = {

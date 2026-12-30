@@ -12,19 +12,17 @@ export function createSpecialMoves({
   collectRings,
   surf,
 }) {
-  const { player, powerState, abilities } = actor
+  const { player, powerState } = actor
   const { session, race } = progress
   const { requestRespawn } = recovery
-  const { hoverStep, bankJump, tickBank, releasePower } = charging
+  const { hoverStep, bankJump, tickBank } = charging
   const { openGlider, openPreparedSuit, shapeSuit, fly } = flightGearControls
   const { rideRamp } = surf
 
   function stepPower(dt, dx, dz) {
     tickBank(dt)
     if (powerState.hover && !bankJump(dx || dz)) {
-      if (abilities.auto) player.yaw = abilities.auto.angle
       hoverStep(dt)
-      if (abilities.auto && abilities.charge >= abilities.duration - 1e-8) releasePower('auto')
       return true
     }
     if (powerState.dash) {

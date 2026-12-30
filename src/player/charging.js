@@ -125,7 +125,6 @@ export function createCharging({
   function pressJump() {
     if (
       (powerState.hover || powerState.airCharge) &&
-      !abilities.auto &&
       !session.paused &&
       !transition.wipe &&
       !portal.busy
@@ -215,7 +214,7 @@ export function createCharging({
   // while charging never banks by accident.
   function bankJump(moving) {
     const h = powerState.hover
-    if (abilities.auto || abilities.armed !== 'jump' || abilities.level('jump') < 3) return false
+    if (abilities.armed !== 'jump' || abilities.level('jump') < 3) return false
     if (abilities.chargeStage < 2) return false
     if (!moving) h.still = true
     if (!moving || !h.still) return false
@@ -229,14 +228,20 @@ export function createCharging({
   }
   function tickBank(dt) {
     if (!powerState.banked) return
-    powerState.banked = Math.max(0, powerState.banked - dt)
-    if (powerState.banked) return
-    abilities.spend()
+    if (powerState.banked > dt) {
+      powerState.banked -= dt
+      return
+    }
+    spendBank()
     feedback('Banked jump lost', 0.9, true)
   }
-  function launchBanked() {
-    powerState.banked = 0
+  // Spent while it still counts as banked, so a borrowed power isn't taken in its place.
+  function spendBank() {
     abilities.spend()
+    powerState.banked = 0
+  }
+  function launchBanked() {
+    spendBank()
     abilities.burst('jump')
     chargeFX.fire('jump', 1)
     player.ground = null
@@ -259,7 +264,7 @@ export function createCharging({
       return
     }
     if (session.paused || transition.wipe) return
-    if (player.climb || (!abilities.auto && !abilities.chargeStage)) {
+    if (player.climb || !abilities.chargeStage) {
       cancelHold()
       feedback('Hold longer', 0.5)
       return
@@ -276,16 +281,8 @@ export function createCharging({
     abilities.lent = false
     chargeFX.fire(kind, strength)
     abilities.burst(kind)
-    const assisted = abilities.auto
     if (session.mode === 13 && powerState.surfTime) endSurf()
-    if (!assisted) {
-      abilities.spend()
-    } else {
-      player.yaw = assisted.angle
-      for (const other of abilities.items)
-        if (other.pad && other.pad === assisted.target) other.receive = true
-      abilities.auto = null
-    }
+    abilities.spend()
     player.buffer = player.grace = player.edgeTime = player.wallTime = 0
     // Each fired move owns a new fall, even during a long drop.
     player.apex = pos.y
@@ -306,7 +303,6 @@ export function createCharging({
     collectRings()
   }
   return {
-    holdPower,
     hoverStep,
     bankJump,
     tickBank,

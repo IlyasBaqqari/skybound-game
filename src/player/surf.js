@@ -9,11 +9,8 @@ export function createSurf({
   powerState,
   chargeFX,
   feedback,
-  session,
   player,
   pos,
-  holdPower,
-  hoverStep,
   avatar,
   seaFloor,
   water,
@@ -27,37 +24,12 @@ export function createSurf({
   abilities.has = (kind) => tide.has(kind)
   abilities.sliceCount = () => closet.slices
   abilities.banked = () => powerState.banked > 0
-  // Trial pads loan the required move in levels. World pads instead demonstrate
-  // a locked power without changing the player's inventory.
-  abilities.trial = (item) => {
-    // Only the marked fuel gates on Tidal Lift refill a run in progress.
-    if (item.refill && powerState.surfTime > 0) {
-      powerState.surfTime = Math.min(powerState.surfSpan, powerState.surfTime + 7)
-      chargeFX.fire('surf', 0.6)
-      feedback('Run refilled', 0.55, true)
-      return true
-    }
-    if (session.mode || abilities.owns(item.kind)) return false
-    if (item.kind === 'jump') {
-      player.ground = null
-      player.grace = player.wallTime = player.buffer = 0
-      player.apex = pos.y
-      powerState.boostJump = true
-      player.vy = Math.sqrt(
-        mechanics.superJump.launchFactor * (item.pad ? mechanics.superJump.stageTwoHeight : 13),
-      )
-      abilities.burst('jump')
-      chargeFX.fire('jump', 0.51)
-      return true
-    }
-    const target = item.pad?.dashTo
-    const angle = target ? Math.atan2(pos.x - target.x, pos.z - target.z) : player.yaw
-    const amount = target ? Math.min(30, Math.hypot(target.x - pos.x, target.z - pos.z)) : 14
-    abilities.auto = { kind: 'dash', amount, angle, target }
-    powerState.powerHold = 'auto'
-    abilities.charge = 0
-    holdPower()
-    hoverStep(0)
+  // Only the marked fuel gates on Tidal Lift refill a run in progress.
+  abilities.refuel = (item) => {
+    if (!item.refill || !powerState.surfTime) return false
+    powerState.surfTime = Math.min(powerState.surfSpan, powerState.surfTime + 7)
+    chargeFX.fire('surf', 0.6)
+    feedback('Run refilled', 0.55, true)
     return true
   }
 
@@ -85,14 +57,16 @@ export function createSurf({
     chargeFX.fire('surf', 0.75)
   }
 
-  function collectRun(seconds) {
+  // `orb` floats over the sea, and rests once it's taken.
+  function collectRun(orb) {
+    const { powerReturn, borrowReturn } = mechanics.pickups
     if (!abilities.owns('surf')) {
-      startSurf(seconds)
-      return true
+      abilities.borrow('surf', () => (orb.rest = borrowReturn))
+      return
     }
-    const stored = abilities.store('surf')
-    if (stored) feedback('Super Run stored', 0.65, true)
-    return stored
+    if (!abilities.store('surf')) return
+    orb.rest = powerReturn
+    feedback('Super Run stored', 0.65, true)
   }
 
   function endSurf() {

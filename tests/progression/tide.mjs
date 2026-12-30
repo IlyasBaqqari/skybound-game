@@ -122,7 +122,9 @@ function harness(){
  assert(!abilities.armed&&!abilities.owns('surf'),'locked puzzle')
  const p=tide.items[12].root.position
  place(p.x,p.y-1.5,p.z);tick(1)
- assert(powerState.surfTime===8&&!abilities.armed,'instant eight-second pickup')
+ assert(!powerState.surfTime&&abilities.borrowed?.kind==='surf','held before the badge')
+ key('ShiftRight');key('ShiftRight',true)
+ assert(powerState.surfTime===20&&!abilities.armed,'full level I run')
  tick(55);assert(Math.abs(Math.hypot(player.vx,player.vz)-22.5)<.1,'pickup speed')
  place(460,5,425);tick(2)
  assert(player.swimming,'deep water')

@@ -43,7 +43,7 @@ function harness(){
  ok(abilities.armed==='surf'&&!powerState.surfTime&&abilities.points===7,'bank on unlock')
  pressPower()
  ok(powerState.surfTime===20&&!abilities.armed,'full run')
- const charger=tide.items.find(o=>o.charger)
+ const charger=tide.items.filter(o=>o.orb)[1]
  pos.copy(charger.root.position);pos.y-=1.5;player.ground=seaFloor;powerState.surfTime=5;tick()
  ok(abilities.armed==='surf'&&powerState.surfTime<5,'also store while running')
  pressPower();ok(!abilities.armed&&powerState.surfTime===20,'manual recharge')
