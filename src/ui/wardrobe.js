@@ -406,7 +406,8 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     preview ??= studio(rows)
     stock()
     dialog.showModal()
-    play('bag_open')
+    // The button's own click comes first.
+    play('bag_open', { delay: 0.05 })
     tab(page, fresh)
   }
   function hideNotice() {
@@ -461,7 +462,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     eraseAll()
   }
   dialog.onclose = () => {
-    play('bag_close')
+    play('bag_close', { delay: 0.05 })
     resume()
   }
   function eraseAll() {

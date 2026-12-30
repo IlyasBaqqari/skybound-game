@@ -1,9 +1,8 @@
 import { play } from '../effects/sound.js'
 
 // Buttons with a sound of their own are left out: the ones used while playing, the one that
-// opens the menu, the ones that zip the gear menu open and shut, and anything inside `data-quiet`.
-const SILENT =
-  '#jump,#activate,#useGear,#flowCharge,#pause,#outfits,#pauseGear,#closeLooks,[data-quiet] *'
+// opens the menu, and anything inside `data-quiet`.
+const SILENT = '#jump,#activate,#useGear,#flowCharge,#pause,[data-quiet] *'
 // The first match decides the sound.
 const SOUNDS = [
   ['[data-locked]', 'denied'],
@@ -29,12 +28,6 @@ export function createUiSounds() {
     },
     true,
   )
-  // Escape closes any window. The gear menu has its own sound for that.
-  document.addEventListener(
-    'cancel',
-    (event) => {
-      if (event.target.id !== 'wardrobe') play('back')
-    },
-    true,
-  )
+  // Escape closes any window.
+  document.addEventListener('cancel', () => play('back'), true)
 }
