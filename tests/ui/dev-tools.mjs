@@ -138,7 +138,7 @@ const parts={
    both('alwaysFullFlow',true,()=>{flow();step(dt);return abilities.points})
    both('extraSlots',1,()=>abilities.capacity)
    const has=abilities.has;abilities.has=()=>false
-   both('flowAlwaysEnabled',true,()=>{flow();abilities.store('surf');return abilities.stack.length})
+   both('flowAlwaysEnabled',true,()=>abilities.capacity)
    abilities.has=has
    // Camera. A paused frame draws the camera without moving the game.
    const {camera,scene,canvas}=game

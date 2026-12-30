@@ -222,7 +222,7 @@ function run(){
  tap('KeyQ');assert(!player.prepared,'suit stowed');tap('KeyQ')
  player.ground=null;player.grace=0;pos.y=110;player.apex=110
  tick(86);assert(player.flight==='glide'&&suit.visible,'suit opens itself')
- tap('KeyQ');tick(50);assert(player.flight==='land'&&player.dome&&gear.dome.visible&&player.prepared,'parachute')
+ tap('KeyQ');tick(Math.ceil(OPEN_DOME*120)+1);assert(player.flight==='land'&&player.dome&&gear.dome.visible&&player.prepared,'parachute')
  for(let n=0;n<4000&&!player.ground;n++)tick()
  assert(!player.crash&&player.prepared,'still ready after landing')
  const edge=platforms.find(p=>p.x===0&&p.z===-6)

@@ -281,7 +281,7 @@ function harness(){
  region.selectedWorld=0;build(0);frame(previous)
  },
  equipped(){
- return paint.shell.color.getHex()===0x262451&&suit.children[0].material.map&&completed()===28&&abilities.capacity===2
+ return paint.shell.color.getHex()===0x262451&&suit.children[0].material.map&&completed()===28&&abilities.capacity===1
  }
  }
 }

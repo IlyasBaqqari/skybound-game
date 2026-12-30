@@ -25,10 +25,10 @@ function run(){
  results.push([id,race.elapsed,race.passed,race.score])
  }
  // Each way of holding the suit trades speed for height, and turns differently.
- const fly=(z,x=0)=>{
+ const fly=(z,x=0,pitch=mechanics.flight.steepView[0])=>{
  build(0);clearFlight();pos.set(0,400,0)
  Object.assign(player,{ground:null,grace:0,yaw:0,vx:0,vz:-mechanics.flight.wingsuitSpeed,vy:-mechanics.flight.wingsuitSink,flight:'glide',deploy:3,prepared:true})
- suit.visible=true;controls.stickZ=z;tick(240)
+ suit.visible=true;player.pitch=pitch;controls.stickZ=z;tick(240)
  const speed=Math.hypot(player.vx,player.vz),sink=-player.vy,yaw=player.yaw
  controls.stickX=x;tick(120)
  const turn=yaw-player.yaw
@@ -42,6 +42,11 @@ function run(){
  assert(back.speed<level.speed-4&&back.sink<level.sink-2,'pull back '+JSON.stringify(back))
  assert(dive.sink/dive.speed>level.sink/level.speed&&level.sink/level.speed>back.sink/back.speed,'speed costs height')
  assert(dive.radius>level.radius*1.5&&back.radius<level.radius*.7,'turns '+[dive,level,back].map(f=>f.radius))
+ // Looking down steepens a dive, and does nothing without one.
+ {const {steepView,steepSpeed,steepSink}=mechanics.flight,down=steepView[1]+.05
+ const steep=fly(-1,0,down),calm=fly(0,0,down)
+ assert(Math.abs(steep.speed-steepSpeed)<.5&&Math.abs(steep.sink-steepSink)<1,'steep dive '+JSON.stringify(steep))
+ assert(Math.abs(calm.speed-level.speed)<.1&&Math.abs(calm.sink-level.sink)<.1,'looking down '+JSON.stringify(calm))}
  // A bank builds up and comes back through level, rather than switching from side to side.
  for(const flight of ['glide','land']){
  build(0);clearFlight();pos.set(0,400,0)
