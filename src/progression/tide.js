@@ -34,10 +34,14 @@ const puzzles = [
     key: 'skybound-solara-jigsaw-v1',
   },
 ]
+const { lerp } = T.MathUtils
 const gold = 0xffd51a,
   white = new T.Color(0xffffff),
-  // While Flow bolts light every piece up.
-  scanned = 0x36ff70
+  // A Flow bolt lights every piece up for `scanTime`, and then they settle over `scanFade`.
+  scanned = new T.Color(0x36ff70),
+  scannedAura = new T.Color(0x4dff80),
+  scanTime = 10,
+  scanFade = 2
 // Pieces float this far above the ground. Their beams fade out over `arrive` as the runner gets
 // close. The rings and glints show up to `near`.
 const float = 1.5,
@@ -77,7 +81,8 @@ export function createTide(
   let theme = stats[0],
     timer,
     playTime = 0,
-    scan = 0
+    // Seconds of a Flow bolt's light left. It carries on below zero while the light fades.
+    scan = -scanFade
   const complete = (p = theme) => p.bits === (1 << p.total) - 1
   const dialog = $('puzzle'),
     mini = $('puzzleProgress'),
@@ -215,6 +220,8 @@ export function createTide(
   })
   const motes = particlePool(group, 4 * beaconParticles),
     glow = { ring: new T.Color(), glint: new T.Color() },
+    tone = new T.Color(),
+    auraTone = new T.Color(),
     foot = new T.Vector3()
   const fx = surfTrail(scene, light, speedAura)
   const ready = (o) => o.rest <= 0 && !turnsAway('surf')
@@ -263,10 +270,10 @@ export function createTide(
       return button.hidden ? null : theme
     },
     get scan() {
-      return scan
+      return Math.max(0, scan)
     },
     reveal() {
-      scan = 10
+      scan = scanTime
     },
     show() {
       refresh()
@@ -326,7 +333,7 @@ export function createTide(
       group.visible = index >= 0
       button.hidden = index < 0
       mini.hidden = true
-      scan = 0
+      scan = -scanFade
       for (const o of items) o.root.visible = false
       if (index < 0) return
       begin(stats[index], pieces)
@@ -350,7 +357,7 @@ export function createTide(
     },
     step(dt, pos, onSea, running, canCollect, collectRun) {
       playTime += dt
-      scan = Math.max(0, scan - dt)
+      scan = Math.max(-scanFade, scan - dt)
       fx.step(dt, pos, onSea, running)
       if (!group.visible) return
       for (const o of items) {
@@ -382,12 +389,14 @@ export function createTide(
       const frame = Math.min(0.1, time - drawn)
       drawn = time
       if (!group.visible) return
-      const lit = scan > 0
+      const lit = T.MathUtils.smoothstep(scan, -scanFade, 0)
+      tone.set(theme.tint).lerp(scanned, lit)
+      auraTone.set(theme.tint).lerp(scannedAura, lit)
       for (const [name, pale] of [
         ['ring', 0.3],
         ['glint', 0.45],
       ])
-        glow[name].set(lit ? scanned : theme.tint).lerp(white, pale)
+        glow[name].copy(tone).lerp(white, pale)
       motes.begin()
       for (const o of items) {
         if (!o.root.visible) continue
@@ -398,13 +407,15 @@ export function createTide(
         }
         const dist = pos.distanceTo(o.root.position)
         o.icon.rotation.y = yaw + 0.42 * sin(time * 2 + o.i)
-        o.beam.material.color.set(lit ? scanned : theme.tint)
-        o.aura.show(lit ? 0x4dff80 : theme.tint, time)
-        o.beam.material.opacity = lit
-          ? 0.87 + 0.11 * sin(playTime * 8)
-          : beamStrength(dist) * T.MathUtils.smoothstep(dist, ...arrive)
-        o.beam.scale.x = o.beam.scale.z = lit ? 2.9 : 1.9
-        o.beam.visible = lit || dist > arrive[0]
+        o.beam.material.color.copy(tone)
+        o.aura.show(auraTone, time)
+        o.beam.material.opacity = lerp(
+          beamStrength(dist) * T.MathUtils.smoothstep(dist, ...arrive),
+          0.87 + 0.11 * sin(playTime * 8),
+          lit,
+        )
+        o.beam.scale.x = o.beam.scale.z = lerp(1.9, 2.9, lit)
+        o.beam.visible = o.beam.material.opacity > 0
         if (dist > near) continue
         foot.copy(o.root.position).y -= float
         drawBeacon(motes, foot, time, glow, 1 - T.MathUtils.smoothstep(dist, near - 30, near))

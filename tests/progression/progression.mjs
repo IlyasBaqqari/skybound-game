@@ -114,7 +114,11 @@ function harness(){
  const b=bolts[0];pos.copy(b.o.position);pos.y--
  pickups(.01);tide.draw(0,pos,player.yaw,0,null,false,0,powerState.tip,0)
  ok(abilities.points===4&&tide.scan===10&&tide.items[0].beam.visible&&tide.items[0].beam.material.color.getHex()===0x36ff70,'green reveal')
- tide.step(10.01,pos,false,false,false,startSurf);ok(!tide.scan,'end reveal')
+ const beamNow=()=>{tide.draw(0,pos,player.yaw,0,null,false,0,powerState.tip,0);const {scale,material}=tide.items[0].beam;return [scale.x,material.color.getHex()]}
+ tide.step(10.01,pos,false,false,false,startSurf);ok(!tide.scan&&beamNow()[0]>2.8,'end reveal')
+ tide.step(1,pos,false,false,false,startSurf);const [width,colour]=beamNow()
+ ok(width>2&&width<2.8&&colour!==0x36ff70&&colour!==tide.stats[0].tint,'reveal fades')
+ tide.step(1.1,pos,false,false,false,startSurf);ok(beamNow()[0]===1.9&&beamNow()[1]===tide.stats[0].tint,'reveal settles')
  return tide.stats.map(p=>p.count)
  },
  jump(){
