@@ -4,7 +4,6 @@ from common import bp, hp, lp, noise, thump
 from foley import Bank, tread
 
 TITLE = 'Airy'
-STYLE = {'space': {'size': 1.8, 'decay': 0.7, 'mix': 0.08}}
 
 
 class Airy(Bank):
@@ -24,8 +23,13 @@ class Airy(Bank):
     }
     cloth = 'k/rpg_cloth3@0.03 k/rpg_cloth4@0.03 k/rpg_cloth1@0.06 k/rpg_cloth2@0.07'
     push = 'd273110@18.176 d273110@18.72 d273110@8.116 d273110@8.924'
-    small = 'd174797@0.465 e272392@0.49 o/cc0_water_spla_splash_14@0.008 o/cc0_water_spla_splash_05@0.025'
-    medium = 'd415670@0.475 d418417@0.23 d420223@0.48'
+    small = 'd166961@0.18 d166963@0.07 d166968@0.27 d166970@0.035'
+    medium = 'd166980@0.15 d166969@0.02 d166966@0.07'
+    current = 'e364694@8.9 e364694@11.2 e364694@13.6 e364694@16.1 e364694@18.4'
+    wave = 'sine'
+    bag_open = 'e352849@0.24'
+    bag_close = 'e352849@2.78'
+    zip_shut = 'd256404@7.4'
     rush = 'e135034 e135034@1.7'
     loft = 100
     aloft = (-3, 0, -6)
@@ -41,6 +45,10 @@ class Airy(Bank):
 
     def chime(self, t, midi, gain=0, ring=1.2):
         return glass(t, midi, gain, ring, 0.03, lp(1900)) + pad(t, ring, [midi], gain - 9, 0.05, 'sine')
+
+    def stroke(self):
+        """Floating more than swimming: no splash at all, just the lake sliding past."""
+        return self.wash(0, 0.8, [[0, 800], [0.5, 2200], [1, 900]], 0, 0.48, 0.5) + self.wash(0.1, 0.65, [[0, 350], [0.5, 600], [1, 350]], -7, 0.45, turn=2)
 
     def chord(self, t, length, midis, gain=0, attack=0.15):
         return pad(t, length, midis, gain, max(attack, 0.09), 'sine')

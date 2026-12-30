@@ -4,7 +4,6 @@ from common import hp, lp
 from foley import Bank, tread
 
 TITLE = 'Natural'
-STYLE = {'space': {'size': 1.0, 'decay': 0.35, 'mix': 0.05}}
 
 
 class Natural(Bank):

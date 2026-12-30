@@ -2,7 +2,7 @@ import * as T from 'three'
 import { WALK, RUN } from './speeds.js'
 import { mechanics } from '../core/mechanics.js'
 import { showFlow } from '../ui/flow-text.js'
-import { play, stepUp } from '../effects/sound.js'
+import { play, playFlow } from '../effects/sound.js'
 
 export function createJumps({ actor, progress, practiceRuns, feedback, terrain }) {
   const { pos, player, powerState, abilities } = actor
@@ -19,7 +19,7 @@ export function createJumps({ actor, progress, practiceRuns, feedback, terrain }
     player.chain = links ? player.chain + 1 : 0
     if (player.chain) {
       showFlow(player.chain, abilities.link(player.chain), abilities.hasRoom)
-      play('flow', { rate: stepUp(player.chain - 1) })
+      playFlow(player.chain)
     }
   }
   function nextCourseDeck() {

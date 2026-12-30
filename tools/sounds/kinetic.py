@@ -4,7 +4,7 @@ from common import bp, hp, lp, noise, tone
 from foley import Bank, tread
 
 TITLE = 'Kinetic'
-STYLE = {'space': {'size': 1.3, 'decay': 0.45, 'mix': 0.05}, 'tilt_db': 0.5}
+TILT = 0.5
 
 
 class Kinetic(Bank):
@@ -23,8 +23,12 @@ class Kinetic(Bank):
                  tread('d187381@0.956 d187381@1.228 d187381@4.424 d187381@3.92 d187381@0.748 d187381@5.424', 0.18, -2)],
     }
     push = wall = 'd272547@14.72 d272547@5.788 d272547@12.74 d272547@9.632'
-    small = 'd406778@0.03 o/cc0_water_spla_splash_08@0.03 o/cc0_water_spla_splash_13@0.03 d406775@0.05'
-    medium = 'd415670@0.475 d420223@0.48 d418417@0.23'
+    small = 'd166977@0.04 d166967@0.165 d166981@0.15 d166963@0.07'
+    medium = 'd166969@0.02 d166980@0.15 d166966@0.07'
+    current = 'e321593@0.8 e321593@2.7 e321593@4.6 e321593@6.3 e321593@8.1'
+    bag_open = 'd361382@0.1'
+    bag_close = 'e347152@0.22'
+    zip_shut = 'd256404@9.77'
     deep = 'd320330@2.44 o/ocean_splash_cannon_miss_0'
     under = 'd212143 d320330@2.9'
     loft = 250
@@ -34,6 +38,7 @@ class Kinetic(Bank):
     clip = 'd379037@1.33'
     bang = 'k/sci_explosionCrunch_000'
     boom = 'd268556'
+    wave = 'triangle'
     tick = 'k/ui2_mouseclick1'
     tock = 'k/ui2_click3@0.01'
 
@@ -41,6 +46,11 @@ class Kinetic(Bank):
         """Clean and electric, swelling in quickly so it never strikes."""
         shape = [[0, 0, 'cos'], [0.035, 1, 'db'], [ring, 0.001]]
         return [tone(t, ring, pitch(midi) * m, 'triangle', env=shape, gain=gain + g, filt=lp(3200)) for m, g in ((1, 0), (1.004, -8), (0.5, -9))]
+
+    def stroke(self):
+        """A racing crawl: the hand slices in, and one hard, fast pull throws the water back."""
+        return (cut(self.small, 0, 0.12, -5, 300, hp(700), env=fading(0.12)) + self.wash(0, 0.44, [[0, 700], [0.3, 2600], [1, 800]], 0, 0.24, 0.8)
+                + self.wash(0.04, 0.36, [[0, 300], [0.35, 700], [1, 300]], -4, 0.3, turn=2))
 
     def chord(self, t, length, midis, gain=0, attack=0.15):
         attack = min(attack, length * 0.3)
@@ -78,8 +88,7 @@ class Kinetic(Bank):
         servo = 'd362818@0.33 d362818@1.385'
         s['equip'] += cut(servo, 0.12, 0.2, -11, 200)
         s['suit_ready'] = cut(self.zip, 0, 0.35, -3) + cut(servo, 0.2, 0.2, -10) + cut(self.clip, 0.38, 0.2, -2)
-        s['gear_close'] += cut(servo, 0.15, 0.36, -10, -200)
-        s['blast'] += cut('k/sci_lowFrequency_explosion_001', 0.0, 2.4, -2) + cut('d264031', 0.02, 2.0, -5, 300, hp(300))
+        s['blast'] += cut('k/sci_lowFrequency_explosion_001', 0.0, 2.4, 0, drive=0.4) + cut('d251759@0.05', 0, 1.3, 0, drive=0.6)
         return s
 
 

@@ -4,8 +4,21 @@ How loud a sound is compared with the others belongs here, so changing bank neve
 mix."""
 import random
 
+import sfxkit
 from sfxkit import *  # noqa: F401,F403
-from sfxkit import bp, decay, hp, lp, noise, rec, take, tone
+from sfxkit import bp, decay, hp, lp, take
+
+
+def _rough(make):
+    """Lets a layer be driven, which is what makes a hit feel hard, or chopped up by a tremolo."""
+    def layer(*args, drive=None, tremolo=None, **more):
+        made = make(*args, **more)
+        made.update({k: v for k, v in (('drive', drive), ('tremolo', tremolo)) if v})
+        return made
+    return layer
+
+
+crack, fm, noise, rec, thump, tone = (_rough(getattr(sfxkit, name)) for name in ('crack', 'fm', 'noise', 'rec', 'thump', 'tone'))
 
 SURFACES = ['grass', 'sand', 'stone', 'wood', 'snow']
 
@@ -22,6 +35,8 @@ SOUNDS = {
     'denied': ('ui', -22, 1, 'A button that can do nothing now'),
     'equip': ('foley', -18, 2, 'Putting on gear'),
     'outfit': ('foley', -20, 2, 'Changing outfit or pattern'),
+    'bag_open': ('foley', -21, 1, 'Unzipping the gear menu'),
+    'bag_close': ('foley', -21, 1, 'Zipping it shut'),
     # Feet and hands.
     **{f'step_{s}': ('foley', -19, 6, f'A footstep on {s}') for s in SURFACES},
     'step_water': ('foley', -17, 6, 'A step in shallow water'),
@@ -32,10 +47,11 @@ SOUNDS = {
     'vault': ('foley', -17, 3, 'Going over a ledge'),
     'skid': ('foley', -18, 3, 'Turning back on the spot'),
     **{f'land_{s}': ('foley', -15, 4, f'Landing on {s}') for s in SURFACES},
-    'land_heavy': ('impact', -9, 3, 'The weight of a long fall, over the landing'),
-    'crash': ('impact', -6, 2, 'A fall too far'),
+    'land_heavy': ('impact', -6, 3, 'The weight of a long fall, over the landing'),
+    'crash': ('impact', -2, 2, 'A fall too far'),
     'lava': ('impact', -6, 1, 'Falling in lava'),
-    'respawn': ('foley', -17, 1, 'Back at the last safe place'),
+    'respawn': ('foley', -19, 1, 'Back at the last safe place'),
+    'revive': ('magic', -17, 1, 'Three quick notes, after a fall or a crash'),
     'pad': ('impact', -8, 2, 'A launch pad'),
     # Water.
     'splash_small': ('foley', -14, 4, 'Hopping in water'),
@@ -47,7 +63,7 @@ SOUNDS = {
     # Things that catch the air.
     'glider_open': ('foley', -9, 1, 'The paraglider opens'),
     'chute_open': ('foley', -7, 1, 'The parachute opens'),
-    'gear_close': ('foley', -15, 1, 'A canopy packs away'),
+    'gear_close': ('foley', -13, 1, 'A canopy is stuffed in the backpack and zipped up'),
     'suit_ready': ('foley', -16, 1, 'The wingsuit is made ready'),
     'suit_open': ('foley', -10, 1, 'The wingsuit spreads'),
     # Powers.
@@ -56,14 +72,15 @@ SOUNDS = {
     'cancel': ('scifi', -18, 1, 'Letting a charge go'),
     'stage_one': ('scifi', -10, 1, 'First stage of a charge'),
     'stage_two': ('scifi', -8, 1, 'Fully charged'),
-    'super_jump': ('impact', -2, 1, 'Super Jump fires'),
-    'super_dash': ('impact', -2, 1, 'Super Dash fires'),
+    'super_jump': ('impact', -1, 1, 'Super Jump fires'),
+    'super_dash': ('impact', -1, 1, 'Super Dash fires'),
     'blast': ('impact', 0, 1, 'A Super Run ends in a wall'),
-    'run_start': ('impact', -2, 1, 'Super Run starts'),
+    'run_start': ('impact', -1, 1, 'Super Run starts'),
     'run_refill': ('scifi', -9, 1, 'Super Run is topped up'),
     'run_end': ('scifi', -12, 1, 'Super Run is over'),
     'jump_banked': ('scifi', -11, 1, 'A Super Jump is saved for later'),
-    'flow': ('magic', -16, 1, 'A link in a Flow chain'),
+    # A major scale up to its top note, then seven that can go round for ever. See `endless`.
+    **{f'flow_{n}': ('magic', -12, 1, f'Link {n} in a Flow chain') for n in range(1, 15)},
     'flow_full': ('magic', -11, 1, 'The Flow bar is full'),
     'flow_charge': ('magic', -6, 1, 'Flow Charge starts'),
     'flow_end': ('magic', -15, 1, 'Flow Charge is over'),
@@ -86,8 +103,8 @@ SOUNDS = {
     # Portals.
     'portal_open': ('scifi', -3, 1, 'A new world: the ring closes for 1.25 s, then the beam lights'),
     'portal_beat': ('scifi', -13, 1, 'Counting down on a portal'),
-    'portal_leave': ('scifi', -5, 1, 'Taken by a portal, over 0.6 s'),
-    'portal_arrive': ('scifi', -7, 1, 'Brought back by a portal, over 0.9 s'),
+    'portal_leave': ('impact', -2, 1, 'Taken by a portal: the light bursts at 0.3 s'),
+    'portal_arrive': ('impact', -3, 1, 'Brought back by a portal: they land at 0.22 s'),
     # Loops. The game sets how loud and how fast each one plays.
     'slide': ('foley', -17, 1, 'Sliding down a steep hill'),
     'wind': ('ambience', -18, 1, 'Air rushing past'),
@@ -109,6 +126,17 @@ LOOPS = {
     'super_run': 3,
     'flow_hum': 3,
     'portal_charge': 3,
+}
+
+# Everything here happens outdoors, so no sound has a room around it. Recordings of feet bring a
+# little of theirs with them, between 200 and 600 Hz, and this takes it out.
+OPEN = {'eq': {'low_cut_hz': 100, 'peak': {'hz': 380, 'gain_db': -7, 'q': 0.8}}}
+# Hits keep their first few milliseconds, and everything after is pushed up against them.
+HARD = {'compressor': {'threshold_db': -20, 'ratio': 4, 'attack_ms': 10, 'release_ms': 90, 'mix': 0.7}, 'saturation': {'drive': 0.5, 'mix': 0.5}}
+CHAINS = {
+    **{f'{kind}_{s}': OPEN for kind in ('step', 'land') for s in SURFACES},
+    **dict.fromkeys(['wall_step', 'jump', 'edge_jump', 'wall_kick', 'vault', 'skid'], OPEN),
+    **dict.fromkeys(['land_heavy', 'crash', 'pad', 'stage_one', 'stage_two', 'super_jump', 'super_dash', 'run_start', 'blast', 'flow_charge', 'portal_open', 'portal_leave', 'portal_arrive'], HARD),
 }
 
 # Every recording is CC0. FSD50K names are Freesound numbers: freesound.org/s/NUMBER.
@@ -183,6 +211,25 @@ def grains(seed, start, length, count, low, high, size=0.012, gain=0.0, fall=6, 
     return out
 
 
+def fading(length, hold=0.25):
+    """An envelope that falls evenly to nothing, so the room a recording was made in isn't heard."""
+    return [[0, 0], [0.002, 1], [round(hold * length, 4), 1, 'db'], [length, 0.003]]
+
+
+def buzz(start, length, gain=0.0, mains=100, env=None, seed=1):
+    """Live current: noise and a bare saw, both chopped at the same speed."""
+    env = env or [[0, 0], [0.004, 1, 'db'], [length, 0.003]]
+    chop = {'rate_hz': mains, 'depth': 0.95}
+    return [noise(start, length, 'white', env=env, filt=bp(5200, 0.8), gain=gain, tremolo=chop),
+            tone(start, length, mains, 'saw', env=env, filt=bp(1700, 0.6), gain=gain - 2, drive=0.7, tremolo={'rate_hz': 13 + 4 * seed, 'depth': 0.6})]
+
+
+def zap(start, gain=0.0, high=5200, low=130, length=0.09):
+    """A spark jumping a gap: a rough tone that falls from top to bottom at once."""
+    return [fm(start, length, [[0, high, 'exp'], [length, low]], 1.41, 5, env=decay(length, 0.0005), gain=gain, drive=0.5),
+            noise(start, 0.012, 'white', env=decay(0.012, 0.0003), filt=hp(2500), gain=gain - 2)]
+
+
 def pitch(midi):
     return 440 * 2 ** ((midi - 69) / 12)
 
@@ -224,3 +271,13 @@ def vibes(start, midi, gain=0.0, ring=1.4, soft=0.012):
 
 def glass(start, midi, gain=0.0, ring=1.2, soft=0.006, filt=None):
     return struck(GLASS, start, midi, gain, ring, soft, filt)
+
+
+# A distorted guitar holding a high E, and a low A picked clean.
+GUITAR = {76: 'd12030', 45: 'e338386@0.017'}
+
+
+def guitar(start, midi, gain=0.0, ring=0.6, filt=None):
+    near = min(GUITAR, key=lambda n: abs(n - midi))
+    shape = [[0, 0], [0.004, 1], [round(ring * 0.6, 4), 0.7, 'cos'], [ring, 0]]
+    return cut(GUITAR[near], start, ring, gain, round((midi - near) * 100), filt or lp(4500), env=shape, drive=0.75 if near == 45 else 0.2)

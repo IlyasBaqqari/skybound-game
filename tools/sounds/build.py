@@ -18,12 +18,11 @@ skill, work, *chosen = sys.argv[1:]
 skill, work = Path(skill), Path(work)
 sys.path[:0] = [str(here), str(skill / 'scripts')]
 from balance import balance  # noqa: E402
-from common import LOOPS, SOUNDS  # noqa: E402
+from common import CHAINS, LOOPS, SOUNDS  # noqa: E402
 from sfxkit import save, sound  # noqa: E402
 
 BANKS = ['natural', 'cinematic', 'kinetic', 'crisp', 'airy']
 RATE = 48000
-DRY = {'wall_step', 'jump', 'edge_jump', 'wall_kick', 'vault', 'skid', 'equip', 'outfit'}
 # Silence around each sound. An MP3 smears a little, and browsers trim its start differently.
 GAP = int(0.05 * RATE)
 # A loop carries on into its neighbours for this long, so its ends join up after encoding.
@@ -37,7 +36,6 @@ def project(name):
     made = bank.make()
     if set(made) != set(SOUNDS):
         sys.exit(f'{name}: missing {set(SOUNDS) - set(made)}, extra {set(made) - set(SOUNDS)}')
-    chains = getattr(bank, 'CHAINS', {})
     sounds = []
     for key, (kind, level, variants, note) in SOUNDS.items():
         extra = {'trim_db': level, 'variants': variants}
@@ -45,13 +43,9 @@ def project(name):
             extra.update(use='loop', loop={'seconds': LOOPS[key]})
         elif variants > 1:
             extra['vary'] = {'pitch_cents': 45, 'time_pct': 5, 'cutoff_cents': 160, 'gain_db': 1.5}
-        # What's close to the ear has no room around it.
-        if kind == 'ui' or key in DRY or key.startswith('step_') or key in LOOPS:
-            extra['style'] = False
-        chain = {**getattr(bank, 'CHAIN', {}), **chains.get(key, {})}
-        sounds.append(sound(key, kind, note, balance(made[key], LOOPS.get(key)), chain=chain or None, **extra))
+        sounds.append(sound(key, kind, note, balance(made[key], LOOPS.get(key)), chain=CHAINS.get(key), **extra))
     path = work / f'{name}.json'
-    save(path, bank.TITLE, sounds, style=bank.STYLE, level={'mode': 'match', 'ceiling_dbtp': -1, 'limit_db': 8, 'target_lufs': -12})
+    save(path, bank.TITLE, sounds, style={'tilt_db': getattr(bank, 'TILT', 0)}, level={'mode': 'match', 'ceiling_dbtp': -1, 'limit_db': 8, 'target_lufs': -12})
     return path
 
 

@@ -16,8 +16,10 @@ const DRIFT = 0.02
 // Pickups this many seconds apart still count as a streak. Each is higher by `rise`, up to
 // `most` of them. They're real objects, so any more sounds like a toy.
 const STREAK = { gap: 0.9, rise: 0.035, most: 6 }
-// The notes a Flow chain climbs, in semitones.
-const SCALE = [0, 2, 4, 7, 9, 12]
+// A Flow chain climbs a scale for `climb` links. After that it goes round `round` more, each made
+// to sound higher than the one before, so it never stops rising. It's quietest at the first link
+// and at its loudest by `full`.
+const FLOW = { climb: 7, round: 7, quiet: 0.4, full: 10 }
 
 let context, out, sounds, wanted
 const last = new Map(),
@@ -109,8 +111,13 @@ export function play(id, { gain = 1, rate = 1, delay = 0 } = {}) {
   source.start(now + delay, from + sounds.shift, length)
 }
 
-// How much higher each link of a chain plays.
-export const stepUp = (step) => 2 ** (SCALE[Math.min(step, SCALE.length - 1)] / 12)
+// The first link of a chain is 1.
+export function playFlow(chain) {
+  const over = chain - FLOW.climb - 1,
+    note = over < 0 ? chain : FLOW.climb + 1 + (over % FLOW.round),
+    climbed = Math.min(1, (chain - 1) / (FLOW.full - 1))
+  play('flow_' + note, { gain: FLOW.quiet + (1 - FLOW.quiet) * climbed })
+}
 
 // Plays a little higher each time in a quick run of the same sound.
 export function playStreak(id) {
@@ -146,4 +153,15 @@ export function hold(id, level = 1, rate = 1) {
   loop.gain.setTargetAtTime(level, now, 0.05)
   loop.gain.setTargetAtTime(0, now + 0.15, 0.08)
   loop.source.stop(now + 0.7)
+}
+
+// Cuts a loop short, so it doesn't run on into whatever ended it.
+export function stop(id) {
+  const loop = held.get(id)
+  if (!loop) return
+  const now = context.currentTime
+  loop.gain.cancelScheduledValues(now)
+  loop.gain.setTargetAtTime(0, now, 0.01)
+  loop.source.stop(now + 0.08)
+  held.delete(id)
 }

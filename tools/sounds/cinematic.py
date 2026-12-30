@@ -1,10 +1,10 @@
 """Cinematic: the same world on a big screen. Heavier hits, a longer room, horns for the big moments."""
 from common import *
 from common import bp, hp, lp, noise
-from foley import Bank, tread
+from foley import Bank, swelling, tread
 
 TITLE = 'Cinematic'
-STYLE = {'space': {'size': 2.4, 'decay': 0.9, 'mix': 0.09}, 'tilt_db': -0.5}
+TILT = -0.5
 
 
 class Cinematic(Bank):
@@ -24,8 +24,12 @@ class Cinematic(Bank):
                  tread('d187381@0.956 d187381@1.228 d187381@4.424 d187381@3.92 d187381@0.748 d187381@5.424', 0.22, -3, -200)],
     }
     push = wall = 'd273109@16.668 d273109@7.332 d273109@7.72 d273109@17.928'
-    small = 'o/cc0_water_spla_splash_11@0.01 d174797@0.465 e272392@0.49 o/cc0_water_spla_splash_02@0.025'
-    medium = 'd420223@0.48 d418417@0.23 d415670@0.475'
+    small = 'd166976@0.135 d166966@0.07 d166971@0.1 d166967@0.165'
+    medium = 'd166980@0.15 d166966@0.07 d166969@0.02'
+    current = 'd392647@3.1 d392647@8.4 d392647@12.2 d392647@17.5 d392647@22.3'
+    bag_open = 'd332008@4.62'
+    bag_close = 'd332008@4.95'
+    zip_shut = 'd332008@4.62'
     deep = 'o/ocean_splash_cannon_miss_0 d212143'
     under = 'd320330@2.44 d320330@2.9'
     loft = -300
@@ -42,6 +46,11 @@ class Cinematic(Bank):
 
     def chord(self, t, length, midis, gain=0, attack=0.15):
         return brass(t, length, midis, gain - 3, max(attack, 0.05)) + pad(t, length, midis, gain - 4, attack)
+
+    def stroke(self):
+        """Heard from under the surface: a slow, heavy pull, and the bubbles it leaves."""
+        return (self.wash(0, 0.8, [[0, 220], [0.45, 620], [1, 240]], 0, 0.42, 0.6) + cut('d411761@0.6 d411761@2.4 d411761@1.35 d411761@7.3', 0.12, 0.6, -5, -300, lp(1100), env=swelling(0.6, 0.35))
+                + cut(self.small, 0, 0.24, -10, -500, lp(1300), env=fading(0.24)))
 
     def energy(self, t, length, low, high, gain=0, top=0.8):
         """Something huge winding up: the sweep an octave down, with its own weight."""

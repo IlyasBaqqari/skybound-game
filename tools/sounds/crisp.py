@@ -4,7 +4,7 @@ from common import crack, hp, noise, thump, tone
 from foley import Bank, tread
 
 TITLE = 'Crisp'
-STYLE = {'tilt_db': 1}
+TILT = 1
 
 
 class Crisp(Bank):
@@ -23,8 +23,12 @@ class Crisp(Bank):
     }
     wall = 'k/footstep_concrete_000 k/footstep_concrete_001 k/footstep_concrete_002 k/footstep_concrete_003 k/footstep_concrete_004'
     push = 'k/footstep_concrete_001 k/footstep_concrete_003 k/footstep_concrete_000 k/footstep_concrete_004'
-    small = 'o/cc0_water_spla_splash_03@0.03 o/cc0_water_spla_splash_14@0.008 d406778@0.03 o/cc0_water_spla_splash_02@0.025'
-    medium = 'd418417@0.23 d420223@0.48 d415670@0.475'
+    small = 'd166981@0.15 d166968@0.27 d166963@0.07 d166961@0.18'
+    medium = 'd166966@0.07 d166980@0.15 d166969@0.02'
+    wave = 'sine'
+    bag_open = 'd392062@1.39'
+    bag_close = 'd392062@0.54'
+    zip_shut = 'e403658@6.55'
     deep = 'd212143 d320330@2.44'
     under = 'd320330@2.9 o/ocean_splash_cannon_miss_0'
     loft = 350
@@ -42,6 +46,10 @@ class Crisp(Bank):
         ring = ring * 0.55
         shape = [[0, 0, 'cos'], [0.018, 1, 'db'], [ring, 0.001]]
         return [tone(t, ring, pitch(midi) * m, env=shape, gain=gain + g) for m, g in ((1, 0), (2.0, -15), (0.5, -5))]
+
+    def stroke(self):
+        """Only the hand: a neat dip, a flick of water, done."""
+        return (cut('d166952@0.16 d166968@0.27 d166981@0.15 d166951@0.1 d166961@0.18', 0, 0.14, 0, 0, hp(300), env=fading(0.14)) + self.wash(0.015, 0.2, [[0, 900], [0.3, 2400], [1, 1100]], -5, 0.25))
 
     def chord(self, t, length, midis, gain=0, attack=0.15):
         return pad(t, length * 0.7, midis, gain + 1, min(attack, 0.2), cutoff=4000)
