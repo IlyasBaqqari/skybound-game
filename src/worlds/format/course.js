@@ -1,4 +1,5 @@
 import { toast } from '../../ui/hud.js'
+import { play } from '../../effects/sound.js'
 import { contains } from '../shared/areas.js'
 import { reaches } from './gates.js'
 
@@ -41,7 +42,10 @@ export function createCourse({
     if (!trials.attempt) {
       finished = null
       race.checkpoint = race.start
-      if (run) trials.attempt = { run, dir: 1, next: 0, time: 0, level: true }
+      if (run) {
+        trials.attempt = { run, dir: 1, next: 0, time: 0, level: true }
+        play('go')
+      }
     }
   }
   // Come back to where the step was reached, facing the way it was run.
@@ -75,15 +79,17 @@ export function createCourse({
   function finish() {
     const { time } = trials.attempt,
       key = run.key(1)
-    let best = time
+    let best = time,
+      before = 0
     try {
-      best = Math.min(Number(localStorage.getItem(key)) || Infinity, time)
+      before = Number(localStorage.getItem(key))
+      best = Math.min(before || Infinity, time)
       localStorage.setItem(key, best)
     } catch {}
     finished = { time, best }
     trials.attempt = null
     race.checkpoint = race.start
-    gates.cheer()
+    gates.cheer(before > time)
     feedback('Finish', 1.6)
     toast('Finished in ' + time.toFixed(2) + 's · Best ' + best.toFixed(2) + 's')
   }
@@ -102,8 +108,9 @@ export function createCourse({
       attempt.next = i + 1
       if (p.save) {
         save(p)
+        play('checkpoint')
         toast('Checkpoint')
-      }
+      } else play('gate')
       return
     }
     if (must < last && at(points[last]) && warned !== must) {

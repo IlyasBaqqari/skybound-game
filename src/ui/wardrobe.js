@@ -6,6 +6,7 @@ import { studio } from './studio.js'
 import { createGuideCard } from './guide-card.js'
 import { marks } from './gear.js'
 import { wrapMedal } from './badge.js'
+import { play } from '../effects/sound.js'
 import '../../styles/wardrobe.css'
 import { fileCounts, worldProgress } from '../worlds/format/progress.js'
 import { accessible, legacyCount, nextWorld, worlds } from '../worlds/registry.js'
@@ -449,6 +450,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     clearTimeout(noticeTimer)
     $('unlocked').hidden = false
     noticeTimer = setTimeout(hideNotice, 4600)
+    play('reward')
   }
   const prompt = $('resetPrompt')
   $('resetProgress').onclick = () => prompt.showModal()

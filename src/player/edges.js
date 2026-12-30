@@ -1,4 +1,5 @@
 import { outside } from '../core/boundaries.js'
+import { play } from '../effects/sound.js'
 import * as T from 'three'
 
 export function createEdges({
@@ -75,6 +76,7 @@ export function createEdges({
       if (before < 0.47 && transition.wipe >= 0.47) {
         const time = transition.wipe
         spawn(!!player.crash || !!transition.fell)
+        play('respawn')
         transition.wipe = time
       }
       if (transition.wipe >= 0.95) {

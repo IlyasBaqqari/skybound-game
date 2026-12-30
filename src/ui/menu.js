@@ -12,6 +12,7 @@ import {
 import { formatTime } from './hud.js'
 import { createLevelsBoard } from './levels-board.js'
 import { hideFlow } from './flow-text.js'
+import { play } from '../effects/sound.js'
 
 // The lesson to go back to from a level without one of its own, by set.
 const setLessons = [1, 15, 6, 7, 20, 14]
@@ -82,6 +83,7 @@ export function createMenu({
     // Levels and progress wait for the end of training. Settings are always there.
     if (type && type !== 'settings' && !journey.ready) return
     if (race.won) effects.victoryLeft = 0
+    if (!session.paused && !race.won) play('pause')
     session.paused = true
     resetInput()
     const choose = type === 'levels',

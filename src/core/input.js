@@ -1,3 +1,4 @@
+import { play } from '../effects/sound.js'
 import * as T from 'three'
 import { mechanics } from './mechanics.js'
 
@@ -55,9 +56,13 @@ export function bindInput({
     }
     if (transition.wipe && !session.paused) return
     if (e.code === 'Escape' && !e.repeat) {
-      if (session.paused && $('overlay').matches('.sheet')) menu()
-      else if (session.paused && !race.won) resume()
-      else menu()
+      if (session.paused && $('overlay').matches('.sheet')) {
+        play('back')
+        menu()
+      } else if (session.paused && !race.won) {
+        play('resume')
+        resume()
+      } else menu()
       return
     }
     if (session.paused) return

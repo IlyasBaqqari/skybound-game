@@ -1,6 +1,7 @@
 import { nextWorld, worlds } from '../worlds/registry.js'
 import { mechanics } from '../core/mechanics.js'
 import { toast } from '../ui/hud.js'
+import { play, playStreak } from '../effects/sound.js'
 import { boltColor, ringColor } from '../worlds/shared/tokens.js'
 
 export function createPickups({
@@ -63,6 +64,7 @@ export function createPickups({
         abilities.gain(mechanics.flow.boltPoints)
         tide.reveal()
         collect.take(b.o.position, boltColor, 'bolt')
+        play('bolt')
         effects.flowFlash = 0.78
         b.cooldown = 24
       }
@@ -78,6 +80,7 @@ export function createPickups({
     update()
     if (r.area) r.area.found++
     const { goal, token } = worlds[region.worldIndex]
+    playStreak(session.mode ? 'ring' : token)
     if (race.score === rings.length)
       toast('All ' + (session.mode ? 'ring' : token) + 's collected!')
     if (session.mode) return

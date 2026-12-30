@@ -6,6 +6,7 @@ import { createOrb } from '../effects/orb.js'
 import { createAura } from '../effects/aura.js'
 import { createPieces, drawBoard, loadPicture } from './jigsaw.js'
 import { createPieceFlight, times } from './piece-flight.js'
+import { play } from '../effects/sound.js'
 import { granted, worldProgress } from '../worlds/format/progress.js'
 const $ = (id) => document.getElementById(id)
 const { sin, hypot } = Math
@@ -48,6 +49,8 @@ const gold = 0xffd51a,
 const float = 1.5,
   arrive = [50, 100],
   near = 90
+// Milliseconds before the last piece drops into the whole picture. The styles match it.
+const dropped = 730
 // A puzzle that only completes a picture.
 const plain = 0x5fe3c0
 const kinds = puzzles.map((p) => p.kind)
@@ -138,7 +141,7 @@ export function createTide(
         'px;--y:' +
         Math.sin(a) * r +
         'px;animation-delay:' +
-        (730 + (j % 4) * 36) +
+        (dropped + (j % 4) * 36) +
         'ms'
       sparks.append(spark)
     }
@@ -146,6 +149,8 @@ export function createTide(
     dialog.scrollTop = 0
     $('puzzleDone').focus({ preventScroll: true })
     smoothOver(performance.now() + 1000)
+    play('piece_place', { delay: dropped / 1000 })
+    play('puzzle_done', { delay: dropped / 1000 + 0.25 })
   }
   // Once the last piece has landed, the cuts melt away and leave the whole picture.
   function smoothOver(start) {
@@ -219,6 +224,7 @@ export function createTide(
   }
   function land() {
     drawMini()
+    play('piece_place')
     clearTimeout(timer)
     timer = setTimeout(closeMini, times.rest * 1000)
   }
@@ -229,6 +235,7 @@ export function createTide(
     flight.settle()
     theme.bits |= bit
     keep(o.i)
+    play('piece')
     o.root.visible = false
     collect?.({ x, y, z }, theme.tint)
     const { picture, total } = theme,

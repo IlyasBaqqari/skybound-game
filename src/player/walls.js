@@ -1,3 +1,4 @@
+import { play } from '../effects/sound.js'
 import * as T from 'three'
 import { mechanics } from '../core/mechanics.js'
 
@@ -111,6 +112,7 @@ export function createWalls({ actor, signals, vaultRoom }) {
     player.vz += (9 - into) * nz
     player.vy = mechanics.jump.wallKick
     player.kicked = true
+    play('wall_kick')
     player.takeoff = { kick: true, chain: player.chain }
     player.kickLock = 0.19
     player.wallTime = player.buffer = 0

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { plainAir } from '../../core/view.js'
 import { kinds, particlePool } from '../../effects/particles.js'
 import { createLightning, createRibbons } from '../../effects/energy.js'
+import { play } from '../../effects/sound.js'
 import { aqua, portalModel } from './portal-model.js'
 import { portalLight } from './portal-light.js'
 import { portalTravel, travelTime } from './portal-travel.js'
@@ -79,6 +80,7 @@ export function makePortal(scene, travel) {
   }
   function arrive() {
     phase = 'in'
+    play('portal_arrive')
     time = 0
     block = true
     charge = 1
@@ -183,6 +185,7 @@ export function makePortal(scene, travel) {
       title.querySelector('b').textContent = worlds[nextWorld(current)].name
       title.querySelector('em').textContent = goal + ' ' + token + 's · Portal now open'
       phase = 'reveal'
+      play('portal_open', { delay: reveal.charge })
       time = 0
       charge = 0
       prompt.hide()
@@ -296,6 +299,7 @@ export function makePortal(scene, travel) {
           phase = 'out'
           time = 0
           prompt.launch()
+          play('portal_leave')
         } else if (inside) prompt.show(charge)
         else prompt.hide()
       }

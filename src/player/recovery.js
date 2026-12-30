@@ -2,7 +2,7 @@ import { OPEN_SUIT, OPEN_CHUTE } from './flight-limits.js'
 import { hideFlow } from '../ui/flow-text.js'
 import { createRagdoll, HIP_HEIGHT } from './ragdoll.js'
 import { mechanics } from '../core/mechanics.js'
-import { chime } from '../effects/sound.js'
+import { play } from '../effects/sound.js'
 import * as T from 'three'
 
 export function createRecovery({
@@ -99,10 +99,8 @@ export function createRecovery({
     player.ground = null
     player.crash = { time: 0, burning, burst, out, floor }
     if (!burst) ragdoll.pose()
-    if (burst) {
-      body.visible = false
-      chime(196, 131, 98)
-    }
+    if (burst) body.visible = false
+    play(burning ? 'lava' : 'crash')
     player.vx = player.vy = player.vz = 0
     effects.flowFlash = powerState.surfTime = 0
     feedback(burning ? 'Lava' : burst ? 'Wall hit' : 'Hard landing', 1.45)

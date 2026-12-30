@@ -1,6 +1,7 @@
 import { RUN } from './speeds.js'
 import { mechanics } from '../core/mechanics.js'
 import { types } from './powers.js'
+import { play } from '../effects/sound.js'
 import * as T from 'three'
 
 export function createSurf({
@@ -31,12 +32,14 @@ export function createSurf({
     powerState.surfTime = 0
     startSurf(mechanics.superRun.duration)
     abilities.onTake?.(types.surf.color)
+    play('run_refill')
   }
   // Only the marked fuel gates on Tidal Lift refill a run in progress.
   abilities.refuel = (item) => {
     if (!item.refill || !powerState.surfTime) return false
     powerState.surfTime = Math.min(powerState.surfSpan, powerState.surfTime + 7)
     chargeFX.fire('surf', 0.6)
+    play('run_refill')
     feedback('Run refilled', 0.55, true)
     return true
   }

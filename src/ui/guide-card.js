@@ -2,6 +2,7 @@ import '../../styles/guide-card.css'
 import { powerIcon, types } from '../player/abilities.js'
 import { badge } from './badge.js'
 import { levelIcon } from './gear.js'
+import { play as sound } from '../effects/sound.js'
 
 // One card explains each piece of equipment and each power. It opens by itself
 // when equipment is found, and again from the question marks on the Gear page.
@@ -71,7 +72,8 @@ const guides = {
     ],
   },
 }
-const revealTime = 3.1
+const revealTime = 3.1,
+  opensAt = 0.8
 
 export function createGuideCard(getShowcase, badges) {
   const dialog = document.createElement('dialog')
@@ -99,7 +101,7 @@ export function createGuideCard(getShowcase, badges) {
       if (!dialog.open) return
       const time = (now - began) / 1000
       getShowcase().unveil(canvas, id, time, look)
-      dialog.classList.toggle('opened', time > 0.8)
+      dialog.classList.toggle('opened', time > opensAt)
       if (revealing && time > revealTime) explain()
       request = requestAnimationFrame(step)
     }
@@ -163,6 +165,8 @@ export function createGuideCard(getShowcase, badges) {
       dialog.classList.toggle('revealing', revealing)
       dialog.showModal()
       dialog.scrollTop = 0
+      // The latch rattles for a moment before the lid goes.
+      if (found) sound('gear_found', { delay: revealing ? opensAt - 0.3 : 0 })
       if (!power) play(id, look, revealing ? 0 : 4)
       if (!revealing) explain()
     },

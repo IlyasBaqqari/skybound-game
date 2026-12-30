@@ -3,6 +3,7 @@ import { items } from '../player/equipment.js'
 import { firmFooting } from '../player/collision.js'
 import { powerIcon, types } from '../player/abilities.js'
 import { badge } from './badge.js'
+import { play } from '../effects/sound.js'
 
 export const marks = {
   wingsuit:
@@ -173,13 +174,16 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
       if (session.mode || equipment.current === id || !steady()) return
       player.prepared = suit.visible = false
       equipment.select(id)
+      play('equip')
     },
     // The same from a number key. Says what happened, or nothing if the key has no use here.
     equipNumber(number) {
       const id = Object.keys(items)[number - 1]
       if (session.mode || !equipment.owns(id) || equipment.current === id) return ''
       this.equip(id)
-      return equipment.current === id ? items[id].name + ' equipped' : 'Stand still to swap'
+      if (equipment.current === id) return items[id].name + ' equipped'
+      play('denied')
+      return 'Stand still to swap'
     },
   }
 }

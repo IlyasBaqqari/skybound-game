@@ -32,7 +32,9 @@ import { flightGear } from './cosmetics/flight-gear.js'
 import { createBlast } from './effects/blast.js'
 import { createBoom } from './effects/boom.js'
 import { chargeEffect, flowAura } from './effects/charge.js'
-import { warmSound } from './effects/sound.js'
+import { useBank } from './effects/sound.js'
+import { createMovementSounds } from './effects/movement-sounds.js'
+import { createUiSounds } from './ui/ui-sounds.js'
 import { createEquipment } from './player/equipment.js'
 import { createFinds } from './progression/finds.js'
 import { createSpares } from './progression/spares.js'
@@ -915,6 +917,16 @@ const view = createView({
   lensPortal,
   $,
 })
+const movementSounds = createMovementSounds({
+  player,
+  pos,
+  powerState,
+  abilities,
+  transition,
+  fieldFloor,
+  groundTint: (x, z, out) => tint(x, z, out),
+})
+createUiSounds()
 const { animate, render } = createRender({
   actor,
   region,
@@ -1050,7 +1062,7 @@ function build(value) {
   buildWorld(value)
   pace.reset()
   if (session.studio) return
-  warmSound()
+  useBank('toybox')
   renderer.compileAsync(scene, camera).then(() => {
     for (const program of renderer.info.programs) program.getUniforms()
   })
@@ -1160,6 +1172,7 @@ function frame(now) {
     acc -= steps / 120
     while (steps-- > 0 && !session.paused) step(1 / 120)
     animate(now)
+    movementSounds()
     finds.draw(now * 0.001, pos)
   }
 

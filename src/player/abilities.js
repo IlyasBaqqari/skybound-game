@@ -7,6 +7,7 @@ import { drawSlot, fillCase, leaving, pulse } from '../ui/power-case.js'
 import { types } from './powers.js'
 import { drawFlowBar } from '../ui/flow-bar.js'
 import { flowInFlight } from '../ui/flow-text.js'
+import { play } from '../effects/sound.js'
 
 export { glyphs, powerIcon, types } from './powers.js'
 export const sliceSlotCost = progression.worlds.find((world) => world.id === 'solara-isles')
@@ -128,6 +129,7 @@ export class Abilities {
     if (this.stack.length >= this.room) this.stack.pop()
     this.stack.splice(this.inUse, 0, kind)
     this.onTake?.(types[kind].color)
+    play('power_pickup')
     return true
   }
   // Before its badge is earned, a power is stored like any other, but only for a few seconds and
@@ -268,7 +270,10 @@ export class Abilities {
     this.closing = Math.max(0, this.closing - dt)
     if (this.charge !== null) this.charge = Math.min(this.duration, this.charge + dt)
     // Charging a borrowed power stops its clock, which carries on if the charge is cancelled.
-    if (this.borrowed && this.charge === null && (this.borrowed.left -= dt) <= 0) this.loseBorrow()
+    if (this.borrowed && this.charge === null && (this.borrowed.left -= dt) <= 0) {
+      this.loseBorrow()
+      play('power_lost')
+    }
     if (this.chargeStage !== this.stage) {
       this.stage = this.chargeStage
       if (this.stage) this.onStage?.(this.stage)
