@@ -406,6 +406,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     preview ??= studio(rows)
     stock()
     dialog.showModal()
+    play('bag_open')
     tab(page, fresh)
   }
   function hideNotice() {
@@ -459,7 +460,10 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     prompt.close()
     eraseAll()
   }
-  dialog.onclose = resume
+  dialog.onclose = () => {
+    play('bag_close')
+    resume()
+  }
   function eraseAll() {
     try {
       localStorage.removeItem(key)
