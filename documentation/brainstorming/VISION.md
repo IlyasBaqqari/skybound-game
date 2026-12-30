@@ -398,7 +398,7 @@ Dates record when the design was entered into this plan. Append later changes he
 | 2026-12-19 | Project owner | Resolve the previously open ending with the Heavy Artefact, storm, wings and playable ascent. End failure at the transformation. | The gauntlet tests mastery. The flight lets the player experience the freedom they earned. |
 | 2026-12-22 | Project owner | Reset saves from before Plan 4 once, on first load. Supersedes the requirements to migrate them or keep them usable, and "Avoid automatic resets". | A major update warrants a fresh start, and the owner is the only current player. Avoids building and testing a migration. Old progress is lost. |
 | 2026-12-30 | Project owner | Stored powers fire newest first (LIFO). A power taken in a world returns after 30 seconds. Only the first puzzle and 450 slices grant slots. Supersedes FIFO consumables. | Stops one pickup filling every slot. |
-| 2026-12-30 | Project owner | Before its badge, a power is held for five seconds at level I instead of firing at once. Charging pauses the countdown. The pickup returns about two seconds after it's used or lost. | Lets players aim and time a power they haven't earned. |
+| 2026-12-30 | Project owner | Before its badge, a power is held for four seconds at level I instead of firing at once. Charging pauses the countdown. The pickup returns about two seconds after it's used or lost. | Lets players aim and time a power they haven't earned. |
 
 ## Reviews
 

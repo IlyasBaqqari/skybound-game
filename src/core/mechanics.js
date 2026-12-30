@@ -238,7 +238,7 @@ export const mechanics = {
     padReturn: 2,
     // Before its badge is earned, a power is only held for this long. Its pickup starts to grow
     // back this soon after it's used or lost, and takes another half a second.
-    borrowTime: 5,
+    borrowTime: 4,
     borrowReturn: 1.4,
     // Its case takes this long to zip shut when it's lost.
     borrowClose: 0.3,

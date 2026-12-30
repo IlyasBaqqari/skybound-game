@@ -98,8 +98,8 @@ function harness(){
  ok(abilities.level('jump')===1&&!abilities.twoStage,'level I before the badge')
  ok(!abilities.items.some(i=>abilities.ready(i)),'one borrowed power at a time')
  const air=new T.Vector3(0,900,0),wait=s=>abilities.tick(s,air,null,true)
- // The case starts lit and pulses once a second, then twice, then four times.
- const lit=left=>{abilities.borrowed.left=left;hud();return Number($('borrowed').style.getPropertyValue('--pulse'))}
+ // The case starts lit and pulses faster over three stretches of its time.
+ const lit=fifths=>{abilities.borrowed.left=fifths*borrowTime/5;hud();return Number($('borrowed').style.getPropertyValue('--pulse'))}
  ok([5,4,3,2.5,2,1.75,1,.25].every(t=>lit(t)>.99)&&[4.5,3.5,2.75,2.25,1.875,.125].every(t=>lit(t)<.01),'pulse pace')
  abilities.borrowed.left=2
  wait(.5);abilities.charge=0;wait(3);ok(abilities.borrowed.left===1.5,'charging stops the clock')

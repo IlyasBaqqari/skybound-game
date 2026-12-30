@@ -27,21 +27,21 @@ export function fillCase(el, { color, live = color, stage = '', stageOne = 0.5, 
   el.querySelector('.charge').firstChild.style.transform = `translateX(${(fill - 1) * 100}%)`
 }
 
-// How fast a borrowed power's case pulses: this many times a second, until so many are left.
+// How a borrowed power's case pulses, as shares of its time. Each stretch fits a whole number of
+// pulses, so it starts lit and every change of pace comes at the top of one.
 const pulses = [
-  { until: 3, rate: 1 },
-  { until: 2, rate: 2 },
-  { until: 0, rate: 4 },
+  { share: 0.4, beats: 2 },
+  { share: 0.2, beats: 2 },
+  { share: 0.4, beats: 8 },
 ]
-// It starts lit, and every change of pace comes at the top of a pulse.
 function pulse(left) {
-  let from = mechanics.pickups.borrowTime,
-    beats = 0
-  for (const { until, rate } of pulses) {
-    beats += rate * Math.max(0, from - Math.max(until, left))
-    from = Math.min(from, until)
+  let gone = 1 - left / mechanics.pickups.borrowTime,
+    beat = 0
+  for (const { share, beats } of pulses) {
+    beat += beats * Math.min(1, Math.max(0, gone / share))
+    gone -= share
   }
-  return 0.5 + 0.5 * Math.cos(beats * Math.PI * 2)
+  return 0.5 + 0.5 * Math.cos(beat * Math.PI * 2)
 }
 
 // A power held for a few seconds has a case of its own, lit in its colour and pulsing as the
