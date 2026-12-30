@@ -58,6 +58,7 @@ export function createLocomotion({
     below,
     canRespawnHere,
     openLand,
+    vaultRoom,
   } = collision
   const { height } = surface
   const { wet, waterAt, deepWater } = water
@@ -75,7 +76,7 @@ export function createLocomotion({
     feedback,
     terrain,
   })
-  const { tryVault, runBend, runWall, wallKick } = createWalls({ actor, signals, openLand })
+  const { tryVault, runBend, runWall, wallKick } = createWalls({ actor, signals, vaultRoom })
   const {
     checkFooting,
     slide,

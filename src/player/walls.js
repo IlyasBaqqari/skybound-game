@@ -1,14 +1,30 @@
+import * as T from 'three'
 import { mechanics } from '../core/mechanics.js'
 
-export function createWalls({ actor, signals, openLand }) {
+export function createWalls({ actor, signals, vaultRoom }) {
   const { pos, player } = actor
   const { effects, feedback } = signals
   function beginVault(hit, speed, dx, dz, rise) {
-    const carry = Math.max(speed, effects.approach, 5) * 0.97
-    const duration = 0.18 + 0.12 * rise
-    let travel = Math.min(3, Math.max(0.85, carry * duration * 0.9), hit.deep ?? 3),
-      { y } = hit.p
-    if (hit.land) ({ travel, y } = openLand.landing(hit, travel))
+    const pace = Math.max(speed, effects.approach),
+      carry = Math.max(pace, 5) * 0.97,
+      duration = 0.18 + 0.12 * rise,
+      // A high ledge is pulled up onto before going over it.
+      high = T.MathUtils.smoothstep(rise, 0.85, 1.25),
+      wait = 0.25 * high
+    const { nx, nz } = hit,
+      forward = Math.max(0.45, hit.inward),
+      out = dx * nx + dz * nz,
+      sideX = dx - out * nx,
+      sideZ = dz - out * nz
+    const scale = carry / Math.hypot(forward, sideX, sideZ),
+      share = Math.min(1, pace / carry)
+    // Only as far over as the run was already taking them. Whatever part of it goes along the
+    // lip carries on through the climb.
+    const { travel, side, y } = vaultRoom(
+      hit,
+      Math.min(3, forward * scale * share * duration * (1 - wait) * 0.9),
+      { x: sideX * scale * share * duration, z: sideZ * scale * share * duration },
+    )
     player.climb = {
       ...hit,
       t: 0,
@@ -17,17 +33,14 @@ export function createWalls({ actor, signals, openLand }) {
       from: { x: pos.x, z: pos.z },
       duration,
       travel,
+      side,
       rise,
+      high,
+      wait,
       // How fast they were already going up, so the climb starts from there.
       lift: player.vy,
       lead: player.lead ?? 1,
     }
-    const { nx, nz } = hit,
-      forward = Math.max(0.45, hit.inward),
-      out = dx * nx + dz * nz,
-      sideX = dx - out * nx,
-      sideZ = dz - out * nz
-    const scale = carry / Math.hypot(forward, sideX, sideZ)
     player.vx = (sideX - nx * forward) * scale
     player.vz = (sideZ - nz * forward) * scale
     player.vy = player.buffer = player.grace = player.edgeTime = 0

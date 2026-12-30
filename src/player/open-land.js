@@ -136,13 +136,5 @@ export function createOpenLand({
     }
     return null
   }
-  // How far over the lip a vault can go and still end on level ground.
-  function landing(hit, travel) {
-    const spot = (far) => floorAt(pos.x - hit.nx * far, pos.z - hit.nz * far, hit.p.y + 0.4),
-      least = hit.lip + 0.35
-    let far = Math.max(least, travel)
-    while (far > least && Math.abs(spot(far) - hit.p.y) > 0.4) far -= 0.15
-    return { travel: far, y: spot(far) }
-  }
-  return { settle, footing, ledge, landing }
+  return { settle, footing, ledge }
 }

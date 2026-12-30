@@ -392,6 +392,51 @@ export function createCollision({
     return player.apex - pos.y < hardFall(powerState) ? openLand.ledge(dx, dz) : null
   }
 
+  // Whether anything but `own` is in the way of a body standing here.
+  function obstructed(own, x, z, feet) {
+    const point = { x, z }
+    return localPlatforms(point).some((p) => {
+      if (p === own || p.kind === 'bend') return false
+      if (p.y <= feet + 0.05 || underDeck(p, feet) || !inside(p, point)) return false
+      if (!p.faces) return true
+      const under = p.sloped ? (column(p, x, z, 0.23) || nowhere)[0] : baseAt(p, point)
+      return topAt(p, point) > feet + 0.05 && !(under > feet + HEAD_HEIGHT)
+    })
+  }
+  // How much of a vault there's room for. It has to end on top of what's being climbed, with
+  // nothing else in the way. `side` is how far it goes along the lip.
+  function vaultRoom(hit, travel, side) {
+    const { p, nx, nz } = hit,
+      least = hit.lip + 0.35,
+      at = (far, share) => [pos.x - nx * far + side.x * share, pos.z - nz * far + side.z * share],
+      floor = (far, share) => floorAt(...at(far, share), p.y + 0.4)
+    const fits = (far, share) => {
+      const [x, z] = at(far, share)
+      if (hit.land) return Math.abs(floor(far, share) - p.y) <= 0.4
+      return inside(p, { x, z }) && !obstructed(p, x, z, p.y)
+    }
+    const step = 0.15,
+      along = Math.ceil(Math.hypot(side.x, side.z) / step)
+    let share = 0
+    for (let i = 1; i <= along; i++) {
+      const next = i / along
+      if (!fits(least, next) || obstructed(p, ...at(0, next), pos.y)) break
+      share = next
+    }
+    const furthest = Math.min(travel, hit.deep ?? Infinity)
+    let far = least
+    while (far < furthest) {
+      const next = Math.min(furthest, far + step)
+      if (!fits(next, share)) break
+      far = next
+    }
+    return {
+      travel: far,
+      side: { x: side.x * share, z: side.z * share },
+      y: hit.land ? floor(far, share) : p.y,
+    }
+  }
+
   function edgeReady(speed) {
     if (speed < 3 || !player.ground) return false
     const x = pos.x + (player.vx / speed) * 1.18,
@@ -435,6 +480,7 @@ export function createCollision({
     shiftAxis,
     move,
     nearbyWall,
+    vaultRoom,
     edgeReady,
   }
 }

@@ -153,6 +153,17 @@ function run(){
  tick(48);assert(player.ground===lip&&player.vz< -11,'carry through vault')
  setup(35,.5,19.4,null);player.vz=-12;keys.add('KeyW');player.buffer=.15;tick()
  assert(player.kicked&&!player.climb&&player.vz>8,'kick above reach')
+ // Running along a lip, a vault carries on along it instead of pulling the runner straight in.
+ {const wide=lip.w;lip.w=14;collision.indexPlatforms()
+ setup(31,1.2,19.4,null);player.yaw=-1.3;player.vx=10.6;player.vz=-2.9;keys.add('KeyW');tick()
+ const c=player.climb;assert(c,'glancing vault');const {x,z}=c.from
+ for(let n=0;n<90&&player.climb;n++)tick()
+ assert(player.ground===lip&&pos.x-x>2.5&&z-pos.z<1.6,'glancing vault keeps its line')
+ // Anything standing on the platform stops it going further in.
+ const crate={x:35,z:16,w:14,d:2,kind:'deck',y:19};platforms.push(crate);collision.indexPlatforms()
+ setup(35,1.2,19.4,null);player.vz=-14;keys.add('KeyW');tick();assert(player.climb,'vault before a crate')
+ for(let n=0;n<90&&player.climb;n++)tick();assert(pos.z>17.2,'vault stops short of a crate')
+ platforms.pop();lip.w=wide;collision.indexPlatforms()}
  lip.y=14.8
  setup(35,0,20);setTouchSprint(true);keys.add('KeyW');player.pace=1;player.vz=-15;tick(13)
  assert(player.ground===lip&&player.vz< -14.8&&!player.climb,'automatic step')
