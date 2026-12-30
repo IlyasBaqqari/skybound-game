@@ -34,8 +34,8 @@ SOUNDS = {
     'denied': ('ui', -22, 1, 'A button that can do nothing now'),
     'equip': ('foley', -18, 2, 'Putting on gear'),
     'outfit': ('foley', -20, 2, 'Changing outfit or pattern'),
-    'bag_open': ('foley', -24, 1, 'Unzipping the gear menu'),
-    'bag_close': ('foley', -24, 1, 'Zipping it shut'),
+    'bag_open': ('foley', -21, 1, 'Unzipping the gear menu'),
+    'bag_close': ('foley', -21, 1, 'Zipping it shut'),
     # Feet and hands.
     **{f'step_{s}': ('foley', -21, 6, f'A footstep on {s}') for s in SURFACES},
     'step_water': ('foley', -17, 6, 'A step in shallow water'),
