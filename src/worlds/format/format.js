@@ -31,6 +31,13 @@ export const pickups = ['Jump', 'Dash', 'Run', 'Flow bolt']
 // What players know them as.
 const pickupNames = { Jump: 'Super Jump', Dash: 'Super Dash', Run: 'Super Run' }
 export const pickupName = (kind) => pickupNames[kind] ?? kind
+// What can be switched on for each. See `place` in abilities.js for what they do.
+export const pickupFlags = ['essential', 'fullCharge']
+export const flagsFor = (kind) =>
+  powerOf[kind] ? pickupFlags.filter((flag) => kind !== 'Run' || flag !== 'fullCharge') : []
+export const flagsOf = ({ essential = false, fullCharge = false }) => ({ essential, fullCharge })
+export const flagsValid = (o) =>
+  pickupFlags.every((flag) => o[flag] === undefined || typeof o[flag] === 'boolean')
 const types = ['world', 'level']
 export const pathStyles = ['Gravel', 'Road', 'Dirt', 'Stone', 'Sand', 'Trail']
 export const strokes = [...strokeModes, 'Excavate']
@@ -358,6 +365,12 @@ export function read(file) {
       name: named(item, pickupName(item.kind)),
       group: groupOf(item, where),
       ...place(item, where),
+      ...Object.fromEntries(
+        flagsFor(item.kind).map((flag) => [
+          flag,
+          one(item[flag], [true, false], where + ' "' + flag + '"', false),
+        ]),
+      ),
       ...unit,
       solid: false,
       color: '#ffffff',
@@ -727,7 +740,13 @@ export function write(draft) {
           }
         : undefined,
     collectibles: of('Collectible').map((o) => ({ id: o.id, group: o.group, at: xyz(o) })),
-    pickups: of(...pickups).map((o) => ({ id: o.id, kind: o.kind, group: o.group, at: xyz(o) })),
+    pickups: of(...pickups).map((o) => ({
+      id: o.id,
+      kind: o.kind,
+      group: o.group,
+      at: xyz(o),
+      ...Object.fromEntries(flagsFor(o.kind).map((flag) => [flag, o[flag] || undefined])),
+    })),
     gear: of(...Object.keys(crates)).map((o) => ({ id: o.id, item: crates[o.kind], at: xyz(o) })),
     platforms: of('Platform').map((o) => {
       const style = platformStyles[o.style]

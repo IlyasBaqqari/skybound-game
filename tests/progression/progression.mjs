@@ -95,7 +95,7 @@ function harness(){
  ok(abilities.items.length>1&&abilities.items.every(o=>o.kind==='jump'),'only blue pickups')
  const o=abilities.items[0]
  abilities.tick(0,new T.Vector3(o.x,o.y-1.55,o.z),null,true)
- const {borrowTime,borrowReturn,borrowClose}=mechanics.pickups
+ const {borrowTime,quickReturn,borrowClose}=mechanics.pickups
  ok(abilities.armed==='jump'&&abilities.borrowed.left===borrowTime&&player.vy<=0,'held, not fired')
  ok(abilities.level('jump')===1&&!abilities.twoStage,'level I before the badge')
  ok(!abilities.items.some(i=>abilities.ready(i)),'one of each kind')
@@ -109,7 +109,7 @@ function harness(){
  wait(.5);hud()
  ok(!abilities.armed&&!$('ready').hidden&&$('ready').classList.contains('lost'),'time runs out')
  wait(borrowClose);hud();ok($('ready').hidden,'case closes')
- ok(!abilities.ready(o),'pickup rests');wait(borrowReturn);ok(abilities.ready(o),'pickup returns')
+ ok(!abilities.ready(o),'pickup rests');wait(quickReturn);ok(abilities.ready(o),'pickup returns')
  abilities.borrow('jump',()=>{});abilities.spend();hud()
  ok(!abilities.armed&&$('ready').hidden,'used without the closing animation')
  spawn()

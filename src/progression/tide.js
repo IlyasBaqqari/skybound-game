@@ -260,7 +260,7 @@ export function createTide(
     if (!puzzle) {
       const orb = createOrb('surf', gold)
       root.add(orb.mesh)
-      return { root, icon: orb.mesh, orb, i, rest: 0 }
+      return { root, icon: orb.mesh, orb, i, rest: 0, essential: false }
     }
     const icon = jigsaw.meshes[i],
       aura = createAura(),
@@ -404,8 +404,10 @@ export function createTide(
         const offset = (pad.w / 2 - 0.72) / hypot(dx, dz)
         return { x: pad.x - dz * offset, y: pad.y, z: pad.z + dx * offset }
       })
+      // The flag courses and ramps can't be finished without theirs. The shoals are a shortcut.
       for (const [i, p] of [...shoals, ...buoys].entries()) {
         const item = items[i + 12]
+        item.essential = i >= shoals.length
         item.root.position.set(p.x, p.y + 1.5, p.z)
         item.root.visible = true
         item.rest = 0

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { gameplay, positionAsset, solidKinds } from '../assets.js'
 import { platformStyles, paints } from '../../worlds/format/styles.js'
-import { markers, pickupName, singles } from '../../worlds/format/format.js'
+import { flagsFor, markers, pickupFlags, pickupName, singles } from '../../worlds/format/format.js'
 
 const clamp = T.MathUtils.clamp
 const round = (n) => Math.round(n * 100) / 100
@@ -111,6 +111,7 @@ export function createInspector(studio) {
     if (group) groupFields()
     show('repeatField', o.kind === 'Prop')
     $('repeat').checked = !!o.repeat
+    powerFields()
     show('hintField', o.kind === 'Puzzle piece')
     $('pieceHint').value = o.hint ?? ''
     show('measure', !area && o.solid)
@@ -167,6 +168,32 @@ export function createInspector(studio) {
     $('solid').checked = o.solid
     gizmo.setRotationSnap(T.MathUtils.degToRad(Number($('angle').value)) || null)
   }
+  // The powers in hand that have this switch. A group shows it when that's all it holds.
+  function powersWith(flag) {
+    const all = studio.everyone()
+    return all.every((o) => o && flagsFor(o.kind).includes(flag)) ? all : []
+  }
+  const flagOn = (o, flag) => o[flag] ?? native.entries.get(o.id)?.flags?.[flag] ?? false
+  function powerFields() {
+    for (const flag of pickupFlags) {
+      const powers = powersWith(flag),
+        on = powers.filter((o) => flagOn(o, flag)).length
+      // Courses built into the game always lend the full charge.
+      $(flag + 'Field').hidden = !powers.length || (flag === 'fullCharge' && !!session.mode)
+      $(flag).checked = !!on && on === powers.length
+      $(flag).indeterminate = !!on && on < powers.length
+    }
+    $('powerFlags').hidden = pickupFlags.every((flag) => $(flag + 'Field').hidden)
+  }
+  for (const flag of pickupFlags)
+    $(flag).onchange = () => {
+      const powers = powersWith(flag)
+      if (!powers.length) return
+      change()
+      for (const o of powers) o[flag] = $(flag).checked
+      commitSource()
+      fields()
+    }
   function groupFields() {
     const kinds = new Set(studio.bunch.list.map(({ o }) => o.kind))
     $('groupInfo').textContent =

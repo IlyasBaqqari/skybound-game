@@ -67,18 +67,18 @@ export function createSurf({
 
   // `orb` floats over the sea, and rests once it's taken.
   function collectRun(orb) {
-    const { powerReturn, borrowReturn } = mechanics.pickups
+    const rest = () => (orb.rest = abilities.returnTime(orb))
     if (abilities.renews('surf')) {
       abilities.renew()
-      orb.rest = abilities.owns('surf') ? powerReturn : borrowReturn
+      rest()
       return
     }
     if (!abilities.owns('surf')) {
-      abilities.borrow('surf', () => (orb.rest = borrowReturn))
+      abilities.borrow('surf', rest)
       return
     }
     if (!abilities.store('surf')) return
-    orb.rest = powerReturn
+    rest()
     feedback('Super Run stored', 0.65, true)
   }
 

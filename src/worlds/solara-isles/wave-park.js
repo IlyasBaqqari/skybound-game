@@ -285,7 +285,7 @@ export function waterPark() {
           y = tidalHeight(x, z, 0)
         const p = { x, y, z, w: 13, d: 9, wave: true, kind: 'slopeGate', order: 24 + j }
         route.push(p)
-        if (j === 3 || j === 5) runPickup(x, y, z, true)
+        if (j === 3 || j === 5) runPickup(x, y, z, { refill: true })
         else collectible(x, y, z)
         gate(p, j === 4 ? yellow : aqua)
       }
@@ -418,7 +418,7 @@ export function waterPark() {
         if (relay) {
           // Super Run fires first, so gold comes last. It waits for violet.
           kit.dashPickup(x + dx * 0.7, last.y, z + dz * 0.7)
-          runPickup(x + dx * 5.4, last.y, z + dz * 5.4, false, 'dash')
+          runPickup(x + dx * 5.4, last.y, z + dz * 5.4, { after: 'dash' })
         } else runPickup(x + dx * 3.6, last.y, z + dz * 3.6)
         const [rx, rz] = aim(relay ? 95 : len - 28)
         ramp(rx, rz, dx, dz, angle, i === 2 ? 12 : 17)

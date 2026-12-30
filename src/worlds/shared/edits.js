@@ -3,6 +3,7 @@ import highland from '../edits/highland-park.json'
 import rift from '../edits/saffron-rift.json'
 import isles from '../edits/solara-isles.json'
 import { angles, createPieces } from './pieces.js'
+import { flagsOf, flagsValid } from '../format/format.js'
 
 // Changes to original objects, exported from Studio. One file for each world.
 export const worldEdits = [highland, rift, isles]
@@ -36,7 +37,8 @@ export function matchEdits(pieces, edits) {
       !triple(at) ||
       !(removed === true || triple(to)) ||
       !(scale === undefined || (triple(scale) && scale.every((n) => n > 0))) ||
-      !(turn === undefined || triple(turn))
+      !(turn === undefined || triple(turn)) ||
+      !flagsValid(edit)
     )
       return 'This edit is not valid'
     const spot = new T.Vector3(...at),
@@ -83,6 +85,7 @@ export function createWorldEdits({ region, collision, navigation, ...scene }) {
       pieces.place(piece, {
         ...editMatrix(origin, { ...edit, to: edit.to ?? origin.toArray() }),
         removed: edit.removed,
+        flags: piece.flags && flagsOf({ ...piece.flags, ...edit }),
       })
     }
     pieces.watch(false)

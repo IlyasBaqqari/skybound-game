@@ -73,8 +73,7 @@ export class Abilities {
     if (this.inLevel) return 2
     return this.owns(kind) ? this.badges.level(kind) : 1
   }
-  // Two charge stages from level II. Marked launch pads also lend the second one,
-  // because their landings are that far away.
+  // Two charge stages from level II. A pickup with `fullCharge` also lends the second one.
   get twoStage() {
     return this.lent || this.level(this.armed) > 1
   }
@@ -195,17 +194,53 @@ export class Abilities {
     if (this.armed === 'dash') return full ? superDash.stageTwoDistance : superDash.stageOneDistance
     return superRun.duration
   }
-  place(kind, x, y, z, levelPad = null) {
-    this.add({ kind, x, y: y + 1.55, z, pad: levelPad })
+  // Every pickup can carry two flags, which Studio can change:
+  // - `essential`: the way on needs it, so it always comes back quickly. The rest take their time
+  //   once their badge is earned.
+  // - `fullCharge`: it lends the second charge stage to anyone charging beside it, because the
+  //   landing is that far away. Super Run has no stages, so it makes no difference there.
+  // With a `pad`, standing anywhere on that platform takes the power.
+  place(kind, x, y, z, { pad = null, essential = false, fullCharge = false } = {}) {
+    this.add({ kind, x, y: y + 1.55, z, pad, essential, fullCharge })
   }
-  // The player must move into these, even when spawning on their launch deck.
-  placeRun(x, y, z, refill = false, after = null) {
-    this.add({ kind: 'surf', x, y: y + 1.95, z, refill, after })
+  // A marked deck whose next landing can only be reached with this power, at full charge.
+  placeLaunch(kind, pad) {
+    this.place(kind, pad.x, pad.y, pad.z, { pad, essential: true, fullCharge: true })
+  }
+  // The player must move into these, even when spawning on their launch deck. A `refill` tops up
+  // a run in progress, and `after` is a power that has to be stored first.
+  placeRun(x, y, z, { refill = false, after = null, essential = false } = {}) {
+    this.add({ kind: 'surf', x, y: y + 1.95, z, refill, after, essential, fullCharge: false })
+  }
+  // One made in Studio, with whichever flags it has.
+  put(kind, o) {
+    if (kind === 'surf') this.placeRun(o.x, o.y, o.z, o)
+    else this.place(kind, o.x, o.y, o.z, o)
   }
   add(item) {
     const orb = createOrb(item.kind, types[item.kind].color)
     this.world.add(orb.mesh)
     this.items.push({ ...item, orb, root: orb.mesh, cooldown: 0 })
+  }
+  // Seconds until a pickup taken in a world comes back.
+  returnTime({ kind = 'surf', essential }) {
+    const { powerReturn, quickReturn } = mechanics.pickups
+    return essential || !this.owns(kind) ? quickReturn : powerReturn
+  }
+  // Whether a charge started here is lent its second stage by a pickup.
+  lends(ground, pos) {
+    return this.items.some((item) => {
+      if (!item.fullCharge || item.kind !== this.armed) return false
+      if (item.pad) return item.pad === ground
+      const level = item.y - 1.55
+      if (Math.abs(pos.y - level) > 1.7) return false
+      if (Math.hypot(pos.x - item.x, pos.z - item.z) <= mechanics.pickups.lendReach) return true
+      return (
+        Math.abs(ground.y - level) < 0.6 &&
+        Math.abs(item.x - ground.x) <= ground.w / 2 &&
+        Math.abs(item.z - ground.z) <= ground.d / 2
+      )
+    })
   }
   // Touching a Super Run in the Playground while one is in use starts it again, so there's no
   // need for room to store it. Courses are timed around storing theirs.
@@ -264,22 +299,22 @@ export class Abilities {
       if (item.taken) continue
       // Some course pickups only count once an earlier one is stored.
       if (item.after && !this.stack.includes(item.after)) continue
-      const { powerReturn, padReturn, borrowReturn } = mechanics.pickups
       if (this.refuel?.(item)) item.cooldown = Infinity
       else if (renewed) {
         this.renew()
         item.taken = !item.pad
-        item.cooldown = locked ? borrowReturn : powerReturn
+        item.cooldown = this.returnTime(item)
       } else if (locked)
         this.borrow(item.kind, () => {
-          item.cooldown = borrowReturn
+          item.cooldown = this.returnTime(item)
           item.claimed = false
         })
       else {
         this.lend(item)
         if (!this.store(item.kind)) continue
         item.taken = !item.pad
-        item.cooldown = !this.inLevel ? powerReturn : item.pad ? padReturn : Infinity
+        if (!this.inLevel) item.cooldown = this.returnTime(item)
+        else item.cooldown = item.essential ? mechanics.pickups.courseReturn : Infinity
       }
     }
   }

@@ -52,7 +52,29 @@ try {
   await click('keyTab')
   await get('puzzleReward').selectOption('jump')
   await shot('key-items-puzzle')
+
+  // A power says whether it's needed to get on, and whether it lends the full charge.
+  await put('Jump', 820, 560)
+  assert.equal(await get('essential').isChecked(), false)
+  await get('essential').check()
+  await get('fullCharge').check()
+  await shot('power-flags')
+  // A run has no charge to lend, and neither means anything to a collectible.
+  await put('Run', 880, 500)
+  assert.equal(await get('fullCharge').isVisible(), false)
+  await get('essential').check()
+  await click('undo')
+  await click('sceneTab')
+  await row('Collectible').click()
+  assert.equal(await get('powerFlags').isVisible(), false)
   await save()
+  assert.deepEqual(
+    file().pickups.map(({ kind, essential, fullCharge }) => [kind, essential, fullCharge]),
+    [
+      ['Jump', true, true],
+      ['Run', undefined, undefined],
+    ],
+  )
   assert.deepEqual(
     file()
       .gear.map((g) => g.item)

@@ -33,6 +33,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
   const collected = new Set()
   const worldProgress = new Set()
   let originals = [],
+    placed = [],
     showFound = null,
     begun = null
   function resetCollectibles() {
@@ -108,7 +109,13 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
         game.rings.push(r)
       }
     resetCollectibles()
+    // Powers placed here work as they would in the game, so their flags can be tried out.
+    const before = abilities.items.length
     for (const o of objects) {
+      if (powerOf[o.kind]) {
+        abilities.put(powerOf[o.kind], o)
+        models.get(o.id).visible = false
+      }
       if (o.solid) platforms.push(...colliders(o))
       if (o.kind === 'Flow bolt') {
         const m = models.get(o.id),
@@ -120,6 +127,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
         game.bolts.push({ o: bolt, y: bolt.position.y, cooldown: 0, placed: true })
       }
     }
+    placed = abilities.items.slice(before)
     collision.indexPlatforms()
     begin()
   }
@@ -139,6 +147,9 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     if (!away) {
       race.start = begun
       showFound?.()
+      for (const { root } of placed) root.removeFromParent()
+      abilities.items = abilities.items.filter((item) => !placed.includes(item))
+      placed = []
       while (game.bolts.at(-1)?.placed) game.bolts.pop().o.removeFromParent()
       if (!session.mode) {
         for (const r of originals)
@@ -209,10 +220,8 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
           checkpoint = standing({ x: pos.x, y: pos.y, z: pos.z, heading: player.yaw })
           race.checkpoint = { ...checkpoint }
         } else if (kind === 'Finish' && session.mode) ended = true
-        else if (powerOf[kind]) abilities.store(powerOf[kind])
         else continue
         collected.add(o.id)
-        if (!['Checkpoint', 'Finish'].includes(kind)) models.get(o.id).visible = false
       }
     }
     count = race.score
@@ -240,7 +249,6 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
       collected.clear()
       count = elapsed = 0
       ended = false
-      for (const m of models.values()) if (!m.userData.courseRing) m.visible = true
       resetCollectibles()
     }
     restart()

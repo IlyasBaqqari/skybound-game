@@ -234,7 +234,7 @@ export function trial(level, kit) {
               ? 'Store ' + (kind === 'jump' ? 'Jump' : 'Dash') + ' · Keep it'
               : title
           const color = kind === 'jump' ? blue : violet
-          abilities.place(kind, source.x, source.y, source.z, source)
+          abilities.placeLaunch(kind, source)
           for (const k of [-1, 1]) {
             box(
               blocks,
@@ -303,7 +303,7 @@ export function trial(level, kit) {
         if (power === 'dash') prev.dashTo = p
         prev.launch =
           power === 'jump' ? 'Super Jump · ' + move + ' m up' : 'Dash · ' + gap + ' m gap'
-        abilities.place(power, prev.x, prev.y, prev.z, prev)
+        abilities.placeLaunch(power, prev)
         for (const k of [-1, 1]) box(g, tint, k * (half - 0.28), 0, 0, 0.38, 0.064, half * 2)
         if (power === 'dash') {
           const middle = half + gap * 0.5
@@ -331,7 +331,7 @@ export function trial(level, kit) {
         if (liftOff) {
           p.liftOff = true
           prev.launch = 'Ready suit → Super Jump'
-          abilities.place('jump', prev.x, prev.y, prev.z, prev)
+          abilities.placeLaunch('jump', prev)
           for (const k of [-1, 1]) box(g, blue, k * 4.45, 0, 0, 0.45, 0.06, 10)
           for (let h = 5; h <= 26; h += 5) collectible(prev.x, prev.y + h, prev.z)
         }

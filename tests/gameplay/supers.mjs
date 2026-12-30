@@ -43,7 +43,7 @@ function run(){
  const visit=(d=0)=>abilities.tick(.01,new T.Vector3(item.x+d,item.y-1.55,item.z),null,true)
  // Whether the orb is open to be taken, seen from d metres away.
  const openAt=(d,orb=item)=>{abilities.draw(0,0,20,0,0,0,new T.Vector3(orb.x+d,orb.y,orb.z));return orb.open}
- const {powerReturn}=mechanics.pickups
+ const {powerReturn,quickReturn}=mechanics.pickups
  assert(item.cooldown===powerReturn&&abilities.armed===item.kind,'pickup')
  // Shut while it's on its way back, but its ember still marks the place.
  assert(!openAt(0)&&!openAt(76)&&item.root.visible,'shuts without room')
@@ -59,6 +59,9 @@ function run(){
  abilities.badges.set('jump',3);visit(8);visit();assert(abilities.stack.length===1&&!openAt(5),'no second one yet')
  wait(powerReturn,8);visit();assert(abilities.stack.join()==='jump,jump','a second one later');abilities.badges.reset()
  wait(powerReturn,8)
+ // One that's needed to get on is back soon, whatever badge is held.
+ item.essential=true;abilities.stack.length=0;visit();assert(item.cooldown===quickReturn,'essential')
+ abilities.stack.length=0;wait(quickReturn,8);assert(openAt(5),'an essential one is back soon');item.essential=false
  // Every orb shares one material, and only the kind that's stored shuts.
  {const run=abilities.items.find(i=>i.kind==='surf')
  assert(new Set(abilities.items.map(i=>i.root.material)).size===1,'one material for every orb')
@@ -284,8 +287,14 @@ function run(){
  grounded();assert(abilities.refuses('dash')&&!abilities.badges.set('dash',3)&&!abilities.refuses('dash'),'level III holds two')
  abilities.badges.reset()
  // A marked launch pad lends the second stage, as its landing needs it.
- grounded();abilities.items.push({kind:'dash',pad:player.ground,root:new T.Group(),x:0,y:0,z:0,cooldown:9});hold()
- assert(abilities.twoStage,'marked pad');tap('Space');assert(!abilities.twoStage,'only while charging');abilities.items.pop()
+ grounded();abilities.items.push({kind:'dash',pad:player.ground,fullCharge:true,root:new T.Group(),x:0,y:0,z:0,cooldown:9});hold()
+ assert(abilities.twoStage,'marked pad');tap('Space');assert(!abilities.twoStage,'only while charging')
+ // Without its flag a pad lends nothing. Without a pad, the flag works beside the pickup.
+ const marked=abilities.items.at(-1);marked.fullCharge=false;grounded();hold();assert(!abilities.twoStage,'no flag');tap('Space')
+ for(const [away,lent] of [[3,true],[5,false]]){
+ grounded();Object.assign(marked,{pad:null,fullCharge:true,x:pos.x+away,y:pos.y+1.55,z:pos.z});hold()
+ assert(abilities.twoStage===lent,'lent from '+away+' m');tap('Space')}
+ abilities.items.pop()
   // Level III jump: standing still at full charge, then moving, banks it.
  const master=stack=>{pad();player.pitch=.13;for(const kind of ['jump','dash','surf'])abilities.badges.set(kind,3);abilities.stack=stack}
  master(['jump','jump']);hold();tick(155);keys.add('KeyW');tick(2)

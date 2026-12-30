@@ -270,7 +270,7 @@ export function createRiftSite(
   }
   function power(p, kind) {
     p.launch = kind === 'jump' ? 'Climb · Super Jump' : 'Cross · Super Dash'
-    abilities.place(kind, p.x, p.y, p.z, p)
+    abilities.placeLaunch(kind, p)
     const color = kind === 'jump' ? 0x55b4e6 : 0xa678dc
     for (let r of [1.55, 1.94]) hoop(color, p.x, p.y + 0.05, p.z, r, 0.075).rotation.x = PI / 2
   }

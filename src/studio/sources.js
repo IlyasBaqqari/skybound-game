@@ -5,6 +5,7 @@ import { propStyles } from '../worlds/format/styles.js'
 import { fullShape } from '../worlds/shared/tokens.js'
 import { matter } from '../core/art.js'
 import { hitCopies } from './instances.js'
+import { flagsOf } from '../worlds/format/format.js'
 
 const pieceNames = {
   deck: 'Timber deck',
@@ -158,6 +159,7 @@ export function sources(game, placeName = () => '') {
       yaw: 0,
       color: '#ffffff',
       native: true,
+      ...r.flags,
     }
     return r.o
   }
@@ -182,7 +184,7 @@ export function sources(game, placeName = () => '') {
       turn: angles(o),
       removed: o.removed,
       hideMarks: o.hideMarks,
-      reset: o === b,
+      flags: r.flags && flagsOf({ ...r.flags, ...o }),
     })
     if (r.ring) {
       r.studioScale = r.root.scale.clone()

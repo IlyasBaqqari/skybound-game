@@ -3,6 +3,7 @@ import { readForm } from '../worlds/format/generic.js'
 import { platformStyles, propStyles, readMaterials, settingsType } from '../worlds/format/styles.js'
 import {
   digs,
+  flagsValid,
   guides,
   liquids,
   objectLimit,
@@ -151,7 +152,8 @@ export function validate({ draft, music }) {
         num(o.pitch ?? 0, 3600) &&
         num(o.roll ?? 0, 3600) &&
         num(o.yaw, 3600) &&
-        [o.w, o.h, o.d].every((n) => num(n, 2000) && n > 0),
+        [o.w, o.h, o.d].every((n) => num(n, 2000) && n > 0) &&
+        flagsValid(o),
     )
   }
   const ids = new Set()
@@ -166,6 +168,7 @@ export function validate({ draft, music }) {
     )
     check(hex.test(o.color))
     check(typeof o.name === 'string' && typeof o.solid === 'boolean')
+    check(flagsValid(o))
     check(o.group === undefined || typeof o.group === 'string')
     check(o.effect == null || Object.hasOwn(effects, o.effect))
     check(o.sideColor == null || hex.test(o.sideColor))

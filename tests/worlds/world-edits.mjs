@@ -26,7 +26,7 @@ window.guide=()=>{const deck=x=>({kind:'Deck',x,y:0,z:0,w:2,h:1,d:2,yaw:0});retu
 const shape=()=>blocks.children.flatMap(m=>Array.from(m.geometry.attributes.position.array))
 window.snapshot=()=>({
  platforms:platforms.map(p=>[p.x,p.y,p.z,p.w,p.d,p.radius??0,p.bottom??0]),
- powers:abilities.items.map(a=>[a.x,a.y,a.z]),
+ powers:abilities.items.map(a=>[a.x,a.y,a.z,+a.essential,+a.fullCharge,+!!a.pad]),
  bolts:bolts.map(b=>[b.o.position.x,b.y,b.o.position.z]),
  tokens:tide.items.slice(12).map(t=>[t.root.position.x,t.root.position.y,t.root.position.z]),
  plants:stands.list.map(({data})=>{let sum=0;for(const v of data)sum+=v;return [sum]}),
@@ -78,6 +78,7 @@ try{
    await get(id).press('Tab')
   }
  }
+ async function flip(search,flag,index){await pick(search,index);await get(flag).click()}
  async function remove(search,index){await pick(search,index);await click('delete')}
  async function send(){
   await click('fileMenu');await click('publish')
@@ -109,19 +110,23 @@ try{
    await remove('Green oak')
    await shift('Flow bolt',{z:5})
    await shift('Jump ·',{y:6})
-  },count:7},
+   await flip('Jump ·','essential',1)
+  },count:8},
   {name:'Saffron Rift',file:'saffron-rift',total:300,async edit(){
    await shift('Bridge deck',{x:6,yaw:30})
    await shift('Structure',{h:3,z:4},2)
    await remove('Date palm')
    await shift('Dash ·',{x:-5})
-  },count:4},
+   // A launch pad keeps its deck when only a switch changes.
+   await flip('Jump ·','fullCharge')
+  },count:5},
   {name:'Solara Isles',file:'solara-isles',total:500,async edit(){
    await shift('Bridge deck',{y:2,w:3},4)
    await shift('Rock ·',{x:4},1)
    await remove('Rooftop',2)
    await shift('Run ·',{x:9})
-  },count:4},
+   await flip('Jump ·','essential')
+  },count:5},
  ]
  for(const [world,plan] of plans.entries()){
   if(world)await go(plan.name)

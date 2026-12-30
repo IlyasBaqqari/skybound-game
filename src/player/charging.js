@@ -193,10 +193,7 @@ export function createCharging({
       return
     }
     powerState.powerHold = source
-    const { ground } = player
-    abilities.lent = abilities.items.some(
-      ({ kind, pad }) => pad && pad === ground && kind === abilities.armed,
-    )
+    abilities.lent = !!player.ground && abilities.lends(player.ground, pos)
     abilities.charge = 0
     holdPower()
     hoverStep(0)
