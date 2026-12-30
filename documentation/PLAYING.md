@@ -70,7 +70,7 @@ Press J or tap the puzzle counter for your picture and a clue. Look for glowing 
 
 Solve these in any order. Each unlocks its **level I badge**, lets you store that power and adds spare pickups across the worlds. The first puzzle you solve adds one storage slot. The second and third add only their badge and power. **450 Solara slices** add another slot, even if you collect them first. The maximum is two.
 
-Before unlocking a power you can borrow it. Its pickup gives you the power for **4 seconds** at level I, and your storage pulses in its colour as the time runs out. It fills a free slot. If your storage is full, it replaces the power you stored most recently, for good. A banked jump can't be replaced. Charging it stops the countdown, and cancelling lets it carry on. Marked launch pads still lend the full charge while you stand on them. You can hold one borrowed power at a time, and it fires before any stored ones. The pickup returns about two seconds after you use or lose the power.
+Before unlocking a power you can borrow it. Its pickup gives you the power for **4 seconds** at level I, and your storage pulses in its colour as the time runs out. It fills a free slot. If your storage is full, it replaces the power you stored most recently, for good. A banked jump can't be replaced. Picking up a power you can store replaces a borrowed one if there's no other slot free. Charging it stops the countdown, and cancelling lets it carry on. Marked launch pads still lend the full charge while you stand on them. You can hold one borrowed power at a time, and it fires before any stored ones. The pickup returns about two seconds after you use or lose the power.
 
 | Situation | What happens to your powers and Flow |
 | --- | --- |

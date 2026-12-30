@@ -115,7 +115,7 @@ export class Abilities {
   refuses(kind) {
     const held = this.stack.filter((other) => other === kind).length
     const limit = this.inLevel ? Infinity : this.level(kind) > 2 ? 2 : 1
-    return held >= limit || this.held >= this.slots
+    return held >= limit || this.stack.length >= this.slots
   }
   // A borrowed power takes up a slot like any other.
   get held() {
@@ -128,9 +128,10 @@ export class Abilities {
     return this.held < Math.max(1, this.slots) || this.stack.length > Number(this.banked())
   }
   // The newest power goes to the front, to be used first. One already charging or banked keeps
-  // its place until it's fired.
+  // its place until it's fired. A borrowed power gives up the last slot to one that will keep.
   store(kind) {
     if (this.refuses(kind)) return false
+    if (this.held >= this.slots) this.endBorrow()
     const inUse = this.charge !== null || this.banked()
     this.stack.splice(inUse ? 1 : 0, 0, kind)
     this.onTake?.(types[kind].color)

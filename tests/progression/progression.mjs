@@ -141,12 +141,17 @@ function harness(){
  const air=new T.Vector3(0,900,0),wait=s=>abilities.tick(s,air,null,true)
  const slots=()=>{hud();return [...$('stack').children].filter(i=>!i.hidden).map(i=>i.dataset.power+(i.classList.contains('lost')?'!':'')).join()}
  const {sliceCount}=abilities,{borrowTime,borrowClose}=mechanics.pickups
- abilities.borrow('dash',()=>{});ok(slots()==='dash'&&abilities.refuses('jump'),'fills the only slot')
+ abilities.borrow('dash',()=>{});ok(slots()==='dash','fills the only slot')
  wait(borrowTime);ok(slots()==='dash!'&&!$('ready').classList.contains('lost'),'only the orb goes')
  wait(borrowClose);ok(slots()==='empty','and leaves the slot')
  abilities.store('jump');ok(!abilities.turnsAway('dash')&&abilities.borrow('dash',()=>{})&&slots()==='dash','takes over a full slot')
  abilities.spend();ok(slots()==='empty','for good')
+ let back=0
+ abilities.borrow('dash',()=>back++);ok(!abilities.turnsAway('jump')&&abilities.store('jump')&&slots()==='jump'&&!abilities.borrowed&&back===1,'a stored power replaces it')
+ abilities.stack.length=0
  abilities.sliceCount=()=>450
+ abilities.borrow('dash',()=>{});abilities.store('jump');ok(slots()==='dash,jump','or joins it when there is room')
+ abilities.spend();abilities.stack.length=0
  abilities.store('jump');abilities.borrow('dash',()=>{});ok(slots()==='dash,jump','a free slot comes first')
  wait(borrowTime);wait(borrowClose);ok(slots()==='jump,empty','the stored power stays')
  abilities.sliceCount=sliceCount
