@@ -1,4 +1,5 @@
 import { catalog } from './assets.js'
+import ambience from '../worlds/ambience.json'
 import { readForm } from '../worlds/format/generic.js'
 import { platformStyles, propStyles, readMaterials, settingsType } from '../worlds/format/styles.js'
 import {
@@ -134,6 +135,7 @@ export function validate({ draft, music }) {
           typeof o.name === 'string',
       ),
   )
+  check(draft.ambience == null || Object.hasOwn(ambience.places, draft.ambience))
   check(draft.sky && typeof draft.sky === 'object' && !Array.isArray(draft.sky))
   check(
     Array.isArray(draft.pools) &&

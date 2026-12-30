@@ -1,3 +1,4 @@
+import { previewAmbience, usualAmbience } from '../../effects/ambience.js'
 import { blank, readAudio } from '../project.js'
 
 // Settings of the whole scene: light, collectibles and music.
@@ -15,7 +16,29 @@ export function createSettings(studio) {
     renderer,
     worldScene,
   } = studio
+  let quiet = null
+  function hush() {
+    quiet?.()
+    quiet = null
+    $('hearAmbience').textContent = 'Listen'
+  }
+  function listen() {
+    hush()
+    quiet = previewAmbience(studio.draft.ambience ?? usualAmbience(region.climate))
+    $('hearAmbience').textContent = 'Stop'
+  }
+  $('hearAmbience').onclick = () => (quiet ? hush() : listen())
+  // It stops with the page, which a playtest hides too.
+  new IntersectionObserver(([page]) => page.isIntersecting || hush()).observe($('sound'))
+  $('ambience').onchange = () => {
+    change()
+    studio.draft.ambience = $('ambience').value || null
+    syncSound()
+    listen()
+  }
   function syncSound() {
+    region.ambience = studio.draft.ambience ?? null
+    $('ambience').value = studio.draft.ambience ?? ''
     audio.set(studio.music)
     $('trackName').textContent = studio.music?.name || 'No track'
     $('remove').disabled = !studio.music

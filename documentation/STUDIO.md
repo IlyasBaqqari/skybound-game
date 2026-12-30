@@ -142,7 +142,7 @@ Choose a surface and width, then drag to draw. Pick an existing line and drag a 
 
 ## World and level settings
 
-The World page has a tile for Settings, Surroundings, Routes, Places, Music and Playtest, each saying what is in it. In a level it's called Level, with Course and Bounds in place of Routes and Places. Under the tiles is anything still to do, such as a missing start or portal. The link at the top of each page, or World on the rail, goes back.
+The World page has a tile for Settings, Surroundings, Routes, Places, Sound and Playtest, each saying what is in it. In a level it's called Level, with Course and Bounds in place of Routes and Places. Under the tiles is anything still to do, such as a missing start or portal. The link at the top of each page, or World on the rail, goes back.
 
 ### Around the world
 
@@ -156,9 +156,11 @@ Under World, pick one of ten skies or set your own colours, stars, sun or moon. 
 
 Set fog thickness and colour in Surroundings. It covers the sky, clouds and scenery as well as the land, while light beams and portals still shine through. Enable **Changes with height** and choose the upper thickness, starting height and rate of change. Low fog fills valleys and leaves the peaks clear.
 
-### Music
+### Sound
 
-Choose an audio file up to 32 MiB as a local reference track. Set volume and looping. Turn off **Trim silent edges** to keep intentional silence. Studio keeps audio in this browser. World and level files and their exports omit it. Legacy project exports embed the audio, so keep private or unlicensed tracks out of shared backups.
+**Around the player** sets what the place sounds like, such as a forest, a cave or a storm. It normally matches the environment. Listen plays it here, and it's heard in playtests and in the game. Water adds its own sound wherever it is.
+
+For music, choose an audio file up to 32 MiB as a local reference track. Set volume and looping. Turn off **Trim silent edges** to keep intentional silence. Studio keeps audio in this browser. World and level files and their exports omit it. Legacy project exports embed the audio, so keep private or unlicensed tracks out of shared backups.
 
 ## Routes and courses
 

@@ -1,3 +1,4 @@
+import ambience from '../worlds/ambience.json'
 import { tips } from '../worlds/format/brush.js'
 import { mechanics } from '../core/mechanics.js'
 import { types as powers } from '../player/abilities.js'
@@ -63,7 +64,7 @@ export const worldPages = [
   ['skyTab', 'skyTools', 'Surroundings', 'sky'],
   ['routesTab', 'routeTools', 'Routes', 'route', 'file'],
   ['areasTab', 'areaTools', 'Places', 'place'],
-  ['audioTab', 'sound', 'Music', 'music'],
+  ['audioTab', 'sound', 'Sound', 'music'],
   ['playtestTab', 'playtestPage', 'Playtest', 'play'],
 ]
 const back = `<button class="back" title="Back to the overview">${icon('left')}<span>World</span></button>`
@@ -306,7 +307,14 @@ const skyPage = `
  <button id="skyReset" class="wide danger">Reset the whole sky</button></section>`
 
 const musicPage = `
- <section id="sound">${back}<h2>Music</h2>
+ <section id="sound">${back}<h2>Sound</h2>
+ <label>Around the player<select id="ambience"><option value="">Match the environment</option>${Object.entries(
+   ambience.places,
+ )
+   .map(([id, { title }]) => `<option value="${id}">${title}</option>`)
+   .join('')}</select></label>
+ <button id="hearAmbience" class="wide">Listen</button>
+ <h3>Music</h3>
  <p class="note">Try a track while you build. It stays in this browser, and goes with an exported original.</p>
  <button id="upload" class="accent wide">Choose audio file</button>
  <input type="file" accept="audio/*" hidden id="track">
