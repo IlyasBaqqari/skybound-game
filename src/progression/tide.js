@@ -252,6 +252,11 @@ export function createTide(
     flight.start(trip)
     finale = { i: o.i, at: playTime + (flight.calm ? 0 : times.finale) }
   }
+  function openFinale() {
+    const { i } = finale
+    finale = null
+    refresh(i)
+  }
   const jigsaw = createPieces(12)
   const items = Array.from({ length: 37 }, (_, i) => {
     const root = new T.Group(),
@@ -330,6 +335,7 @@ export function createTide(
       scan = scanTime
     },
     show() {
+      if (finale) return openFinale()
       refresh()
       mini.hidden = true
       dialog.showModal()
@@ -418,11 +424,7 @@ export function createTide(
       scan = Math.max(-scanFade, scan - dt)
       fx.step(dt, pos, onSea, running)
       if (!group.visible) return
-      if (finale && playTime >= finale.at) {
-        const { i } = finale
-        finale = null
-        refresh(i)
-      }
+      if (finale && playTime >= finale.at) openFinale()
       for (const o of items) {
         if (o.rest > 0) {
           o.rest -= dt

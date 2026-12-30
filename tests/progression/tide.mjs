@@ -30,7 +30,7 @@ try{
  await page.tap('#closePuzzle');await page.waitForTimeout(80)
  await page.reload();await run('resume')
  await run('pieces',6,12)
- await page.waitForSelector('#puzzle.celebrate[open]');await page.waitForTimeout(1400);await shot('full')
+ await page.waitForSelector('#puzzle[open]');await page.waitForTimeout(1400);await shot('full')
  await page.tap('#closePuzzle');await page.waitForTimeout(80)
  console.log('surf',await run('surf'))
  await shot('surf')
@@ -141,8 +141,15 @@ function harness(){
  place(p.x,p.y-1.5,p.z);tick(1)
  assert(!o.root.visible,'collect '+o.i)
  }
- // The last piece spins up before the picture opens.
- if(end===12)for(let i=0;i<130&&!session.paused;i++)step(1/120)
+ // The last piece spins up before the picture opens. Opening it sooner celebrates at once, and
+ // only then.
+ if(end===12){
+ tick(20);assert(!session.paused,'spin up');key('KeyJ')
+ assert($('puzzle').open&&$('puzzle').classList.contains('celebrate'),'opened early')
+ const {bits}=tide.current;assert(bits===4095,'all pieces')
+ $('puzzle').close();session.paused=false;tick(130);assert(!$('puzzle').open,'celebrated once')
+ tide.show()
+ }
  assert(tide.unlocked===(end===12),'completion')
  assert(tide.items.filter(o=>o.piece&&o.root.visible).length===12-end,'saved pieces')
  },
