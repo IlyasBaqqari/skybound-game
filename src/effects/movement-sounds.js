@@ -2,15 +2,17 @@ import * as T from 'three'
 import { RUN, WALK } from '../player/speeds.js'
 import { hold, play } from './sound.js'
 
-const clamp = T.MathUtils.clamp
+const { clamp, smoothstep } = T.MathUtils
 
 // What each kind of platform sounds like underfoot. Plain decks are wood.
 const STONE = ['rock', 'stone', 'alpine', 'ruin', 'masonry', 'house', 'roof', 'arch', 'portal'],
   GRASS = ['tree', 'bush', 'mushroom', 'field']
-// Landing harder than this, from 0 to 1, gets the heavy sound.
-const HARD = 0.7
-// Anything lighter is a small step down, which the next footstep covers.
-const SOFT = 0.15
+// How fast they were falling, in metres a second. An ordinary jump lands at about 10.
+// Anything under `step` is a small step down, which the next footstep covers. The weight of a
+// long fall comes in from `heavy` and is all there at `full`.
+const LANDING = { step: 3, heavy: 13, full: 26 }
+// The same for water. Slower than `medium` is a hop in, and `deep` is a plunge from up high.
+const WATER = { hop: 9, medium: 13, deep: 22 }
 // Wind starts just above a run and is at its loudest here.
 const FAST = 42
 
@@ -24,9 +26,12 @@ export function createMovementSounds({
   transition,
   fieldFloor,
   groundTint,
+  water,
 }) {
   const tint = new T.Color()
-  let was = null
+  let was = null,
+    // They went in hard enough to go under, and haven't come up yet.
+    plunged = false
 
   // Which foot is down changes at each footfall, as `footfall` in gait.js counts them.
   const stride = () => Math.floor(player.phase / Math.PI - 0.72)
@@ -37,6 +42,8 @@ export function createMovementSounds({
     prepared: player.prepared,
     swimming: player.swimming,
     climb: !!player.climb,
+    turning: !!player.pivot,
+    falling: Math.max(0, -player.vy),
     runTime: player.runTime,
     stride: stride(),
     surfing: powerState.surfTime > 0,
@@ -49,11 +56,14 @@ export function createMovementSounds({
   function underfoot() {
     const { ground } = player
     if (ground === fieldFloor && !ground.piece) {
-      const { r, g, b } = groundTint(pos.x, pos.z, tint)
-      return g > r ? 'step_grass' : r > b * 1.35 ? 'step_sand' : 'step_stone'
+      const { x, y, z } = pos
+      if (water.wet(x, z) && water.waterAt(x, z) - y > 0.03) return 'water'
+      const { r, g, b } = groundTint(x, z, tint)
+      if (Math.min(r, g, b) > 0.6 && b >= r) return 'snow'
+      return g > r ? 'grass' : r > b * 1.35 ? 'sand' : 'stone'
     }
-    if (STONE.includes(ground.kind)) return 'step_stone'
-    return GRASS.includes(ground.kind) ? 'step_grass' : 'step_wood'
+    if (STONE.includes(ground.kind)) return 'stone'
+    return GRASS.includes(ground.kind) ? 'grass' : 'wood'
   }
 
   function flightSounds(now) {
@@ -65,22 +75,45 @@ export function createMovementSounds({
       play(now.prepared ? 'suit_ready' : 'gear_close')
   }
 
+  function splash(falling) {
+    if (falling > WATER.deep) play('splash_deep')
+    else if (falling > WATER.medium)
+      play('splash_medium', { gain: 0.6 + 0.4 * smoothstep(falling, WATER.medium, WATER.deep) })
+    else play('splash_small', { gain: 0.35 + 0.65 * smoothstep(falling, 0, WATER.hop) })
+  }
+
   function waterSounds(now) {
-    if (now.swimming && !was.swimming) play('splash', { gain: 0.35 + 0.65 * player.impact })
-    else if (!now.swimming && was.swimming && player.takeoff?.breach) play('surface')
-    else if (now.swimming && now.stride !== was.stride)
-      play('stroke', { gain: 0.45 + 0.55 * clamp(player.stroke, 0, 1) })
+    if (now.swimming && !was.swimming) {
+      splash(was.falling)
+      plunged = was.falling > WATER.medium
+    } else if (!now.swimming) {
+      plunged = false
+      if (was.swimming && player.takeoff?.breach) play('surface')
+    } else if (plunged && player.vy > 0 && player.under < 0.4) {
+      plunged = false
+      play('emerge')
+    } else if (now.stride !== was.stride && player.under < 0.6)
+      play('stroke', { gain: 0.4 + 0.6 * clamp(player.stroke, 0, 1) })
   }
 
   function footSounds(now, speed) {
-    if (!now.ground || now.swimming || now.climb) return
+    if (now.swimming || now.climb) return
+    const stepped = now.stride !== was.stride
+    if (!now.ground) {
+      if (stepped && now.runTime > was.runTime) play('wall_step')
+      return
+    }
+    const surface = underfoot()
     if (!was.ground) {
-      const { impact } = player
-      if (impact < SOFT) return
-      play(impact > HARD ? 'land_hard' : 'land_soft', { gain: 0.5 + 0.5 * impact })
-      play(underfoot(), { gain: 0.6 + 0.4 * impact })
-    } else if (now.stride !== was.stride && speed > 1 && !now.surfing && !player.sliding)
-      play(underfoot(), { gain: clamp(0.45 + (0.55 * speed) / RUN, 0, 1) })
+      const { falling } = was
+      if (falling < LANDING.step) return
+      const weight = smoothstep(falling, LANDING.heavy, LANDING.full)
+      if (surface === 'water') splash(falling)
+      else play('land_' + surface, { gain: clamp(0.3 + falling / 25, 0, 1) })
+      if (weight > 0.05) play('land_heavy', { gain: 0.25 + 0.75 * weight })
+    } else if (now.turning && !was.turning) play('skid')
+    else if (stepped && speed > 1 && !now.surfing && !player.sliding)
+      play('step_' + surface, { gain: clamp(0.4 + (0.6 * speed) / RUN, 0, 1) })
   }
 
   function powerSounds(now) {
@@ -90,15 +123,28 @@ export function createMovementSounds({
     if (now.banked && !was.banked) play('jump_banked')
   }
 
+  // The air over whatever is holding them up. Faster air is louder and higher, and leaning into
+  // a turn loads the cloth.
+  function airborne({ flight }) {
+    const speed = Math.hypot(player.vx, player.vy, player.vz),
+      load = 0.12 * Math.min(1, Math.abs(player.bank))
+    if (flight === 'opening' || flight === 'glide') {
+      const rush = clamp(speed / FAST, 0, 1)
+      hold('wingsuit', 0.35 + 0.65 * rush, 0.8 + 0.35 * rush + load)
+    } else if (flight === 'land')
+      hold(player.dome ? 'parachute' : 'glider', clamp(0.55 + speed / 40, 0, 1), 0.92 + load)
+  }
+
   function loops(now, speed) {
     const { hover, airCharge, flowTime } = powerState
     const rush = clamp((Math.hypot(speed, player.vy) - RUN) / (FAST - RUN), 0, 1)
-    if (rush) hold('wind', rush, 0.85 + 0.35 * rush)
-    if (now.runTime > was.runTime && !now.ground) hold('wall_run')
+    if (now.flight) airborne(now)
+    else if (rush) hold('wind', rush, 0.85 + 0.35 * rush)
     if (player.sliding && now.ground)
       hold('slide', clamp(speed / WALK, 0, 1), clamp(0.8 + speed / 60, 0.8, 1.3))
     if (now.surfing) hold('super_run', now.ground ? 1 : 0.5)
-    if (hover || airCharge) hold('charge', 1, 1 + 0.5 * abilities.fraction)
+    if (hover || airCharge)
+      hold('charge', 0.5 + 0.5 * abilities.fraction, 0.8 + 0.7 * abilities.fraction)
     if (flowTime > 0) hold('flow_hum')
   }
 

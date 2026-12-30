@@ -927,6 +927,7 @@ const movementSounds = createMovementSounds({
   transition,
   fieldFloor,
   groundTint: (x, z, out) => tint(x, z, out),
+  water,
 })
 createUiSounds()
 if (!inStudio) createSoundPicker($('overlay'))
