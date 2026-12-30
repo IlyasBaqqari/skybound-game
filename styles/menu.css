@@ -8,9 +8,10 @@ section>p{margin:6px 0 12px}
 section>p:empty{display:none}
 section button{width:100%;background:var(--control);display:flex;align-items:center;justify-content:center;gap:10px}
 section button:hover{background:var(--control-hot)}
-#resume{height:54px;margin-top:14px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:18px}
-#resume:hover{background:var(--accent-hot)}
-#resume svg{width:20px;height:20px;fill:currentColor}
+/* The main button is a deeper orange, so white stays readable on it. */
+#resume{height:62px;margin-top:14px;padding-bottom:4px;background:var(--accent-deep);box-shadow:inset 0 -4px 0 #0000002e,0 6px 20px color-mix(in srgb,var(--accent-deep) 35%,transparent);color:white;font-weight:800;font-size:22px}
+#resume:hover{background:color-mix(in srgb,var(--accent-deep) 55%,var(--accent))}
+#resume svg{width:26px;height:26px;fill:currentColor}
 
 /* Pause. */
 #overlay .logo{display:none}
