@@ -17,11 +17,11 @@ export const gateStyles = {
 export const gateColours = { start: 0x28ffd2, step: 0x7fd9ff, check: 0xffb44a, end: 0xff7ba5 }
 const markColours = { start: 0x28ffd2, step: 0x28ffd2, check: 0xffb44a, end: 0x28ffd2 }
 
-// Steps on open ground get a low pad, unless their gate hangs or can't be seen.
-const padless = ['hoop', 'none', 'beacon']
+// Steps on open ground stand straight on it. Only these looks have a floor of their own.
+const padded = ['pad', 'chequered']
 export const groundPads = ({ routes = [], objects }) =>
   routes
-    .flatMap(({ steps }) => steps.filter(({ gate }) => !padless.includes(gate)))
+    .flatMap(({ steps }) => steps.filter(({ gate }) => padded.includes(gate)))
     .map(({ id }) => objects.find((o) => o.id === id && o.kind === 'Route step'))
     .filter(Boolean)
 
@@ -71,7 +71,10 @@ export function layoutSteps(route, find) {
   })
 }
 
-// Has the player reached this step? Platforms use the game's own deck check.
+// Has the player reached this step? Platforms use the game's own deck check. A checkpoint on
+// open ground counts from well around its pad, so nobody has to aim for it.
+const beside = 0.6,
+  around = 6
 export function reaches(p, pos) {
   const x = pos.x - p.x,
     z = pos.z - p.z
@@ -82,10 +85,11 @@ export function reaches(p, pos) {
     return Math.abs(along) < 1.6 && Math.hypot(across, up) < p.hoopRadius + 0.4
   }
   const c = Math.cos(p.turn),
-    s = Math.sin(p.turn)
+    s = Math.sin(p.turn),
+    room = p.free && p.save ? around : beside
   return (
-    Math.abs(x * c - z * s) < p.w / 2 + 0.6 &&
-    Math.abs(x * s + z * c) < p.d / 2 + 0.6 &&
+    Math.abs(x * c - z * s) < p.w / 2 + room &&
+    Math.abs(x * s + z * c) < p.d / 2 + room &&
     pos.y > p.y - 1.25 &&
     pos.y < p.y + p.h + 4.75
   )
@@ -102,7 +106,7 @@ function clear(material) {
   return beams.get(key)
 }
 export function buildGate(parent, p, { box, mesh, group, navy, white }) {
-  const free = p.free && !padless.includes(p.style),
+  const free = p.free && padded.includes(p.style),
     color = p.color ? new T.Color(p.color).getHex() : markColours[p.role]
   const place = (heading) => {
     const g = group(parent, p.x, p.y + p.h, p.z)
@@ -110,7 +114,6 @@ export function buildGate(parent, p, { box, mesh, group, navy, white }) {
     return g
   }
   if (p.style === 'none') return
-  // Open ground has nothing to land on, so it gets a low round pad.
   if (free) {
     const pad = mesh(
       place(p.turn),
@@ -123,9 +126,12 @@ export function buildGate(parent, p, { box, mesh, group, navy, white }) {
     pad.scale.set(p.w, 1, p.d)
   }
   const g = place(p.heading),
-    // Across the way the player is going, whichever way the piece is turned.
+    // Across the way the player is going, out to the edges of the piece whichever way it's turned.
     skew = p.heading - p.turn,
-    wide = Math.abs(p.w * Math.cos(skew)) + Math.abs(p.d * Math.sin(skew)),
+    wide = Math.min(
+      p.w / Math.max(0.001, Math.abs(Math.cos(skew))),
+      p.d / Math.max(0.001, Math.abs(Math.sin(skew))),
+    ),
     half = Math.min(wide, 40) / 2 - 0.42,
     { style } = p
   if (style === 'posts' || (style === 'auto' && p.role !== 'step'))
@@ -175,16 +181,14 @@ export function buildGate(parent, p, { box, mesh, group, navy, white }) {
       box(g, color, k * half, 3, 0, 0.33, 2, 0.33)
     }
   }
+  // A small light set into a platform. The whole platform counts, however big it is.
   if (style === 'pad' && !p.free) {
-    const ring = mesh(
-      place(p.turn),
-      new T.TorusGeometry(0.44, 0.03, 6, 40).rotateX(Math.PI / 2),
-      color,
-      0,
-      0.1,
-      0,
+    const light = Math.min(2.2, p.w * 0.5, p.d * 0.5)
+    mesh(place(p.turn), new T.CylinderGeometry(0.5, 0.54, 0.08, 28), color, 0, 0.04, 0).scale.set(
+      light,
+      1,
+      light,
     )
-    ring.scale.set(p.w, 2.4, p.d)
   }
   if (style === 'beacon') {
     const beam = of('light', mesh(g, new T.CylinderGeometry(0.16, 0.16, 26, 8), color, 0, 13, 0))

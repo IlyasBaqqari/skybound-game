@@ -293,7 +293,34 @@ function markings(o, blocks) {
   if (o.guides === 'Wall run') {
     const along = Math.max(w, d),
       n = Math.max(1, Math.round(along / 3.6)),
-      row = Math.max(h * 0.3, h - 6.4)
+      row = Math.max(h * 0.3, h - 6.4),
+      { hollow = 0, arc = 360 } = o.form ?? {}
+    // Part of a ring is marked along its curve, inside and out.
+    if (hollow && arc < 360) {
+      const sweep = T.MathUtils.degToRad(arc)
+      for (const edge of [hollow, 1]) {
+        const reach = (edge * along) / 2,
+          count = Math.max(1, Math.round((sweep * reach) / 1.8))
+        for (let i = 0; i < count; i++) {
+          const a = ((i + 0.5) / count) * sweep,
+            length = (sweep * reach) / count - (i % 2 ? 0.28 : 0)
+          of(
+            'paint',
+            geometry.box(
+              blocks,
+              ink,
+              (Math.sin(a) * edge * w) / 2,
+              row,
+              (-Math.cos(a) * edge * d) / 2,
+              length,
+              0.44,
+              0.15,
+            ),
+          ).rotation.y = -a
+        }
+      }
+      return
+    }
     for (const k of [-1, 1])
       for (let i = 0; i < n; i++) {
         const t = ((i + 0.5) / n - 0.5) * along,

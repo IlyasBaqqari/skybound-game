@@ -169,8 +169,8 @@ function solid(m, f, { w, h, d }, { top, side, bottom = side, hung = false }) {
   }
   if (!whole && n > 1)
     for (const [p, back] of [
-      [points[0], false],
-      [points.at(-1), true],
+      [points[0], true],
+      [points.at(-1), false],
     ])
       for (let r = 0; r + 1 < rings.length; r++) {
         const [a, b] = [rings[r], rings[r + 1]],
