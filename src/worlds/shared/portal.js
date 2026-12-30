@@ -2,7 +2,7 @@ import * as T from 'three'
 import { plainAir } from '../../core/view.js'
 import { kinds, particlePool } from '../../effects/particles.js'
 import { createLightning, createRibbons } from '../../effects/energy.js'
-import { hold, play } from '../../effects/sound.js'
+import { hold, play, stop } from '../../effects/sound.js'
 import { aqua, portalModel } from './portal-model.js'
 import { portalLight } from './portal-light.js'
 import { portalTravel, travelTime } from './portal-travel.js'
@@ -80,7 +80,6 @@ export function makePortal(scene, travel) {
   }
   function arrive() {
     phase = 'in'
-    play('portal_arrive')
     time = 0
     block = true
     charge = 1
@@ -289,6 +288,8 @@ export function makePortal(scene, travel) {
           select(counts)
         }
       } else if (phase === 'in') {
+        // Not before now, as a new world is toured first.
+        if (!time) play('portal_arrive')
         time += dt * pace()
         charge = Math.max(0, 1 - time / 0.5)
         if (time >= travelTime.in) phase = ''
@@ -299,6 +300,7 @@ export function makePortal(scene, travel) {
           phase = 'out'
           time = 0
           prompt.launch()
+          stop('portal_charge')
           play('portal_leave')
         } else if (inside) {
           prompt.show(charge)
