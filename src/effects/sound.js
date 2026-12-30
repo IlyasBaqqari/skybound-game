@@ -1,5 +1,6 @@
-// Plays the game's sounds. They're all in one MP3, with a list of where each one starts and how
-// long it lasts. `tools/sounds` makes both, and sets how loud each sound is.
+// Plays everything the game can be heard doing. The sound effects are all in one MP3, with a list
+// of where each one starts and how long it lasts. `tools/sounds` makes both, and sets how loud each
+// sound is. The places in `ambience.js` and the music in `music.js` have files of their own.
 import list from '../../assets/sounds/effects.json'
 import file from '../../assets/sounds/effects.mp3?url'
 import { gainOf, onVolume } from './volume.js'
@@ -16,9 +17,15 @@ const STREAK = { gap: 0.9, rise: 0.035, most: 6 }
 // and at its loudest by `full`.
 const FLOW = { climb: 7, round: 7, quiet: 0.4, full: 10 }
 
-let context, out, sounds, loading
+let context, out, musicOut, sounds, loading
 const last = new Map(),
   streaks = new Map()
+
+// Browsers keep sound off until the page has been used.
+const used = () => navigator.userActivation?.hasBeenActive ?? true
+const wake = () => {
+  if (context.state !== 'running' && !document.hidden) context.resume().catch(() => {})
+}
 
 function start() {
   context = new AudioContext({ sampleRate: 48000 })
@@ -34,26 +41,34 @@ function start() {
     return over < 0 ? x : Math.sign(x) * (knee + (1 - knee) * Math.tanh(over / (1 - knee)))
   })
   drive.connect(limit).connect(context.destination)
-  out = context.createGain()
-  out.gain.value = gainOf('sound')
-  out.connect(drive)
-  onVolume('sound', () => out.gain.setTargetAtTime(gainOf('sound'), context.currentTime, 0.02))
-  // Browsers keep sound off until the page has been used.
-  const wake = () => {
-    if (context.state !== 'running' && !document.hidden) context.resume().catch(() => {})
+  // One way out for each of the player's volumes.
+  const output = (kind) => {
+    const node = context.createGain()
+    node.gain.value = gainOf(kind)
+    node.connect(drive)
+    onVolume(kind, () => node.gain.setTargetAtTime(gainOf(kind), context.currentTime, 0.02))
+    return node
   }
-  for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, wake, true)
+  out = output('sound')
+  musicOut = output('music')
+  // Some browsers only count a press once it's let go.
+  for (const type of ['pointerdown', 'pointerup', 'keydown', 'keyup'])
+    addEventListener(type, wake, true)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) context.suspend().catch(() => {})
-    else if (navigator.userActivation?.hasBeenActive ?? true) wake()
+    else if (used()) wake()
   })
+}
+
+export async function decode(url) {
+  if (!context) start()
+  const response = await fetch(url)
+  return context.decodeAudioData(await response.arrayBuffer())
 }
 
 // Loads one MP3 and its list of sounds, ready to play from.
 export async function loadSounds(url, list) {
-  if (!context) start()
-  const response = await fetch(url),
-    buffer = await context.decodeAudioData(await response.arrayBuffer())
+  const buffer = await decode(url)
   // Browsers add different amounts of silence to the front of an MP3. A click at a known
   // time shows how much.
   const [marker] = list.marker[0],
@@ -90,12 +105,12 @@ function awake() {
   return true
 }
 
-function voice(set, rate) {
+function voice(set, rate, to = out) {
   const source = context.createBufferSource(),
     gain = context.createGain()
   source.buffer = set.buffer
   source.playbackRate.value = rate
-  source.connect(gain).connect(out)
+  source.connect(gain).connect(to)
   return { source, gain: gain.gain, node: gain }
 }
 
@@ -178,6 +193,34 @@ export function holdFrom(set, id, { level = 1, rate = 1, fade = 0.08, ease = 0.0
   loop.gain.setTargetAtTime(level, now, ease)
   loop.gain.setTargetAtTime(0, now + 0.15, fade)
   loop.source.stop(now + 0.15 + fade * 7)
+}
+
+// Plays `length` seconds of a track, over and over if it loops. Looping is up to the browser's audio
+// clock, so there's no gap.
+export function startMusic(track, { level, loop, onended = null }) {
+  // A key pressed on the loading screen counts too.
+  if (used()) wake()
+  const { from, length } = track,
+    { source, gain } = voice(track, 1, musicOut),
+    began = context.currentTime
+  gain.value = level
+  source.loop = loop
+  source.loopStart = from
+  source.loopEnd = from + length
+  source.onended = onended
+  if (loop) source.start(0, from)
+  else source.start(0, from, length)
+  return {
+    level: (value) => gain.setTargetAtTime(value, context.currentTime, 0.02),
+    time: () => (context.currentTime - began) % length,
+    // `fade` is how slowly it goes, in seconds.
+    stop(fade = 0.25) {
+      const now = context.currentTime
+      source.onended = null
+      gain.setTargetAtTime(0, now, fade)
+      source.stop(now + fade * 7)
+    },
+  }
 }
 
 // Cuts a loop short, so it doesn't run on into whatever ended it.

@@ -4,6 +4,9 @@ import { toast } from '../ui/hud.js'
 import { play, playStreak } from '../effects/sound.js'
 import { boltColor, ringColor } from '../worlds/shared/tokens.js'
 
+// Older levels always use rings.
+export const pickupSound = (region, level) => region.pickup ?? (level ? 'ring' : region.token)
+
 export function createPickups({
   effects,
   powerState,
@@ -80,7 +83,7 @@ export function createPickups({
     update()
     if (r.area) r.area.found++
     const { goal, token } = worlds[region.worldIndex]
-    playStreak(session.mode ? 'ring' : token)
+    playStreak(pickupSound(region, session.mode))
     if (race.score === rings.length)
       toast('All ' + (session.mode ? 'ring' : token) + 's collected!')
     if (session.mode) return

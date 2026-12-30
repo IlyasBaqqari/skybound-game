@@ -1,0 +1,23 @@
+{
+  "volume": 0.63,
+  "usual": {
+    "highland": "highland-park",
+    "rift": "saffron-rift",
+    "isles": "solara-isles"
+  },
+  "originals": {},
+  "tracks": {
+    "highland-park": {
+      "title": "Highland Park"
+    },
+    "saffron-rift": {
+      "title": "Saffron Rift"
+    },
+    "solara-isles": {
+      "title": "Solara Isles"
+    },
+    "none": {
+      "title": "None"
+    }
+  }
+}
