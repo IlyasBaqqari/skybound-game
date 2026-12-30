@@ -122,7 +122,7 @@ Jump first. Press Q with **more than 10 m** of clearance. During a rising Super 
 
    Looking level or up gives the ordinary dive. The further down you look, the steeper it gets: faster overall, but covering less ground. The speed readout includes the drop.
 
-   For a solid landing, aim just short of passing over the target and press **Q in flight**. The emergency parachute takes 0.4 seconds to fill, then drops almost vertically with limited drift. It has no minimum activation height, but hitting solid ground before it fills can end the run. **Once deployed, it stays out until landing.** For a water finish, dive into deep water.
+   For a solid landing, aim just short of passing over the target and press **Q in flight**. The emergency parachute takes 0.8 seconds to open. Until then you're still flying the suit, at full speed and descent. Once open it drops almost vertically with limited drift. It has no minimum activation height, but hitting solid ground before it fills can end the run. **Once deployed, it stays out until landing.** For a water finish, dive into deep water.
 4. A normal landing leaves the suit ready. Check the HUD before pressing Q at the next launch. A ground respawn stows it. Air checkpoints can restart you already flying.
 
 ## Playground
@@ -219,7 +219,7 @@ Finish by landing on the chequered deck. Flying over it or passing the edge does
 
 - **Breeze Basin** lends the paraglider. Jump, open it in the air and steer to the striped terrace.
 - **Blue Plunge** introduces the wingsuit. Ready it on the ledge, jump and dive through the hoops into the bay.
-- **First Flight** lends the wingsuit with its own emergency parachute. Prepare on the ground, fly towards the target and press Q just before you're overhead. Allow time for the chute to fill.
+- **First Flight** lends the wingsuit with its own emergency parachute. Prepare on the ground, fly towards the target and press Q before you're overhead. Allow time for the chute to open.
 - **Skyway Bend** and **Cloudfall Canyon** have multiple launches. Check readiness on each ledge. Bank as you pass each hoop and look ahead to the next. Cloudfall's last descent has seven hoops and three mint air checkpoints before the bay.
 - **Cloud Circuit** starts at 245 m. Follow seven hoops, using the mint checkpoints to restart in flight. Open the emergency parachute over the final target.
 

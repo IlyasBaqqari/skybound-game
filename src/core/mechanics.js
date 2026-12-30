@@ -122,6 +122,8 @@ export const mechanics = {
     minHeight: 10,
     suitOpenTime: 0.7,
     chuteOpenTime: 0.4,
+    // The wingsuit's emergency parachute. The suit keeps flying, and falling, until it's open.
+    domeOpenTime: 0.8,
     // The wingsuit flies between three positions: level with nothing held, diving forward and
     // pulled back. Speed always costs height, and the turn is in radians a second. A dive
     // carves wide, and a slow suit turns in little more than half the room of a level one.
@@ -142,6 +144,8 @@ export const mechanics = {
     brakeTurn: 2.2,
     // How quickly it tips from one to another.
     tipRate: 3.5,
+    // How quickly anything in flight takes up a new speed or descent.
+    settleRate: 5,
     // Leaning the glider forward or back changes its speed by this much.
     gliderSpeed: 7,
     speedLean: 5,

@@ -83,7 +83,7 @@ const lessons = {
     '#8bdee4',
     'Press Q to ready the wingsuit, then jump. Press Q again for the parachute.',
     'Tap the wingsuit button, then jump. Tap it again for the parachute.',
-    'Fly at the target. The parachute drops almost straight down, so open it just before you’re overhead.',
+    'Fly at the target. The parachute takes a moment to open, then drops almost straight down. Open it before you’re overhead.',
   ],
   4: [
     'Bank through turns',

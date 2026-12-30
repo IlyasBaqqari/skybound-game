@@ -126,6 +126,7 @@ Start at the "Now" size for anything new that repeats. Go bigger only for a rare
 **Glider and parachute** (glider liked: "your glider looks better")
 
 - Bursts from the backpack, fills with air and swings overhead. On closing it zips quickly back in.
+- The wingsuit's parachute takes longer: both hands reach back and throw it, it trails out behind as a tube, catches a little air at the crown, then bursts open and hauls the runner upright.
 - The wing tips first and the runner swings after it like a weight on a string. Hands stay on the handles.
 
 ### Water

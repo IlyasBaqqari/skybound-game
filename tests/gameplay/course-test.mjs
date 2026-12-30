@@ -139,7 +139,7 @@ function harness(){
  const drop=pos.y-t.y
  if(!jumped&&Math.hypot(pos.x-prev.x,pos.z-prev.z)>4){tap('Space');jumped=true}
  if(player.flight)controls.stickZ=0
- if(player.flight==='glide'&&guide===t&&d<16)useEquipment()
+ if(player.flight==='glide'&&guide===t&&d<parachuteCarry(Math.hypot(player.vx,player.vz))+1)useEquipment()
  if(player.flight==='land')controls.stickZ=player.dome?-Math.min(1,d/4):T.MathUtils.clamp((7-3*d/Math.max(1,drop))/5,-1,1)
  }else if(rail){
  if(!jumped&&Math.hypot(pos.x-prev.x,pos.z-prev.z)>3.42){tap('Space');jumped=true}

@@ -2,7 +2,13 @@ import * as T from 'three'
 import { types, powerIcon } from '../player/abilities.js'
 import { mechanics } from '../core/mechanics.js'
 import { marks } from './gear.js'
-import { HARD_FALL, OPEN_SUIT, OPEN_CHUTE } from '../player/flight-limits.js'
+import {
+  HARD_FALL,
+  OPEN_SUIT,
+  OPEN_CHUTE,
+  OPEN_DOME,
+  parachuteCarry,
+} from '../player/flight-limits.js'
 
 const $ = (id) => document.getElementById(id)
 
@@ -243,9 +249,9 @@ export function drawTarget({ gate, pos, yaw, camera, crash, flight, speed }) {
       ' m · ↓ ' +
       Math.round(drop) +
       ' m'
-    // The parachute drops almost straight down, so wait until the pad is close. A dive
-    // carries further while it opens.
-    pull = !goal.pool && !goal.hoop && flight === 'glide' && dist < Math.max(19, speed * 0.76)
+    // The parachute drops almost straight down once it's open, so wait until the suit will
+    // carry them to the pad, with a moment to react.
+    pull = !goal.pool && !goal.hoop && flight === 'glide' && dist < parachuteCarry(speed) + 4
   }
   const hint = goal.pool
     ? 'Splashdown'
@@ -281,7 +287,7 @@ function flightHint(context, state, canQueue, safeDrop) {
       return autoChute ? 'Q · Cancel paraglider' : 'Q · Paraglider at the top'
     return !ground && high ? 'Q · Paraglider' : ''
   }
-  if (dome) return flight === 'chute' ? 'Parachute · ' + left(OPEN_CHUTE) : 'Parachute open'
+  if (dome) return flight === 'chute' ? 'Parachute · ' + left(OPEN_DOME) : 'Parachute open'
   if (flight === 'opening') return 'Wingsuit · ' + left(OPEN_SUIT)
   if (flight === 'glide') {
     if (gate?.pool) return 'Dive into the water'

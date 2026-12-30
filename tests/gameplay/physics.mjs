@@ -345,7 +345,7 @@ function run(){
  assert(player.flight==='opening','summit launch')
  tick(181);assert(player.flight==='glide','flight')
  keys.clear();tick(320)
- useEquipment();assert(gear.dome.visible,'released from the pack');tick(47);assert(player.flight==='chute','still gathered before safe landing')
+ useEquipment();assert(gear.dome.visible,'released from the pack');tick(Math.round(OPEN_DOME*120)-1);assert(player.flight==='chute','still gathered before safe landing')
  tick(1);assert(player.flight==='land','safe exactly at full span')
  for(let n=0;n<8000&&player.flight;n++)tick()
  assert(!player.crash&&(player.ground||player.swimming)&&!player.flight,'safe landing')

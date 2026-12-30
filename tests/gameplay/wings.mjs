@@ -27,13 +27,13 @@ function run(){
  // Each way of holding the suit trades speed for height, and turns differently.
  const fly=(z,x=0)=>{
  build(0);clearFlight();pos.set(0,400,0)
- Object.assign(player,{ground:null,grace:0,yaw:0,vx:0,vz:-25,vy:-8,flight:'glide',deploy:3,prepared:true})
+ Object.assign(player,{ground:null,grace:0,yaw:0,vx:0,vz:-mechanics.flight.wingsuitSpeed,vy:-mechanics.flight.wingsuitSink,flight:'glide',deploy:3,prepared:true})
  suit.visible=true;controls.stickZ=z;tick(240)
  const speed=Math.hypot(player.vx,player.vz),sink=-player.vy,yaw=player.yaw
  controls.stickX=x;tick(120)
  const turn=yaw-player.yaw
  controls.stickX=controls.stickZ=0;tick(240)
- assert(Math.abs(Math.hypot(player.vx,player.vz)-25)<.1&&Math.abs(player.vy+8)<.1,'levels out from '+z)
+ assert(Math.abs(Math.hypot(player.vx,player.vz)-mechanics.flight.wingsuitSpeed)<.1&&Math.abs(player.vy+mechanics.flight.wingsuitSink)<.1,'levels out from '+z)
  clearFlight()
  return {speed,sink,turn,radius:speed/turn}
  }
@@ -62,7 +62,7 @@ function run(){
  controls.stickZ=player.flight?keyboard&&p.hoop?spare>8?-1:spare<0?1:0:0:-1
  if(!jumped&&pos.z< -5){player.buffer=.15;jumped=true}
  if(!player.flight&&jumped&&pos.y-below()>10&&(test!=='late'||++delay>50))readySuit()
- if(player.flight==='glide'&&!p.hoop&&d<16)useEquipment()
+ if(player.flight==='glide'&&!p.hoop&&d<parachuteCarry(Math.hypot(player.vx,player.vz))+1)useEquipment()
  if(player.flight==='land')controls.stickZ=-Math.min(1,d/4)
  tick()
  assert(!player.crash&&!transition.wipe,'lost '+test+' '+race.nextGate+' '+player.flight+' '+drop)

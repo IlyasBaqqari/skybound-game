@@ -1,6 +1,6 @@
 import { lavaLevel } from '../worlds/shared/lava.js'
 import { mechanics } from '../core/mechanics.js'
-import { OPEN_SUIT, OPEN_CHUTE, gravityFor } from './flight-limits.js'
+import { OPEN_SUIT, OPEN_CHUTE, OPEN_DOME, gravityFor } from './flight-limits.js'
 import { createHanging } from './hanging.js'
 import * as T from 'three'
 
@@ -57,7 +57,7 @@ export function createFlight({
     player.deploy = 0
     suit.visible = false
     canopy.visible = true
-    hanging.open(false)
+    hanging.open()
   }
 
   function canFly() {
@@ -145,11 +145,11 @@ export function createFlight({
   function drawSuit() {
     const speed = Math.hypot(player.vx, player.vz)
     if (canopy.visible || dome.visible) gear.stir(flutter, ...hanging.stir(speed))
-    gear.tie(!hanging.closing)
+    gear.tie(hanging.gripped)
     if (!moved || !suit.visible) return
     moved = false
     const ripple = calm.matches ? 0 : Math.min(1, Math.hypot(speed, player.vy) / 24)
-    spread(taut, trail, ripple, flutter, hanging.fill)
+    spread(taut, trail, ripple, flutter, hanging.belly)
   }
 
   // Whether a deck is still within reach: close ahead and just below, or under
@@ -209,7 +209,7 @@ export function createFlight({
     player.flight = 'chute'
     player.deploy = 0
     dome.visible = true
-    hanging.open(true)
+    hanging.release()
     feedback('Parachute', 0.6)
   }
 
@@ -264,8 +264,10 @@ export function createFlight({
   function fly(dt, x, z) {
     player.deploy += dt
     if (player.flight === 'opening' && player.deploy >= OPEN_SUIT - 1e-8) player.flight = 'glide'
-    if (player.flight === 'chute' && player.deploy >= OPEN_CHUTE - 1e-8) {
+    const opened = player.dome ? OPEN_DOME : OPEN_CHUTE
+    if (player.flight === 'chute' && player.deploy >= opened - 1e-8) {
       player.flight = 'land'
+      if (player.dome) hanging.fill()
       suit.visible = player.dome
     }
     const open = player.flight === 'opening' ? player.deploy / OPEN_SUIT : 1
@@ -279,17 +281,18 @@ export function createFlight({
     const down = tip < 0 ? T.MathUtils.smoothstep(player.pitch, ...mechanics.flight.steepView) : 0
     player.steep = T.MathUtils.damp(player.steep, down, mechanics.flight.tipRate, dt)
     const suited = suitFlight()
-    player.yaw -= roll * dt * (player.dome ? 0.9 : fromSuit ? suited.turn : 1.65 - brake * 0.45)
-    const { gliderSpeed, speedLean, gliderSink, domeSpeed, domeSink } = mechanics.flight
+    // Until the parachute is open, the suit flies on as before.
     const drift = player.dome && player.flight === 'land'
+    player.yaw -= roll * dt * (drift ? 0.9 : fromSuit ? suited.turn : 1.65 - brake * 0.45)
+    const { gliderSpeed, speedLean, gliderSink, domeSpeed, domeSink, settleRate } = mechanics.flight
     // Under the dome, neutral input falls straight and steering barely drifts.
     const glide = player.dome
       ? -domeSpeed * T.MathUtils.clamp(z, -1, 1)
       : gliderSpeed - speedLean * z
     const speed = fromSuit ? suited.speed * (1 - brake) + glide * brake : glide
     if (!falling) {
-      player.vx = T.MathUtils.damp(player.vx, -Math.sin(player.yaw) * speed, 5, dt)
-      player.vz = T.MathUtils.damp(player.vz, -Math.cos(player.yaw) * speed, 5, dt)
+      player.vx = T.MathUtils.damp(player.vx, -Math.sin(player.yaw) * speed, settleRate, dt)
+      player.vz = T.MathUtils.damp(player.vz, -Math.cos(player.yaw) * speed, settleRate, dt)
     }
     // Reduce sink on low approaches so a late opening or a wide turn
     // doesn't compound into a missed final landing. Never gain altitude, and
@@ -307,7 +310,7 @@ export function createFlight({
       ? player.vy - mechanics.gravity.normal * dt
       : player.flight === 'opening'
         ? player.vy - mechanics.gravity.wingsuitOpening * dt
-        : T.MathUtils.damp(player.vy, sink, 5, dt)
+        : T.MathUtils.damp(player.vy, sink, settleRate, dt)
     const { x: lastX, y: from, z: lastZ } = pos
     move('x', player.vx * dt)
     move('z', player.vz * dt)
@@ -319,8 +322,11 @@ export function createFlight({
     for (const p of localPlatforms())
       if (!p.sloped && inside(p) && from >= p.y && p.y > surface.y) surface = p
     runner.rotation.y = player.yaw
-    if (fromSuit && !brake && !player.dome) hanging.glide(dt, open, roll, z, player.steep)
-    else hanging.hang(dt, roll, z, brake ? pos.y - surface.y : 99)
+    if (fromSuit && !brake) {
+      hanging.glide(dt, open, roll, z, player.steep)
+      if (player.dome)
+        hanging.stream(player.deploy / OPEN_DOME, Math.hypot(player.vx, player.vz), -player.vy)
+    } else hanging.hang(dt, roll, z, brake ? pos.y - surface.y : 99)
     player.camY = T.MathUtils.damp(player.camY, pos.y, 12, dt)
     if (surface.y < pos.y) surface = gateLanding(from) || surface
     const level = waterAt(pos.x, pos.z)
