@@ -32,6 +32,7 @@ SOUNDS = {
     'off': ('ui', -22, 1, 'Turning a setting off'),
     'pause': ('ui', -21, 1, 'Opening the pause menu'),
     'resume': ('ui', -21, 1, 'Going back to the game'),
+    'open': ('ui', -22, 1, 'Opening a page of the pause menu'),
     'denied': ('ui', -22, 1, 'A button that can do nothing now'),
     'equip': ('foley', -18, 2, 'Putting on gear'),
     'outfit': ('foley', -20, 2, 'Changing outfit or pattern'),
@@ -48,6 +49,7 @@ SOUNDS = {
     'skid': ('foley', -18, 3, 'Turning back on the spot'),
     **{f'land_{s}': ('foley', -16, 4, f'Landing on {s}') for s in SURFACES},
     'land_heavy': ('impact', -5, 3, 'The weight of a long fall, over the landing'),
+    'crash_deep': ('impact', -3, 1, 'What a much longer fall adds to a crash'),
     'crash': ('impact', -1, 2, 'A fall too far'),
     'lava': ('impact', -6, 1, 'Falling in lava'),
     'respawn': ('foley', -19, 1, 'Back at the last safe place'),
@@ -60,25 +62,33 @@ SOUNDS = {
     'emerge': ('foley', -11, 3, 'Coming up after going under'),
     'stroke': ('foley', -18, 5, 'A swimming stroke'),
     'surface': ('foley', -12, 3, 'Getting out of water'),
+    'run_skim': ('foley', -21, 6, 'A step on water in a Super Run'),
+    'run_splash': ('foley', -10, 2, 'Landing on water in a Super Run'),
     # Things that catch the air.
     'glider_open': ('foley', -9, 1, 'The paraglider opens'),
     'chute_open': ('foley', -7, 1, 'The parachute opens'),
-    'gear_close': ('foley', -13, 1, 'A canopy is stuffed in the backpack and zipped up'),
+    'gear_close': ('foley', -13, 1, 'A canopy is gathered up and folded into the backpack'),
     'suit_ready': ('foley', -16, 1, 'The wingsuit is made ready'),
     'suit_open': ('foley', -10, 1, 'The wingsuit spreads'),
     # Powers.
     'power_pickup': ('scifi', -9, 1, 'Taking a power'),
     'power_lost': ('scifi', -14, 1, 'A power is gone without being used'),
+    'borrow_take': ('scifi', -10, 1, 'Taking a power with nowhere to keep it'),
+    'borrow_beat': ('scifi', -21, 1, 'Each pulse while a borrowed power lasts'),
+    'borrow_lost': ('scifi', -13, 1, 'A borrowed power runs out'),
     'cancel': ('scifi', -18, 1, 'Letting a charge go'),
     'stage_one': ('scifi', -10, 1, 'First stage of a charge'),
     'stage_two': ('scifi', -8, 1, 'Fully charged'),
+    'dash_one': ('scifi', -10, 1, 'First stage of a dash'),
+    'dash_two': ('scifi', -8, 1, 'A dash fully charged'),
     'super_jump': ('impact', -1, 1, 'Super Jump fires'),
     'super_dash': ('impact', -1, 1, 'Super Dash fires'),
     'blast': ('impact', 0, 1, 'A Super Run ends in a wall'),
     'run_start': ('impact', -1, 1, 'Super Run starts'),
     'run_refill': ('scifi', -9, 1, 'Super Run is topped up'),
     'run_end': ('scifi', -12, 1, 'Super Run is over'),
-    'jump_banked': ('scifi', -11, 1, 'A Super Jump is saved for later'),
+    'jump_banked': ('scifi', -8, 1, 'A Super Jump is saved for later'),
+    'jump_faded': ('scifi', -11, 1, 'A saved Super Jump runs out'),
     # A major scale up to its top note, then seven that can go round for ever. See `endless`.
     **{f'flow_{n}': ('magic', -12, 1, f'Link {n} in a Flow chain') for n in range(1, 15)},
     'flow_full': ('magic', -11, 1, 'The Flow bar is full'),
@@ -86,22 +96,24 @@ SOUNDS = {
     'flow_end': ('magic', -15, 1, 'Flow Charge is over'),
     # Things to find.
     'ring': ('magic', -15, 1, 'A Highland ring'),
-    'coin': ('foley', -16, 3, 'A Saffron coin'),
-    'slice': ('foley', -15, 3, 'A Solara slice'),
+    'coin': ('magic', -15, 1, 'A Saffron coin'),
+    'slice': ('magic', -14, 1, 'A Solara slice'),
     'bolt': ('scifi', -11, 1, 'A bolt that shows the puzzle pieces'),
     'piece': ('magic', -9, 1, 'Finding a puzzle piece'),
-    'piece_place': ('foley', -12, 1, 'The piece drops into the picture'),
+    'piece_place': ('magic', -10, 1, 'The piece drops into the picture'),
     'puzzle_done': ('magic', -5, 1, 'A finished puzzle'),
     'gear_found': ('magic', -3, 1, 'A chest: the latch rattles, and the lid opens at 0.3 s'),
     'reward': ('magic', -8, 1, 'Something unlocked'),
     # Courses.
-    'gate': ('foley', -13, 1, 'Passing a gate'),
+    'gate': ('foley', -17, 1, 'Passing a gate'),
     'checkpoint': ('magic', -11, 1, 'A checkpoint'),
     'go': ('impact', -9, 1, 'The clock starts'),
     'finish': ('magic', -4, 1, 'Crossing the finish'),
     'best': ('magic', -6, 1, 'A new best time'),
     # Portals.
     'portal_open': ('scifi', -3, 1, 'A new world: the ring closes for 1.25 s, then the beam lights'),
+    'portal_intro': ('magic', -9, 1, 'The scene of a portal opening begins'),
+    'portal_outro': ('magic', -8, 1, 'And ends'),
     'portal_beat': ('scifi', -13, 1, 'Counting down on a portal'),
     'portal_leave': ('impact', -2, 1, 'Taken by a portal: the light bursts at 0.3 s'),
     'portal_arrive': ('impact', -3, 1, 'Brought back by a portal: they land at 0.22 s'),
@@ -112,9 +124,13 @@ SOUNDS = {
     'parachute': ('ambience', -16, 1, 'Under the parachute'),
     'wingsuit': ('ambience', -14, 1, 'In the wingsuit'),
     'charge': ('scifi', -11, 1, 'A power charging'),
+    'charge_dash': ('scifi', -11, 1, 'A dash charging'),
+    'jump_held': ('scifi', -20, 1, 'While a Super Jump is saved'),
+    'run_spray': ('foley', -17, 1, 'Water thrown up by a Super Run'),
     'super_run': ('scifi', -15, 1, 'During a Super Run'),
-    'flow_hum': ('magic', -23, 1, 'During Flow Charge'),
+    'flow_hum': ('magic', -19, 1, 'During Flow Charge'),
     'portal_charge': ('scifi', -14, 1, 'Standing on a portal as it charges'),
+    'portal_idle': ('magic', -19, 1, 'Near a portal that is open'),
 }
 LOOPS = {
     'slide': 3,
@@ -123,9 +139,13 @@ LOOPS = {
     'parachute': 6,
     'wingsuit': 5,
     'charge': 3,
+    'charge_dash': 3,
+    'jump_held': 3,
+    'run_spray': 3,
     'super_run': 3,
     'flow_hum': 3,
     'portal_charge': 3,
+    'portal_idle': 8,
 }
 
 # Everything here happens outdoors, so no sound has a room around it. This takes a little of the
@@ -136,7 +156,7 @@ HARD = {'compressor': {'threshold_db': -20, 'ratio': 4, 'attack_ms': 10, 'releas
 CHAINS = {
     **{f'{kind}_{s}': OPEN for kind in ('step', 'land') for s in SURFACES},
     **dict.fromkeys(['wall_step', 'jump', 'edge_jump', 'wall_kick', 'vault', 'skid'], OPEN),
-    **dict.fromkeys(['land_heavy', 'crash', 'pad', 'stage_one', 'stage_two', 'super_jump', 'super_dash', 'run_start', 'blast', 'flow_charge', 'portal_open', 'portal_leave', 'portal_arrive'], HARD),
+    **dict.fromkeys(['land_heavy', 'crash', 'crash_deep', 'pad', 'stage_one', 'stage_two', 'dash_one', 'dash_two', 'super_jump', 'super_dash', 'run_start', 'blast', 'flow_charge', 'portal_open', 'portal_leave', 'portal_arrive'], HARD),
 }
 
 # Every recording is CC0. FSD50K names are Freesound numbers: freesound.org/s/NUMBER.
@@ -215,6 +235,7 @@ def grains(seed, start, length, count, low, high, size=0.012, gain=0.0, fall=6, 
 NYLON = {45: 'd361576', 48: 'd361573', 51: 'd361580', 54: 'd361579', 69: 'd361578', 72: 'd361584', 81: 'd361585'}
 PIANO = {60: 'd334538@0.064', 65: 'd334541@0.128', 67: 'd334540@0.163', 71: 'd334539@0.145', 77: 'd351324'}
 ELECTRIC_PIANO = {50: 'd371492@0.043', 57: 'd371489@0.05', 74: 'd371496@0.053', 81: 'd371487@0.046', 86: 'd371495@0.052', 93: 'd371494@0.03'}
+BAMBOO = {67.22: 'd130533', 73.09: 'd130527', 74.49: 'd130531', 77.28: 'd130525'}
 # A clean electric guitar, stopped short with the palm.
 MUTED = {58.72: 'd56109@0.023', 61.9: 'd56115@0.039', 62.71: 'd56117@0.033', 65.01: 'd56121@0.042', 65.99: 'd56123@0.038'}
 

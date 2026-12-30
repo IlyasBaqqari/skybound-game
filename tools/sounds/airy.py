@@ -77,6 +77,15 @@ class Airy(Bank):
         return ([noise(0, 3, 'pink', filt={'type': 'bandpass', 'cutoff': [[0, a], [1.5, b], [3, a]], 'q': 5}, gain=-2) for a, b in ((700, 1300), (1900, 2900))]
                 + self.hum(3, 98, -5, 12) + bed('d341612@0.1 d341612@1.75', 3, -10, 0, hp(1500)))
 
+    def tune(self):
+        """An electric piano, unhurried: two open chords rolled from the bottom, the second brighter."""
+        r, out = self.root, []
+        for t, notes, gap, ring in ((0.32, (-19, -12, -7, -3, 0, 4), 0.065, 1.3), (1.05, (-24, -12, -5, 2, 4, 7, 14), 0.06, 2.4)):
+            for i, step in enumerate(notes):
+                out += played(ELECTRIC_PIANO, t + gap * i, r + step, -4 + 0.6 * i, ring)
+        return (out + self.chord(1.05, 2.3, [r - 12, r - 5, r + 2, r + 4], -9, 0.35) + self.chime(1.55, r + 12, -7, 1.6)
+                + air(0.3, 1.6, [[0, 700], [0.45, 3600], [1, 1800]], 0.8, -13, attack=0.45) + [thump(1.05, 90, 42, 0.35, gain=-9 + self.weight)])
+
     def make(self):
         s = super().make()
         s['super_dash'] += cut(self.canopy, 0, 0.5, -4, 300)

@@ -75,11 +75,21 @@ class Cinematic(Bank):
         return (self.hum(3, 73.4, -2, 7) + bed('k/sci_spaceEngineLarge_000@0.2 k/sci_spaceEngineLarge_000@1.9', 3, -4, 300)
                 + bed('k/sci_engineCircular_000@0.1 k/sci_engineCircular_000@2.2', 3, -3, -500, hp(200)) + [noise(0, 3, 'pink', filt=bp(1200, 1), gain=-7)] + self.crackle(-13))
 
+    def tune(self):
+        """Horns climb two steps below home and arrive on it, with bells over the top."""
+        r, out = self.root, []
+        for t, low, long in ((0.32, -16, 0.42), (0.7, -14, 0.42), (1.08, -12, 2.3)):
+            chord = [r + low - 12, r + low, r + low + 4, r + low + 7]
+            out += brass(t, long, chord, 0, 0.03) + [thump(t, 95, 40, 0.4 if long > 1 else 0.2, gain=(0 if long > 1 else -6) + self.weight)]
+            out += self.chime(t, r + low + 12, -7, 0.6 if long < 1 else 1.8)
+        # Two pickups into each chord keep it moving.
+        for t, step in ((0.57, -9), (0.635, -7), (0.95, -2), (1.015, 2)):
+            out += brass(t, 0.09, [r + step], -5, 0.015)
+        return out + self.chord(1.08, 2.4, [r - 12, r - 5, r, r + 4, r + 7], -5, 0.1) + self.chime(1.2, r + 4, -8, 1.8) + self.chime(1.32, r + 7, -8, 2.0)
+
     def make(self):
         s = super().make()
         s['blast'] += cut('d253953@0.78', 0.04, 3.6, -4, -300, hold=0.2) + cut('d394127', 0, 2.4, -5, -300)
-        # Recorded horns answer the lid.
-        s['gear_found'] += cut('d256128@0.4', 0.9, 2.3, 0, hold=0.7)
         return s
 
 

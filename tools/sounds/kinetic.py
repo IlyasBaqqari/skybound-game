@@ -36,7 +36,7 @@ class Kinetic(Bank):
     tock = 'k/ui2_click3@0.01'
     size = 80
     first = 74
-    middle = 81
+    middle = 69
     current = 'e154881@0.7 e154881@6.3 e154881@1.7 e154881@7.4 e154881@3.2'
     smash = 'd149899@0.37 d267921@4.4'
     bulk = 50
@@ -90,6 +90,19 @@ class Kinetic(Bank):
     def portal(self):
         return (self.hum(3, 110, -3, 24) + bed('k/sci_engineCircular_000@0.1 k/sci_engineCircular_000@2.2', 3, 0, 500, hp(300))
                 + bed('d341612@0.1 d341612@1.75', 3, 1, 0, hp(900)) + self.crackle(-6))
+
+    def tune(self):
+        """A fast run on a synth over a pulsing bass: up, up again, then everything on one chord."""
+        r, out = self.root, []
+        steps = (0, 4, 7, 12, 2, 5, 9, 14, 4, 7, 11, 16)
+        for i, step in enumerate(steps):
+            out += self.note(0.32 + 0.072 * i, r - 12 + step, -7 + 0.4 * i, 0.22)
+        for i, step in enumerate((0, 0, 5, 5, 7, 7)):
+            t = 0.32 + 0.144 * i
+            out += [tone(t, 0.13, pitch(r - 36 + step), 'saw', env=decay(0.13, 0.004), filt=lp(900), gain=-3, drive=0.3), thump(t, 120, 55, 0.1, gain=-8 + self.weight)]
+        t = 1.184
+        return (out + self.chord(t, 1.9, [r - 24, r - 12, r - 5, r, r + 4], 0, 0.02) + self.note(t, r + 12, 0, 0.5) + self.note(t + 0.144, r + 7, -4, 0.4) + self.note(t + 0.216, r + 12, -3, 1.4)
+                + [thump(t, 130, 40, 0.4, gain=0 + self.weight, drive=0.3)] + air(t, 0.9, [[0, 5200], [1, 900]], 0.7, -10, 'white', attack=0.02))
 
     def make(self):
         s = super().make()

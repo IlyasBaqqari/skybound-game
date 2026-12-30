@@ -76,6 +76,17 @@ class Crisp(Bank):
     def portal(self):
         return (self.hum(3, 196, -4, 32) + [tone(0, 3, 98, gain=-8)] + bed('d341612@0.1 d341612@1.75', 3, 0, 500, hp(1500)) + self.crackle(-3))
 
+    def tune(self):
+        """Bamboo and a guitar played with the palm on the strings: short, and pushed off the beat."""
+        r, out = self.root, []
+        beat = 0.115
+        for at, step in ((0, 0), (1, 4), (2, 7), (3.5, 9), (5, 7), (6, 9), (7, 12)):
+            out += self.bamboo(0.32 + beat * at, r + step, -1, 0.35 if at < 7 else 0.6) + self.bamboo(0.32 + beat * at, r + step - 5, -8, 0.3)
+        for at, step in ((0, 0), (1.5, 0), (3, 5), (4.5, 5), (5.5, 7), (7, 0)):
+            out += played(MUTED, 0.32 + beat * at, r - 24 + step, -4, 0.2) + [thump(0.32 + beat * at, 130, 65, 0.08, gain=-9)]
+        # One last tap, as if to say that's it.
+        return out + self.bamboo(0.32 + beat * 8.5, r + 7, -5, 0.4) + self.bamboo(0.32 + beat * 9.5, r + 12, 0, 0.8) + played(NYLON, 0.32 + beat * 9.5, r - 12, -4, 1.0) + [thump(0.32 + beat * 9.5, 120, 55, 0.14, gain=-6)]
+
     def make(self):
         s = super().make()
         # One hard flap each, with no trail.
