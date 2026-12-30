@@ -130,11 +130,37 @@ const draftWorlds = {
       if (worldFiles.test(path)) for (const module of modules) moduleGraph.invalidateModule(module)
   },
 }
+// The game players get is one file, so leave out any background sound or music that nowhere in it
+// uses. Studio can still choose from them all.
+const soundFiles = /\/assets\/(ambience|music)\/([a-z0-9-]+)\.mp3\?url$/
+const unusedSounds = {
+  name: 'unused-sounds',
+  apply: 'build',
+  enforce: 'pre',
+  async load(id) {
+    const [, kind, name] = soundFiles.exec(id) ?? []
+    if (!kind) return
+    const { root } = this.environment.config,
+      json = async (path) => JSON.parse(await readFile(root + '/src/worlds/' + path, 'utf8'))
+    const { usual, originals = {}, places, tracks } = await json(kind + '.json')
+    // Water and lava aren't places, and are wherever the ground has them.
+    if (!Object.hasOwn(places ?? tracks, name)) return
+    const used = new Set(Object.values(usual))
+    for (const { track } of Object.values(originals)) used.add(track)
+    for (const { id } of (await json('progression.json')).worlds) {
+      // The original worlds have no file.
+      const world = await json('files/' + id + '.json').catch(() => null)
+      used.add(kind === 'music' ? world?.music?.track : world?.ambience)
+    }
+    if (!used.has(name)) return "export default ''"
+  },
+}
 // Isolate the playtest profile before even the campaign imports read storage.
 export default ({ mode }) => ({
   plugins: [
     viteSingleFile(),
     draftWorlds,
+    unusedSounds,
     mode === 'studio' && {
       name: 'studio-profile',
       apply: 'serve',
