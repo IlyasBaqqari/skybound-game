@@ -21,8 +21,8 @@ Studio opens on the main menu, which has your worlds, the original worlds and ev
 | --- | --- | --- |
 | New world | One JSON file per world | Add it to world order for portal travel and builds |
 | New level | One JSON file per level | Play in Studio or development. A set can list it in Studio, but the game board skips it |
-| Legacy world | Browser draft over the original generator | The original remains in the game. Send supported edits separately |
-| Legacy level | Browser draft over the original course | Scene edits stay in Studio. Set changes affect the board |
+| Legacy world | Browser draft over the original generator | The original remains in the game, apart from its music. Send supported edits separately |
+| Legacy level | Browser draft over the original course | Scene edits stay in Studio. Music and set changes reach the game |
 
 Studio creates `src/worlds/files/` on the first file write. An empty checkout can lack the directory. Each file is named for its stable ID. Run `npm run dev` and append `/?world=your-id` to the server address, replacing `your-id` with the filename without `.json`. This also opens a draft or a file-based level.
 
@@ -160,7 +160,11 @@ Set fog thickness and colour in Surroundings. It covers the sky, clouds and scen
 
 **Around the player** sets what the place sounds like, such as a forest, a cave or a storm. It normally matches the environment. Listen plays it here, and it's heard in playtests and in the game. Water adds its own sound wherever it is.
 
-For music, choose an audio file up to 32 MiB as a local reference track. Set volume and looping. Turn off **Trim silent edges** to keep intentional silence. Studio keeps audio in this browser. World and level files and their exports omit it. Legacy project exports embed the audio, so keep private or unlicensed tracks out of shared backups.
+**Picking up a collectible** sets that sound. It normally matches the collectible's shape.
+
+**Track** sets the music. In a world it normally matches the environment, and a level has none until you choose one. Set its volume and whether it loops. New worlds and levels save all of these in their file. Saving a legacy scene puts its music in the game too, through [music.json](../src/worlds/music.json). Its other sounds stay in the draft.
+
+To try music of your own, choose an audio file up to 32 MiB. It plays in place of the track, here and in playtests. Turn off **Trim silent edges** to keep intentional silence. Studio keeps the file in this browser. World and level files and their exports omit it. Legacy project exports embed the audio, so keep private or unlicensed tracks out of shared backups.
 
 ## Routes and courses
 

@@ -4,6 +4,7 @@ import { fileId } from '../files.js'
 import { sceneInfo } from '../scenes.js'
 import { fromEdits, publish } from '../publish.js'
 import { worlds } from '../../worlds/registry.js'
+import { originalKey, originalMusic, withUsual } from '../../effects/music.js'
 
 // Opens, saves, imports, exports and publishes scenes.
 export function createDocuments(studio) {
@@ -70,7 +71,7 @@ export function createDocuments(studio) {
           : data
             ? validate(data)
             : { draft: blank(), music: null })
-      if (file && data && !kept) Object.assign(next.draft, data.sound)
+      if (file && !kept) next.draft.trim = data?.trim
       // The game reads settings such as the climate and sea from the file.
       const index = file && studio.files.preview(next.draft)
       const eye = kept?.history && [camera.position.clone(), orbit.target.clone()]
@@ -89,6 +90,7 @@ export function createDocuments(studio) {
       // The parts below ask what kind of scene is open, so this one has to be in place.
       studio.draft = next.draft
       studio.music = next.music
+      if (!file && !kept) Object.assign(next.draft, withUsual(originalMusic(session, region)))
       // List what the world was built with, not what a finished save adds or takes away.
       studio.game.spares.clear()
       if (!file && n < 3) studio.game.tide.showPieces(true, true)
@@ -149,10 +151,9 @@ export function createDocuments(studio) {
     try {
       nameParts()
       const path = await studio.files.save(studio.draft)
-      // Music is a local reference track, so it stays out of the file.
-      const { volume, loop, trim } = studio.draft
+      // A music file is only being tried out, so it stays out of the world's.
       await store
-        .set('scene:' + studio.level, { music: studio.music, sound: { volume, loop, trim } })
+        .set('scene:' + studio.level, { music: studio.music, trim: studio.draft.trim })
         .catch(() => {})
       if (stamp === past.at(-1)) setDirty(false)
       notify('Saved to ' + path)
@@ -164,6 +165,11 @@ export function createDocuments(studio) {
     if (studio.draft.world) return saveFile()
     const id = studio.level,
       stamp = past.at(-1)
+    try {
+      await studio.files.saveMusic(originalKey(session, region), studio.draft)
+    } catch (e) {
+      return notify('Not saved · ' + e.message)
+    }
     try {
       await store.set('scene:' + studio.level, { draft: studio.draft, music: studio.music })
       if (studio.level === id && stamp === past.at(-1)) {

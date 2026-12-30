@@ -1,21 +1,30 @@
 import { previewAmbience, usualAmbience } from '../../effects/ambience.js'
+import { usualMusic } from '../../effects/music.js'
+import { play } from '../../effects/sound.js'
+import { pickupSound } from '../../progression/collectibles.js'
+import { tokenCalled } from '../../worlds/format/format.js'
+import music from '../../worlds/music.json'
 import { blank, readAudio } from '../project.js'
 
-// Settings of the whole scene: light, collectibles and music.
+// Settings of the whole scene: light, collectibles and sound.
 export function createSettings(studio) {
   const {
     $,
     audio,
     change,
     invalidate,
+    isLevel,
+    navigation,
     notify,
     number,
     redraw,
     refresh,
     region,
     renderer,
+    session,
     worldScene,
   } = studio
+  const climate = () => navigation.climateFor(session.mode)
   let quiet = null
   function hush() {
     quiet?.()
@@ -24,7 +33,7 @@ export function createSettings(studio) {
   }
   function listen() {
     hush()
-    quiet = previewAmbience(studio.draft.ambience ?? usualAmbience(region.climate))
+    quiet = previewAmbience(studio.draft.ambience ?? usualAmbience(climate()))
     $('hearAmbience').textContent = 'Stop'
   }
   $('hearAmbience').onclick = () => (quiet ? hush() : listen())
@@ -36,12 +45,40 @@ export function createSettings(studio) {
     syncSound()
     listen()
   }
+  $('pickup').onchange = () => {
+    change()
+    studio.draft.pickup = $('pickup').value || null
+    syncSound()
+    play(pickupSound(region, session.mode))
+  }
+  $('song').onchange = () => {
+    change()
+    // A file being tried out gives way to one of the game's tracks.
+    studio.music = null
+    studio.draft.track = $('song').value || null
+    syncSound()
+    audio.play()
+  }
+  // The music that plays here, whether it was chosen or comes with the environment.
+  const songId = () => studio.draft.track ?? usualMusic(climate(), isLevel()),
+    songName = () => studio.music?.name ?? music.tracks[songId()].title
   function syncSound() {
-    region.ambience = studio.draft.ambience ?? null
-    $('ambience').value = studio.draft.ambience ?? ''
-    audio.set(studio.music)
-    $('trackName').textContent = studio.music?.name || 'No track'
-    $('remove').disabled = !studio.music
+    const { draft, music: file } = studio
+    region.ambience = draft.ambience ?? null
+    $('ambience').value = draft.ambience ?? ''
+    // Its shape can be changed here without the world being built again.
+    region.pickup = draft.pickup ?? tokenCalled(draft.style.shape) ?? null
+    $('pickup').value = draft.pickup ?? ''
+    audio.set(file ? { url: file.url } : { id: songId() })
+    $('ownSong').hidden = $('ownSong').disabled = !file
+    $('ownSong').textContent = file?.name ?? ''
+    // A level's usual music is none, so it needn't offer that twice.
+    $('usualSong').textContent = isLevel() ? 'None' : 'Match the environment'
+    $('noSong').hidden = isLevel()
+    $('song').value = file ? 'own' : (draft.track ?? '')
+    $('trackName').textContent = songName()
+    $('preview').disabled = !file && songId() === 'none'
+    $('remove').hidden = $('trimField').hidden = !file
     $('volume').value = studio.draft.volume
     $('loop').checked = studio.draft.loop
     $('trim').checked = studio.draft.trim ?? true
@@ -129,5 +166,5 @@ export function createSettings(studio) {
     studio.draft.light = { ...blank().light, mist: studio.draft.light.mist }
     refresh()
   }
-  Object.assign(studio, { syncSound, light })
+  Object.assign(studio, { syncSound, songName, light })
 }

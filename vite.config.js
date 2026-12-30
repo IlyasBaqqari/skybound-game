@@ -7,6 +7,7 @@ import { studioLoading } from './src/studio/loading-screen.js'
 const editFiles = /\/src\/worlds\/edits\/(highland-park|saffron-rift|solara-isles)\.json$/
 const worldFiles = /\/src\/worlds\/files\/([a-z0-9][a-z0-9-]*)\.json$/
 const orderFile = '/src/worlds/progression.json'
+const musicFile = '/src/worlds/music.json'
 const presetFile = '/src/studio/presets.json'
 const pretty = async (path, value) =>
   format(JSON.stringify(value), { ...(await resolveConfig(path)), filepath: path })
@@ -42,6 +43,17 @@ const writers = {
     const text = await pretty(root + orderFile, value)
     await replace(root + orderFile, text, was)
     return text
+  },
+  // One original world or level's choice, so nothing else in the file can be lost.
+  async music(root, { key, choice }) {
+    const value = JSON.parse(await readFile(root + musicFile, 'utf8')),
+      { track } = choice
+    if (!/^([1-9]\d?|highland-park|saffron-rift|solara-isles)$/.test(key))
+      throw Error('Unknown world or level')
+    if (track !== undefined && !Object.hasOwn(value.tracks, track)) throw Error('Unknown track')
+    if (Object.keys(choice).length) value.originals[key] = choice
+    else delete value.originals[key]
+    await writeFile(root + musicFile, await pretty(root + musicFile, value))
   },
   async presets(root, { value, was }) {
     if (!Array.isArray(value?.presets)) throw Error('The presets are not valid')
@@ -133,7 +145,8 @@ export default ({ mode }) => ({
       // but the next load should read the new file.
       enforce: 'post',
       hotUpdate({ file, modules }) {
-        if (!editFiles.test(file) && !worldFiles.test(file) && !file.endsWith(orderFile)) return
+        const saved = [orderFile, musicFile].some((name) => file.endsWith(name))
+        if (!saved && !editFiles.test(file) && !worldFiles.test(file)) return
         for (const module of modules) this.environment.moduleGraph.invalidateModule(module)
         return []
       },
