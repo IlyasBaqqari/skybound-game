@@ -31,9 +31,16 @@ export function createCollect(scene, pos) {
         rise = Math.random() * 2 - 1,
         out = size * (3 + 3 * Math.random())
       motes.push({
-        from: [x + size * 0.7 * Math.sin(a), y + size * 0.7 * rise, z + size * 0.7 * Math.cos(a)],
-        way: [out * Math.sin(a), out * (0.35 + 0.8 * rise), out * Math.cos(a)],
-        at: null,
+        x: x + size * 0.7 * Math.sin(a),
+        y: y + size * 0.7 * rise,
+        z: z + size * 0.7 * Math.cos(a),
+        wayX: out * Math.sin(a),
+        wayY: out * (0.35 + 0.8 * rise),
+        wayZ: out * Math.cos(a),
+        // Where it was last drawn.
+        lastX: null,
+        lastY: 0,
+        lastZ: 0,
         tint: i % 3 ? tint : pale,
         size: (0.07 + 0.05 * Math.random()) * (kind === 'token' ? 1 : 1.3),
         life: life * (0.75 + 0.5 * Math.random()),
@@ -58,20 +65,26 @@ export function createCollect(scene, pos) {
   function fly(q, dt) {
     const t = (q.age += dt) / q.life
     if (t > 1) return false
-    const { from, way, tint } = q,
+    const { tint } = q,
+      { lerp } = T.MathUtils,
       // Out fast and slowing, while the pull of the runner takes over.
       out = (1 - Math.exp(-5 * q.age)) / 5,
       pull = t * t * t,
-      chest = [pos.x, pos.y + 1.1, pos.z]
-    const at = from.map((v, i) => T.MathUtils.lerp(v + way[i] * out, chest[i], pull)),
-      last = q.at ?? at
-    q.at = at
+      x = lerp(q.x + q.wayX * out, pos.x, pull),
+      y = lerp(q.y + q.wayY * out, pos.y + 1.1, pull),
+      z = lerp(q.z + q.wayZ * out, pos.z, pull)
+    const first = q.lastX === null,
+      vx = first ? 0 : (x - q.lastX) / dt,
+      vy = first ? 0 : (y - q.lastY) / dt,
+      vz = first ? 0 : (z - q.lastZ) / dt
+    q.lastX = x
+    q.lastY = y
+    q.lastZ = z
     // The faster one goes, the longer it's drawn, up to a point.
-    const move = at.map((v, i) => (v - last[i]) / dt),
-      long = Math.min(0.03, 0.55 / Math.max(1, Math.hypot(...move)))
-    const size = q.size * Math.min(1, 8 * t) * (1 - 0.6 * pull)
-    pool.put(kinds.spark, ...at, size, tint, 1, t, 0, ...move.map((v) => v * long))
-    if (t < 0.6) pool.put(kinds.glint, ...at, size * 1.8, tint, 0.6 * (1 - t / 0.6))
+    const long = Math.min(0.03, 0.55 / Math.max(1, Math.hypot(vx, vy, vz))),
+      size = q.size * Math.min(1, 8 * t) * (1 - 0.6 * pull)
+    pool.put(kinds.spark, x, y, z, size, tint, 1, t, 0, vx * long, vy * long, vz * long)
+    if (t < 0.6) pool.put(kinds.glint, x, y, z, size * 1.8, tint, 0.6 * (1 - t / 0.6))
     return true
   }
 
