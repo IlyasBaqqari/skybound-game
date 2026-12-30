@@ -64,6 +64,10 @@ WATER = {
     'under': wide('e364694@0.5 e364694@9.5 e364694@10.4 e364694@3', 0, lp(420), -700, 0.8) + [noise(0, LOOP, 'brown', filt=lp(260), gain=-2, spread=0.7)] + wide('d411761@0.4 d411761@8.4 d411761@7.6 d411761@2', -13, lp(900), -900, 0.6),
 }
 
+# Lava, thick enough that each bubble takes its time, with something burning at the edges.
+LAVA = (wide('d55246@1 d55246@12 d55246@15 d55246@4.5', 0, bp(480, 0.6), -900) + wide('d150359@5 d150359@14 d150359@13 d150359@4.5', -10, bp(1100, 0.4)) + [noise(0, LOOP, 'brown', filt=lp(170), gain=-8, spread=0.6)]
+        + [{**glide(at, 0.2, low, low * 2.2, gain=down, attack=0.03)[0], 'pan': side} for at, low, down, side in ((1.9, 75, -9, -0.4), (4.6, 100, -12, 0.5), (5.0, 70, -10, 0.3), (8.8, 85, -11, -0.6), (12.1, 65, -9, 0.1), (15.3, 110, -13, 0.6), (17.4, 80, -10, -0.2))])
+
 # Level in dB against the loudest sound in the game. Footsteps are at -21.
 BED, CALL, NEAR = -27, -26, -23
 
@@ -72,4 +76,4 @@ def _place(bed, calls):
     return {'bed': ('ambience', BED, LOOP, bed), **{f'call_{i + 1}': ('ambience', CALL, None, layers) for i, layers in enumerate(calls)}}
 
 
-FILES = {**{name: _place(*place) for name, place in PLACES.items()}, 'water': {k: ('ambience', NEAR, LOOP, v) for k, v in WATER.items()}}
+FILES = {**{name: _place(*place) for name, place in PLACES.items()}, 'water': {k: ('ambience', NEAR, LOOP, v) for k, v in WATER.items()}, 'lava': {'lava': ('ambience', NEAR, LOOP, LAVA)}}

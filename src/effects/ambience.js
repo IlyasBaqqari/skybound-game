@@ -1,8 +1,9 @@
 // What a place sounds like while nothing is happening: a quiet bed that loops, with calls such as
-// birds and gusts now and then, and water when there's any near. `src/worlds/ambience.json` names
-// the places, and `tools/sounds/ambience.py` makes them.
+// birds and gusts now and then, and water or lava when there's any near.
+// `src/worlds/ambience.json` names the places, and `tools/sounds/ambience.py` makes them.
 import * as T from 'three'
 import settings from '../worlds/ambience.json'
+import { lavaLevel } from '../worlds/shared/lava.js'
 import { holdFrom, loadSounds, muted, playFrom, silence } from './sound.js'
 
 const files = import.meta.glob('../../assets/ambience/*.mp3', {
@@ -17,9 +18,9 @@ const { damp, randFloat, randFloatSpread, smoothstep } = T.MathUtils
 // How slowly everything here comes and goes, in seconds.
 const EASE = 0.6
 const SLOW = { ease: EASE, fade: 0.4 }
-// Water is heard from this far off, in metres, and at its fullest from `near`.
-const WATER = { near: 2, far: 42 }
-// How many ways it looks for water, and how far. The last is far enough to tell a sea from a pond.
+// Water and lava are heard from this far off, in metres, and at their fullest from `near`.
+const LIQUID = { near: 2, far: 42 }
+// How many ways it looks for them, and how far. The last is far enough to tell a sea from a pond.
 const LOOKS = { ways: 8, reach: [0, 4, 9, 16, 26, 42] }
 // How much of the bed is left with their head under water.
 const MUFFLED = 0.15
@@ -77,14 +78,18 @@ function createPlace() {
 
 export function createAmbience({ player, pos, region, climate, water }) {
   const place = createPlace(),
-    wet = createPlayer()
+    wet = createPlayer(),
+    hot = createPlayer()
+  const waterLevel = (x, z) => (water.wet(x, z) ? water.waterAt(x, z) : undefined)
   let near = 0,
     sea = 0,
+    heat = 0,
     look = 0,
-    found = { near: 0, sea: 0 }
+    found = { near: 0, sea: 0, heat: 0 }
 
-  // How close water is, from 0 to 1, and how much of what's around is water.
-  function findWater() {
+  // How close the nearest of something is, from 0 to 1, and how much of what's around is it.
+  // `levelAt` gives its height at a spot, or nothing where there isn't any.
+  function find(levelAt) {
     let closest = Infinity,
       hits = 0
     for (const reach of LOOKS.reach)
@@ -92,13 +97,14 @@ export function createAmbience({ player, pos, region, climate, water }) {
         const angle = (i / LOOKS.ways) * Math.PI * 2,
           x = pos.x + Math.cos(angle) * reach,
           z = pos.z + Math.sin(angle) * reach
-        if (!water.wet(x, z)) continue
+        const level = levelAt(x, z)
+        if (level === undefined) continue
         hits++
-        closest = Math.min(closest, Math.hypot(reach, Math.max(0, pos.y - water.waterAt(x, z))))
+        closest = Math.min(closest, Math.hypot(reach, Math.max(0, pos.y - level)))
       }
     return {
-      near: 1 - smoothstep(closest, WATER.near, WATER.far),
-      sea: smoothstep(hits / (1 + LOOKS.ways * (LOOKS.reach.length - 1)), 0.4, 0.75),
+      near: 1 - smoothstep(closest, LIQUID.near, LIQUID.far),
+      share: hits / (1 + LOOKS.ways * (LOOKS.reach.length - 1)),
     }
   }
 
@@ -108,12 +114,20 @@ export function createAmbience({ player, pos, region, climate, water }) {
     look -= dt
     if (look <= 0) {
       look = 0.25
-      found = findWater()
+      const { near, share } = find(waterLevel)
+      found = {
+        near,
+        sea: smoothstep(share, 0.4, 0.75),
+        heat: find((x, z) => lavaLevel(region, x, z)).near,
+      }
     }
     near = damp(near, found.near, 3, dt)
     sea = damp(sea, found.sea, 3, dt)
+    heat = damp(heat, found.heat, 3, dt)
     const under = player.swimming ? smoothstep(player.under, 0.35, 0.8) : 0
     place(region.ambience ?? usualAmbience(climate()), dt, 1 - (1 - MUFFLED) * under)
+    if (heat > 0.01) hot.use('lava')
+    if (hot.set) holdFrom(hot.set, 'lava', { ...SLOW, level: heat * (1 - under) })
     if (near > 0.01) wet.use('water')
     if (!wet.set) return
     const above = near * (1 - under)
