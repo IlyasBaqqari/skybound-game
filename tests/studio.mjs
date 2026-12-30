@@ -1,6 +1,7 @@
 // Original worlds and levels in Studio, from its menu to a saved draft.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import songs from '../src/worlds/music.json' with { type: 'json' }
 import { launchBrowser } from './helpers/browser.mjs'
 import { findInScene, openStudio } from './helpers/studio.mjs'
 
@@ -196,6 +197,17 @@ try {
   await get('file').setInputFiles(file)
   await said('Imported')
   assert.equal(await get('trackName').textContent(), 'demo.wav')
+  // One from before the game had music brings back the scene, and leaves the game's music alone.
+  const old = JSON.parse(await readFile(file, 'utf8'))
+  delete old.draft.track
+  old.draft.volume = 0.45
+  await get('file').setInputFiles({
+    name: 'old.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(old)),
+  })
+  await page.waitForTimeout(500)
+  assert.equal(await get('volume').inputValue(), String(songs.volume))
   const broken = JSON.parse(await readFile(file, 'utf8'))
   broken.draft.objects[0].w = -4
   await get('file').setInputFiles({

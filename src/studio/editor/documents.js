@@ -35,6 +35,11 @@ export function createDocuments(studio) {
     terrain,
     test,
   } = studio
+  // The game's own choice of music for the original that's open.
+  const gameMusic = (draft) => Object.assign(draft, withUsual(originalMusic(session, region)))
+  // One exported before the game had music only knows how loud a file being tried out was.
+  const beforeMusic = (draft) => !('track' in draft)
+
   // A kept draft is one already open, put back after the page or world changed.
   async function load(n, discard = false, kept = null) {
     if (studio.loading) return
@@ -90,7 +95,7 @@ export function createDocuments(studio) {
       // The parts below ask what kind of scene is open, so this one has to be in place.
       studio.draft = next.draft
       studio.music = next.music
-      if (!file && !kept) Object.assign(next.draft, withUsual(originalMusic(session, region)))
+      if (!file && (!kept || beforeMusic(next.draft))) gameMusic(next.draft)
       // List what the world was built with, not what a finished save adds or takes away.
       studio.game.spares.clear()
       if (!file && n < 3) studio.game.tide.showPieces(true, true)
@@ -249,6 +254,7 @@ export function createDocuments(studio) {
         return await load(data.level, true, { ...next, dirty: true })
       }
       change()
+      if (beforeMusic(next.draft)) gameMusic(next.draft)
       studio.draft = next.draft
       studio.music = next.music
       studio.selected = null
