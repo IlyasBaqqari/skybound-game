@@ -235,6 +235,14 @@ try{
  const long=JSON.stringify({id:'long',name:'x'+'é'.repeat(300000)})
  assert.equal(await save('long',long,null),200)
  assert.ok(readFileSync(join(folder,'src/worlds/files/long.json'),'utf8')===long,'letters survive a long save')
+ // The developer tools see the worlds in the game and not the drafts, which development still opens.
+ writeFileSync(join(folder,'src/worlds/progression.json'),'{ "worlds": [{ "id": "hill" }], "levelSets": [] }')
+ for(const [mode,drafts] of [['devtools',false],['development',true]]){
+  const site=await serve(mode,{root:folder,configFile:join(process.cwd(),'vite.config.js')})
+  const has=async(id,said)=>(await fetch(site+'/src/worlds/files/'+id+'.json?import').then(r=>r.text())).includes(said)
+  assert.equal(await has('hill','hill'),true,mode+' has the worlds in the game')
+  assert.equal(await has('long','ééé'),drafts,mode+(drafts?' opens':' leaves out')+' drafts')
+ }
  // The game has no such server.
  assert.equal((await fetch(gameURL+'/__studio/edits',{method:'POST'})).status,404)
  assert.deepEqual(errors,[])

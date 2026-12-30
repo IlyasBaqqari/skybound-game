@@ -4,7 +4,7 @@ Each file in `src/worlds/files/` is one world or level. The game builds it direc
 
 - [format.js](format.js) reads, checks and writes the file. It is the only code that knows this layout.
 - [world.js](world.js) builds a world from it in the game.
-- [progression.json](../progression.json) lists the worlds players see, in order, and the sets levels come in. A file that isn't listed is a draft: it opens in development and Studio, and builds leave it out.
+- [progression.json](../progression.json) lists the worlds players see, in order, and the sets levels come in. A file that isn't listed is a draft: it opens under `npm run dev` and in Studio. `npm run dev:tools` and builds leave it out.
 
 To try one, run `npm run dev` and open `/?world=` followed by its ID.
 
