@@ -1,6 +1,7 @@
 import { isleSites } from '../worlds/solara-isles/isles.js'
 import { mechanics } from '../core/mechanics.js'
 import { toast } from '../ui/hud.js'
+import { play } from '../effects/sound.js'
 import * as T from 'three'
 
 export function createLanding({
@@ -147,18 +148,23 @@ export function createLanding({
         if (p.station && p !== race.summitSave) {
           race.summitStage = p.station
           race.summitSave = race.checkpoint = p
+          play('checkpoint')
           toast(isleSites[p.climbRoute][0] + ' · Checkpoint ' + p.station)
         }
         return
       }
       practiceLanding(p)
       if (p.gate) {
-        if (race.summitSave !== p) toast('Checkpoint')
+        if (race.summitSave !== p) {
+          play('checkpoint')
+          toast('Checkpoint')
+        }
         race.summitSave = race.checkpoint = p
         return
       }
       if (p.kind === 'pad') {
         player.vy = mechanics.jump.pad
+        play('pad')
         player.contact = 1
         player.ground = null
         player.grace = player.buffer = 0

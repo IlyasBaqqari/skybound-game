@@ -1,3 +1,5 @@
+import ambience from '../ambience.json'
+import music from '../music.json'
 import { climateNames as climates } from '../../core/climate.js'
 import { depths } from './below.js'
 import { brushLimits, readPath, readTip, strokeModes, writePath, writeTip } from './brush.js'
@@ -27,6 +29,15 @@ export const pieceCounts = [4, 8, 12]
 export const powerOf = { Jump: 'jump', Dash: 'dash', Run: 'surf' }
 const powers = Object.values(powerOf)
 export const tokens = { ring: 'Ring', coin: 'Coin', slice: 'Slice' }
+export const tokenCalled = (name) => Object.keys(tokens).find((k) => tokens[k] === name)
+// What picking one up can sound like. Left out, it's the usual one for its shape.
+export const pickupSounds = { ...tokens, none: 'None' }
+// Only what differs from the usual.
+export const writeMusic = ({ track, volume, loop }) => ({
+  track: track ?? undefined,
+  volume: volume === music.volume ? undefined : volume,
+  loop: loop ? undefined : false,
+})
 export const pickups = ['Jump', 'Dash', 'Run', 'Flow bolt']
 // What players know them as.
 const pickupNames = { Jump: 'Super Jump', Dash: 'Super Dash', Run: 'Super Run' }
@@ -567,14 +578,22 @@ export function read(file) {
       mist: amount(file.light?.mist, 'light.mist', 1, 0, 10),
     },
     sky: readSky(file.sky),
+    // Left out, it's the usual one for the climate.
+    ambience:
+      file.ambience == null ? null : one(file.ambience, Object.keys(ambience.places), '"ambience"'),
+    pickup: file.pickup == null ? null : one(file.pickup, Object.keys(pickupSounds), '"pickup"'),
+    track:
+      file.music?.track == null
+        ? null
+        : one(file.music.track, Object.keys(music.tracks), 'music.track'),
+    volume: amount(file.music?.volume, 'music.volume', music.volume, 0, 1),
+    loop: file.music?.loop !== false,
     groups: Object.keys(groups).length ? groups : undefined,
     bookmarks: each('views', (item, where) => {
       const [ex, ey, ez] = point(item.eye, where + ' "eye"'),
         [x, y, z] = point(item.target, where + ' "target"')
       return { id: item.id, eye: { x: ex, y: ey, z: ez }, target: { x, y, z } }
     }),
-    volume: 0.45,
-    loop: true,
   }
   if (problems.length) {
     const error = Error(
@@ -702,7 +721,7 @@ export function write(draft) {
       effect: world.ground.effect ?? undefined,
     },
     look: {
-      shape: Object.keys(tokens).find((k) => tokens[k] === style.shape),
+      shape: tokenCalled(style.shape),
       tint: style.tint === '#ffffff' ? undefined : style.tint,
       size: style.size === 1 ? undefined : num(style.size),
     },
@@ -712,6 +731,9 @@ export function write(draft) {
       mist: light.mist === 1 ? undefined : light.mist,
     },
     sky: draft.sky && Object.keys(draft.sky).length ? draft.sky : undefined,
+    ambience: draft.ambience ?? undefined,
+    pickup: draft.pickup ?? undefined,
+    music: writeMusic(draft),
     falls:
       level && (world.falls.ground || world.falls.water)
         ? { ground: world.falls.ground || undefined, water: world.falls.water || undefined }

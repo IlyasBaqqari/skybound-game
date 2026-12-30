@@ -2,6 +2,7 @@ import { lavaLevel } from '../worlds/shared/lava.js'
 import { mechanics } from '../core/mechanics.js'
 import { OPEN_SUIT, canopyTime, gravityFor } from './flight-limits.js'
 import { createHanging } from './hanging.js'
+import { play } from '../effects/sound.js'
 import * as T from 'three'
 
 export function createFlight({
@@ -45,7 +46,7 @@ export function createFlight({
 
   function enoughHeight() {
     if (pos.y - below() > mechanics.flight.minHeight) return true
-    notice('Need over 10 m')
+    refuse('Need over 10 m')
     return false
   }
 
@@ -92,6 +93,11 @@ export function createFlight({
     player.grace = player.wallTime = player.buffer = 0
   }
 
+  function refuse(why, seconds) {
+    play('denied')
+    notice(why, seconds)
+  }
+
   // Q operates the one selected item. What it does depends on the item.
   function useEquipment() {
     if (session.paused || portal.busy || transition.wipe || player.crash) return
@@ -99,13 +105,12 @@ export function createFlight({
     const item = equipment.current
     if (item === 'glider') toggleGlider()
     else if (item === 'wingsuit') useWingsuit()
-    else if (session.mode) notice('No equipment on this course', 0.8)
-    else notice('No equipment selected', 0.8)
+    else refuse(session.mode ? 'No equipment on this course' : 'No equipment selected', 0.8)
   }
 
   function useWingsuit() {
     if (player.dome) {
-      notice('Ride the parachute down', 0.8)
+      refuse('Ride the parachute down', 0.8)
       return
     }
     if (player.flight) {
@@ -118,7 +123,7 @@ export function createFlight({
       return
     }
     if (!player.swimming && !player.climb)
-      notice(player.prepared ? 'Opens over 10 m' : 'Ready the wingsuit on the ground', 1)
+      refuse(player.prepared ? 'Opens over 10 m' : 'Ready the wingsuit on the ground', 1)
   }
 
   // Drape the suit as a cape while it waits, pull it taut to fly, and let it
@@ -216,7 +221,7 @@ export function createFlight({
 
   function toggleGlider() {
     if (!canFly()) {
-      if (player.ground) notice('Jump first, then open the paraglider', 1)
+      if (player.ground) refuse('Jump first, then open the paraglider', 1)
       return
     }
     if (player.flight === 'land' || player.flight === 'chute') {
@@ -235,7 +240,7 @@ export function createFlight({
         mechanics.flight.minHeight
       )
         powerState.autoChute = true
-      else notice('Need over 10 m')
+      else refuse('Need over 10 m')
       return
     }
     openGlider()

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mechanics } from '../core/mechanics.js'
 import { firmFooting } from './collision.js'
-import { chime } from '../effects/sound.js'
+import { play } from '../effects/sound.js'
 
 export function createCharging({
   park,
@@ -97,8 +97,8 @@ export function createCharging({
   abilities.onStage = (stage) => {
     chargeFX.step(stage)
     jolt = 1
-    if (abilities.armed === 'jump') chime(...(stage === 1 ? [330] : [494, 740]))
-    else chime(...(stage === 1 ? [392] : [587, 880]))
+    const kind = abilities.armed === 'dash' ? 'dash_' : 'stage_'
+    play(kind + (stage === 1 ? 'one' : 'two'))
   }
   // Four seconds of light gravity, on the ground or in the air.
   function pressFlow() {
@@ -119,7 +119,7 @@ export function createCharging({
     powerState.flowTime = mechanics.flow.chargeTime
     powerState.floating = !player.ground && !powerState.hover?.from
     race.started = true
-    chime(523, 659, 784)
+    play('flow_charge')
     feedback('Flow Charge', 0.9, true)
   }
 
@@ -131,6 +131,7 @@ export function createCharging({
       !portal.busy
     ) {
       cancelHold()
+      play('cancel')
       notice('Cancelled', 0.42)
       return
     }
@@ -186,10 +187,12 @@ export function createCharging({
         abilities.charge = 0
         return
       }
+      play('denied')
       notice('Super Jump needs solid ground', 0.8, true)
       return
     }
     if (powerState.hoverSpent && !player.ground) {
+      play('denied')
       notice('Land before charging again', 0.8, true)
       return
     }
@@ -231,6 +234,7 @@ export function createCharging({
       return
     }
     spendBank()
+    play('jump_faded')
     notice('Banked jump lost', 0.9, true)
   }
   // Spent while it still counts as banked, so a borrowed power isn't taken in its place.
@@ -242,6 +246,7 @@ export function createCharging({
     spendBank()
     abilities.burst('jump')
     chargeFX.fire('jump', 1)
+    play('super_jump')
     player.ground = null
     player.buffer = player.grace = player.edgeTime = player.wallTime = 0
     player.apex = pos.y
@@ -264,6 +269,7 @@ export function createCharging({
     if (session.paused || transition.wipe) return
     if (player.climb || !abilities.chargeStage) {
       cancelHold()
+      play('cancel')
       notice('Hold longer', 0.5)
       return
     }
@@ -278,6 +284,7 @@ export function createCharging({
     abilities.charge = null
     abilities.lent = false
     chargeFX.fire(kind, strength)
+    play(kind === 'jump' ? 'super_jump' : 'super_dash', { gain: 0.5 + 0.5 * strength })
     abilities.burst(kind)
     if (session.mode === 13 && powerState.surfTime) endSurf()
     abilities.spend()

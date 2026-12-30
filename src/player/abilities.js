@@ -3,10 +3,11 @@ import progression from '../worlds/progression.json'
 import { mechanics } from '../core/mechanics.js'
 import { createBadges } from './badges.js'
 import { createOrb } from '../effects/orb.js'
-import { drawSlot, fillCase, leaving, pulse } from '../ui/power-case.js'
+import { beats, drawSlot, fillCase, leaving, pulse } from '../ui/power-case.js'
 import { types } from './powers.js'
 import { drawFlowBar } from '../ui/flow-bar.js'
 import { flowInFlight } from '../ui/flow-text.js'
+import { play } from '../effects/sound.js'
 
 export { glyphs, powerIcon, types } from './powers.js'
 export const sliceSlotCost = progression.worlds.find((world) => world.id === 'solara-isles')
@@ -122,18 +123,19 @@ export class Abilities {
   }
   // The newest power goes to the front, to be used first, and moves the others along. One already
   // charging or banked keeps its place until it's fired. A borrowed one never moves along. It goes.
-  store(kind) {
+  store(kind, sound = 'power_pickup') {
     if (this.refuses(kind)) return false
     if (this.borrowed) this.endBorrow()
     if (this.stack.length >= this.room) this.stack.pop()
     this.stack.splice(this.inUse, 0, kind)
     this.onTake?.(types[kind].color)
+    play(sound)
     return true
   }
   // Before its badge is earned, a power is stored like any other, but only for a few seconds and
   // until the next one's taken. `giveBack` lets its pickup return.
   borrow(kind, giveBack) {
-    if (!this.store(kind)) return false
+    if (!this.store(kind, 'borrow_take')) return false
     this.borrowed = { kind, left: mechanics.pickups.borrowTime, giveBack }
     this.closing = 0
     return true
@@ -268,7 +270,19 @@ export class Abilities {
     this.closing = Math.max(0, this.closing - dt)
     if (this.charge !== null) this.charge = Math.min(this.duration, this.charge + dt)
     // Charging a borrowed power stops its clock, which carries on if the charge is cancelled.
-    if (this.borrowed && this.charge === null && (this.borrowed.left -= dt) <= 0) this.loseBorrow()
+    if (this.borrowed && this.charge === null) {
+      const before = Math.floor(beats(this.borrowed.left))
+      this.borrowed.left -= dt
+      const { left } = this.borrowed
+      if (left <= 0) {
+        this.loseBorrow()
+        play('borrow_lost')
+      } else if (Math.floor(beats(left)) > before) {
+        // Each pulse of the case is heard too, and they get more urgent.
+        const gone = 1 - left / mechanics.pickups.borrowTime
+        play('borrow_beat', { gain: 0.6 + 0.4 * gone, rate: 1 + 0.12 * gone })
+      }
+    }
     if (this.chargeStage !== this.stage) {
       this.stage = this.chargeStage
       if (this.stage) this.onStage?.(this.stage)

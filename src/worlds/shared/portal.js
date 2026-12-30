@@ -2,6 +2,7 @@ import * as T from 'three'
 import { plainAir } from '../../core/view.js'
 import { kinds, particlePool } from '../../effects/particles.js'
 import { createLightning, createRibbons } from '../../effects/energy.js'
+import { hold, play, stop } from '../../effects/sound.js'
 import { aqua, portalModel } from './portal-model.js'
 import { portalLight } from './portal-light.js'
 import { portalTravel, travelTime } from './portal-travel.js'
@@ -19,6 +20,8 @@ export const portals = [
 export const portalAt = (i) => portals[i] ?? worlds[i].file?.portal?.at
 // The unlock moment, in seconds. Wipes cover each cut between the two cameras.
 const reveal = { cut: 1.18, charge: 1.5, ignite: 2.75, title: 3.2, titleEnds: 7.1, back: 7.3 }
+// An open portal is heard from this far off, in metres, and at its fullest from `near`.
+const HUM = { near: 5, far: 38 }
 const wipeLead = 0.47,
   wipeLength = 0.95
 const revealEnds = reveal.back - wipeLead + wipeLength
@@ -183,6 +186,8 @@ export function makePortal(scene, travel) {
       title.querySelector('b').textContent = worlds[nextWorld(current)].name
       title.querySelector('em').textContent = goal + ' ' + token + 's · Portal now open'
       phase = 'reveal'
+      play('portal_intro', { delay: 0.2 })
+      play('portal_open', { delay: reveal.charge })
       time = 0
       charge = 0
       prompt.hide()
@@ -255,7 +260,10 @@ export function makePortal(scene, travel) {
     tick(dt, pos, eligible, counts) {
       if (!root.visible) return
       if (phase === 'reveal') {
+        const ending = reveal.back - wipeLead
+        if (time < ending && time + dt >= ending) play('portal_outro')
         time += dt
+        if (time > reveal.ignite) hold('portal_idle', 1, 1, 0.5)
         if (!ready && time >= reveal.ignite) update(counts)
         const rise = smooth(time, reveal.ignite, reveal.ignite + 0.8)
         beam.scale.y = Math.max(0.001, rise)
@@ -279,6 +287,10 @@ export function makePortal(scene, travel) {
       const d = Math.hypot(pos.x - root.position.x, pos.z - root.position.z)
       const near = Math.abs(pos.y - root.position.y) < 3
       if (d > 5.6) block = false
+      if (ready) {
+        const away = Math.hypot(d, pos.y - root.position.y)
+        hold('portal_idle', 1 - smooth(away, HUM.near, HUM.far), 1, 0.5)
+      }
       if (phase === 'out') {
         if ((time += dt * pace()) >= travelTime.out) {
           phase = 'menu'
@@ -286,6 +298,8 @@ export function makePortal(scene, travel) {
           select(counts)
         }
       } else if (phase === 'in') {
+        // Not before now, as a new world is toured first.
+        if (!time) play('portal_arrive')
         time += dt * pace()
         charge = Math.max(0, 1 - time / 0.5)
         if (time >= travelTime.in) phase = ''
@@ -296,8 +310,12 @@ export function makePortal(scene, travel) {
           phase = 'out'
           time = 0
           prompt.launch()
-        } else if (inside) prompt.show(charge)
-        else prompt.hide()
+          stop('portal_charge')
+          play('portal_leave')
+        } else if (inside) {
+          prompt.show(charge)
+          hold('portal_charge', 0.3 + 0.7 * charge, 0.8 + 0.6 * charge)
+        } else prompt.hide()
       }
     },
     draw(dt, { runner, body, shadow }, camera, firstPerson) {

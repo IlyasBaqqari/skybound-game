@@ -1,7 +1,9 @@
+import { play } from '../effects/sound.js'
 import * as T from 'three'
 import { mechanics } from './mechanics.js'
 
 export function bindInput({
+  loading,
   $,
   charging,
   flightGearControls,
@@ -33,7 +35,8 @@ export function bindInput({
   $('flowCharge').onpointerdown = pressFlow
   $('useGear').onpointerdown = useEquipment
   window.onblur = () => {
-    if (!session.paused && race.started && !transition.wipe && !portal.busy) menu()
+    const playing = !session.paused && race.started && !loading.holding()
+    if (playing && !transition.wipe && !portal.busy) menu()
     resetInput()
   }
   window.onkeydown = (e) => {
@@ -55,9 +58,13 @@ export function bindInput({
     }
     if (transition.wipe && !session.paused) return
     if (e.code === 'Escape' && !e.repeat) {
-      if (session.paused && $('overlay').matches('.sheet')) menu()
-      else if (session.paused && !race.won) resume()
-      else menu()
+      if (session.paused && $('overlay').matches('.sheet')) {
+        play('back')
+        menu()
+      } else if (session.paused && !race.won) {
+        play('resume')
+        resume()
+      } else menu()
       return
     }
     if (session.paused) return

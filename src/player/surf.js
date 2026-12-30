@@ -1,6 +1,7 @@
 import { RUN } from './speeds.js'
 import { mechanics } from '../core/mechanics.js'
 import { types } from './powers.js'
+import { play } from '../effects/sound.js'
 import * as T from 'three'
 
 export function createSurf({
@@ -26,9 +27,7 @@ export function createSurf({
   abilities.sliceCount = () => closet.slices
   abilities.banked = () => powerState.banked > 0
   abilities.running = () => powerState.surfTime > 0
-  // A new run in every way, with a fresh start to return to after a crash.
   abilities.renew = () => {
-    powerState.surfTime = 0
     startSurf(mechanics.superRun.duration)
     abilities.onTake?.(types.surf.color)
   }
@@ -37,6 +36,7 @@ export function createSurf({
     if (!item.refill || !powerState.surfTime) return false
     powerState.surfTime = Math.min(powerState.surfSpan, powerState.surfTime + 7)
     chargeFX.fire('surf', 0.6)
+    play('run_refill')
     feedback('Run refilled', 0.55, true)
     return true
   }
@@ -49,8 +49,10 @@ export function createSurf({
     powerState.runStart = place && { ...place, heading: player.yaw }
   }
 
+  // One started during another is a new run in every way, with a fresh start to return to after a
+  // crash.
   function startSurf(seconds) {
-    if (!powerState.surfTime) markRunStart()
+    markRunStart()
     powerState.surfTime = powerState.surfSpan = Math.max(powerState.surfTime, seconds)
     powerState.surfYaw =
       Math.hypot(player.vx, player.vz) > 2 ? Math.atan2(-player.vx, -player.vz) : player.yaw
@@ -63,6 +65,7 @@ export function createSurf({
       player.ground = seaFloor
     }
     chargeFX.fire('surf', 0.75)
+    play('run_start')
   }
 
   // `orb` floats over the sea, and rests once it's taken.

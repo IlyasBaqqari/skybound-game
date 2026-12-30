@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { play } from '../../effects/sound.js'
 import { catalog, gameplay, solidKinds } from '../assets.js'
 import { objectLimit, pickupName, singles } from '../../worlds/format/format.js'
 import { isHollow } from '../../worlds/format/land-pieces.js'
@@ -144,6 +145,10 @@ export function createPlacing(studio) {
   for (const id of ['scatter', 'radius', 'apart', 'vary']) $(id).oninput = scatterText
   $('scatter').onchange = () => ($('scatter').value = spread().count)
   setMany(false)
+  function placed() {
+    play('equip')
+    redraw()
+  }
   // A saved group, put down as it was saved.
   function placeGroup(point, repeat) {
     const saved = studio.variant
@@ -163,7 +168,7 @@ export function createPlacing(studio) {
     // A ready-made one has a name of its own.
     if (saved.called) studio.draft.groups = { ...studio.draft.groups, [group]: saved.called }
     studio.selected = group
-    redraw()
+    placed()
     if (repeat) chooseVariant(saved, 'Group')
   }
   function place(point, repeat) {
@@ -179,7 +184,7 @@ export function createPlacing(studio) {
         y: point.y + 0.58,
         removed: false,
       }
-      redraw()
+      placed()
       return
     }
     // A world has one of each of these, so placing it again moves it.
@@ -189,7 +194,7 @@ export function createPlacing(studio) {
       change()
       Object.assign(single, vec(point))
       studio.selected = single.id
-      redraw()
+      placed()
       return
     }
     const kind = studio.asset,
@@ -264,7 +269,7 @@ export function createPlacing(studio) {
                 : '. That is the most at once here')
           : 'Placed ' + spots.length + ' as one group',
       )
-    redraw()
+    placed()
     if (repeat) {
       if (def !== catalog[kind]) chooseVariant(def, kind)
       else chooseGameplay(kind)

@@ -44,7 +44,7 @@ export function createFileWorlds(game) {
     region.climate = worlds[index].climate
     region.token = worlds[index].token
     region.mist = 1
-    region.sky = region.light = null
+    region.sky = region.light = region.ambience = region.pickup = region.music = null
     region.tour = null
     region.level = null
     region.crates = []
@@ -60,6 +60,9 @@ export function createFileWorlds(game) {
     region.light = draft.light
     region.mist = draft.light.mist
     region.sky = draft.sky
+    region.ambience = draft.ambience
+    region.pickup = draft.pickup
+    region.music = { track: draft.track, volume: draft.volume, loop: draft.loop }
   }
 
   const top = new T.Color(),

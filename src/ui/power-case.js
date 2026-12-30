@@ -59,12 +59,14 @@ const pulses = [
   { share: 0.2, beats: 2 },
   { share: 0.4, beats: 8 },
 ]
-export function pulse(left) {
+// How many pulses it has had so far.
+export function beats(left) {
   let gone = 1 - left / mechanics.pickups.borrowTime,
     beat = 0
-  for (const { share, beats } of pulses) {
-    beat += beats * Math.min(1, Math.max(0, gone / share))
+  for (const { share, beats: count } of pulses) {
+    beat += count * Math.min(1, Math.max(0, gone / share))
     gone -= share
   }
-  return 0.5 + 0.5 * Math.cos(beat * Math.PI * 2)
+  return beat
 }
+export const pulse = (left) => 0.5 + 0.5 * Math.cos(beats(left) * Math.PI * 2)

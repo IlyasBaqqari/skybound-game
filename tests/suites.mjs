@@ -35,6 +35,7 @@ export const suites = {
     'node tests/gameplay/reverse.mjs',
     'node tests/gameplay/supers.mjs',
     'node tests/gameplay/level-pickups.mjs',
+    'node tests/gameplay/sounds.mjs',
     'node tests/gameplay/wings.mjs',
     'node tests/gameplay/gates.mjs',
     'node tests/progression/outfits.mjs',

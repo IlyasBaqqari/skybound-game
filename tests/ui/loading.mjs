@@ -12,13 +12,17 @@ async function open(init,options={},arg){
  await page.goto(url)
  return page
 }
-// Measure the screen with a fixed tip, so two pages can be compared.
+// Measure the screen with a fixed tip and before Play appears, so two pages can be compared.
 const layout=()=>{
  document.getElementById('loadingTip').textContent='Tip'
- return ['#loading','.scenery','.logo','.tip'].map(name=>{
+ const {classList}=document.getElementById('loading'),started=classList.contains('started')
+ classList.remove('started')
+ const boxes=['#loading','.scenery','.logo','.start','.tip'].map(name=>{
   const {x,y,width,height}=document.querySelector(name).getBoundingClientRect()
   return [name,...[x,y,width,height].map(Math.round)]
  })
+ classList.toggle('started',started)
+ return boxes
 }
 // Look at the page when the game first asks for WebGL, before it does any heavy work.
 const watch=()=>{
@@ -26,7 +30,7 @@ const watch=()=>{
  HTMLCanvasElement.prototype.getContext=function(...args){
   if(!window.start&&args[0]==='webgl2'){
    const screen=document.getElementById('loading'),box=screen.getBoundingClientRect()
-   const fits=()=>[...screen.querySelectorAll('.logo,.tip')].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})
+   const fits=()=>[...screen.querySelectorAll('.logo,.start,.tip')].every((e,i,all)=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=(all[i+1]?.getBoundingClientRect().top??innerHeight)})
    // Run the inline script again for every tip it can pick.
    const pick=document.querySelector('script:not([type])').textContent,random=Math.random,tips=new Set
    let allFit=true
@@ -37,7 +41,6 @@ const watch=()=>{
     allFit&&=fits()
    }
    Math.random=random
-   new MutationObserver(()=>{if(screen.querySelector('canvas'))window.wiped??=performance.now()}).observe(screen,{childList:true})
    window.start={
     painted:performance.getEntriesByType('paint').length>0,
     covers:box.width===innerWidth&&box.height===innerHeight&&getComputedStyle(screen).position==='fixed',
@@ -67,9 +70,21 @@ try{
    assert.deepEqual(await early.evaluate(layout),await page.evaluate(layout),'nothing moves when the game styles load')
    await early.close()
   }
+  const play=page.locator('#loading .start')
+  await page.waitForSelector('#loading.started')
+  // Leaving the page for a moment, or half a shortcut, must not start or pause the game.
+  await page.evaluate(()=>dispatchEvent(new Event('blur')))
+  for(const key of ['Escape','Shift','Meta'])await page.keyboard.press(key)
+  await page.waitForTimeout(300)
+  assert(await play.isVisible(),'the screen waits for a press')
+  assert.match(await play.innerText(),options.hasTouch?/Play\s+Tap anywhere to start/:/Play\s+Press any key to start/)
+  if(options.hasTouch)await page.touchscreen.tap(20,60)
+  else await page.keyboard.press('g')
+  await page.waitForSelector('#loading.covered')
+  await page.waitForTimeout(150)
+  assert(!await page.evaluate(()=>document.querySelector('#loading .start')?.checkVisibility({visibilityProperty:true})),'the button goes with the screen')
   await page.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:20000})
-  const shown=await page.evaluate(()=>window.wiped-performance.getEntriesByType('paint')[0].startTime)
-  assert(shown>=2000,'the tip stays up long enough to read, ms '+shown)
+  assert(!await page.isVisible('#overlay'),'the game is not paused')
   await page.close()
  }
  // Step through the wipe on a first visit, when the welcome card is already open, and in a world tour.
@@ -82,8 +97,7 @@ try{
    document.addEventListener('DOMContentLoaded',()=>window.dispatchEvent(new ErrorEvent('error')))
   },{},phase)
   const step=n=>page.evaluate(n=>{
-   // A slow load, so the wipe starts without waiting.
-   window.testTime??=performance.now()+2000
+   window.testTime??=performance.now()
    while(n--)window.next(window.testTime+=50)
    const screen=document.getElementById('loading')
    return screen&&[screen.className,getComputedStyle(screen.querySelector('.logo')).visibility]
@@ -107,6 +121,9 @@ try{
   assert(!await page.locator('#loading.failed').count(),'a started game is no failure')
   assert.deepEqual(await step(1),['started','visible'],phase+' first frame')
   assert(await black()<.1,phase+' starts on the loading screen')
+  assert.deepEqual(await step(20),['started','visible'],phase+' waits for Play')
+  assert(await black()<.1,phase+' holds still until Play')
+  await page.click('#loading .start button')
   assert.deepEqual(await step(6),['started','visible'],phase+' closing')
   const poke=async when=>{
    if(phase!=='welcome')return
@@ -146,6 +163,7 @@ try{
    return this===first?get.call(this,type,...rest):null
   }
  })
+ await single.click('#loading .start button')
  await single.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:20000})
  await single.close()
  const broken=await open(()=>HTMLCanvasElement.prototype.getContext=()=>null)

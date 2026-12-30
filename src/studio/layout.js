@@ -1,8 +1,17 @@
+import ambience from '../worlds/ambience.json'
+import music from '../worlds/music.json'
 import { tips } from '../worlds/format/brush.js'
 import { mechanics } from '../core/mechanics.js'
 import { types as powers } from '../player/abilities.js'
 import { items } from '../player/equipment.js'
-import { guides, pathStyles, pickupName, rules, sizes } from '../worlds/format/format.js'
+import {
+  guides,
+  pathStyles,
+  pickupName,
+  pickupSounds,
+  rules,
+  sizes,
+} from '../worlds/format/format.js'
 import { gateStyles } from '../worlds/format/gates.js'
 import { discs, edges, skies, skyLimits } from '../worlds/format/sky.js'
 import { effects, surfaces } from '../worlds/format/surfaces.js'
@@ -63,7 +72,7 @@ export const worldPages = [
   ['skyTab', 'skyTools', 'Surroundings', 'sky'],
   ['routesTab', 'routeTools', 'Routes', 'route', 'file'],
   ['areasTab', 'areaTools', 'Places', 'place'],
-  ['audioTab', 'sound', 'Music', 'music'],
+  ['audioTab', 'sound', 'Sound', 'music'],
   ['playtestTab', 'playtestPage', 'Playtest', 'play'],
 ]
 const back = `<button class="back" title="Back to the overview">${icon('left')}<span>World</span></button>`
@@ -305,15 +314,25 @@ const skyPage = `
  <button id="skyClouds" class="wide">Use the original clouds</button>
  <button id="skyReset" class="wide danger">Reset the whole sky</button></section>`
 
+const titles = (table) =>
+  named(Object.fromEntries(Object.entries(table).map(([id, { title }]) => [id, title])))
+const { none, ...songs } = music.tracks
 const musicPage = `
- <section id="sound">${back}<h2>Music</h2>
- <p class="note">Try a track while you build. It stays in this browser, and goes with an exported original.</p>
- <button id="upload" class="accent wide">Choose audio file</button>
+ <section id="sound">${back}<h2>Sound</h2>
+ <label>Around the player<select id="ambience" data-quiet><option value="">Match the environment</option>${titles(ambience.places)}</select></label>
+ <button id="hearAmbience" class="wide" data-quiet>Listen</button>
+ <label>Picking up a collectible<select id="pickup" data-quiet><option value="">Match its shape</option>${named(pickupSounds)}</select></label>
+ <h3>Music</h3>
+ <label>Track<select id="song" data-quiet><option id="usualSong" value=""></option>${titles(songs)}<option id="noSong" value="none">${none.title}</option><option id="ownSong" value="own" hidden></option></select></label>
+ <div class="stat"><b id="trackName"></b><span id="elapsed">Stopped</span></div>
+ <progress id="audioTime" max="1" value="0"></progress><button id="preview" class="wide" data-quiet>Preview</button>
+ ${slider('volume', 'Volume', 0, 1, music.volume, 0.01)}
+ ${toggle('loop', 'Loop')}
+ <h3>Try your own</h3>
+ <p class="note">Hear a file of yours here and in playtests. It stays in this browser, and goes with an exported original.</p>
+ <button id="upload" class="wide">Choose audio file</button>
  <input type="file" accept="audio/*" hidden id="track">
- <div class="stat"><b id="trackName">No track</b><span id="elapsed">Stopped</span></div>
- <progress id="audioTime" max="1" value="0"></progress><button id="preview" class="wide">Preview</button>
- ${slider('volume', 'Volume', 0, 1, 0.45, 0.01)}
- ${toggle('trim', 'Trim silent edges', true)}${toggle('loop', 'Loop')}
+ ${toggle('trim', 'Trim silent edges', true, ' id="trimField"')}
  <button id="remove" class="wide danger">Remove track</button></section>`
 
 // ---- The selected piece, on the right
@@ -438,7 +457,7 @@ const over = `
  <div class="views"><button id="focus" title="Frame the selection (F)">Focus</button><button id="home" title="Go to the start (Home)">Start</button><button id="overview" title="See the whole scene">All</button><button id="top" title="Look straight down (8)">Top</button><button id="front" title="Look north (9)">Front</button><button id="side" title="Look west (0)">Side</button></div>
  <div class="savedViews"><span id="marks"></span>${iconButton('bookmark', 'add', 'Save this view')}</div></div>
  <div id="readout"><span id="landReadout"></span><span id="stats"></span></div></div>
- <div id="fly"><button data-key="Q">Down</button><button data-key="W">Forward</button><button data-key="E">Up</button><button data-key="A">Left</button><button data-key="S">Back</button><button data-key="D">Right</button></div>
+ <div id="fly" data-quiet><button data-key="Q">Down</button><button data-key="W">Forward</button><button data-key="E">Up</button><button data-key="A">Left</button><button data-key="S">Back</button><button data-key="D">Right</button></div>
  <div id="dock"><div id="hint"></div><div id="dockTools" role="toolbar" aria-label="Edit and view">
  ${iconButton('select', 'select', 'Select (Esc)', 'Select')}${iconButton('translate', 'translate', 'Move (G)', 'Move')}${iconButton('rotate', 'rotate', 'Rotate (R)', 'Rotate')}${iconButton('scale', 'scale', 'Scale (T)', 'Scale')}${iconButton('extrude', 'extrude', 'Pull one face (X)', 'Extrude')}
  <span class="divider"></span><div class="menu up"><button id="viewMenu" class="withIcon" aria-haspopup="true" aria-expanded="false" title="Snapping and display">${icon('snap')}<span>Snap</span></button><div class="popover" hidden>

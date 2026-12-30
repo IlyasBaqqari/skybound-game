@@ -1,4 +1,5 @@
 import { outside } from '../core/boundaries.js'
+import { play } from '../effects/sound.js'
 import * as T from 'three'
 
 export function createEdges({
@@ -69,12 +70,18 @@ export function createEdges({
       (missedFloor || (!player.ground?.placed && outside(pos, race.start, route, session.mode)))
     if (session.mode && !left) onCourse = true
     if (transition.wipe || (session.mode && !player.crash && (missed || (left && onCourse)))) {
-      if (!transition.wipe && !player.crash) abilities.points = 0
+      if (!transition.wipe && !player.crash) {
+        abilities.points = 0
+        transition.failed = true
+      }
       const before = transition.wipe
       transition.wipe += dt
       if (before < 0.47 && transition.wipe >= 0.47) {
         const time = transition.wipe
+        const died = !!player.crash || transition.failed
         spawn(!!player.crash || !!transition.fell)
+        play('respawn')
+        if (died) play('revive', { delay: 0.12 })
         transition.wipe = time
       }
       if (transition.wipe >= 0.95) {

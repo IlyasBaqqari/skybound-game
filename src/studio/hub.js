@@ -62,7 +62,7 @@ export function createHub($, tools) {
     )
     tile('playtestTab', tools.playtest())
     tile('skyTab', own ? 'Custom' : preset === 'auto' ? 'Standard' : skies[preset].name)
-    tile('audioTab', tools.track() ?? 'None')
+    tile('audioTab', tools.track())
     tile('areasTab', String(tools.places() || 'None'))
     for (const { key, detail, problems } of rows)
       if (inWorld.has(pageOf[key])) tile(pageOf[key], detail, problems.length > 0)

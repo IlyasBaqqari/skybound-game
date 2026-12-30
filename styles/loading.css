@@ -11,11 +11,15 @@ html {
   position: fixed;
   inset: 0;
   z-index: 200;
-  /* These four undo the browser's popover styles. */
+  /* These undo the browser's own window styles, and the game's. */
   width: 100%;
+  max-width: none;
   height: 100%;
+  max-height: none;
   margin: 0;
   border: 0;
+  border-radius: 0;
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -31,6 +35,9 @@ html {
     radial-gradient(circle at 90% 9%, #fff6d8 0 3.2vmax, #fff6d800 3.4vmax),
     radial-gradient(circle at 90% 9%, #ffffff8c, #ffffff38 12vmax, #fff0 30vmax),
     linear-gradient(#46a4cc, #96d1ea 52%, #e4f3f6 78%);
+}
+#loading::backdrop {
+  display: none;
 }
 /* The wipe is solid black by now, so take the scene away behind it. */
 #loading.covered {
@@ -88,6 +95,63 @@ html {
   filter: drop-shadow(0 0.4vmin 0 #28434b66) drop-shadow(0 0.6vmin 0.8vmin #24525f44);
 }
 
+/* Keeps its place from the first paint, so nothing moves when it appears. The button matches
+   the main one in menu.css. */
+#loading .start {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  visibility: hidden;
+}
+#loading.started:not(.covered) .start {
+  visibility: visible;
+  animation: loading-arrive 0.2s ease-out;
+}
+#loading .start.pressed {
+  opacity: 0;
+  transform: scale(0.94);
+  transition: 0.12s ease-in;
+}
+#loading.started {
+  cursor: pointer;
+}
+#loading .start button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 240px;
+  height: 62px;
+  padding: 0 16px 4px;
+  border: 0;
+  border-radius: 12px;
+  outline: none;
+  background: #ee5a12;
+  box-shadow:
+    inset 0 -4px 0 #0000002e,
+    0 6px 20px #ee5a1259;
+  color: white;
+  font: inherit;
+  font-size: 22px;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    background-color 0.14s,
+    transform 0.14s;
+}
+#loading .start button:hover {
+  background: #f66722;
+}
+#loading svg.play {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+  stroke: none;
+}
+#loading #startHint {
+  text-shadow: 0 1px 3px #14292fcc;
+}
 #loading .tip {
   position: relative;
   display: flex;
@@ -116,13 +180,20 @@ html {
 }
 #loading:not(.failed) .error,
 #loading.failed #loadingTip,
-#loading.failed .spinner {
+#loading.failed .spinner,
+#loading.started .start ~ .tip .spinner {
   display: none;
 }
 
 @keyframes loading-turn {
   to {
     transform: rotate(1turn);
+  }
+}
+@keyframes loading-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
 }
 @keyframes loading-drift {

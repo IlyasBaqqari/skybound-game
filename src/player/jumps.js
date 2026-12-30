@@ -2,6 +2,7 @@ import * as T from 'three'
 import { WALK, RUN } from './speeds.js'
 import { mechanics } from '../core/mechanics.js'
 import { showFlow } from '../ui/flow-text.js'
+import { play, playFlow } from '../effects/sound.js'
 
 export function createJumps({ actor, progress, practiceRuns, feedback, terrain }) {
   const { pos, player, powerState, abilities } = actor
@@ -18,6 +19,7 @@ export function createJumps({ actor, progress, practiceRuns, feedback, terrain }
     player.chain = links ? player.chain + 1 : 0
     if (player.chain) {
       showFlow(player.chain, abilities.link(player.chain), abilities.hasRoom)
+      playFlow(player.chain)
     }
   }
   function nextCourseDeck() {
@@ -89,6 +91,7 @@ export function createJumps({ actor, progress, practiceRuns, feedback, terrain }
       vx: player.vx,
       vz: player.vz,
     }
+    play(edge ? 'edge_jump' : 'jump')
     player.ground = null
     player.airTime = 0
     player.grace = player.buffer = player.edgeTime = 0
@@ -120,6 +123,7 @@ export function createJumps({ actor, progress, practiceRuns, feedback, terrain }
     powerState.leap = true
     player.ground = null
     player.grace = player.buffer = player.edgeTime = 0
+    play('jump')
     feedback(far ? 'Slope leap' : 'Slope jump', 0.7, true)
     return true
   }

@@ -62,7 +62,7 @@ addEventListener('error', ({ target }) => {
 </script>`
 
 export function studioLoading(html) {
-  const start = html.indexOf('<div id="loading"'),
+  const start = html.indexOf('<dialog id="loading"'),
     end = html.indexOf('</script>', start) + '</script>'.length,
     [, skybound] = html.match(/<svg class="logo" viewBox="0 0 222 38"[^>]*>(.*?)<\/svg>/s)
   const named = (tag) =>
@@ -74,11 +74,11 @@ export function studioLoading(html) {
   return (
     html.slice(0, start).replace('Skybound — Highland Park', 'Skybound Studio') +
     `<style>${css}</style>
-<div id="loading" role="status">
+<dialog id="loading" aria-label="Skybound Studio" open closedby="none">
 <svg class="grid" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="${grid()}"/></svg>
 ${named('class="logo"')}
-<div class="tip"><span class="spinner"></span><span id="loadingTip">Loading</span><span class="error">Studio couldn’t start. Try reloading, or check that your browser supports WebGL 2.<small></small></span></div>
-</div>
+<div class="tip" role="status"><span class="spinner"></span><span id="loadingTip">Loading</span><span class="error">Studio couldn’t start. Try reloading, or check that your browser supports WebGL 2.<small></small></span></div>
+</dialog>
 ${watch}` +
     rest
   )

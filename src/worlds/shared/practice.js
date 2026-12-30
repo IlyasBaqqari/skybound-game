@@ -1,4 +1,5 @@
 import { toast } from '../../ui/hud.js'
+import { play } from '../../effects/sound.js'
 import { buildGate, reaches } from '../format/gates.js'
 
 export function createPractice({
@@ -108,11 +109,14 @@ export function createPractice({
       trials.attempt.next += dir
       if (trials.attempt.next < 0 || trials.attempt.next > last) {
         const key = run.key(dir)
-        let best = time
+        let best = time,
+          before = 0
         try {
-          best = Math.min(Number(localStorage.getItem(key)) || Infinity, best)
+          before = Number(localStorage.getItem(key))
+          best = Math.min(before || Infinity, best)
           localStorage.setItem(key, best)
         } catch {}
+        play(before > time ? 'best' : 'finish')
         toast(
           run.name +
             (dir < 0 ? ' ←' : ' →') +
@@ -125,13 +129,15 @@ export function createPractice({
         trials.attempt = null
       } else if (p.save) {
         trials.attempt.saved = { point: p, next: trials.attempt.next }
+        play('checkpoint')
         toast('Checkpoint')
-      }
+      } else play('gate')
       return
     }
     if (p.stage === 0 || p.stage === last) {
       const dir = p.stage === 0 ? 1 : -1
       trials.attempt = { run, dir, next: p.stage + dir, time: 0 }
+      play('go')
       toast(run.skill)
     }
   }

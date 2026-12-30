@@ -126,6 +126,8 @@ async function keepFiles(page) {
       progression = JSON.stringify(value)
       return route.fulfill({ body: progression })
     }
+    // An original's choice of music only has to last for the visit.
+    if (name === 'music') return route.fulfill({ body: '' })
     if (name === 'remove') {
       const { id, was } = request.postDataJSON()
       if (JSON.parse(progression).worlds.some((w) => w.id === id))

@@ -32,7 +32,12 @@ import { flightGear } from './cosmetics/flight-gear.js'
 import { createBlast } from './effects/blast.js'
 import { createBoom } from './effects/boom.js'
 import { chargeEffect, flowAura } from './effects/charge.js'
-import { warmSound } from './effects/sound.js'
+import { loadEffects } from './effects/sound.js'
+import { createAmbience } from './effects/ambience.js'
+import { createMusic } from './effects/music.js'
+import { createMovementSounds } from './effects/movement-sounds.js'
+import { createUiSounds } from './ui/ui-sounds.js'
+import { createVolumeSliders } from './ui/volume-sliders.js'
 import { createEquipment } from './player/equipment.js'
 import { createFinds } from './progression/finds.js'
 import { createSpares } from './progression/spares.js'
@@ -104,7 +109,7 @@ import { createWorldBuilder } from './worlds/shared/build.js'
 import { createLoading } from './ui/loading.js'
 
 const inStudio = import.meta.env.DEV && import.meta.env.MODE === 'studio'
-const loading = await createLoading({ tip: !inStudio })
+const loading = await createLoading()
 
 // Live state is shared by reference. Position stays on the runner.
 const session = { mode: 0, paused: false }
@@ -806,6 +811,7 @@ const grass = createGrass({
 })
 
 bindInput({
+  loading,
   $,
   charging,
   flightGearControls,
@@ -915,6 +921,22 @@ const view = createView({
   lensPortal,
   $,
 })
+const movementSounds = createMovementSounds({
+  player,
+  pos,
+  powerState,
+  abilities,
+  transition,
+  fieldFloor,
+  seaFloor,
+  groundTint: (x, z, out) => tint(x, z, out),
+  water,
+})
+const climate = () => (region.file ? region.climate : navigation.climateFor(session.mode))
+const ambience = createAmbience({ player, pos, region, climate, water })
+const music = createMusic({ session, region, climate })
+createUiSounds()
+createVolumeSliders($)
 const { animate, render } = createRender({
   actor,
   region,
@@ -1049,8 +1071,9 @@ const { build: buildWorld } = createWorldBuilder({
 function build(value) {
   buildWorld(value)
   pace.reset()
+  loadEffects()
   if (session.studio) return
-  warmSound()
+  music.prepare()
   renderer.compileAsync(scene, camera).then(() => {
     for (const program of renderer.info.programs) program.getUniforms()
   })
@@ -1128,7 +1151,7 @@ for (const type of ['input', 'click', 'keyup'])
 
 function frame(now) {
   requestAnimationFrame(frame)
-  if (loading.holding(now)) {
+  if (loading.holding()) {
     previous = now
     return
   }
@@ -1141,6 +1164,8 @@ function frame(now) {
     loading.wipe(dt)
     return
   }
+  // Studio plays its own, so a file being tried out can stand in for the world's.
+  if (!session.studio) music.step()
   // Paint one fully covered frame before constructing the new scene.
   if (transition.pendingLevel !== null) {
     if (!advanceTransition(dt)) {
@@ -1160,6 +1185,8 @@ function frame(now) {
     acc -= steps / 120
     while (steps-- > 0 && !session.paused) step(1 / 120)
     animate(now)
+    movementSounds()
+    ambience(dt)
     finds.draw(now * 0.001, pos)
   }
 

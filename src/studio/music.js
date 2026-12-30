@@ -1,5 +1,7 @@
-// Loop the decoded sample buffer on the audio clock. Never seek or restart
-// HTMLMediaElement at an "ended" event, which introduces a main-thread gap.
+import { loadTrack } from '../effects/music.js'
+import { decode, startMusic } from '../effects/sound.js'
+
+// The part of a file to loop, in seconds, without any silence at its ends if `trim` is on.
 export function loopWindow(buffer, trim) {
   let first = 0,
     end = buffer.length
@@ -17,59 +19,44 @@ export function loopWindow(buffer, trim) {
   }
   return [first / buffer.sampleRate, end / buffer.sampleRate]
 }
+
+// Plays the scene's music in Studio, on the Sound page and in playtests. It's either one of the
+// game's tracks, by its `id`, or a file someone is trying out, by its `url`.
 export function soundtrack($, notify) {
-  let ctx,
-    gain,
-    node,
-    url,
-    buffer,
+  let choice = {},
+    song = null,
+    playing = null,
     timer,
-    media,
     loading = false,
     serial = 0
   function stop() {
     serial++
     loading = false
     clearInterval(timer)
-    if (media) {
-      media.onended = null
-      media.pause()
-      media = null
-    }
+    playing?.stop(0.03)
+    playing = null
     $('elapsed').textContent = 'Stopped'
     $('audioTime').value = 0
-    if (node) {
-      node.onended = null
-      node.stop()
-      node.disconnect()
-      node = null
-    }
     $('preview').textContent = 'Preview'
     $('preview').setAttribute('aria-pressed', 'false')
   }
-  function set(track) {
-    if (url !== track?.url) {
-      stop()
-      url = track?.url
-      buffer = null
-    }
-    $('preview').disabled = !url
+  function set(next) {
+    if (next.id === choice.id && next.url === choice.url) return
+    stop()
+    choice = next
+    song = null
   }
-  function volume() {
-    if (gain) gain.gain.value = Number($('volume').value)
-    if (media) media.volume = Number($('volume').value)
-  }
-  function started(time, duration) {
+  const level = () => Number($('volume').value)
+  function started(length) {
     loading = false
     $('preview').textContent = 'Stop'
     $('preview').setAttribute('aria-pressed', 'true')
     const clock = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
     const update = () => {
-      const t = time(),
-        d = duration()
-      $('audioTime').value = d ? t / d : 0
-      $('elapsed').textContent = Number($('volume').value)
-        ? clock(t) + ' / ' + clock(d)
+      const t = playing.time()
+      $('audioTime').value = t / length
+      $('elapsed').textContent = level()
+        ? clock(t) + ' / ' + clock(length)
         : 'Muted · Increase volume'
     }
     update()
@@ -77,71 +64,38 @@ export function soundtrack($, notify) {
   }
   async function play() {
     stop()
-    if (!url) return
     const ticket = serial
     loading = true
     $('preview').textContent = 'Cancel'
     $('elapsed').textContent = 'Loading audio…'
     try {
-      if (!ctx) {
-        ctx = new AudioContext()
-        gain = ctx.createGain()
-        gain.connect(ctx.destination)
-      }
-      await ctx.resume()
+      const found =
+        song ?? (choice.url ? { buffer: await decode(choice.url) } : await loadTrack(choice.id))
       if (ticket !== serial) return
-      if (!buffer) {
-        const bytes = await (await fetch(url)).arrayBuffer()
-        const decoded = await ctx.decodeAudioData(bytes)
-        if (ticket !== serial) return
-        buffer = decoded
+      if (!found) return stop()
+      song = found
+      let track = song
+      if (choice.url) {
+        const [from, end] = loopWindow(song.buffer, $('trim').checked)
+        track = { buffer: song.buffer, from, length: end - from }
       }
-      const [start, end] = loopWindow(buffer, $('trim').checked)
-      node = ctx.createBufferSource()
-      node.buffer = buffer
-      node.loop = $('loop').checked
-      node.loopStart = start
-      node.loopEnd = end
-      node.connect(gain)
-      volume()
-      node.onended = stop
-      const then = ctx.currentTime,
-        length = end - start
-      if (node.loop) node.start(0, start)
-      else node.start(0, start, length)
-      started(
-        () => (ctx.currentTime - then) % length,
-        () => length,
-      )
+      playing = startMusic(track, { level: level(), loop: $('loop').checked, onended: stop })
+      started(track.length)
     } catch {
       if (ticket !== serial) return
-      try {
-        media = new Audio(url)
-        media.loop = $('loop').checked
-        media.onended = stop
-        volume()
-        await media.play()
-        if (ticket === serial)
-          started(
-            () => media.currentTime,
-            () => media.duration,
-          )
-      } catch {
-        if (ticket !== serial) return
-        stop()
-        $('elapsed').textContent = 'Playback failed. Try WAV or MP3.'
-        notify('Could not play this track.')
-      }
+      stop()
+      $('elapsed').textContent = 'Playback failed.' + (choice.url ? ' Try WAV or MP3.' : '')
+      notify('Could not play this track.')
     }
   }
-  $('preview').onclick = () => (node || media || loading ? stop() : play())
+  $('preview').onclick = () => (playing || loading ? stop() : play())
   return {
     play,
     stop,
     set,
-    volume,
+    volume: () => playing?.level(level()),
     refresh() {
-      if (node || media) play()
+      if (playing) play()
     },
   }
 }

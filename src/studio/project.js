@@ -1,4 +1,6 @@
 import { catalog } from './assets.js'
+import ambience from '../worlds/ambience.json'
+import songs from '../worlds/music.json'
 import { readForm } from '../worlds/format/generic.js'
 import { platformStyles, propStyles, readMaterials, settingsType } from '../worlds/format/styles.js'
 import {
@@ -8,6 +10,7 @@ import {
   liquids,
   objectLimit,
   pathStyles,
+  pickupSounds,
   strokes,
   tokens,
   zoneShapes,
@@ -38,7 +41,7 @@ export function blank() {
     volumes: [],
     sky: {},
     light: { sun: 1, fill: 1, mist: 1 },
-    volume: 0.45,
+    volume: songs.volume,
     loop: true,
     bookmarks: [],
   }
@@ -134,6 +137,9 @@ export function validate({ draft, music }) {
           typeof o.name === 'string',
       ),
   )
+  check(draft.ambience == null || Object.hasOwn(ambience.places, draft.ambience))
+  check(draft.pickup == null || Object.hasOwn(pickupSounds, draft.pickup))
+  check(draft.track == null || Object.hasOwn(songs.tracks, draft.track))
   check(draft.sky && typeof draft.sky === 'object' && !Array.isArray(draft.sky))
   check(
     Array.isArray(draft.pools) &&

@@ -2,6 +2,7 @@ import { celebrate, victorySeconds } from '../effects/finish.js'
 import { finish, best, courseInfo } from './campaign.js'
 import { toast } from '../ui/hud.js'
 import { hideFlow } from '../ui/flow-text.js'
+import { play } from '../effects/sound.js'
 import * as T from 'three'
 
 export function createGates({
@@ -86,11 +87,13 @@ export function createGates({
     )
   }
   // Every finish line, in the game's levels and in those built from a file.
-  function cheer() {
+  function cheer(record) {
     collectRings()
     effects.victoryLeft = victorySeconds
     hideFlow()
     celebrate()
+    play('finish')
+    if (record) play('best', { delay: 1.2 })
   }
 
   function reachGate(p) {
@@ -105,20 +108,24 @@ export function createGates({
     if (p.kind === 'check') {
       race.checkpoint = p
       race.passed++
+      play('checkpoint')
       update()
       toast((p.hoop ? 'Air checkpoint ' : 'Checkpoint ') + race.passed + ' / ' + checkpoints())
     } else if (p.kind === 'finish') {
       race.won = true
-      cheer()
       toast('')
       $('status').textContent = 'Finished'
       // Saved before the record changes, so the results can compare against it.
       race.previousBest = best(session.mode)
+      cheer(race.previousBest > race.elapsed)
       const firstClear = !race.previousBest
       finish(session.mode, race.elapsed)
       if (!journey.ready && session.mode === journey.last) journey.record(race.score)
       closet.levelReward(courseInfo(session.mode), firstClear)
-    } else toast('Gate ' + p.order / 4 + ' / ' + gateCount())
+    } else {
+      play('gate')
+      toast('Gate ' + p.order / 4 + ' / ' + gateCount())
+    }
   }
 
   function checkProgress() {

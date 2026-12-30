@@ -18,6 +18,8 @@ try{
  localStorage.setItem('skybound-badges-v1','{"dash":3}')
  localStorage.setItem('other-save','keep')
  localStorage.setItem('valley-other','keep')
+ localStorage.setItem('skybound-sound-volume','0')
+ localStorage.setItem('skybound-music-volume','8')
  for(const record of practiceRecords)localStorage.setItem(record,'42')
  names.forEach((_,i)=>localStorage.setItem(levelKey(i+1),'60'))
  }
@@ -46,7 +48,7 @@ try{
  assert.equal(await advance(6),-1)
  assert.equal(await page.textContent('#lessonName'),'Welcome to Skybound')
  assert(!await page.isVisible('#outfits'))
- assert.deepEqual(await storage(),{'other-save':'keep','valley-other':'keep','skybound-save-version':'1','skybound-onboarding-v1':'{"phase":"welcome","seen":0}'})
+ assert.deepEqual(await storage(),{'other-save':'keep','valley-other':'keep','skybound-sound-volume':'0','skybound-music-volume':'8','skybound-save-version':'1','skybound-onboarding-v1':'{"phase":"welcome","seen":0}'})
  }
  await page.goto(baseURL)
  await page.evaluate(()=>window.seedProgress())
@@ -117,7 +119,7 @@ try{
  },{save,version})
  await old.goto(baseURL)
  assert.equal(await old.textContent('#lessonName'),'Welcome to Skybound')
- const fresh={'other-save':'keep','skybound-auto-run':'on','skybound-swap-sides':'on','skybound-first-person':'on','skybound-dev-backup':'{}','skybound-save-version':'1','skybound-onboarding-v1':'{"phase":"welcome","seen":0}'}
+ const fresh={'other-save':'keep','skybound-sound-volume':'0','skybound-music-volume':'8','skybound-auto-run':'on','skybound-swap-sides':'on','skybound-first-person':'on','skybound-dev-backup':'{}','skybound-save-version':'1','skybound-onboarding-v1':'{"phase":"welcome","seen":0}'}
  assert.deepEqual(await old.evaluate(()=>({...localStorage})),fresh,'reset from version '+version)
  await old.evaluate(()=>localStorage.setItem('skybound-badges-v1','{"dash":3}'))
  await old.reload()

@@ -8,6 +8,7 @@ import { lavaLevel } from '../worlds/shared/lava.js'
 import { gravityFor, hardFall } from './flight-limits.js'
 import { toast } from '../ui/hud.js'
 import { footfall } from './gait.js'
+import { play } from '../effects/sound.js'
 import * as T from 'three'
 
 // How the body swings out from a wall as a wall run starts and ends.
@@ -96,6 +97,7 @@ export function createLocomotion({
       if (pos.distanceTo(new T.Vector3(p.x, p.y, p.z)) < (region.rift ? 5.4 : 7.5)) {
         race.summitStage++
         race.summitSave = race.checkpoint = p
+        play('checkpoint')
         toast(p.name + '  ' + race.summitStage + ' / 5')
       }
     }

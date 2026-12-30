@@ -6,6 +6,7 @@ import { studio } from './studio.js'
 import { createGuideCard } from './guide-card.js'
 import { marks } from './gear.js'
 import { wrapMedal } from './badge.js'
+import { play } from '../effects/sound.js'
 import '../../styles/wardrobe.css'
 import { fileCounts, worldProgress } from '../worlds/format/progress.js'
 import { accessible, legacyCount, nextWorld, worlds } from '../worlds/registry.js'
@@ -405,6 +406,8 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     preview ??= studio(rows)
     stock()
     dialog.showModal()
+    // The button's own click comes first.
+    play('bag_open', { delay: 0.05 })
     tab(page, fresh)
   }
   function hideNotice() {
@@ -449,6 +452,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     clearTimeout(noticeTimer)
     $('unlocked').hidden = false
     noticeTimer = setTimeout(hideNotice, 4600)
+    play('reward')
   }
   const prompt = $('resetPrompt')
   $('resetProgress').onclick = () => prompt.showModal()
@@ -457,7 +461,10 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     prompt.close()
     eraseAll()
   }
-  dialog.onclose = resume
+  dialog.onclose = () => {
+    play('bag_close', { delay: 0.05 })
+    resume()
+  }
   function eraseAll() {
     try {
       localStorage.removeItem(key)

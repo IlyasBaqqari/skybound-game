@@ -1,4 +1,5 @@
-import { print, read, slug, write } from '../worlds/format/format.js'
+import { print, read, slug, write, writeMusic } from '../worlds/format/format.js'
+import music from '../worlds/music.json'
 import { fromTemplate } from './templates/index.js'
 import { dropWorld, registerWorld, setOrder, worlds } from '../worlds/registry.js'
 
@@ -122,6 +123,14 @@ export function createFiles() {
       seen.delete(file.id)
       await files.save(read(file))
       return fileKey(file.id)
+    },
+    // An original has no file, so the game's list of music keeps its choice. `key` is from
+    // `originalKey`.
+    async saveMusic(key, draft) {
+      const choice = JSON.stringify(writeMusic(draft))
+      if (choice === JSON.stringify(music.originals[key] ?? {})) return
+      await send('music', { key, choice: JSON.parse(choice) })
+      music.originals[key] = JSON.parse(choice)
     },
     async presets() {
       const response = await fetch('/__studio/presets')

@@ -1,0 +1,44 @@
+{
+  "usual": {
+    "highland": "highland",
+    "rift": "canyon",
+    "isles": "coast"
+  },
+  "places": {
+    "highland": {
+      "title": "Highland breeze",
+      "every": [6, 18]
+    },
+    "canyon": {
+      "title": "Dry canyon",
+      "every": [7, 20]
+    },
+    "coast": {
+      "title": "Island shore",
+      "every": [7, 20]
+    },
+    "forest": {
+      "title": "Forest",
+      "every": [5, 15]
+    },
+    "night": {
+      "title": "Night",
+      "every": [7, 20]
+    },
+    "snow": {
+      "title": "Snowy peaks",
+      "every": [6, 16]
+    },
+    "cave": {
+      "title": "Cave",
+      "every": [3, 10]
+    },
+    "storm": {
+      "title": "Rain and thunder",
+      "every": [10, 28]
+    },
+    "none": {
+      "title": "None"
+    }
+  }
+}
