@@ -97,7 +97,8 @@ export function createCharging({
   abilities.onStage = (stage) => {
     chargeFX.step(stage)
     jolt = 1
-    play(stage === 1 ? 'stage_one' : 'stage_two')
+    const kind = abilities.armed === 'dash' ? 'dash_' : 'stage_'
+    play(kind + (stage === 1 ? 'one' : 'two'))
   }
   // Four seconds of light gravity, on the ground or in the air.
   function pressFlow() {
@@ -233,7 +234,7 @@ export function createCharging({
       return
     }
     spendBank()
-    play('power_lost')
+    play('jump_faded')
     notice('Banked jump lost', 0.9, true)
   }
   // Spent while it still counts as banked, so a borrowed power isn't taken in its place.

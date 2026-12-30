@@ -3,10 +3,11 @@
 import '../../styles/sound-picker.css'
 import { banks, useBank } from '../effects/sound.js'
 
-const KEY = 'skybound-dev-sound-bank',
-  FIRST = 'kinetic',
+// A new key, so everyone starts on the mix once.
+const KEY = 'skybound-dev-sound-mix',
+  FIRST = 'mix',
   OFF = 'off'
-const choices = [...banks, OFF]
+const choices = [FIRST, ...banks.filter((name) => name !== FIRST), OFF]
 const title = (name) =>
   name.replace(/(^|_)(.)/g, (_, gap, letter) => (gap && ' ') + letter.toUpperCase())
 

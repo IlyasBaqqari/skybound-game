@@ -8,6 +8,7 @@ const SOUNDS = [
   ['[data-locked]', 'denied'],
   ['#resume,#puzzleDone', 'resume'],
   ['#back,#stay,#cancelReset,[aria-label^=Close],[aria-label^=Back]', 'back'],
+  ['#levels,#progress,#settings', 'open'],
   ['#kitTabs button', 'tab'],
   // Gear plays its own when it's swapped, as a number key can swap it too.
   ['#looks .kitPick,#patterns .kitPick', 'outfit'],

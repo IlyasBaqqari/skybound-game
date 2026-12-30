@@ -23,8 +23,7 @@ const FLOW = { climb: 7, round: 7, quiet: 0.4, full: 10 }
 
 let context, out, sounds, wanted
 const last = new Map(),
-  streaks = new Map(),
-  held = new Map()
+  streaks = new Map()
 
 function start() {
   context = new AudioContext({ sampleRate: 48000 })
@@ -52,26 +51,38 @@ function start() {
   })
 }
 
+// Loads one MP3 and its list of sounds, ready to play from.
+export async function loadSounds(url, list) {
+  if (!context) start()
+  const response = await fetch(url),
+    buffer = await context.decodeAudioData(await response.arrayBuffer())
+  // Browsers add different amounts of silence to the front of an MP3. A click at a known
+  // time shows how much.
+  const [marker] = list.marker[0],
+    found = buffer.getChannelData(0).findIndex((level) => Math.abs(level) > 0.2)
+  return { buffer, list, shift: found / buffer.sampleRate - marker, held: new Map() }
+}
+
+// Stops every loop still going in what `loadSounds` gave.
+export function silence(set) {
+  for (const loop of set?.held.values() ?? []) loop.source.stop()
+  set?.held.clear()
+}
+
+// Whether sound has been turned off.
+export const muted = () => wanted !== undefined && !banks.includes(wanted)
+
 // Loads a bank and drops the last one. Call it with nothing to turn sound off. The first call
 // holds the page for a moment while audio starts, so make it while the screen is covered.
 export async function useBank(name) {
   if (name === wanted) return
   wanted = name
+  silence(sounds)
   sounds = null
-  for (const loop of held.values()) loop.source.stop()
-  held.clear()
   if (!banks.includes(name)) return
   try {
-    if (!context) start()
-    const response = await fetch(files[folder + name + '.mp3']),
-      buffer = await context.decodeAudioData(await response.arrayBuffer())
-    if (wanted !== name) return
-    // Browsers add different amounts of silence to the front of an MP3. A click at a known
-    // time shows how much.
-    const list = lists[folder + name + '.json'],
-      [marker] = list.marker[0],
-      found = buffer.getChannelData(0).findIndex((level) => Math.abs(level) > 0.2)
-    sounds = { buffer, list, shift: found / buffer.sampleRate - marker }
+    const loaded = await loadSounds(files[folder + name + '.mp3'], lists[folder + name + '.json'])
+    if (wanted === name) sounds = loaded
   } catch (error) {
     console.warn('No sound', error)
   }
@@ -85,13 +96,26 @@ function awake() {
   return true
 }
 
-function voice(rate) {
+function voice(set, rate) {
   const source = context.createBufferSource(),
     gain = context.createGain()
-  source.buffer = sounds.buffer
+  source.buffer = set.buffer
   source.playbackRate.value = rate
   source.connect(gain).connect(out)
-  return { source, gain: gain.gain }
+  return { source, gain: gain.gain, node: gain }
+}
+
+// Plays one sound from a set of its own, from a side: -1 is left and 1 is right.
+export function playFrom(set, id, { gain = 1, rate = 1, pan = 0 } = {}) {
+  if (context.state !== 'running') return
+  const [from, length] = set.list[id][0],
+    { source, gain: level, node } = voice(set, rate),
+    side = context.createStereoPanner()
+  side.pan.value = pan
+  node.disconnect()
+  node.connect(side).connect(out)
+  level.value = gain
+  source.start(0, from + set.shift, length)
 }
 
 export function play(id, { gain = 1, rate = 1, delay = 0 } = {}) {
@@ -106,7 +130,7 @@ export function play(id, { gain = 1, rate = 1, delay = 0 } = {}) {
   last.set(id, { at: now + delay, take })
   const drift = takes.length > 1 ? 1 + (Math.random() * 2 - 1) * DRIFT : 1,
     [from, length] = takes[take],
-    { source, gain: level } = voice(rate * drift)
+    { source, gain: level } = voice(sounds, rate * drift)
   level.value = gain
   source.start(now + delay, from + sounds.shift, length)
 }
@@ -130,38 +154,45 @@ export function playStreak(id) {
 }
 
 // Keeps a loop going. Call it every frame. It fades out by itself once the calls stop, so
-// pausing the game silences it too.
-export function hold(id, level = 1, rate = 1) {
-  if (!sounds || context.state !== 'running') return
-  const now = context.currentTime
+// pausing the game silences it too. `fade` is how slowly it goes, in seconds.
+export function hold(id, level = 1, rate = 1, fade = 0.08) {
+  if (sounds) holdFrom(sounds, id, { level, rate, fade })
+}
+
+// The same for a loop from any set. `ease` is how slowly it changes, in seconds, and `part` is how
+// far through the loop it starts.
+export function holdFrom(set, id, { level = 1, rate = 1, fade = 0.08, ease = 0.05, part = 0 }) {
+  if (context.state !== 'running') return
+  const { held, list, shift } = set,
+    now = context.currentTime
   let loop = held.get(id)
   if (!loop) {
-    if (level < 0.01 || !sounds.list[id]) return
-    const [from, length] = sounds.list[id][0]
-    loop = voice(rate)
+    if (level < 0.01 || !list[id]) return
+    const [from, length] = list[id][0]
+    loop = voice(set, rate)
     const { source } = loop
     source.loop = true
-    source.loopStart = from + sounds.shift
+    source.loopStart = from + shift
     source.loopEnd = source.loopStart + length
     loop.gain.value = 0
     source.onended = () => held.get(id)?.source === source && held.delete(id)
-    source.start(now, source.loopStart)
+    source.start(now, source.loopStart + part * length)
     held.set(id, loop)
   }
   loop.source.playbackRate.setTargetAtTime(rate, now, 0.05)
   loop.gain.cancelScheduledValues(now)
-  loop.gain.setTargetAtTime(level, now, 0.05)
-  loop.gain.setTargetAtTime(0, now + 0.15, 0.08)
-  loop.source.stop(now + 0.7)
+  loop.gain.setTargetAtTime(level, now, ease)
+  loop.gain.setTargetAtTime(0, now + 0.15, fade)
+  loop.source.stop(now + 0.15 + fade * 7)
 }
 
 // Cuts a loop short, so it doesn't run on into whatever ended it.
 export function stop(id) {
-  const loop = held.get(id)
+  const loop = sounds?.held.get(id)
   if (!loop) return
   const now = context.currentTime
   loop.gain.cancelScheduledValues(now)
   loop.gain.setTargetAtTime(0, now, 0.01)
   loop.source.stop(now + 0.08)
-  held.delete(id)
+  sounds.held.delete(id)
 }

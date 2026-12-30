@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mechanics } from '../core/mechanics.js'
 import { RUN, WALK } from '../player/speeds.js'
 import { hold, play, stop } from './sound.js'
 
@@ -15,8 +16,12 @@ const LANDING = { step: 3, heavy: 13, full: 26 }
 const WATER = { hop: 9, medium: 13, deep: 22 }
 // Falling in faster than this takes them under, and they come up again.
 const UNDER = 4
+// How loud each footfall is in a Super Run, as there are about eleven a second.
+const SPRINT = 0.7
 // Wind starts just above a run and is at its loudest here.
 const FAST = 42
+// How slowly a power's own noise dies away once it's over.
+const EASE = 0.3
 
 // Watches the runner once a frame and sounds what changed. Things that happen at a single
 // place in the code, such as a jump, are played from there instead.
@@ -27,6 +32,7 @@ export function createMovementSounds({
   abilities,
   transition,
   fieldFloor,
+  seaFloor,
   groundTint,
   water,
 }) {
@@ -59,6 +65,8 @@ export function createMovementSounds({
   // Open ground is told apart by its colour, so painted ground sounds right too.
   function underfoot() {
     const { ground } = player
+    // Only a Super Run stands on the sea.
+    if (ground === seaFloor) return 'water'
     if (ground === fieldFloor && !ground.piece) {
       const { x, y, z } = pos
       if (water.wet(x, z) && water.waterAt(x, z) - y > 0.03) return 'water'
@@ -114,16 +122,20 @@ export function createMovementSounds({
       const { falling } = was
       if (falling < LANDING.step) return
       const weight = smoothstep(falling, LANDING.heavy, LANDING.full)
-      if (surface === 'water') splash(falling)
+      if (surface === 'water' && now.surfing)
+        play('run_splash', { gain: clamp(0.35 + falling / 25, 0, 1) })
+      else if (surface === 'water') splash(falling)
       else play('land_' + surface, { gain: clamp(0.3 + falling / 25, 0, 1) })
       if (weight > 0.05) play('land_heavy', { gain: 0.25 + 0.75 * weight })
     } else if (now.turning && !was.turning) play('skid')
-    else if (stepped && speed > 1 && !now.surfing && !player.sliding)
+    else if (stepped && now.surfing)
+      play(surface === 'water' ? 'run_skim' : 'step_' + surface, { gain: SPRINT })
+    else if (stepped && speed > 1 && !player.sliding)
       play('step_' + surface, { gain: clamp(0.4 + (0.6 * speed) / RUN, 0, 1) })
   }
 
   function powerSounds(now) {
-    if (now.surfing !== was.surfing) play(now.surfing ? 'run_start' : 'run_end')
+    if (!now.surfing && was.surfing) play('run_end')
     if (now.full && !was.full) play('flow_full')
     if (!now.flow && was.flow) play('flow_end')
     if (now.banked && !was.banked) play('jump_banked')
@@ -145,17 +157,27 @@ export function createMovementSounds({
   }
 
   function loops(now, speed) {
-    const { hover, airCharge, flowTime } = powerState
+    const { hover, airCharge, banked, flowTime } = powerState
     const rush = clamp((Math.hypot(speed, player.vy) - RUN) / (FAST - RUN), 0, 1)
     if (now.flight) airborne(now)
     else if (rush) hold('wind', rush, 0.85 + 0.35 * rush)
     if (player.sliding && now.ground)
       hold('slide', clamp(speed / WALK, 0, 1), clamp(0.8 + speed / 60, 0.8, 1.3))
-    if (now.surfing) hold('super_run', now.ground ? 1 : 0.5)
-    if (hover || airCharge)
-      hold('charge', 0.35 + 0.65 * abilities.fraction, 0.75 + 0.95 * abilities.fraction)
-    else stop('charge')
-    if (flowTime > 0) hold('flow_hum')
+    if (now.surfing) {
+      hold('super_run', now.ground ? 1 : 0.5, 1, EASE)
+      if (now.ground && underfoot() === 'water') hold('run_spray', 1, 1, EASE)
+    }
+    const winding = (hover || airCharge) && (abilities.armed === 'dash' ? 'charge_dash' : 'charge')
+    for (const id of ['charge', 'charge_dash'])
+      if (id === winding)
+        hold(id, 0.35 + 0.65 * abilities.fraction, 0.75 + 0.95 * abilities.fraction)
+      else stop(id)
+    // A saved jump sinks away as its time runs out.
+    if (banked) {
+      const left = clamp(banked / mechanics.superJump.bankTime, 0, 1)
+      hold('jump_held', 0.3 + 0.7 * left, 0.8 + 0.2 * left)
+    }
+    if (flowTime > 0) hold('flow_hum', 1, 1, EASE)
   }
 
   return function step() {

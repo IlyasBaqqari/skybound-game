@@ -926,6 +926,7 @@ const movementSounds = createMovementSounds({
   abilities,
   transition,
   fieldFloor,
+  seaFloor,
   groundTint: (x, z, out) => tint(x, z, out),
   water,
 })

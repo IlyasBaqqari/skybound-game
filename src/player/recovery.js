@@ -1,9 +1,13 @@
-import { OPEN_SUIT, OPEN_CHUTE } from './flight-limits.js'
+import { OPEN_SUIT, OPEN_CHUTE, hardFall } from './flight-limits.js'
 import { hideFlow } from '../ui/flow-text.js'
 import { createRagdoll, HIP_HEIGHT } from './ragdoll.js'
 import { mechanics } from '../core/mechanics.js'
 import { play } from '../effects/sound.js'
 import * as T from 'three'
+
+// How much harder than the gentlest crash a fall sounds, as multiples of the drop that causes one.
+// It's all there by `full`, and a longer fall moves more ground from `deep` to `deepest`.
+const CRASH = { full: 3, deep: 1.5, deepest: 5 }
 
 export function createRecovery({
   player,
@@ -75,6 +79,15 @@ export function createRecovery({
         : Math.hypot(x - peakX, z - peakZ) < 144
   }
 
+  // `drop` is how far they fell, in metres.
+  function hitGround(drop) {
+    const over = drop / hardFall(powerState),
+      weight = T.MathUtils.smoothstep(over, 1, CRASH.full),
+      deep = T.MathUtils.smoothstep(over, CRASH.deep, CRASH.deepest)
+    play('crash', { gain: 0.5 + 0.5 * weight, rate: 1.08 - 0.13 * weight })
+    if (deep) play('crash_deep', { gain: 0.25 + 0.75 * deep })
+  }
+
   // Falls tumble, lava sinks, and a Super Run into a wall goes off like a bomb.
   function wreck(cause = 'fall', facing = null) {
     if (race.won) return
@@ -100,7 +113,8 @@ export function createRecovery({
     player.crash = { time: 0, burning, burst, out, floor }
     if (!burst) ragdoll.pose()
     if (burst) body.visible = false
-    play(burning ? 'lava' : burst ? 'blast' : 'crash')
+    if (burning || burst) play(burning ? 'lava' : 'blast')
+    else hitGround(player.apex - floor)
     player.vx = player.vy = player.vz = 0
     effects.flowFlash = powerState.surfTime = 0
     feedback(burning ? 'Lava' : burst ? 'Wall hit' : 'Hard landing', 1.45)
