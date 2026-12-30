@@ -220,7 +220,8 @@ body{--bar:36px}
 #toast{position:absolute;top:21%;left:50%;transform:translateX(-50%);font:var(--title);font-size:32px;white-space:nowrap;-webkit-text-stroke:4px #10272fa6;paint-order:stroke fill}
 
 /* Light round the edge of the screen: a power at work, a Flow Charge, a crash. */
-#aura,#powerGlow{box-shadow:inset 0 0 11vmin 1.3vmin currentColor;opacity:.84}
+#aura{box-shadow:inset 0 0 11vmin 1.3vmin currentColor;opacity:.84}
+#powerGlow{box-shadow:inset 0 0 17vmin 3.2vmin currentColor}
 #boost{box-shadow:inset 0 0 12vmin 2vmin #5ed77ac9;background:#4dd2740a;opacity:0}
 #boost.injured{box-shadow:inset 0 0 14vmin 3vmin #f21a32d6;background:#ff203329}
 #boost.injured.burning{background:radial-gradient(ellipse at center,transparent 20%,#eb45265c 55%,#ef8d2a 100%);box-shadow:inset 0 -9vh 22vh #e93916;animation:scorch .25s ease-in-out infinite alternate}
