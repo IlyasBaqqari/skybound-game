@@ -8,8 +8,12 @@ export const autoRunKey = 'skybound-auto-run'
 export const showKeysKey = 'skybound-show-keys'
 export const swapSidesKey = 'skybound-swap-sides'
 export const firstPersonKey = 'skybound-first-person'
+export const soundVolumeKey = 'skybound-sound-volume'
+export const musicVolumeKey = 'skybound-music-volume'
 export const isChoice = (key) =>
-  [autoRunKey, showKeysKey, swapSidesKey, firstPersonKey].includes(key)
+  [autoRunKey, showKeysKey, swapSidesKey, firstPersonKey, soundVolumeKey, musicVolumeKey].includes(
+    key,
+  )
 
 // The developer tools keep their own keys under dev-, which aren't the game's.
 export const isGameKey = (key) => /^(skybound|valley)-(?!dev-)/.test(key)

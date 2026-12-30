@@ -32,12 +32,11 @@ import { flightGear } from './cosmetics/flight-gear.js'
 import { createBlast } from './effects/blast.js'
 import { createBoom } from './effects/boom.js'
 import { chargeEffect, flowAura } from './effects/charge.js'
-import { useBank } from './effects/sound.js'
+import { loadEffects } from './effects/sound.js'
 import { createAmbience } from './effects/ambience.js'
 import { createMovementSounds } from './effects/movement-sounds.js'
 import { createUiSounds } from './ui/ui-sounds.js'
-// Temporary, until one bank of sounds is chosen.
-import { chosenBank, createSoundPicker } from './ui/sound-picker.js'
+import { createVolumeSliders } from './ui/volume-sliders.js'
 import { createEquipment } from './player/equipment.js'
 import { createFinds } from './progression/finds.js'
 import { createSpares } from './progression/spares.js'
@@ -939,7 +938,7 @@ const ambience = createAmbience({
   water,
 })
 createUiSounds()
-if (!inStudio) createSoundPicker($('overlay'))
+createVolumeSliders($)
 const { animate, render } = createRender({
   actor,
   region,
@@ -1075,7 +1074,7 @@ function build(value) {
   buildWorld(value)
   pace.reset()
   if (session.studio) return
-  useBank(chosenBank())
+  loadEffects()
   renderer.compileAsync(scene, camera).then(() => {
     for (const program of renderer.info.programs) program.getUniforms()
   })

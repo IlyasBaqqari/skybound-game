@@ -1,13 +1,8 @@
-// Plays the game's sounds. A bank is one MP3 holding every sound, and a list of where each one
-// starts and how long it lasts. `tools/sounds` makes both, and sets how loud each sound is.
-const files = import.meta.glob('../../assets/sounds/*.mp3', {
-    query: '?url',
-    import: 'default',
-    eager: true,
-  }),
-  lists = import.meta.glob('../../assets/sounds/*.json', { import: 'default', eager: true })
-const folder = '../../assets/sounds/'
-export const banks = Object.keys(lists).map((path) => path.slice(folder.length, -'.json'.length))
+// Plays the game's sounds. They're all in one MP3, with a list of where each one starts and how
+// long it lasts. `tools/sounds` makes both, and sets how loud each sound is.
+import list from '../../assets/sounds/effects.json'
+import file from '../../assets/sounds/effects.mp3?url'
+import { gainOf, onVolume } from './volume.js'
 
 // The same sound can't start twice within this many seconds.
 const APART = 0.03
@@ -21,7 +16,7 @@ const STREAK = { gap: 0.9, rise: 0.035, most: 6 }
 // and at its loudest by `full`.
 const FLOW = { climb: 7, round: 7, quiet: 0.4, full: 10 }
 
-let context, out, sounds, wanted
+let context, out, sounds, loading
 const last = new Map(),
   streaks = new Map()
 
@@ -39,7 +34,10 @@ function start() {
     return over < 0 ? x : Math.sign(x) * (knee + (1 - knee) * Math.tanh(over / (1 - knee)))
   })
   drive.connect(limit).connect(context.destination)
-  out = drive
+  out = context.createGain()
+  out.gain.value = gainOf('sound')
+  out.connect(drive)
+  onVolume('sound', () => out.gain.setTargetAtTime(gainOf('sound'), context.currentTime, 0.02))
   // Browsers keep sound off until the page has been used.
   const wake = () => {
     if (context.state !== 'running' && !document.hidden) context.resume().catch(() => {})
@@ -69,27 +67,23 @@ export function silence(set) {
   set?.held.clear()
 }
 
-// Whether sound has been turned off.
-export const muted = () => wanted !== undefined && !banks.includes(wanted)
+// Whether the player has turned the sound right down.
+export const muted = () => !gainOf('sound')
 
-// Loads a bank and drops the last one. Call it with nothing to turn sound off. The first call
-// holds the page for a moment while audio starts, so make it while the screen is covered.
-export async function useBank(name) {
-  if (name === wanted) return
-  wanted = name
-  silence(sounds)
-  sounds = null
-  if (!banks.includes(name)) return
+// Loads the sound effects, once. It holds the page for a moment while audio starts, so call it
+// while the screen is covered.
+export async function loadEffects() {
+  if (loading) return
+  loading = true
   try {
-    const loaded = await loadSounds(files[folder + name + '.mp3'], lists[folder + name + '.json'])
-    if (wanted === name) sounds = loaded
+    sounds = await loadSounds(file, list)
   } catch (error) {
     console.warn('No sound', error)
   }
 }
 
 function awake() {
-  if (!sounds || document.hidden) return false
+  if (!sounds || muted() || document.hidden) return false
   if (context.state === 'running') return true
   if (!navigator.userActivation?.isActive) return false
   context.resume().catch(() => {})
@@ -156,7 +150,7 @@ export function playStreak(id) {
 // Keeps a loop going. Call it every frame. It fades out by itself once the calls stop, so
 // pausing the game silences it too. `fade` is how slowly it goes, in seconds.
 export function hold(id, level = 1, rate = 1, fade = 0.08) {
-  if (sounds) holdFrom(sounds, id, { level, rate, fade })
+  if (sounds && !muted()) holdFrom(sounds, id, { level, rate, fade })
 }
 
 // The same for a loop from any set. `ease` is how slowly it changes, in seconds, and `part` is how

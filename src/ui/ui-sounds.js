@@ -29,6 +29,10 @@ export function createUiSounds() {
     },
     true,
   )
+  // Each step of a slider clicks at the volume it has just been set to.
+  document.addEventListener('input', (event) => {
+    if (event.target.matches('.slider input')) play('click')
+  })
   // Escape closes any window.
   document.addEventListener('cancel', () => play('back'), true)
 }
