@@ -7,14 +7,15 @@
 /* Slow rays behind the item. */
 .guideArt i{position:absolute;left:50%;top:50%;width:640px;height:640px;margin:-320px;opacity:.34;background:repeating-conic-gradient(var(--tint) 0 7deg,transparent 7deg 24deg);mask:radial-gradient(circle,#000 8%,transparent 54%);transition:opacity .5s}
 .revealing:not(.opened) .guideArt i{opacity:0}
-.revealing .guideArt{height:min(52dvh,380px)}
+/* No taller than the picture is at the card's width, so nothing is cut short of the card's edge. */
+.revealing .guideArt{height:min(52dvh,324px,68dvw)}
 .power .guideArt{height:clamp(92px,18dvh,150px)}
 /* Three badge levels are a lot to list, so a power's guide is set smaller. */
 #guideCard.power h2{font-size:38px}
 #guideCard.power p{font-size:15px}
 #guideCard.power ul{gap:4px;margin-top:11px}
 #guideCard.power li{padding:5px 10px;gap:11px;border-radius:10px;font-size:14px;line-height:1.22}
-#guideCard.power kbd{padding:2px 8px;font-size:13px;border-radius:7px}
+#guideCard.power kbd{padding-inline:8px;font-size:13px;border-radius:7px}
 #guideCard.power .guideLevel{gap:6px;margin-top:4px;padding:0 2px;font-size:14px}
 #guideCard.power .guideLevel:first-child{margin-top:0}
 .power .guideLevel svg{width:19px;height:19px}
@@ -26,12 +27,15 @@
 }
 .guideArt .medal{position:absolute;left:50%;top:50%;width:112px;margin:-56px;filter:drop-shadow(0 10px 18px #0a1c2680)}
 @media(max-height:700px){.guideArt .medal{width:80px;margin:-40px}}
-.guideTitle{padding:0 24px}
+.guideTitle{display:grid;grid-template-rows:1fr}
+.guideTitle>div{min-height:0;overflow:hidden;padding:0 24px}
 .guideTitle small{color:var(--tint);text-transform:uppercase;letter-spacing:2px;font-size:13px;font-weight:800}
 #guideCard h2{text-transform:uppercase;margin:2px 0 4px;font:italic 800 44px/1 'Barlow Condensed';letter-spacing:.6px}
 #guideCard p{margin:0;line-height:1.35;color:#ebe7dc}
-.revealing .guideTitle{padding-bottom:26px;opacity:0;transform:translateY(16px) scale(.9)}
-.revealing.opened .guideTitle{opacity:1;transform:none;transition:opacity .4s .65s,transform .5s .65s cubic-bezier(.2,1.4,.4,1)}
+/* The card is only as big as the crate until the crate has gone, then opens for the name. */
+.revealing .guideTitle{grid-template-rows:0fr;opacity:0;transform:translateY(16px) scale(.9)}
+#guideCard.revealing p{padding-bottom:26px}
+.revealing.opened .guideTitle{grid-template-rows:1fr;opacity:1;transform:none;transition:grid-template-rows .4s .9s cubic-bezier(.3,0,.2,1),opacity .4s 1s,transform .5s 1s cubic-bezier(.2,1.4,.4,1)}
 .guideHow{display:grid;grid-template-rows:1fr;transition:grid-template-rows .5s cubic-bezier(.3,0,.2,1)}
 .guideHow>div{min-height:0;overflow:hidden;padding:0 22px}
 .revealing .guideHow{grid-template-rows:0fr;visibility:hidden}
@@ -41,7 +45,8 @@
 #guideCard .guideLevel:first-child{margin-top:0}
 .guideLevel svg{width:22px;height:22px;fill:none;stroke:white;stroke-width:2.2;stroke-linecap:round}
 .guideLevel .shield{fill:#10262c;stroke:var(--tint)}
-#guideCard kbd{margin:0;padding:4px 9px;text-align:center;font-size:14px;color:#10242a;background:var(--tint);border:0;border-radius:8px;white-space:nowrap}
+/* A capital sits low in its line, so a little space below centres it. */
+#guideCard kbd{margin:0;padding:0 9px 1px;text-align:center;font-size:14px;color:#10242a;background:var(--tint);border:0;border-radius:8px;white-space:nowrap}
 #guideCard button{width:100%;height:46px;margin:16px 0 22px;color:#10242a;background:var(--tint);font-weight:800;font-size:17px;box-shadow:none}
 @media(prefers-reduced-motion:no-preference){
  .guideArt i{animation:guideRays 40s linear infinite}

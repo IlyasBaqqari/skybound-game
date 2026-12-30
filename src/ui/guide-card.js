@@ -79,7 +79,7 @@ export function createGuideCard(getShowcase, badges) {
   dialog.setAttribute('aria-labelledby', 'guideName')
   dialog.innerHTML =
     '<div class="guideArt"><i></i><canvas width="760" height="560"></canvas><span class="medal"></span></div>' +
-    '<div class="guideTitle"><small></small><h2 id="guideName"></h2><p></p></div>' +
+    '<div class="guideTitle"><div><small></small><h2 id="guideName"></h2><p></p></div></div>' +
     '<div class="guideHow"><div><ul></ul><button>Got it</button></div></div>'
   document.body.append(dialog)
   const find = (selector) => dialog.querySelector(selector)
