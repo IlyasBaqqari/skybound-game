@@ -24,6 +24,7 @@ export function createRecovery({
   transition,
   spray,
   takeoff,
+  collect,
   chase,
   park,
   abilities,
@@ -170,6 +171,7 @@ export function createRecovery({
     effects.victoryLeft = 0
     spray.clear()
     takeoff.clear()
+    collect.clear()
     calmFlow()
     chase.bankPitch = 0
     park.reset()

@@ -58,6 +58,7 @@ export function createTide(
   turnsAway,
   light,
   speedAura,
+  collect,
 ) {
   const group = new T.Group()
   scene.add(group)
@@ -365,6 +366,7 @@ export function createTide(
           theme.bits |= 1 << o.i
           keep(o.i)
           o.root.visible = false
+          collect?.(v, theme.tint)
           refresh(o.i)
         } else if (ready(o)) collectRun(o)
       }

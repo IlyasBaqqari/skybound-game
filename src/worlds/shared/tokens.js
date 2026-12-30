@@ -9,6 +9,9 @@ import { rounded } from '../../core/shapes.js'
 // Everything the runner collects belongs to one family: cushioned enamel in a
 // raised rim, with a rounded emblem standing proud of both faces.
 const { PI, sin, cos } = Math
+// A ring outside any named area, and every Flow bolt.
+export const ringColor = '#ffbb00',
+  boltColor = 0x9dff45
 
 // Give a shape one vertex shade, ready to merge. Shades multiply the material.
 function shaded(geometry, shade = 1) {

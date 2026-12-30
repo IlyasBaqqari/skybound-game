@@ -2,12 +2,12 @@ import { isleSites, sliceGeometry } from '../solara-isles/isles.js'
 import { riftSites } from '../saffron-rift/rift.js'
 import { yards } from '../highland-park/valley.js'
 import * as T from 'three'
-import { coinMaker, enamel, ringMaker } from './tokens.js'
+import { coinMaker, enamel, ringColor, ringMaker } from './tokens.js'
 
 export function createCollections() {
   const makeRing = ringMaker(),
     makeCoin = coinMaker()
-  const ringGeometry = makeRing('#ffbb00')
+  const ringGeometry = makeRing(ringColor)
   // One material covers every ring and coin. Each area dyes its own shapes.
   const gold = enamel(0xffffff, 0.34)
   // Heights use the same diagonal split as the rendered grid.
@@ -45,9 +45,9 @@ export function createCollections() {
       geometry = makeRing(color)
     return { name, x, z, radius, color, geometry, material: gold, total: 0, found: 0 }
   })
-  const trails = { name: 'Trails', color: '#ffbb00', material: gold, total: 0, found: 0 }
+  const trails = { name: 'Trails', color: ringColor, material: gold, total: 0, found: 0 }
   const coinAreas = riftSites.map(([name, x, z, , radius, total], i) => {
-    const color = palette[i] || '#ffbb00'
+    const color = palette[i] || ringColor
     const geometry = makeCoin(color)
     return {
       name,

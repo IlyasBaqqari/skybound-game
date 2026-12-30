@@ -18,6 +18,7 @@ import { createTerrain } from './worlds/shared/terrain.js'
 import { createPlayer } from './player/state.js'
 import { waterSpray } from './effects/spray.js'
 import { createTakeoff } from './effects/takeoff.js'
+import { createCollect } from './effects/pickup-burst.js'
 import { createDamp } from './effects/damp.js'
 import { cutAhead } from './cosmetics/cutting.js'
 import { createFeedback } from './effects/feedback.js'
@@ -216,6 +217,7 @@ const bolts = []
 const abilities = new Abilities(world)
 const actor = createPlayer(avatar, abilities)
 const { player, powerState, pos } = actor
+const collect = createCollect(scene, pos)
 const tide = createTide(
   scene,
   () => {
@@ -227,6 +229,7 @@ const tide = createTide(
   (kind) => abilities.turnsAway(kind),
   avatar.light,
   avatar.speedAura,
+  (at, tint) => collect.take(at, tint, 'piece'),
 )
 const spares = createSpares({ region: terrain.region, session, abilities })
 const chargeFX = chargeEffect(runner, avatar.body, avatar.light, createBoom(scene))
@@ -367,6 +370,7 @@ const recovery = createRecovery({
   transition,
   spray,
   takeoff,
+  collect,
   chase,
   park,
   abilities,
@@ -426,6 +430,7 @@ const pickupSystem = createPickups({
   controls,
   closet,
   finds,
+  collect,
 })
 const { takeRing, collectRings } = pickupSystem
 const gates = createGates({
@@ -647,6 +652,7 @@ const { step } = createSimulation({
   water,
   spray,
   takeoff,
+  collect,
   damp: createDamp({ scene, spray, avatar, pos, player, fieldFloor, surface, water }),
   fieldFloor,
   region,

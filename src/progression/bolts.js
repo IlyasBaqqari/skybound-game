@@ -1,9 +1,9 @@
 import * as T from 'three'
-import { boltShape, enamel } from '../worlds/shared/tokens.js'
+import { boltColor, boltShape, enamel } from '../worlds/shared/tokens.js'
 
 export function createBolts({ world, bolts }) {
   const shape = boltShape()
-  const lime = enamel(0x9dff45, 0.42)
+  const lime = enamel(boltColor, 0.42)
 
   function lightning(x, y, z) {
     const o = new T.Mesh(shape, lime)
