@@ -20,6 +20,10 @@ export const mechanics = {
     aside: 0.92,
     drift: 3,
   },
+  // Heading at a wall squarely enough, a runner faces it and pushes. Otherwise they slide along
+  // it. These are how much of their heading points at the wall when that starts and is complete,
+  // about 37 and 26 degrees off square.
+  brace: { from: 0.8, full: 0.9 },
   jump: {
     // Launch speeds. A faster run gives a flatter jump.
     walking: 10.3,

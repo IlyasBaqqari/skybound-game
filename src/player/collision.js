@@ -200,6 +200,7 @@ export function createCollision({
     if (!delta) return false
     const old = point[axis],
       { x, z } = point
+    flat.x = flat.z = 0
     point[axis] = T.MathUtils.clamp(old + delta, -region.limit, region.limit)
     let blocked = false
     for (const p of localPlatforms(point)) {
@@ -220,6 +221,10 @@ export function createCollision({
       if ((edge - old) * Math.sign(delta) >= -0.002) {
         point[axis] = edge
         blocked = true
+        if (p.radius) {
+          flat.x = (point.x - p.x) / extentOf(p, point)
+          flat.z = (point.z - p.z) / extentOf(p, point)
+        } else flat[axis] = -Math.sign(delta)
       }
     }
     struck.x = struck.z = 0
@@ -228,6 +233,9 @@ export function createCollision({
   // Stop at the walls of angled pieces, and slide along them. Corners between two take a
   // few goes. If there's no way out, the step isn't taken.
   const struck = { x: 0, z: 0 }
+  // The same for the straight and round ones.
+  const flat = { x: 0, z: 0 }
+  const extentOf = (p, point) => Math.hypot(point.x - p.x, point.z - p.z) || 1
   function pushOut(point, fromX, fromZ, allowStep) {
     let blocked = false
     for (let round = 0; round < 4; round++) {
@@ -279,11 +287,16 @@ export function createCollision({
     const angled = struck.x || struck.z
     if (hooks.impact?.(axis, delta, angled ? struck : null)) return
     effects.approach = Math.max(effects.approach, Math.hypot(player.vx, player.vz))
-    if (angled) stopInto(struck)
-    else if (axis === 'x') player.vx = 0
+    if (angled) {
+      stopInto(struck)
+      return
+    }
+    player.brace = flat.x || flat.z ? { ...flat } : null
+    if (axis === 'x') player.vx = 0
     else player.vz = 0
   }
   function stopInto(wall) {
+    player.brace = { x: wall.x, z: wall.z }
     const into = Math.min(0, player.vx * wall.x + player.vz * wall.z)
     player.vx -= wall.x * into
     player.vz -= wall.z * into

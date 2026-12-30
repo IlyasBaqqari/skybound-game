@@ -84,13 +84,19 @@ export function contactCurve(p, sprint) {
     return { p: c, nx, nz, tx: c.side * nz, tz: -c.side * nx }
   }
 }
+// Gives the direction out of the wall if it held them back.
 export function slideCurve(p, oldX, oldZ) {
+  let out = null
   for (const c of curves) {
     if (p.y >= c.y - 0.001 || !inCurve(c, p)) continue
     const old = hypot(oldX - c.x, oldZ - c.z)
-    const limit = old < c.r + 1 ? c.r - 0.231 : c.r + 2.231
-    const k = limit / hypot(p.x - c.x, p.z - c.z)
+    const within = old < c.r + 1,
+      limit = within ? c.r - 0.231 : c.r + 2.231,
+      away = hypot(p.x - c.x, p.z - c.z) * (within ? -1 : 1),
+      k = limit / Math.abs(away)
+    out = { x: (p.x - c.x) / away, z: (p.z - c.z) / away }
     p.x = c.x + (p.x - c.x) * k
     p.z = c.z + (p.z - c.z) * k
   }
+  return out
 }

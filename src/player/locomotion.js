@@ -395,14 +395,23 @@ export function createLocomotion({
       dt,
     )
   }
-  function poseRunner(dt) {
+  function poseRunner(dt, dx, dz) {
     tipToHill(dt)
     const velocity = Math.hypot(player.vx, player.vz)
     // Dropping down a face, they turn their back to it as in a slide.
     const { fall } = player
     const dropping = player.slipping && !player.ground
-    if (dropping || velocity > 0.2) {
-      const heading = dropping ? Math.atan2(-fall.x, -fall.z) : Math.atan2(-player.vx, -player.vz)
+    const push = dropping ? 0 : pushing(dx, dz)
+    if (dropping || push || velocity > 0.2) {
+      let { x, z } = dropping ? fall : { x: player.vx, z: player.vz }
+      if (push) {
+        // What's left of their speed runs along the wall, but they keep facing it.
+        const [ax, az] = squareUp(dx, dz),
+          share = (1 - push) / Math.max(1, velocity)
+        x = x * share + ax * push
+        z = z * share + az * push
+      }
+      const heading = Math.atan2(-x, -z)
       const angle = heading - runner.rotation.y
       runner.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * dt * 18
     }
@@ -479,6 +488,25 @@ export function createLocomotion({
     return hit.reachable ? hit : null
   }
 
+  // How squarely a direction points at the wall in the way, from 0 to 1.
+  function pushing(dx, dz) {
+    const { brace } = player,
+      { from, full } = mechanics.brace
+    if (!brace || powerState.surfTime || player.sliding || (player.runTime && !player.ground))
+      return 0
+    return T.MathUtils.smoothstep(-(brace.x * dx + brace.z * dz), from, full)
+  }
+  // Pushing against a wall aims straight at it, so none of the push turns into a drift along it.
+  function squareUp(dx, dz) {
+    const push = pushing(dx, dz)
+    if (!push) return [dx, dz]
+    const { x, z } = player.brace,
+      ax = T.MathUtils.lerp(dx, -x, push),
+      az = T.MathUtils.lerp(dz, -z, push),
+      size = Math.hypot(ax, az)
+    return [ax / size, az / size]
+  }
+
   function advanceTimers(dt, input) {
     if (input || player.buffer > 0) race.started = true
     if (race.started && session.mode && !race.won) race.elapsed += dt
@@ -523,7 +551,8 @@ export function createLocomotion({
       return
     }
     let speed = Math.hypot(player.vx, player.vz)
-    const alignment = speed ? (player.vx * dx + player.vz * dz) / speed : 1
+    const [ax, az] = squareUp(dx, dz)
+    const alignment = speed ? (player.vx * ax + player.vz * az) / speed : 1
     const sprint = controls.touchSprint || keys.has(controls.sprintKey)
     updatePace(dt, sprint, input, alignment, speed)
     const { walk, jog, run } = mechanics.movement
@@ -539,9 +568,9 @@ export function createLocomotion({
     } else if (powerState.surfTime > 0 && player.kickLock <= 0) {
       speed = steerSurf(dt, input, dx, dz)
     } else if (player.kickLock <= 0 && !player.ground) {
-      steerInAir(dt, input, dx, dz, speed, target, alignment)
+      steerInAir(dt, input, ax, az, speed, target, alignment)
     } else if (input && player.kickLock <= 0) {
-      steerOnGround(dt, input, dx, dz, speed, target, alignment, sprint)
+      steerOnGround(dt, input, ax, az, speed, target, alignment, sprint)
     } else if (player.kickLock <= 0) {
       const drag = Math.exp(-17 * dt)
       player.vx *= drag
@@ -615,10 +644,11 @@ export function createLocomotion({
         Math.abs(lastY - height(lastX, lastZ)) <= STEP_HEIGHT)
     // A slide already works out its speed over the map.
     const stride = player.sliding ? dt : projectStride(dt, follow, lastX, lastZ)
+    player.brace = null
     move('x', player.vx * stride)
     if (!player.crash) move('z', player.vz * stride)
     if (player.crash) return
-    if (curves.length) slideCurve(pos, lastX, lastZ)
+    if (curves.length) player.brace = slideCurve(pos, lastX, lastZ) ?? player.brace
     // Don't run back up a bank only to slide off it again, over and over. Jumping
     // onto one is fine, and slides back down. Decks above a bank are no part of it.
     if (player.ground && player.ground !== fieldFloor) player.repelled = false
@@ -706,7 +736,7 @@ export function createLocomotion({
       }
       finishLanding(floor)
     } else player.ground = null
-    poseRunner(dt)
+    poseRunner(dt, dx, dz)
     collectRings()
     player.camY = T.MathUtils.damp(
       player.camY,

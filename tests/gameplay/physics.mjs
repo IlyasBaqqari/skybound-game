@@ -168,6 +168,17 @@ function run(){
  setup(35,0,20);setTouchSprint(true);keys.add('KeyW');player.pace=1;player.vz=-15;tick(13)
  assert(player.ground===lip&&player.vz< -14.8&&!player.climb,'automatic step')
  platforms.pop();collision.indexPlatforms()
+ // Holding forward against a wall a little off square faces it and stays put, on foot or in a
+ // jump. Coming in at a real angle still slides along it.
+ {const wall={x:35,z:15,w:30,d:4,kind:'deck',y:24};platforms.push(wall);collision.indexPlatforms()
+ const press=(yaw,jump)=>{setup(35,0,18.2);player.yaw=runner.rotation.y=yaw;keys.add('KeyW');tick(60)
+ if(jump)player.buffer=.15;const {x}=pos;let turned=0
+ for(let i=0;i<36;i++){tick();turned=Math.max(turned,Math.abs(runner.rotation.y-yaw))}
+ return {turned,slid:Math.abs(pos.x-x)}}
+ for(const jump of [false,true]){
+ for(const yaw of [.1,-.2,.4]){const {turned,slid}=press(yaw,jump);assert(turned<.45&&slid<.03,'face a wall '+[yaw,jump,turned,slid])}
+ assert(press(1,jump).slid>1.5,'slide along a wall')}
+ platforms.pop();collision.indexPlatforms()}
  // Walking or running into a waist-high ledge climbs it, and never just lifts the runner onto it.
  {const deck={x:35,z:17,w:8,d:4,kind:'bridge',y:15.3};platforms.push(deck);collision.indexPlatforms()
  const walk=(y,n)=>{deck.y=y;setup(35,0,20.4);keys.add('KeyW');for(let i=0;i<n&&!player.climb;i++)tick()}

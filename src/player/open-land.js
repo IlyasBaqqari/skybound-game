@@ -90,6 +90,7 @@ export function createOpenLand({
     pos.x -= up.x * into
     pos.z -= up.z * into
     stopInto(up.x, up.z)
+    player.brace = { x: -up.x, z: -up.z }
     if (tooSteep(feet, lastX, lastZ)) {
       pos.x = lastX
       pos.z = lastZ

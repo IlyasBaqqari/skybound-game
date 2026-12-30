@@ -29,6 +29,8 @@ Steer in the air to curve your trajectory. Pressing back brakes gradually. Line 
 
 Jump from the edge of a platform or a downhill lip for extra height and distance. Step over rises up to 0.8 m. Walk or run into a ledge up to 1.4 m high to vault it. For a higher one, jump and hold forward, or just jump while facing it from close by: the runner reaches up and climbs any edge within 2.4 m of their feet. A vault takes priority over a wall kick.
 
+Push at a wall more or less head-on and the runner faces it and stays put. Come in at more of an angle to slide along it.
+
 Sprint and jump almost parallel to a tall wall to run along it for up to 1.3 seconds. Follow the mint markings and keep pressing forward around an inside bend. Jump near the wall to kick away once per flight.
 
 Open ground steeper than about 50° gives way, and steeper hills slide faster. Steer to drift across the slide, or jump to kick away from the hill. Past about 70° there is nothing to slide on, so you fall. Steep banks can't be climbed from the water, and jumping onto one slides you back in. Platforms, narrow ledges and Super Runs keep their grip. A Super Run that climbs onto a face too steep even for it ends there, and you slide or fall instead of crashing.

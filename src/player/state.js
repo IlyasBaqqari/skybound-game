@@ -65,6 +65,8 @@ export function createPlayer(avatar, abilities) {
     // Whether they're under a ledge that jump will catch, and how far their arms are up for it.
     reaching: false,
     armsUp: 0,
+    // The direction out of the wall that stopped them in the last step, if one did.
+    brace: null,
     pivot: null,
     // On ground too steep to stand on: whether it has given way, whether it is so
     // steep the runner is dropping down it, seconds spent on it so far, a spot that
