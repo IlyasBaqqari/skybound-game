@@ -32,7 +32,7 @@ export function createSurf({
     powerState.surfTime = 0
     startSurf(mechanics.superRun.duration)
     abilities.onTake?.(types.surf.color)
-    play('run_refill')
+    play('run_start')
   }
   // Only the marked fuel gates on Tidal Lift refill a run in progress.
   abilities.refuel = (item) => {

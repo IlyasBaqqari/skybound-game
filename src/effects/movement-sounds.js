@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RUN, WALK } from '../player/speeds.js'
-import { hold, play } from './sound.js'
+import { hold, play, stop } from './sound.js'
 
 const { clamp, smoothstep } = T.MathUtils
 
@@ -124,15 +124,18 @@ export function createMovementSounds({
   }
 
   // The air over whatever is holding them up. Faster air is louder and higher, and leaning into
-  // a turn loads the cloth.
+  // a turn loads the cloth. A paraglider is quiet until it's tipped forward.
   function airborne({ flight }) {
     const speed = Math.hypot(player.vx, player.vy, player.vz),
       load = 0.12 * Math.min(1, Math.abs(player.bank))
     if (flight === 'opening' || flight === 'glide') {
       const rush = clamp(speed / FAST, 0, 1)
       hold('wingsuit', 0.35 + 0.65 * rush, 0.8 + 0.35 * rush + load)
-    } else if (flight === 'land')
-      hold(player.dome ? 'parachute' : 'glider', clamp(0.55 + speed / 40, 0, 1), 0.92 + load)
+    } else if (flight === 'land') {
+      const dive = clamp(-player.lean, 0, 1)
+      if (player.dome) hold('parachute', clamp(0.55 + speed / 40, 0, 1), 0.92 + load)
+      else hold('glider', 0.28 + 0.67 * dive, 0.84 + 0.1 * dive + load)
+    }
   }
 
   function loops(now, speed) {
@@ -144,7 +147,8 @@ export function createMovementSounds({
       hold('slide', clamp(speed / WALK, 0, 1), clamp(0.8 + speed / 60, 0.8, 1.3))
     if (now.surfing) hold('super_run', now.ground ? 1 : 0.5)
     if (hover || airCharge)
-      hold('charge', 0.5 + 0.5 * abilities.fraction, 0.8 + 0.7 * abilities.fraction)
+      hold('charge', 0.35 + 0.65 * abilities.fraction, 0.75 + 0.95 * abilities.fraction)
+    else stop('charge')
     if (flowTime > 0) hold('flow_hum')
   }
 
