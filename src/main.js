@@ -33,6 +33,7 @@ import { createBlast } from './effects/blast.js'
 import { createBoom } from './effects/boom.js'
 import { chargeEffect, flowAura } from './effects/charge.js'
 import { useBank } from './effects/sound.js'
+import { createAmbience } from './effects/ambience.js'
 import { createMovementSounds } from './effects/movement-sounds.js'
 import { createUiSounds } from './ui/ui-sounds.js'
 // Temporary, until one bank of sounds is chosen.
@@ -930,6 +931,13 @@ const movementSounds = createMovementSounds({
   groundTint: (x, z, out) => tint(x, z, out),
   water,
 })
+const ambience = createAmbience({
+  player,
+  pos,
+  region,
+  climate: () => (region.file ? region.climate : navigation.climateFor(session.mode)),
+  water,
+})
 createUiSounds()
 if (!inStudio) createSoundPicker($('overlay'))
 const { animate, render } = createRender({
@@ -1178,6 +1186,7 @@ function frame(now) {
     while (steps-- > 0 && !session.paused) step(1 / 120)
     animate(now)
     movementSounds()
+    ambience(dt)
     finds.draw(now * 0.001, pos)
   }
 

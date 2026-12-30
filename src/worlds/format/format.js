@@ -1,3 +1,4 @@
+import ambience from '../ambience.json'
 import { climateNames as climates } from '../../core/climate.js'
 import { depths } from './below.js'
 import { brushLimits, readPath, readTip, strokeModes, writePath, writeTip } from './brush.js'
@@ -567,6 +568,9 @@ export function read(file) {
       mist: amount(file.light?.mist, 'light.mist', 1, 0, 10),
     },
     sky: readSky(file.sky),
+    // Left out, it's the usual one for the climate.
+    ambience:
+      file.ambience == null ? null : one(file.ambience, Object.keys(ambience.places), '"ambience"'),
     groups: Object.keys(groups).length ? groups : undefined,
     bookmarks: each('views', (item, where) => {
       const [ex, ey, ez] = point(item.eye, where + ' "eye"'),
@@ -712,6 +716,7 @@ export function write(draft) {
       mist: light.mist === 1 ? undefined : light.mist,
     },
     sky: draft.sky && Object.keys(draft.sky).length ? draft.sky : undefined,
+    ambience: draft.ambience ?? undefined,
     falls:
       level && (world.falls.ground || world.falls.water)
         ? { ground: world.falls.ground || undefined, water: world.falls.water || undefined }

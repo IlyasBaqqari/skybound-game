@@ -33,6 +33,7 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `look` | Collectible `shape` (`ring`, `coin`, `slice`), `tint` and `size` |
 | `light` | `sun`, `fill` and `mist`, each a share of the usual amount. `1` is normal and can be left out |
 | `sky` | Sky colours, clouds and the scenery around the edge. See [sky](#sky) |
+| `ambience` | What the place sounds like: a key in [ambience.json](../ambience.json), such as `forest`, `cave` or `none`. Left out, it follows `climate` |
 | `start`, `portal` | One each: `id`, `at`, `yaw` |
 | `places` | Named areas on the map: `name`, `color`, `shape` (`box`, `circle`, `polygon`), `at`, `size` |
 | `routes` | `name`, `skill` and `steps`. A step is `{ "object": "deck-1" }` for a platform, or has its own `id` and `at` on open ground. Add `"checkpoint": true` to save progress there. See [steps](#steps) |
