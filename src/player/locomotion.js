@@ -608,13 +608,13 @@ export function createLocomotion({
       // Just off an edge, a jump beats climbing a lip no higher than a step.
       const hops = player.buffer > 0 && player.grace > 0 && hit.p.y - pos.y <= STEP_HEIGHT
       if (!hops && tryVault(hit, input, speed, dx, dz)) return
-    } else if (powerState.surfTime) {
+    }
+    if (powerState.surfTime) {
       // Walls end a Super Run, so there is nothing to run along or kick from.
       player.wallTime = 0
-    } else if (bend && !player.kicked) {
-      runBend(dt, bend, sprint, speed, dx, dz)
-    } else if (hit && !player.kicked) {
-      runWall(dt, hit, sprint, speed, dx, dz)
+    } else if (!player.ground && !player.kicked && !hit?.reachable) {
+      if (bend) runBend(dt, bend, sprint, speed, dx, dz)
+      else if (hit && !hit.above) runWall(dt, hit, sprint, speed, dx, dz)
     }
     fadeDashSpeed(dt)
     if (player.buffer > 0 && player.sliding) {

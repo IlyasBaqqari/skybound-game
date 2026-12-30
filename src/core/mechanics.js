@@ -14,6 +14,8 @@ export const mechanics = {
   climb: {
     // How far above their feet a runner in the air can catch a ledge with their arms up.
     reach: 2.4,
+    // A ledge further above their feet than this is only a roof to pass under for now.
+    overhead: 6,
     // Running into a ledge no higher than this climbs it without a jump.
     onFoot: 1.4,
     // A jump on the spot catches a ledge ahead from this far away, drifting up to it this fast.

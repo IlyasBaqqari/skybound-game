@@ -122,7 +122,9 @@ export function createWalls({ actor, signals, vaultRoom }) {
     const rise = hit.p.y - pos.y
     // A rising jump which already clears the lip keeps its natural arc.
     if (player.vy <= 3 && (hit.inward > 0.2 || into > 1 || (player.buffer > 0 && !input))) {
-      return beginVault(hit, speed, dx, dz, rise)
+      if (beginVault(hit, speed, dx, dz, rise)) return true
+      // With no room on top of it, it's a wall like any other.
+      hit.reachable = false
     }
     return false
   }

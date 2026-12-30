@@ -200,6 +200,19 @@ function run(){
  setup(35,0,21);setTouchSprint(true);keys.add('KeyW');player.pace=1;player.vz=-15
  let climbed=false,jump=0;for(let i=0;i<90;i++){const y=pos.y;tick();climbed||=!!player.climb;jump=Math.max(jump,pos.y-y)}
  assert(climbed&&jump<.2&&pos.z<16&&player.vz< -13,'vault a bench')
+ // A Super Jump goes under a deck far overhead, and there's no wall in the air to kick off.
+ platforms.pop();const high={x:35,z:17,w:12,d:6,kind:'bridge',y:34};platforms.push(high);collision.indexPlatforms()
+ setup(35,0,21.5);keys.add('KeyW');powerState.boostJump=true;player.ground=null;player.grace=0;player.vy=46;player.vz=-9
+ for(let i=0;i<30;i++){if(i===8)player.buffer=.15;tick()}
+ assert(!player.kicked&&pos.z<20&&player.vz< -8,'under a high deck')
+ powerState.boostJump=false
+ // A ledge with no room to stand on it is still a wall to kick off.
+ Object.assign(high,{w:8,d:4,kind:'deck',y:40})
+ const plinth={x:35,z:17,w:8,d:4.4,kind:'deck',y:16};platforms.push(plinth);collision.indexPlatforms()
+ for(const late of [0,4,8]){
+ setup(35,.4,19.9,null);player.apex=pos.y;player.vz=-8;player.vy=2;keys.add('KeyW');tick(6+late);player.buffer=.1;tick(4)
+ assert(player.kicked&&!player.climb&&player.vz>4,'kick off a wall with a plinth '+late)}
+ platforms.pop()
  platforms.pop();collision.indexPlatforms()}
  // Running downhill at the lip of High Peak should also prime an edge jump.
  let ridge=false

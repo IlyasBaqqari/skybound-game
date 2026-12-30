@@ -192,9 +192,19 @@ export function createCollision({
 
   // Whether the jump the runner is in will bring this platform's edge within reach. Its side
   // counts as a wall until then, so they rise beside it instead of drifting underneath.
-  const catches = (p) => player.peak !== null && p.y - player.peak <= mechanics.climb.reach
+  const catches = (p) =>
+    player.peak !== null &&
+    p.y - player.peak <= mechanics.climb.reach &&
+    p.y - pos.y <= mechanics.climb.overhead
 
   const underDeck = (p, y) => y + HEAD_HEIGHT <= undersideOf(p) + 0.001
+
+  // How high a body meets the walls of an angled piece. That stretches up to a ledge overhead
+  // that a jump will catch, but never beside a wall that leans out, as it would put them inside.
+  function headFor(p, point) {
+    const head = point.y + HEAD_HEIGHT
+    return point === pos && catches(p) && underside(p, p.x, p.z, 0) > head ? p.y : head
+  }
 
   function shiftAxis(point, axis, delta, allowStep) {
     if (!delta) return false
@@ -242,18 +252,7 @@ export function createCollision({
       let moved = false
       for (const p of localPlatforms(point)) {
         if (!p.faces || p.y <= point.y + 0.001) continue
-        const wall = wallMet(
-          p,
-          fromX,
-          fromZ,
-          point.x,
-          point.z,
-          point.y,
-          point === pos && catches(p)
-            ? Math.max(point.y + HEAD_HEIGHT, p.y)
-            : point.y + HEAD_HEIGHT,
-          0.23,
-        )
+        const wall = wallMet(p, fromX, fromZ, point.x, point.z, point.y, headFor(p, point), 0.23)
         if (!wall || (allowStep && canStep(p, pos.y, topAt(p, point)))) continue
         point.x += wall.x * (wall.depth + 0.001)
         point.z += wall.z * (wall.depth + 0.001)
@@ -321,7 +320,8 @@ export function createCollision({
 
   // The wall of a platform next to the runner.
   function straightSide(p) {
-    if (underDeck(p, pos.y) && !catches(p)) return null
+    const above = underDeck(p, pos.y)
+    if (above && !catches(p)) return null
     const x = pos.x - p.x,
       z = pos.z - p.z
     if (p.radius) {
@@ -329,7 +329,7 @@ export function createCollision({
       const out = Math.hypot(x, z),
         gap = out - p.radius
       if (gap < -0.05 || gap > 0.92) return null
-      return { nx: x / out, nz: z / out, gap, top: p.y, deep: p.radius * 2 }
+      return { nx: x / out, nz: z / out, gap, top: p.y, deep: p.radius * 2, above }
     }
     const ex = Math.abs(x) - p.w / 2,
       ez = Math.abs(z) - p.d / 2
@@ -343,12 +343,14 @@ export function createCollision({
       gap,
       top: p.y,
       deep: across ? p.w : p.d,
+      above,
     }
   }
   function angledSide(p) {
     const wall = wallBeside(p, pos.x, pos.y, pos.y + HEAD_HEIGHT, pos.z, 0.92, 0.18)
     if (!wall || wall.gap < 0.18 || wall.top < pos.y + 0.025) return null
-    if (wall.low > pos.y + HEAD_HEIGHT && !catches(p)) return null
+    const above = wall.low > pos.y + HEAD_HEIGHT
+    if (above && !catches(p)) return null
     const { x: nx, z: nz, gap, top, lean, deep } = wall,
       back = gap + lean + 0.35
     return {
@@ -358,6 +360,7 @@ export function createCollision({
       top,
       lip: gap + lean,
       deep,
+      above,
       steep:
         p.sloped &&
         Math.hypot(...slopeOf(p, pos.x - nx * back, pos.z - nz * back)) >=
@@ -407,6 +410,8 @@ export function createCollision({
         gap,
         lip: side.lip ?? gap,
         deep: side.deep,
+        // Its wall is still over their head, with nothing beside them to run along or kick off.
+        above: side.above,
       }
     }
     if (hit) return hit
