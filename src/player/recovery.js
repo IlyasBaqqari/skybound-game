@@ -20,6 +20,7 @@ export function createRecovery({
   resetInput,
   effects,
   feedback,
+  notice,
   pos,
   transition,
   spray,
@@ -161,7 +162,7 @@ export function createRecovery({
   // and ends where they last stood.
   function fallAway() {
     if (transition.wipe || player.crash || race.won) return
-    feedback('Fell too far', 1.2)
+    notice('Fell too far', 1.2)
     requestRespawn(true)
     transition.fell = true
   }

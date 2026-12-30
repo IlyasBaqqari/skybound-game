@@ -48,7 +48,7 @@ export function createMenu({
   resetInput,
   closet,
   kit,
-  feedback,
+  notice,
   tide,
   abilities,
   rings,
@@ -220,7 +220,7 @@ export function createMenu({
   // A number key swaps gear wherever the Gear page could.
   function swapGear(number) {
     const result = canOpenGear() && kit.equipNumber(number)
-    if (result) feedback(result, 1)
+    if (result) notice(result, 1)
   }
 
   function openChart() {

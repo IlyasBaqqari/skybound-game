@@ -17,6 +17,7 @@ export function createCharging({
   portal,
   cancelHold,
   feedback,
+  notice,
   race,
   startSurf,
   chargeFX,
@@ -130,7 +131,7 @@ export function createCharging({
       !portal.busy
     ) {
       cancelHold()
-      feedback('Cancelled', 0.42)
+      notice('Cancelled', 0.42)
       return
     }
     if (
@@ -185,11 +186,11 @@ export function createCharging({
         abilities.charge = 0
         return
       }
-      feedback('Super Jump needs solid ground', 0.8, true)
+      notice('Super Jump needs solid ground', 0.8, true)
       return
     }
     if (powerState.hoverSpent && !player.ground) {
-      feedback('Land before charging again', 0.8, true)
+      notice('Land before charging again', 0.8, true)
       return
     }
     powerState.powerHold = source
@@ -230,7 +231,7 @@ export function createCharging({
       return
     }
     spendBank()
-    feedback('Banked jump lost', 0.9, true)
+    notice('Banked jump lost', 0.9, true)
   }
   // Spent while it still counts as banked, so a borrowed power isn't taken in its place.
   function spendBank() {
@@ -263,7 +264,7 @@ export function createCharging({
     if (session.paused || transition.wipe) return
     if (player.climb || !abilities.chargeStage) {
       cancelHold()
-      feedback('Hold longer', 0.5)
+      notice('Hold longer', 0.5)
       return
     }
     powerState.powerHold = null

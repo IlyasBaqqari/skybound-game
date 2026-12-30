@@ -195,7 +195,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
       if (!real && !transition.wipe && !player.crash) {
         const out = outside(bounds)
         if (out && inside) {
-          game.feedback('Out of bounds', 1.2)
+          game.notice('Out of bounds', 1.2)
           recovery.requestRespawn(true)
         }
         inside = !out

@@ -109,7 +109,7 @@ const loading = await createLoading({ tip: !inStudio })
 // Live state is shared by reference. Position stays on the runner.
 const session = { mode: 0, paused: false }
 const signals = createFeedback()
-const { effects, feedback } = signals
+const { effects, feedback, notice } = signals
 const $ = (id) => document.getElementById(id)
 const display = createRenderer()
 const { scene, camera, renderer } = display
@@ -371,6 +371,7 @@ const recovery = createRecovery({
   resetInput,
   effects,
   feedback,
+  notice,
   pos,
   transition,
   spray,
@@ -404,7 +405,7 @@ const { changeMode, menu, openOutfits, swapGear, openChart } = createMenu({
   resetInput,
   closet,
   kit,
-  feedback,
+  notice,
   tide,
   abilities,
   rings,
@@ -503,6 +504,7 @@ const charging = createCharging({
   portal,
   cancelHold,
   feedback,
+  notice,
   race,
   startSurf,
   chargeFX,
@@ -553,6 +555,7 @@ const flightGearControls = createFlight({
   platforms,
   collision,
   feedback,
+  notice,
   powerState,
   endSurf,
   player,
@@ -592,6 +595,7 @@ const levelCourse = createCourse({
   recovery,
   gates,
   feedback,
+  notice,
 })
 const { turn, boundaries } = createEdges({
   player,
@@ -607,7 +611,7 @@ const { turn, boundaries } = createEdges({
   beginGuide,
   powerState,
   region,
-  feedback,
+  notice,
   abilities,
 })
 const { stepSpecial } = createSpecialMoves({
@@ -1194,7 +1198,7 @@ if (inStudio) {
       build,
       actor,
       recovery,
-      feedback,
+      notice,
       platforms,
       collision,
       geometry,

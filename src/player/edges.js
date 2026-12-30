@@ -15,7 +15,7 @@ export function createEdges({
   beginGuide,
   powerState,
   region,
-  feedback,
+  notice,
   abilities,
 }) {
   const { runner } = avatar
@@ -112,7 +112,7 @@ export function createEdges({
         edge: true,
         yawStart: player.yaw,
       }
-      feedback('Turn back', 0.65)
+      notice('Turn back', 0.65)
     }
     return false
   }

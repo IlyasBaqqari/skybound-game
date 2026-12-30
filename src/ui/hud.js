@@ -2,15 +2,21 @@ import * as T from 'three'
 import { types, powerIcon } from '../player/abilities.js'
 import { mechanics } from '../core/mechanics.js'
 import { marks } from './gear.js'
+import { createPopup } from './popup.js'
 import { HARD_FALL, OPEN_SUIT, canopyTime, parachuteCarry } from '../player/flight-limits.js'
 
 const $ = (id) => document.getElementById(id)
 
+const routeWords = createPopup($('toast')),
+  sideWords = createPopup($('combo')),
+  toastTime = 1400
 let toastTimer
+// Words across the top about a route or a world. Nothing at all clears them at once.
 export function toast(msg) {
-  $('toast').textContent = msg
   clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => ($('toast').textContent = ''), 1400)
+  if (!msg) return routeWords.clear()
+  routeWords.show(msg, 'route')
+  toastTimer = setTimeout(() => routeWords.show(''), toastTime)
 }
 
 export function formatTime(t) {
@@ -386,7 +392,8 @@ export function drawFlight(context, state) {
 }
 
 export function drawFeedback(state) {
-  const { crash, flowFlash, action, actionTime, surfTime, runMessage, firstPerson } = state
+  const { crash, flowFlash, action, actionKind, actionTime, surfTime, runMessage, firstPerson } =
+    state
   $('boost').classList.toggle('injured', !!crash)
   $('boost').classList.toggle('burning', !!crash?.burning)
   // A wall hit flashes yellow before the usual red.
@@ -397,5 +404,5 @@ export function drawFeedback(state) {
     : flowFlash > 0
       ? Math.sin(Math.PI * (flowFlash / 0.78) ** 3)
       : 0
-  $('combo').textContent = actionTime > 0 && (!surfTime || runMessage) ? action : ''
+  sideWords.show(actionTime > 0 && (!surfTime || runMessage) ? action : '', actionKind)
 }

@@ -120,6 +120,7 @@ export function createInstruments({
       crash: player.crash,
       flowFlash: effects.flowFlash,
       action: effects.action,
+      actionKind: effects.actionKind,
       actionTime: effects.actionTime,
       surfTime: powerState.surfTime,
       runMessage: effects.runMessage,

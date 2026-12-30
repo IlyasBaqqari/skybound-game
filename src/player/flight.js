@@ -9,6 +9,7 @@ export function createFlight({
   platforms,
   collision,
   feedback,
+  notice,
   powerState,
   endSurf,
   player,
@@ -44,7 +45,7 @@ export function createFlight({
 
   function enoughHeight() {
     if (pos.y - below() > mechanics.flight.minHeight) return true
-    feedback('Need over 10 m')
+    notice('Need over 10 m')
     return false
   }
 
@@ -98,13 +99,13 @@ export function createFlight({
     const item = equipment.current
     if (item === 'glider') toggleGlider()
     else if (item === 'wingsuit') useWingsuit()
-    else if (session.mode) feedback('No equipment on this course', 0.8)
-    else feedback('No equipment selected', 0.8)
+    else if (session.mode) notice('No equipment on this course', 0.8)
+    else notice('No equipment selected', 0.8)
   }
 
   function useWingsuit() {
     if (player.dome) {
-      feedback('Ride the parachute down', 0.8)
+      notice('Ride the parachute down', 0.8)
       return
     }
     if (player.flight) {
@@ -113,11 +114,11 @@ export function createFlight({
     }
     if (player.ground) {
       player.prepared = !player.prepared
-      feedback(player.prepared ? 'Wingsuit ready · Leave the edge' : 'Wingsuit stowed', 1)
+      notice(player.prepared ? 'Wingsuit ready · Leave the edge' : 'Wingsuit stowed', 1)
       return
     }
     if (!player.swimming && !player.climb)
-      feedback(player.prepared ? 'Opens over 10 m' : 'Ready the wingsuit on the ground', 1)
+      notice(player.prepared ? 'Opens over 10 m' : 'Ready the wingsuit on the ground', 1)
   }
 
   // Drape the suit as a cape while it waits, pull it taut to fly, and let it
@@ -215,12 +216,12 @@ export function createFlight({
 
   function toggleGlider() {
     if (!canFly()) {
-      if (player.ground) feedback('Jump first, then open the paraglider', 1)
+      if (player.ground) notice('Jump first, then open the paraglider', 1)
       return
     }
     if (player.flight === 'land' || player.flight === 'chute') {
       releaseGear()
-      feedback('Paraglider closed')
+      notice('Paraglider closed')
       return
     }
     if (powerState.boostJump && player.vy > 0) {
@@ -234,7 +235,7 @@ export function createFlight({
         mechanics.flight.minHeight
       )
         powerState.autoChute = true
-      else feedback('Need over 10 m')
+      else notice('Need over 10 m')
       return
     }
     openGlider()

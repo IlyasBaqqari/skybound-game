@@ -195,7 +195,16 @@ body{--bar:36px}
 #pace{align-items:baseline;justify-content:center;gap:5px;width:106px;padding-top:3px}
 #speed{font:var(--title);font-size:26px;line-height:1.12;font-variant-numeric:tabular-nums}
 #pace small{font-size:12px}
-#combo{position:absolute;right:118px;bottom:6px;font:var(--title);font-size:21px;white-space:nowrap;color:#ffb27a;-webkit-text-stroke:3px #10272fc2;paint-order:stroke fill}
+/* Words beside the speed. Moves dash in and out. Notices are plain, and only fade across. */
+#combo{position:absolute;right:118px;bottom:0;height:var(--tall);--tall:var(--bar)}
+#combo>*{position:absolute;right:0;top:0;white-space:nowrap}
+#combo .move{font:var(--title);font-size:29px;line-height:var(--tall);letter-spacing:.01em;color:#ffb27a;-webkit-text-stroke:4px #10272fc2;paint-order:stroke fill;transform-origin:100% 60%;animation:moveIn .3s backwards}
+#combo .move.going{animation:moveOut .24s ease-in forwards}
+#combo .notice{padding:0 14px;line-height:var(--tall);border-radius:var(--round-full);background:var(--dark);box-shadow:var(--shade);font-size:15px;color:var(--cream);animation:noticeIn .2s ease-out backwards}
+#combo .notice.going{animation:fadeOut .28s ease-in forwards}
+@keyframes moveIn{0%{opacity:0;color:white;transform:translateX(56px) skewX(-26deg) scale(1.35,.7);animation-timing-function:cubic-bezier(.2,.7,.4,1)}48%{opacity:1;color:white;transform:translateX(-9px) skewX(8deg) scale(1.1,1.12);animation-timing-function:ease-in-out}to{transform:none}}
+@keyframes moveOut{to{opacity:0;transform:translateX(-44px) skewX(-22deg) scale(1.12,.8)}}
+@keyframes noticeIn{from{opacity:0;transform:translateX(12px)}}
 /* The scale is stretched near the ground, where every metre counts. */
 #gauge{position:relative;width:106px;height:clamp(110px,21vh,176px);opacity:0;transition:opacity .25s}
 #gauge.show{opacity:1}
@@ -227,7 +236,17 @@ body{--bar:36px}
 #air{position:absolute;top:17%;left:50%;transform:translateX(-50%);padding:9px 16px;white-space:pre}
 #practice{position:absolute;top:var(--hud-row);left:50%;transform:translateX(-50%);color:#9beccd;padding:12px 16px;white-space:pre-wrap;text-align:center;max-width:42vw;width:max-content;font-variant-numeric:tabular-nums}
 #target{position:fixed;transform:translate(-50%,-100%);padding:6px 10px;border-bottom:3px solid var(--gold);color:#ffcf86;white-space:nowrap;font-size:clamp(12px,1.4vw,16px)}
-#toast{position:absolute;top:21%;left:50%;transform:translateX(-50%);font:var(--title);font-size:32px;white-space:nowrap;-webkit-text-stroke:4px #10272fa6;paint-order:stroke fill}
+/* Routes and checkpoints. Each word springs up in turn while a line runs underneath, then it all
+   carries on past. --word is its place in the line. */
+#toast{position:absolute;top:21%;left:50%;font:var(--title);font-size:34px;white-space:pre;-webkit-text-stroke:4px #10272fa6;paint-order:stroke fill;pointer-events:none}
+#toast>*{position:absolute;top:0;padding-bottom:5px;transform:translateX(-50%)}
+#toast .word{display:inline-block;transform-origin:0 100%;animation:wordUp .42s calc(var(--word)*55ms) backwards}
+#toast .route::after{content:'';position:absolute;inset:auto 0 0;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--gold));box-shadow:0 0 0 2px #10272fa6;transform-origin:0;animation:lineIn .5s .1s cubic-bezier(.2,.8,.2,1) backwards}
+#toast .going{animation:routeOut .32s ease-in forwards}
+#toast .going::after{transform:scaleX(0);transform-origin:100%;transition:transform .26s ease-in}
+@keyframes wordUp{0%{opacity:0;transform:translateY(.8em) rotate(9deg) scale(.7);animation-timing-function:cubic-bezier(.2,.7,.4,1)}55%{opacity:1;transform:translateY(-.14em) rotate(-2deg) scale(1.06);animation-timing-function:ease-in-out}to{transform:none}}
+@keyframes lineIn{from{transform:scaleX(0)}}
+@keyframes routeOut{to{opacity:0;transform:translateX(calc(-50% + 46px))}}
 
 /* Light round the edge of the screen: a power at work, a Flow Charge, a crash. */
 #aura{box-shadow:inset 0 0 11vmin 1.3vmin currentColor;opacity:.84}
@@ -292,7 +311,9 @@ body{--bar:36px}
  #alt{font-size:16px}
  #reading{height:25px;margin-bottom:-12px;padding:0 9px}
  #zone{display:none}
- #combo{right:0;bottom:auto;top:38px;font-size:16px}
+ #combo{right:0;bottom:auto;top:38px;--tall:26px}
+ #combo .move{font-size:21px}
+ #combo .notice{padding:0 11px;font-size:13px}
  #meter:has(#gauge.show) #combo{right:86px;top:4px}
  #route{width:150px;padding:9px 11px}
  #route div{font-size:16px;gap:6px}
@@ -302,7 +323,7 @@ body{--bar:36px}
  #status{font-size:12px}
  #air{font-size:13px;padding:8px 11px;top:30%}
  #practice,body:not(.free) #practice{top:calc(var(--hud-row) + 150px);font-size:13px;padding:8px 11px;max-width:74vw}
- #toast{font-size:21px;top:29%}
+ #toast{font-size:22px;top:29%}
 }
 /* Held upright, the storage case stands over Jump, with room for the gear buttons between them,
    and Flow has the gap between the thumbs. */
@@ -351,7 +372,9 @@ body{--bar:36px}
 @media(max-height:760px) and (pointer:fine){#help{font-size:13px;gap:4px 10px;padding:9px 12px}}
 @media(prefers-reduced-motion:reduce){#stack i::before,#flowKey,#fall svg,#gearChip,#points::after,#lit,#lit i::after{animation:none!important}
  #ready.lost,.orb.going{animation-name:fadeOut}
- .orb.coming{animation-name:fadeIn}}
+ :is(.orb.coming,#combo>*,#toast .route,#toast .word){animation-name:fadeIn}
+ :is(#combo>.move,#combo>.notice,#toast>.route).going{animation-name:fadeOut}
+ #toast .route::after{animation:none;transition:none}}
 @keyframes fadeIn{from{opacity:0}}
 @keyframes fadeOut{to{opacity:0}}
 
