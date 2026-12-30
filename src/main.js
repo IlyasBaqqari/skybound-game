@@ -19,6 +19,7 @@ import { createPlayer } from './player/state.js'
 import { waterSpray } from './effects/spray.js'
 import { createTakeoff } from './effects/takeoff.js'
 import { createCollect } from './effects/pickup-burst.js'
+import { createPowerGlow } from './effects/power-glow.js'
 import { createDamp } from './effects/damp.js'
 import { cutAhead } from './cosmetics/cutting.js'
 import { createFeedback } from './effects/feedback.js'
@@ -233,6 +234,8 @@ const tide = createTide(
   { camera, inside: () => firstPerson.on },
 )
 const spares = createSpares({ region: terrain.region, session, abilities })
+const powerGlow = createPowerGlow(avatar.body, () => firstPerson.on)
+abilities.onTake = powerGlow.take
 const chargeFX = chargeEffect(runner, avatar.body, avatar.light, createBoom(scene))
 
 const decks = createPlatforms({
@@ -837,6 +840,7 @@ const { dashTrail, showDashAim } = aim
 const { speedEffects } = createSpeedEffects({
   chargeFX,
   drawAura: flowAura(runner, avatar.light),
+  powerGlow,
   abilities,
   chase,
   powerState,

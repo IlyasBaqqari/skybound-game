@@ -1,6 +1,6 @@
 /* Everything drawn over the game while it's being played. */
 body{--hud-row:calc(var(--pad) + 60px);--edge:max(12px,env(safe-area-inset-right));--foot:max(var(--pad),env(safe-area-inset-bottom))}
-#boost,#aura,#wind{position:fixed;inset:0;pointer-events:none}
+#boost,#aura,#powerGlow,#wind{position:fixed;inset:0;pointer-events:none}
 
 /* The HUD steps back for the title while nobody is playing, and returns at the first input. */
 header,#route,#help,#bank,#meter,#map,#touch,#practice{transition:opacity .22s}
@@ -220,7 +220,7 @@ body{--bar:36px}
 #toast{position:absolute;top:21%;left:50%;transform:translateX(-50%);font:var(--title);font-size:32px;white-space:nowrap;-webkit-text-stroke:4px #10272fa6;paint-order:stroke fill}
 
 /* Light round the edge of the screen: a power at work, a Flow Charge, a crash. */
-#aura{box-shadow:inset 0 0 11vmin 1.3vmin currentColor;opacity:.84}
+#aura,#powerGlow{box-shadow:inset 0 0 11vmin 1.3vmin currentColor;opacity:.84}
 #boost{box-shadow:inset 0 0 12vmin 2vmin #5ed77ac9;background:#4dd2740a;opacity:0}
 #boost.injured{box-shadow:inset 0 0 14vmin 3vmin #f21a32d6;background:#ff203329}
 #boost.injured.burning{background:radial-gradient(ellipse at center,transparent 20%,#eb45265c 55%,#ef8d2a 100%);box-shadow:inset 0 -9vh 22vh #e93916;animation:scorch .25s ease-in-out infinite alternate}

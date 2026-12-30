@@ -122,6 +122,7 @@ export class Abilities {
     if (this.refuses(kind)) return false
     const inUse = this.charge !== null || this.banked()
     this.stack.splice(inUse ? 1 : 0, 0, kind)
+    this.onTake?.(types[kind].color)
     return true
   }
   // Before its badge is earned, a power can be held for a few seconds, one at a time. `giveBack`
@@ -130,6 +131,7 @@ export class Abilities {
     if (this.borrowed) return false
     this.borrowed = { kind, left: mechanics.pickups.borrowTime, giveBack }
     this.closing = 0
+    this.onTake?.(types[kind].color)
     return true
   }
   endBorrow() {
