@@ -1,6 +1,6 @@
 """Natural: close, dry recordings of the real thing. Powers are made of wind and thunder."""
 from common import *
-from common import hp, lp
+from common import hp
 from foley import Bank, tread
 
 TITLE = 'Natural'
@@ -8,12 +8,12 @@ TITLE = 'Natural'
 
 class Natural(Bank):
     steps = {
-        'grass': [tread('e264470@6.39 e264470@19.755 e264470@23.342 e264470@10.738 e264470@14.706 e264470@11.826', 0.2, 0, 0, hp(160)),
-                  tread('d319225@17.725 d319225@14.145 d319225@2.58 d319225@7.66 d319225@10.745 d319225@14.476', 0.12, -8, -100, lp(1400))],
+        'grass': [tread('d319225@1.15 d319225@2.58 d319225@5.21 d319225@6.56 d319225@10.74 d319225@14.14', 0.2),
+                  tread('e264470@6.39 e264470@19.755 e264470@23.342 e264470@10.738 e264470@14.706 e264470@11.826', 0.18, -6, 0, hp(500))],
         'sand': [tread('d429802@2.685 d429802@6.23 d429802@0.517 d429802@5.333 d429802@2.685 d429802@6.23', 0.18),
                  tread('o/water_splash_a_sand_footsteps_0@6.83 o/water_splash_a_sand_footsteps_0@7.4 o/water_splash_a_sand_footsteps_0@5.073 o/water_splash_a_sand_footsteps_0@2.017 o/water_splash_a_sand_footsteps_0@3.237 o/water_splash_a_sand_footsteps_0@4.741', 0.2, -5)],
-        'stone': [tread('d273116@9.393 d273116@11.021 d273116@21.745 d273116@8.621 d273116@20.925 d273116@13.753', 0.13),
-                  tread('d273110@18.176 d273110@18.72 d273110@8.116 d273110@7.76 d273110@8.924 d273110@19.456', 0.12, -6, 0, hp(700))],
+        'stone': [tread('e418545@1.122 e418545@1.97 e418545@2.222 e418545@3.337 e418545@3.864 e418545@4.976', 0.18),
+                  tread('d401346@1.183 d401346@3.22 d401346@3.6 d401346@4.03 d401346@0.441 d401346@2.39', 0.14, -11, 0, hp(900))],
         'wood': [tread('d389658@2.58 d389658@2.172 d389658@2.848 d389658@3.7 d389658@3.268 d389658@4.184', 0.16),
                  tread('d273402@6.276 d273402@9.34 d273402@11.752 d273402@3.972 d273402@15.74 d273402@12.948', 0.14, -5)],
         'snow': [tread('d187381@0.956 d187381@1.228 d187381@4.424 d187381@3.92 d187381@0.748 d187381@5.424', 0.22),

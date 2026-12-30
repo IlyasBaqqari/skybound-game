@@ -10,12 +10,11 @@ class Airy(Bank):
     weight = -2
     root = 76
     steps = {
-        'grass': [tread('o/rustles_dry_le_rustle02@0.18 o/rustles_dry_le_rustle05@0.255 o/rustles_dry_le_rustle06@0.145 o/rustles_dry_le_rustle17@0.185 o/rustles_dry_le_rustle18@0.215 o/rustles_dry_le_rustle20@0.145', 0.18, -2, 0, hp(300)),
-                  tread('d319225@17.725 d319225@14.145 d319225@2.58 d319225@7.66 d319225@10.745 d319225@14.476', 0.12, 0, 150)],
+        'grass': [tread('o/rustles_dry_le_rustle02@0.18 o/rustles_dry_le_rustle05@0.255 o/rustles_dry_le_rustle06@0.145 o/rustles_dry_le_rustle17@0.185 o/rustles_dry_le_rustle18@0.215 o/rustles_dry_le_rustle20@0.145', 0.18, -4, 0, hp(300)),
+                  tread('d319225@1.15 d319225@2.58 d319225@5.21 d319225@6.56 d319225@10.74 d319225@14.14', 0.18, 0, 150, lp(3800))],
         'sand': [tread('d429802@2.685 d429802@6.23 d429802@0.517 d429802@5.333 d429802@2.685 d429802@6.23', 0.18, 0, 200, hp(250)),
                  tread('k/footstep_carpet_000 k/footstep_carpet_001 k/footstep_carpet_003 k/footstep_carpet_003 k/footstep_carpet_000 k/footstep_carpet_001', 0.13, -4, 100)],
-        'stone': [tread('d273110@18.176 d273110@18.72 d273110@8.116 d273110@7.76 d273110@8.924 d273110@19.456', 0.13, 0, 100),
-                  tread('e88470@0.62 e88470@1.05 e88470@1.5 e88470@2.68 e88470@1.05 e88470@0.62', 0.08, -13, 300, hp(1500))],
+        'stone': [tread('e418545@1.122 e418545@1.97 e418545@2.222 e418545@3.337 e418545@3.864 e418545@4.976', 0.18, 0, 120, lp(3200))],
         'wood': [tread('d273402@6.276 d273402@9.34 d273402@11.752 d273402@3.972 d273402@15.74 d273402@12.948', 0.16, 0, 150),
                  tread('k/footstep_carpet_000 k/footstep_carpet_001 k/footstep_carpet_003 k/footstep_carpet_003 k/footstep_carpet_000 k/footstep_carpet_001', 0.1, -8)],
         'snow': [tread('o/dry_snow_steps_snow_step_dry_01 o/dry_snow_steps_snow_step_dry_02 o/dry_snow_steps_snow_step_dry_03 o/dry_snow_steps_snow_step_dry_04 o/dry_snow_steps_snow_step_dry_02 o/dry_snow_steps_snow_step_dry_01', 0.24, 0, 150),
@@ -23,13 +22,7 @@ class Airy(Bank):
     }
     cloth = 'k/rpg_cloth3@0.03 k/rpg_cloth4@0.03 k/rpg_cloth1@0.06 k/rpg_cloth2@0.07'
     push = 'd273110@18.176 d273110@18.72 d273110@8.116 d273110@8.924'
-    small = 'd166961@0.18 d166963@0.07 d166968@0.27 d166970@0.035'
-    medium = 'd166980@0.15 d166969@0.02 d166966@0.07'
     current = 'e364694@8.9 e364694@11.2 e364694@13.6 e364694@16.1 e364694@18.4'
-    wave = 'sine'
-    bag_open = 'e352849@0.24'
-    bag_close = 'e352849@2.78'
-    zip_shut = 'd256404@7.4'
     rush = 'e135034 e135034@1.7'
     loft = 100
     aloft = (-3, 0, -6)
@@ -42,9 +35,19 @@ class Airy(Bank):
     tail = 'd264031'
     tick = 'k/ui_tick_001'
     tock = 'k/ui_tick_002'
+    size = 120
+    bulk = 100
+
+    def wreck(self):
+        """The wind knocked out of them, and dust."""
+        return air(0.02, 0.7, [[0, 2600], [0.3, 1500], [1, 500]], 0.7, -4, attack=0.08) + cut(self.cloth, 0.05, 0.4, -9, -300)
 
     def chime(self, t, midi, gain=0, ring=1.2):
         return glass(t, midi, gain, ring, 0.03, lp(1900)) + pad(t, ring, [midi], gain - 9, 0.05, 'sine')
+
+    def note(self, t, midi, gain=0, ring=0.8):
+        """An old electric piano, soft and round, with a breath on the front of it."""
+        return played(ELECTRIC_PIANO, t, midi, gain, ring * 1.2, lp(3800)) + air(t, 0.14, [[0, 1800], [1, 3600]], 1.2, gain - 17, attack=0.2)
 
     def stroke(self):
         """Floating more than swimming: no splash at all, just the lake sliding past."""

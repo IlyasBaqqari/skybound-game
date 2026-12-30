@@ -11,24 +11,18 @@ class Kinetic(Bank):
     weight = 1
     # Rubber soles: tight, with some grip in them.
     steps = {
-        'grass': [tread('d278926@13.4 d278926@10.845 d278926@2.15 d278926@0.525 d278926@6.652 d278926@15.077', 0.15, 0, 0, hp(150)),
-                  tread('k/footstep_grass_000 k/footstep_grass_001 k/footstep_grass_002 k/footstep_grass_003 k/footstep_grass_004 k/footstep_grass_001', 0.13, -5)],
+        'grass': [tread('d319225@1.15 d319225@2.58 d319225@5.21 d319225@6.56 d319225@10.74 d319225@14.14', 0.16, 0, 80),
+                  tread('k/footstep_grass_000 k/footstep_grass_001 k/footstep_grass_002 k/footstep_grass_003 k/footstep_grass_004 k/footstep_grass_001', 0.12, -7)],
         'sand': [tread('o/water_splash_a_sand_footsteps_0@6.83 o/water_splash_a_sand_footsteps_0@7.4 o/water_splash_a_sand_footsteps_0@5.073 o/water_splash_a_sand_footsteps_0@2.017 o/water_splash_a_sand_footsteps_0@3.237 o/water_splash_a_sand_footsteps_0@4.741', 0.16, 0, 0, hp(200)),
                  tread('k/footstep_carpet_000 k/footstep_carpet_001 k/footstep_carpet_003 k/footstep_carpet_003 k/footstep_carpet_000 k/footstep_carpet_001', 0.12, -6)],
-        'stone': [tread('d272547@14.72 d272547@5.788 d272547@12.74 d272547@9.632 d272547@13.512 d272547@5.788', 0.12),
-                  tread('k/footstep_concrete_000 k/footstep_concrete_001 k/footstep_concrete_002 k/footstep_concrete_003 k/footstep_concrete_004 k/footstep_concrete_000', 0.12, -4)],
+        'stone': [tread('e418545@1.122 e418545@1.97 e418545@2.222 e418545@3.337 e418545@3.864 e418545@4.976', 0.14, 0, 80),
+                  tread('d272547@14.72 d272547@5.788 d272547@12.74 d272547@9.632 d272547@13.512 d272547@5.788', 0.09, -8, 0, hp(500))],
         'wood': [tread('k/footstep_wood_000 k/footstep_wood_001 k/footstep_wood_002 k/footstep_wood_003 k/footstep_wood_004 k/footstep_wood_001', 0.13, -2, 0, hp(260)),
                  tread('d273402@6.276 d273402@9.34 d273402@11.752 d273402@3.972 d273402@15.74 d273402@12.948', 0.12)],
         'snow': [tread('k/footstep_snow_000 k/footstep_snow_001 k/footstep_snow_002 k/footstep_snow_003 k/footstep_snow_004 k/footstep_snow_001', 0.18),
                  tread('d187381@0.956 d187381@1.228 d187381@4.424 d187381@3.92 d187381@0.748 d187381@5.424', 0.18, -2)],
     }
     push = wall = 'd272547@14.72 d272547@5.788 d272547@12.74 d272547@9.632'
-    small = 'd166977@0.04 d166967@0.165 d166981@0.15 d166963@0.07'
-    medium = 'd166969@0.02 d166980@0.15 d166966@0.07'
-    current = 'e321593@0.8 e321593@2.7 e321593@4.6 e321593@6.3 e321593@8.1'
-    bag_open = 'd361382@0.1'
-    bag_close = 'e347152@0.22'
-    zip_shut = 'd256404@9.77'
     deep = 'd320330@2.44 o/ocean_splash_cannon_miss_0'
     under = 'd212143 d320330@2.9'
     loft = 250
@@ -38,9 +32,18 @@ class Kinetic(Bank):
     clip = 'd379037@1.33'
     bang = 'k/sci_explosionCrunch_000'
     boom = 'd268556'
-    wave = 'triangle'
     tick = 'k/ui2_mouseclick1'
     tock = 'k/ui2_click3@0.01'
+    size = 80
+    first = 74
+    middle = 81
+    current = 'e154881@0.7 e154881@6.3 e154881@1.7 e154881@7.4 e154881@3.2'
+    smash = 'd149899@0.37 d267921@4.4'
+    bulk = 50
+
+    def wreck(self):
+        """A robot comes apart a little: casing, not bells."""
+        return cut('k/impactPlate_heavy_000 k/impactPlate_heavy_002', 0, 0.22, -4, -700, lp(2600)) + cut('d149899@0.69', 0.35, 0.33, -19, 100) + cut('d149899@1.38 d149899@1.57', 0.62, 0.15, -22, 200)
 
     def chime(self, t, midi, gain=0, ring=1.2):
         """Clean and electric, swelling in quickly so it never strikes."""
@@ -48,9 +51,15 @@ class Kinetic(Bank):
         return [tone(t, ring, pitch(midi) * m, 'triangle', env=shape, gain=gain + g, filt=lp(3200)) for m, g in ((1, 0), (1.004, -8), (0.5, -9))]
 
     def stroke(self):
-        """A racing crawl: the hand slices in, and one hard, fast pull throws the water back."""
-        return (cut(self.small, 0, 0.12, -5, 300, hp(700), env=fading(0.12)) + self.wash(0, 0.44, [[0, 700], [0.3, 2600], [1, 800]], 0, 0.24, 0.8)
-                + self.wash(0.04, 0.36, [[0, 300], [0.35, 700], [1, 300]], -4, 0.3, turn=2))
+        """A racing crawl: one hard, fast pull that throws the water back."""
+        return self.wash(0, 0.5, [[0, 700], [0.3, 2700], [1, 800]], 0, 0.26, 0.5) + self.wash(0.03, 0.42, [[0, 320], [0.35, 800], [1, 320]], -4, 0.3, 0.6, 2)
+
+    def note(self, t, midi, gain=0, ring=0.8):
+        """The same voice, quicker to speak and brighter at the front."""
+        shape = [[0, 0, 'cos'], [0.012, 1, 'db'], [ring, 0.001]]
+        shut = {'type': 'lowpass', 'cutoff': [[0, 4200, 'exp'], [0.12, 1700, 'exp'], [ring, 700]], 'q': 1}
+        return ([tone(t, ring, pitch(midi) * m, 'triangle', env=shape, gain=gain + g, filt=lp(3200)) for m, g in ((1, 0), (1.004, -8), (0.5, -8))]
+                + [tone(t, ring * 0.5, pitch(midi), 'saw', env=decay(ring * 0.5, 0.004), gain=gain - 9, filt=shut)])
 
     def chord(self, t, length, midis, gain=0, attack=0.15):
         attack = min(attack, length * 0.3)

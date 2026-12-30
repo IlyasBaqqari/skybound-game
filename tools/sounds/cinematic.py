@@ -11,25 +11,18 @@ class Cinematic(Bank):
     weight = 2
     root = 77  # F, to agree with the recorded horns.
     steps = {
-        'grass': [tread('d278929@19.045 d278929@23.17 d278929@18.633 d278929@22.705 d278929@10.08 d278929@18.24', 0.22),
-                  tread('e264470@6.39 e264470@19.755 e264470@23.342 e264470@10.738 e264470@14.706 e264470@11.826', 0.16, -7, 200, hp(900)),
-                  tread('k/impactSoft_medium_000 k/impactSoft_medium_001 k/impactSoft_medium_002', 0.1, -14, -300, lp(500))],
+        'grass': [tread('d319225@7.66 d319225@17.725 d319225@1.5 d319225@14.476 d319225@6.225 d319225@3.85', 0.22, 0, -250),
+                  tread('d278929@19.045 d278929@23.17 d278929@18.633 d278929@22.705 d278929@10.08 d278929@18.24', 0.16, -5, -100, lp(1200))],
         'sand': [tread('d401346@1.185 d401346@8.465 d401346@7.64 d401346@9.285 d401346@5.605 d401346@8.465', 0.2, 0, -200),
                  tread('d429802@2.685 d429802@6.23 d429802@0.517 d429802@5.333 d429802@6.23 d429802@2.685', 0.2, -3, -200)],
-        'stone': [tread('d273109@16.668 d273109@7.332 d273109@7.72 d273109@1.536 d273109@17.928 d273109@7.332', 0.16, 0, -150),
-                  tread('k/impactSoft_medium_000 k/impactSoft_medium_001 k/impactSoft_medium_002', 0.1, -12, -200, lp(600))],
+        'stone': [tread('e418545@1.409 e418545@5.525 e418545@2.488 e418545@3.062 e418545@5.802 e418545@1.97', 0.2, 0, -250),
+                  tread('d401346@4.03 d401346@3.22 d401346@3.6 d401346@1.183 d401346@2.39 d401346@0.441', 0.18, -7, -200)],
         'wood': [tread('d273406@20.328 d273406@6.776 d273406@2.288 d273406@5.304 d273406@8.652 d273406@10.172', 0.2, 0, -150),
                  tread('d389658@2.58 d389658@2.172 d389658@2.848 d389658@3.7 d389658@3.268 d389658@4.184', 0.15, -6, -300)],
         'snow': [tread('o/wet_snow_steps_snow_step_wet_01 o/wet_snow_steps_snow_step_wet_02 o/wet_snow_steps_snow_step_wet_03 o/wet_snow_steps_snow_step_wet_04 o/wet_snow_steps_snow_step_wet_05 o/wet_snow_steps_snow_step_wet_06', 0.26, 0, -100),
                  tread('d187381@0.956 d187381@1.228 d187381@4.424 d187381@3.92 d187381@0.748 d187381@5.424', 0.22, -3, -200)],
     }
     push = wall = 'd273109@16.668 d273109@7.332 d273109@7.72 d273109@17.928'
-    small = 'd166976@0.135 d166966@0.07 d166971@0.1 d166967@0.165'
-    medium = 'd166980@0.15 d166966@0.07 d166969@0.02'
-    current = 'd392647@3.1 d392647@8.4 d392647@12.2 d392647@17.5 d392647@22.3'
-    bag_open = 'd332008@4.62'
-    bag_close = 'd332008@4.95'
-    zip_shut = 'd332008@4.62'
     deep = 'o/ocean_splash_cannon_miss_0 d212143'
     under = 'd320330@2.44 d320330@2.9'
     loft = -300
@@ -40,17 +33,27 @@ class Cinematic(Bank):
     buckle = 'k/rpg_beltHandle1@0.1 k/rpg_beltHandle2@0.26'
     tick = 'k/ui_click_003'
     tock = 'k/ui_click_004'
+    size = -300
+    current = 'd425073@12.7 d425073@6.3 d425073@9.5 d425073@13.6 d425073@7.4'
+    bulk = -350
+
+    def wreck(self):
+        """The hills hear it."""
+        return cut(self.boom, 0.01, 1.5, -5, -100, lp(1400), hold=0.15) + cut(self.debris, 0.12, 1.3, -10, -300, env=swelling(1.3, 0.1)) + Bank.wreck(self)
 
     def chime(self, t, midi, gain=0, ring=1.2):
         return vibes(t, midi - 12, gain - 1, ring * 1.3, 0.03) + pad(t, ring, [midi], gain - 5, 0.06)
+
+    def note(self, t, midi, gain=0, ring=0.8):
+        """A piano hit hard, with a driven guitar an octave under it."""
+        return played(PIANO, t, midi, gain, ring * 1.3) + guitar(t, midi - 12, gain - 7, ring * 0.8, lp(2800))
 
     def chord(self, t, length, midis, gain=0, attack=0.15):
         return brass(t, length, midis, gain - 3, max(attack, 0.05)) + pad(t, length, midis, gain - 4, attack)
 
     def stroke(self):
-        """Heard from under the surface: a slow, heavy pull, and the bubbles it leaves."""
-        return (self.wash(0, 0.8, [[0, 220], [0.45, 620], [1, 240]], 0, 0.42, 0.6) + cut('d411761@0.6 d411761@2.4 d411761@1.35 d411761@7.3', 0.12, 0.6, -5, -300, lp(1100), env=swelling(0.6, 0.35))
-                + cut(self.small, 0, 0.24, -10, -500, lp(1300), env=fading(0.24)))
+        """Long and heavy, with the whole lake behind it."""
+        return self.wash(0, 0.9, [[0, 380], [0.45, 1400], [1, 420]], 0, 0.42, 0.5) + self.wash(0.05, 0.8, [[0, 200], [0.5, 450], [1, 200]], -3, 0.45, 0.6, 2)
 
     def energy(self, t, length, low, high, gain=0, top=0.8):
         """Something huge winding up: the sweep an octave down, with its own weight."""

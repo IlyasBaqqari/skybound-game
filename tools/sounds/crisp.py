@@ -9,13 +9,11 @@ TILT = 1
 
 class Crisp(Bank):
     steps = {
-        'grass': [tread('k/footstep_grass_000 k/footstep_grass_001 k/footstep_grass_002 k/footstep_grass_003 k/footstep_grass_004 k/footstep_grass_002', 0.1),
-                  tread('o/rustles_dry_le_rustle03@0.2 o/rustles_dry_le_rustle09@0.065 o/rustles_dry_le_rustle10@0.115 o/rustles_dry_le_rustle13@0.3 o/rustles_dry_le_rustle15@0.235 o/rustles_dry_le_rustle16@0.26', 0.1, -7, 200, hp(1200))],
+        'grass': [tread('d319225@7.66 d319225@17.725 d319225@1.5 d319225@14.476 d319225@6.225 d319225@3.85', 0.12, 0, 200, hp(120)),
+                  tread('k/footstep_grass_000 k/footstep_grass_001 k/footstep_grass_002 k/footstep_grass_003 k/footstep_grass_004 k/footstep_grass_002', 0.09, -5)],
         'sand': [tread('d401346@1.187 d401346@8.467 d401346@7.643 d401346@9.287 d401346@5.607 d401346@8.467', 0.11, 0, 200, hp(300)),
                  tread('d429802@2.688 d429802@6.232 d429802@0.52 d429802@5.336 d429802@6.232 d429802@0.52', 0.1, -4, 200)],
-        'stone': [tread('k/footstep_concrete_000 k/footstep_concrete_001 k/footstep_concrete_002 k/footstep_concrete_003 k/footstep_concrete_004 k/footstep_concrete_002', 0.08),
-                  tread('d273110@18.18 d273110@18.724 d273110@8.12 d273110@7.764 d273110@8.928 d273110@19.46', 0.08, 0, 300, hp(700)),
-                  tread('e88470@0.62 e88470@1.05 e88470@1.5 e88470@2.68 e88470@1.05 e88470@0.62', 0.05, -6, 300, hp(2000))],
+        'stone': [tread('e418545@1.409 e418545@5.525 e418545@2.488 e418545@3.062 e418545@5.802 e418545@1.97', 0.11, 0, 200, hp(120))],
         'wood': [tread('k/footstep_wood_000 k/footstep_wood_001 k/footstep_wood_002 k/footstep_wood_003 k/footstep_wood_004 k/footstep_wood_002', 0.09, -3, 150, hp(300)),
                  tread('d389658@2.584 d389658@2.176 d389658@2.852 d389658@3.704 d389658@3.272 d389658@4.188', 0.08, 0, 200, hp(250))],
         'snow': [tread('d405633@0.012 d405633@0.608 d405633@0.748 d405632@1.044 d405632@0.092 d405633@0.608', 0.13),
@@ -23,12 +21,6 @@ class Crisp(Bank):
     }
     wall = 'k/footstep_concrete_000 k/footstep_concrete_001 k/footstep_concrete_002 k/footstep_concrete_003 k/footstep_concrete_004'
     push = 'k/footstep_concrete_001 k/footstep_concrete_003 k/footstep_concrete_000 k/footstep_concrete_004'
-    small = 'd166981@0.15 d166968@0.27 d166963@0.07 d166961@0.18'
-    medium = 'd166966@0.07 d166980@0.15 d166969@0.02'
-    wave = 'sine'
-    bag_open = 'd392062@1.39'
-    bag_close = 'd392062@0.54'
-    zip_shut = 'e403658@6.55'
     deep = 'd212143 d320330@2.44'
     under = 'd320330@2.9 o/ocean_splash_cannon_miss_0'
     loft = 350
@@ -40,6 +32,14 @@ class Crisp(Bank):
     boom = 'k/sci_explosionCrunch_002'
     tick = 'o/clicks_and_swi_click_1@0.0145'
     tock = 'o/clicks_and_swi_click_4@0.0585'
+    size = 220
+    current = 'd164911@9.5 d164911@10.4 d164911@4.2 d164911@13.1 d164911@6.3'
+    smash = 'k/impactMining_000 k/impactMining_001'
+    bulk = 250
+
+    def wreck(self):
+        """Barely anything. The hit is the whole of it."""
+        return cut(self.grit, 0.02, 0.22, -7, 0, hp(600), turn=1, env=fading(0.22))
 
     def chime(self, t, midi, gain=0, ring=1.2):
         """A soft, short note with no metal in it."""
@@ -47,9 +47,13 @@ class Crisp(Bank):
         shape = [[0, 0, 'cos'], [0.018, 1, 'db'], [ring, 0.001]]
         return [tone(t, ring, pitch(midi) * m, env=shape, gain=gain + g) for m, g in ((1, 0), (2.0, -15), (0.5, -5))]
 
+    def note(self, t, midi, gain=0, ring=0.8):
+        """A clean electric guitar, muted: all pick, and gone."""
+        return played(MUTED, t, midi, gain, min(ring, 0.42), drive=0.15)
+
     def stroke(self):
-        """Only the hand: a neat dip, a flick of water, done."""
-        return (cut('d166952@0.16 d166968@0.27 d166981@0.15 d166951@0.1 d166961@0.18', 0, 0.14, 0, 0, hp(300), env=fading(0.14)) + self.wash(0.015, 0.2, [[0, 900], [0.3, 2400], [1, 1100]], -5, 0.25))
+        """Short and neat, but still the lake moving and not a splash in it."""
+        return self.wash(0, 0.4, [[0, 900], [0.3, 2600], [1, 1000]], 0, 0.28, 0.5) + self.wash(0.02, 0.34, [[0, 400], [0.4, 900], [1, 400]], -6, 0.35, 0.6, 2)
 
     def chord(self, t, length, midis, gain=0, attack=0.15):
         return pad(t, length * 0.7, midis, gain + 1, min(attack, 0.2), cutoff=4000)

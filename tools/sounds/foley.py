@@ -39,6 +39,7 @@ class Bank:
     cloth = 'k/rpg_cloth1@0.06 k/rpg_cloth2@0.07 k/rpg_cloth3@0.03 k/rpg_cloth4@0.03'
     # Nothing here may have metal in it. It's heard on landing, where a buckle sounds like a bell.
     rustle = 'k/rpg_cloth1@0.05 k/rpg_cloth4@0.03'
+    belt = 'k/rpg_clothBelt2@0.04 k/rpg_cloth1@0.05'
     buckle = 'k/rpg_beltHandle2@0.26 k/rpg_beltHandle1@0.1'
     clip = 'd379037@1.64'
     zip = 'd175960@0.03'
@@ -59,18 +60,19 @@ class Bank:
     aloft = (0, -3, -6)
     # Weight.
     thud = 'd332661 d345440 k/impactPunch_heavy_001'
-    fall = 'd187136@0.33 d346692@0.43'
-    grit = 'o/cc0_rpg_sfx_stones_01 o/cc0_rpg_sfx_stones_02'
+    # A body, then the hard part of it, meeting the ground.
+    fall = 'd187136@0.36 d346695@0.62'
+    smash = 'd267921@2.13 d267921@4.4'
+    grit = 'd401346@4.03 d401346@3.22 d401346@3.6'
     # Water.
-    # Splashes and slaps at the edge of a lake, in the open.
-    small = 'd166968@0.27 d166961@0.18 d166981@0.15 d166976@0.135'
-    medium = 'd166966@0.07 d166969@0.02 d166980@0.15'
-    slap = 'd166973@0.055 d166971@0.1'
-    pour = 'd166964@0.12'
+    # People going into deep water. Anything smaller sounds like a sink, however it's treated.
+    plunge = 'd320330@2.44 d243519@1.06 d212143 d320330@6.49'
     deep = 'd320330@2.44 d212143'
     under = 'o/ocean_splash_cannon_miss_0 d320330@2.44'
+    # Cents. A lower splash is a bigger one.
+    size = 0
     # Moving water. `wash` turns it into something passing through it.
-    current = 'd403047@1.1 d403049@2.3 d403047@4.4 d403049@6.2 d403047@6.1'
+    current = 'e364694@5.5 e364694@1.2 e364694@15.9 e364694@7.2 e364694@3.4'
     # Air.
     rush = 'e395684@0.2 e395684@5'
     sail = 'd280205@0.1 d280205@5.2'
@@ -88,25 +90,45 @@ class Bank:
     def chime(self, t, midi, gain=0, ring=1.2):
         return vibes(t, midi, gain, ring)
 
-    # The wave the endless part of a Flow chain is made of.
-    wave = 'triangle'
+    # The instrument a Flow chain is played on, and the note it starts from.
+    first = 62
+    # Where the endless part is loudest.
+    middle = 73
 
-    def endless(self, step):
+    def note(self, t, midi, gain=0, ring=0.8):
+        return played(NYLON, t, midi, gain, ring)
+
+    def push_on(self, gain):
+        """What makes a note feel like a move: air going past, and a little weight."""
+        return cut('d425704@0.1', 0, 0.35, gain, 400, hp(900)) + [thump(0, 150, 72, 0.11, gain=gain - 1 + self.weight)]
+
+    def link(self, i):
+        """One of the first seven. Each has more behind it than the last."""
+        midi = self.first + MAJOR[i]
+        return self.note(0, midi, 0, 0.7) + self.note(0, midi + 12, -20 + 1.8 * i, 0.5) + self.push_on(-20 + 1.7 * i)
+
+    def endless(self, i):
         """A note that always sounds higher than the one before, though the seven only go round. It's
         in every octave at once, loudest in the middle, so the top fades out as a new bottom fades in."""
-        out, middle = [], self.root + 7
-        for octave in range(-3, 4):
-            midi = self.root + 12 * octave + MAJOR[step]
-            quiet = -4.34 * ((midi - middle) / 12) ** 2
-            if quiet < -26 or pitch(midi) > 6000:
+        out = self.push_on(-9)
+        rise = (MAJOR + (12,))[i + 1] - MAJOR[i]
+        for octave in range(-2, 4):
+            midi = self.first + 12 * octave + MAJOR[i]
+            quiet = -4.34 * ((midi - self.middle) / 12) ** 2
+            if quiet < -20:
                 continue
-            rise = MAJOR[step + 1] if step < 6 else 12
-            above = midi + rise - MAJOR[step]
-            out.append(tone(0, 0.75, pitch(midi), self.wave, env=[[0, 0, 'cos'], [0.012, 1, 'db'], [0.75, 0.002]], gain=quiet, filt=lp(5200)))
+            out += self.note(0, midi, quiet, 0.75)
             # Under it, the same note already sliding up into the next one.
-            out.append(tone(0, 0.7, [[0, pitch(midi), 'hold'], [0.08, pitch(midi), 'exp'], [0.7, pitch(above)]], 'saw', env=[[0, 0, 'cos'], [0.2, 1, 'cos'], [0.7, 0]],
-                            gain=quiet - 9, filt=lp(3600), tremolo={'rate_hz': 30, 'depth': 0.4}))
+            out.append(tone(0, 0.7, [[0, pitch(midi), 'hold'], [0.08, pitch(midi), 'exp'], [0.7, pitch(midi + rise)]], 'triangle', env=[[0, 0, 'cos'], [0.2, 1, 'cos'], [0.7, 0]],
+                            gain=quiet - 13, filt=lp(2600)))
         return out
+
+    def core(self, t, length, gain=0, attack=0.012):
+        """Power held in the hands: low, warm and beating."""
+        shape = [[0, 0, 'cos'], [attack, 1], [length * 0.35, 0.75, 'cos'], [length, 0]]
+        opens = [[0, 320, 'exp'], [length * 0.18, 1900, 'exp'], [length, 260]]
+        return [tone(t, length, round(pitch(self.first + step) * bend, 2), 'saw', env=shape, gain=gain + g, filt={'type': 'lowpass', 'cutoff': opens, 'q': 0.9}, tremolo={'rate_hz': 9, 'depth': 0.3})
+                for step, bend, g in ((-24, 1, 0), (-24, 1.006, -4), (-17, 1, -3), (-12, 1, -4), (-12, 1.005, -8))]
 
     def chord(self, t, length, midis, gain=0, attack=0.15):
         return pad(t, length, midis, gain, attack)
@@ -127,7 +149,7 @@ class Bank:
 
     def crackle(self, gain):
         """Sparks at uneven moments of a three second loop."""
-        return [layer for i, at in enumerate((0.2, 0.74, 1.13, 1.75, 2.2, 2.62)) for layer in self.spark(at, gain + 8 - 3 * (i % 2), i)]
+        return [layer for i, at in enumerate((0.2, 0.74, 1.13, 1.75, 2.2, 2.62)) for layer in self.spark(at, gain + 3 - 3 * (i % 2), i)]
 
     def charging(self):
         """Air pulled in around them, and the power itself, rough and unsteady."""
@@ -149,21 +171,26 @@ class Bank:
 
     # -- Feet -----------------------------------------------------------------------------------
 
+    # How much heel is in a step on each surface, in dB, and how low it is.
+    heels = {'grass': (-6, 125), 'sand': (-9, 115), 'stone': (-10, 140), 'wood': (-10, 170), 'snow': (-8, 120)}
+
     def step(self, surface):
-        return [layer for p in self.steps[surface] for layer in cut(p.text, 0, p.length, p.gain, p.cents, p.filt, env=fading(p.length), **p.more)]
+        gain, high = self.heels[surface]
+        return ([layer for p in self.steps[surface] for layer in cut(p.text, 0, p.length, p.gain, p.cents, p.filt, env=fall_off(p.length), **p.more)]
+                + [thump(0, high, high * 0.55, 0.075, gain=gain + self.weight)])
 
     def land(self, surface):
         """Both feet, a moment apart, with the knees and clothes taking the weight."""
-        out = []
+        out, (gain, high) = [], self.heels[surface]
         for p in self.steps[surface]:
-            out += cut(p.text, 0, p.length * 1.4, p.gain, p.cents - 180, p.filt, env=fading(p.length * 1.4), **p.more)
-            out += cut(p.text, 0.026, p.length * 1.3, p.gain - 3, p.cents - 90, p.filt, turn=2, env=fading(p.length * 1.3), **p.more)
-        return out + [thump(0, 105, 52, 0.13, gain=-9 + self.weight)] + cut(self.cloth, 0.02, 0.26, -13)
+            out += cut(p.text, 0, p.length * 1.4, p.gain, p.cents - 200, p.filt, env=fall_off(p.length * 1.4), **p.more)
+            out += cut(p.text, 0.028, p.length * 1.3, p.gain - 3, p.cents - 90, p.filt, turn=2, env=fall_off(p.length * 1.3), **p.more)
+        return out + [thump(0, high, high * 0.4, 0.17, gain=gain + 4 + self.weight)] + cut(self.cloth, 0.03, 0.26, -13)
 
     def feet(self):
         s = {f'step_{x}': self.step(x) for x in SURFACES}
         s.update({f'land_{x}': self.land(x) for x in SURFACES})
-        s['step_water'] = cut(self.wade, 0, 0.3) + cut('k/footstep_carpet_000 k/footstep_carpet_003', 0, 0.12, -12, filt=lp(900))
+        s['step_water'] = cut(self.wade, 0, 0.32) + self.wash(0, 0.34, [[0, 700], [0.3, 1900], [1, 900]], -5, 0.25) + [thump(0, 115, 62, 0.08, gain=-10 + self.weight)]
         s['wall_step'] = cut(self.wall, 0, 0.11, filt=hp(320)) + cut(self.scuff, 0.005, 0.09, -7, 300, hp(1500))
         # Toes pushing off, and clothes moving with them. The jump itself makes no sound.
         s['jump'] = cut(self.push, 0, 0.1, 0, 0, hp(350)) + cut(self.scuff, 0, 0.08, -8, 200, hp(1500)) + cut(self.cloth, 0.015, 0.24, -5, 0, hp(400))
@@ -177,17 +204,27 @@ class Bank:
         s['skid'] = cut(self.scuff, 0, 0.3, 0, -200, hp(350), env=[[0, 0], [0.012, 1], [0.14, 0.7, 'cos'], [0.3, 0]]) + cut(self.wall, 0, 0.12, -4, -150) + grains(4, 0.02, 0.2, 12, 1500, 6000, 0.007, -13)
         return s
 
+    # Cents. How big the thing hitting the ground is.
+    bulk = 0
+
+    def wreck(self):
+        """What's left of a crash once the hit is over."""
+        return cut(self.grit, 0.03, 0.6, -5, -500, turn=1, env=fading(0.6, 0.2)) + cut('e249576@0.4', 0.36, 0.5, -12, -200, hp(200), env=swelling(0.5, 0.2))
+
+    def crash(self):
+        """Dying: everything hits at once, then one loose bounce, well under it."""
+        big = self.bulk
+        return ([crack(0, gain=2, length=0.014), thump(0, 180, 38, 0.4, gain=0 + self.weight, drive=0.6), noise(0, 0.14, 'pink', env=decay(0.14, 0.0008), filt=bp(1500, 0.4), gain=3, drive=0.7)]
+                + cut(self.smash, 0, 0.36, 3, big - 250, hp(140), hold=0.12, drive=0.5) + cut(self.fall, 0, 0.3, 3, big - 150, hp(120), hold=0.3, drive=0.5)
+                + cut('k/impactMining_000 k/impactMining_002', 0, 0.3, -1, big - 200, hp(140), drive=0.4) + cut(self.grit, 0, 0.3, 1, big - 500, hp(300), env=fading(0.3, 0.15), drive=0.3)
+                + cut(self.fall, 0.36, 0.24, -11, big, turn=1, env=fading(0.24)) + [thump(0.36, 130, 55, 0.15, gain=-10 + self.weight)] + cut(self.cloth, 0.38, 0.35, -17, -200) + self.wreck())
+
     def falls(self):
         s = {}
-        s['land_heavy'] = ([crack(0, gain=-8), thump(0, 150, 48, 0.26, gain=1 + self.weight, drive=0.5)] + cut(self.thud, 0, 0.32, 0, -150, env=fading(0.32, 0.3), drive=0.4)
-                           + cut('k/impactPunch_heavy_000 k/impactPunch_heavy_003 k/impactPunch_heavy_002', 0, 0.3, -3, -200) + cut(self.cloth, 0.02, 0.35, -12, -300)
-                           + cut(self.grit, 0.04, 0.3, -15, -500, lp(3500)))
-        # The whole body hits at once, the wind goes out of it, then it bounces and slides.
-        s['crash'] = ([crack(0, gain=-3), thump(0, 170, 42, 0.4, gain=2 + self.weight, drive=0.6)] + cut(self.fall, 0, 0.6, 0, -250, drive=0.5)
-                      + cut('k/impactPunch_heavy_000 k/impactPunch_heavy_003', 0, 0.4, 0, -300, drive=0.6) + cut('k/impactWood_heavy_000 k/impactWood_heavy_002', 0, 0.22, -8, -500, lp(2500))
-                      + [noise(0, 0.16, 'brown', env=decay(0.16), filt=lp(1400), gain=-3, drive=0.6)]
-                      + cut(self.thud, 0.24, 0.3, -5, -100, env=fading(0.3)) + [thump(0.24, 125, 50, 0.18, gain=-6 + self.weight)] + cut(self.thud, 0.45, 0.24, -10, 100, turn=1, env=fading(0.24))
-                      + cut('e249576@0.4', 0.26, 0.6, -10, -200, hp(200), env=swelling(0.6, 0.2)) + cut(self.grit, 0.08, 0.5, -13, -500, lp(4000)))
+        # The ground hits back: a hard edge, then the weight, then what was knocked loose.
+        s['land_heavy'] = (cut(self.smash, 0, 0.26, 2, self.bulk - 150, hp(140), env=fading(0.26, 0.15), drive=0.3) + [crack(0, gain=-1), noise(0, 0.09, 'pink', env=decay(0.09, 0.0008), filt=bp(1300, 0.4), gain=0, drive=0.5), thump(0, 150, 44, 0.3, gain=-2 + self.weight, drive=0.5)]
+                           + cut('k/impactPunch_heavy_000 k/impactPunch_heavy_003 k/impactPunch_heavy_002', 0, 0.26, -3, self.bulk - 150, drive=0.3) + cut(self.grit, 0.004, 0.34, -2, self.bulk - 400, hp(250), env=fading(0.34)))
+        s['crash'] = self.crash()
         # Thick and slow going in, then everything wet on them boils off.
         s['lava'] = (cut('o/cc0_water_spla_splash_04@0.18', 0, 0.9, 0, -900) + cut('d405754@0.86', 0.02, 1.9, 4, env=[[0, 0], [0.03, 1], [0.6, 0.6, 'cos'], [1.9, 0]])
                      + cut('d244926@0.25', 0, 1.5, 0, -300, hp(150)) + [thump(0, 80, 30, 0.5, gain=-6 + self.weight), rumble(0, 240, 0.9, gain=-9)])
@@ -208,25 +245,31 @@ class Bank:
 
     def falling(self, t, length, gain):
         """The water that went up, coming back down."""
-        return self.wash(t, length, [[0, 2600], [1, 1500]], gain, 0.25, 0.5, 2, 200) + cut(self.pour, t, min(length, 1.1), gain - 4, env=swelling(min(length, 1.1), 0.3, 0.1))
+        return self.wash(t, length, [[0, 2800], [1, 1300]], gain, 0.2, 0.4, 2, 200) + cut('d243519@1.95', t, length, gain - 3, 100, hp(900), env=swelling(length, 0.2, 0.1))
 
     def stroke(self):
-        """An arm goes in, pulls the water back past them, and lifts out dripping."""
-        return (cut(self.small, 0, 0.2, -6, 0, hp(200), env=fading(0.2)) + self.wash(0.02, 0.6, [[0, 450], [0.4, 1500], [1, 600]], 0, 0.35)
-                + cut(self.pour, 0.34, 0.3, -13, 200, hp(1500), env=swelling(0.3, 0.3)))
+        """An arm pulls the lake back past them."""
+        return self.wash(0, 0.7, [[0, 550], [0.4, 1900], [1, 700]], 0, 0.36, 0.5) + self.wash(0.05, 0.55, [[0, 300], [0.45, 650], [1, 300]], -5, 0.4, 0.6, 2)
+
+    def rising(self, t, length, gain=0):
+        """Water lifted from underneath, up to the moment it breaks: a plunge played backwards."""
+        return cut(f'd320330@{12.771 - 2.46 - length:.3f}', t, length, gain, self.size, hp(150), reverse=True, env=swelling(length, 0.95, 0.03))
 
     def water(self):
-        s = {}
-        s['splash_small'] = cut(self.small, 0, 0.55) + self.wash(0, 0.5, [[0, 900], [0.3, 2000], [1, 900]], -7, 0.15)
-        s['splash_medium'] = (cut(self.medium, 0, 0.9, 0, -300) + cut(self.slap, 0, 0.35, -2, -200) + [thump(0, 105, 48, 0.2, gain=-7 + self.weight)]
-                              + self.wash(0.02, 0.9, [[0, 700], [0.2, 2400], [1, 1100]], -3, 0.15) + self.falling(0.3, 1.0, -8))
-        # The slap of the surface, the hole closing over them, bubbles, then the spray coming down.
-        s['splash_deep'] = (cut(self.deep, 0, 2.0, 0, -100, hold=0.25) + cut(self.under, 0.03, 1.8, -2, -500, lp(2600), hold=0.2) + [crack(0, gain=-6)] + cut(self.slap, 0, 0.4, -3, -500)
-                            + [thump(0, 82, 27, 0.6, gain=-1 + self.weight), rumble(0, 210, 0.9, gain=-6)]
-                            + cut('d411761@0.6 d411761@2.4', 0.45, 1.7, -13, -500, lp(900), env=swelling(1.7, 0.25)) + self.falling(0.6, 1.9, -5))
-        # The surface breaks around their head, and it runs off them.
-        s['emerge'] = self.wash(0, 0.5, [[0, 350], [0.5, 2200], [1, 1600]], 0, 0.5) + cut(self.medium, 0.12, 0.45, -5, 100) + self.falling(0.22, 1.0, -4)
-        s['surface'] = self.wash(0, 0.4, [[0, 500], [0.6, 2400], [1, 1800]], 0, 0.5, turn=1) + cut(self.small, 0.1, 0.35, -5) + self.falling(0.18, 0.8, -4) + cut(self.cloth, 0.1, 0.3, -11, -300)
+        s, big = {}, self.size
+        # A whole body goes in every time, even off an ordinary jump. Height adds depth and length.
+        s['splash_small'] = (cut(self.plunge, 0, 0.8, 0, big + 150, hp(130), env=[[0, 0], [0.002, 1], [0.16, 0.75, 'db'], [0.8, 0.01]]) + [thump(0, 120, 50, 0.18, gain=-5 + self.weight)]
+                             + self.wash(0, 0.7, [[0, 800], [0.2, 2300], [1, 900]], -6, 0.14) + self.falling(0.18, 0.75, -9))
+        s['splash_medium'] = (cut(self.plunge, 0, 1.3, 0, big - 150, hp(90), hold=0.22, turn=1) + [crack(0, gain=-9), thump(0, 105, 40, 0.3, gain=-2 + self.weight)]
+                              + self.wash(0.02, 1.0, [[0, 600], [0.2, 2400], [1, 900]], -5, 0.15) + self.falling(0.35, 1.2, -6))
+        # The slap of the surface, the hole closing over them, then the spray coming down.
+        s['splash_deep'] = (cut(self.deep, 0, 2.0, 0, big - 100, hold=0.25) + cut(self.under, 0.03, 1.8, -2, big - 500, lp(2600), hold=0.2) + [crack(0, gain=-6)]
+                            + [thump(0, 82, 27, 0.6, gain=-1 + self.weight), rumble(0, 210, 0.9, gain=-6)] + self.falling(0.6, 1.9, -5))
+        # The surface bursts around them, then it all runs off.
+        s['emerge'] = (self.rising(0, 0.26, -3) + cut(self.plunge, 0.24, 0.9, 0, big + 100, hp(260), turn=2, env=[[0, 0], [0.012, 1], [0.2, 0.6, 'db'], [0.9, 0.008]]) + [thump(0.24, 130, 70, 0.14, gain=-10 + self.weight)]
+                       + self.wash(0.22, 1.3, [[0, 3000], [1, 1100]], -3, 0.1, 0.45) + self.falling(0.45, 1.1, -7))
+        s['surface'] = (self.rising(0, 0.16, -3) + cut(self.plunge, 0.14, 0.7, 0, big + 300, hp(320), turn=3, env=[[0, 0], [0.01, 1], [0.15, 0.6, 'db'], [0.7, 0.008]])
+                        + self.wash(0.12, 1.0, [[0, 3200], [1, 1300]], -2, 0.1, 0.45, 1) + self.falling(0.3, 0.9, -6) + cut(self.cloth, 0.15, 0.3, -14, -300))
         s['stroke'] = self.stroke()
         return s
 
@@ -234,7 +277,7 @@ class Bank:
 
     def kit(self):
         s, up = {}, self.loft
-        s['equip'] = cut(self.rustle, 0, 0.38, -2) + cut(self.buckle, 0.27, 0.2, 0)
+        s['equip'] = cut(self.belt, 0, 0.38, -2) + cut(self.buckle, 0.27, 0.2, 0)
         s['outfit'] = cut(self.cloth, 0, 0.4, 0) + cut(self.cloth, 0.13, 0.35, -4, 150, turn=1)
         # Pack open, cloth out, the wing fills, and the lines take the weight.
         s['glider_open'] = (cut(self.buckle, 0, 0.12, -9) + cut(self.crumple, 0.03, 0.3, -7, up) + cut(self.gust, 0.08, 0.7, -4) + cut(self.snap, 0.24, 0.45, 0, up)
@@ -324,24 +367,22 @@ class Bank:
         return s
 
     def flowing(self):
-        s, r = {}, self.root
-        # Up a major scale. It starts as one soft note, and current gets into it as it climbs.
-        for i, step in enumerate(MAJOR):
-            s[f'flow_{i + 1}'] = (self.chime(0, r + step, 0, 0.7) + self.chime(0, r + step + 12, -16 + 1.4 * i, 0.5)
-                                  + [tone(0, 0.45, pitch(r + step), 'saw', env=decay(0.45, 0.01), filt=lp(900 + 420 * i), gain=-20 + 1.8 * i)] + (self.spark(0, -24 + 1.6 * i, i) if i > 1 else []))
-            s[f'flow_{i + 8}'] = self.endless(i) + self.chime(0, r + 12 + step, -6, 0.6) + self.spark(0, -13, i)
-        # The bar tops out: a spark jumps, and it's live.
-        s['flow_full'] = (zap(0, -2, 3800, 220) + buzz(0.02, 0.45, 0, 120) + glide(0.02, 0.16, 180, 1500, 'saw', -4, filt=lp(5000), drive=0.5) + zap(0.17, 0, 7000, 300, 0.07)
-                          + self.spark(0.17, 0, 2) + self.spark(0.29, -7, 0) + [thump(0.17, 150, 62, 0.16, gain=-3 + self.weight)])
-        # Thrown like a breaker, and it all goes through them at once.
-        s['flow_charge'] = ([crack(0, gain=-1), thump(0, 180, 46, 0.36, gain=2 + self.weight, drive=0.5)] + cut('k/impactPunch_heavy_001', 0, 0.3, -5) + zap(0, 1, 7000, 110, 0.14) + self.spark(0, 0, 1)
-                            + buzz(0.01, 1.1, 1, 100) + glide(0.03, 0.42, 110, 1300, 'saw', -4, at=0.85, filt=lp(4500), drive=0.6, tremolo={'rate_hz': 50, 'depth': 0.6})
-                            + zap(0.2, -3, 6000, 240) + zap(0.37, -1, 8000, 200, 0.1) + self.spark(0.37, -2, 3) + self.spark(0.55, -6, 0) + self.spark(0.78, -10, 4) + cut(self.gust, 0, 0.7, -8, 200))
-        s['flow_end'] = (glide(0, 0.42, 900, 60, 'saw', 0, filt=lp(2600), drive=0.5, tremolo={'rate_hz': 38, 'depth': 0.6}) + buzz(0, 0.35, -4, 80) + self.spark(0.16, -6, 0) + self.spark(0.33, -10, 3)
-                         + [thump(0.02, 110, 50, 0.16, gain=-8 + self.weight)])
-        live = [[0, 1100, 'exp'], [1.5, 2300, 'exp'], [3, 1100]]
-        s['flow_hum'] = ([tone(0, 3, 100, 'saw', gain=-2, filt={'type': 'bandpass', 'cutoff': live, 'q': 1.2}, drive=0.6, tremolo={'rate_hz': 17, 'depth': 0.5}), tone(0, 3, 50, 'saw', gain=-8, filt=lp(400))]
-                         + [noise(0, 3, 'white', filt=bp(5200, 1), gain=-3, tremolo={'rate_hz': 100, 'depth': 0.9})] + bed('d341612@0.1 d341612@1.75', 3, -2, 200, hp(1200)) + self.crackle(-3))
+        s, r = {}, self.first
+        for i in range(7):
+            s[f'flow_{i + 1}'], s[f'flow_{i + 8}'] = self.link(i), self.endless(i)
+        # The bar tops out: it fills, and lands on the top note.
+        s['flow_full'] = (self.note(0, r + 7, -4, 0.4) + self.note(0.1, r + 12, 0, 0.9) + self.core(0.1, 0.8, -7) + air(0, 0.35, [[0, 600], [0.4, 3200], [1, 1400]], 0.9, -8)
+                          + [thump(0.1, 150, 62, 0.16, gain=-4 + self.weight)])
+        # It all goes through them at once: a hit, the power catching, and air thrown back.
+        s['flow_charge'] = ([crack(0, gain=-5), thump(0, 175, 46, 0.4, gain=2 + self.weight, drive=0.4)] + cut('k/impactPunch_heavy_001', 0, 0.3, -4) + self.core(0, 1.4, 0)
+                            + self.note(0, r - 12, -5, 1.2) + self.note(0, r - 5, -7, 1.2) + self.note(0.07, r, -7, 1.2) + self.note(0.14, r + 12, -8, 1.2)
+                            + air(0, 1.0, [[0, 500], [0.25, 4600], [1, 1300]], 0.8, -3, 'white', attack=0.12) + cut(self.gust, 0, 0.8, -6, 200) + self.spark(0.02, -16, 1))
+        s['flow_end'] = (self.core(0, 0.6, -2) + self.note(0, r, -7, 0.4) + self.note(0.1, r - 12, -5, 0.6) + air(0, 0.6, [[0, 2600], [1, 450]], 1, -5, attack=0.05))
+        # Warm, with air rushing through it, so it can sit under everything for four seconds.
+        moving = [[0, 420, 'exp'], [1.5, 900, 'exp'], [3, 420]]
+        low = round(pitch(r - 24) * 3) / 3
+        s['flow_hum'] = ([tone(0, 3, round(low * m * 3) / 3, 'saw', gain=g, filt={'type': 'lowpass', 'cutoff': moving, 'q': 0.8}, tremolo={'rate_hz': v, 'depth': 0.35}) for m, g, v in ((1, -3, 4), (1.5, -5, 6), (2, -3, 4))]
+                         + bed(self.rush, 3, -1, 700, hp(500)))
         return s
 
     # -- Things to find, and courses ------------------------------------------------------------

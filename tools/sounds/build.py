@@ -39,6 +39,9 @@ def project(name):
     sounds = []
     for key, (kind, level, variants, note) in SOUNDS.items():
         extra = {'trim_db': level, 'variants': variants}
+        if kind == 'ui':
+            # A click is over before a bank's tilt could do anything but blunt it.
+            extra['style'] = False
         if key in LOOPS:
             extra.update(use='loop', loop={'seconds': LOOPS[key]})
         elif variants > 1:

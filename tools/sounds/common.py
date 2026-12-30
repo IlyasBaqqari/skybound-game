@@ -25,20 +25,20 @@ SURFACES = ['grass', 'sand', 'stone', 'wood', 'snow']
 # id: (kind, level in dB against the loudest, variants, what it's for)
 SOUNDS = {
     # Menus sit well under the game.
-    'click': ('ui', -24, 1, 'Pressing a button'),
-    'back': ('ui', -24, 1, 'Closing a page'),
-    'tab': ('ui', -24, 1, 'Changing page'),
-    'on': ('ui', -24, 1, 'Turning a setting on'),
-    'off': ('ui', -24, 1, 'Turning a setting off'),
-    'pause': ('ui', -23, 1, 'Opening the pause menu'),
-    'resume': ('ui', -23, 1, 'Going back to the game'),
+    'click': ('ui', -22, 1, 'Pressing a button'),
+    'back': ('ui', -22, 1, 'Closing a page'),
+    'tab': ('ui', -22, 1, 'Changing page'),
+    'on': ('ui', -22, 1, 'Turning a setting on'),
+    'off': ('ui', -22, 1, 'Turning a setting off'),
+    'pause': ('ui', -21, 1, 'Opening the pause menu'),
+    'resume': ('ui', -21, 1, 'Going back to the game'),
     'denied': ('ui', -22, 1, 'A button that can do nothing now'),
     'equip': ('foley', -18, 2, 'Putting on gear'),
     'outfit': ('foley', -20, 2, 'Changing outfit or pattern'),
-    'bag_open': ('foley', -21, 1, 'Unzipping the gear menu'),
-    'bag_close': ('foley', -21, 1, 'Zipping it shut'),
+    'bag_open': ('foley', -24, 1, 'Unzipping the gear menu'),
+    'bag_close': ('foley', -24, 1, 'Zipping it shut'),
     # Feet and hands.
-    **{f'step_{s}': ('foley', -19, 6, f'A footstep on {s}') for s in SURFACES},
+    **{f'step_{s}': ('foley', -21, 6, f'A footstep on {s}') for s in SURFACES},
     'step_water': ('foley', -17, 6, 'A step in shallow water'),
     'wall_step': ('foley', -19, 6, 'A step along a wall'),
     'jump': ('foley', -18, 4, 'A jump'),
@@ -46,20 +46,20 @@ SOUNDS = {
     'wall_kick': ('foley', -16, 3, 'Jumping off a wall'),
     'vault': ('foley', -17, 3, 'Going over a ledge'),
     'skid': ('foley', -18, 3, 'Turning back on the spot'),
-    **{f'land_{s}': ('foley', -15, 4, f'Landing on {s}') for s in SURFACES},
-    'land_heavy': ('impact', -6, 3, 'The weight of a long fall, over the landing'),
-    'crash': ('impact', -2, 2, 'A fall too far'),
+    **{f'land_{s}': ('foley', -16, 4, f'Landing on {s}') for s in SURFACES},
+    'land_heavy': ('impact', -5, 3, 'The weight of a long fall, over the landing'),
+    'crash': ('impact', -1, 2, 'A fall too far'),
     'lava': ('impact', -6, 1, 'Falling in lava'),
     'respawn': ('foley', -19, 1, 'Back at the last safe place'),
     'revive': ('magic', -17, 1, 'Three quick notes, after a fall or a crash'),
     'pad': ('impact', -8, 2, 'A launch pad'),
     # Water.
-    'splash_small': ('foley', -14, 4, 'Hopping in water'),
-    'splash_medium': ('foley', -9, 3, 'Jumping in water'),
+    'splash_small': ('foley', -11, 4, 'Dropping in from an ordinary jump'),
+    'splash_medium': ('foley', -8, 3, 'Jumping in from higher'),
     'splash_deep': ('foley', -4, 2, 'Plunging in from high up'),
-    'emerge': ('foley', -11, 2, 'Coming up after a plunge'),
+    'emerge': ('foley', -11, 3, 'Coming up after going under'),
     'stroke': ('foley', -18, 5, 'A swimming stroke'),
-    'surface': ('foley', -13, 2, 'Getting out of water'),
+    'surface': ('foley', -12, 3, 'Getting out of water'),
     # Things that catch the air.
     'glider_open': ('foley', -9, 1, 'The paraglider opens'),
     'chute_open': ('foley', -7, 1, 'The parachute opens'),
@@ -128,9 +128,9 @@ LOOPS = {
     'portal_charge': 3,
 }
 
-# Everything here happens outdoors, so no sound has a room around it. Recordings of feet bring a
-# little of theirs with them, between 200 and 600 Hz, and this takes it out.
-OPEN = {'eq': {'low_cut_hz': 100, 'peak': {'hz': 380, 'gain_db': -7, 'q': 0.8}}}
+# Everything here happens outdoors, so no sound has a room around it. This takes a little of the
+# box out of a recording of feet. Any more takes the foot out too.
+OPEN = {'eq': {'low_cut_hz': 60, 'high_cut_hz': 9000, 'peak': {'hz': 420, 'gain_db': -2.5, 'q': 0.9}}}
 # Hits keep their first few milliseconds, and everything after is pushed up against them.
 HARD = {'compressor': {'threshold_db': -20, 'ratio': 4, 'attack_ms': 10, 'release_ms': 90, 'mix': 0.7}, 'saturation': {'drive': 0.5, 'mix': 0.5}}
 CHAINS = {
@@ -209,6 +209,25 @@ def grains(seed, start, length, count, low, high, size=0.012, gain=0.0, fall=6, 
         out.append(noise(at, long, color, env=decay(long, 0.0008), filt=bp(round(low * (high / low) ** pick.random()), q),
                          gain=round(gain - fall * i / count - 5 * pick.random(), 1)))
     return out
+
+
+# Instruments that were really played, by MIDI note, each starting on its pluck or hammer.
+NYLON = {45: 'd361576', 48: 'd361573', 51: 'd361580', 54: 'd361579', 69: 'd361578', 72: 'd361584', 81: 'd361585'}
+PIANO = {60: 'd334538@0.064', 65: 'd334541@0.128', 67: 'd334540@0.163', 71: 'd334539@0.145', 77: 'd351324'}
+ELECTRIC_PIANO = {50: 'd371492@0.043', 57: 'd371489@0.05', 74: 'd371496@0.053', 81: 'd371487@0.046', 86: 'd371495@0.052', 93: 'd371494@0.03'}
+# A clean electric guitar, stopped short with the palm.
+MUTED = {58.72: 'd56109@0.023', 61.9: 'd56115@0.039', 62.71: 'd56117@0.033', 65.01: 'd56121@0.042', 65.99: 'd56123@0.038'}
+
+
+def played(notes, start, midi, gain=0.0, ring=0.8, filt=None, **more):
+    """A note on one of those, from the recording nearest to it."""
+    near = min(notes, key=lambda n: abs(n - midi))
+    return cut(notes[near], start, ring, gain, round((midi - near) * 100), filt, env=[[0, 0], [0.0015, 1, 'db'], [ring, 0.004]], **more)
+
+
+def fall_off(length):
+    """How a footstep dies away outdoors: full while the weight's on it, then gone."""
+    return [[0, 0], [0.003, 1], [round(0.35 * length, 4), 0.85, 'cos'], [length, 0]]
 
 
 def fading(length, hold=0.25):
