@@ -78,6 +78,8 @@ function harness(){
  tide.step(.01,pos,false,false,true,startSurf)
  ok(!o.root.visible,'collect piece '+o.i)
  }
+ ok(!session.paused&&!$('puzzle').open,'last piece spins up first')
+ tide.step(1,pos,false,false,false,startSurf)
  ok(session.paused&&$('puzzle').open,'paused on completion')
  $('puzzle').close();resume()
  }

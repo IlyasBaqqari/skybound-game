@@ -25,6 +25,7 @@ try{
  await shot('summit',-217,205,-277,-1.64,.34)
  await shot('temple',91,143,-198,-.98,.56)
  await run('pieces',0,6)
+ await run('landing')
  await page.tap('#puzzleButton');await shot('half')
  await page.tap('#closePuzzle');await page.waitForTimeout(80)
  await page.reload();await run('resume')
@@ -140,8 +141,19 @@ function harness(){
  place(p.x,p.y-1.5,p.z);tick(1)
  assert(!o.root.visible,'collect '+o.i)
  }
+ // The last piece spins up before the picture opens.
+ if(end===12)for(let i=0;i<130&&!session.paused;i++)step(1/120)
  assert(tide.unlocked===(end===12),'completion')
  assert(tide.items.filter(o=>o.piece&&o.root.visible).length===12-end,'saved pieces')
+ },
+ // The sixth piece is saved, but isn't counted until it lands on the board.
+ landing(){
+ const shown=()=>$('puzzleButton').querySelector('span').textContent
+ const draw=()=>tide.draw(1,pos,0,0,null,false,0,0,0)
+ assert(shown()==='5','counted too soon')
+ tide.step(1.6,pos,false,false,false,()=>{});draw()
+ assert(shown()==='6'&&!$('puzzleProgress').hidden,'landed')
+ assert($('puzzleProgress').textContent.includes('6 / 12'),'board count')
  },
  surf(){
  place(458,5,421);tick(1);abilities.stack=['surf']

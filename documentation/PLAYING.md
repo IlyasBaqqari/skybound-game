@@ -60,7 +60,7 @@ A green lightning bolt adds **4 points** and lights up missing puzzle pieces for
 
 ### Puzzles and slots
 
-Press J or tap the puzzle counter for your picture and a clue. Look for glowing columns, which fade out as you get close. The final piece pauses play to complete the picture. Continue returns you to the same spot.
+Press J or tap the puzzle counter for your picture and a clue. Look for glowing columns, which fade out as you get close. A piece you pick up spins into its place in the picture. The final piece pauses play to complete the picture. Continue returns you to the same spot.
 
 | World | Pieces | Power |
 | --- | --- | --- |

@@ -156,42 +156,62 @@ export function drawBoard(board, layer, picture, { bits, total, lifted = -1, sea
   if (!picture) return
   // A whole picture goes down in one, so no gaps show through where the seams have faded.
   if (seams < 1) c.drawImage(picture, 0, 0)
-  for (const [path, found, i] of pieces) {
-    if (!found) continue
-    const on = i === lifted ? over : c
-    if (seams === 1) {
-      on.save()
-      on.shadowColor = '#04101399'
-      on.shadowBlur = 12
-      on.shadowOffsetY = 5
-      on.fillStyle = '#0a1a1e'
-      on.fill(path)
-      on.restore()
-    }
-    on.save()
-    on.clip(path)
-    if (seams === 1) on.drawImage(picture, 0, 0)
-    // Card has a lit top edge and a shaded bottom one.
-    on.globalAlpha = seams
-    on.lineWidth = 7
-    for (const [shift, color] of [
-      [-2.5, '#06151a80'],
-      [2.5, '#ffffff8c'],
-    ]) {
-      on.save()
-      on.translate(shift, shift)
-      on.strokeStyle = color
-      on.stroke(path)
-      on.restore()
-    }
-    on.restore()
-    on.globalAlpha = 0.1 + 0.6 * seams
-    on.strokeStyle = '#06151a'
-    on.lineWidth = 1 + seams
-    on.stroke(path)
-    on.globalAlpha = 1
-  }
+  for (const [path, found, i] of pieces)
+    if (found) drawPiece(i === lifted ? over : c, path, picture, seams)
 }
+
+function drawPiece(on, path, picture, seams) {
+  if (seams === 1) {
+    on.save()
+    on.shadowColor = '#04101399'
+    on.shadowBlur = 12
+    on.shadowOffsetY = 5
+    on.fillStyle = '#0a1a1e'
+    on.fill(path)
+    on.restore()
+  }
+  on.save()
+  on.clip(path)
+  if (seams === 1) on.drawImage(picture, 0, 0)
+  // Card has a lit top edge and a shaded bottom one.
+  on.globalAlpha = seams
+  on.lineWidth = 7
+  for (const [shift, color] of [
+    [-2.5, '#06151a80'],
+    [2.5, '#ffffff8c'],
+  ]) {
+    on.save()
+    on.translate(shift, shift)
+    on.strokeStyle = color
+    on.stroke(path)
+    on.restore()
+  }
+  on.restore()
+  on.globalAlpha = 0.1 + 0.6 * seams
+  on.strokeStyle = '#06151a'
+  on.lineWidth = 1 + seams
+  on.stroke(path)
+  on.globalAlpha = 1
+}
+
+// One found piece on a canvas of its own, with room round it for the knobs and shadow.
+const room = 70
+export function drawTile(canvas, picture, i, total) {
+  const tall = height / rowsOf(total)
+  canvas.width = cell + 2 * room
+  canvas.height = tall + 2 * room
+  const c = canvas.getContext('2d')
+  c.translate(room - (i % columns) * cell, room - Math.floor(i / columns) * tall)
+  drawPiece(c, tile(i, total), picture, 1)
+}
+// Where a piece's middle sits on the board and how wide it is, and how wide its own canvas is,
+// all as shares of the board.
+export const tileShare = (i, total) => ({
+  x: ((i % columns) + 0.5) / columns,
+  y: (Math.floor(i / columns) + 0.5) / rowsOf(total),
+  w: 1 / columns,
+  across: (cell + 2 * room) / width,
+})
 
 // Point the front and back straight out, or the rounded edge shades creases across them.
 function flatten(geometry) {
@@ -204,7 +224,7 @@ function flatten(geometry) {
 }
 
 // The floating pieces: thick, rounded and all one colour.
-const pieceSize = 1.24
+export const pieceSize = 1.24
 export function createPieces(count) {
   const scale = pieceSize / cell
   const shape = trace(new T.Shape(), -cell / 2, -cell / 2, cell, cell, [1, -1, -1, 1], 16)

@@ -88,6 +88,7 @@ function harness(){
  tide.step(.01,pos,false,false,true,startSurf)
  ok(!o.root.visible,'piece '+o.i)
  }
+ tide.step(1,pos,false,false,false,startSurf)
  ok(session.paused&&$('puzzle').open&&$('puzzle').classList.contains('celebrate'),'puzzle reveal')
  ok(abilities.capacity===1&&$('puzzlePrize').textContent.includes('1 power slot'),'prize')
  },

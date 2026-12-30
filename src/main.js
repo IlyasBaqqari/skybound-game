@@ -230,6 +230,7 @@ const tide = createTide(
   avatar.light,
   avatar.speedAura,
   (at, tint) => collect.take(at, tint, 'piece'),
+  { camera, inside: () => firstPerson.on },
 )
 const spares = createSpares({ region: terrain.region, session, abilities })
 const chargeFX = chargeEffect(runner, avatar.body, avatar.light, createBoom(scene))
