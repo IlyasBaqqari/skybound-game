@@ -35,6 +35,8 @@ import { chargeEffect, flowAura } from './effects/charge.js'
 import { useBank } from './effects/sound.js'
 import { createMovementSounds } from './effects/movement-sounds.js'
 import { createUiSounds } from './ui/ui-sounds.js'
+// Temporary, until one bank of sounds is chosen.
+import { chosenBank, createSoundPicker } from './ui/sound-picker.js'
 import { createEquipment } from './player/equipment.js'
 import { createFinds } from './progression/finds.js'
 import { createSpares } from './progression/spares.js'
@@ -927,6 +929,7 @@ const movementSounds = createMovementSounds({
   groundTint: (x, z, out) => tint(x, z, out),
 })
 createUiSounds()
+if (!inStudio) createSoundPicker($('overlay'))
 const { animate, render } = createRender({
   actor,
   region,
@@ -1062,7 +1065,7 @@ function build(value) {
   buildWorld(value)
   pace.reset()
   if (session.studio) return
-  useBank('toybox')
+  useBank(chosenBank())
   renderer.compileAsync(scene, camera).then(() => {
     for (const program of renderer.info.programs) program.getUniforms()
   })

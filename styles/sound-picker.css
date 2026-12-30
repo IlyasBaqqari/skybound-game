@@ -1,0 +1,25 @@
+/* Temporary, with src/ui/sound-picker.js. Sits beside the pause menu, or along the top of the
+   screen where there's no room at its side. */
+#soundPicker{display:none;position:absolute;left:calc(50% + min(46vw,205px) + 16px);top:50%;transform:translateY(-50%);width:148px;padding:14px;background:var(--deep);border-radius:var(--round-l);color:var(--cream)}
+.pausing #soundPicker{display:block}
+#soundPicker b{display:block;margin-bottom:8px;color:var(--soft);font-size:14px;font-weight:600;text-align:center}
+#soundPicker div{display:grid;gap:6px}
+#soundPicker button{height:40px;padding:0 8px;background:var(--control);font-size:15px;white-space:nowrap}
+#soundPicker button:hover{background:var(--control-hot)}
+#soundPicker button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+/* The menu is wider on short screens. */
+@media(max-height:560px) and (min-width:600px){
+ #soundPicker{left:auto;right:8px;width:112px;padding:8px}
+ #soundPicker b{margin-bottom:4px}
+ #soundPicker div{gap:4px}
+ #soundPicker button{height:34px;font-size:14px}
+ #overlay.pausing:has(#soundPicker){padding-right:120px}
+ #overlay.pausing:has(#soundPicker) section{width:min(calc(100vw - 136px),680px)}
+}
+@media(max-width:759px) and (min-height:561px),(max-width:599px){
+ #soundPicker{left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);width:min(92vw,410px);padding:8px}
+ #soundPicker b{display:none}
+ #soundPicker div{grid-template-columns:repeat(3,1fr);gap:4px}
+ #soundPicker button{height:34px;font-size:14px}
+ #overlay.pausing:has(#soundPicker) section{max-height:calc(100dvh - 210px)}
+}
