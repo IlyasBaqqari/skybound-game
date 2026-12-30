@@ -7,6 +7,9 @@ export const HARD_FALL = mechanics.falling.hardLanding,
   OPEN_CHUTE = mechanics.flight.chuteOpenTime,
   OPEN_DOME = mechanics.flight.domeOpenTime
 
+// How long the canopy takes to open: the wingsuit's parachute, or else the paraglider.
+export const canopyTime = (dome) => (dome ? OPEN_DOME : OPEN_CHUTE)
+
 // How far the wingsuit travels at this speed after its parachute is called for: all the time
 // it takes to open, and then while it slows down.
 export const parachuteCarry = (speed) => speed * (OPEN_DOME + 1 / mechanics.flight.settleRate)

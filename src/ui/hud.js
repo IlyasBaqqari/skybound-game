@@ -2,13 +2,7 @@ import * as T from 'three'
 import { types, powerIcon } from '../player/abilities.js'
 import { mechanics } from '../core/mechanics.js'
 import { marks } from './gear.js'
-import {
-  HARD_FALL,
-  OPEN_SUIT,
-  OPEN_CHUTE,
-  OPEN_DOME,
-  parachuteCarry,
-} from '../player/flight-limits.js'
+import { HARD_FALL, OPEN_SUIT, canopyTime, parachuteCarry } from '../player/flight-limits.js'
 
 const $ = (id) => document.getElementById(id)
 
@@ -280,14 +274,14 @@ function flightHint(context, state, canQueue, safeDrop) {
   const high = clearance > mechanics.flight.minHeight
   const left = (limit) => Math.max(0, limit - deploy).toFixed(1) + ' s'
   if (item === 'glider') {
-    if (flight === 'chute') return 'Paraglider · ' + left(OPEN_CHUTE)
+    if (flight === 'chute') return 'Paraglider · ' + left(canopyTime(dome))
     if (flight)
       return safeDrop ? 'Q · Close paraglider' : 'Paraglider open · Too high to close safely'
     if (boostJump && (canQueue || autoChute || high))
       return autoChute ? 'Q · Cancel paraglider' : 'Q · Paraglider at the top'
     return !ground && high ? 'Q · Paraglider' : ''
   }
-  if (dome) return flight === 'chute' ? 'Parachute · ' + left(OPEN_DOME) : 'Parachute open'
+  if (dome) return flight === 'chute' ? 'Parachute · ' + left(canopyTime(dome)) : 'Parachute open'
   if (flight === 'opening') return 'Wingsuit · ' + left(OPEN_SUIT)
   if (flight === 'glide') {
     if (gate?.pool) return 'Dive into the water'
@@ -314,6 +308,24 @@ function drawAltitude({ value, depth, showing, color, note }) {
   gauge.style.setProperty('--fill', upRail(value).toFixed(1) + '%')
   $('alt').textContent = (value < 10 ? value.toFixed(1) : Math.round(value)) + ' m'
   $('zone').textContent = note
+}
+
+// The gear button fills as a canopy opens, then flashes once when it's out. One that was already
+// open, as at an air checkpoint, doesn't flash.
+function showOpening(button, flight, share) {
+  const { chute } = button.dataset
+  let now = ''
+  if (flight === 'chute') {
+    now = 'opening'
+    button.style.setProperty('--share', Math.min(1, share))
+    button.onanimationend = flashed
+  } else if (flight === 'land') now = chute === 'opening' || chute === 'opened' ? 'opened' : 'open'
+  if (chute !== now) button.dataset.chute = now
+}
+
+// Leaving it marked would flash it again whenever the HUD came back, as after a pause.
+function flashed({ currentTarget }) {
+  if (currentTarget.dataset.chute === 'opened') currentTarget.dataset.chute = 'open'
 }
 
 export function drawFlight(context, state) {
@@ -353,22 +365,23 @@ export function drawFlight(context, state) {
       ? !canFly || (!autoChute && !canQueue && !chuteOn && clearance <= mechanics.flight.minHeight)
       : dome || (!ground && !suitOn))
   const on = item === 'glider' ? chuteOn || autoChute : prepared || !!flight
-  const name = item === 'glider' ? 'Paraglider' : suitOn ? 'Parachute' : 'Wingsuit'
-  if (item && button.dataset.item !== item) {
-    button.dataset.item = item
-    button.querySelector('svg').innerHTML = marks[item]
-    $('gearChip').querySelector('svg').innerHTML = marks[item]
+  // In the air, the wingsuit's button is for its parachute.
+  const mark = item === 'wingsuit' && (suitOn || dome) ? 'parachute' : item
+  const name = { glider: 'Paraglider', parachute: 'Parachute' }[mark] ?? 'Wingsuit'
+  if (item && button.dataset.mark !== mark) {
+    button.dataset.mark = mark
+    button.querySelector('svg').innerHTML = marks[mark]
+    $('gearChip').querySelector('svg').innerHTML = marks[mark]
   }
-  flightButton(button, on, on && !suitOn ? 'Stow ' + name.toLowerCase() : name)
+  flightButton(button, on, on && mark !== 'parachute' ? 'Stow ' + name.toLowerCase() : name)
+  for (const gear of [button, $('gearChip')])
+    showOpening(gear, flight, state.deploy / canopyTime(dome))
   $('gearChip').hidden = !item
   $('gearChip').classList.toggle('on', on)
   // There's still room to open it and be saved.
   $('gearChip').classList.toggle('saves', falling && !on && clearance > mechanics.flight.minHeight)
-  $('gearChip').querySelector('span').textContent = dome
-    ? 'Parachute open'
-    : prepared && !flight
-      ? 'Wingsuit ready'
-      : name
+  $('gearChip').querySelector('span').textContent =
+    dome && flight === 'land' ? 'Parachute open' : prepared && !flight ? 'Wingsuit ready' : name
   $('flowCharge').hidden = !flowReady || !!flight || swimming
 }
 

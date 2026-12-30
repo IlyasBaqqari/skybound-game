@@ -1,6 +1,6 @@
 import { lavaLevel } from '../worlds/shared/lava.js'
 import { mechanics } from '../core/mechanics.js'
-import { OPEN_SUIT, OPEN_CHUTE, OPEN_DOME, gravityFor } from './flight-limits.js'
+import { OPEN_SUIT, canopyTime, gravityFor } from './flight-limits.js'
 import { createHanging } from './hanging.js'
 import * as T from 'three'
 
@@ -264,7 +264,7 @@ export function createFlight({
   function fly(dt, x, z) {
     player.deploy += dt
     if (player.flight === 'opening' && player.deploy >= OPEN_SUIT - 1e-8) player.flight = 'glide'
-    const opened = player.dome ? OPEN_DOME : OPEN_CHUTE
+    const opened = canopyTime(player.dome)
     if (player.flight === 'chute' && player.deploy >= opened - 1e-8) {
       player.flight = 'land'
       if (player.dome) hanging.fill()
@@ -325,7 +325,7 @@ export function createFlight({
     if (fromSuit && !brake) {
       hanging.glide(dt, open, roll, z, player.steep)
       if (player.dome)
-        hanging.stream(player.deploy / OPEN_DOME, Math.hypot(player.vx, player.vz), -player.vy)
+        hanging.stream(player.deploy / opened, Math.hypot(player.vx, player.vz), -player.vy)
     } else hanging.hang(dt, roll, z, brake ? pos.y - surface.y : 99)
     player.camY = T.MathUtils.damp(player.camY, pos.y, 12, dt)
     if (surface.y < pos.y) surface = gateLanding(from) || surface

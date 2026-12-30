@@ -153,11 +153,22 @@ body{--bar:36px}
 #gearChip svg{width:28px;height:28px;padding:4.5px;border-radius:50%;background:var(--socket);box-shadow:var(--sunk);transition:background-color .25s,color .25s}
 #gearChip kbd{order:1;border-radius:var(--round-full)}
 #gearChip span{display:none}
-#gearChip.on{box-shadow:0 0 0 1.5px var(--mint),0 0 14px #82e2bf66}
+#gearChip.on:not([data-chute^=open]){box-shadow:0 0 0 1.5px var(--mint),0 0 14px #82e2bf66}
 #gearChip.on span{display:inline}
-#gearChip.on svg{color:#0e2c2a;background:var(--mint);box-shadow:inset 0 0 0 1.5px #d3ffee,0 0 8px #82e2bf80}
+#gearChip.on:not([data-chute^=open]) svg{color:#0e2c2a;background:var(--mint);box-shadow:inset 0 0 0 1.5px #d3ffee,0 0 8px #82e2bf80}
 #gearChip.saves{color:var(--mint);animation:offer .3s ease-in-out infinite alternate}
 @keyframes offer{to{box-shadow:0 0 0 2px var(--mint),0 0 16px #82e2bf99}}
+
+/* As a canopy opens, its button on a keyboard or touch screen fills with a quiet green. Once
+   it's out the border flashes, and it settles back to grey. */
+:is(#gearChip,#useGear){position:relative;isolation:isolate;--rise:to right;--flash:.9s;--filled:color-mix(in srgb,var(--mint) 48%,var(--deep))}
+#useGear{--rise:to top}
+:is(#gearChip,#useGear)::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;opacity:0;transition:opacity .6s;background:linear-gradient(var(--rise),var(--filled) calc(var(--share,0)*100%),#0000 0)}
+:is(#gearChip,#useGear)[data-chute=opening]::before{opacity:1;transition:none}
+:is(#gearChip svg,#flightButtons #useGear):is([data-chute=opening],[data-chute=opening] *){transition:none}
+:is(#gearChip,#useGear)::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+:is(#gearChip,#useGear)[data-chute=opened]::after{animation:canopyOut var(--flash) ease-out}
+@keyframes canopyOut{0%,22%{box-shadow:0 0 0 2.5px var(--mint),0 0 16px #82e2bfb3}to{box-shadow:0 0 0 2.5px #82e2bf00,0 0 16px #82e2bf00}}
 
 /* Speed, with the altimeter standing on it in the air on gear, and a depth gauge in water. */
 #meter{position:absolute;right:var(--pad);bottom:var(--foot);display:flex;flex-direction:column;align-items:flex-end;gap:12px;pointer-events:none}
@@ -232,8 +243,11 @@ body{--bar:36px}
  #flightButtons{position:absolute;inset-inline-end:var(--thumb-edge);bottom:calc(var(--thumb) + 44px);display:flex;flex-direction:row-reverse;gap:8px}
  #flightButtons button{padding:0;width:46px;height:46px;box-shadow:var(--shade)}
  #flightButtons button:disabled{opacity:.45}
+ #flightButtons #useGear[data-chute=opening]{opacity:1}
+ #useGear[data-chute=opened]:disabled{animation:dimmed var(--flash) ease-in}
+ @keyframes dimmed{from{opacity:1}}
  #flightButtons .flightMark{display:block;width:29px;height:29px;pointer-events:none}
- #flightButtons #useGear[aria-pressed=true]{background:var(--mint);color:#16323a}
+ #flightButtons #useGear[aria-pressed=true]:not([data-chute^=open]){background:var(--mint);color:#16323a}
  #flowCharge{color:var(--flow)}
 
  /* The top right is crowded on a phone, so the jigsaw has the other corner. */
