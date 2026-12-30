@@ -62,6 +62,10 @@ function harness(){
  const land=abilities.items.find(i=>i.kind==='surf')
  place(land.x,land.z,0,land.y-1.5,null);startSurf(20);powerState.surfTime=5;tick()
  ok(!abilities.stack.length&&powerState.surfTime>19.9&&land.cooldown>29,'and on land')
+ // A crash goes back to where the latest run began, even one started during another.
+ place(land.x,land.z,0);startSurf(20);powerState.surfTime=5
+ place(land.x+3,land.z,0);abilities.stack=['surf'];pressPower()
+ ok(powerState.surfTime===20&&powerState.runStart.x===land.x+3,'a second run moves the start')
  powerState.surfTime=20
  // Badge level I burns out partway up a hill, where level II climbs on. Some of
  // these lines meet a tree or a bridge, so compare the clear ones.

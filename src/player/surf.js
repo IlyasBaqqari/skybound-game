@@ -50,9 +50,9 @@ export function createSurf({
   }
 
   // One started during another is a new run in every way, with a fresh start to return to after a
-  // crash. A course keeps its first, so a second run can't move where a crash sends them.
+  // crash.
   function startSurf(seconds) {
-    if (!powerState.surfTime || !abilities.inLevel) markRunStart()
+    markRunStart()
     powerState.surfTime = powerState.surfSpan = Math.max(powerState.surfTime, seconds)
     powerState.surfYaw =
       Math.hypot(player.vx, player.vz) > 2 ? Math.atan2(-player.vx, -player.vz) : player.yaw
