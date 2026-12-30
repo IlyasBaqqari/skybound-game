@@ -100,7 +100,7 @@ export function createRecovery({
     player.crash = { time: 0, burning, burst, out, floor }
     if (!burst) ragdoll.pose()
     if (burst) body.visible = false
-    play(burning ? 'lava' : 'crash')
+    play(burning ? 'lava' : burst ? 'blast' : 'crash')
     player.vx = player.vy = player.vz = 0
     effects.flowFlash = powerState.surfTime = 0
     feedback(burning ? 'Lava' : burst ? 'Wall hit' : 'Hard landing', 1.45)

@@ -13,9 +13,11 @@ export const banks = Object.keys(lists).map((path) => path.slice(folder.length, 
 const APART = 0.03
 // Repeated sounds vary in pitch by this much either way.
 const DRIFT = 0.02
-// Seconds between pickups that still count as a streak, and the scale a streak climbs.
-const STREAK = 0.9
-const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
+// Pickups this many seconds apart still count as a streak. Each is higher by `rise`, up to
+// `most` of them. They're real objects, so any more sounds like a toy.
+const STREAK = { gap: 0.9, rise: 0.035, most: 6 }
+// The notes a Flow chain climbs, in semitones.
+const SCALE = [0, 2, 4, 7, 9, 12]
 
 let context, out, sounds, wanted
 const last = new Map(),
@@ -107,7 +109,7 @@ export function play(id, { gain = 1, rate = 1, delay = 0 } = {}) {
   source.start(now + delay, from + sounds.shift, length)
 }
 
-// Steps up a scale, for things that build up.
+// How much higher each link of a chain plays.
 export const stepUp = (step) => 2 ** (SCALE[Math.min(step, SCALE.length - 1)] / 12)
 
 // Plays a little higher each time in a quick run of the same sound.
@@ -115,9 +117,9 @@ export function playStreak(id) {
   if (!awake()) return
   const now = context.currentTime,
     streak = streaks.get(id),
-    step = streak && now - streak.at < STREAK ? streak.step + 1 : 0
+    step = streak && now - streak.at < STREAK.gap ? streak.step + 1 : 0
   streaks.set(id, { at: now, step })
-  play(id, { rate: stepUp(step) })
+  play(id, { rate: 1 + STREAK.rise * Math.min(step, STREAK.most) })
 }
 
 // Keeps a loop going. Call it every frame. It fades out by itself once the calls stop, so

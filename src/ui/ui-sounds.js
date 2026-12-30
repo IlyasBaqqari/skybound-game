@@ -10,21 +10,17 @@ const SOUNDS = [
   ['#back,#stay,#cancelReset,[aria-label^=Close],[aria-label^=Back]', 'back'],
   ['#kitTabs button', 'tab'],
   // Gear plays its own when it's swapped, as a number key can swap it too.
-  ['#looks .kitPick,#patterns .kitPick', 'equip'],
+  ['#looks .kitPick,#patterns .kitPick', 'outfit'],
 ]
 
-// Clicks and hovers for every menu, from one place, so new buttons are covered too.
+// Clicks for every menu, from one place, so new buttons are covered too.
 export function createUiSounds() {
-  const buttonAt = ({ target }) => {
-    const button = target.closest?.('button')
-    return button && !button.disabled && !button.matches(SILENT) ? button : null
-  }
   // Heard on the way down, before a button can be redrawn by its own click.
   document.addEventListener(
     'click',
     (event) => {
-      const button = buttonAt(event)
-      if (!button) return
+      const button = event.target.closest?.('button')
+      if (!button || button.disabled || button.matches(SILENT)) return
       // A switch hasn't moved yet.
       if (button.matches('.switch'))
         play(button.getAttribute('aria-pressed') === 'true' ? 'off' : 'on')
@@ -32,11 +28,6 @@ export function createUiSounds() {
     },
     true,
   )
-  document.addEventListener('pointerover', (event) => {
-    if (event.pointerType !== 'mouse') return
-    const button = buttonAt(event)
-    if (button && !button.contains(event.relatedTarget)) play('hover')
-  })
   // Escape closes any window.
   document.addEventListener('cancel', () => play('back'), true)
 }

@@ -2,7 +2,7 @@ import * as T from 'three'
 import { plainAir } from '../../core/view.js'
 import { kinds, particlePool } from '../../effects/particles.js'
 import { createLightning, createRibbons } from '../../effects/energy.js'
-import { play } from '../../effects/sound.js'
+import { hold, play } from '../../effects/sound.js'
 import { aqua, portalModel } from './portal-model.js'
 import { portalLight } from './portal-light.js'
 import { portalTravel, travelTime } from './portal-travel.js'
@@ -300,8 +300,10 @@ export function makePortal(scene, travel) {
           time = 0
           prompt.launch()
           play('portal_leave')
-        } else if (inside) prompt.show(charge)
-        else prompt.hide()
+        } else if (inside) {
+          prompt.show(charge)
+          hold('portal_charge', 0.3 + 0.7 * charge, 0.8 + 0.6 * charge)
+        } else prompt.hide()
       }
     },
     draw(dt, { runner, body, shadow }, camera, firstPerson) {

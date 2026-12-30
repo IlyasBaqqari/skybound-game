@@ -1,4 +1,4 @@
-import { play, stepUp } from '../effects/sound.js'
+import { play } from '../effects/sound.js'
 
 // The count that bounces in at the top of the screen as a portal charges.
 const beats = [
@@ -23,7 +23,7 @@ export function portalPrompt(hint, seconds) {
       hint.classList.remove('away')
       if (beat === shown) return
       shown = beat
-      play('portal_beat', { rate: stepUp(beat) })
+      play('portal_beat', { rate: 1 + 0.12 * beat })
       count.textContent = beats[beat][0]
       line.textContent = beats[beat][1]
       if (calm.matches) return
