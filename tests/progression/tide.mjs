@@ -108,7 +108,7 @@ function harness(){
  const {root,beam}=tide.items[0]
  for(const d of [120,74,48]){
  tide.draw(0,root.position.clone().add(new T.Vector3(d,0,0)),0,0,null,false,0,powerState.tip,0)
- assert(d<50?!beam.visible:d>=100?beam.material.opacity>.32:beam.material.opacity>0&&beam.material.opacity<.32,'beacon '+d)
+ assert(d<50?!beam.visible:d>=100?beam.material.opacity>.95:beam.material.opacity>0&&beam.material.opacity<.95,'beacon '+d)
  }
  let shoal=false
  for(let x=400;x<480;x+=.28){

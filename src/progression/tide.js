@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { surfTrail } from '../effects/surf-trail.js'
-import { column } from '../effects/column.js'
+import { beacon, beaconParticles, drawBeacon } from '../effects/beacons.js'
+import { particlePool } from '../effects/particles.js'
 import { createOrb } from '../effects/orb.js'
 import { createAura } from '../effects/aura.js'
 import { createPieces, drawBoard, loadPicture } from './jigsaw.js'
@@ -33,14 +34,31 @@ const puzzles = [
     key: 'skybound-solara-jigsaw-v1',
   },
 ]
-const gold = 0xffd51a
+const gold = 0xffd51a,
+  white = new T.Color(0xffffff),
+  // While Flow bolts light every piece up.
+  scanned = 0x36ff70
+// Pieces float this far above the ground. Their beams fade out over `arrive` as the runner gets
+// close and over `leave` far away. The rings and glints show up to `near`.
+const float = 1.5,
+  arrive = [50, 100],
+  leave = [195, 435],
+  near = 90
 // A puzzle that only completes a picture.
 const plain = 0x5fe3c0
 const kinds = puzzles.map((p) => p.kind)
 // Which drawing suits each kind of world.
 const scenes = { highland: 'jump', rift: 'dash', isles: 'surf' }
 
-export function createTide(scene, pause, capacity, onComplete, turnsAway, light, speedAura) {
+export function createTide(
+  scene,
+  pause,
+  capacity,
+  onComplete,
+  turnsAway,
+  light,
+  speedAura,
+) {
   const group = new T.Group()
   scene.add(group)
   const stats = puzzles.map((p) => {
@@ -188,12 +206,16 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
     }
     const icon = jigsaw.meshes[i],
       aura = createAura(),
-      beam = column(gold)
+      beam = beacon(gold)
+    beam.position.y = -float
     // The light rides on the piece, so they rise and fall together.
     icon.add(aura.mesh)
     root.add(icon, beam)
     return { root, icon, aura, beam, i, piece: true, rest: 0 }
   })
+  const motes = particlePool(group, 4 * beaconParticles),
+    glow = { ring: new T.Color(), glint: new T.Color() },
+    foot = new T.Vector3()
   const fx = surfTrail(scene, light, speedAura)
   const ready = (o) => o.rest <= 0 && !turnsAway('surf')
   let drawn = 0
@@ -222,7 +244,7 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
     jigsaw.paint(theme.tint)
     for (const [i, p] of pieces.entries()) {
       const o = items[i]
-      o.root.position.set(p.x, p.y + 1.5, p.z)
+      o.root.position.set(p.x, p.y + float, p.z)
       o.root.visible = !(theme.bits & (1 << i))
       o.rest = 0
     }
@@ -359,6 +381,13 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
       const frame = Math.min(0.1, time - drawn)
       drawn = time
       if (!group.visible) return
+      const lit = scan > 0
+      for (const [name, pale] of [
+        ['ring', 0.3],
+        ['glint', 0.45],
+      ])
+        glow[name].set(lit ? scanned : theme.tint).lerp(white, pale)
+      motes.begin()
       for (const o of items) {
         if (!o.root.visible) continue
         o.icon.position.y = 0.19 * sin(time * 2.7 + o.i)
@@ -368,17 +397,18 @@ export function createTide(scene, pause, capacity, onComplete, turnsAway, light,
         }
         const dist = pos.distanceTo(o.root.position)
         o.icon.rotation.y = yaw + 0.42 * sin(time * 2 + o.i)
-        const lit = scan > 0
-        o.beam.material.color.set(lit ? 0x36ff70 : theme.tint)
+        o.beam.material.color.set(lit ? scanned : theme.tint)
         o.aura.show(lit ? 0x4dff80 : theme.tint, time)
         o.beam.material.opacity = lit
           ? 0.87 + 0.11 * sin(playTime * 8)
-          : 0.34 *
-            T.MathUtils.smoothstep(dist, 50, 100) *
-            (1 - T.MathUtils.smoothstep(dist, 195, 435))
-        o.beam.scale.x = o.beam.scale.z = lit ? 2.9 : 1.65
-        o.beam.visible = lit || (dist > 50 && dist < 435)
+          : T.MathUtils.smoothstep(dist, ...arrive) * (1 - T.MathUtils.smoothstep(dist, ...leave))
+        o.beam.scale.x = o.beam.scale.z = lit ? 2.9 : 1.9
+        o.beam.visible = lit || (dist > arrive[0] && dist < leave[1])
+        if (dist > near) continue
+        foot.copy(o.root.position).y -= float
+        drawBeacon(motes, foot, time, glow, 1 - T.MathUtils.smoothstep(dist, near - 30, near))
       }
+      motes.end()
     },
   }
 }
