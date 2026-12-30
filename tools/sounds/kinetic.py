@@ -1,0 +1,86 @@
+"""Kinetic: a robot in running shoes. Powers are jets and electricity, kit is clipped and motorised."""
+from common import *
+from common import bp, hp, lp, noise, tone
+from foley import Bank, tread
+
+TITLE = 'Kinetic'
+STYLE = {'space': {'size': 1.3, 'decay': 0.45, 'mix': 0.05}, 'tilt_db': 0.5}
+
+
+class Kinetic(Bank):
+    weight = 1
+    # Rubber soles: tight, with some grip in them.
+    steps = {
+        'grass': [tread('d278926@13.4 d278926@10.845 d278926@2.15 d278926@0.525 d278926@6.652 d278926@15.077', 0.15, 0, 0, hp(150)),
+                  tread('k/footstep_grass_000 k/footstep_grass_001 k/footstep_grass_002 k/footstep_grass_003 k/footstep_grass_004 k/footstep_grass_001', 0.13, -5)],
+        'sand': [tread('o/water_splash_a_sand_footsteps_0@6.83 o/water_splash_a_sand_footsteps_0@7.4 o/water_splash_a_sand_footsteps_0@5.073 o/water_splash_a_sand_footsteps_0@2.017 o/water_splash_a_sand_footsteps_0@3.237 o/water_splash_a_sand_footsteps_0@4.741', 0.16, 0, 0, hp(200)),
+                 tread('k/footstep_carpet_000 k/footstep_carpet_001 k/footstep_carpet_003 k/footstep_carpet_003 k/footstep_carpet_000 k/footstep_carpet_001', 0.12, -6)],
+        'stone': [tread('d272547@14.72 d272547@5.788 d272547@12.74 d272547@9.632 d272547@13.512 d272547@5.788', 0.12),
+                  tread('k/footstep_concrete_000 k/footstep_concrete_001 k/footstep_concrete_002 k/footstep_concrete_003 k/footstep_concrete_004 k/footstep_concrete_000', 0.12, -4)],
+        'wood': [tread('k/footstep_wood_000 k/footstep_wood_001 k/footstep_wood_002 k/footstep_wood_003 k/footstep_wood_004 k/footstep_wood_001', 0.13, -2, 0, hp(260)),
+                 tread('d273402@6.276 d273402@9.34 d273402@11.752 d273402@3.972 d273402@15.74 d273402@12.948', 0.12)],
+        'snow': [tread('k/footstep_snow_000 k/footstep_snow_001 k/footstep_snow_002 k/footstep_snow_003 k/footstep_snow_004 k/footstep_snow_001', 0.18),
+                 tread('d187381@0.956 d187381@1.228 d187381@4.424 d187381@3.92 d187381@0.748 d187381@5.424', 0.18, -2)],
+    }
+    push = wall = 'd272547@14.72 d272547@5.788 d272547@12.74 d272547@9.632'
+    small = 'd406778@0.03 o/cc0_water_spla_splash_08@0.03 o/cc0_water_spla_splash_13@0.03 d406775@0.05'
+    medium = 'd415670@0.475 d420223@0.48 d418417@0.23'
+    deep = 'd320330@2.44 o/ocean_splash_cannon_miss_0'
+    under = 'd212143 d320330@2.9'
+    loft = 250
+    aloft = (3, -7, -5)
+    zip = 'd51174'
+    buckle = 'd379037@1.65 d379037@1.33'
+    clip = 'd379037@1.33'
+    bang = 'k/sci_explosionCrunch_000'
+    boom = 'd268556'
+    tick = 'k/ui2_mouseclick1'
+    tock = 'k/ui2_click3@0.01'
+
+    def chime(self, t, midi, gain=0, ring=1.2):
+        """Clean and electric, swelling in quickly so it never strikes."""
+        shape = [[0, 0, 'cos'], [0.035, 1, 'db'], [ring, 0.001]]
+        return [tone(t, ring, pitch(midi) * m, 'triangle', env=shape, gain=gain + g, filt=lp(3200)) for m, g in ((1, 0), (1.004, -8), (0.5, -9))]
+
+    def chord(self, t, length, midis, gain=0, attack=0.15):
+        attack = min(attack, length * 0.3)
+        shape = [[0, 0, 'cos'], [attack, 1], [length * 0.4, 0.7, 'cos'], [length, 0]]
+        curve = [[0, 500, 'exp'], [max(attack * 1.5, 0.05), 3000, 'exp'], [length, 500]]
+        return [tone(t, length, round(pitch(m) * bend, 2), 'saw', env=shape, gain=gain - 4 - 1.5 * i - down, filt={'type': 'lowpass', 'cutoff': curve, 'q': 0.9})
+                for i, m in enumerate(midis) for bend, down in ((1, 0), (1.006, 7))]
+
+    def spark(self, t, gain=0, seed=1):
+        return Bank.spark(self, t, gain + 2, seed) + cut('d341612@0.6 ', t, 0.12, gain - 4, 0, hp(900))
+
+    def energy(self, t, length, low, high, gain=0, top=0.8):
+        """A jet spooling, with current running through it."""
+        up = high >= low
+        jet = cut('e401255@0.9' if up else 'e401255@1.8', t, length, gain - 2, 200, hp(200),
+                  env=[[0, 0.05, 'db'], [round(top * length, 4), 1, 'cos'], [length, 0]] if up else [[0, 0], [0.015, 1, 'cos'], [length, 0]])
+        return surge(t, length, low, high, gain, top, 34, 8) + jet
+
+    def charging(self):
+        """A turbine and a live wire, fighting each other."""
+        return (self.hum(3, 146.8, 0, 14) + [tone(0, 3, 73.4, gain=-9)] + bed('d341612@0.1 d341612@1.75', 3, 0, 300, hp(1200)) + bed('k/sci_engineCircular_000@0.1 k/sci_engineCircular_000@2.2', 3, -5, 300, hp(250))
+                + [noise(0, 3, 'pink', filt={'type': 'bandpass', 'cutoff': [[0, 1500], [1.5, 3000], [3, 1500]], 'q': 2.5}, gain=-1)] + self.crackle(-4))
+
+    def running(self):
+        return (bed('k/sci_thrusterFire_000@0.1 k/sci_thrusterFire_000@2.0', 3, -2, 600, hp(200)) + bed('d341612@0.1 d341612@1.75', 3, -9, 0, hp(1500)) + self.hum(3, 146.8, -8, 18)
+                + [noise(0, 3, 'white', filt=bp(2200, 0.6), gain=-1)] + self.crackle(-10))
+
+    def portal(self):
+        return (self.hum(3, 110, -3, 24) + bed('k/sci_engineCircular_000@0.1 k/sci_engineCircular_000@2.2', 3, 0, 500, hp(300))
+                + bed('d341612@0.1 d341612@1.75', 3, 1, 0, hp(900)) + self.crackle(-6))
+
+    def make(self):
+        s = super().make()
+        # The kit's motor pulls it tight.
+        servo = 'd362818@0.33 d362818@1.385'
+        s['equip'] += cut(servo, 0.12, 0.2, -11, 200)
+        s['suit_ready'] = cut(self.zip, 0, 0.35, -3) + cut(servo, 0.2, 0.2, -10) + cut(self.clip, 0.38, 0.2, -2)
+        s['gear_close'] += cut(servo, 0.15, 0.36, -10, -200)
+        s['blast'] += cut('k/sci_lowFrequency_explosion_001', 0.0, 2.4, -2) + cut('d264031', 0.02, 2.0, -5, 300, hp(300))
+        return s
+
+
+make = Kinetic().make

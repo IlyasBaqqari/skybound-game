@@ -4,7 +4,7 @@ import '../../styles/sound-picker.css'
 import { banks, play, useBank } from '../effects/sound.js'
 
 const KEY = 'skybound-dev-sound-bank',
-  FIRST = 'toybox',
+  FIRST = 'natural',
   OFF = 'off'
 const choices = [...banks, OFF]
 const title = (name) =>
@@ -34,7 +34,7 @@ export function createSoundPicker(overlay) {
       draw()
       await useBank(name)
       // A taste of it, unless another was picked while it loaded.
-      if (chosen === name) play('checkpoint')
+      if (chosen === name) play('glider_open')
     }
     return button
   })
