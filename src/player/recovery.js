@@ -152,7 +152,8 @@ export function createRecovery({
   // Pass true when the player failed, rather than asked. Failing empties Flow.
   function requestRespawn(failed) {
     if (transition.wipe || player.crash || race.won) return
-    if (failed === true) abilities.points = 0
+    transition.failed = failed === true
+    if (transition.failed) abilities.points = 0
     transition.wipe = 1 / 120
   }
 
@@ -166,7 +167,7 @@ export function createRecovery({
   }
 
   function spawn(afterCrash = false) {
-    transition.fell = false
+    transition.fell = transition.failed = false
     effects.victoryLeft = 0
     spray.clear()
     takeoff.clear()
