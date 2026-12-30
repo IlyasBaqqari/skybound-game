@@ -1,10 +1,10 @@
 // Temporary: chooses between the sound banks while they're being compared. To remove it, delete
 // this file and its styles, and give `useBank` the chosen name in main.js.
 import '../../styles/sound-picker.css'
-import { banks, play, useBank } from '../effects/sound.js'
+import { banks, useBank } from '../effects/sound.js'
 
 const KEY = 'skybound-dev-sound-bank',
-  FIRST = 'natural',
+  FIRST = 'kinetic',
   OFF = 'off'
 const choices = [...banks, OFF]
 const title = (name) =>
@@ -26,15 +26,13 @@ export function createSoundPicker(overlay) {
   const buttons = choices.map((name) => {
     const button = document.createElement('button')
     button.textContent = title(name)
-    button.onclick = async () => {
+    button.onclick = () => {
       chosen = name
       try {
         localStorage.setItem(KEY, name)
       } catch {}
       draw()
-      await useBank(name)
-      // A taste of it, unless another was picked while it loaded.
-      if (chosen === name) play('glider_open')
+      useBank(name)
     }
     return button
   })
