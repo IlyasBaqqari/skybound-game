@@ -1,6 +1,7 @@
 import { MathUtils, Vector3 } from 'three'
 import { nearestFace, touches } from './angled-shapes.js'
 import { mechanics } from './mechanics.js'
+import { undersideOf } from './open-decks.js'
 
 const { damp, lerp, smoothstep } = MathUtils
 const corners = [
@@ -142,8 +143,7 @@ export class FollowCamera {
         if (touches(p, point.x, point.y, point.z, 0.18)) return true
         continue
       }
-      if (p.bottom !== undefined ? point.y < p.bottom : p.kind === 'bridge' && point.y < p.y - 1)
-        continue
+      if (point.y < undersideOf(p)) continue
       if (point.y < p.y + 0.16 && this.inside(p, point)) return true
     }
     return false
@@ -160,7 +160,7 @@ export class FollowCamera {
           if (face) point.addScaledVector(face, face.depth)
           continue
         }
-        const bottom = p.bottom ?? (p.kind === 'bridge' ? p.y - 0.6 : -Infinity)
+        const bottom = undersideOf(p) ?? -Infinity
         const over = point.y - p.y,
           under = bottom - point.y
         if (over >= room || under >= room) continue

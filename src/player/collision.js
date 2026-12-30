@@ -1,5 +1,6 @@
 import { mechanics } from '../core/mechanics.js'
 import { inCurve } from '../core/curves.js'
+import { undersideOf } from '../core/open-decks.js'
 import {
   WALL,
   column,
@@ -150,7 +151,7 @@ export function createCollision({
   }
   // The top of a platform at a spot over it, and its underside if it has one.
   const topAt = (p, { x, z }) => (p.sloped ? (column(p, x, z, 0.23) || nowhere)[1] : p.y)
-  const baseAt = (p, { x, z }) => (p.faces ? underside(p, x, z, 0.23) : p.bottom)
+  const baseAt = (p, { x, z }) => (p.faces ? underside(p, x, z, 0.23) : undersideOf(p))
 
   function below() {
     return deckOver(
@@ -189,11 +190,7 @@ export function createCollision({
     )
   }
 
-  function underDeck(p, y) {
-    return p.bottom !== undefined
-      ? y + HEAD_HEIGHT < p.bottom
-      : p.kind === 'bridge' && p.y - y > 2.6
-  }
+  const underDeck = (p, y) => y + HEAD_HEIGHT <= undersideOf(p) + 0.001
 
   function shiftAxis(point, axis, delta, allowStep) {
     if (!delta) return false

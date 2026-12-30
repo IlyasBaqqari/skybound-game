@@ -72,8 +72,8 @@ export function createCharging({
     let nextY = h.base + lift
     // A charged rise must respect the same overhead arches as a normal jump.
     for (const p of localPlatforms()) {
-      if (p.bottom === undefined || !inside(p)) continue
       const base = baseAt(p, pos)
+      if (base === undefined || !inside(p)) continue
       if (pos.y + HEAD_HEIGHT > base + 0.001) continue
       if (nextY + HEAD_HEIGHT >= base) {
         nextY = base - HEAD_HEIGHT

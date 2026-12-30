@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { edgesOf } from '../core/angled-shapes.js'
 import { mechanics } from '../core/mechanics.js'
+import { undersideOf } from '../core/open-decks.js'
 
 // Draws the shapes the game tests against, from the same live objects. The
 // runner is drawn as a box because the game keeps 0.23 m around their centre.
@@ -173,11 +174,9 @@ export function createShapes({
     return Math.hypot(x - middle.x, z - middle.z) < RANGE + size
   }
 
-  // How far down each shape blocks you, as in underDeck in collision.js.
+  // How far down each shape blocks you.
   function bottomOf(p) {
-    if (p.bottom !== undefined) return p.bottom
-    if (p.kind === 'bridge') return p.y - 2.6 + TALL
-    return Math.min(p.y - 0.2, surface.height(p.x, p.z) - 0.5)
+    return undersideOf(p) ?? Math.min(p.y - 0.2, surface.height(p.x, p.z) - 0.5)
   }
   function drawSolid() {
     for (const p of platforms) {

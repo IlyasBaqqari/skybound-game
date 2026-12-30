@@ -3,6 +3,7 @@
 // crash.
 import { existingPlayer } from '../helpers/existing-player.mjs'
 import { baseURL, injectMain, launchBrowser } from '../helpers/browser.mjs'
+import { undersideOf } from '../../src/core/open-decks.js'
 import assert from 'node:assert/strict'
 const { abs } = Math
 const browser = await launchBrowser()
@@ -22,7 +23,10 @@ try {
     const next = requestAnimationFrame.bind(window)
     window.requestAnimationFrame = (f) => (f.name === 'frame' ? 1 : next(f))
   })
-  await injectMain(page, 'window.qa=(' + harness.toString() + ')()')
+  await injectMain(
+    page,
+    'window.qa=(' + harness.toString() + ')(' + -undersideOf({ kind: 'bridge', y: 0 }) + ')',
+  )
   await page.goto(baseURL)
   const run = (m, ...a) => page.evaluate(([m, a]) => window.qa[m](...a), [m, a])
   assert.equal((await run('go', 30)).on, false, 'third person to begin with')
@@ -109,7 +113,7 @@ try {
 } finally {
   await browser.close()
 }
-function harness() {
+function harness(thick) {
   let clock = previous
   const { max, min, floor, hypot, abs } = Math,
     turn = new T.Quaternion(),
@@ -468,7 +472,7 @@ function harness() {
             corner.set(x, y, -1).unproject(camera)
             gap = min(gap, corner.y - height(corner.x, corner.z))
             for (const q of solid) {
-              const bottom = q.bottom ?? (q.kind === 'bridge' ? q.y - 0.6 : -Infinity)
+              const bottom = q.bottom ?? (q.kind === 'bridge' ? q.y - thick : -Infinity)
               gap = min(
                 gap,
                 max(

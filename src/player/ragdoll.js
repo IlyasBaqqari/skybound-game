@@ -1,5 +1,6 @@
 import { mechanics } from '../core/mechanics.js'
 import { inCurve } from '../core/curves.js'
+import { undersideOf } from '../core/open-decks.js'
 import { nearestFace, over, WALL } from '../core/angled-shapes.js'
 import * as T from 'three'
 
@@ -220,8 +221,7 @@ export function createRagdoll({ avatar, pos, collision, surface, water, onSplash
     const from = last[i].y >= p.y + r - 0.12
     if (p.kind === 'bend' ? !inCurve(p, at) || !from : from && !inside(p, at)) return
     if (from) return lift(i, rise)
-    if (p.kind === 'ramp' || at.y < (p.bottom ?? (p.kind === 'bridge' ? p.y - 0.6 : -Infinity)) - r)
-      return
+    if (p.kind === 'ramp' || at.y < undersideOf(p) - r) return
     const x = at.x - p.x,
       z = at.z - p.z
     if (p.radius) {

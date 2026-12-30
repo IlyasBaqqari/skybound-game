@@ -1,3 +1,4 @@
+import { undersideOf } from '../core/open-decks.js'
 import { lavaLevel } from '../worlds/shared/lava.js'
 import { portalAt } from '../worlds/shared/portal.js'
 import { legacyCount, worlds } from '../worlds/registry.js'
@@ -54,8 +55,9 @@ export function createWarp(game) {
     for (const p of nearby) {
       if (p === floorPlatform) continue
       if (!isPlatformOverlappingHoriz(p, x, z, 0.42)) continue
-      if (p.bottom !== undefined) {
-        if (y + 0.1 < p.y && y + 2.15 > p.bottom) return false
+      const bottom = undersideOf(p)
+      if (bottom !== undefined) {
+        if (y + 0.1 < p.y && y + 2.15 > bottom) return false
       } else {
         if (y < p.y - 0.08) return false
       }
