@@ -3,7 +3,7 @@ import progression from '../worlds/progression.json'
 import { mechanics } from '../core/mechanics.js'
 import { createBadges } from './badges.js'
 import { createOrb } from '../effects/orb.js'
-import { drawBorrowed, drawSlot, fillCase } from '../ui/power-case.js'
+import { drawSlot, fillCase, pulse } from '../ui/power-case.js'
 import { types } from './powers.js'
 import { drawFlowBar } from '../ui/flow-bar.js'
 import { flowInFlight } from '../ui/flow-text.js'
@@ -37,7 +37,7 @@ export class Abilities {
     // Storage in the advanced trials is sized to the longest transfer.
     this.trialSlots = level === 26 ? 3 : [24, 25, 13].includes(level) ? 2 : 0
     this.stage = 0
-    this.borrowed = null
+    this.borrowed = this.lost = null
     this.closing = 0
     this.lent = false
     this.flash = 0
@@ -115,7 +115,17 @@ export class Abilities {
   refuses(kind) {
     const held = this.stack.filter((other) => other === kind).length
     const limit = this.inLevel ? Infinity : this.level(kind) > 2 ? 2 : 1
-    return held >= limit || this.stack.length >= this.slots
+    return held >= limit || this.held >= this.slots
+  }
+  // A borrowed power takes up a slot like any other.
+  get held() {
+    return this.stack.length + Number(!!this.borrowed)
+  }
+  // It has somewhere to go even before there's any storage, and can take over a stored power's
+  // slot, but not a banked jump's.
+  get canBorrow() {
+    if (this.borrowed || this.charge !== null) return false
+    return this.held < Math.max(1, this.slots) || this.stack.length > Number(this.banked())
   }
   // The newest power goes to the front, to be used first. One already charging or banked keeps
   // its place until it's fired.
@@ -126,10 +136,12 @@ export class Abilities {
     this.onTake?.(types[kind].color)
     return true
   }
-  // Before its badge is earned, a power can be held for a few seconds, one at a time. `giveBack`
-  // lets its pickup return.
+  // Before its badge is earned, a power can be held for a few seconds, one at a time. It fills a
+  // free slot, or replaces the newest stored power when there isn't one. `giveBack` lets its
+  // pickup return.
   borrow(kind, giveBack) {
-    if (this.borrowed) return false
+    if (!this.canBorrow) return false
+    if (this.held >= Math.max(1, this.slots)) this.stack.splice(Number(this.banked()), 1)
     this.borrowed = { kind, left: mechanics.pickups.borrowTime, giveBack }
     this.closing = 0
     this.onTake?.(types[kind].color)
@@ -139,9 +151,10 @@ export class Abilities {
     this.borrowed?.giveBack()
     this.borrowed = null
   }
-  // Gone without being used, so its case zips shut.
+  // Gone without being used, so it zips shut.
   loseBorrow() {
     if (!this.borrowed) return
+    this.lost = this.borrowed.kind
     this.endBorrow()
     this.closing = mechanics.pickups.borrowClose
   }
@@ -207,7 +220,10 @@ export class Abilities {
   // The Playground turns away a power there's no room for. Courses always make room.
   turnsAway(kind) {
     if (this.renews(kind)) return false
-    return !this.inLevel && (this.owns(kind) ? this.refuses(kind) : !!this.borrowed)
+    return (
+      !this.inLevel &&
+      (this.owns(kind) ? this.refuses(kind) : this.charge === null && !this.canBorrow)
+    )
   }
   // Whether touching a pickup now would do anything.
   ready(item) {
@@ -240,7 +256,7 @@ export class Abilities {
       if (!allowed || this.charge !== null || item.cooldown > 0) continue
       const locked = !this.inLevel && !this.owns(item.kind)
       const renewed = this.renews(item.kind)
-      if (locked && this.borrowed && !renewed) continue
+      if (locked && !this.canBorrow && !renewed) continue
       if (item.pad) {
         if (item.claimed) continue
         item.claimed = true
@@ -301,21 +317,20 @@ export class Abilities {
     meter.classList.toggle('full', full)
     meter.classList.toggle('flowing', flowTime > 0)
     $('flowKey').hidden = !full
-    // A charge shows in the case that holds its power.
     const charging = this.charge !== null,
       running = remaining > 0 && !charging && !banked,
-      borrowing = charging && this.borrowing,
-      ownCharge = charging && !borrowing
+      closing = this.closing > 0,
+      brief = this.borrowed?.kind ?? (closing ? this.lost : null)
     const reading = {
       stage: this.chargeStage,
       stageOne: this.stageOneAt,
       label: ['Hold', 'I', 'II'][this.chargeStage],
       fill: this.charge / this.duration,
     }
-    drawBorrowed(this.borrowed, borrowing ? reading : null, this.closing > 0)
 
     const slots = this.inLevel ? this.trialSlots : this.capacity,
-      kind = running ? 'surf' : this.stack[0]
+      idle = !running && !charging && !banked,
+      kind = running ? 'surf' : idle && brief ? brief : this.armed
     const active = charging
       ? this.armed
       : banked
@@ -337,32 +352,43 @@ export class Abilities {
             : this.flash * 1.72
     }
     // A run keeps its icon until it ends, but takes up no storage, so the case makes room for it.
-    // It gives up first place only while a stored power charges or a jump is banked.
-    const held = [...this.stack],
-      runAt = remaining > 0 ? Number(ownCharge || banked > 0) : -1,
-      nextAt = Number(runAt === 0)
-    if (runAt >= 0) held.splice(runAt, 0, 'surf')
+    // It gives up first place only while a power charges or a jump is banked.
+    const held = this.stack.map((kind) => ({ kind }))
+    // A borrowed power shows for a moment after it's lost, unless its slot has gone to another.
+    if (brief && held.length < Math.max(1, slots))
+      held.splice(Number(banked > 0), 0, { kind: brief, brief: true })
+    if (remaining > 0) held.splice(Number(charging || banked > 0), 0, { kind: 'surf', run: true })
+    const nextAt = held.findIndex((power) => !power.run)
     const ready = $('ready')
     ready.hidden = !held.length && !slots
-    ready.classList.toggle('charging', ownCharge || banked > 0)
+    ready.classList.toggle('charging', charging || banked > 0)
     ready.classList.toggle('banked', banked > 0)
     ready.classList.toggle('running', running)
+    // With no storage to stay open for, the case goes with a lost power.
+    const shutting = closing && !slots && !running && !banked
+    ready.classList.toggle('borrowed', shutting || (!!this.borrowed && !running && !banked))
+    ready.classList.toggle('lost', shutting)
+    ready.style.setProperty('--close', mechanics.pickups.borrowClose + 's')
+    if (this.borrowed) ready.style.setProperty('--pulse', pulse(this.borrowed.left).toFixed(3))
     if (ready.hidden) return
     // The newest is on the left and stands out. It's next, unless a run is under way.
     const icons = $('stack').children
     const shown = Math.max(1, slots, held.length)
     ready.style.setProperty('--slots', shown)
     for (let i = 0; i < icons.length; i++) {
+      const power = held[i]
       icons[i].hidden = i >= shown
-      drawSlot(icons[i], held[i], i === runAt ? 'Running' : i === nextAt ? 'Next power' : '')
+      icons[i].classList.toggle('borrowed', !!power?.brief && !closing)
+      icons[i].classList.toggle('lost', !!power?.brief && closing && !shutting)
+      drawSlot(icons[i], power?.kind, power?.run ? 'Running' : i === nextAt ? 'Next power' : '')
     }
     const color = types[kind]?.color ?? '#b5c8db'
     // A steep climb burns through a run faster, and turns it redder.
     const burn = Math.round(T.MathUtils.clamp(grade, 0, 1) * 20) / 20
-    fillCase(ready, {
+    fillCase({
       color,
       live: running ? `hsl(${48 - 34 * burn} 100% ${56 - 6 * burn}%)` : color,
-      ...(ownCharge
+      ...(charging
         ? reading
         : banked
           ? {
@@ -371,7 +397,7 @@ export class Abilities {
               label: Math.ceil(banked) + ' s',
               fill: banked / mechanics.superJump.bankTime,
             }
-          : { fill: running ? remaining / span : 0 }),
+          : { fill: running ? remaining / span : Number(!!brief) }),
     })
   }
 }
