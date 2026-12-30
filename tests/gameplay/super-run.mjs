@@ -43,6 +43,12 @@ function harness(){
  ok(abilities.armed==='surf'&&!powerState.surfTime&&abilities.points===7,'bank on unlock')
  pressPower()
  ok(powerState.surfTime===20&&!abilities.armed,'full run')
+ const icons=()=>{hud();return [...$('stack').children].filter(i=>!i.hidden).map(i=>i.dataset.power).join()}
+ ok(icons()==='surf','a run keeps its icon')
+ abilities.stack=['jump'];ok(icons()==='surf,jump','a stored power sits behind the run')
+ abilities.charge=0;ok(icons()==='jump,surf','the power charging comes first')
+ abilities.charge=null;abilities.stack=[]
+ powerState.surfTime=0;ok(icons()==='empty','the icon goes with the run');powerState.surfTime=20
  const charger=tide.items.filter(o=>o.orb)[1]
  pos.copy(charger.root.position);pos.y-=1.5;player.ground=seaFloor;powerState.surfTime=5;tick()
  ok(abilities.armed==='surf'&&powerState.surfTime<5,'also store while running')

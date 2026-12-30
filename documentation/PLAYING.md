@@ -95,7 +95,7 @@ Hold Shift or the coloured power button. **Release at a pulse.** Between pulses 
 
 **Super Dash** also works in mid-air. Turn the camera to aim and check the ghost's feet against the landing. Hold a direction sufficiently aligned with the dash as it ends to carry speed along that heading, up to 30 m/s on a level dash, fading towards a sprint. Neutral, sideways or backward input, or a blocked dash, leaves no exit speed.
 
-**Super Run** needs a tap, even from water. It travels at 22.5 m/s for 20 seconds on flat ground. Steer early and use Jump as usual. You can spend another stored Run to refresh a partly spent one. Deep water returns you to swimming when it ends. Climbing costs time, especially at I. II removes the extra hill penalty. Jumping off a steep slope costs three seconds and becomes a long leap at III. A half-pipe launch spends the remaining run. A head-on wall hit can cause a crash and return you to the start of your Playground run.
+**Super Run** needs a tap, even from water. It travels at 22.5 m/s for 20 seconds on flat ground. Its icon stays beside your stored powers until the run ends, without using up a slot. Steer early and use Jump as usual. You can spend another stored Run to refresh a partly spent one. Deep water returns you to swimming when it ends. Climbing costs time, especially at I. II removes the extra hill penalty. Jumping off a steep slope costs three seconds and becomes a long leap at III. A half-pipe launch spends the remaining run. A head-on wall hit can cause a crash and return you to the start of your Playground run.
 
 ## Equipment and flight
 

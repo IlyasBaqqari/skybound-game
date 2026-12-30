@@ -3,16 +3,15 @@ import { powerIcon, types } from '../player/powers.js'
 
 const $ = (id) => document.getElementById(id)
 
-export function drawSlot(slot, power, next) {
-  const key = power || 'empty'
-  if (slot.dataset.power === key) return
+// `role` says what the power is doing there, such as being next to go.
+export function drawSlot(slot, power, role = '') {
+  const key = power || 'empty',
+    label = power ? (role && role + ', ') + types[power].name : 'Empty slot'
+  if (slot.dataset.power === key && slot.getAttribute('aria-label') === label) return
   slot.dataset.power = key
   slot.style.setProperty('--tint', types[power]?.color || '#849cb6')
   slot.setAttribute('role', 'img')
-  slot.setAttribute(
-    'aria-label',
-    power ? (next ? 'Next power, ' : '') + types[power].name : 'Empty slot',
-  )
+  slot.setAttribute('aria-label', label)
   slot.innerHTML = power ? powerIcon(power) : ''
 }
 
@@ -54,7 +53,7 @@ export function drawBorrowed(borrowed, charge, closing) {
   el.style.setProperty('--close', mechanics.pickups.borrowClose + 's')
   if (!borrowed) return
   const { kind, left } = borrowed
-  drawSlot(el.querySelector('.stack').firstElementChild, kind, true)
+  drawSlot(el.querySelector('.stack').firstElementChild, kind, 'Next power')
   el.classList.toggle('charging', !!charge)
   el.style.setProperty('--pulse', pulse(left).toFixed(3))
   fillCase(el, { color: types[kind].color, ...(charge ?? { fill: 1 }) })

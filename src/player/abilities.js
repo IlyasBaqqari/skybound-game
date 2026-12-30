@@ -322,19 +322,25 @@ export class Abilities {
             ? 0.6
             : this.flash * 1.72
     }
+    // A run keeps its icon until it ends, but takes up no storage, so the case makes room for it.
+    // It gives up first place only while a stored power charges or a jump is banked.
+    const held = [...this.stack],
+      runAt = remaining > 0 ? Number(ownCharge || banked > 0) : -1,
+      nextAt = Number(runAt === 0)
+    if (runAt >= 0) held.splice(runAt, 0, 'surf')
     const ready = $('ready')
-    ready.hidden = !kind && !slots
+    ready.hidden = !held.length && !slots
     ready.classList.toggle('charging', ownCharge || banked > 0)
     ready.classList.toggle('banked', banked > 0)
     ready.classList.toggle('running', running)
     if (ready.hidden) return
-    // The newest is on the left. It's next and stands out.
+    // The newest is on the left and stands out. It's next, unless a run is under way.
     const icons = $('stack').children
-    const shown = Math.max(1, slots, this.stack.length)
+    const shown = Math.max(1, slots, held.length)
     ready.style.setProperty('--slots', shown)
     for (let i = 0; i < icons.length; i++) {
       icons[i].hidden = i >= shown
-      drawSlot(icons[i], this.stack[i], i === 0)
+      drawSlot(icons[i], held[i], i === runAt ? 'Running' : i === nextAt ? 'Next power' : '')
     }
     const color = types[kind]?.color ?? '#b5c8db'
     // A steep climb burns through a run faster, and turns it redder.
