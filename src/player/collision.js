@@ -373,7 +373,9 @@ export function createCollision({
   // `far` is how close a wall has to be.
   function nearbyWall(dx, dz, sprinting = false, far = 0.56) {
     let best = Infinity,
-      hit = null
+      nearest = Infinity,
+      hit = null,
+      wall = null
     for (const p of localPlatforms()) {
       if (p.kind === 'bend' || p.kind === 'tree' || p.y < pos.y + 0.025) continue
       const side = p.faces ? angledSide(p) : straightSide(p)
@@ -393,6 +395,10 @@ export function createCollision({
       const reachable =
         !side.steep && top - pos.y <= reachFor(inward) && player.apex - pos.y < hardFall(powerState)
       const rank = gap + (reachable ? 0 : 1)
+      if (!side.above && rank < nearest) {
+        nearest = rank
+        wall = { p, nx, nz, inward, gap }
+      }
       // Where two are flush, such as a deck over its own support, the higher one is the lip.
       const flush = hit && Math.abs(rank - best) < 0.05
       if (flush ? top <= hit.p.y : rank >= best) continue
@@ -410,11 +416,15 @@ export function createCollision({
         gap,
         lip: side.lip ?? gap,
         deep: side.deep,
-        // Its wall is still over their head, with nothing beside them to run along or kick off.
         above: side.above,
       }
     }
-    if (hit) return hit
+    if (hit) {
+      // A ledge still over their head has no side to run along or kick off, but whatever is
+      // under it may have.
+      hit.wall = hit.above ? wall : hit
+      return hit
+    }
     // Land can be vaulted, but never run along or kicked off.
     return player.apex - pos.y < hardFall(powerState) ? openLand.ledge(dx, dz) : null
   }

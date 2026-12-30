@@ -212,6 +212,11 @@ function run(){
  for(const late of [0,4,8]){
  setup(35,.4,19.9,null);player.apex=pos.y;player.vz=-8;player.vy=2;keys.add('KeyW');tick(6+late);player.buffer=.1;tick(4)
  assert(player.kicked&&!player.climb&&player.vz>4,'kick off a wall with a plinth '+late)}
+ // So is what holds up a ledge that's still overhead.
+ Object.assign(high,{y:17.7,bottom:17.1});Object.assign(plinth,{d:4,y:17.1});collision.indexPlatforms()
+ setup(35,0,19.35);keys.add('KeyW');player.buffer=.15;tick(5)
+ assert(player.vy>3&&!player.kicked&&pos.y+1.96<high.bottom,'under a ledge')
+ player.buffer=.1;tick(3);assert(player.kicked,'kick off the wall under a ledge')
  platforms.pop()
  platforms.pop();collision.indexPlatforms()}
  // Running downhill at the lip of High Peak should also prime an edge jump.

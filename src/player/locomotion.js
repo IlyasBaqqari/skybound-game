@@ -614,7 +614,7 @@ export function createLocomotion({
       player.wallTime = 0
     } else if (!player.ground && !player.kicked && !hit?.reachable) {
       if (bend) runBend(dt, bend, sprint, speed, dx, dz)
-      else if (hit && !hit.above) runWall(dt, hit, sprint, speed, dx, dz)
+      else if (hit?.wall) runWall(dt, hit.wall, sprint, speed, dx, dz)
     }
     fadeDashSpeed(dt)
     if (player.buffer > 0 && player.sliding) {
