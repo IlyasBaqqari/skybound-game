@@ -223,6 +223,31 @@ export function read(file) {
     if (value === undefined || /^[a-z0-9][a-z0-9-]*$/.test(value)) return value
     bad('code', 'must be the name of a file in src/worlds/code, without .js')
   }
+  // What Studio changed on the parts its code builds, found again by their names.
+  function readChanges() {
+    const { changes = [] } = file,
+      seen = new Set()
+    if (!Array.isArray(changes)) {
+      bad('changes', 'must be a list')
+      return []
+    }
+    return changes.map((item, i) => {
+      const { part, to, scale, turn, removed } = item ?? {},
+        where = 'changes[' + i + '] (' + part + ')'
+      if (typeof part !== 'string' || !part) bad(where, 'needs a part')
+      if (seen.has(part)) bad(where, 'changes the same part twice')
+      seen.add(part)
+      if (removed) return { part, removed: true }
+      const change = { part }
+      if (to) change.to = [...point(to, where + ' "to"')]
+      if (turn) change.turn = [...point(turn, where + ' "turn"')]
+      if (scale) {
+        change.scale = [...point(scale, where + ' "scale"')]
+        if (change.scale.some((n) => n <= 0)) bad(where, '"scale" must be above 0')
+      }
+      return change
+    })
+  }
   const world = {
     type,
     id: file.id,
@@ -518,6 +543,7 @@ export function read(file) {
       reward: puzzle.reward == null ? null : one(puzzle.reward, powers, 'puzzle.reward'),
     },
     edits: {},
+    changes: readChanges(),
     land,
     brushes: each('strokes', (item, where) => ({
       id: item.id,
@@ -768,6 +794,7 @@ export function write(draft) {
             pieces: pieces.map((o) => ({ id: o.id, at: xyz(o), hint: o.hint || undefined })),
           }
         : undefined,
+    changes: writeChanges(draft),
     collectibles: of('Collectible').map((o) => ({ id: o.id, group: o.group, at: xyz(o) })),
     pickups: of(...pickups).map((o) => ({
       id: o.id,
@@ -870,6 +897,24 @@ export function write(draft) {
     groups: groupNames(draft),
     views: draft.bookmarks.map((b) => ({ id: b.id, eye: xyz(b.eye), target: xyz(b.target) })),
   }
+}
+
+// Changes to parts that weren't built are kept, in case they come back.
+function writeChanges({ changes = [], edits }) {
+  const made = Object.values(edits ?? {}).map((o) => o.change)
+  return [...changes, ...made]
+    .filter((c) => c && (c.to || c.scale || c.turn || c.removed))
+    .sort((a, b) => (a.part < b.part ? -1 : 1))
+    .map(({ part, to, scale, turn, removed }) =>
+      removed
+        ? { part, removed }
+        : {
+            part,
+            to: to?.map(num),
+            scale: scale?.map((n) => +n.toFixed(5)),
+            turn: turn?.map(num),
+          },
+    )
 }
 
 // Only for groups that still have something in them.

@@ -10,6 +10,7 @@ const sections = {
   buildings: 'Buildings and props',
   collectibles: 'Collectibles',
   routes: 'Routes and places',
+  code: 'Built in code',
   originals: 'Original pieces',
 }
 const homes = {

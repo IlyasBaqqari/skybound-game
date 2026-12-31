@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { flagsOf } from '../format/format.js'
+import { carry } from '../format/hitboxes.js'
 
 export function angles(o) {
   const rad = T.MathUtils.degToRad
@@ -36,7 +37,11 @@ export function createPieces({ blocks, stands, platforms, abilities, bolts, tide
         end = Math.max(i + 1, link?.end ?? 0),
         p = link?.p,
         shape = child.isGroup ? 'structure' : (child.geometry?.type ?? 'detail')
-      const piece = { id: 'mesh:' + i, p, shape, owner: attachments.get(child), spans: [] }
+      const { part } = link ?? {},
+        piece = { id: 'mesh:' + i, p, shape, owner: attachments.get(child), spans: [] }
+      // Code gave this one a name of its own.
+      if (part)
+        Object.assign(piece, { ...part, id: 'part:' + part.name, part: part.name, owner: null })
       // World edit files store these names, so don't change them.
       piece.type = p
         ? p.kind + ' platform'
@@ -66,6 +71,7 @@ export function createPieces({ blocks, stands, platforms, abilities, bolts, tide
     const hooks = {
       attachPart: (p, child) => attachments.set(child, p),
       linkSurface: (p, first) => links.set(first, { p, end: blocks.children.length }),
+      linkPart: (first, part) => links.set(first, { part, end: blocks.children.length }),
       beforeBatch() {
         record()
         onRecord?.()
@@ -194,7 +200,7 @@ export function createPieces({ blocks, stands, platforms, abilities, bolts, tide
   }
   // `matrix` maps the original piece to its new place. `scale` and `turn` are
   // the parts of it that pickups and round colliders need separately.
-  function place(r, { matrix, scale, turn, removed, hideMarks, flags }) {
+  function place(r, { matrix, scale, turn, removed, hideMarks, flags, change }) {
     if (r.root) {
       r.root.position.copy(r.base).applyMatrix4(matrix)
       r.root.rotation.copy(turn)
@@ -222,6 +228,16 @@ export function createPieces({ blocks, stands, platforms, abilities, bolts, tide
           const most = Math.max(scale.x, scale.y, scale.z)
           if (most > 1) grow(span, most)
         }
+    }
+    if (r.solids) {
+      r.built ??= r.solids.map((p) => ({ ...p }))
+      const { to, scale: size, turn: angle } = change,
+        still = !to && !size && !angle && !removed,
+        next = removed ? { to: [r.anchor[0], -20000, r.anchor[2]] } : change
+      r.solids.forEach((p, i) => {
+        for (const key in p) delete p[key]
+        Object.assign(p, still ? r.built[i] : carry(r.built[i], r.anchor, next))
+      })
     }
     if (!r.p) return
     r.baseP ??= { ...r.p }

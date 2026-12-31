@@ -7,6 +7,7 @@ import { colliders } from './colliders.js'
 import { crates, pickups, powerOf, read, sizes, tokenOf } from './format.js'
 import { groundPads, layoutSteps } from './gates.js'
 import { drawPaths } from './paths.js'
+import { createParts } from './parts.js'
 import { createPools } from './pools.js'
 import { recordKey, worldProgress } from './progress.js'
 import { createScenery } from './scenery.js'
@@ -131,7 +132,12 @@ export function createFileWorlds(game) {
   }
   // What the world's own code adds. It gets the tools the original worlds are built with.
   function buildCode() {
-    codeOf(draft.world)?.build?.({ geometry, blocks, platforms, decks, ground: land })
+    const code = codeOf(draft.world),
+      { part, unused } = createParts(game, draft.changes, region.editing)
+    code?.build?.({ geometry, blocks, platforms, decks, ground: land, part })
+    // Studio lists these itself.
+    if (!region.editing && unused().length)
+      console.warn('Skybound skipped changes to parts that were not built', unused())
   }
   function build() {
     const of = (...kinds) => draft.objects.filter((o) => kinds.includes(o.kind)),

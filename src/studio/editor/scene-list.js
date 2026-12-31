@@ -74,14 +74,14 @@ export function createSceneList(studio) {
           select: o.id,
         })),
       ],
-      originals: draft.world ? [] : originals(),
+      [draft.world ? 'code' : 'originals']: originals(),
     }
   }
   const originals = () =>
     Array.from(native.entries.values(), (r) => {
       const o = studio.draft.edits[r.id],
         { name } = native.describe(r),
-        own = r.id.split(':').slice(1).join(':')
+        own = r.part ? '' : r.id.split(':').slice(1).join(':')
       return {
         key: r.id,
         name: o && o.name !== name ? o.name : own ? name.slice(0, -own.length - 3) : name,

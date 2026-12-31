@@ -42,6 +42,7 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `routes` | `name`, `skill` and `steps`. A step is `{ "object": "deck-1" }` for a platform, or has its own `id` and `at` on open ground. Add `"checkpoint": true` to save progress there. See [steps](#steps) |
 | `puzzle` | `name`, `reward` (`jump`, `dash`, `surf` or `null`) and 4, 8 or 12 `pieces` with an optional `hint` |
 | `gear` | Crates with equipment inside: `id`, `at` and `item`, which is `glider` or `wingsuit`. One of each at most |
+| `changes` | What Studio changed on the parts its code builds. See [parts](#parts) |
 | `collectibles`, `pickups` | `id` and `at`. Pickups also have a `kind`: `Jump`, `Dash`, `Run` or `Flow bolt`. Powers can have `"essential": true`, which brings them back quickly even with the badge, and Jump and Dash `"fullCharge": true`, which lends level II beside them |
 | `platforms`, `props` | `style` is a key in [styles.js](styles.js). Both can have a `material`, `color`, `sideColor`, `effect` and [`form`](#form). Platforms can also have `guides`, `ink`, `arrows` and `paint`, and props `"solid": true` and `"repeat": true`, which fills their size with whole copies |
 | `pieces` | Land pieces, which join into each other. See [land pieces](#land-pieces) |
@@ -62,7 +63,7 @@ export default {
   // Change `top` and `side`, the colours of level and steep ground.
   color(x, y, z, top, side) {},
   // Add anything, with the tools the original worlds use.
-  build({ geometry, blocks, platforms, decks, ground }) {},
+  build({ geometry, blocks, platforms, decks, ground, part }) {},
 }
 ```
 
@@ -70,6 +71,29 @@ export default {
 - `decks.platform(x, y, z, w, d, kind, false, base)` builds a house, crate or deck with its collider. Always give the last two.
 - `ground(x, z)` is the height of the ground before brush strokes.
 - Collectibles, routes, the start and the portal go in the world file.
+
+### Parts
+
+Name anything that should be changed by hand. Studio can move, turn, resize or delete it whole, with its colliders:
+
+```js
+part('house-3', [x, y, z], () => decks.platform(x, 7, z, 10, 9.5, 'house', false, y))
+```
+
+The point is the middle of its base, and everything built inside belongs to the part. Build in world coordinates as usual. `geometry.rand` starts from a seed of the part's own, so changing one part never changes another.
+
+Studio saves only what is different, by name:
+
+```json
+{ "part": "house-3", "to": [12, 20, -30], "scale": [1, 1.2, 1], "turn": [0, 15, 0] }
+{ "part": "lamp-2", "removed": true }
+```
+
+- **Never rename a part or give its name to something else.** Its changes are found by that name.
+- A part that was moved stays where it was put, even if the code later moves it. Everything else about it still follows the code.
+- Changes to a part the code no longer builds stay in the file, and Studio lists them under Still to do.
+- Anything outside a part shows in Studio but can't be selected.
+- Change the code or the file, not both by hand. Only Studio writes `changes`.
 
 ## Steps
 

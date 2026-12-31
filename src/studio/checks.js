@@ -3,6 +3,20 @@ import { pieceCounts, rules, sizes } from '../worlds/format/format.js'
 
 const plural = (n, one, many = one + 's') => n + ' ' + (n === 1 ? one : many)
 
+// Changes Studio has kept for parts that the world's code doesn't build any more.
+const lost = ({ changes }) => ({
+  key: 'code',
+  label: 'Built in code',
+  detail: plural(changes.length, 'change') + ' not used',
+  problems: [],
+  notes: [
+    'These are no longer in the code: ' +
+      changes.map((c) => c.part).join(', ') +
+      '. Their changes stay in the file.',
+  ],
+  state: 'note',
+})
+
 // What a world still needs. Problems should be fixed before players see it.
 // Notes are only worth knowing.
 // `landUnder` says how high the land is under a point, or nothing where there is none.
@@ -139,6 +153,7 @@ export function checkWorld(draft, landUnder = () => 0) {
         plural(outside.length, 'item is', 'items are') + ' past the edge, where players can’t go.',
       ]),
     )
+  if (draft.changes?.length) rows.push(lost(draft))
   return rows
 }
 
@@ -187,6 +202,7 @@ export function checkLevel(draft) {
       [],
       oob.length || falls.length ? '' : 'Nothing sends players back when they fall.',
     ),
+    ...(draft.changes?.length ? [lost(draft)] : []),
   ]
 }
 export const problemsIn = (draft) =>

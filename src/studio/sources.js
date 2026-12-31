@@ -88,11 +88,10 @@ export function sources(game, placeName = () => '') {
         r.style = species?.id
       }
     library = Array.from(entries.values())
-    // Everything in a world file is a placed piece, so there are no originals.
+    // Everything in a world file is a placed piece, apart from the parts its code has named.
     if (game.terrain.region.file) {
-      entries.clear()
-      areas.clear()
-      built.length = 0
+      for (const r of entries.values()) if (!r.part) entries.delete(r.id)
+      library = []
       stands = []
       return
     }
@@ -134,6 +133,7 @@ export function sources(game, placeName = () => '') {
   }
   function describe(r) {
     if (r.o) return r.o
+    if (r.part) return (r.o = describePart(r))
     const box = r.root ? new T.Box3() : bounds(r)
     if (r.root) {
       if (r.ring) box.setFromCenterAndSize(r.base, new T.Vector3(1.1, 1.1, 0.25))
@@ -163,6 +163,60 @@ export function sources(game, placeName = () => '') {
     }
     return r.o
   }
+  // A part's box is centred on its anchor, so it turns and grows from there.
+  function describePart(r) {
+    const { min, max } = bounds(r),
+      [x, y, z] = r.anchor,
+      words = r.part.replace(/[-_]+/g, ' '),
+      across = (from, to, middle) => Math.max(0.1, 2 * Math.max(middle - from, to - middle))
+    return {
+      id: r.id,
+      name: words[0].toUpperCase() + words.slice(1),
+      kind: 'Part',
+      x,
+      y,
+      z,
+      w: across(min.x, max.x, x),
+      h: Math.max(0.1, max.y - y),
+      d: across(min.z, max.z, z),
+      solid: r.solids.length > 0,
+      yaw: 0,
+      color: '#ffffff',
+      native: true,
+    }
+  }
+  // What the file keeps about a part: only what is different from how it was built.
+  function changeOf(r, o) {
+    const b = describe(r),
+      differs = (list, usual, by) =>
+        list.some((n, i) => Math.abs(n - usual[i]) > by) ? list : undefined
+    if (o.removed) return { part: r.part, removed: true }
+    return {
+      part: r.part,
+      to: differs([o.x, o.y, o.z], r.anchor, 0.0005),
+      scale: differs([o.w / b.w, o.h / b.h, o.d / b.d], [1, 1, 1], 0.00001),
+      turn: differs([o.pitch || 0, o.yaw || 0, o.roll || 0], [0, 0, 0], 0.0005),
+    }
+  }
+  // Put back the changes a file holds. The rest name parts that aren't here any more.
+  function restore(changes) {
+    const edits = {},
+      rest = []
+    for (const change of changes) {
+      const r = entries.get('part:' + change.part)
+      if (!r) {
+        rest.push(change)
+        continue
+      }
+      const o = { ...describe(r), change },
+        [w, h, d] = change.scale ?? [1, 1, 1]
+      if (change.to) [o.x, o.y, o.z] = change.to
+      if (change.turn) [o.pitch, o.yaw, o.roll] = change.turn
+      edits[r.id] = { ...o, w: o.w * w, h: o.h * h, d: o.d * d }
+      if (change.removed) edits[r.id].removed = true
+    }
+    return { edits, rest }
+  }
   function matrixFor(o, b) {
     return new T.Matrix4()
       .makeTranslation(o.x, o.y, o.z)
@@ -178,7 +232,9 @@ export function sources(game, placeName = () => '') {
     const r = entries.get(o.id)
     if (!r) return
     const b = describe(r)
+    if (r.part) o.change = changeOf(r, o)
     pieces.place(r, {
+      change: o.change,
       matrix: matrixFor(o, b),
       scale: new T.Vector3(o.w / b.w, o.h / b.h, o.d / b.d),
       turn: angles(o),
@@ -251,6 +307,7 @@ export function sources(game, placeName = () => '') {
     matrixFor,
     moved,
     capture,
+    restore,
     describe,
     apply,
     sync,

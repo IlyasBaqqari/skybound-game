@@ -33,7 +33,8 @@ export async function openStudio({ viewport = { width: 1390, height: 860 } } = {
       errors.push(m.text().slice(0, 500))
       console.error(errors.at(-1))
     })
-    const files = await keepFiles(page)
+    const codes = {},
+      files = await keepFiles(page, codes)
     await instrumentStudio(page)
     await page.goto('http://127.0.0.1:' + server.httpServer.address().port)
     const root = page.locator('#studio'),
@@ -46,6 +47,7 @@ export async function openStudio({ viewport = { width: 1390, height: 860 } } = {
       click,
       errors,
       files,
+      codes,
       async shot(name) {
         if (process.env.SHOTS)
           await page.screenshot({ path: 'test-artifacts/studio-' + name + '.jpg', scale: 'css' })
@@ -109,7 +111,8 @@ export async function findInScene(get, text, index = 0) {
 }
 
 // Answers Studio's file requests as its server does.
-async function keepFiles(page) {
+// `codes` holds the text of any code a test's worlds stand on, by name.
+async function keepFiles(page, codes) {
   const files = {}
   let progression = await readFile('src/worlds/progression.json', 'utf8')
   const presets = await readFile('src/studio/presets.json', 'utf8')
@@ -151,8 +154,19 @@ async function keepFiles(page) {
       response,
       body:
         (await response.text()) +
+        Object.keys(codes)
+          .map(
+            (name, i) =>
+              `\nimport code${i} from '/src/worlds/code/${name}.js'\ncodes.set('${name}', code${i})`,
+          )
+          .join('') +
         `\nfor (const file of ${made}) if (!worlds.some((w) => w.id === file.id)) registerWorld(file)`,
     })
+  })
+  await page.route('**/src/worlds/code/*.js*', (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop().slice(0, -3)
+    if (!(name in codes)) return route.continue()
+    return route.fulfill({ contentType: 'text/javascript', body: codes[name] })
   })
   return files
 }

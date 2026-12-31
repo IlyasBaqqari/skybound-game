@@ -100,6 +100,11 @@ export function createDocuments(studio) {
       studio.game.spares.clear()
       if (!file && n < 3) studio.game.tide.showPieces(true, true)
       native.capture()
+      // A draft put back after a test already has these as edits.
+      if (file && !kept) {
+        const { edits, rest } = native.restore(studio.draft.changes)
+        Object.assign(studio.draft, { edits, changes: rest })
+      }
       studio.areas.capture()
       session.paused = true
       actor.avatar.runner.visible = false
@@ -141,7 +146,9 @@ export function createDocuments(studio) {
             ? 'This browser can’t keep drafts. Use Export to save your work.'
             : shipped?.skipped.length
               ? 'Opened ' + title + '. ' + shipped.skipped.length + ' game edits no longer match'
-              : 'Opened ' + title + (data && !file ? ' with your saved draft' : ''),
+              : file && studio.draft.changes.length
+                ? 'Opened ' + title + '. Some changes no longer match. See Still to do'
+                : 'Opened ' + title + (data && !file ? ' with your saved draft' : ''),
         )
     } catch (e) {
       notify(e.message)

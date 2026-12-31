@@ -75,6 +75,21 @@ export function instrumentStudio(page) {
       },
       place(){return navigation.resolveArea?.(undefined,pos)?.name},
       boxes(){return platforms.map(({x,y,z,w,d,bottom})=>({x,y,z,w,d,bottom}))},
+      // The outer edges of the scenery drawn inside a box, to the centimetre.
+      drawn(low,high){
+        const least=[Infinity,Infinity,Infinity],most=[-Infinity,-Infinity,-Infinity],at=pos.clone()
+        display.scene.updateMatrixWorld()
+        display.scene.traverseVisible(o=>{
+          if(!o.userData.pieces)return
+          const spots=o.geometry.attributes.position
+          for(let i=0;i<spots.count;i++){
+            const p=at.fromBufferAttribute(spots,i).applyMatrix4(o.matrixWorld).toArray()
+            if(p.some((n,k)=>n<low[k]||n>high[k]))continue
+            p.forEach((n,k)=>{least[k]=Math.min(least[k],n);most[k]=Math.max(most[k],n)})
+          }
+        })
+        return least[0]===Infinity?[]:[...least,...most].map(n=>+n.toFixed(2))
+      },
       solid(x,z){return platforms.some(p=>p.kind!=='tree'&&collision.inside(p,{x,z}))},
       deck(x,z){return platforms.find(p=>p.x===x&&p.z===z)?.y}
     }

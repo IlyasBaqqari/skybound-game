@@ -82,7 +82,9 @@ export function createInspector(studio) {
         : style
           ? style.group
           : o.native
-            ? 'Original piece'
+            ? source?.part
+              ? 'Built in code'
+              : 'Original piece'
             : gameplay.includes(o.kind) || markers[o.kind]
               ? pickupName(o.kind)
               : 'Placed piece'
@@ -106,7 +108,8 @@ export function createInspector(studio) {
     $('sizeTitle').textContent = group && !land ? 'Spread (m)' : 'Size (m)'
     show('groupConfig', group)
     show('memberConfig', !group && o.group)
-    $('rename').disabled = studio.selected === '*'
+    // A part goes by its name in the code.
+    $('rename').disabled = studio.selected === '*' || !!source?.part
     $('h').parentElement.hidden = group && !land
     if (group) groupFields()
     show('repeatField', o.kind === 'Prop')
@@ -119,6 +122,7 @@ export function createInspector(studio) {
       'saveVariant',
       !area &&
         !source?.root &&
+        !source?.part &&
         (o.native ||
           ['Platform', 'Prop', 'Replica', 'Terrain', 'Land'].includes(o.kind) ||
           (group && studio.bunch.list.every((item) => solidKinds.includes(item.o.kind)))),

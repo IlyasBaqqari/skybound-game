@@ -241,4 +241,5 @@ After [browser setup](DEVELOPMENT.md#running-checks), run `npm run test:studio` 
 | Authoring and navigation | `studio-authoring.mjs`, `studio-scene.mjs`, `studio-key-items.mjs`, `studio-routes.mjs` |
 | Land and liquids | `studio-landscape.mjs`, `studio-sculpt.mjs`, `studio-mould.mjs`, `studio-caves.mjs`, `studio-land-pieces.mjs`, `studio-bottoms.mjs`, `studio-liquids.mjs` |
 | Pieces and traversal | `studio-pieces.mjs`, `studio-shapes.mjs`, `studio-slopes.mjs`, `studio-first-person.mjs` |
+| Worlds built in code | `studio-code.mjs` |
 | Geometry and timing | `studio-geometry.mjs`, `studio-performance.mjs` |

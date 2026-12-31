@@ -98,10 +98,11 @@ export function createHub($, tools) {
           key === 'collectibles' &&
             has &&
             node('button', { textContent: 'Add', onclick: () => arm('Collectible') }),
-          node('button', {
-            textContent: verbs[key]?.[+has] ?? 'Open',
-            onclick: actions[key] ?? (() => open(pageOf[key])),
-          }),
+          (actions[key] || pageOf[key]) &&
+            node('button', {
+              textContent: verbs[key]?.[+has] ?? 'Open',
+              onclick: actions[key] ?? (() => open(pageOf[key])),
+            }),
         )
         row.dataset.check = key
         return row
