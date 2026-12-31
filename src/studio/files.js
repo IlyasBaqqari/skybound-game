@@ -1,3 +1,4 @@
+import { codeOf } from '../worlds/format/code.js'
 import { print, read, slug, write, writeMusic } from '../worlds/format/format.js'
 import music from '../worlds/music.json'
 import { fromTemplate } from './templates/index.js'
@@ -52,6 +53,8 @@ export function createFiles() {
       if (!text) throw Error('There is no world file called ' + id)
       const file = JSON.parse(text),
         draft = read(file)
+      // Say so now if its code is missing, before the open world is put away.
+      codeOf(draft.world)
       seen.set(id, text)
       registerWorld(file)
       return draft

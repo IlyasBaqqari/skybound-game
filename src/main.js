@@ -1029,6 +1029,7 @@ const fileWorlds = createFileWorlds({
   paving,
   actor,
   navigation,
+  decks,
 })
 const { build: buildWorld } = createWorldBuilder({
   closet,

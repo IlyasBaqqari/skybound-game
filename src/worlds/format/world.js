@@ -2,6 +2,7 @@ import * as T from 'three'
 import { contains } from '../shared/areas.js'
 import { spanOf } from '../shared/grid.js'
 import { worlds } from '../registry.js'
+import { codeOf } from './code.js'
 import { colliders } from './colliders.js'
 import { crates, pickups, powerOf, read, sizes, tokenOf } from './format.js'
 import { groundPads, layoutSteps } from './gates.js'
@@ -20,7 +21,7 @@ import { volumes } from './volume.js'
 export function createFileWorlds(game) {
   const { display, terrain, landscapeSource, geometry, stands, blocks, world, rings, platforms } =
     game
-  const { collections, abilities, lightning, tide, practiceRuns, paving, navigation } = game
+  const { collections, abilities, lightning, tide, practiceRuns, paving, navigation, decks } = game
   const { region, surface, fieldFloor } = terrain
   let draft = null,
     land,
@@ -128,12 +129,17 @@ export function createFileWorlds(game) {
     navigation.zones = draft.pois
     return { areas, rest }
   }
+  // What the world's own code adds. It gets the tools the original worlds are built with.
+  function buildCode() {
+    codeOf(draft.world)?.build?.({ geometry, blocks, platforms, decks, ground: land })
+  }
   function build() {
     const of = (...kinds) => draft.objects.filter((o) => kinds.includes(o.kind)),
       decks = new Map()
     // The shared batch needs one mesh. Route gates join it below.
     geometry.box(blocks, 0xffffff, 0, -900, 0, 0.1, 0.1, 0.1)
     const { areas, rest } = places()
+    buildCode()
     for (const o of draft.objects) {
       if (!o.solid) continue
       const parts = colliders(o)
@@ -287,6 +293,7 @@ export function createFileWorlds(game) {
       geometry.box(blocks, 0xffffff, 0, -900, 0, 0.1, 0.1, 0.1)
       region.places = navigation.zones = []
       region.paths = []
+      buildCode()
       region.start = start(draft.objects.find((o) => o.kind === 'Start'))
       navigation.portalPad = undefined
       tide.load(-1)

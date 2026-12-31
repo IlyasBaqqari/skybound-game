@@ -1,4 +1,5 @@
 import progression from './progression.json'
+import { codes } from './format/code.js'
 import { goals, rules, sizes, tokenOf } from './format/format.js'
 
 // Every world, in the order they were made. The place in this list is only for
@@ -14,6 +15,11 @@ export const legacyCount = worlds.length
 // Files that progression.json doesn't list are drafts. Builds and
 // `npm run dev:tools` leave them out.
 const files = import.meta.glob('./files/*.json', { eager: true, import: 'default' })
+
+// The code some worlds are built on, by file name. Drafts are left out the same way.
+const code = import.meta.glob('./code/*.js', { eager: true, import: 'default' })
+for (const [path, made] of Object.entries(code))
+  if (made) codes.set(path.slice('./code/'.length, -'.js'.length), made)
 
 // Add a world file, or replace the copy already here. Studio does this to play
 // a draft before it is saved.

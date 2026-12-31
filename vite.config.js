@@ -6,6 +6,7 @@ import { studioLoading } from './src/studio/loading-screen.js'
 
 const editFiles = /\/src\/worlds\/edits\/(highland-park|saffron-rift|solara-isles)\.json$/
 const worldFiles = /\/src\/worlds\/files\/([a-z0-9][a-z0-9-]*)\.json$/
+const codeFiles = /\/src\/worlds\/code\/([a-z0-9][a-z0-9-]*)\.js$/
 const orderFile = '/src/worlds/progression.json'
 const musicFile = '/src/worlds/music.json'
 const presetFile = '/src/studio/presets.json'
@@ -109,25 +110,36 @@ const studioFiles = (root) => async (req, res) => {
     reply(e.status ?? 500, e.message)
   }
 }
-// World files that progression.json doesn't list are drafts. Leave them out of the
-// game players get, and out of the developer tools, which work on that same game.
+// World files that progression.json doesn't list are drafts, and so is their code. Leave
+// them out of the game players get, and out of the developer tools, which work on that
+// same game.
 const draftWorlds = {
   name: 'draft-worlds',
   apply: (_, { command, mode }) => command === 'build' || mode === 'devtools',
   enforce: 'pre',
   async load(id) {
-    const [, world] = worldFiles.exec(id) ?? []
-    if (!world) return
+    const [, world] = worldFiles.exec(id) ?? [],
+      [, code] = codeFiles.exec(id) ?? []
+    if (!world && !code) return
     const { root } = this.environment.config
     const { worlds } = JSON.parse(await readFile(root + orderFile, 'utf8'))
-    if (!worlds.some((w) => w.id === world)) return 'null'
+    if (world) return worlds.some((w) => w.id === world) ? undefined : 'null'
+    // Code goes wherever a world built on it goes.
+    for (const { id } of worlds) {
+      const file = await readFile(root + '/src/worlds/files/' + id + '.json', 'utf8').catch(
+        () => null,
+      )
+      if (file && JSON.parse(file).code === code) return
+    }
+    return 'export default null'
   },
   // The page reloads when the list changes. Look at each world again when it does.
   hotUpdate({ file }) {
     if (!file.endsWith(orderFile)) return
     const { moduleGraph } = this.environment
     for (const [path, modules] of moduleGraph.fileToModulesMap)
-      if (worldFiles.test(path)) for (const module of modules) moduleGraph.invalidateModule(module)
+      if (worldFiles.test(path) || codeFiles.test(path))
+        for (const module of modules) moduleGraph.invalidateModule(module)
   },
 }
 // The game players get is one file, so leave out any background sound or music that nowhere in it

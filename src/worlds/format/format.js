@@ -219,10 +219,16 @@ export function read(file) {
     size = one(file.size, Object.keys(sizes), 'size', 'standard')
   const ground = file.ground ?? {}
   const type = one(file.type, types, 'type', 'world')
+  function codeName(value) {
+    if (value === undefined || /^[a-z0-9][a-z0-9-]*$/.test(value)) return value
+    bad('code', 'must be the name of a file in src/worlds/code, without .js')
+  }
   const world = {
     type,
     id: file.id,
     name: file.name,
+    // The code it is built on, in src/worlds/code.
+    code: codeName(file.code),
     climate,
     rules: rule,
     size,
@@ -705,6 +711,7 @@ export function write(draft) {
     type: level ? 'level' : undefined,
     id: world.id,
     name: world.name,
+    code: world.code,
     climate: world.climate,
     rules: level ? undefined : world.rules,
     size: world.size,

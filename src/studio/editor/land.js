@@ -2,6 +2,7 @@ import * as T from 'three'
 import { fitTerrain } from '../assets.js'
 import { finish } from '../../worlds/format/materials.js'
 import { groundOf } from '../../worlds/format/surfaces.js'
+import { codeOf } from '../../worlds/format/code.js'
 import { coverGround, landOf, layLand } from '../../worlds/format/landscape.js'
 import { sculpt } from '../../worlds/format/sculpt.js'
 import { spanOf } from '../../worlds/shared/grid.js'
@@ -119,8 +120,11 @@ export function createLand(studio) {
   // The ground's colours follow its height, so they change with it.
   function recolour() {
     const { land, world } = studio.draft
-    if (!world || !(land?.cover.low || land?.cover.high || land?.cover.sides || tinted)) return
-    tinted = !!(land?.cover.low || land?.cover.high || land?.cover.sides)
+    if (!world) return
+    const { low, high, sides } = land?.cover ?? {},
+      varied = !!(low || high || sides || codeOf(world)?.color)
+    if (!varied && !tinted) return
+    tinted = varied
     coverGround(studio.draft, surface, landscapeSource.ground)
     studio.basins.repaint()
   }

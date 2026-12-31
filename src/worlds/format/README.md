@@ -24,6 +24,7 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `format` | Always `1` |
 | `type` | `level` for a timed level. Left out for a world. See [levels](#levels) |
 | `id`, `name` | The file name without `.json`, and the name players see |
+| `code` | The code the world is built on, such as `sunset-street`. See [code](#code) |
 | `climate` | `highland`, `rift` or `isles`. Sets the sky, light and ground colours |
 | `rules` | `regular` (up to 300 collectibles) or `checkpoint` (up to 500) |
 | `size` | `standard` is 640 m across, `large` is 960 m |
@@ -49,6 +50,26 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `pools` | Water or lava. Each fills the hollow around it up to `at[1]` |
 | `paths` | Ground paths: `style`, `width` and `[x, z]` `points` |
 | `views` | Camera views. The first five become the arrival tour |
+
+## Code
+
+A world can stand on code of its own, written as freely as the original worlds. `"code": "sunset-street"` builds [src/worlds/code/sunset-street.js](../code/) first, in the game and in Studio, then everything in the file on top. The code exports any of these:
+
+```js
+export default {
+  // The ground before any brush strokes. `y` is what the file's own settings give.
+  height: (x, z, y) => y + 4 * Math.sin(x / 40),
+  // Change `top` and `side`, the colours of level and steep ground.
+  color(x, y, z, top, side) {},
+  // Add anything, with the tools the original worlds use.
+  build({ geometry, blocks, platforms, decks, ground }) {},
+}
+```
+
+- `geometry` draws boxes, meshes, leaves and so on. `blocks` holds what is drawn and `platforms` what is solid.
+- `decks.platform(x, y, z, w, d, kind, false, base)` builds a house, crate or deck with its collider. Always give the last two.
+- `ground(x, z)` is the height of the ground before brush strokes.
+- Collectibles, routes, the start and the portal go in the world file.
 
 ## Steps
 
