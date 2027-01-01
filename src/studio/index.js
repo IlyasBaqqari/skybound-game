@@ -513,6 +513,7 @@ export async function createStudio(game) {
   async function reopen(at, simulated) {
     await store.set('recover', {
       level: studio.level,
+      seen: studio.files.lastSeen(studio.level),
       draft: studio.draft,
       music: studio.music,
       dirty: studio.dirty,
@@ -565,6 +566,7 @@ export async function createStudio(game) {
   if (!kept && playSave.full && studio.dev.finish()) return new Promise(() => location.reload())
   if (kept) {
     await store.remove('recover')
+    studio.files.remember(kept.level, kept.seen)
     // Highland is already open behind the loading screen.
     if (kept.level !== 0 || kept.dirty || kept.past?.length || kept.future?.length)
       await load(kept.level, true, kept)

@@ -80,7 +80,8 @@ export function createDocuments(studio) {
       // A level's draft in this browser only counts while the game still has what it was
       // saved with. Otherwise someone has changed the level since.
       const number = !file && n > 2 ? n - 2 : 0,
-        text = number ? await studio.files.openLevel(number) : null,
+        // Putting a draft back isn't seeing the file again, so Save still notices if it's changed.
+        text = number && !kept ? await studio.files.openLevel(number) : null,
         inGame = text && JSON.parse(text)
       if (number && !kept && data && (data.was ?? null) !== text) data = null
       const next =
@@ -207,11 +208,10 @@ export function createDocuments(studio) {
       skipped = []
     try {
       if (level) ({ text, skipped } = levelText(native, studio.draft, level, route.at(-1)))
+      // This one can be refused, so it goes before the others.
+      if (level) await studio.files.saveLevel(level, text)
       await studio.files.saveMusic(originalKey(session, region), studio.draft)
-      if (level) {
-        await studio.files.savePlayer(level, studio.draft.player)
-        await studio.files.saveLevel(level, text)
-      }
+      if (level) await studio.files.savePlayer(level, studio.draft.player)
     } catch (e) {
       return notify('Not saved · ' + e.message)
     }

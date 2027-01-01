@@ -2,6 +2,7 @@ import { codeOf } from '../worlds/format/code.js'
 import { print, read, slug, write, writeMusic } from '../worlds/format/format.js'
 import players from '../levels/players.json'
 import music from '../worlds/music.json'
+import { levelOf } from './level-sets.js'
 import { added } from './music.js'
 import { fromTemplate } from './templates/index.js'
 import { dropWorld, registerWorld, setOrder, worlds } from '../worlds/registry.js'
@@ -62,7 +63,22 @@ export function createFiles() {
     for (let n = 2; used(id); n++) id = base + '-' + n
     return id
   }
+  // Where the text that Studio last saw for a scene is kept.
+  const place = (scene) => {
+    const level = levelOf(scene)
+    return [typeof level === 'number' ? levels : seen, level]
+  }
   const files = {
+    // That text has to outlast a page load, or the next save couldn't tell whether the file has
+    // changed since.
+    lastSeen(scene) {
+      const [texts, key] = place(scene)
+      return texts.get(key) ?? null
+    },
+    remember(scene, text) {
+      const [texts, key] = place(scene)
+      texts.set(key, text)
+    },
     async open(id) {
       const text = (await refresh()).files[id]
       if (!text) throw Error('There is no world file called ' + id)
