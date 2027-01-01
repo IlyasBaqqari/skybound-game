@@ -22,7 +22,7 @@ Studio opens on the main menu, which has your worlds, the original worlds and ev
 | New world | One JSON file per world | Add it to world order for portal travel and builds |
 | New level | One JSON file per level | Play in Studio or development. A set can list it in Studio, but the game board skips it |
 | Legacy world | Browser draft over the original generator | The original remains in the game, apart from its music. Send supported edits separately |
-| Legacy level | Browser draft over the original course | Scene edits stay in Studio. Music, player settings and set changes reach the game |
+| Legacy level | One JSON file of changes per level | Play it in the game as usual, with the changes in it |
 
 Studio creates `src/worlds/files/` on the first file write. An empty checkout can lack the directory. Each file is named for its stable ID. Run `npm run dev` and append `/?world=your-id` to the server address, replacing `your-id` with the filename without `.json`. This also opens a draft or a file-based level.
 
@@ -236,7 +236,9 @@ Hover to highlight and click to select, or look under Scene. Move, resize, turn 
 
 Legacy drafts store overrides. Original piece IDs depend on generation order, so recheck placement after generator changes. Draft limits include 10,000 objects, 4,000 brush strokes, 800 Dig and Grow marks, 500 paths, 150 areas, 150 bounds zones and 100 pools.
 
-**Project → Send edits to game** replaces the original world's file in [edits](../src/worlds/edits/). Check the list of skipped edits. Moving a platform leaves its collectibles in place. Gear crates you add are sent. Other new pieces, terrain, paths, areas and legacy level edits stay in Studio. Read [World edits](DEVELOPMENT.md#world-edits) before sharing the result.
+**Project → Send edits to game** replaces the original world's file in [edits](../src/worlds/edits/). Check the list of skipped edits. Moving a platform leaves its collectibles in place. Gear crates you add are sent. Other new pieces, terrain, paths and areas stay in Studio. Read [World edits](DEVELOPMENT.md#world-edits) before sharing the result.
+
+Levels don't need that step. **Save** writes everything in an original level to its own file in `src/levels/edits/`, and the game uses it the next time it loads. Moved checkpoints, hoops and finishes count where they are now. A removed gate is no longer needed, and a placed checkpoint counts whenever it's reached. Studio lists anything it couldn't save, such as ramps and curved walls, or the last finish. Touching the ground in a level is still a fall, so land you add there is for looks.
 
 ## Checking Studio
 
@@ -249,5 +251,6 @@ After [browser setup](DEVELOPMENT.md#running-checks), run `npm run test:studio` 
 | Land and liquids | `studio-landscape.mjs`, `studio-sculpt.mjs`, `studio-mould.mjs`, `studio-caves.mjs`, `studio-land-pieces.mjs`, `studio-bottoms.mjs`, `studio-liquids.mjs` |
 | Pieces and traversal | `studio-pieces.mjs`, `studio-shapes.mjs`, `studio-slopes.mjs`, `studio-first-person.mjs` |
 | Worlds built in code | `studio-code.mjs` |
+| Saving an original level to the game | `studio-level-edits.mjs` |
 | What a level gives the player | `studio-level-player.mjs` |
 | Geometry and timing | `studio-geometry.mjs`, `studio-performance.mjs` |

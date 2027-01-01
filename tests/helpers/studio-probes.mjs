@@ -32,6 +32,8 @@ export function instrumentStudio(page) {
       // Step onto a spot for a moment, with the game run by hand.
       touch(x,y,z){pos.set(x,y,z);player.vx=player.vy=player.vz=0;for(let i=0;i<6;i++)step(1/120)},
       restart(){build(session.mode)},
+      // Where an original level starts, and its gates in order.
+      course(){return [race.start,...route.filter(p=>p.order%4===0&&!p.gone)].map(p=>[p.x,p.y,p.z,p.heading??0])},
       fail(){spawn()},
       // Where the editor looks from, taken from the next picture it draws.
       lookout(){return new Promise(done=>{

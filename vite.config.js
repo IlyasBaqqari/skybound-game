@@ -6,6 +6,7 @@ import { studioLoading } from './src/studio/loading-screen.js'
 
 const editFiles = /\/src\/worlds\/edits\/(highland-park|saffron-rift|solara-isles)\.json$/
 const worldFiles = /\/src\/worlds\/files\/([a-z0-9][a-z0-9-]*)\.json$/
+const levelFiles = /\/src\/levels\/edits\/([1-9]\d?)\.json$/
 const codeFiles = /\/src\/worlds\/code\/([a-z0-9][a-z0-9-]*)\.js$/
 const orderFile = '/src/worlds/progression.json'
 const musicFile = '/src/worlds/music.json'
@@ -64,6 +65,17 @@ const writers = {
     value[level] = { slots, badges, gear }
     await writeFile(root + playersFile, await pretty(root + playersFile, value))
   },
+  // What Studio has changed in one original level. Without any text, nothing has.
+  async level(root, { level, text, was }) {
+    const path = root + '/src/levels/edits/' + level + '.json'
+    if (!levelFiles.test(path)) throw Error('Unknown level')
+    if (text) {
+      JSON.parse(text)
+      return replace(path, text, was)
+    }
+    await unchanged(path, was)
+    await unlink(path)
+  },
   async presets(root, { value, was }) {
     if (!Array.isArray(value?.presets)) throw Error('The presets are not valid')
     const text = await pretty(root + presetFile, value)
@@ -80,17 +92,23 @@ async function replace(path, text, was) {
   await mkdir(dirname(path), { recursive: true })
   await writeFile(path, text)
 }
-async function readWorlds(root) {
-  const folder = root + '/src/worlds/files/',
-    files = {}
-  // Nobody has made a world here yet.
+async function readFolder(folder) {
+  const files = {}
+  // Nobody has saved anything here yet.
   const names = await readdir(folder).catch((e) => {
     if (e.code === 'ENOENT') return []
     throw e
   })
   for (const name of names)
     if (name.endsWith('.json')) files[name.slice(0, -5)] = await readFile(folder + name, 'utf8')
-  return JSON.stringify({ files, progression: await readFile(root + orderFile, 'utf8') })
+  return files
+}
+async function readWorlds(root) {
+  return JSON.stringify({
+    files: await readFolder(root + '/src/worlds/files/'),
+    levels: await readFolder(root + '/src/levels/edits/'),
+    progression: await readFile(root + orderFile, 'utf8'),
+  })
 }
 const studioFiles = (root) => async (req, res) => {
   function reply(status, text = '') {
@@ -167,6 +185,8 @@ const unusedSounds = {
     if (!Object.hasOwn(places ?? tracks, name)) return
     const used = new Set(Object.values(usual))
     for (const { track } of Object.values(originals)) used.add(track)
+    for (const text of Object.values(await readFolder(root + '/src/levels/edits/')))
+      used.add(JSON.parse(text).ambience)
     for (const { id } of (await json('progression.json')).worlds) {
       // The original worlds have no file.
       const world = await json('files/' + id + '.json').catch(() => null)
@@ -192,7 +212,7 @@ export default ({ mode }) => ({
       enforce: 'post',
       hotUpdate({ file, modules }) {
         const saved = [orderFile, musicFile, playersFile].some((name) => file.endsWith(name))
-        if (!saved && !editFiles.test(file) && !worldFiles.test(file)) return
+        if (!saved && ![editFiles, worldFiles, levelFiles].some((files) => files.test(file))) return
         for (const module of modules) this.environment.moduleGraph.invalidateModule(module)
         return []
       },

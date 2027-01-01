@@ -35,7 +35,7 @@ export async function openStudio({ viewport = { width: 1390, height: 860 } } = {
     })
     const codes = {},
       given = [],
-      files = await keepFiles(page, codes, given)
+      { files, levels } = await keepFiles(page, codes, given)
     await instrumentStudio(page)
     await page.goto('http://127.0.0.1:' + server.httpServer.address().port)
     const root = page.locator('#studio'),
@@ -48,6 +48,7 @@ export async function openStudio({ viewport = { width: 1390, height: 860 } } = {
       click,
       errors,
       files,
+      levels,
       codes,
       given,
       async shot(name) {
@@ -116,7 +117,8 @@ export async function findInScene(get, text, index = 0) {
 // `codes` holds the text of any code a test's worlds stand on, by name, and `given` what was
 // saved for the original levels.
 async function keepFiles(page, codes, given) {
-  const files = {}
+  const files = {},
+    levels = {}
   let progression = await readFile('src/worlds/progression.json', 'utf8')
   const presets = await readFile('src/studio/presets.json', 'utf8')
   await page.route('**/__studio/**', (route) => {
@@ -124,7 +126,7 @@ async function keepFiles(page, codes, given) {
       name = new URL(request.url()).pathname.split('/').pop()
     if (request.method() === 'GET')
       return route.fulfill({
-        body: name === 'presets' ? presets : JSON.stringify({ files, progression }),
+        body: name === 'presets' ? presets : JSON.stringify({ files, levels, progression }),
       })
     if (name === 'progression') {
       const { value, was } = request.postDataJSON()
@@ -145,6 +147,14 @@ async function keepFiles(page, codes, given) {
         return route.fulfill({ status: 500, body: 'Remove it from the game first' })
       if (files[id] !== was) return route.fulfill({ status: 409, body: 'Changed on disk' })
       delete files[id]
+      return route.fulfill({ body: '' })
+    }
+    if (name === 'level') {
+      const { level, text, was } = request.postDataJSON()
+      if ((levels[level] ?? null) !== was)
+        return route.fulfill({ status: 409, body: 'This file has changed on disk' })
+      if (text) levels[level] = text
+      else delete levels[level]
       return route.fulfill({ body: '' })
     }
     if (name !== 'worlds') return route.fulfill({ status: 405, body: 'Not kept in this test' })
@@ -176,5 +186,5 @@ async function keepFiles(page, codes, given) {
     if (!(name in codes)) return route.continue()
     return route.fulfill({ contentType: 'text/javascript', body: codes[name] })
   })
-  return files
+  return { files, levels }
 }

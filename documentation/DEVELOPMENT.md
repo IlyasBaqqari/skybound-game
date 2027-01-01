@@ -181,13 +181,19 @@ Check changes with `npm run test:dev-tools`, which takes about a minute and star
 | `added` | A new gear crate, with `to` and `item` instead of `at` |
 | `name` | For readers. The game ignores it |
 
-[edits.js](../src/worlds/shared/edits.js) applies the file after the world is built, so collectibles keep their positions, order and IDs. Levels ignore it. An edit without exactly one match is skipped and listed in the browser console, which can happen after a world generator changes. An empty file does nothing.
+[edits.js](../src/worlds/shared/edits.js) applies the file after the world is built, so collectibles keep their positions, order and IDs. An edit without exactly one match is skipped and listed in the browser console, which can happen after a world generator changes. An empty file does nothing.
 
-- **Not sent:** collectibles, puzzle pieces, start and portal platforms, hidden markings, and originals swapped for a Studio platform. Studio lists each one. New pieces other than gear crates, terrain, water, paths, areas and levels also stay in Studio.
+- **Not sent:** collectibles, puzzle pieces, start and portal platforms, hidden markings, and originals swapped for a Studio platform. Studio lists each one. New pieces other than gear crates, terrain, water, paths and areas also stay in Studio.
 - **Collectibles stay put:** moving or removing a platform leaves its collectibles where they were.
 - **Drafts come first:** Studio opens the game's edits only when that world has no saved draft.
 
 `node tests/worlds/world-edits.mjs` checks this from Studio to the game. It is part of `npm test`.
+
+### Level edits
+
+Saving an original level in Studio writes `src/levels/edits/<level>.json`, named by its saved ID. Delete the file to go back to the original. `edits` works as above, and can change any piece. `hideMarks` hides a platform's markings. Everything else uses the world file's own lists, such as `platforms`, `collectibles`, `terrain`, `bounds`, `start` and `sky`. `copies` holds copies of original pieces, which share the triangles in `models`.
+
+[edits.js](../src/levels/edits.js) reads the files and [the same builder as world files](../src/worlds/format/world.js) adds what's in them. Gates follow their pieces through `steer()` in [pieces.js](../src/worlds/shared/pieces.js). Removed gates stay in `route`, marked `gone`, because steps are looked up by their order. `node tests/studio-level-edits.mjs` checks this from Studio to the game.
 
 ## Running checks
 

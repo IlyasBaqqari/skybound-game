@@ -20,14 +20,14 @@ export function freeName(base) {
 // World files on disk. Studio opens and saves them directly, and refuses to
 // overwrite a file that changed since it was opened.
 export function createFiles() {
-  const seen = new Map()
+  const seen = new Map(),
+    levels = new Map()
   let orderText = '',
     presetText = ''
   async function refresh() {
     const response = await fetch('/__studio/worlds')
     if (!response.ok) throw Error('Could not read the world files')
-    const { files, progression } = await response.json()
-    return { files, progression }
+    return response.json()
   }
   async function send(name, body) {
     const response = await fetch('/__studio/' + name, {
@@ -142,6 +142,29 @@ export function createFiles() {
       await send('player', { level, player })
       players[level] = structuredClone(player)
       return true
+    },
+    // What Studio has changed in an original level, or null. It's in the game already.
+    async openLevel(level) {
+      const text = (await refresh()).levels[level] ?? null
+      levels.set(level, text)
+      return text
+    },
+    async saveLevel(level, text) {
+      const was = levels.get(level) ?? null
+      if (text === was) return
+      try {
+        await send('level', { level, text, was })
+      } catch (e) {
+        if (e.status === 409) {
+          await files.openLevel(level)
+          throw Error(
+            'The level was changed outside Studio. Reopen it to see that version, or save again to replace it',
+            { cause: e },
+          )
+        }
+        throw e
+      }
+      levels.set(level, text)
     },
     async presets() {
       const response = await fetch('/__studio/presets')

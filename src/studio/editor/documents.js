@@ -2,8 +2,10 @@ import { blank, validate } from '../project.js'
 import { download } from '../dom.js'
 import { fileId } from '../files.js'
 import { sceneInfo } from '../scenes.js'
-import { fromEdits, publish } from '../publish.js'
+import { fromEdits, levelText, publish } from '../publish.js'
+import { readLevel } from '../../levels/edits.js'
 import players from '../../levels/players.json'
+import { worldEdits } from '../../worlds/shared/edits.js'
 import { worlds } from '../../worlds/registry.js'
 import { originalKey, originalMusic, withUsual } from '../../effects/music.js'
 
@@ -36,6 +38,7 @@ export function createDocuments(studio) {
     terrain,
     test,
   } = studio
+  const { route } = studio.game
   // The game's own choice of music for the original that's open.
   const gameMusic = (draft) => Object.assign(draft, withUsual(originalMusic(session, region)))
   // What the game gives the player in the original level that's open.
@@ -73,14 +76,23 @@ export function createDocuments(studio) {
     keys.clear()
     try {
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      const data = kept ?? (await store.get('scene:' + n))
+      let data = kept ?? (await store.get('scene:' + n))
+      // A level's draft in this browser only counts while the game still has what it was
+      // saved with. Otherwise someone has changed the level since.
+      const number = !file && n > 2 ? n - 2 : 0,
+        text = number ? await studio.files.openLevel(number) : null,
+        inGame = text && JSON.parse(text)
+      if (number && !kept && data && (data.was ?? null) !== text) data = null
       const next =
         kept ??
         (file
           ? { draft: await studio.files.open(file), music: data?.music }
           : data
             ? validate(data)
-            : { draft: blank(), music: null })
+            : {
+                draft: { ...blank(), ...(inGame && readLevel(number, inGame)) },
+                music: null,
+              })
       if (file && !kept) next.draft.trim = data?.trim
       // The game reads settings such as the climate and sea from the file.
       const index = file && studio.files.preview(next.draft)
@@ -119,8 +131,12 @@ export function createDocuments(studio) {
       studio.landOpened()
       surface.waterCeiling = Math.max(terrain.water.waterAt(0, 0), n === 18 ? 100 : 6)
       // Without a saved draft, start from the edits the game already has.
-      const shipped = !data && n < 3 ? fromEdits(native, n) : null
-      if (shipped) Object.assign(studio.draft, { edits: shipped.edits, objects: shipped.objects })
+      const list = n < 3 ? worldEdits[n].edits : inGame?.edits,
+        shipped = !data && list ? fromEdits(native, list, number) : null
+      if (shipped) {
+        studio.draft.edits = shipped.edits
+        studio.draft.objects.push(...shipped.objects)
+      }
       $('publish').hidden = !(n < 3)
       chrome.setKind(!!file, studio.draft.world?.type === 'level')
       studio.routes.reset()
@@ -182,23 +198,38 @@ export function createDocuments(studio) {
   $('save').onclick = async () => {
     if (studio.draft.world) return saveFile()
     const id = studio.level,
-      stamp = past.at(-1)
-    let gave = false
+      stamp = past.at(-1),
+      level = session.mode
+    let text,
+      skipped = []
     try {
+      if (level) ({ text, skipped } = levelText(native, studio.draft, level, route.at(-1)))
       await studio.files.saveMusic(originalKey(session, region), studio.draft)
-      if (session.mode) gave = await studio.files.savePlayer(session.mode, studio.draft.player)
+      if (level) {
+        await studio.files.savePlayer(level, studio.draft.player)
+        await studio.files.saveLevel(level, text)
+      }
     } catch (e) {
       return notify('Not saved · ' + e.message)
     }
     try {
-      await store.set('scene:' + studio.level, { draft: studio.draft, music: studio.music })
+      await store.set('scene:' + id, { draft: studio.draft, music: studio.music, was: text })
       if (studio.level === id && stamp === past.at(-1)) {
         setDirty(false)
-        notify(gave ? 'Saved. The player settings are in the game' : 'Saved in this browser')
+        notify(level ? 'Saved to the game' : 'Saved in this browser')
       }
     } catch {
-      notify('Not saved. Use Export to keep a copy instead')
+      // The game has the level itself by now.
+      if (!level) return notify('Not saved. Use Export to keep a copy instead')
+      if (stamp === past.at(-1)) setDirty(false)
+      notify('Saved to the game')
     }
+    if (skipped.length)
+      report(
+        'Saved, apart from this',
+        'Everything else you changed is in the game.',
+        skipped.map(({ name, reason }) => name + '. ' + reason + '.'),
+      )
   }
   window.addEventListener('beforeunload', (e) => {
     if (studio.dirty) {
@@ -227,6 +258,20 @@ export function createDocuments(studio) {
     download('skybound-' + studio.level + '.json', url)
     setTimeout(() => URL.revokeObjectURL(url), 30000)
   }
+  function report(title, info, lines, note = '') {
+    $('publishedTitle').textContent = title
+    $('publishedInfo').textContent = info
+    $('publishedNote').textContent = note
+    $('publishedSkips').replaceChildren(
+      ...lines.map((text) => {
+        const li = document.createElement('li')
+        li.textContent = text
+        return li
+      }),
+    )
+    $('published').showModal()
+  }
+  const sentNote = $('publishedNote').textContent
   $('publish').onclick = async () => {
     try {
       const { edits, skipped, dropped } = await publish(native, studio.draft, studio.level),
@@ -234,20 +279,16 @@ export function createDocuments(studio) {
           ...skipped.map(({ name, reason }) => 'Not sent: ' + name + '. ' + reason + '.'),
           ...dropped.map((e) => 'No longer in the game: ' + (e.name ?? e.type) + '.'),
         ]
-      $('publishedInfo').textContent =
+      report(
+        'Edits sent',
         edits.length +
-        (edits.length === 1 ? ' edit is' : ' edits are') +
-        ' now in src/worlds/edits/' +
-        worlds[studio.level].id +
-        '.json.'
-      $('publishedSkips').replaceChildren(
-        ...lines.map((text) => {
-          const li = document.createElement('li')
-          li.textContent = text
-          return li
-        }),
+          (edits.length === 1 ? ' edit is' : ' edits are') +
+          ' now in src/worlds/edits/' +
+          worlds[studio.level].id +
+          '.json.',
+        lines,
+        sentNote,
       )
-      $('published').showModal()
     } catch (e) {
       notify('Edits were not sent · ' + e.message)
     }
