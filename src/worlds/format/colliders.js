@@ -3,6 +3,7 @@ import { angles } from '../shared/pieces.js'
 import { bent } from './deform.js'
 import { placeShape, prism, shapesOf } from './hitboxes.js'
 import { footprint, formOf, slices, types } from './generic.js'
+import { copyGeometry } from './shading.js'
 import { buildPlatform, copies, platformStyles, propModel, settingsType } from './styles.js'
 
 // What the runner can touch on a placed piece. The box around the whole of it comes first, then
@@ -40,14 +41,19 @@ function circular(o) {
 // The shapes that make up a piece, before it is turned and put in its place. Plain ones come
 // from their settings. Anything bent, hollow or uneven is worked out from its model.
 const known = new Map()
+// A copy of an original piece is known by its triangles, which never change.
+const copied = new WeakMap()
+let count = 0
 function solids(o) {
-  const { w, h, d, kind, style, form } = o,
-    key = JSON.stringify([kind, style, w, h, d, form])
+  const { w, h, d, kind, style, form, model } = o
+  if (model && !copied.has(model)) copied.set(model, ++count)
+  const key = JSON.stringify([kind, style, w, h, d, form, copied.get(model)])
   if (!known.has(key)) known.set(key, plainSolids(o) ?? shapesOf(...modelOf(o)))
   if (known.size > 600) known.delete(known.keys().next().value)
   return known.get(key)
 }
 function modelOf(o) {
+  if (o.kind === 'Replica') return [copyGeometry(o.model), [o.w, o.h, o.d]]
   const plain = { ...o, material: null, materials: undefined, effect: null, arrows: [] }
   // Leaves stay leaves whatever they are made of.
   return o.kind === 'Platform'

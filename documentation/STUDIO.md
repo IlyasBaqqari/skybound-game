@@ -22,7 +22,7 @@ Studio opens on the main menu, which has your worlds, the original worlds and ev
 | New world | One JSON file per world | Add it to world order for portal travel and builds |
 | New level | One JSON file per level | Play in Studio or development. A set can list it in Studio, but the game board skips it |
 | Legacy world | Browser draft over the original generator | The original remains in the game, apart from its music. Send supported edits separately |
-| Legacy level | Browser draft over the original course | Scene edits stay in Studio. Music and set changes reach the game |
+| Legacy level | One JSON file of changes per level | Play it in the game as usual, with the changes in it |
 
 Studio creates `src/worlds/files/` on the first file write. An empty checkout can lack the directory. Each file is named for its stable ID. Run `npm run dev` and append `/?world=your-id` to the server address, replacing `your-id` with the filename without `.json`. This also opens a draft or a file-based level.
 
@@ -142,7 +142,7 @@ Choose a surface and width, then drag to draw. Pick an existing line and drag a 
 
 ## World and level settings
 
-The World page has a tile for Settings, Surroundings, Routes, Places, Sound and Playtest, each saying what is in it. In a level it's called Level, with Course and Bounds in place of Routes and Places. Under the tiles is anything still to do, such as a missing start or portal. The link at the top of each page, or World on the rail, goes back.
+The World page has a tile for Settings, Surroundings, Routes, Places, Sound and Playtest, each saying what is in it. In a level it's called Level, with Course and Bounds in place of Routes and Places, and a Player tile. Under the tiles is anything still to do, such as a missing start or portal. The link at the top of each page, or World on the rail, goes back.
 
 ### Around the world
 
@@ -164,20 +164,29 @@ Set fog thickness and colour in Surroundings. It covers the sky, clouds and scen
 
 **Track** sets the music. In a world it normally matches the environment, and a level has none until you choose one. Set its volume and whether it loops. New worlds and levels save all of these in their file. Saving a legacy scene puts its music in the game too, through [music.json](../src/worlds/music.json). Its other sounds stay in the draft.
 
-To try music of your own, choose an audio file up to 32 MiB. It plays in place of the track, here and in playtests. Turn off **Trim silent edges** to keep intentional silence. Studio keeps the file in this browser. World and level files and their exports omit it. Legacy project exports embed the audio, so keep private or unlicensed tracks out of shared backups.
+**Music** in the main menu has every track in the game. Add songs there, play and rename them, or delete ones that nothing uses. **Replace** swaps in a new mix, which keeps the name and every place the song is used. Each song is made as loud as the others, has the silence at its ends trimmed and is joined up where it loops, then goes in `assets/music/`. It's in the Track list straight away. Adding music needs `ffmpeg`, which `brew install ffmpeg` gets. This is a public repository, so only commit songs you can share.
+
+To try a song in one place first, choose an audio file up to 32 MiB under **Try your own**. It plays in place of the track, here and in playtests. **Add to the game** makes it one of the game's tracks and chooses it here. Until then Save leaves it out. Turn off **Trim silent edges** to keep intentional silence. Studio keeps the file in this browser. World and level files and their exports omit it. Legacy project exports embed the audio, so keep private or unlicensed tracks out of shared backups.
+
+### Player
+
+A level gives everyone the same storage slots, badges and gear, whatever they've earned, so it can be harder than the worlds they've reached. Set them under **Level → Player**. A power without its badge is only lent for a few seconds, and level 3 can store two of it. With both kinds of gear, **Starts with** picks the one in use first, and players can swap.
+
+New levels save this in their file. Saving a legacy level puts it in the game too, through [players.json](../src/levels/players.json).
 
 ## Routes and courses
 
 ### Key items
 
-In a world, place a start, a portal and enough collectibles to meet the goal. The two rule sets allow up to 300 or 500 items. Keep objects inside the world boundary. Choosing an existing start, portal or equipment crate takes you to it. Each world can have one paraglider crate and one wingsuit crate. Place Jump, Dash, Run or Flow bolt pickups where players need them.
+In a world, place a start, a portal and enough collectibles to meet the goal. The two rule sets allow up to 300 or 500 items. Keep objects inside the world boundary. Choosing an existing start or portal takes you to it. Place a gear crate and pick what it gives under **Gives**. Place Jump, Dash, Run or Flow bolt pickups where players need them.
 
 Each power has its own switches, and the original ones in the game's worlds have them too:
 
-- **Needed to progress:** it comes back soon after it's used, even once the player has its badge. Leave it off for extras, which then take 30 seconds.
+- **Needed to progress:** it comes back soon after it's used, even once the player has its badge. Leave it off for extras, which then take 30 seconds after they're used. Levels don't have this one, as every pickup there comes back quickly.
 - **Lends the full charge:** charging beside it, or anywhere on its deck, reaches level II whatever the player's badge. Super Run has no charge, so it doesn't have this one.
+- **Needs its badge:** it only appears once the player has that power's badge. Studio always shows it, and a playtest follows the badges you play with.
 
-Place the first puzzle piece to reveal the puzzle name, reward and hints. Use 4, 8 or 12 pieces and give each a clue. A puzzle can grant a power or have no extra reward. Missing hints are advisory. An incomplete puzzle blocks adding the world to the game.
+Place the first puzzle piece to reveal the puzzle name, reward and hints. Use 4, 8 or 12 pieces and give each a clue. A puzzle can grant a power or have no extra reward. Missing hints are advisory. An incomplete puzzle blocks adding the world to the game. The three original worlds list the pieces they already have, and their names, hints and rewards stay in the code.
 
 World settings control collectible shape, tint and scale. To move a collectible in a full legacy world, choose **Key items → Collectible**, select the existing item and click its destination. This preserves its ID and reward ownership.
 
@@ -210,7 +219,7 @@ Open **World → Playtest** or **Level → Playtest**. Studio remembers the prof
 | At Saffron Rift | Test the first portal milestone |
 | At Solara Isles | Test arrival in the third world |
 
-Set each power to **Locked** or **Level 1–3**, toggle **Extra power slot**, and choose which gear the player owns. **Start holding** gives one unlocked power or nothing. Locking the selected power clears it. For example, compare the same launch with Jump locked, then at level 1 with Jump in hand. Campaign courses still lend their own equipment and proficiency.
+Set each power to **Locked** or **Level 1–3**, toggle **Extra power slot**, and choose which gear the player owns. **Start holding** gives one unlocked power or nothing. Locking the selected power clears it. For example, compare the same launch with Jump locked, then at level 1 with Jump in hand. Levels have their own slots, badges and gear, so only **Play as** and **Start holding** show there.
 
 - **Play here** or F5 starts on the selected solid piece, otherwise at the view centre with the scene start as fallback. The flag starts at the designated start. File scenes use the game loader on your current draft.
 - **Retry** restarts a file-based level attempt. Use an in-game respawn to keep its checkpoint. In a legacy test you can retry from a Studio checkpoint. **Back to Studio** or Esc returns to the editor. Inspect the orange trail of the last run.
@@ -229,7 +238,9 @@ Hover to highlight and click to select, or look under Scene. Move, resize, turn 
 
 Legacy drafts store overrides. Original piece IDs depend on generation order, so recheck placement after generator changes. Draft limits include 10,000 objects, 4,000 brush strokes, 800 Dig and Grow marks, 500 paths, 150 areas, 150 bounds zones and 100 pools.
 
-**Project → Send edits to game** replaces the original world's file in [edits](../src/worlds/edits/). Check the list of skipped edits. Moving a platform leaves its collectibles in place. New pieces, terrain, paths, areas and legacy level edits stay in Studio. Read [World edits](DEVELOPMENT.md#world-edits) before sharing the result.
+**Project → Send edits to game** replaces the original world's file in [edits](../src/worlds/edits/). Check the list of skipped edits. Moving a platform leaves its collectibles in place. Gear crates you add are sent. Other new pieces, terrain, paths and areas stay in Studio. Read [World edits](DEVELOPMENT.md#world-edits) before sharing the result.
+
+Levels don't need that step. **Save** writes everything in an original level to its own file in `src/levels/edits/`, and the game uses it the next time it loads. Moved checkpoints, hoops and finishes count where they are now. A removed gate is no longer needed, and a placed checkpoint counts whenever it's reached. Studio lists anything it couldn't save, such as ramps and curved walls, or the last finish. Touching the ground in a level is still a fall, so land you add there is for looks.
 
 ## Checking Studio
 
@@ -241,4 +252,8 @@ After [browser setup](DEVELOPMENT.md#running-checks), run `npm run test:studio` 
 | Authoring and navigation | `studio-authoring.mjs`, `studio-scene.mjs`, `studio-key-items.mjs`, `studio-routes.mjs` |
 | Land and liquids | `studio-landscape.mjs`, `studio-sculpt.mjs`, `studio-mould.mjs`, `studio-caves.mjs`, `studio-land-pieces.mjs`, `studio-bottoms.mjs`, `studio-liquids.mjs` |
 | Pieces and traversal | `studio-pieces.mjs`, `studio-shapes.mjs`, `studio-slopes.mjs`, `studio-first-person.mjs` |
+| Worlds built in code | `studio-code.mjs` |
+| Saving an original level to the game | `studio-level-edits.mjs` |
+| The game's music | `studio-music.mjs` |
+| What a level gives the player | `studio-level-player.mjs` |
 | Geometry and timing | `studio-geometry.mjs`, `studio-performance.mjs` |

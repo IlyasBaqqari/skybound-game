@@ -224,7 +224,7 @@ function harness(){
  player.yaw=Math.atan2(pos.x-item.x,pos.z-item.z);controls.stickZ=-1;tick()
  }
  controls.stickZ=0;tick(60);player.yaw=player.ground.heading;hud()
- ok(abilities.stack.join()==='surf'&&(item.claimed||item.cooldown>0)&&!powerState.surfTime&&!$('activate').hidden,'stored run '+k)
+ ok(abilities.stack.join()==='surf'&&item.held&&!powerState.surfTime&&!$('activate').hidden,'stored run '+k)
  }
  collect()
  if(fresh&&k===1){

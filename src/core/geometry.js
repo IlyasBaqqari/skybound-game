@@ -24,8 +24,11 @@ export function boxFacing({ attributes: { uv }, parameters }, scale, facing) {
 
 export function createGeometry() {
   const random = { seed: 11 }
-  function resetSeed() {
-    random.seed = 233
+  // Gives back the seed it replaces.
+  function resetSeed(seed = 233) {
+    const before = random.seed
+    random.seed = seed
+    return before
   }
   const rand = () => (random.seed = (random.seed * 16807) % 2147483647) / 2147483647
   const orange = 0xec6438,

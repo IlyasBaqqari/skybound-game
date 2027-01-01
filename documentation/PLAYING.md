@@ -20,7 +20,7 @@ Each world gets a short tour on the first visit. When control returns in Saffron
 
 - Switch on **First person** in Settings to see through the runner's eyes. Look down to see their body. You keep control of the view while they stand idle, and it follows their face when they crash. It goes underwater with them after a dive, and a Super Run over water splashes it. Kicking off a wall or sliding down a hill turns the view to face the way they're going, and looking the other way stops it. Portals switch the picture off like an old television and back on in the next place. World tours and Super Run wall hits are still shown from outside. Super Jump tints the view in its colour until the top of the climb, and Super Dash and Super Run do for as long as they last. The view bobs with each step unless your device asks for reduced motion. The setting is saved locally.
 - Switch on **Auto-run** in Pause to move forward automatically. Press W once to sprint and again to return to normal speed. Hold S, Down or pull the stick back to stop, including when using a portal. The setting is saved locally. Flight keeps manual controls.
-- **Sound effects** and **Music** in Settings each go from 0, which is off, to 10. Both start at 5. Wind, water and other background sounds follow the sound effects. Each world has its own music. Levels have none yet, and are quiet. Browsers hold all sound back until the first click or key press, so the music starts when you press Play on the loading screen. Both are saved locally and kept when you start a new game.
+- **Sound effects** and **Music** in Settings each go from 0, which is off, to 10. Both start at 5. Wind, water and other background sounds follow the sound effects. Each world has its own music. So do some levels, and the rest have none. Browsers hold all sound back until the first click or key press, so the music starts when you press Play on the loading screen. Both are saved locally and kept when you start a new game.
 - The key list in the corner is on by default. Switch off **Show controls** in Pause to hide it for good. The rest of the HUD fades out after six seconds without input and returns as soon as you touch anything.
 - While you're gliding, a rail above the speed shows your height over the ground, and in water it shows your depth. On foot, a warning appears once a fall is going to be too far to land.
 
@@ -77,8 +77,8 @@ Before unlocking a power you can borrow it. Its pickup gives you the power for *
 
 | Situation | What happens to your powers and Flow |
 | --- | --- |
-| Playground pickup | The newest power fires first. It's the larger icon on the left. Each new one moves the others along, and the oldest is dropped if there's no room. A jump that's charging or banked keeps its place. Hold one of each kind, or two of a kind at badge III. Once you have its badge, a pickup shrinks to a small light for 30 seconds after you take it, and while you can't hold another of its kind. Ones you need to get on, such as launch pads and the flag courses at sea, always come back in about two seconds, and as soon as you respawn |
-| Levels pickup | Courses lend proficiency II regardless of badges. Normally one slot, with two or three for marked trial sequences. Duplicates are allowed. Ordinary pads replace leftovers, while sequence pickups add to what you hold |
+| Playground pickup | The newest power fires first. It's the larger icon on the left. Each new one moves the others along, and the oldest is dropped if there's no room. A jump that's charging or banked keeps its place. Hold one of each kind, or two of a kind at badge III. A pickup stays away while you hold the power it gave. Once you use or lose that power, the pickup returns after 30 seconds if you have its badge. Ones you need to get on, such as launch pads and the flag courses at sea, return in about two seconds, or as soon as you respawn. A pickup also shrinks to a small light while you can't hold another of its kind |
+| Levels pickup | Each level gives its own slots, badges and gear, whatever you've earned. Powers then work as they do in the Playground, but every pickup returns about two seconds after you use or lose its power. The first pad of a marked trial sequence clears any leftovers |
 | Crash or failed attempt that triggers a respawn | Lose Flow points and active effects. Keep unused Playground powers. Levels clear your powers and reset pickups |
 | Manual respawn with R | Keep unspent Flow points. Active effects and banked charge end. The same rules for stored powers apply |
 | Travel to another world or load another course | Start with no stored powers and an empty gauge. Earned badges, slots, gear and collections stay saved |
@@ -102,7 +102,7 @@ Hold Shift or the coloured power button. **Release at a pulse.** Between pulses 
 
 ## Equipment and flight
 
-Find the **paraglider** in the crate at the Highland Park summit and the **wingsuit** on Sunspire's Sunwake launch deck in Saffron Rift. Finding gear selects it. Stand still on solid ground to switch, in Gear or with the number keys. Courses lend their own equipment and leave your Playground selection alone.
+Find the **paraglider** in the crate at the Highland Park summit and the **wingsuit** on Sunspire's Sunwake launch deck in Saffron Rift. Finding gear selects it. Stand still on solid ground to switch, in Gear or with the number keys. Levels lend their own equipment and leave your Playground selection alone. If a level lends both, swap them the same way.
 
 Watch the clearance above the speed display. It measures the surface directly below you. Steer with A/D or the stick. Banks take about a second to build, so turn early. Push forward to fly faster, pull back to slow down.
 

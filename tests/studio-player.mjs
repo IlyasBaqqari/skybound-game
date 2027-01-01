@@ -5,7 +5,7 @@ import { openStudio } from './helpers/studio.mjs'
 // otherwise. The developer tools can go back to an earlier save, which lasts until Studio
 // is opened again.
 const studio = await openStudio()
-const { page, get, click, open, errors, shot } = studio
+const { page, get, click, open, save, said, levels, errors, shot } = studio
 const game = (code) => page.evaluate(code)
 const playing = () =>
   page.waitForFunction(() => !document.body.classList.contains('editing') && window.skyboundDev)
@@ -103,6 +103,8 @@ try {
   await click('undo')
   await click('undo')
   assert.equal(await get('worldGoal').inputValue(), goal)
+  // Nobody else has changed the file, so the first save goes through.
+  await save()
 
   // Gear and badges need no loading.
   await game(() => (window.sameLoad = true))
@@ -144,6 +146,23 @@ try {
   await playAgain()
   assert.equal((await kept('skybound-onboarding-v1')).phase, 'ready')
   await leave()
+
+  // A level that was changed elsewhere before the page loaded again still isn't replaced.
+  await open('Meadow Run')
+  await click('worldTab')
+  await studio.slide('sun', 0.5)
+  await save()
+  const other = JSON.stringify({ light: { sun: 0.7 } })
+  levels[1] = other
+  await playtestPage()
+  await choose('playFrom', 'rift-portal-ready')
+  await playAgain()
+  await leave()
+  await studio.slide('sun', 0.6)
+  await click('save')
+  await said('changed outside Studio')
+  assert.match(errors.pop(), /409/)
+  assert.equal(levels[1], other)
   assert.deepEqual(errors, [])
   console.log('Studio player passed: everything unlocked, gear, earlier saves, a chosen save')
 } catch (e) {

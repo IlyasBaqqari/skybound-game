@@ -24,6 +24,7 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `format` | Always `1` |
 | `type` | `level` for a timed level. Left out for a world. See [levels](#levels) |
 | `id`, `name` | The file name without `.json`, and the name players see |
+| `code` | The code the world is built on, such as `sunset-street`. See [code](#code) |
 | `climate` | `highland`, `rift` or `isles`. Sets the sky, light and ground colours |
 | `rules` | `regular` (up to 300 collectibles) or `checkpoint` (up to 500) |
 | `size` | `standard` is 640 m across, `large` is 960 m |
@@ -40,8 +41,9 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `places` | Named areas on the map: `name`, `color`, `shape` (`box`, `circle`, `polygon`), `at`, `size` |
 | `routes` | `name`, `skill` and `steps`. A step is `{ "object": "deck-1" }` for a platform, or has its own `id` and `at` on open ground. Add `"checkpoint": true` to save progress there. See [steps](#steps) |
 | `puzzle` | `name`, `reward` (`jump`, `dash`, `surf` or `null`) and 4, 8 or 12 `pieces` with an optional `hint` |
-| `gear` | Crates with equipment inside: `id`, `at` and `item`, which is `glider` or `wingsuit`. One of each at most |
-| `collectibles`, `pickups` | `id` and `at`. Pickups also have a `kind`: `Jump`, `Dash`, `Run` or `Flow bolt`. Powers can have `"essential": true`, which brings them back quickly even with the badge, and Jump and Dash `"fullCharge": true`, which lends level II beside them |
+| `gear` | Crates with equipment inside: `id`, `at` and `item`, which is `glider` or `wingsuit` |
+| `changes` | What Studio changed on the parts its code builds. See [parts](#parts) |
+| `collectibles`, `pickups` | `id` and `at`. Pickups also have a `kind`: `Jump`, `Dash`, `Run` or `Flow bolt`. Powers can have `"essential": true`, which brings them back quickly even with the badge, and Jump and Dash `"fullCharge": true`, which lends level II beside them. `"needsBadge": true` keeps a power out of the world until its badge is earned |
 | `platforms`, `props` | `style` is a key in [styles.js](styles.js). Both can have a `material`, `color`, `sideColor`, `effect` and [`form`](#form). Platforms can also have `guides`, `ink`, `arrows` and `paint`, and props `"solid": true` and `"repeat": true`, which fills their size with whole copies |
 | `pieces` | Land pieces, which join into each other. See [land pieces](#land-pieces) |
 | `terrain` | Older land shapes, which Studio no longer adds. See [terrain](#terrain) and [materials](#materials) |
@@ -49,6 +51,50 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 | `pools` | Water or lava. Each fills the hollow around it up to `at[1]` |
 | `paths` | Ground paths: `style`, `width` and `[x, z]` `points` |
 | `views` | Camera views. The first five become the arrival tour |
+
+## Code
+
+A world can stand on code of its own, written as freely as the original worlds. `"code": "sunset-street"` builds [src/worlds/code/sunset-street.js](../code/) first, in the game and in Studio, then everything in the file on top. The code exports any of these:
+
+```js
+export default {
+  // The ground before any brush strokes. `y` is what the file's own settings give.
+  height: (x, z, y) => y + 4 * Math.sin(x / 40),
+  // Change `top` and `side`, the colours of level and steep ground.
+  color(x, y, z, top, side) {},
+  // Add anything, with the tools the original worlds use.
+  build({ geometry, blocks, platforms, decks, ground, part }) {},
+}
+```
+
+- `geometry` draws boxes, meshes, leaves and so on. `blocks` holds what is drawn and `platforms` what is solid.
+- `decks.platform(x, y, z, w, d, kind, false, base)` builds a house, crate or deck with its collider. Always give the last two.
+- `ground(x, z)` is the height of the ground before brush strokes.
+- Collectibles, routes, the start and the portal go in the world file.
+
+### Parts
+
+Name anything that should be changed by hand. Studio can move, turn, resize or delete it whole, with its colliders:
+
+```js
+part('house-3', [x, y, z], () => decks.platform(x, 7, z, 10, 9.5, 'house', false, y))
+```
+
+The point is the middle of its base, and everything built inside belongs to the part. Build in world coordinates as usual. `geometry.rand` starts from a seed of the part's own, so changing one part never changes another.
+
+Studio saves only what is different, by name:
+
+```json
+{ "part": "house-3", "to": [12, 20, -30], "scale": [1, 1.2, 1], "turn": [0, 15, 0] }
+{ "part": "lamp-2", "removed": true }
+```
+
+- **Never rename a part or give its name to something else.** Its changes are found by that name.
+- **Never make a name from a place in a list**, as in `'lamp-' + (i + 1)`. Adding or reordering items would hand their changes to different parts. Write the name out beside each item, as [sunset-street.js](../code/sunset-street.js) does, and give a new item a new name wherever it goes.
+- A part that was moved stays where it was put, even if the code later moves it. Everything else about it still follows the code.
+- Changes to a part the code no longer builds stay in the file, and Studio lists them under Still to do.
+- Anything outside a part shows in Studio but can't be selected.
+- Change the code or the file, not both by hand. Only Studio writes `changes`.
 
 ## Steps
 
@@ -61,12 +107,17 @@ Studio keeps one item on each line. Prettier skips this folder so that stays tru
 
 ## Levels
 
-A level has `"type": "level"` and exactly one route, which is its course. The clock starts with the player and stops at the last step. It has no portal, puzzle or places, and takes two more keys:
+A level has `"type": "level"` and exactly one route, which is its course. The clock starts with the player and stops at the last step. It has no portal, puzzle or places, and takes three more keys:
 
 | Key | What it does |
 | --- | --- |
 | `bounds` | Areas that send players back to their last checkpoint, written like `places` |
 | `falls` | `"ground": true` and `"water": true` count touching either as a fall |
+| `player` | What the player has in this level, such as `{ "slots": 2, "badges": { "jump": 3, "surf": 1 }, "gear": ["wingsuit"] }`. It replaces what they've earned, without changing their save |
+
+In `player`, `slots` is 0 to 3 powers they can store. `badges` gives `jump`, `dash` and `surf` a level from 1 to 3. Level 3 is needed to hold two of the same power. Leave one out and its pickups lend the power for a few seconds instead. `gear` can have `glider` and `wingsuit`, and the first is in use at the start. Without a `player`, a level gives one slot, every badge at level 2 and no gear. The original levels keep theirs in [players.json](../../levels/players.json).
+
+Powers work as they do in a world, except that every pickup comes back soon after its power is used. Falling clears stored powers and brings the pickups back.
 
 A level can be in one of the `levelSets` in `progression.json`, by its `id`. The game can't open these from its level board yet, so they stay out of builds. Numbers in those lists are the original levels.
 

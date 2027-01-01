@@ -155,7 +155,7 @@ export function createPointer(studio) {
       const g = new T.BufferGeometry()
       g.setAttribute('position', new T.Float32BufferAttribute(native.pieces.soup(r).position, 3))
       // The outline follows a piece that has been moved.
-      highlight(g, r.stand ? native.moved(r) : new T.Matrix4())
+      highlight(g, r.stand ? native.moved(r) : native.matrixFor(o, native.describe(r)))
     } else if (r) r.root.traverse(outlineMesh)
     else {
       const ids = together.length ? together.map((p) => p.id) : [id]

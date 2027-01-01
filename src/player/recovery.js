@@ -20,6 +20,7 @@ export function createRecovery({
   region,
   mountain,
   race,
+  gateAfter,
   powerState,
   resetInput,
   effects,
@@ -205,10 +206,11 @@ export function createRecovery({
     powerState.boostJump = powerState.autoChute = false
     abilities.charge = null
     abilities.loseBorrow()
-    if (session.mode) abilities.stack.length = 0
-    // A world's essential ones are ready again too, so a missed jump can be retried at once.
+    if (abilities.inLevel) abilities.clear()
+    // A world's essential ones are ready again too, so a missed jump can be retried at once. One
+    // whose power is still held stays away.
     for (const p of abilities.items)
-      if (session.mode || p.essential) {
+      if (abilities.inLevel || p.essential) {
         p.cooldown = 0
         p.claimed = false
       }
@@ -251,7 +253,7 @@ export function createRecovery({
             ? player.safe
             : race.checkpoint
     if (session.mode) {
-      race.nextGate = (race.checkpoint.order || 0) + 4
+      race.nextGate = gateAfter(race.checkpoint.order || 0)
       for (const p of route) if (p.airLine) p.airIndex = 0
     }
     if (p.kind === 'portal' || p.surface?.kind === 'portal') portal.suppressUntilExit()

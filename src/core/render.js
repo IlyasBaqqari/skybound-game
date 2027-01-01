@@ -8,6 +8,7 @@ import { fullShape, showDetail } from '../worlds/shared/tokens.js'
 export function createRender({
   actor,
   region,
+  water,
   progress,
   display,
   rings,
@@ -107,7 +108,7 @@ export function createRender({
     drawCelebration(effects.victoryLeft)
     drawWipe(tour.active ? tour.wipe : portal.wipe || transition.wipe)
     firstPerson.hideHead()
-    renderer.render(scene, camera)
+    water.drawFrom(camera.position, () => renderer.render(scene, camera))
     firstPerson.restore()
     // The wardrobe shares these materials, but not this shadow.
     cast[3] = 0

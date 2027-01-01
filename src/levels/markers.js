@@ -6,6 +6,7 @@ export function createMarkers({ geometry, blocks }) {
   function finishMark(p) {
     // Keep the visual footprint exactly inside the collider.
     if (p.pool) {
+      const first = blocks.children.length
       for (let j = 0; j < 48; j++) {
         const a = (j * Math.PI) / 24
         const m = mesh(
@@ -18,6 +19,7 @@ export function createMarkers({ geometry, blocks }) {
         )
         m.rotation.x = -Math.PI / 2
       }
+      blocks.userData.linkGate?.(p, first)
       return
     }
     const nx = Math.max(6, Math.round(p.w / 1.35)),
@@ -41,15 +43,18 @@ export function createMarkers({ geometry, blocks }) {
   }
 
   function gate(p, c, across = false) {
+    const first = blocks.children.length
     for (const k of [-1, 1]) {
       const x = p.x + (across ? 0 : k * (p.w / 2 - 0.42)),
         z = p.z + (across ? k * (p.d / 2 - 0.42) : 0)
       post(blocks, c, x, p.y, z)
     }
+    if (p.wave) blocks.userData.linkGate?.(p, first)
   }
 
   function gateHoop(p, heading, save) {
     const g = group(blocks, p.x, p.y, p.z)
+    blocks.userData.linkGate?.(p, blocks.children.length - 1)
     g.rotation.y = heading
     p.nx = -Math.sin(heading)
     p.nz = -Math.cos(heading)

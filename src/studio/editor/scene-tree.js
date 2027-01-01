@@ -1,5 +1,5 @@
 import { isHollow } from '../../worlds/format/land-pieces.js'
-import { crates, pickups } from '../../worlds/format/format.js'
+import { pickups } from '../../worlds/format/format.js'
 import { solidKinds } from '../assets.js'
 
 // The scene as a tree: sections, then groups, then pieces. Many of the same piece share a row.
@@ -10,31 +10,32 @@ const sections = {
   buildings: 'Buildings and props',
   collectibles: 'Collectibles',
   routes: 'Routes and places',
+  code: 'Built in code',
   originals: 'Original pieces',
 }
 const homes = {
   Start: 'essentials',
   Portal: 'essentials',
+  'Gear crate': 'essentials',
   'Puzzle piece': 'essentials',
-  ...Object.fromEntries(Object.keys(crates).map((kind) => [kind, 'essentials'])),
   Terrain: 'land',
   Land: 'land',
   Collectible: 'collectibles',
   ...Object.fromEntries(pickups.map((kind) => [kind, 'collectibles'])),
 }
-const homeOf = (o) => (o.liquid ? 'water' : (homes[o.kind] ?? 'buildings'))
+export const homeOf = (o) => (o.liquid ? 'water' : (homes[o.kind] ?? 'buildings'))
 const signs = {
   Start: 'flag',
   Portal: 'portal',
+  'Gear crate': 'crate',
   'Puzzle piece': 'puzzle',
-  ...Object.fromEntries(Object.keys(crates).map((kind) => [kind, 'crate'])),
   Terrain: 'terrain',
   Collectible: 'gem',
   Platform: 'box',
   Prop: 'tree',
   ...Object.fromEntries(pickups.map((kind) => [kind, 'bolt'])),
 }
-function signOf(o) {
+export function signOf(o) {
   if (o.liquid) return o.liquid.toLowerCase()
   if (o.kind === 'Land') return o.hollow || isHollow(o.shape) ? 'hollow' : 'terrain'
   return signs[o.kind] ?? 'box'

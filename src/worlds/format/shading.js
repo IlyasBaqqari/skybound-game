@@ -108,3 +108,11 @@ export function crease(geometry, limit = 0.76) {
   geometry.setAttribute('normal', new T.BufferAttribute(normals, 3))
   return geometry
 }
+
+// A copy of an original piece is kept as its own triangles, a metre across each way.
+export function copyGeometry(model) {
+  const geometry = new T.BufferGeometry()
+  for (const name of ['position', 'color'])
+    geometry.setAttribute(name, new T.Float32BufferAttribute(model[name], 3))
+  return crease(dress(geometry))
+}

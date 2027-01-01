@@ -1,6 +1,5 @@
-// The one piece of equipment in use. Ownership and selection persist in the
-// Playground. Courses lend whatever they need without touching either. Number keys follow this
-// order, so new items go at the end.
+// The one piece of equipment in use. Ownership and selection persist in the worlds. A level lends
+// its own gear without touching either. Number keys follow this order, so new items go at the end.
 export const items = {
   glider: {
     name: 'Paraglider',
@@ -10,11 +9,14 @@ export const items = {
   },
 }
 export const equipmentKey = 'skybound-equipment-v1'
-const flights = [4, 5, 11, 12, 13, 15, 18, 22, 23, 24, 25, 26, 28]
 
-export function createEquipment(session) {
+export function createEquipment() {
   let owned = [],
-    selected = null
+    selected = null,
+    // What the level gives, or nothing outside one, which level that is, and the item in use.
+    lent = null,
+    lentBy = null,
+    inHand = null
   try {
     const saved = JSON.parse(localStorage.getItem(equipmentKey))
     if (Array.isArray(saved?.owned)) owned = saved.owned.filter((id) => items[id])
@@ -34,8 +36,20 @@ export function createEquipment(session) {
     },
     // What Q operates right now.
     get current() {
-      if (!session.mode) return selected
-      return session.mode === 27 ? 'glider' : flights.includes(session.mode) ? 'wingsuit' : null
+      return lent ? inHand : selected
+    },
+    get inLevel() {
+      return !!lent
+    },
+    // Everything there is to choose from here, in the order of the number keys.
+    get available() {
+      return Object.keys(items).filter((id) => (lent ?? owned).includes(id))
+    },
+    // The first item is in use to begin with. Restarting the same level keeps the player's choice.
+    lend(gear, level) {
+      if (level !== lentBy || !gear?.includes(inHand)) inHand = gear?.[0] ?? null
+      lent = gear
+      lentBy = level
     },
     owns: (id) => owned.includes(id),
     find(id) {
@@ -52,6 +66,10 @@ export function createEquipment(session) {
       save()
     },
     select(id) {
+      if (lent) {
+        if (lent.includes(id)) inHand = id
+        return
+      }
       if (id && !owned.includes(id)) return
       selected = id
       save()

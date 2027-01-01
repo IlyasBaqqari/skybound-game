@@ -1,6 +1,7 @@
-import ambience from '../ambience.json'
-import music from '../music.json'
+import ambience from '../ambience.json' with { type: 'json' }
+import music from '../music.json' with { type: 'json' }
 import { climateNames as climates } from '../../core/climate.js'
+import { items } from '../../player/equipment.js'
 import { depths } from './below.js'
 import { brushLimits, readPath, readTip, strokeModes, writePath, writeTip } from './brush.js'
 import { gateStyles } from './gates.js'
@@ -43,13 +44,19 @@ export const pickups = ['Jump', 'Dash', 'Run', 'Flow bolt']
 const pickupNames = { Jump: 'Super Jump', Dash: 'Super Dash', Run: 'Super Run' }
 export const pickupName = (kind) => pickupNames[kind] ?? kind
 // What can be switched on for each. See `place` in abilities.js for what they do.
-export const pickupFlags = ['essential', 'fullCharge']
+export const pickupFlags = ['essential', 'fullCharge', 'needsBadge']
 export const flagsFor = (kind) =>
   powerOf[kind] ? pickupFlags.filter((flag) => kind !== 'Run' || flag !== 'fullCharge') : []
-export const flagsOf = ({ essential = false, fullCharge = false }) => ({ essential, fullCharge })
+export const flagsOf = ({ essential = false, fullCharge = false, needsBadge = false }) => ({
+  essential,
+  fullCharge,
+  needsBadge,
+})
 export const flagsValid = (o) =>
   pickupFlags.every((flag) => o[flag] === undefined || typeof o[flag] === 'boolean')
 const types = ['world', 'level']
+// What a level gives the player unless its file says otherwise.
+export const levelPlayer = { slots: 1, badges: { jump: 2, dash: 2, surf: 2 }, gear: [] }
 export const pathStyles = ['Gravel', 'Road', 'Dirt', 'Stone', 'Sand', 'Trail']
 export const strokes = [...strokeModes, 'Excavate']
 export const digs = ['Dig', 'Grow']
@@ -64,15 +71,12 @@ export const markers = {
   Start: { w: 3, h: 0.4, d: 3 },
   Portal: { w: 10.9, h: 0.6, d: 10.9 },
   'Puzzle piece': { w: 1.6, h: 1.8, d: 1.6 },
-  'Paraglider crate': { w: 1.7, h: 2.2, d: 1.7 },
-  'Wingsuit crate': { w: 1.7, h: 2.2, d: 1.7 },
+  'Gear crate': { w: 1.7, h: 2.2, d: 1.7 },
   'Route step': { w: 5, h: 0.3, d: 5 },
 }
-// What each crate holds, by the name the game knows it as.
-export const crates = { 'Paraglider crate': 'glider', 'Wingsuit crate': 'wingsuit' }
-const crateOf = Object.fromEntries(Object.entries(crates).map(([kind, item]) => [item, kind]))
+export const crateName = (item) => items[item].name + ' crate'
 // A world has one of each of these at most.
-export const singles = ['Start', 'Portal', ...Object.keys(crates)]
+export const singles = ['Start', 'Portal']
 const unit = { w: 1, h: 1, d: 1 }
 
 // Short readable IDs, such as deck-k3f9. Nothing depends on list order.
@@ -219,10 +223,59 @@ export function read(file) {
     size = one(file.size, Object.keys(sizes), 'size', 'standard')
   const ground = file.ground ?? {}
   const type = one(file.type, types, 'type', 'world')
+  function codeName(value) {
+    if (value === undefined || /^[a-z0-9][a-z0-9-]*$/.test(value)) return value
+    bad('code', 'must be the name of a file in src/worlds/code, without .js')
+  }
+  // What Studio changed on the parts its code builds, found again by their names.
+  function readChanges() {
+    const { changes = [] } = file,
+      seen = new Set()
+    if (!Array.isArray(changes)) {
+      bad('changes', 'must be a list')
+      return []
+    }
+    return changes.map((item, i) => {
+      const { part, to, scale, turn, removed } = item ?? {},
+        where = 'changes[' + i + '] (' + part + ')'
+      if (typeof part !== 'string' || !part) bad(where, 'needs a part')
+      if (seen.has(part)) bad(where, 'changes the same part twice')
+      seen.add(part)
+      if (removed) return { part, removed: true }
+      const change = { part }
+      if (to) change.to = [...point(to, where + ' "to"')]
+      if (turn) change.turn = [...point(turn, where + ' "turn"')]
+      if (scale) {
+        change.scale = [...point(scale, where + ' "scale"')]
+        if (change.scale.some((n) => n <= 0)) bad(where, '"scale" must be above 0')
+      }
+      return change
+    })
+  }
+  // The slots, badges and gear a level gives the player. Anything not listed isn't there.
+  function readPlayer({ slots, badges = {}, gear = [] }) {
+    const list = Array.isArray(gear) ? gear : []
+    if (slots !== undefined && !Number.isInteger(slots))
+      bad('player.slots', 'must be a whole number')
+    if (list !== gear) bad('player.gear', 'must be a list')
+    return {
+      slots: amount(slots, 'player.slots', levelPlayer.slots, 0, 3),
+      badges: Object.fromEntries(
+        Object.entries(badges).map(([kind, level]) => {
+          one(kind, powers, 'player.badges')
+          if (![1, 2, 3].includes(level)) bad('player.badges.' + kind, 'must be 1, 2 or 3')
+          return [kind, level]
+        }),
+      ),
+      gear: list.map((id) => one(id, Object.keys(items), 'player.gear')),
+    }
+  }
   const world = {
     type,
     id: file.id,
     name: file.name,
+    // The code it is built on, in src/worlds/code.
+    code: codeName(file.code),
     climate,
     rules: rule,
     size,
@@ -248,6 +301,7 @@ export function read(file) {
     },
     // What sends the player back in a level.
     falls: { ground: file.falls?.ground === true, water: file.falls?.water === true },
+    player: type === 'level' && file.player ? readPlayer(file.player) : null,
   }
 
   if (world.ground.below && world.ground.sea !== null)
@@ -399,14 +453,13 @@ export function read(file) {
     }),
   )
   each('gear', (item, where) => {
-    const kind =
-      crateOf[one(item.item, Object.keys(crateOf), where + ' "item"')] ?? 'Paraglider crate'
-    if (objects.some((o) => o.kind === kind)) bad(where, 'is the second one with that item')
-    add(kind, {
+    const inside = one(item.item, Object.keys(items), where + ' "item"') ?? 'glider'
+    add('Gear crate', {
       id: item.id,
-      name: kind,
+      name: crateName(inside),
+      item: inside,
       ...place(item, where),
-      ...markers[kind],
+      ...markers['Gear crate'],
       solid: false,
       color: '#ffffff',
     })
@@ -512,6 +565,7 @@ export function read(file) {
       reward: puzzle.reward == null ? null : one(puzzle.reward, powers, 'puzzle.reward'),
     },
     edits: {},
+    changes: readChanges(),
     land,
     brushes: each('strokes', (item, where) => ({
       id: item.id,
@@ -705,6 +759,7 @@ export function write(draft) {
     type: level ? 'level' : undefined,
     id: world.id,
     name: world.name,
+    code: world.code,
     climate: world.climate,
     rules: level ? undefined : world.rules,
     size: world.size,
@@ -738,6 +793,7 @@ export function write(draft) {
       level && (world.falls.ground || world.falls.water)
         ? { ground: world.falls.ground || undefined, water: world.falls.water || undefined }
         : undefined,
+    player: (level && world.player) || undefined,
     start: marker('Start'),
     portal: marker('Portal'),
     places: draft.pois.map((o) => zone(o)),
@@ -761,6 +817,7 @@ export function write(draft) {
             pieces: pieces.map((o) => ({ id: o.id, at: xyz(o), hint: o.hint || undefined })),
           }
         : undefined,
+    changes: writeChanges(draft),
     collectibles: of('Collectible').map((o) => ({ id: o.id, group: o.group, at: xyz(o) })),
     pickups: of(...pickups).map((o) => ({
       id: o.id,
@@ -769,7 +826,7 @@ export function write(draft) {
       at: xyz(o),
       ...Object.fromEntries(flagsFor(o.kind).map((flag) => [flag, o[flag] || undefined])),
     })),
-    gear: of(...Object.keys(crates)).map((o) => ({ id: o.id, item: crates[o.kind], at: xyz(o) })),
+    gear: of('Gear crate').map((o) => ({ id: o.id, item: o.item, at: xyz(o) })),
     platforms: of('Platform').map((o) => {
       const style = platformStyles[o.style]
       return {
@@ -863,6 +920,24 @@ export function write(draft) {
     groups: groupNames(draft),
     views: draft.bookmarks.map((b) => ({ id: b.id, eye: xyz(b.eye), target: xyz(b.target) })),
   }
+}
+
+// Changes to parts that weren't built are kept, in case they come back.
+function writeChanges({ changes = [], edits }) {
+  const made = Object.values(edits ?? {}).map((o) => o.change)
+  return [...changes, ...made]
+    .filter((c) => c && (c.to || c.scale || c.turn || c.removed))
+    .sort((a, b) => (a.part < b.part ? -1 : 1))
+    .map(({ part, to, scale, turn, removed }) =>
+      removed
+        ? { part, removed }
+        : {
+            part,
+            to: to?.map(num),
+            scale: scale?.map((n) => +n.toFixed(5)),
+            turn: turn?.map(num),
+          },
+    )
 }
 
 // Only for groups that still have something in them.

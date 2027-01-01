@@ -10,6 +10,7 @@ import { createGroups } from './groups.js'
 import { createHub } from './hub.js'
 import { createLandscape } from './landscape/page.js'
 import { createLevelHub } from './level-hub.js'
+import { createLevelPlayer } from './level-player.js'
 import { createOrder } from './order.js'
 import { createRouteTool } from './route-tool.js'
 import { pathEditor } from './routes-editor.js'
@@ -21,6 +22,7 @@ import { createMinimap } from './minimap.js'
 import { createLibrary } from './library.js'
 import { createBasins } from './basins.js'
 import { createScenes } from './scenes.js'
+import { createTracks } from './tracks.js'
 import { singles } from '../worlds/format/format.js'
 import { volumes } from '../worlds/format/volume.js'
 import { playtest } from './play.js'
@@ -113,6 +115,7 @@ export async function createStudio(game) {
   const playSave = createPlaytestSave($, {
     game,
     store,
+    inLevel: () => studio.isLevel(),
     keep: (choice) =>
       store.set('playtest', choice).catch(() => notify('This save lasts until you close Studio')),
     changed() {
@@ -329,13 +332,20 @@ export async function createStudio(game) {
   studio.landTop = (x, z) => landAt(x, z).at(-1)?.[1] ?? surface.baseHeight(x, z)
   studio.landUnder = (x, z, y) =>
     landAt(x, z).findLast(([, top]) => top <= y + 1 && top > y - 6)?.[1] ?? null
+  studio.levelPlayer = createLevelPlayer($, {
+    getDraft: () => studio.draft,
+    change,
+    changed: () => studio.hub.render(),
+  })
   studio.hub = createHub($, {
+    player: studio.levelPlayer,
     landUnder: studio.landUnder,
     track: () => studio.songName(),
     inLevel: () => !!session.mode,
-    playtest: () => playSave.summary,
+    playtest: playSave,
     places: () => $('areaList').childElementCount,
     getDraft: () => studio.draft,
+    originals: () => studio.originals(),
     change,
     show,
     quota,
@@ -382,6 +392,14 @@ export async function createStudio(game) {
       studio.hub.render()
     },
   })
+  createTracks($, studio.files, {
+    getDraft: () => studio.draft,
+    changed() {
+      studio.listSongs()
+      studio.syncSound()
+    },
+    replaced: audio.replaced,
+  })
   studio.forms = createShapes($, thumbnail, studio.files, {
     everyone: () => everyone(),
     change,
@@ -398,10 +416,17 @@ export async function createStudio(game) {
       invalidate()
     },
   })
+  // What the world already had as it is in the draft, then everything added to it.
+  studio.originals = () =>
+    Array.from(native.entries.values(), (r) => ({
+      ...(studio.draft.edits[r.id] ?? native.describe(r)),
+      id: r.id,
+    })).filter((o) => !o.removed)
+  studio.everything = () => [...studio.originals(), ...studio.draft.objects]
   studio.variants = createLibrary($, native, thumbnail, game, store, {
     presets: studio.forms.items,
     placed: (kind) => singles.includes(kind) && studio.draft.objects.find((o) => o.kind === kind),
-    count: (kind) => studio.draft.objects.filter((o) => o.kind === kind).length,
+    count: (kind) => studio.everything().filter((o) => o.kind === kind).length,
     quota: () => studio.quota(),
     show,
     choose: chooseVariant,
@@ -488,6 +513,7 @@ export async function createStudio(game) {
   async function reopen(at, simulated) {
     await store.set('recover', {
       level: studio.level,
+      seen: studio.files.lastSeen(studio.level),
       draft: studio.draft,
       music: studio.music,
       dirty: studio.dirty,
@@ -540,6 +566,7 @@ export async function createStudio(game) {
   if (!kept && playSave.full && studio.dev.finish()) return new Promise(() => location.reload())
   if (kept) {
     await store.remove('recover')
+    studio.files.remember(kept.level, kept.seen)
     // Highland is already open behind the loading screen.
     if (kept.level !== 0 || kept.dirty || kept.past?.length || kept.future?.length)
       await load(kept.level, true, kept)

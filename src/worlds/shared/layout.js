@@ -21,7 +21,7 @@ export function createLayout({
   const { region, mountain, surface, park } = terrain
   const { height } = surface
   const { mountainPath } = mountain
-  const { race, route, gateCount } = progress
+  const { race, route } = progress
   const { cloudBatch } = skyLayers
   const { sliceAreas, coinAreas, trails } = collections
   const { box, chevron, mesh, rock, group, rand, mint } = geometry
@@ -113,7 +113,7 @@ export function createLayout({
       collectible,
       practice,
       gate,
-      dashPickup: (x, y, z) => abilities.place('dash', x, y, z),
+      dashPickup: (...where) => abilities.place('dash', ...where),
       runPickup: (...where) => abilities.placeRun(...where),
       token: (x, z, y = 5) => {
         region.area = sliceAreas[22]
@@ -135,7 +135,6 @@ export function createLayout({
       for (let t = 1.4; t > -p.w * 0.5 + 1; t -= 1.3) box(lane, mint, 0, 0, t, 0.27, 0.038, 0.83)
       chevron(lane, mint, 0, 1 - p.w * 0.5, 0.24, 0.86, 0.05, 0.28, 0.74)
     }
-    document.querySelector('.segments').innerHTML = '<b></b>'.repeat(gateCount() / 2)
   }
   return { resetSeed: geometry.resetSeed, clear, buildRoutes, buildWaterRoutes, markCourse }
 }

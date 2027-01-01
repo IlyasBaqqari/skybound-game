@@ -22,14 +22,14 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 | Interface colours, corners and shared frames | [Theme](../styles/theme.css) |
 | Levels board and its pictures | [Board](../src/ui/levels-board.js), [styles](../styles/menu.css) and [pictures](../assets/levels/) |
 | Technique and welcome cards | [Lessons](../src/levels/lessons.js), [styles](../styles/progression.css) and [pictures from play](../assets/lessons/) |
-| Course order, opening valleys and trials | [Levels](../src/levels/), [layout selection](../src/levels/layout.js) and [live gate rules](../src/levels/gates.js) |
+| Course order, opening valleys and trials | [Levels](../src/levels/), [slots, badges and gear for each level](../src/levels/players.json), [layout selection](../src/levels/layout.js) and [live gate rules](../src/levels/gates.js) |
 | Follow camera, boundaries, screen wipes and curved walls | [Core](../src/core/) |
 | Flow powers and pickups | [Player abilities](../src/player/abilities.js), [charging](../src/player/charging.js), [dash](../src/player/dash.js) and [collectibles](../src/progression/collectibles.js) |
 | Jigsaws, clues, Flow Charges and rewards | [Progression](../src/progression/) |
 | Wardrobe, runner models and flight gear | [Wardrobe](../src/ui/wardrobe.js), [its preview](../src/ui/studio.js), [cosmetics](../src/cosmetics/) and [gear patterns](../src/cosmetics/patterns/) |
 | Dash ghost, charging, water spray and finish celebration | [Effects](../src/effects/) |
 | Sound effects | [Player](../src/effects/sound.js), [movement](../src/effects/movement-sounds.js), [menus](../src/ui/ui-sounds.js) and [volume](../src/effects/volume.js), which music uses too. Everything else calls `play` where it happens. The [list of sounds and their levels](../tools/sounds/common.py), the recipes for the [body](../tools/sounds/body.py), [powers and objects](../tools/sounds/machine.py) and [jumps and Flow](../tools/sounds/spring.py), and the [generator](../tools/sounds/build.py) make the files in `assets/sounds/`. What each place sounds like is in [ambience.js](../src/effects/ambience.js), its [list of places](../src/worlds/ambience.json) and its [recipes](../tools/sounds/ambience.py) |
-| Music | [Player](../src/effects/music.js), and [which track goes where and how loud](../src/worlds/music.json). To add a track, run [music.py](../tools/sounds/music.py) on a WAV that loops. It makes every track equally loud and joins up its ends, for `assets/music/`. Give it a title in `tracks`, and Studio can choose it for any world or level |
+| Music | [Player](../src/effects/music.js), and [which track goes where and how loud](../src/worlds/music.json). Add a track from **Music** in Studio's main menu. [track.js](../tools/sounds/track.js) makes it as loud as the others and joins up its ends, for `assets/music/`, as [music.py](../tools/sounds/music.py) did for the first ones |
 | World files: loading, [land pieces](../src/worlds/format/land-pieces.js), [their formulas](../src/worlds/format/landform.js) and [their grid](../src/worlds/format/mould.js), materials and progression | [Format guide](../src/worlds/format/README.md), [registry](../src/worlds/registry.js) and [world order](../src/worlds/progression.json) |
 | Local world editor | [Studio](../src/studio/). [index.js](../src/studio/index.js) sets up one shared `studio` object, and each file in [editor](../src/studio/editor/) adds one job to it, such as [history](../src/studio/editor/history.js), [brushes](../src/studio/editor/brushes.js), [strokes](../src/studio/editor/strokes.js) or [drawing the view](../src/studio/editor/view.js). [layout.js](../src/studio/layout.js) and [css](../src/studio/css/) hold the interface. [landscape](../src/studio/landscape/) is the landscape page and [level-sets.js](../src/studio/level-sets.js) manages the menu's level sets. See also [platform and prop styles](../src/worlds/format/styles.js), [liquids](../src/worlds/format/liquids.js) and [areas](../src/studio/areas.js) |
 | Studio's changes to original pieces | [World edits](#world-edits) |
@@ -176,15 +176,24 @@ Check changes with `npm run test:dev-tools`, which takes about a minute and star
 | `to` | Where it goes |
 | `scale`, `turn` | Optional size multipliers, and pitch, yaw and roll in degrees |
 | `removed` | Takes the piece out |
+| `essential`, `fullCharge`, `needsBadge` | A power's switches, when they differ from the original |
+| `item` | What a gear crate gives: `glider` or `wingsuit` |
+| `added` | A new gear crate, with `to` and `item` instead of `at` |
 | `name` | For readers. The game ignores it |
 
-[edits.js](../src/worlds/shared/edits.js) applies the file after the world is built, so collectibles keep their positions, order and IDs. Levels ignore it. An edit without exactly one match is skipped and listed in the browser console, which can happen after a world generator changes. An empty file does nothing.
+[edits.js](../src/worlds/shared/edits.js) applies the file after the world is built, so collectibles keep their positions, order and IDs. An edit without exactly one match is skipped and listed in the browser console, which can happen after a world generator changes. An empty file does nothing.
 
-- **Not sent:** collectibles, puzzle pieces, start and portal platforms, hidden markings, and originals swapped for a Studio platform. Studio lists each one. New pieces, terrain, water, paths, areas and levels also stay in Studio.
+- **Not sent:** collectibles, puzzle pieces, start and portal platforms, hidden markings, and originals swapped for a Studio platform. Studio lists each one. New pieces other than gear crates, terrain, water, paths and areas also stay in Studio.
 - **Collectibles stay put:** moving or removing a platform leaves its collectibles where they were.
 - **Drafts come first:** Studio opens the game's edits only when that world has no saved draft.
 
 `node tests/worlds/world-edits.mjs` checks this from Studio to the game. It is part of `npm test`.
+
+### Level edits
+
+Saving an original level in Studio writes `src/levels/edits/<level>.json`, named by its saved ID. Delete the file to go back to the original. `edits` works as above, and can change any piece. `hideMarks` hides a platform's markings. Everything else uses the world file's own lists, such as `platforms`, `collectibles`, `terrain`, `bounds`, `start` and `sky`. `copies` holds copies of original pieces, which share the triangles in `models`.
+
+[edits.js](../src/levels/edits.js) reads the files and [the same builder as world files](../src/worlds/format/world.js) adds what's in them. Gates follow their pieces through `steer()` in [pieces.js](../src/worlds/shared/pieces.js). Removed gates stay in `route`, marked `gone`, because steps are looked up by their order. `node tests/studio-level-edits.mjs` checks this from Studio to the game.
 
 ## Running checks
 

@@ -15,6 +15,8 @@ import {
   tokens,
   zoneShapes,
 } from '../worlds/format/format.js'
+import { items } from '../player/equipment.js'
+import { types } from '../player/powers.js'
 import { hex } from '../worlds/format/hex.js'
 import { brushLimits, targets, tipNames } from '../worlds/format/brush.js'
 import { bottomLimits, mostPoints, pieceLimits, pieceShapes } from '../worlds/format/land-pieces.js'
@@ -139,7 +141,18 @@ export function validate({ draft, music }) {
   )
   check(draft.ambience == null || Object.hasOwn(ambience.places, draft.ambience))
   check(draft.pickup == null || Object.hasOwn(pickupSounds, draft.pickup))
-  check(draft.track == null || Object.hasOwn(songs.tracks, draft.track))
+  // A track that has been deleted since gives way to the usual one.
+  if (draft.track != null && !Object.hasOwn(songs.tracks, draft.track)) draft.track = null
+  const { player } = draft
+  check(
+    player == null ||
+      ([0, 1, 2, 3].includes(player.slots) &&
+        Object.entries(player.badges ?? {}).every(
+          ([kind, level]) => Object.hasOwn(types, kind) && [1, 2, 3].includes(level),
+        ) &&
+        Array.isArray(player.gear) &&
+        player.gear.every((id) => Object.hasOwn(items, id))),
+  )
   check(draft.sky && typeof draft.sky === 'object' && !Array.isArray(draft.sky))
   check(
     Array.isArray(draft.pools) &&
@@ -159,6 +172,7 @@ export function validate({ draft, music }) {
         num(o.roll ?? 0, 3600) &&
         num(o.yaw, 3600) &&
         [o.w, o.h, o.d].every((n) => num(n, 2000) && n > 0) &&
+        (o.item === undefined || Object.hasOwn(items, o.item)) &&
         flagsValid(o),
     )
   }
@@ -175,6 +189,7 @@ export function validate({ draft, music }) {
     check(hex.test(o.color))
     check(typeof o.name === 'string' && typeof o.solid === 'boolean')
     check(flagsValid(o))
+    check(o.kind !== 'Gear crate' || Object.hasOwn(items, o.item))
     check(o.group === undefined || typeof o.group === 'string')
     check(o.effect == null || Object.hasOwn(effects, o.effect))
     check(o.sideColor == null || hex.test(o.sideColor))

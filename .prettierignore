@@ -2,4 +2,5 @@ dist/
 test-artifacts/
 .playwright/
 src/worlds/files/
+src/levels/edits/
 *.md

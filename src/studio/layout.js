@@ -73,6 +73,7 @@ export const worldPages = [
   ['routesTab', 'routeTools', 'Routes', 'route', 'file'],
   ['areasTab', 'areaTools', 'Places', 'place'],
   ['audioTab', 'sound', 'Sound', 'music'],
+  ['playerTab', 'playerPage', 'Player', 'player'],
   ['playtestTab', 'playtestPage', 'Playtest', 'play'],
 ]
 const back = `<button class="back" title="Back to the overview">${icon('left')}<span>World</span></button>`
@@ -225,8 +226,8 @@ const keyPage = `
  <div id="keyCards"></div>
  <div id="puzzleBox"><p id="puzzleState" class="summary"></p>
  <div id="puzzleFields"><label>Name<input id="puzzleName" maxlength="45" placeholder="Puzzle name"></label>
- <label title="The original worlds give one of each. A second is another way to earn it.">Reward<select id="puzzleReward"><option value="">Nothing extra</option>${choices(powers)}</select></label>
- <div id="pieceList"></div></div></div></section>`
+ <label title="The original worlds give one of each. A second is another way to earn it.">Reward<select id="puzzleReward"><option value="">Nothing extra</option>${choices(powers)}</select></label></div>
+ <div id="pieceList"></div></div></section>`
 
 const scenePage = `
  <section id="sceneList" class="treePage"><h2>Scene</h2>
@@ -275,19 +276,36 @@ const worldPage = `
  <p class="note">Built above the view centre, with a checkpoint and a finish.</p></div></section>`
 
 const levels = `<option value="0">Locked</option>${[1, 2, 3].map((n) => `<option value="${n}">Level ${n}</option>`).join('')}`
+const badges = `<option value="0">No badge</option>${[1, 2, 3].map((n) => `<option value="${n}">Level ${n}</option>`).join('')}`
+// Only levels have this page. The worlds go by what the player has earned.
+const playerPage = `
+ <section id="playerPage" class="lines">${back}<h2>Player</h2>
+ <p class="note">What everyone has in this level, whatever they've earned.</p>
+ <label>Storage slots<select id="levelSlots"><option value="0">None</option>${options([1, 2, 3])}</select></label>
+ <h3>Badges</h3>
+ ${Object.entries(powers)
+   .map(([kind, { name }]) => `<label>${name}<select id="level-${kind}">${badges}</select></label>`)
+   .join('')}
+ <p class="note">Without its badge, a power is only lent for ${mechanics.pickups.borrowTime} seconds. Level 3 can store two of it.</p>
+ <h3>Gear</h3>
+ ${Object.entries(items)
+   .map(([id, { name }]) => toggle('level-' + id, name))
+   .join('')}
+ <label id="levelFirstField">Starts with<select id="levelFirst">${choices(items)}</select></label></section>`
+
 const playtestPage = `
  <section id="playtestPage" class="lines">${back}<h2>Playtest</h2>
  <label>Play as<select id="playFrom">${named(stages)}</select></label>
- <h3>Powers</h3>
+ <div id="playPowers"><h3>Powers</h3>
  ${Object.entries(powers)
    .map(([kind, { name }]) => `<label>${name}<select id="play-${kind}">${levels}</select></label>`)
    .join('')}
- ${toggle('playSlot', 'Extra power slot')}
+ ${toggle('playSlot', 'Extra power slot')}</div>
  <label>Start holding<select id="power"><option value="">Nothing</option>${['Jump', 'Dash', 'Run'].map((kind) => `<option value="${kind}">${pickupName(kind)}</option>`).join('')}</select></label>
- <h3>Gear</h3>
+ <div id="playGear"><h3>Gear</h3>
  ${Object.entries(items)
    .map(([id, { name }]) => toggle('play-' + id, name))
-   .join('')}</section>`
+   .join('')}</div></section>`
 
 const skyId = (k) => 'sky-' + k.replace('.', '-')
 const skySlider = (k, name, step = 0.01) => slider(skyId(k), name, ...skyLimits[k], step)
@@ -316,21 +334,21 @@ const skyPage = `
 
 const titles = (table) =>
   named(Object.fromEntries(Object.entries(table).map(([id, { title }]) => [id, title])))
-const { none, ...songs } = music.tracks
 const musicPage = `
  <section id="sound">${back}<h2>Sound</h2>
  <label>Around the player<select id="ambience" data-quiet><option value="">Match the environment</option>${titles(ambience.places)}</select></label>
  <button id="hearAmbience" class="wide" data-quiet>Listen</button>
  <label>Picking up a collectible<select id="pickup" data-quiet><option value="">Match its shape</option>${named(pickupSounds)}</select></label>
  <h3>Music</h3>
- <label>Track<select id="song" data-quiet><option id="usualSong" value=""></option>${titles(songs)}<option id="noSong" value="none">${none.title}</option><option id="ownSong" value="own" hidden></option></select></label>
+ <label>Track<select id="song" data-quiet><option id="usualSong" value=""></option><option id="noSong" value="none">${music.tracks.none.title}</option><option id="ownSong" value="own" hidden></option></select></label>
  <div class="stat"><b id="trackName"></b><span id="elapsed">Stopped</span></div>
  <progress id="audioTime" max="1" value="0"></progress><button id="preview" class="wide" data-quiet>Preview</button>
  ${slider('volume', 'Volume', 0, 1, music.volume, 0.01)}
  ${toggle('loop', 'Loop')}
  <h3>Try your own</h3>
- <p class="note">Hear a file of yours here and in playtests. It stays in this browser, and goes with an exported original.</p>
+ <p class="note">Hear a file of yours here and in playtests. It isn’t in the game until you add it.</p>
  <button id="upload" class="wide">Choose audio file</button>
+ <button id="keepSong" class="wide accent">Add to the game</button>
  <input type="file" accept="audio/*" hidden id="track">
  ${toggle('trim', 'Trim silent edges', true, ' id="trimField"')}
  <button id="remove" class="wide danger">Remove track</button></section>`
@@ -376,9 +394,11 @@ const inspector = `
  <h3 id="sizeTitle">Size (m)</h3><div class="triple" id="dimensions">${axis('w', 'Width')}${axis('h', 'Height')}${axis('d', 'Depth')}</div>
  <h3>Rotation (°)</h3><div class="triple">${axis('pitch', 'Pitch', ' id="pitchField"')}${axis('yaw', 'Yaw')}${axis('roll', 'Roll', ' id="rollField"')}</div></div></div>
  <label id="hintField">Hint<input id="pieceHint" maxlength="120" placeholder="Where to look"></label>
+ <label id="gearField">Gives<select id="gearItem">${choices(items)}</select></label>
  <div id="powerFlags"><h3>Pickup</h3>
  ${toggle('essential', 'Needed to progress', false, ' id="essentialField" title="Comes back soon after it’s used, even once its badge is earned. Others take ' + mechanics.pickups.powerReturn + ' seconds"')}
- ${toggle('fullCharge', 'Lends the full charge', false, ' id="fullChargeField" title="Charges to level II beside it, whatever the player’s badge"')}</div>
+ ${toggle('fullCharge', 'Lends the full charge', false, ' id="fullChargeField" title="Charges to level II beside it, whatever the player’s badge"')}
+ ${toggle('needsBadge', 'Needs its badge', false, ' id="needsBadgeField" title="Only appears in the world once the player has earned this power’s badge"')}</div>
  <div id="switchBox">
  <label id="solidField" class="check"><span>Solid</span><input type="checkbox" id="solid"></label>
  <label id="repeatField" class="check"><span>Add copies instead of stretching</span><input id="repeat" type="checkbox"></label>
@@ -553,7 +573,7 @@ const newChoices = `
  ])}</div>
  <div class="choice" id="newSizes"><span>Size</span>${pick('newSize', Object.entries(widths))}</div>`
 const windows = (logo) => `
- <dialog id="browser"><div class="dialogHead"><span id="menuLogo">${logo}</span><h2 id="menuTitle">Worlds and levels</h2><span class="spacer"></span>${iconButton('newLevel', 'add', 'Make a new level', 'New level')}<button id="newWorld" class="accent withIcon">${icon('add')}<span>New world</span></button><button id="fullMenu">Main menu</button>${iconButton('closeBrowser', 'close', 'Close this window (Esc)', 'Back to editor')}</div>
+ <dialog id="browser"><div class="dialogHead"><span id="menuLogo">${logo}</span><h2 id="menuTitle">Worlds and levels</h2><span class="spacer"></span><button id="menuMusic" title="Add, hear and rename the game’s music">Music</button>${iconButton('newLevel', 'add', 'Make a new level', 'New level')}<button id="newWorld" class="accent withIcon">${icon('add')}<span>New world</span></button><button id="fullMenu">Main menu</button>${iconButton('closeBrowser', 'close', 'Close this window (Esc)', 'Back to editor')}</div>
  <div class="menuTools"><label class="searchBox">${icon('search')}<input type="search" id="sceneSearch" placeholder="Search worlds, levels and skills" aria-label="Search scenes"></label>
  <div class="segmented" id="filters">${['All', 'Worlds', 'Levels', 'Edited', 'Pinned'].map((t, i) => `<button${i ? '' : ' class="on"'}>${t}</button>`).join('')}</div></div>
  <div id="catalogue"></div><div id="menuUndo" role="status" hidden><span></span><button>Undo</button></div><div id="sceneMenu" class="popover" popover role="menu"></div></dialog>
@@ -570,10 +590,13 @@ const windows = (logo) => `
  <dialog id="orderDialog"><div class="dialogHead"><h2>World order</h2><span id="orderState" role="status"></span><button id="orderSave" class="accent">Save order</button>${closeButton('orderClose')}</div>
  <p class="note">Players start in the first world. Reaching a world’s goal opens the next one.</p>
  <div id="orderList"></div><h3 id="draftHead">Not in the game yet</h3><div id="orderDrafts"></div></dialog>
+ <dialog id="musicDialog"><div class="dialogHead"><h2>Music</h2><span id="musicState" role="status"></span><button id="addMusic" class="accent">Add music</button>${closeButton('musicClose')}</div>
+ <p class="note">Everything here is in the Track list of each world and level, under Sound.</p>
+ <input type="file" accept="audio/*" multiple hidden id="musicFile"><input type="file" accept="audio/*" hidden id="mixFile"><div id="musicList"></div></dialog>
  <dialog id="presetDialog"><div class="dialogHead"><h2>Presets</h2><span id="presetState" role="status"></span>${closeButton('presetClose')}</div>
  <form id="presetNew"><label>Name<input id="presetName" maxlength="48" placeholder="Such as Autumn oak"></label><button class="accent">Save these settings</button></form>
  <p class="note" id="presetNote"></p><div id="presetList"></div></dialog>
- <dialog id="published" class="small"><div class="dialogHead"><h2>Edits sent</h2></div><p id="publishedInfo"></p><ul id="publishedSkips"></ul><p class="note">Only moved, resized, turned and removed originals are sent. New pieces, terrain, water, paths, areas and collectibles stay in Studio.</p><div class="row"><button id="publishedClose" class="accent">Done</button></div></dialog>
+ <dialog id="published" class="small"><div class="dialogHead"><h2 id="publishedTitle">Edits sent</h2></div><p id="publishedInfo"></p><ul id="publishedSkips"></ul><p id="publishedNote" class="note">Only gear crates and moved, resized, turned and removed originals are sent. Other new pieces, terrain, water, paths, areas and collectibles stay in Studio.</p><div class="row"><button id="publishedClose" class="accent">Done</button></div></dialog>
  <dialog id="unsaved" class="small"><div class="dialogHead"><h2>Keep your changes?</h2></div><p id="pending" class="note"></p><div class="row"><button id="stay">Cancel</button><button id="discard" class="danger">Discard</button><button class="accent" id="saveSwitch">Save and switch</button></div></dialog>
  <dialog id="mapDialog"><div class="dialogHead"><h2 id="mapTitle"></h2><span id="mapCount"></span>${closeButton('closeMap')}</div><canvas id="bigMap" width="920" height="920"></canvas><p class="note">Click anywhere to travel there.</p></dialog>
  <dialog id="helpDialog"><div class="dialogHead"><h2>Mouse and keys</h2><span class="spacer"></span>${closeButton('helpClose')}</div>
@@ -598,7 +621,7 @@ export const layout = (logo, mark, grid) => `
    )
    .join('')}</nav>
  <aside id="left">
- ${assets}${terrain}${pathPage}${areaPage}${routePage}${keyPage}${scenePage}${worldPage}${skyPage}${musicPage}${playtestPage}
+ ${assets}${terrain}${pathPage}${areaPage}${routePage}${keyPage}${scenePage}${worldPage}${skyPage}${musicPage}${playerPage}${playtestPage}
  </aside></div>
  ${inspector}${over}${landBar}${scapeBar}${windows(logo)}
  <div id="dragTag" hidden></div>

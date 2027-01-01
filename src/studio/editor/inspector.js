@@ -1,7 +1,14 @@
 import * as T from 'three'
 import { gameplay, positionAsset, solidKinds } from '../assets.js'
 import { platformStyles, paints } from '../../worlds/format/styles.js'
-import { flagsFor, markers, pickupFlags, pickupName, singles } from '../../worlds/format/format.js'
+import {
+  crateName,
+  flagsFor,
+  markers,
+  pickupFlags,
+  pickupName,
+  singles,
+} from '../../worlds/format/format.js'
 
 const clamp = T.MathUtils.clamp
 const round = (n) => Math.round(n * 100) / 100
@@ -81,11 +88,15 @@ export function createInspector(studio) {
           : 'Area'
         : style
           ? style.group
-          : o.native
-            ? 'Original piece'
-            : gameplay.includes(o.kind) || markers[o.kind]
-              ? pickupName(o.kind)
-              : 'Placed piece'
+          : o.item
+            ? crateName(o.item)
+            : o.native
+              ? source?.part
+                ? 'Built in code'
+                : 'Original piece'
+              : gameplay.includes(o.kind) || markers[o.kind]
+                ? pickupName(o.kind)
+                : 'Placed piece'
     const show = (id, value) => ($(id).hidden = !value)
     show('areaDetails', area)
     show('platformConfig', style)
@@ -106,12 +117,15 @@ export function createInspector(studio) {
     $('sizeTitle').textContent = group && !land ? 'Spread (m)' : 'Size (m)'
     show('groupConfig', group)
     show('memberConfig', !group && o.group)
-    $('rename').disabled = studio.selected === '*'
+    // A part goes by its name in the code.
+    $('rename').disabled = studio.selected === '*' || !!source?.part
     $('h').parentElement.hidden = group && !land
     if (group) groupFields()
     show('repeatField', o.kind === 'Prop')
     $('repeat').checked = !!o.repeat
     powerFields()
+    show('gearField', o.kind === 'Gear crate')
+    if (o.item) $('gearItem').value = o.item
     show('hintField', o.kind === 'Puzzle piece')
     $('pieceHint').value = o.hint ?? ''
     show('measure', !area && o.solid)
@@ -119,6 +133,7 @@ export function createInspector(studio) {
       'saveVariant',
       !area &&
         !source?.root &&
+        !source?.part &&
         (o.native ||
           ['Platform', 'Prop', 'Replica', 'Terrain', 'Land'].includes(o.kind) ||
           (group && studio.bunch.list.every((item) => solidKinds.includes(item.o.kind)))),
@@ -178,8 +193,8 @@ export function createInspector(studio) {
     for (const flag of pickupFlags) {
       const powers = powersWith(flag),
         on = powers.filter((o) => flagOn(o, flag)).length
-      // Courses built into the game always lend the full charge.
-      $(flag + 'Field').hidden = !powers.length || (flag === 'fullCharge' && !!session.mode)
+      // Every pickup in a level comes back quickly.
+      $(flag + 'Field').hidden = !powers.length || (flag === 'essential' && isLevel())
       $(flag).checked = !!on && on === powers.length
       $(flag).indeterminate = !!on && on < powers.length
     }
@@ -194,6 +209,17 @@ export function createInspector(studio) {
       commitSource()
       fields()
     }
+  $('gearItem').onchange = () => {
+    const o = current(),
+      item = $('gearItem').value
+    change()
+    // Its name says what is inside, unless it has been given another.
+    o.name = o.name.replace(crateName(o.item), crateName(item))
+    o.item = item
+    commitSource()
+    fields()
+    hierarchy()
+  }
   function groupFields() {
     const kinds = new Set(studio.bunch.list.map(({ o }) => o.kind))
     $('groupInfo').textContent =

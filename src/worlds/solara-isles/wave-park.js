@@ -132,6 +132,7 @@ export function waterPark() {
         })
       }
       rampPosts(g, max, r, w)
+      if (!isles) blocks.userData.linkFixed?.(blocks.children.length - 1)
     }
     function rampPosts(g, max, r, w) {
       for (const side of [-1, 1])
@@ -152,6 +153,7 @@ export function waterPark() {
     }
     function buoyGate(p, across, main) {
       const g = group(blocks, p.x, p.y, p.z)
+      if (!isles) blocks.userData.linkGate?.(p, blocks.children.length - 1)
       if (across) g.rotation.y = Math.PI / 2
       const c = main ? yellow : aqua
       for (const k of [-1, 1]) {
@@ -269,10 +271,12 @@ export function waterPark() {
       const boom = { x: u, z: v, y: 6.05, w: dx ? 0.72 : 16, d: dx ? 16 : 0.72, kind: 'hurdle' }
       platforms.push(boom)
       p.boom = boom
+      const first = blocks.children.length
       for (let n = -4; n <= 4; n++) {
         const [a, b] = aim(68, bend + n * 1.76)
         box(blocks, n % 2 ? cream : 0xea6440, a, 5.76, b, dx ? 0.67 : 1.76, 0.58, dz ? 0.67 : 1.76)
       }
+      blocks.userData.linkSurface?.(boom, first)
     }
     function tidalAscent(last) {
       // A full charge falls short of the summit. Thread the fuel gates for
@@ -335,6 +339,7 @@ export function waterPark() {
       route.push(finish)
       platforms.push(finish)
       const span = group(blocks, finish.x, finish.y, shore)
+      blocks.userData.linkSurface?.(finish, blocks.children.length - 1)
       box(span, ink, 0, -1, 0, 22, 2, 24)
       box(span, 0x2f8d9b, 0, -0.12, 0, 22.1, 0.24, 24.1)
       for (const s of [-1, 1]) {
@@ -417,7 +422,7 @@ export function waterPark() {
       function launch() {
         if (relay) {
           // Super Run fires first, so gold comes last. It waits for violet.
-          kit.dashPickup(x + dx * 0.7, last.y, z + dz * 0.7)
+          kit.dashPickup(x + dx * 0.7, last.y, z + dz * 0.7, { first: true })
           runPickup(x + dx * 5.4, last.y, z + dz * 5.4, { after: 'dash' })
         } else runPickup(x + dx * 3.6, last.y, z + dz * 3.6)
         const [rx, rz] = aim(relay ? 95 : len - 28)

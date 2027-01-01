@@ -50,7 +50,7 @@ try {
   // World's first page leads to the rest, and each leads back.
   await click('worldTab')
   assert.equal(await get('rail').locator('button').count(), 6)
-  const tiles = root.locator('.places button')
+  const tiles = root.locator('.places button:not([hidden])')
   assert.equal(await tiles.count(), 6)
   for (const tile of await tiles.all()) {
     await tile.click()

@@ -251,13 +251,12 @@ export const mechanics = {
     reach: 2.25,
     landedReach: 2.85,
     superJumpReach: 4,
-    // Seconds before a power taken in a world can be taken again, once its badge is earned.
+    // Seconds before a pickup in a world comes back, once its badge is earned. It starts when the
+    // power it gave is used or lost.
     powerReturn: 30,
-    // Sooner if it's essential or the badge isn't earned yet. It then takes another half a
+    // Sooner in a level, if it's essential or if the badge isn't earned yet. It then takes another half a
     // second to grow back.
     quickReturn: 1.4,
-    // Essential pickups in a course. Its other ones are once an attempt.
-    courseReturn: 2,
     // Before its badge is earned, a power is only held for this long.
     borrowTime: 4,
     // A pickup that lends the full charge does so this close to it, and all over its deck.

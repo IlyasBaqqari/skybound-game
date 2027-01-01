@@ -163,6 +163,7 @@ export function createSkyRaces({ session, markers, decks, rings, race, route, ge
       prev.heading = Math.atan2(prev.x - x, prev.z - z)
       if (end) {
         Object.assign(p, { pool: true, poolRadius: 33, w: 66, d: 66 })
+        const first = blocks.children.length
         for (const r of [8, 16, 24])
           mesh(
             blocks,
@@ -172,6 +173,7 @@ export function createSkyRaces({ session, markers, decks, rings, race, route, ge
             y + 0.13,
             z,
           ).rotation.x = -Math.PI / 2
+        blocks.userData.linkGate?.(p, first)
         for (let j = 0; j < 8; j++)
           flag(x + 35 * Math.sin((j * Math.PI) / 4), y, z + 35 * Math.cos((j * Math.PI) / 4))
       } else {

@@ -1,5 +1,9 @@
+import { codeOf } from '../worlds/format/code.js'
 import { print, read, slug, write, writeMusic } from '../worlds/format/format.js'
+import players from '../levels/players.json'
 import music from '../worlds/music.json'
+import { levelOf } from './level-sets.js'
+import { added } from './music.js'
 import { fromTemplate } from './templates/index.js'
 import { dropWorld, registerWorld, setOrder, worlds } from '../worlds/registry.js'
 
@@ -17,15 +21,28 @@ export function freeName(base) {
 
 // World files on disk. Studio opens and saves them directly, and refuses to
 // overwrite a file that changed since it was opened.
+async function sendSong(about, song) {
+  if (song.size > 200 * 2 ** 20) throw Error('Choose a song under 200 MB')
+  const response = await fetch('/__studio/track?' + new URLSearchParams(about), {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: song,
+    }),
+    text = await response.text()
+  if (!response.ok) throw Error(text || 'Could not add the song')
+  // The address changes with each mix, so the browser can't play an older one.
+  added.set(about.id, ['/assets/music/' + about.id + '.mp3?mix=' + Date.now(), JSON.parse(text)])
+}
+
 export function createFiles() {
-  const seen = new Map()
+  const seen = new Map(),
+    levels = new Map()
   let orderText = '',
     presetText = ''
   async function refresh() {
     const response = await fetch('/__studio/worlds')
     if (!response.ok) throw Error('Could not read the world files')
-    const { files, progression } = await response.json()
-    return { files, progression }
+    return response.json()
   }
   async function send(name, body) {
     const response = await fetch('/__studio/' + name, {
@@ -46,12 +63,29 @@ export function createFiles() {
     for (let n = 2; used(id); n++) id = base + '-' + n
     return id
   }
+  // Where the text that Studio last saw for a scene is kept.
+  const place = (scene) => {
+    const level = levelOf(scene)
+    return [typeof level === 'number' ? levels : seen, level]
+  }
   const files = {
+    // That text has to outlast a page load, or the next save couldn't tell whether the file has
+    // changed since.
+    lastSeen(scene) {
+      const [texts, key] = place(scene)
+      return texts.get(key) ?? null
+    },
+    remember(scene, text) {
+      const [texts, key] = place(scene)
+      texts.set(key, text)
+    },
     async open(id) {
       const text = (await refresh()).files[id]
       if (!text) throw Error('There is no world file called ' + id)
       const file = JSON.parse(text),
         draft = read(file)
+      // Say so now if its code is missing, before the open world is put away.
+      codeOf(draft.world)
       seen.set(id, text)
       registerWorld(file)
       return draft
@@ -131,6 +165,56 @@ export function createFiles() {
       if (choice === JSON.stringify(music.originals[key] ?? {})) return
       await send('music', { key, choice: JSON.parse(choice) })
       music.originals[key] = JSON.parse(choice)
+    },
+    // Make a song one of the game's tracks. Gives back its id.
+    async addTrack(title, song) {
+      const base = slug(title) || 'track'
+      let id = base
+      for (let n = 2; Object.hasOwn(music.tracks, id); n++) id = base + '-' + n
+      await sendSong({ id, title }, song)
+      music.tracks[id] = { title }
+      return id
+    },
+    // A new mix of a track, which keeps its name and everywhere it's used.
+    replaceTrack: (id, song) => sendSong({ id }, song),
+    async renameTrack(id, title) {
+      await send('tracks', { id, title })
+      music.tracks[id].title = title
+    },
+    async removeTrack(id) {
+      await send('tracks', { id })
+      delete music.tracks[id]
+      added.delete(id)
+    },
+    // An original level's slots, badges and gear. Gives back whether they'd changed.
+    async savePlayer(level, player) {
+      if (JSON.stringify(player) === JSON.stringify(players[level])) return false
+      await send('player', { level, player })
+      players[level] = structuredClone(player)
+      return true
+    },
+    // What Studio has changed in an original level, or null. It's in the game already.
+    async openLevel(level) {
+      const text = (await refresh()).levels[level] ?? null
+      levels.set(level, text)
+      return text
+    },
+    async saveLevel(level, text) {
+      const was = levels.get(level) ?? null
+      if (text === was) return
+      try {
+        await send('level', { level, text, was })
+      } catch (e) {
+        if (e.status === 409) {
+          await files.openLevel(level)
+          throw Error(
+            'The level was changed outside Studio. Reopen it to see that version, or save again to replace it',
+            { cause: e },
+          )
+        }
+        throw e
+      }
+      levels.set(level, text)
     },
     async presets() {
       const response = await fetch('/__studio/presets')

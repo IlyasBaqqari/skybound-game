@@ -2,10 +2,12 @@ import * as T from 'three'
 import { contains } from '../shared/areas.js'
 import { spanOf } from '../shared/grid.js'
 import { worlds } from '../registry.js'
+import { codeOf } from './code.js'
 import { colliders } from './colliders.js'
-import { crates, pickups, powerOf, read, sizes, tokenOf } from './format.js'
+import { levelPlayer, pickups, powerOf, read, sizes, tokenOf } from './format.js'
 import { groundPads, layoutSteps } from './gates.js'
 import { drawPaths } from './paths.js'
+import { createParts } from './parts.js'
 import { createPools } from './pools.js'
 import { recordKey, worldProgress } from './progress.js'
 import { createScenery } from './scenery.js'
@@ -20,7 +22,7 @@ import { volumes } from './volume.js'
 export function createFileWorlds(game) {
   const { display, terrain, landscapeSource, geometry, stands, blocks, world, rings, platforms } =
     game
-  const { collections, abilities, lightning, tide, practiceRuns, paving, navigation } = game
+  const { collections, abilities, lightning, tide, practiceRuns, paving, navigation, decks } = game
   const { region, surface, fieldFloor } = terrain
   let draft = null,
     land,
@@ -56,7 +58,12 @@ export function createFileWorlds(game) {
     land = landOf(draft, region.limit)
     cover = coverOf(draft)
     if (region.editing) return
-    if (draft.world.type === 'level') region.level = { falls: draft.world.falls, bounds: draft.oob }
+    if (draft.world.type === 'level')
+      region.level = {
+        falls: draft.world.falls,
+        bounds: draft.oob,
+        player: draft.world.player ?? levelPlayer,
+      }
     region.light = draft.light
     region.mist = draft.light.mist
     region.sky = draft.sky
@@ -73,7 +80,7 @@ export function createFileWorlds(game) {
     pools.capture()
     if (draft.brushes.length) {
       sculpt(surface, landscapeSource.ground, surface.heights.slice(), draft.brushes)
-      coverGround(draft, surface, landscapeSource.ground)
+      if (draft.world) coverGround(draft, surface, landscapeSource.ground)
       pools.repaint()
     }
     volume.rebuild()
@@ -92,7 +99,7 @@ export function createFileWorlds(game) {
       differ = (a, b) =>
         Math.abs(array[a * 3] - array[b * 3]) + Math.abs(array[a * 3 + 1] - array[b * 3 + 1]) >
         0.004,
-      sea = draft.world.ground.sea ?? -Infinity,
+      sea = draft.world?.ground.sea ?? -Infinity,
       busy = new Uint8Array(heights.length)
     for (let k = 0; k < stride * grid.zGrid.length - stride; k++)
       for (const n of [k + 1, k + stride]) if (differ(k, n)) busy[k] = busy[n] = 1
@@ -128,30 +135,76 @@ export function createFileWorlds(game) {
     navigation.zones = draft.pois
     return { areas, rest }
   }
+  // What the world's own code adds. It gets the tools the original worlds are built with.
+  function buildCode() {
+    const code = codeOf(draft.world),
+      { part, unused } = createParts(game, draft.changes, region.editing)
+    code?.build?.({ geometry, blocks, platforms, decks, ground: land, part })
+    // Studio lists these itself.
+    if (!region.editing && unused().length)
+      console.warn('Skybound skipped changes to parts that were not built', unused())
+  }
+  // What the player can stand on.
+  function stand(decks) {
+    for (const o of draft.objects) {
+      if (!o.solid) continue
+      const parts = colliders(o)
+      for (const part of parts)
+        platforms.push({ ...part, id: o.id, gate: !!decks && o.style === 'check' && !region.level })
+      // A step made of several parts counts from anywhere on the piece.
+      if (parts.length === 1 || parts[0].deck) decks?.set(o.id, platforms.at(-parts.length))
+    }
+  }
+  function draw(of) {
+    const { world: made } = draft
+    scenery.build(of('Platform', 'Prop', 'Replica'))
+    scenery.shape(of('Terrain'), landscapeSource.ground.material, {
+      terrain: volume.terrain,
+      ground: surface.baseHeight,
+      span: spanOf(region),
+      base: made ? groundOf(made) : 'grass',
+      baseColor: made?.ground.color,
+      baseEffect: made?.ground.effect,
+      made: region.shelf?.made,
+    })
+  }
+  function power(list) {
+    for (const o of list)
+      if (o.kind === 'Flow bolt') lightning(o.x, o.y, o.z)
+      else abilities.put(powerOf[o.kind], o)
+  }
+  // Add what Studio has placed in an original level, once the level itself is built.
+  function extend(extra) {
+    draft = extra
+    const of = (...kinds) => draft.objects.filter((o) => kinds.includes(o.kind))
+    if (
+      draft.brushes.length ||
+      draft.volumes.length ||
+      draft.pools.length ||
+      of('Terrain', 'Land').length
+    ) {
+      landscapeSource.ground.editable()
+      shape()
+    }
+    stand()
+    draw(of)
+    power(of(...pickups))
+    if (!draft.paths.length) return
+    const ctx = paving.image.getContext('2d'),
+      scale = paving.image.width / spanOf(region)
+    ctx.setTransform(scale, 0, 0, scale, paving.image.width / 2, paving.image.height / 2)
+    drawPaths(ctx, draft.paths)
+    paving.needsUpdate = true
+  }
   function build() {
     const of = (...kinds) => draft.objects.filter((o) => kinds.includes(o.kind)),
       decks = new Map()
     // The shared batch needs one mesh. Route gates join it below.
     geometry.box(blocks, 0xffffff, 0, -900, 0, 0.1, 0.1, 0.1)
     const { areas, rest } = places()
-    for (const o of draft.objects) {
-      if (!o.solid) continue
-      const parts = colliders(o)
-      for (const part of parts)
-        platforms.push({ ...part, id: o.id, gate: o.style === 'check' && !region.level })
-      // A step made of several parts counts from anywhere on the piece.
-      if (parts.length === 1 || parts[0].deck) decks.set(o.id, platforms.at(-parts.length))
-    }
-    scenery.build(of('Platform', 'Prop'))
-    scenery.shape(of('Terrain'), landscapeSource.ground.material, {
-      terrain: volume.terrain,
-      ground: surface.baseHeight,
-      span: spanOf(region),
-      base: groundOf(draft.world),
-      baseColor: draft.world.ground.color,
-      baseEffect: draft.world.ground.effect,
-      made: region.shelf?.made,
-    })
+    buildCode()
+    stand(decks)
+    draw(of)
     for (const o of of('Collectible')) {
       const area = navigation.areaAt(o),
         r = new T.Mesh(area.geometry, area.material)
@@ -163,20 +216,13 @@ export function createFileWorlds(game) {
       rings.push(r)
     }
     region.places = rest.total || !areas.length ? [...areas, rest] : areas
-    for (const o of of(...pickups))
-      if (o.kind === 'Flow bolt') lightning(o.x, o.y, o.z)
-      else abilities.put(powerOf[o.kind], o)
+    power(of(...pickups))
     steps(decks)
     portal(of('Portal')[0])
     region.start = start(of('Start')[0])
     region.tour = tour(of('Portal')[0])
     region.paths = draft.paths.map((p) => p.points)
-    region.crates = of(...Object.keys(crates)).map(({ kind, x, y, z }) => ({
-      id: crates[kind],
-      x,
-      y,
-      z,
-    }))
+    region.crates = of('Gear crate')
     tide.loadWorld(worlds[region.worldIndex], draft.puzzle, of('Puzzle piece'))
   }
   function steps(decks) {
@@ -273,6 +319,7 @@ export function createFileWorlds(game) {
   }
   return {
     select,
+    extend,
     height: (x, z) => land(x, z),
     color(x, y, z) {
       cover.paint(x, y, z, top, side)
@@ -287,6 +334,7 @@ export function createFileWorlds(game) {
       geometry.box(blocks, 0xffffff, 0, -900, 0, 0.1, 0.1, 0.1)
       region.places = navigation.zones = []
       region.paths = []
+      buildCode()
       region.start = start(draft.objects.find((o) => o.kind === 'Start'))
       navigation.portalPad = undefined
       tide.load(-1)

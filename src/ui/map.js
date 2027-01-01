@@ -80,6 +80,7 @@ function drawCourse(ctx, place, scale, pos, { atlas, start, route, nextGate, tot
     ctx.lineWidth = width / scale
     ctx.stroke()
   }
+  route = route.filter((p) => !p.gone)
   const along = (stops) => stops.flatMap((p) => [...(p.airLine ?? []), p])
   const done = route.filter((p) => p.order < nextGate)
   line([start, ...along(route)], '#fbf3e240', 7)

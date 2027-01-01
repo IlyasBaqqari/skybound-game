@@ -4,6 +4,7 @@ import { toast } from '../ui/hud.js'
 import { hideFlow } from '../ui/flow-text.js'
 import { play } from '../effects/sound.js'
 import * as T from 'three'
+import { contains } from '../worlds/shared/areas.js'
 
 export function createGates({
   race,
@@ -15,6 +16,7 @@ export function createGates({
   powerState,
   update,
   checkpoints,
+  gateAfter,
   collectRings,
   effects,
   $,
@@ -24,6 +26,8 @@ export function createGates({
   recovery,
   suit,
   takeRing,
+  transition,
+  notice,
 }) {
   const { inside } = collision
   const { requestRespawn } = recovery
@@ -96,6 +100,19 @@ export function createGates({
     if (record) play('best', { delay: 1.2 })
   }
 
+  function win() {
+    race.won = true
+    toast('')
+    $('status').textContent = 'Finished'
+    // Saved before the record changes, so the results can compare against it.
+    race.previousBest = best(session.mode)
+    cheer(race.previousBest > race.elapsed)
+    const firstClear = !race.previousBest
+    finish(session.mode, race.elapsed)
+    if (!journey.ready && session.mode === journey.last) journey.record(race.score)
+    closet.levelReward(courseInfo(session.mode), firstClear)
+  }
+
   function reachGate(p) {
     if (!p || p !== gateAt() || race.won) return
     if (p.kind === 'finish') {
@@ -104,7 +121,7 @@ export function createGates({
         if (!player.swimming || Math.hypot(pos.x - p.x, pos.z - p.z) > p.poolRadius) return
       } else if (!standsOn(p)) return
     }
-    race.nextGate += 4
+    race.nextGate = gateAfter(race.nextGate)
     if (p.kind === 'check') {
       race.checkpoint = p
       race.passed++
@@ -112,23 +129,66 @@ export function createGates({
       update()
       toast((p.hoop ? 'Air checkpoint ' : 'Checkpoint ') + race.passed + ' / ' + checkpoints())
     } else if (p.kind === 'finish') {
-      race.won = true
-      toast('')
-      $('status').textContent = 'Finished'
-      // Saved before the record changes, so the results can compare against it.
-      race.previousBest = best(session.mode)
-      cheer(race.previousBest > race.elapsed)
-      const firstClear = !race.previousBest
-      finish(session.mode, race.elapsed)
-      if (!journey.ready && session.mode === journey.last) journey.record(race.score)
-      closet.levelReward(courseInfo(session.mode), firstClear)
+      win()
     } else {
       play('gate')
       toast('Gate ' + p.order / 4 + ' / ' + gateCount())
     }
   }
 
+  // Platforms that Studio has placed as gates. A checkpoint counts whenever it's reached, and
+  // a finish once every gate before the level's own finish has been.
+  function checkAdded() {
+    for (const o of race.added) {
+      if (o.reached || !over(o)) continue
+      if (o.style === 'finish') {
+        const p = gateAt()
+        if ((p && p.kind !== 'finish') || player.ground?.id !== o.id || !standsOn(player.ground))
+          continue
+        race.nextGate = Infinity
+        return win()
+      }
+      o.reached = true
+      const { x, y, z } = pos
+      race.checkpoint = { x, y, z, heading: player.yaw, order: race.nextGate - 4 }
+      race.passed++
+      play('checkpoint')
+      update()
+      toast('Checkpoint ' + race.passed + ' / ' + checkpoints())
+    }
+  }
+  function over({ x, y, z, w, h, d, yaw }) {
+    const a = T.MathUtils.degToRad(yaw),
+      dx = pos.x - x,
+      dz = pos.z - z
+    return (
+      Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) <= w / 2 + 0.55 &&
+      Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) <= d / 2 + 0.55 &&
+      pos.y >= y + h - 0.1 &&
+      pos.y <= y + h + 4.5
+    )
+  }
+  // Only once the player has been in bounds, so an area over a checkpoint can't send them
+  // back for ever.
+  let within = false
+  function checkBounds() {
+    if (transition.wipe || player.crash) {
+      within = false
+      return
+    }
+    const head = { x: pos.x, y: pos.y + 1.7, z: pos.z },
+      out = race.bounds.some((zone) => contains(zone, pos) || contains(zone, head))
+    if (out && within) {
+      notice('Out of bounds', 1.2)
+      requestRespawn(true)
+    }
+    within = !out
+  }
+
   function checkProgress() {
+    if (race.won) return
+    if (race.bounds.length) checkBounds()
+    if (race.added.length) checkAdded()
     const p = gateAt()
     if (!p || race.won) return
     const turn = p.airLine?.[p.airIndex]

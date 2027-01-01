@@ -260,7 +260,8 @@ export function foothills(level, kit) {
       const x = -142 + i * 13
       platform(x, 18, -70, 4.5, 6, 'masonry', false)
       if (i === 9 || i === 3) continue
-      const g = group(blocks, x + 6.5, 12, -70)
+      const g = group(blocks, x + 6.5, 12, -70),
+        first = blocks.children.length - 1
       mesh(g, archivolt(8.4, 0, 4.2, 1.6, 5), 0xd2b98f, 0, 0, 0)
       box(g, 0xe6ac73, 0, 6, 0, 13, 1.3, 5.8)
       kit.platforms.push({
@@ -272,6 +273,7 @@ export function foothills(level, kit) {
         bottom: 14,
         kind: 'bridge',
       })
+      blocks.userData.linkSurface?.(kit.platforms.at(-1), first)
     }
   } else {
     for (const [x, z, h] of [
@@ -280,9 +282,11 @@ export function foothills(level, kit) {
       [19, -110, 10],
     ]) {
       platform(x, h, z, 11, 10, 'house', false)
+      const first = blocks.children.length
       for (const k of [-1, 1])
         box(blocks, 0xf0faff, x + k * 3, h + 1.5, z, 7, 0.6, 12).rotation.z = -k * 0.47
       kit.platforms.push({ x, y: h + 2.6, z, w: 8, d: 11, kind: 'roof' })
+      blocks.userData.linkSurface?.(kit.platforms.at(-1), first)
     }
   }
   // Optional inside banks cut a corner across two long strides.

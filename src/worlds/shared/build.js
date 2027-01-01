@@ -1,11 +1,14 @@
 import { curves } from '../../core/curves.js'
+import { placeSpares } from '../../progression/spares.js'
 import { worlds } from '../registry.js'
+import players from '../../levels/players.json'
 import { toast } from '../../ui/hud.js'
 
 export function createWorldBuilder({
   closet,
   practiceRuns,
   abilities,
+  equipment,
   transition,
   terrain,
   worldScene,
@@ -20,11 +23,10 @@ export function createWorldBuilder({
   resume,
   edits,
   finds,
-  spares,
   fileWorlds,
 }) {
   const { region, surface } = terrain
-  const { race, session, route, update } = progress
+  const { race, session, route, checkpoints, update } = progress
   const { runs, trials } = practiceRuns
   const { rings } = worldScene
   const { areas, trails, sliceAreas, coinAreas } = collections
@@ -37,6 +39,7 @@ export function createWorldBuilder({
     region.isles = region.worldIndex === 2
     region.limit = region.isles ? 480 : 320
     fileWorlds.select(region.worldIndex)
+    edits?.select(level)
     grid.xGrid = region.wide ? wideGrid : localX
     grid.zGrid = region.wide ? wideGrid : localZ
     grid.stride = grid.xGrid.length
@@ -57,6 +60,8 @@ export function createWorldBuilder({
       for (const a of region.isles ? sliceAreas : coinAreas) a.found = 0
     runs.length = 0
     trials.attempt = null
+    race.added = []
+    race.bounds = []
     race.nextGate = 4
     race.summitStage = 0
     race.summitSave = null
@@ -68,10 +73,13 @@ export function createWorldBuilder({
     closet.hideNotice()
     curves.length = 0
     trials.descent.reset()
-    abilities.reset(level)
+    abilities.reset()
     transition.wipe = 0
     transition.returning = false
     selectWorld(level)
+    const player = level ? players[level] : (region.level?.player ?? null)
+    abilities.setPlayer(player)
+    equipment.lend(player?.gear ?? null, level || worlds[region.worldIndex].id)
     edits?.begin(level)
     worldScene.clearObjects()
     resetRoutes(level)
@@ -96,10 +104,13 @@ export function createWorldBuilder({
     $('map').setAttribute('aria-expanded', 'false')
     if (region.file) landscape.settle()
     else landscape.populate(level)
-    if (!level) spares.refresh()
+    if (!level) placeSpares(abilities, region.worldIndex)
     navigation.refreshAtlas(level)
     worldScene.finishScene()
+    finds.build()
     edits?.apply(level)
+    if (level) document.querySelector('.segments').innerHTML = '<b></b>'.repeat(checkpoints() + 1)
+    abilities.settle()
     $('score').disabled = !!session.mode
     $('score').title = session.mode
       ? 'Level rings'

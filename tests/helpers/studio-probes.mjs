@@ -25,6 +25,16 @@ export function instrumentStudio(page) {
       runner(){return {x:pos.x,y:pos.y,z:pos.z,swimming:player.swimming,bed:(surface.land??height)(pos.x,pos.z)}},
       flooded(){let n=0;for(let i=0;i<surface.grid.stride*surface.grid.zGrid.length;i++)n+=surface.flooded[i];return n},
       burning(){return !!player.crash?.burning},
+      // What the player has here, and when each pickup is back.
+      kit(){return {slots:abilities.slots,stack:[...abilities.stack],lent:abilities.borrowed?.kind??null,
+        badges:['jump','dash','surf'].map(k=>abilities.owns(k)?abilities.level(k):0),
+        gear:equipment.current,choice:equipment.available,waits:abilities.items.map(p=>p.held?'held':+p.cooldown.toFixed(1))}},
+      // Step onto a spot for a moment, with the game run by hand.
+      touch(x,y,z){pos.set(x,y,z);player.vx=player.vy=player.vz=0;for(let i=0;i<6;i++)step(1/120)},
+      restart(){build(session.mode)},
+      // Where an original level starts, and its gates in order.
+      course(){return [race.start,...route.filter(p=>p.order%4===0&&!p.gone)].map(p=>[p.x,p.y,p.z,p.heading??0])},
+      fail(){spawn()},
       // Where the editor looks from, taken from the next picture it draws.
       lookout(){return new Promise(done=>{
         const {scene}=display,was=scene.onBeforeRender
@@ -75,6 +85,21 @@ export function instrumentStudio(page) {
       },
       place(){return navigation.resolveArea?.(undefined,pos)?.name},
       boxes(){return platforms.map(({x,y,z,w,d,bottom})=>({x,y,z,w,d,bottom}))},
+      // The outer edges of the scenery drawn inside a box, to the centimetre.
+      drawn(low,high){
+        const least=[Infinity,Infinity,Infinity],most=[-Infinity,-Infinity,-Infinity],at=pos.clone()
+        display.scene.updateMatrixWorld()
+        display.scene.traverseVisible(o=>{
+          if(!o.userData.pieces)return
+          const spots=o.geometry.attributes.position
+          for(let i=0;i<spots.count;i++){
+            const p=at.fromBufferAttribute(spots,i).applyMatrix4(o.matrixWorld).toArray()
+            if(p.some((n,k)=>n<low[k]||n>high[k]))continue
+            p.forEach((n,k)=>{least[k]=Math.min(least[k],n);most[k]=Math.max(most[k],n)})
+          }
+        })
+        return least[0]===Infinity?[]:[...least,...most].map(n=>+n.toFixed(2))
+      },
       solid(x,z){return platforms.some(p=>p.kind!=='tree'&&collision.inside(p,{x,z}))},
       deck(x,z){return platforms.find(p=>p.x===x&&p.z===z)?.y}
     }

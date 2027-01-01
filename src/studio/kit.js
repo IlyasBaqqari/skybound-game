@@ -3,7 +3,7 @@ import { outfitStarts } from '../cosmetics/outfits.js'
 import { stillOrb } from '../effects/orb.js'
 import { types as powerTypes } from '../player/abilities.js'
 import { worlds } from '../worlds/registry.js'
-import { crates, markers, powerOf, rules, tokens } from '../worlds/format/format.js'
+import { markers, powerOf, rules, tokens } from '../worlds/format/format.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeCrate } from '../cosmetics/crate.js'
 import { portalLight } from '../worlds/shared/portal-light.js'
@@ -97,13 +97,12 @@ export function createKit(game) {
       const tint = new T.Color(0xffad32)
       portalLight(group).set({ ready: true, inner: 1, outer: 0, tint })
       arrow(0.6, 0.8, 0x44ffed)
-    } else if (crates[kind]) {
+    } else if (kind === 'Gear crate') {
       const { crate } = makeCrate()
       crate.scale.setScalar(0.85)
       crate.position.y = 0.55
       crate.castShadow = true
       group.add(crate)
-      // Each holds something else, so say which without opening it.
       add(new T.CylinderGeometry(1.1, 1.2, 0.08, 32), 0xffd45c, 0.04, 0.5)
     } else if (kind === 'Route step') {
       // The gate is drawn with the course. This shows the space that counts,
@@ -148,6 +147,9 @@ export function createKit(game) {
       // Levels are timed courses. New ones are files, like worlds.
       level = !!session.mode || file?.type === 'level'
     $('rules').hidden = !!session.mode
+    // A level gives its own powers and gear, so a playtest has none to choose.
+    $('playerTab').hidden = !level
+    $('playPowers').hidden = $('playGear').hidden = level
     $('practice').hidden = $('levelBox').hidden = !session.mode
     const name = level ? 'Level' : 'World'
     $('worldHeading').textContent = name

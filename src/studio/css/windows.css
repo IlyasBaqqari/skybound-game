@@ -542,13 +542,15 @@ dialog.small {
   }
 }
 
-/* World order and presets: a row each. */
+/* World order, music and presets: a row each. */
 #orderState,
+#musicState,
 #presetState,
 #mapCount {
   color: var(--soft);
 }
 .orderCard,
+.musicRow,
 .presetRow {
   display: flex;
   align-items: flex-start;
@@ -603,6 +605,22 @@ dialog.small {
 }
 #presetNew input {
   flex: 1;
+}
+.musicRow {
+  align-items: center;
+  padding: 10px;
+}
+.musicRow > button {
+  min-width: 64px;
+}
+.musicRow > div {
+  flex: 1;
+  min-width: 0;
+}
+.musicRow small {
+  display: block;
+  margin: 4px 0 0 2px;
+  color: var(--soft);
 }
 .presetRow {
   align-items: center;

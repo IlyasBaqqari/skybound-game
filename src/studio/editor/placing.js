@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { play } from '../../effects/sound.js'
 import { catalog, gameplay, solidKinds } from '../assets.js'
-import { objectLimit, pickupName, singles } from '../../worlds/format/format.js'
+import { crateName, objectLimit, pickupName, singles } from '../../worlds/format/format.js'
 import { isHollow } from '../../worlds/format/land-pieces.js'
+import { items } from '../../player/equipment.js'
 import { scatterSpots } from '../groups.js'
 import { trainingRoute } from '../routes.js'
 
@@ -171,6 +172,12 @@ export function createPlacing(studio) {
     placed()
     if (repeat) chooseVariant(saved, 'Group')
   }
+  // What a new crate gives until you choose: something the world doesn't have yet.
+  function nextGear() {
+    const all = Object.keys(items),
+      given = studio.everything().map((o) => o.item)
+    return all.find((item) => !given.includes(item)) ?? all[0]
+  }
   function place(point, repeat) {
     if (studio.asset === 'Group') return placeGroup(point, repeat)
     if (studio.asset === 'Out of bounds') return studio.areas.drop(point)
@@ -249,6 +256,10 @@ export function createPlacing(studio) {
       if (group && wanted.turn)
         o.yaw = def.solid ? Math.floor(Math.random() * 4) * 90 : Math.round(Math.random() * 72) * 5
       if (group === undefined) delete o.group
+      if (kind === 'Gear crate') {
+        o.item = nextGear()
+        o.name = crateName(o.item)
+      }
       if (kind === 'Terrain' || kind === 'Land') {
         if (group) o.seed = randomSeed()
         else o.seed ??= randomSeed()

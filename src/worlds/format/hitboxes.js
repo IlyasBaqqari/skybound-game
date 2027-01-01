@@ -1,4 +1,6 @@
+import * as T from 'three'
 import { matter } from '../../core/art.js'
+import { undersideOf } from '../../core/open-decks.js'
 
 // Works out what the runner can touch on a piece: a few solid shapes with flat faces that
 // fit round its model. angled-shapes.js in the player folder does the sums during play.
@@ -282,4 +284,71 @@ export function placeShape({ faces, box }, turn, { x, y, z }) {
     // Its top reads as a slope, like land. Otherwise it is a level deck.
     sloped: sloped || undefined,
   }
+}
+
+// A collider built by code, taken from `anchor` to a new place, size and turn. It moves
+// exactly as what is drawn does.
+export function carry(p, anchor, { to = anchor, scale = [1, 1, 1], turn = [0, 0, 0] }) {
+  const [ax, ay, az] = anchor,
+    [sx, sy, sz] = scale,
+    [pitch, yaw, roll] = turn.map(T.MathUtils.degToRad),
+    m = new T.Matrix4().makeRotationFromEuler(new T.Euler(pitch, yaw, roll, 'YXZ')).elements,
+    rows = [0, 4, 8, 1, 5, 9, 2, 6, 10].map((n) => m[n]),
+    // Something solid to the ground stops where it was built, as what is drawn does.
+    floor = undersideOf(p) ?? min(ay, p.y - 0.35),
+    top = (p.y - ay) * sy,
+    bottom = (floor - ay) * sy,
+    at = { x: to[0], y: to[1], z: to[2] },
+    rest = { ...p }
+  delete rest.faces
+  delete rest.sloped
+  const round = p.radius && !p.faces
+  if (round && !pitch && !roll && abs(sx - sz) < 1e-6) {
+    const x = (p.x - ax) * sx,
+      z = (p.z - az) * sz
+    return {
+      ...rest,
+      x: at.x + rows[0] * x + rows[2] * z,
+      y: at.y + top,
+      z: at.z + rows[6] * x + rows[8] * z,
+      w: p.w * sx,
+      d: p.d * sz,
+      radius: p.radius * sx,
+      bottom: at.y + bottom,
+    }
+  }
+  delete rest.radius
+  let shape
+  if (p.faces) {
+    const faces = new Float64Array(p.faces.length)
+    for (let i = 0; i < faces.length; i += 4) {
+      const [a, b, c, far] = p.faces.slice(i, i + 4),
+        n = [a / sx, b / sy, c / sz],
+        long = hypot(...n)
+      faces.set([...n.map((v) => v / long), (far - a * ax - b * ay - c * az) / long], i)
+    }
+    const across = (v, from, by, half) => [(v - from - half) * by, (v - from + half) * by],
+      [left, right] = across(p.x, ax, sx, p.w / 2),
+      [back, front] = across(p.z, az, sz, p.d / 2)
+    shape = { faces, box: [left, bottom, back, right, top, front] }
+  } else {
+    const corners = round
+      ? Array.from({ length: 24 }, (_, i) => {
+          const a = (i * Math.PI) / 12
+          return [p.radius * cos(a), p.radius * Math.sin(a)]
+        })
+      : [
+          [-p.w / 2, -p.d / 2],
+          [p.w / 2, -p.d / 2],
+          [p.w / 2, p.d / 2],
+          [-p.w / 2, p.d / 2],
+        ]
+    shape = prism(
+      corners.map(([x, z]) => [(p.x + x - ax) * sx, (p.z + z - az) * sz]),
+      bottom,
+      top,
+    )
+  }
+  const { faces, sloped, ...box } = placeShape(shape, rows, at)
+  return { ...rest, ...box, ...(faces && { faces }), ...(sloped && { sloped }) }
 }

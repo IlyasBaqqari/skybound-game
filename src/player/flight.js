@@ -105,7 +105,7 @@ export function createFlight({
     const item = equipment.current
     if (item === 'glider') toggleGlider()
     else if (item === 'wingsuit') useWingsuit()
-    else refuse(session.mode ? 'No equipment on this course' : 'No equipment selected', 0.8)
+    else refuse(equipment.inLevel ? 'No equipment in this level' : 'No equipment selected', 0.8)
   }
 
   function useWingsuit() {
@@ -192,7 +192,7 @@ export function createFlight({
   }
 
   // A power chain keeps the suit folded, so it can't cut in between two powers.
-  const chaining = () => session.mode && abilities.trialSlots > 1 && abilities.stack.length > 0
+  const chaining = () => abilities.inLevel && abilities.slots > 1 && abilities.stack.length > 0
 
   // A ready suit opens by itself at the top of a jump into open air. Hops between
   // decks leave it folded.

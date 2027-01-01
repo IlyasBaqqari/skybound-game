@@ -217,6 +217,7 @@ export function trial(level, kit) {
                 ? mint
                 : ink
       const g = group(blocks, prev.x, prev.y + 0.094, prev.z)
+      if (prev !== start) blocks.userData.attachPart?.(prev, g)
       g.rotation.y = prev.heading
       const half = prev === start ? 6 : prev.w / 2
       chevron(g, tint, 0, -half * 0.56, 0.62, 1.61, 0.05, 0.39, 0.51)

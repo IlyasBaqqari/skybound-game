@@ -5,6 +5,7 @@ import { pickupSound } from '../../progression/collectibles.js'
 import { tokenCalled } from '../../worlds/format/format.js'
 import music from '../../worlds/music.json'
 import { blank, readAudio } from '../project.js'
+import { titleOf } from '../tracks.js'
 
 // Settings of the whole scene: light, collectibles and sound.
 export function createSettings(studio) {
@@ -61,7 +62,18 @@ export function createSettings(studio) {
   }
   // The music that plays here, whether it was chosen or comes with the environment.
   const songId = () => studio.draft.track ?? usualMusic(climate(), isLevel()),
-    songName = () => studio.music?.name ?? music.tracks[songId()].title
+    songName = () => studio.music?.name ?? music.tracks[songId()]?.title ?? 'Removed'
+  // The game's tracks, as they are now.
+  function listSongs() {
+    for (const option of $('song').querySelectorAll('[data-track]')) option.remove()
+    for (const [id, { title }] of Object.entries(music.tracks))
+      if (id !== 'none') {
+        const option = new Option(title, id)
+        option.dataset.track = id
+        $('noSong').before(option)
+      }
+  }
+  listSongs()
   function syncSound() {
     const { draft, music: file } = studio
     region.ambience = draft.ambience ?? null
@@ -78,7 +90,7 @@ export function createSettings(studio) {
     $('song').value = file ? 'own' : (draft.track ?? '')
     $('trackName').textContent = songName()
     $('preview').disabled = !file && songId() === 'none'
-    $('remove').hidden = $('trimField').hidden = !file
+    $('remove').hidden = $('trimField').hidden = $('keepSong').hidden = !file
     $('volume').value = studio.draft.volume
     $('loop').checked = studio.draft.loop
     $('trim').checked = studio.draft.trim ?? true
@@ -109,6 +121,26 @@ export function createSettings(studio) {
     } catch (e) {
       notify(e.message)
     }
+  }
+  $('keepSong').onclick = async () => {
+    const { name, url } = studio.music,
+      id = studio.level
+    $('keepSong').disabled = true
+    notify('Adding ' + name)
+    try {
+      const track = await studio.files.addTrack(titleOf(name), await (await fetch(url)).blob())
+      if (id === studio.level && studio.music?.url === url) {
+        change()
+        studio.music = null
+        studio.draft.track = track
+      }
+      listSongs()
+      syncSound()
+      notify('Added to the game. Save to use it here')
+    } catch (e) {
+      notify('Not added · ' + e.message)
+    }
+    $('keepSong').disabled = false
   }
   $('remove').onclick = () => {
     change()
@@ -166,5 +198,5 @@ export function createSettings(studio) {
     studio.draft.light = { ...blank().light, mist: studio.draft.light.mist }
     refresh()
   }
-  Object.assign(studio, { syncSound, songName, light })
+  Object.assign(studio, { listSongs, syncSound, songName, light })
 }

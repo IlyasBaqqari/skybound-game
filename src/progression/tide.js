@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { flagsOf } from '../worlds/format/format.js'
 import { surfTrail } from '../effects/surf-trail.js'
 import { beacon, beaconParticles, beamStrength, drawBeacon } from '../effects/beacons.js'
 import { particlePool } from '../effects/particles.js'
@@ -63,6 +64,7 @@ export function createTide(
   capacity,
   onComplete,
   turnsAway,
+  waits,
   light,
   speedAura,
   collect,
@@ -272,7 +274,7 @@ export function createTide(
     if (!puzzle) {
       const orb = createOrb('surf', gold)
       root.add(orb.mesh)
-      return { root, icon: orb.mesh, orb, i, rest: 0, essential: false }
+      return { root, icon: orb.mesh, orb, i, rest: 0 }
     }
     const icon = jigsaw.meshes[i],
       aura = createAura(),
@@ -290,7 +292,7 @@ export function createTide(
     auraTone = new T.Color(),
     foot = new T.Vector3()
   const fx = surfTrail(scene, light, speedAura)
-  const ready = (o) => o.rest <= 0 && !turnsAway('surf')
+  const ready = (o) => !o.held && o.rest <= 0 && !turnsAway('surf')
   let drawn = 0
   function keep(i) {
     if (theme.progress) {
@@ -356,10 +358,11 @@ export function createTide(
       }
     },
     clearTrail: fx.reset,
-    // Studio edits every piece, so it shows the ones already found too.
+    // Studio edits every piece, so it shows the ones already found too, and every yellow orb.
     showPieces(show, found = false) {
       for (const o of items)
-        if (o.piece)
+        if (!o.piece) found && o.orb.show(true, false, 0, 1)
+        else
           o.root.visible =
             show && o.i < theme.sites?.length && (found || !(theme.bits & (1 << o.i)))
     },
@@ -369,6 +372,7 @@ export function createTide(
       for (const o of found) o.root.visible = false
       return () => {
         for (const o of found) o.root.visible = true
+        for (const o of items) o.orb?.show(true, false, 0, 1)
       }
     },
     // A world file's puzzle. Pieces are saved by id, so their order can change.
@@ -420,10 +424,11 @@ export function createTide(
       // The flag courses and ramps can't be finished without theirs. The shoals are a shortcut.
       for (const [i, p] of [...shoals, ...buoys].entries()) {
         const item = items[i + 12]
-        item.essential = i >= shoals.length
+        Object.assign(item, flagsOf({ essential: i >= shoals.length }))
         item.root.position.set(p.x, p.y + 1.5, p.z)
         item.root.visible = true
         item.rest = 0
+        item.held = false
       }
     },
     step(dt, pos, onSea, running, canCollect, collectRun) {
@@ -437,7 +442,7 @@ export function createTide(
           o.rest -= dt
           continue
         }
-        if (!canCollect || !o.root.visible) continue
+        if (!canCollect || !o.root.visible || waits(o)) continue
         const v = o.root.position
         if (Math.abs(pos.y + 1 - v.y) > 1.86 || hypot(pos.x - v.x, pos.z - v.z) > 1.47) continue
         if (o.piece) {
@@ -470,7 +475,8 @@ export function createTide(
         if (!o.root.visible) continue
         o.icon.position.y = 0.19 * sin(time * 2.7 + o.i)
         if (o.orb) {
-          o.orb.show(ready(o), false, time, frame)
+          if (waits(o)) o.orb.mesh.visible = false
+          else o.orb.show(ready(o), false, time, frame)
           continue
         }
         const dist = pos.distanceTo(o.root.position)

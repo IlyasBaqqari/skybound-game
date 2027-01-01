@@ -136,7 +136,7 @@ export function createWater({ scene, session, region, surface }) {
  float haze=max(1.-exp(-air*air),hazy?smoothstep(418.,717.,d):0.);
  color=mix(color,horizon,haze);alpha=mix(alpha,1.,haze);
  #ifdef POOL
- float seen=exp(-.85*murk*v/max(.2,1.-low))*(1.-alpha);
+ float seen=exp(-24.*murk*v/max(.2,1.-low))*(1.-alpha);
  vec3 tone=mix(mix(shoal,pool,smoothstep(0.,4.,v)),deep,1.-exp(-.2*max(0.,v-3.)));
  color=mix(tone,color,alpha/(1.-seen));alpha=1.-seen;
  #endif
@@ -146,7 +146,8 @@ export function createWater({ scene, session, region, surface }) {
  }`,
   })
   // art.js tints what lies below the sea, but a pool can sit at any height, so its own
-  // surface does the hiding.
+  // surface does the hiding. It only knows the depth right below it, so it hides the bed
+  // quickly. Otherwise steep banks show through at the near edge.
   const poolMaterial = waterMaterial.clone()
   poolMaterial.uniforms = waterMaterial.uniforms
   poolMaterial.defines = { POOL: '' }
@@ -378,9 +379,22 @@ export function createWater({ scene, session, region, surface }) {
   function deepWater(x, z) {
     return wet(x, z) && waterAt(x, z) - height(x, z) >= SWIM_DEPTH
   }
+  // Draw one picture. With the eyes in a pool there is no surface in front of them to hide
+  // anything, so the world is filled to the pool's level instead of the sea's.
+  function drawFrom({ x, y, z }, draw) {
+    // It looks for the ground up to 1.3 m above the feet, so take that off for eyes.
+    const body = surface.liquidAt?.(x, z, y - 1.3)
+    if (body?.kind !== 'Water' || body.natural || y >= body.level) return draw()
+    const [level, lake] = sea
+    sea[0] = sea[1] = body.level
+    draw()
+    sea[0] = level
+    sea[1] = lake
+  }
   return {
     waterMaterial,
     poolMaterial,
+    drawFrom,
     waterMesh,
     waterAt,
     seaLevel,

@@ -14,6 +14,7 @@ function createCrate(scene) {
   scene.add(root)
   const { crate } = makeCrate()
   crate.scale.setScalar(0.85)
+  crate.position.y = 1.35
   const beam = beacon(0xffd45c, 0.8)
   const motes = particlePool(root, beaconParticles)
   root.add(crate, beam)
@@ -31,7 +32,7 @@ function createCrate(scene) {
 }
 
 // Equipment waiting to be found: the paraglider on the Highland summit, the wingsuit on
-// Sunspire, and whatever crates a world file has.
+// Sunspire, and whatever crates Studio has added or a world file has.
 export function createFinds({
   scene,
   equipment,
@@ -41,14 +42,15 @@ export function createFinds({
   platforms,
   onFind,
 }) {
-  // Most worlds have one crate at most, so another is only made for a world with two.
-  const crates = [createCrate(scene)]
-  let waiting = []
+  const crates = []
+  // Every crate in the world, and the ones still to be opened.
+  let gear = [],
+    waiting = []
   // The wingsuit waits near the end of Sunspire's launch deck, facing the hoops.
   function original() {
-    if (!region.worldIndex) return [{ id: 'glider', ...mountainPath.at(-1) }]
+    if (!region.worldIndex) return [{ item: 'glider', ...mountainPath.at(-1) }]
     const deck = region.worldIndex === 1 && platforms.find((p) => p.sailRun === 'Sunwake')
-    return deck ? [{ id: 'wingsuit', x: deck.x + deck.w / 2 - 4.5, y: deck.y, z: deck.z }] : []
+    return deck ? [{ item: 'wingsuit', x: deck.x + deck.w / 2 - 4.5, y: deck.y, z: deck.z }] : []
   }
   function spots() {
     if (session.mode || region.level) return []
@@ -56,33 +58,50 @@ export function createFinds({
     // While a world is being edited, Studio draws its own.
     return region.editing ? [] : region.crates
   }
+  function add({ item, x, y, z }) {
+    const { root, draw } = (crates[gear.length] ??= createCrate(scene))
+    root.position.set(x, y, z)
+    gear.push({ item, x, y, z, root, draw })
+  }
   return {
+    add,
+    build() {
+      gear = []
+      spots().forEach(add)
+    },
+    // Everything Studio can move.
+    get gear() {
+      return gear
+    },
+    // Take away the ones added after the first few.
+    trim(count) {
+      gear.length = count
+    },
     place() {
       for (const { root } of crates) root.visible = false
-      waiting = spots()
-        // A playtest starts with everything, and its crates still have to open.
-        .filter(({ id }) => !equipment.owns(id) || (region.file && region.studio))
-        .map(({ id, x, y, z }, i) => {
-          const crate = (crates[i] ??= createCrate(scene))
-          crate.root.position.set(x, y, z)
-          crate.root.visible = true
-          return { id, crate }
-        })
+      // A playtest can start with everything, and its crates still have to open.
+      waiting = gear.filter(({ item, y }) => y > -9999 && (region.studio || !equipment.owns(item)))
+      for (const { root, x, y, z } of waiting) {
+        root.position.set(x, y, z)
+        root.visible = true
+      }
     },
     get waiting() {
-      return waiting.length ? items[waiting[0].id] : null
+      return waiting.length ? items[waiting[0].item] : null
     },
     step(pos, grounded) {
       if (!waiting.length || !grounded) return
-      const found = waiting.find(({ crate }) => pos.distanceTo(crate.root.position) <= 2.4)
+      const found = waiting.find(({ root }) => pos.distanceTo(root.position) <= 2.4)
       if (!found) return
-      waiting = waiting.filter((w) => w !== found)
-      found.crate.root.visible = false
-      if (!equipment.find(found.id)) equipment.select(found.id)
-      onFind(found.id)
+      const { item } = found
+      // Any others with the same thing inside have nothing more to give.
+      for (const { root } of waiting.filter((w) => w.item === item)) root.visible = false
+      waiting = waiting.filter((w) => w.item !== item)
+      if (!equipment.find(item)) equipment.select(item)
+      onFind(item)
     },
     draw(time, pos) {
-      for (const { crate } of waiting) crate.draw(time, pos)
+      for (const crate of waiting) crate.draw(time, pos)
     },
   }
 }

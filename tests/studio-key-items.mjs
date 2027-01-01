@@ -26,22 +26,26 @@ try {
   await click('library')
   assert.equal(await get('category').getByText('Gameplay').count(), 0)
   await get('search').fill('paraglider')
-  await get('tiles').locator('[data-asset="Paraglider crate"]').waitFor()
+  await get('tiles').locator('[data-asset="Gear crate"]').waitFor()
   await click('keyTab')
   assert.deepEqual(await get('keyCards').locator('h3').allTextContents(), [
     'Essentials',
-    'Gear crates',
+    'Gear',
     'Collectibles and powers',
     'Puzzle',
   ])
   await shot('key-items')
-  await put('Paraglider crate', 640, 470)
-  await put('Wingsuit crate', 760, 470)
-  await click('keyTab')
-  // There is only one of each, so its card leads to it.
-  assert.equal(await card('Wingsuit crate').locator('small').textContent(), 'Placed')
-  await card('Paraglider crate').click()
+  // A crate gives whatever is picked for it, starting with something the world doesn't have.
+  await put('Gear crate', 640, 470)
+  assert.equal(await get('gearItem').inputValue(), 'glider')
+  await put('Gear crate', 760, 470)
+  assert.equal(await get('gearItem').inputValue(), 'wingsuit')
+  await get('gearItem').selectOption('glider')
   assert.match(await get('objectName').textContent(), /Paraglider crate/i)
+  await get('gearItem').selectOption('wingsuit')
+  assert.match(await get('objectName').textContent(), /Wingsuit crate/i)
+  await click('keyTab')
+  assert.equal(await card('Gear crate').locator('small').textContent(), '2 placed')
   await shot('gear-crates')
   await put('Collectible', 700, 560)
   await click('keyTab')
@@ -58,6 +62,8 @@ try {
   assert.equal(await get('essential').isChecked(), false)
   await get('essential').check()
   await get('fullCharge').check()
+  assert.equal(await get('needsBadge').isChecked(), false)
+  await get('needsBadge').check()
   await shot('power-flags')
   // A run has no charge to lend, and neither means anything to a collectible.
   await put('Run', 880, 500)
@@ -69,10 +75,10 @@ try {
   assert.equal(await get('powerFlags').isVisible(), false)
   await save()
   assert.deepEqual(
-    file().pickups.map(({ kind, essential, fullCharge }) => [kind, essential, fullCharge]),
+    file().pickups.map(({ kind, essential, fullCharge, needsBadge }) => [kind, essential, fullCharge, needsBadge]),
     [
-      ['Jump', true, true],
-      ['Run', undefined, undefined],
+      ['Jump', true, true, true],
+      ['Run', undefined, undefined, undefined],
     ],
   )
   assert.deepEqual(
@@ -97,6 +103,18 @@ try {
     ],
   })
   await open('Highland Park')
+  // A world that comes with the game lists its own crate and puzzle pieces here too.
+  await click('keyTab')
+  assert.equal(await card('Gear crate').locator('small').textContent(), '1 placed')
+  assert.equal(await get('pieceList').locator('button').count(), 8)
+  assert.equal(await get('puzzleFields').isVisible(), false)
+  await shot('key-items-highland')
+  await get('pieceList').locator('button').first().click()
+  await get('inspector').waitFor()
+  await click('sceneTab')
+  await row('Paraglider crate').click()
+  assert.equal(await get('gearItem').inputValue(), 'glider')
+  await shot('highland-crate')
   await open('Keys')
   await click('spawn')
   await page.locator('#guideCard[open]').waitFor()

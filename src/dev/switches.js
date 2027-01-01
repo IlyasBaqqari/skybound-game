@@ -224,11 +224,11 @@ export const switches = {
 }
 
 // Keeping the gauge full is a cheat, not a game rule, so it stays out here.
-export function connectSwitches(abilities, spares) {
+export function connectSwitches(abilities) {
   // Unlocking or locking the powers changes which pickups belong in the world.
   let locked = mechanics.storage.needsPuzzle
   afterApply = () => {
-    if (locked !== mechanics.storage.needsPuzzle) spares.refresh()
+    if (locked !== mechanics.storage.needsPuzzle) abilities.settle()
     locked = mechanics.storage.needsPuzzle
   }
   const tick = abilities.tick

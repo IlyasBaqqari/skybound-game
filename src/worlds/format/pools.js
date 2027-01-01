@@ -82,7 +82,7 @@ export function createPools(game, volume, getDraft) {
   function capture() {
     seeds = surface.flooded.slice()
     repaint()
-    surface.liquidAt = (x, z) => bodyAt(x, z, playing ? actor.pos.y : undefined)
+    surface.liquidAt = (x, z, feet = playing ? actor.pos.y : undefined) => bodyAt(x, z, feet)
     region.lavaAt = (x, z) => {
       const body = surface.liquidAt(x, z)
       return body?.kind === 'Lava' ? body.level : undefined

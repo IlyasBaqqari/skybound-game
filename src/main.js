@@ -40,7 +40,6 @@ import { createUiSounds } from './ui/ui-sounds.js'
 import { createVolumeSliders } from './ui/volume-sliders.js'
 import { createEquipment } from './player/equipment.js'
 import { createFinds } from './progression/finds.js'
-import { createSpares } from './progression/spares.js'
 import { createKit } from './ui/gear.js'
 import { Abilities } from './player/abilities.js'
 import { FollowCamera, baseFov } from './core/camera.js'
@@ -176,7 +175,7 @@ const terrain = createTerrain({ scene, session, region })
 const { mountain, surface, water, park, fieldFloor, seaFloor } = terrain
 const { height } = surface
 const progress = createProgress(session)
-const { race, route, airSchool, gateCount, checkpoints, update } = progress
+const { race, route, airSchool, gateCount, checkpoints, gateAfter, update } = progress
 
 const { waterMaterial } = water
 
@@ -216,7 +215,7 @@ const transition = { wipe: 0, returning: false, pendingLevel: null, pendingGuide
 
 const gear = flightGear(chest, runner, paint, avatar.limbs)
 const { suit, canopy, dome } = gear
-const equipment = createEquipment(session)
+const equipment = createEquipment()
 const bolts = []
 
 // Flow is banked separately from the current chain and from pickup cooldowns.
@@ -231,14 +230,14 @@ const tide = createTide(
     resetInput()
   },
   () => abilities.capacity,
-  () => spares.refresh(),
+  () => abilities.settle(),
   (kind) => abilities.turnsAway(kind),
+  (item) => abilities.waits(item),
   avatar.light,
   avatar.speedAura,
   (at, tint) => collect.take(at, tint, 'piece'),
   { camera, inside: () => firstPerson.on },
 )
-const spares = createSpares({ region: terrain.region, session, abilities })
 const powerGlow = createPowerGlow(avatar.body, () => firstPerson.on)
 abilities.onTake = powerGlow.take
 const chargeFX = chargeEffect(runner, avatar.body, avatar.light, createBoom(scene))
@@ -301,7 +300,7 @@ const navigation = createNavigation({
 })
 const input = createControls({ powerState, player, pos, abilities, $, session })
 const { cancelHold, resetInput, resume, keys, controls, forwardPress } = input
-const kit = createKit({ equipment, abilities, tide, actor, session, suit })
+const kit = createKit({ equipment, abilities, tide, actor, suit })
 const {
   portal,
   closet,
@@ -372,6 +371,7 @@ const recovery = createRecovery({
   region,
   mountain,
   race,
+  gateAfter,
   powerState,
   resetInput,
   effects,
@@ -465,6 +465,9 @@ const gates = createGates({
   recovery,
   suit,
   takeRing,
+  transition,
+  notice,
+  gateAfter,
 })
 const { withinDeck, nearDeck } = gates
 const { dashPath, plotDash, dashStep, dashTilt } = createDash({
@@ -940,6 +943,7 @@ createVolumeSliders($)
 const { animate, render } = createRender({
   actor,
   region,
+  water,
   progress,
   display,
   rings,
@@ -1029,11 +1033,13 @@ const fileWorlds = createFileWorlds({
   paving,
   actor,
   navigation,
+  decks,
 })
 const { build: buildWorld } = createWorldBuilder({
   closet,
   practiceRuns,
   abilities,
+  equipment,
   transition,
   terrain,
   worldScene,
@@ -1056,12 +1062,18 @@ const { build: buildWorld } = createWorldBuilder({
         abilities,
         bolts,
         tide,
+        finds,
         region,
         collision,
         navigation,
+        session,
+        race,
+        route,
+        rings,
+        collectible: decks.collectible,
+        fileWorlds: () => fileWorlds,
       }),
   finds,
-  spares,
   fileWorlds,
 })
 
@@ -1110,7 +1122,6 @@ async function devTools(options) {
       abilities,
       equipment,
       finds,
-      spares,
       tide,
       avatar,
       gear,
@@ -1250,7 +1261,6 @@ if (inStudio) {
       abilities,
       devTools,
       finds,
-      spares,
       equipment,
       trials,
       course: levelCourse,

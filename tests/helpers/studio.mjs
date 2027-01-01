@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'vite'
+import { prepareTrack } from '../../tools/sounds/track.js'
 import { launchBrowser } from './browser.mjs'
 import { instrumentStudio } from './studio-probes.mjs'
 
@@ -33,7 +34,9 @@ export async function openStudio({ viewport = { width: 1390, height: 860 } } = {
       errors.push(m.text().slice(0, 500))
       console.error(errors.at(-1))
     })
-    const files = await keepFiles(page)
+    const codes = {},
+      given = [],
+      { files, levels } = await keepFiles(page, codes, given)
     await instrumentStudio(page)
     await page.goto('http://127.0.0.1:' + server.httpServer.address().port)
     const root = page.locator('#studio'),
@@ -46,6 +49,9 @@ export async function openStudio({ viewport = { width: 1390, height: 860 } } = {
       click,
       errors,
       files,
+      levels,
+      codes,
+      given,
       async shot(name) {
         if (process.env.SHOTS)
           await page.screenshot({ path: 'test-artifacts/studio-' + name + '.jpg', scale: 'css' })
@@ -109,16 +115,20 @@ export async function findInScene(get, text, index = 0) {
 }
 
 // Answers Studio's file requests as its server does.
-async function keepFiles(page) {
-  const files = {}
+// `codes` holds the text of any code a test's worlds stand on, by name, and `given` what was
+// saved for the original levels.
+async function keepFiles(page, codes, given) {
+  const files = {},
+    levels = {}
   let progression = await readFile('src/worlds/progression.json', 'utf8')
   const presets = await readFile('src/studio/presets.json', 'utf8')
-  await page.route('**/__studio/**', (route) => {
+  const songs = {}
+  await page.route('**/__studio/**', async (route) => {
     const request = route.request(),
       name = new URL(request.url()).pathname.split('/').pop()
     if (request.method() === 'GET')
       return route.fulfill({
-        body: name === 'presets' ? presets : JSON.stringify({ files, progression }),
+        body: name === 'presets' ? presets : JSON.stringify({ files, levels, progression }),
       })
     if (name === 'progression') {
       const { value, was } = request.postDataJSON()
@@ -126,14 +136,38 @@ async function keepFiles(page) {
       progression = JSON.stringify(value)
       return route.fulfill({ body: progression })
     }
+    if (name === 'track') {
+      const id = new URL(request.url()).searchParams.get('id')
+      try {
+        const { mp3, list } = await prepareTrack(request.postDataBuffer())
+        songs[id] = mp3
+        return route.fulfill({ body: JSON.stringify(list) })
+      } catch (e) {
+        return route.fulfill({ status: 500, body: e.message })
+      }
+    }
+    if (name === 'tracks') return route.fulfill({ body: '' })
     // An original's choice of music only has to last for the visit.
     if (name === 'music') return route.fulfill({ body: '' })
+    // The same goes for what an original level gives the player.
+    if (name === 'player') {
+      given.push(request.postDataJSON())
+      return route.fulfill({ body: '' })
+    }
     if (name === 'remove') {
       const { id, was } = request.postDataJSON()
       if (JSON.parse(progression).worlds.some((w) => w.id === id))
         return route.fulfill({ status: 500, body: 'Remove it from the game first' })
       if (files[id] !== was) return route.fulfill({ status: 409, body: 'Changed on disk' })
       delete files[id]
+      return route.fulfill({ body: '' })
+    }
+    if (name === 'level') {
+      const { level, text, was } = request.postDataJSON()
+      if ((levels[level] ?? null) !== was)
+        return route.fulfill({ status: 409, body: 'This file has changed on disk' })
+      if (text) levels[level] = text
+      else delete levels[level]
       return route.fulfill({ body: '' })
     }
     if (name !== 'worlds') return route.fulfill({ status: 405, body: 'Not kept in this test' })
@@ -143,6 +177,24 @@ async function keepFiles(page) {
     files[id] = text
     return route.fulfill({ body: '' })
   })
+  await page.route('**/assets/music/*.mp3*', (route) => {
+    const song = songs[new URL(route.request().url()).pathname.match(/([^/]+)\.mp3$/)[1]]
+    return song ? route.fulfill({ contentType: 'audio/mpeg', body: song }) : route.continue()
+  })
+  // The levels have no music of their own here, whatever they've been given in the game.
+  const { tracks, ...songList } = JSON.parse(await readFile('src/worlds/music.json', 'utf8')),
+    first = [...Object.values(songList.usual), 'none'],
+    plain = {
+      ...songList,
+      originals: {},
+      tracks: Object.fromEntries(first.map((id) => [id, tracks[id]])),
+    }
+  await page.route('**/src/worlds/music.json*', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: 'export default ' + JSON.stringify(plain),
+    }),
+  )
   // The real server finds new files by the next load.
   await page.route('**/src/worlds/registry.js*', async (route) => {
     const response = await route.fetch(),
@@ -151,8 +203,19 @@ async function keepFiles(page) {
       response,
       body:
         (await response.text()) +
+        Object.keys(codes)
+          .map(
+            (name, i) =>
+              `\nimport code${i} from '/src/worlds/code/${name}.js'\ncodes.set('${name}', code${i})`,
+          )
+          .join('') +
         `\nfor (const file of ${made}) if (!worlds.some((w) => w.id === file.id)) registerWorld(file)`,
     })
   })
-  return files
+  await page.route('**/src/worlds/code/*.js*', (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop().slice(0, -3)
+    if (!(name in codes)) return route.continue()
+    return route.fulfill({ contentType: 'text/javascript', body: codes[name] })
+  })
+  return { files, levels }
 }

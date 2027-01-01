@@ -75,7 +75,7 @@ export function createHistory(studio) {
     studio.music = entry.music
     setDirty(past.length > 0)
   }
-  // The name, goal and rules aren't part of the scene, and the land, its height and what
+  // The name, goal, rules and what the player has aren't part of the scene, and the land, its height and what
   // surrounds it change in place. The rest needs the world built again.
   const fixed = (world) =>
     world &&
@@ -84,6 +84,7 @@ export function createHistory(studio) {
       name: '',
       goal: 0,
       rules: '',
+      player: null,
       ground: { ...world.ground, height: 0, sea: 0, below: 0, open: 0 },
     })
   const groundMade = ({ world, land, brushes, volumes, pools }) =>

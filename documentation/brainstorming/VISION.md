@@ -400,6 +400,7 @@ Dates record when the design was entered into this plan. Append later changes he
 | 2026-12-30 | Project owner | Stored powers fire newest first (LIFO). A power taken in a world returns after 30 seconds. Only the first puzzle and 450 slices grant slots. Supersedes FIFO consumables. | Stops one pickup filling every slot. |
 | 2026-12-30 | Project owner | Before its badge, a power is held for four seconds at level I instead of firing at once. Charging pauses the countdown. The pickup returns about two seconds after it's used or lost. | Lets players aim and time a power they haven't earned. |
 | 2026-12-30 | Project owner | A new power always takes the first slot and moves the others along. The oldest is dropped when there's no room. A borrowed power is lost at the next pickup instead of moving along. Supersedes "Full storage rejects collection". | The newest pickup is always the one in hand. |
+| 2027-01-01 | Project owner | A pickup returns only after the power it gave is used or lost, in worlds and levels. The wait starts then. Supersedes returning 30 seconds after it's taken. | Stops players camping at one pickup to hoard powers. |
 
 ## Reviews
 

@@ -39,7 +39,7 @@ function harness(){
  }
  hud()
  ok(t.sequence.join()===abilities.stack.join(),'stack order')
- ok(abilities.trialSlots===Array.from($('stack').children).filter(el=>!el.hidden).length,'visible slots')
+ ok(abilities.slots===Array.from($('stack').children).filter(el=>!el.hidden).length,'visible slots')
  }
  return {
  retry(){

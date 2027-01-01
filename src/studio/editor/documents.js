@@ -2,7 +2,10 @@ import { blank, validate } from '../project.js'
 import { download } from '../dom.js'
 import { fileId } from '../files.js'
 import { sceneInfo } from '../scenes.js'
-import { fromEdits, publish } from '../publish.js'
+import { fromEdits, levelText, publish } from '../publish.js'
+import { readLevel } from '../../levels/edits.js'
+import players from '../../levels/players.json'
+import { worldEdits } from '../../worlds/shared/edits.js'
 import { worlds } from '../../worlds/registry.js'
 import { originalKey, originalMusic, withUsual } from '../../effects/music.js'
 
@@ -35,8 +38,13 @@ export function createDocuments(studio) {
     terrain,
     test,
   } = studio
+  const { route } = studio.game
   // The game's own choice of music for the original that's open.
   const gameMusic = (draft) => Object.assign(draft, withUsual(originalMusic(session, region)))
+  // What the game gives the player in the original level that's open.
+  const gamePlayer = (draft) => {
+    if (session.mode) draft.player = structuredClone(players[session.mode])
+  }
   // One exported before the game had music only knows how loud a file being tried out was.
   const beforeMusic = (draft) => !('track' in draft)
 
@@ -68,14 +76,24 @@ export function createDocuments(studio) {
     keys.clear()
     try {
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      const data = kept ?? (await store.get('scene:' + n))
+      let data = kept ?? (await store.get('scene:' + n))
+      // A level's draft in this browser only counts while the game still has what it was
+      // saved with. Otherwise someone has changed the level since.
+      const number = !file && n > 2 ? n - 2 : 0,
+        // Putting a draft back isn't seeing the file again, so Save still notices if it's changed.
+        text = number && !kept ? await studio.files.openLevel(number) : null,
+        inGame = text && JSON.parse(text)
+      if (number && !kept && data && (data.was ?? null) !== text) data = null
       const next =
         kept ??
         (file
           ? { draft: await studio.files.open(file), music: data?.music }
           : data
             ? validate(data)
-            : { draft: blank(), music: null })
+            : {
+                draft: { ...blank(), ...(inGame && readLevel(number, inGame)) },
+                music: null,
+              })
       if (file && !kept) next.draft.trim = data?.trim
       // The game reads settings such as the climate and sea from the file.
       const index = file && studio.files.preview(next.draft)
@@ -96,10 +114,16 @@ export function createDocuments(studio) {
       studio.draft = next.draft
       studio.music = next.music
       if (!file && (!kept || beforeMusic(next.draft))) gameMusic(next.draft)
-      // List what the world was built with, not what a finished save adds or takes away.
-      studio.game.spares.clear()
+      if (!file && !(kept && next.draft.player)) gamePlayer(next.draft)
+      // List everything the world was built with, whatever this save has earned.
+      studio.game.abilities.settle(true)
       if (!file && n < 3) studio.game.tide.showPieces(true, true)
       native.capture()
+      // A draft put back after a test already has these as edits.
+      if (file && !kept) {
+        const { edits, rest } = native.restore(studio.draft.changes)
+        Object.assign(studio.draft, { edits, changes: rest })
+      }
       studio.areas.capture()
       session.paused = true
       actor.avatar.runner.visible = false
@@ -108,8 +132,12 @@ export function createDocuments(studio) {
       studio.landOpened()
       surface.waterCeiling = Math.max(terrain.water.waterAt(0, 0), n === 18 ? 100 : 6)
       // Without a saved draft, start from the edits the game already has.
-      const shipped = !data && n < 3 ? fromEdits(native, n) : null
-      if (shipped) studio.draft.edits = shipped.edits
+      const list = n < 3 ? worldEdits[n].edits : inGame?.edits,
+        shipped = !data && list ? fromEdits(native, list, number) : null
+      if (shipped) {
+        studio.draft.edits = shipped.edits
+        studio.draft.objects.push(...shipped.objects)
+      }
       $('publish').hidden = !(n < 3)
       chrome.setKind(!!file, studio.draft.world?.type === 'level')
       studio.routes.reset()
@@ -141,7 +169,9 @@ export function createDocuments(studio) {
             ? 'This browser can’t keep drafts. Use Export to save your work.'
             : shipped?.skipped.length
               ? 'Opened ' + title + '. ' + shipped.skipped.length + ' game edits no longer match'
-              : 'Opened ' + title + (data && !file ? ' with your saved draft' : ''),
+              : file && studio.draft.changes.length
+                ? 'Opened ' + title + '. Some changes no longer match. See Still to do'
+                : 'Opened ' + title + (data && !file ? ' with your saved draft' : ''),
         )
     } catch (e) {
       notify(e.message)
@@ -151,6 +181,8 @@ export function createDocuments(studio) {
       chrome.busy()
     }
   }
+  // A song that's being tried out is only in this browser.
+  const ownSong = () => (studio.music ? ', apart from your own music. Add it under Sound' : '')
   async function saveFile() {
     const stamp = past.at(-1)
     try {
@@ -161,7 +193,7 @@ export function createDocuments(studio) {
         .set('scene:' + studio.level, { music: studio.music, trim: studio.draft.trim })
         .catch(() => {})
       if (stamp === past.at(-1)) setDirty(false)
-      notify('Saved to ' + path)
+      notify('Saved to ' + path + ownSong())
     } catch (e) {
       notify('Not saved · ' + e.message)
     }
@@ -169,21 +201,38 @@ export function createDocuments(studio) {
   $('save').onclick = async () => {
     if (studio.draft.world) return saveFile()
     const id = studio.level,
-      stamp = past.at(-1)
+      stamp = past.at(-1),
+      level = session.mode
+    const saved = level ? 'Saved to the game' + ownSong() : 'Saved in this browser'
+    let text,
+      skipped = []
     try {
+      if (level) ({ text, skipped } = levelText(native, studio.draft, level, route.at(-1)))
+      // This one can be refused, so it goes before the others.
+      if (level) await studio.files.saveLevel(level, text)
       await studio.files.saveMusic(originalKey(session, region), studio.draft)
+      if (level) await studio.files.savePlayer(level, studio.draft.player)
     } catch (e) {
       return notify('Not saved · ' + e.message)
     }
     try {
-      await store.set('scene:' + studio.level, { draft: studio.draft, music: studio.music })
+      await store.set('scene:' + id, { draft: studio.draft, music: studio.music, was: text })
       if (studio.level === id && stamp === past.at(-1)) {
         setDirty(false)
-        notify('Saved in this browser')
+        notify(saved)
       }
     } catch {
-      notify('Not saved. Use Export to keep a copy instead')
+      // The game has the level itself by now.
+      if (!level) return notify('Not saved. Use Export to keep a copy instead')
+      if (stamp === past.at(-1)) setDirty(false)
+      notify(saved)
     }
+    if (skipped.length)
+      report(
+        'Saved, apart from this',
+        'Everything else you changed is in the game.',
+        skipped.map(({ name, reason }) => name + '. ' + reason + '.'),
+      )
   }
   window.addEventListener('beforeunload', (e) => {
     if (studio.dirty) {
@@ -212,6 +261,20 @@ export function createDocuments(studio) {
     download('skybound-' + studio.level + '.json', url)
     setTimeout(() => URL.revokeObjectURL(url), 30000)
   }
+  function report(title, info, lines, note = '') {
+    $('publishedTitle').textContent = title
+    $('publishedInfo').textContent = info
+    $('publishedNote').textContent = note
+    $('publishedSkips').replaceChildren(
+      ...lines.map((text) => {
+        const li = document.createElement('li')
+        li.textContent = text
+        return li
+      }),
+    )
+    $('published').showModal()
+  }
+  const sentNote = $('publishedNote').textContent
   $('publish').onclick = async () => {
     try {
       const { edits, skipped, dropped } = await publish(native, studio.draft, studio.level),
@@ -219,20 +282,16 @@ export function createDocuments(studio) {
           ...skipped.map(({ name, reason }) => 'Not sent: ' + name + '. ' + reason + '.'),
           ...dropped.map((e) => 'No longer in the game: ' + (e.name ?? e.type) + '.'),
         ]
-      $('publishedInfo').textContent =
+      report(
+        'Edits sent',
         edits.length +
-        (edits.length === 1 ? ' edit is' : ' edits are') +
-        ' now in src/worlds/edits/' +
-        worlds[studio.level].id +
-        '.json.'
-      $('publishedSkips').replaceChildren(
-        ...lines.map((text) => {
-          const li = document.createElement('li')
-          li.textContent = text
-          return li
-        }),
+          (edits.length === 1 ? ' edit is' : ' edits are') +
+          ' now in src/worlds/edits/' +
+          worlds[studio.level].id +
+          '.json.',
+        lines,
+        sentNote,
       )
-      $('published').showModal()
     } catch (e) {
       notify('Edits were not sent · ' + e.message)
     }
@@ -255,6 +314,7 @@ export function createDocuments(studio) {
       }
       change()
       if (beforeMusic(next.draft)) gameMusic(next.draft)
+      if (!next.draft.player) gamePlayer(next.draft)
       studio.draft = next.draft
       studio.music = next.music
       studio.selected = null

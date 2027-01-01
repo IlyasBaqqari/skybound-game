@@ -34,6 +34,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
   const worldProgress = new Set()
   let originals = [],
     placed = [],
+    crates = 0,
     showFound = null,
     begun = null
   function resetCollectibles() {
@@ -63,7 +64,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     if (game.terrain.region.level) game.trials.attempt = null
     recovery.spawn()
     player.yaw = checkpoint.heading
-    abilities.stack.length = 0
+    abilities.clear()
     const power = starting()
     if (power) abilities.store(power)
     resume()
@@ -82,10 +83,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     real = built
     away = built
     showFound = null
-    if (!session.mode && !built) {
-      game.spares.refresh()
-      showFound = game.tide.hideFound()
-    }
+    if (!session.mode && !built) showFound = game.tide.hideFound()
     initial = standing({ ...point, heading })
     // Levels measure the course from its start, so move that for the test too.
     begun = race.start
@@ -110,7 +108,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
       }
     resetCollectibles()
     // Powers placed here work as they would in the game, so their flags can be tried out.
-    const before = abilities.items.length
+    const before = abilities.built.length
     for (const o of objects) {
       if (powerOf[o.kind]) {
         abilities.put(powerOf[o.kind], o)
@@ -127,7 +125,15 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
         game.bolts.push({ o: bolt, y: bolt.position.y, cooldown: 0, placed: true })
       }
     }
-    placed = abilities.items.slice(before)
+    placed = abilities.built.slice(before)
+    abilities.settle()
+    crates = game.finds.gear.length
+    for (const o of objects)
+      if (o.kind === 'Gear crate') {
+        game.finds.add(o)
+        models.get(o.id).visible = false
+      }
+    game.finds.place()
     collision.indexPlatforms()
     begin()
   }
@@ -142,13 +148,14 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
   function exit() {
     if (!active) return
     music.stop()
-    if (!away) game.spares.clear()
     // Another world was opened from the developer tools, so none of this is left.
     if (!away) {
       race.start = begun
       showFound?.()
-      for (const { root } of placed) root.removeFromParent()
-      abilities.items = abilities.items.filter((item) => !placed.includes(item))
+      abilities.remove(placed)
+      abilities.settle(true)
+      game.finds.trim(crates)
+      game.finds.place()
       placed = []
       while (game.bolts.at(-1)?.placed) game.bolts.pop().o.removeFromParent()
       if (!session.mode) {

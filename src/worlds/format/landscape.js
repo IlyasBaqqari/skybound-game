@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { codeOf } from './code.js'
 import { cells, noise, slope } from './noise.js'
 import { groundOf, surfaces } from './surfaces.js'
 
@@ -303,6 +304,7 @@ export function landOf({ world, land }, limit) {
   const { height: level, sea, below, open: bare } = world.ground,
     // The sea, or whatever else the edges of the land sink into.
     round = sea ?? below?.at ?? null,
+    code = codeOf(world),
     deep = round === null ? null : round - (sea === null ? 30 : 19),
     layers = (land?.layers ?? []).filter((o) => !o.hidden).map((o) => compile(o, limit)),
     clearing = layers.length && land.clearing?.radius ? land.clearing : null
@@ -335,6 +337,7 @@ export function landOf({ world, land }, limit) {
       // The land settles before the ground runs out, so its cut edge never shows.
       y += own * (1 - ease(max(abs(x), abs(z)), limit + 26, limit + 72))
     }
+    if (code?.height) y = code.height(x, z, y)
     if (deep === null) return y
     // With a sea or clouds, the edges fold under them.
     const edge =
@@ -393,7 +396,8 @@ const sideOf = (id) => surfaces[surfaces[id].sides] ?? surfaces[id]
 // The colours of level and steep ground, at any point and height.
 export function coverOf({ world, land }) {
   const { low, high, sides } = land?.cover ?? {},
-    id = groundOf(world)
+    id = groundOf(world),
+    code = codeOf(world)
   main.set(world.ground.color ?? surfaces[id].color)
   if (sides) steep.set(surfaces[sides].color)
   else if (surfaces[id].sides) steep.set(sideOf(id).color)
@@ -410,24 +414,26 @@ export function coverOf({ world, land }) {
   const soft = (band) => 0.4 + 14 * (band.fade ?? 0.3)
   return {
     main: main.getHexString(),
-    plain: !low && !high,
     paint(x, y, z, top, side) {
       top.copy(main)
       side.copy(steep)
-      if (!low && !high) return
-      // The line wanders up and down, as it would on a hillside.
-      const drift = noise(x / 23, z / 23, 11) + 0.5 * noise(x / 7, z / 7, 12)
-      if (low) {
-        const t = 1 - ease(y + drift * soft(low) * 0.35, low.at, low.at + soft(low))
-        top.lerp(tones.low, t)
-        side.lerp(tones.lowSide, t)
-      }
-      if (high) {
-        const t = ease(y + drift * soft(high) * 0.8, high.at - soft(high) / 2, high.at + soft(high))
-        top.lerp(tones.high, t)
-        side.lerp(tones.highSide, t * 0.6)
-      }
+      if (low || high) bands(x, y, z, top, side)
+      code?.color?.(x, y, z, top, side)
     },
+  }
+  function bands(x, y, z, top, side) {
+    // The line wanders up and down, as it would on a hillside.
+    const drift = noise(x / 23, z / 23, 11) + 0.5 * noise(x / 7, z / 7, 12)
+    if (low) {
+      const t = 1 - ease(y + drift * soft(low) * 0.35, low.at, low.at + soft(low))
+      top.lerp(tones.low, t)
+      side.lerp(tones.lowSide, t)
+    }
+    if (high) {
+      const t = ease(y + drift * soft(high) * 0.8, high.at - soft(high) / 2, high.at + soft(high))
+      top.lerp(tones.high, t)
+      side.lerp(tones.highSide, t * 0.6)
+    }
   }
 }
 // Colour the ground to match, once its heights are settled.
