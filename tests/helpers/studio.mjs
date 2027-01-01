@@ -181,6 +181,20 @@ async function keepFiles(page, codes, given) {
     const song = songs[new URL(route.request().url()).pathname.match(/([^/]+)\.mp3$/)[1]]
     return song ? route.fulfill({ contentType: 'audio/mpeg', body: song }) : route.continue()
   })
+  // The levels have no music of their own here, whatever they've been given in the game.
+  const { tracks, ...songList } = JSON.parse(await readFile('src/worlds/music.json', 'utf8')),
+    first = [...Object.values(songList.usual), 'none'],
+    plain = {
+      ...songList,
+      originals: {},
+      tracks: Object.fromEntries(first.map((id) => [id, tracks[id]])),
+    }
+  await page.route('**/src/worlds/music.json*', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: 'export default ' + JSON.stringify(plain),
+    }),
+  )
   // The real server finds new files by the next load.
   await page.route('**/src/worlds/registry.js*', async (route) => {
     const response = await route.fetch(),

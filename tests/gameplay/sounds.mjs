@@ -4,6 +4,9 @@ import assert from 'node:assert/strict'
 import {existingPlayer} from '../helpers/existing-player.mjs'
 import {baseURL,injectMain,launchBrowser} from '../helpers/browser.mjs'
 
+const {originals}=JSON.parse(await readFile(new URL('../../src/worlds/music.json',import.meta.url)))
+// Any level can be given music in Studio, so find one that hasn't.
+const quiet=Array.from({length:28},(_,i)=>i+1).find(n=>!originals[n]?.track)
 const track=async name=>JSON.parse(await readFile(new URL('../../assets/music/'+name+'.json',import.meta.url))).track[0][1]
 const browser=await launchBrowser()
 try{
@@ -34,12 +37,20 @@ try{
   },want,{timeout:10000,polling:50})
  }
  await music(await track('highland-park'))
- await page.evaluate(()=>window.go(0,1))
+ await page.evaluate(n=>window.go(0,n),quiet)
  await music(0)
  await page.evaluate(()=>window.go(1,0))
  await music(await track('saffron-rift'))
  // Two changes at once leave only the last one playing.
  await page.evaluate(()=>{window.go(2,0);window.go(0,0)})
+ await music(await track('highland-park'))
+ // A level with its own music plays it.
+ for(const [n,own] of Object.entries(originals)){
+  if(!own.track||own.track==='none'||!(n>0))continue
+  await page.evaluate(n=>window.go(0,+n),n)
+  await music(await track(own.track))
+ }
+ await page.evaluate(()=>window.go(0,0))
  await music(await track('highland-park'))
 
  // A loop ends once it's at nothing, even while it's still asked for.
