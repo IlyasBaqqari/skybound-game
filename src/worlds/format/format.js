@@ -1,5 +1,5 @@
-import ambience from '../ambience.json'
-import music from '../music.json'
+import ambience from '../ambience.json' with { type: 'json' }
+import music from '../music.json' with { type: 'json' }
 import { climateNames as climates } from '../../core/climate.js'
 import { depths } from './below.js'
 import { brushLimits, readPath, readTip, strokeModes, writePath, writeTip } from './brush.js'
