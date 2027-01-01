@@ -26,6 +26,7 @@ export function createEdges({
   // Leaving the course only counts once the player has been on it since the last
   // spawn. Otherwise a start away from the course would respawn for ever.
   let onCourse = false,
+    placed = null,
     stood = false,
     spawns = 0
 
@@ -53,7 +54,11 @@ export function createEdges({
       spawns = transition.spawns
       onCourse = false
       stood = player.ground !== fieldFloor
+      placed = null
     } else if (player.ground && player.ground !== fieldFloor) stood = true
+    // A platform placed away from the course can be jumped from, until the player drops past it.
+    if (player.ground) placed = player.ground.placed ? player.ground : null
+    const near = placed && pos.y > placed.y - 10
     const hoop = session.mode && gateAt()
     const missed =
       hoop?.hoop &&
@@ -66,8 +71,7 @@ export function createEdges({
       session.mode !== 16 &&
       pos.distanceToSquared(race.start) > 64
     const left =
-      session.mode &&
-      (missedFloor || (!player.ground?.placed && outside(pos, race.start, route, session.mode)))
+      session.mode && (missedFloor || (!near && outside(pos, race.start, route, session.mode)))
     if (session.mode && !left) onCourse = true
     if (transition.wipe || (session.mode && !player.crash && (missed || (left && onCourse)))) {
       if (!transition.wipe && !player.crash) {
