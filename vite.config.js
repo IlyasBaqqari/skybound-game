@@ -19,6 +19,10 @@ const presetFile = '/src/studio/presets.json'
 const pretty = async (path, value) =>
   format(JSON.stringify(value), { ...(await resolveConfig(path)), filepath: path })
 
+// One change to the files at a time, as some are read, changed and written back.
+let last = Promise.resolve()
+const inTurn = (job) => (last = last.catch(() => {}).then(job))
+
 // What Studio can write, and nothing else. This exists only on the Studio
 // server and accepts requests from the Studio page alone.
 const writers = {
@@ -121,16 +125,18 @@ function trackTitle(title) {
 async function addTrack(root, { id, title }, file) {
   const [mp3, list] = trackPaths(root, id),
     name = title === undefined ? null : trackTitle(title),
-    made = await prepareTrack(file),
-    value = JSON.parse(await readFile(root + musicFile, 'utf8'))
-  if (name) {
-    if (Object.hasOwn(value.tracks, id)) throw Error('There is already a track called ' + id)
-    value.tracks[id] = { title: name }
-  } else if (id === 'none' || !Object.hasOwn(value.tracks, id)) throw Error('Unknown track')
-  await writeFile(mp3, made.mp3)
-  await writeFile(list, await pretty(list, made.list))
-  if (name) await writeFile(root + musicFile, await pretty(root + musicFile, value))
-  return JSON.stringify(made.list)
+    made = await prepareTrack(file)
+  return inTurn(async () => {
+    const value = JSON.parse(await readFile(root + musicFile, 'utf8'))
+    if (name) {
+      if (Object.hasOwn(value.tracks, id)) throw Error('There is already a track called ' + id)
+      value.tracks[id] = { title: name }
+    } else if (id === 'none' || !Object.hasOwn(value.tracks, id)) throw Error('Unknown track')
+    await writeFile(mp3, made.mp3)
+    await writeFile(list, await pretty(list, made.list))
+    if (name) await writeFile(root + musicFile, await pretty(root + musicFile, value))
+    return JSON.stringify(made.list)
+  })
 }
 async function unchanged(path, was) {
   const now = await readFile(path, 'utf8').catch(() => null)
@@ -195,7 +201,8 @@ const studioFiles = (root) => async (req, res) => {
       body += chunk
       if (body.length > 20_000_000) return reply(413, 'Too much to save')
     }
-    reply(200, (await writers[name](root, JSON.parse(body))) ?? '')
+    const wanted = JSON.parse(body)
+    reply(200, (await inTurn(() => writers[name](root, wanted))) ?? '')
   } catch (e) {
     reply(e.status ?? 500, e.message)
   }
