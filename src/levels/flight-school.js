@@ -54,6 +54,7 @@ export function createFlightSchool({ race, decks, geometry, blocks, markers, rin
           flag(u, tower.y, v)
         }
       } else {
+        const first = blocks.children.length
         for (let k = 1; k <= 3; k++)
           mesh(
             blocks,
@@ -63,6 +64,7 @@ export function createFlightSchool({ race, decks, geometry, blocks, markers, rin
             y + 0.13,
             z,
           ).rotation.x = -Math.PI / 2
+        if (p.pool) blocks.userData.linkGate?.(p, first)
         if (canopyOnly) gate(p, orange)
       }
       route.push(p)

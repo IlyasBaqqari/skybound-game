@@ -261,6 +261,7 @@ export function sources(game, placeName = () => '') {
     for (const id of previous) if (!edits[id]) apply(describe(entries.get(id)))
     previous.clear()
     for (const o of Object.values(edits)) apply(o)
+    pieces.steer()
   }
   function proxy(o) {
     const box = new T.Mesh(

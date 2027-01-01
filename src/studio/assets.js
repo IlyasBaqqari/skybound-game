@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { angles } from '../worlds/shared/pieces.js'
 import { own } from '../worlds/format/materials.js'
-import { crease, dress, paintFor } from '../worlds/format/shading.js'
+import { copyGeometry, paintFor } from '../worlds/format/shading.js'
 import {
   buildPlatform,
   copies,
@@ -115,10 +115,8 @@ export function makeAsset(o, kit) {
 }
 // A copy of an original piece, kept as loose triangles.
 function copyOf({ model }) {
-  const geometry = new T.BufferGeometry()
-  for (const name of ['position', 'color'])
-    geometry.setAttribute(name, new T.Float32BufferAttribute(model[name], 3))
-  const mesh = new T.Mesh(crease(dress(geometry)), paintFor(geometry))
+  const geometry = copyGeometry(model),
+    mesh = new T.Mesh(geometry, paintFor(geometry))
   mesh.castShadow = mesh.receiveShadow = true
   return mesh
 }

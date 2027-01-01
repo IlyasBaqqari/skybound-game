@@ -20,6 +20,7 @@ export function createRecovery({
   region,
   mountain,
   race,
+  gateAfter,
   powerState,
   resetInput,
   effects,
@@ -252,7 +253,7 @@ export function createRecovery({
             ? player.safe
             : race.checkpoint
     if (session.mode) {
-      race.nextGate = (race.checkpoint.order || 0) + 4
+      race.nextGate = gateAfter(race.checkpoint.order || 0)
       for (const p of route) if (p.airLine) p.airIndex = 0
     }
     if (p.kind === 'portal' || p.surface?.kind === 'portal') portal.suppressUntilExit()

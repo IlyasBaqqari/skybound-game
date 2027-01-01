@@ -26,7 +26,7 @@ export function createWorldBuilder({
   fileWorlds,
 }) {
   const { region, surface } = terrain
-  const { race, session, route, update } = progress
+  const { race, session, route, checkpoints, update } = progress
   const { runs, trials } = practiceRuns
   const { rings } = worldScene
   const { areas, trails, sliceAreas, coinAreas } = collections
@@ -39,6 +39,7 @@ export function createWorldBuilder({
     region.isles = region.worldIndex === 2
     region.limit = region.isles ? 480 : 320
     fileWorlds.select(region.worldIndex)
+    edits?.select(level)
     grid.xGrid = region.wide ? wideGrid : localX
     grid.zGrid = region.wide ? wideGrid : localZ
     grid.stride = grid.xGrid.length
@@ -59,6 +60,8 @@ export function createWorldBuilder({
       for (const a of region.isles ? sliceAreas : coinAreas) a.found = 0
     runs.length = 0
     trials.attempt = null
+    race.added = []
+    race.bounds = []
     race.nextGate = 4
     race.summitStage = 0
     race.summitSave = null
@@ -106,6 +109,7 @@ export function createWorldBuilder({
     worldScene.finishScene()
     finds.build()
     edits?.apply(level)
+    if (level) document.querySelector('.segments').innerHTML = '<b></b>'.repeat(checkpoints() + 1)
     abilities.settle()
     $('score').disabled = !!session.mode
     $('score').title = session.mode

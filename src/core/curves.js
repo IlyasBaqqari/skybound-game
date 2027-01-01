@@ -36,7 +36,8 @@ export function addBend(a, heading, side, kit) {
   a.curve = curve
   a.rail = { nx: -bx, nz: -bz }
   const n = 24,
-    h = arc / n
+    h = arc / n,
+    first = blocks.children.length
   for (let j = 0; j < n; j++) {
     const t = (j + 0.5) * h,
       p = at(t, 1)
@@ -61,6 +62,7 @@ export function addBend(a, heading, side, kit) {
       box(g, 0xffbc41, 0, 3, -side * 1.03, 0.28, 0.81, 0.1).rotation.z = -0.46
     }
   }
+  blocks.userData.linkFixed?.(first)
   return at(arc, -2.65, 5.6)
 }
 function local(c, p) {

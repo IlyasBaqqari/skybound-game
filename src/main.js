@@ -175,7 +175,7 @@ const terrain = createTerrain({ scene, session, region })
 const { mountain, surface, water, park, fieldFloor, seaFloor } = terrain
 const { height } = surface
 const progress = createProgress(session)
-const { race, route, airSchool, gateCount, checkpoints, update } = progress
+const { race, route, airSchool, gateCount, checkpoints, gateAfter, update } = progress
 
 const { waterMaterial } = water
 
@@ -371,6 +371,7 @@ const recovery = createRecovery({
   region,
   mountain,
   race,
+  gateAfter,
   powerState,
   resetInput,
   effects,
@@ -464,6 +465,9 @@ const gates = createGates({
   recovery,
   suit,
   takeRing,
+  transition,
+  notice,
+  gateAfter,
 })
 const { withinDeck, nearDeck } = gates
 const { dashPath, plotDash, dashStep, dashTilt } = createDash({
@@ -1062,6 +1066,12 @@ const { build: buildWorld } = createWorldBuilder({
         region,
         collision,
         navigation,
+        session,
+        race,
+        route,
+        rings,
+        collectible: decks.collectible,
+        fileWorlds: () => fileWorlds,
       }),
   finds,
   fileWorlds,

@@ -3,6 +3,7 @@
 export function outside(pos, start, route, mode) {
   let a = start
   for (const b of route) {
+    if (b.gone) continue
     const dx = b.x - a.x,
       dz = b.z - a.z
     const t = Math.min(

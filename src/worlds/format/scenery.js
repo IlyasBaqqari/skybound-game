@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { angles } from '../shared/pieces.js'
 import { drawProps, sortProps } from './prop-batches.js'
-import { join, paintFor } from './shading.js'
+import { copyGeometry, join, paintFor } from './shading.js'
 import { buildPlatform } from './styles.js'
 import { buildTerrain, terrainMatrix } from './terrain.js'
 
@@ -49,6 +49,14 @@ export function createScenery(scene, stands) {
       const geometry = join(pieces),
         glass = key.endsWith('glass')
       merge(pieces, geometry, paintFor(geometry, glass && 'glass'), glass)
+    }
+    const copies = gather(
+      objects.filter((o) => o.kind === 'Replica'),
+      (o) => copyGeometry(o.model).applyMatrix4(place(o).scale(new T.Vector3(o.w, o.h, o.d))),
+    )
+    for (const pieces of copies.values()) {
+      const geometry = join(pieces)
+      merge(pieces, geometry, paintFor(geometry))
     }
     for (const list of sortProps(objects.filter((o) => o.kind === 'Prop')).values())
       batches.push(drawProps(list, stands, root))
