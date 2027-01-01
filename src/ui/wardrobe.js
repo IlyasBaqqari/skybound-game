@@ -273,7 +273,7 @@ export function wardrobe(areas, coinAreas, sliceAreas, equip, resume, startOver,
     note.textContent = kit.line
     preview(equipped, kit.chosen || 'outfit', activeGear)
   }
-  const card = createGuideCard(() => preview, kit.badges)
+  const card = createGuideCard(() => preview, kit.level)
   const dress = () => ({ look: equipped, pattern: activeGear })
   function explain(id) {
     card.open(id, { look: dress(), done: () => dialog.open && tab('kit') })

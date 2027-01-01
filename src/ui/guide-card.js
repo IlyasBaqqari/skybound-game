@@ -75,7 +75,7 @@ const guides = {
 const revealTime = 3.1,
   opensAt = 0.8
 
-export function createGuideCard(getShowcase, badges) {
+export function createGuideCard(getShowcase, levelOf) {
   const dialog = document.createElement('dialog')
   dialog.id = 'guideCard'
   dialog.setAttribute('aria-labelledby', 'guideName')
@@ -150,7 +150,7 @@ export function createGuideCard(getShowcase, badges) {
         return row
       }
       // A power lists what each badge level it has reached can do.
-      const reached = power ? levels.slice(0, badges.level(id)) : []
+      const reached = power ? levels.slice(0, levelOf(id)) : []
       find('ul').replaceChildren(
         ...(power
           ? reached.flatMap((steps, i) => {

@@ -36,10 +36,9 @@ export class Abilities {
     this.frame = 0
     this.reset()
   }
-  reset(level = 0) {
-    this.inLevel = !!level
-    // Storage in the advanced trials is sized to the longest transfer.
-    this.trialSlots = level === 26 ? 3 : [24, 25, 13].includes(level) ? 2 : 0
+  reset() {
+    // What a level gives the player, in place of what they've earned. See `setPlayer`.
+    this.player = null
     this.stage = 0
     this.borrowed = this.lost = null
     this.closing = 0
@@ -51,6 +50,14 @@ export class Abilities {
     this.charge = null
     this.remove(this.built)
   }
+  // A level sets its own slots and badges, so it plays the same whatever has been earned. Every
+  // other rule is the one the worlds use.
+  setPlayer(player) {
+    this.player = player
+  }
+  get inLevel() {
+    return !!this.player
+  }
   link(n) {
     const { chainStart, chainNext } = mechanics.flow
     return n >= 3 ? this.gain(n === 3 ? chainStart : chainNext) : 0
@@ -58,10 +65,12 @@ export class Abilities {
   get solved() {
     return Number(this.has('jump')) + Number(this.has('dash')) + Number(this.has('surf'))
   }
-  // Playground powers normally wait for their puzzle.
+  // Powers normally wait for their badge.
   owns(kind) {
-    return !mechanics.storage.needsPuzzle || this.has(kind)
+    if (!mechanics.storage.needsPuzzle) return true
+    return this.player ? !!this.player.badges[kind] : this.has(kind)
   }
+  // The slots earned in the worlds.
   get capacity() {
     const earned = slotsEarned(this.solved, this.sliceCount())
     const free = !earned && !mechanics.storage.needsPuzzle ? 1 : 0
@@ -70,10 +79,9 @@ export class Abilities {
   get armed() {
     return this.stack[0] ?? null
   }
-  // What a power can do here. It's level I until its badge says otherwise, and courses lend
-  // level II, whatever has been earned.
+  // What a power can do here. It's level I until its badge says otherwise.
   level(kind) {
-    if (this.inLevel) return 2
+    if (this.player) return this.player.badges[kind] ?? 1
     return this.owns(kind) ? this.badges.level(kind) : 1
   }
   // Two charge stages from level II. A pickup with `fullCharge` also lends the second one.
@@ -105,7 +113,7 @@ export class Abilities {
     this.flash = 0.47
   }
   get slots() {
-    return this.inLevel ? this.trialSlots || 1 : this.capacity
+    return this.player ? this.player.slots : this.capacity
   }
   // There's always one slot's worth of room, for borrowing a power before there's any storage.
   get room() {
@@ -115,11 +123,9 @@ export class Abilities {
   get inUse() {
     return Number(this.charge !== null || this.banked())
   }
-  // The Playground holds one of each power, or two of any at badge level III. When it's full the
-  // oldest makes way, so only a power in use can keep others out. Courses are timed around what
-  // they hand out, so they keep what they hold.
+  // There's room for one of each power, or two of any at badge level III. When it's full the
+  // oldest makes way, so only a power in use can keep others out.
   refuses(kind) {
-    if (this.inLevel) return this.stack.length >= this.slots
     const held = this.stack.filter((other) => other === kind).length
     return held >= (this.level(kind) > 2 ? 2 : 1) || this.inUse >= this.room
   }
@@ -204,13 +210,15 @@ export class Abilities {
   // - `fullCharge`: it lends the second charge stage to anyone charging beside it, because the
   //   landing is that far away. Super Run has no stages, so it makes no difference there.
   // - `needsBadge`: it only appears once its badge is earned.
-  // With a `pad`, standing anywhere on that platform takes the power.
-  place(kind, x, y, z, { pad = null, ...flags } = {}) {
-    this.add({ kind, x, y: y + 1.55, z, pad, ...flagsOf(flags) })
+  // With a `pad`, standing anywhere on that platform takes the power. One that is `first` starts a
+  // set of powers that have to be used in order.
+  place(kind, x, y, z, { pad = null, first = false, ...flags } = {}) {
+    this.add({ kind, x, y: y + 1.55, z, pad, first, ...flagsOf(flags) })
   }
   // A marked deck whose next landing can only be reached with this power, at full charge.
   placeLaunch(kind, pad) {
-    this.place(kind, pad.x, pad.y, pad.z, { pad, essential: true, fullCharge: true })
+    const first = pad.firstPower
+    this.place(kind, pad.x, pad.y, pad.z, { pad, first, essential: true, fullCharge: true })
   }
   // The player must move into these, even when spawning on their launch deck. A `refill` tops up
   // a run in progress, and `after` is a power that has to be stored first.
@@ -235,9 +243,8 @@ export class Abilities {
     this.built = this.built.filter((item) => !list.includes(item))
     this.items = this.items.filter((item) => !list.includes(item))
   }
-  // Courses lend their powers, so nothing waits there.
   waits({ kind = 'surf', needsBadge }) {
-    return !!needsBadge && !this.inLevel && !this.owns(kind)
+    return !!needsBadge && !this.owns(kind)
   }
   // Keep the pickups that wait for a badge out of the world until it's earned. It runs when a
   // world is built and when a puzzle is finished. Studio wants `all` of them while editing.
@@ -248,10 +255,10 @@ export class Abilities {
       if (all) item.orb.show(true, false, 0, 1)
     }
   }
-  // Seconds until a pickup taken in a world comes back.
+  // Seconds until a pickup comes back. Levels are too short to wait for one.
   returnTime({ kind = 'surf', essential }) {
     const { powerReturn, quickReturn } = mechanics.pickups
-    return essential || !this.owns(kind) ? quickReturn : powerReturn
+    return this.inLevel || essential || !this.owns(kind) ? quickReturn : powerReturn
   }
   // Whether a charge started here is lent its second stage by a pickup.
   lends(ground, pos) {
@@ -268,26 +275,19 @@ export class Abilities {
       )
     })
   }
-  // Touching a Super Run in the Playground while one is in use starts it again, so there's no
-  // need for room to store it. Courses are timed around storing theirs.
+  // Touching a Super Run while one is in use starts it again, so there's no need for room to
+  // store it.
   renews(kind) {
-    return kind === 'surf' && !this.inLevel && this.running()
+    return kind === 'surf' && this.running()
   }
-  // Courses always make room.
   turnsAway(kind) {
-    if (this.renews(kind)) return false
-    return !this.inLevel && this.refuses(kind)
+    return !this.renews(kind) && this.refuses(kind)
   }
   // Whether touching a pickup now would do anything.
   ready(item) {
     if (item.cooldown > 0 || (item.pad && item.claimed)) return false
-    return !(item.after && !this.stack.includes(item.after)) && !this.turnsAway(item.kind)
-  }
-  // Course pads lend their power. Leftovers are cleared unless the pad adds to
-  // a marked sequence.
-  lend(item) {
-    if (this.inLevel && !item.after && !(item.pad?.relay && !item.pad.firstPower))
-      this.stack.length = 0
+    if (item.after && !this.stack.includes(item.after)) return false
+    return item.first || !this.turnsAway(item.kind)
   }
   tick(dt, pos, ground, allowed) {
     this.flash = Math.max(0, this.flash - dt)
@@ -319,7 +319,7 @@ export class Abilities {
         continue
       }
       if (!allowed || this.charge !== null || item.cooldown > 0) continue
-      const locked = !this.inLevel && !this.owns(item.kind)
+      const locked = !this.owns(item.kind)
       const renewed = this.renews(item.kind)
       if (locked && this.refuses(item.kind) && !renewed) continue
       if (item.pad) {
@@ -348,11 +348,11 @@ export class Abilities {
           item.claimed = false
         })
       else {
-        this.lend(item)
+        // A leftover power would be used out of turn.
+        if (item.first) this.stack.length = 0
         if (!this.store(item.kind)) continue
         item.taken = !item.pad
-        if (!this.inLevel) item.cooldown = this.returnTime(item)
-        else item.cooldown = item.essential ? mechanics.pickups.courseReturn : Infinity
+        item.cooldown = this.returnTime(item)
       }
     }
   }
@@ -392,7 +392,7 @@ export class Abilities {
       fill: this.charge / this.duration,
     }
 
-    const slots = this.inLevel ? this.trialSlots : this.capacity,
+    const { slots } = this,
       idle = !running && !charging && !banked,
       // A borrowed power lights up the case, and it fades out just after it's lost.
       borrowed = !!this.borrowed && !running && !banked,

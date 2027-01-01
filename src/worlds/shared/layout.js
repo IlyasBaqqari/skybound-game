@@ -113,7 +113,7 @@ export function createLayout({
       collectible,
       practice,
       gate,
-      dashPickup: (x, y, z) => abilities.place('dash', x, y, z),
+      dashPickup: (...where) => abilities.place('dash', ...where),
       runPickup: (...where) => abilities.placeRun(...where),
       token: (x, z, y = 5) => {
         region.area = sliceAreas[22]

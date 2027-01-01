@@ -55,6 +55,8 @@ export const flagsOf = ({ essential = false, fullCharge = false, needsBadge = fa
 export const flagsValid = (o) =>
   pickupFlags.every((flag) => o[flag] === undefined || typeof o[flag] === 'boolean')
 const types = ['world', 'level']
+// What a level gives the player unless its file says otherwise.
+export const levelPlayer = { slots: 1, badges: { jump: 2, dash: 2, surf: 2 }, gear: [] }
 export const pathStyles = ['Gravel', 'Road', 'Dirt', 'Stone', 'Sand', 'Trail']
 export const strokes = [...strokeModes, 'Excavate']
 export const digs = ['Dig', 'Grow']
@@ -250,6 +252,24 @@ export function read(file) {
       return change
     })
   }
+  // The slots, badges and gear a level gives the player. Anything not listed isn't there.
+  function readPlayer({ slots, badges = {}, gear = [] }) {
+    const list = Array.isArray(gear) ? gear : []
+    if (slots !== undefined && !Number.isInteger(slots))
+      bad('player.slots', 'must be a whole number')
+    if (list !== gear) bad('player.gear', 'must be a list')
+    return {
+      slots: amount(slots, 'player.slots', levelPlayer.slots, 0, 3),
+      badges: Object.fromEntries(
+        Object.entries(badges).map(([kind, level]) => {
+          one(kind, powers, 'player.badges')
+          if (![1, 2, 3].includes(level)) bad('player.badges.' + kind, 'must be 1, 2 or 3')
+          return [kind, level]
+        }),
+      ),
+      gear: list.map((id) => one(id, Object.keys(items), 'player.gear')),
+    }
+  }
   const world = {
     type,
     id: file.id,
@@ -281,6 +301,7 @@ export function read(file) {
     },
     // What sends the player back in a level.
     falls: { ground: file.falls?.ground === true, water: file.falls?.water === true },
+    player: type === 'level' && file.player ? readPlayer(file.player) : null,
   }
 
   if (world.ground.below && world.ground.sea !== null)
@@ -772,6 +793,7 @@ export function write(draft) {
       level && (world.falls.ground || world.falls.water)
         ? { ground: world.falls.ground || undefined, water: world.falls.water || undefined }
         : undefined,
+    player: (level && world.player) || undefined,
     start: marker('Start'),
     portal: marker('Portal'),
     places: draft.pois.map((o) => zone(o)),

@@ -22,7 +22,7 @@ Startup and wiring are in [main.js](../src/main.js), loaded by [index.html](../i
 | Interface colours, corners and shared frames | [Theme](../styles/theme.css) |
 | Levels board and its pictures | [Board](../src/ui/levels-board.js), [styles](../styles/menu.css) and [pictures](../assets/levels/) |
 | Technique and welcome cards | [Lessons](../src/levels/lessons.js), [styles](../styles/progression.css) and [pictures from play](../assets/lessons/) |
-| Course order, opening valleys and trials | [Levels](../src/levels/), [layout selection](../src/levels/layout.js) and [live gate rules](../src/levels/gates.js) |
+| Course order, opening valleys and trials | [Levels](../src/levels/), [slots, badges and gear for each level](../src/levels/players.json), [layout selection](../src/levels/layout.js) and [live gate rules](../src/levels/gates.js) |
 | Follow camera, boundaries, screen wipes and curved walls | [Core](../src/core/) |
 | Flow powers and pickups | [Player abilities](../src/player/abilities.js), [charging](../src/player/charging.js), [dash](../src/player/dash.js) and [collectibles](../src/progression/collectibles.js) |
 | Jigsaws, clues, Flow Charges and rewards | [Progression](../src/progression/) |

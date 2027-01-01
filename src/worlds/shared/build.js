@@ -1,12 +1,14 @@
 import { curves } from '../../core/curves.js'
 import { placeSpares } from '../../progression/spares.js'
 import { worlds } from '../registry.js'
+import players from '../../levels/players.json'
 import { toast } from '../../ui/hud.js'
 
 export function createWorldBuilder({
   closet,
   practiceRuns,
   abilities,
+  equipment,
   transition,
   terrain,
   worldScene,
@@ -68,10 +70,13 @@ export function createWorldBuilder({
     closet.hideNotice()
     curves.length = 0
     trials.descent.reset()
-    abilities.reset(level)
+    abilities.reset()
     transition.wipe = 0
     transition.returning = false
     selectWorld(level)
+    const player = level ? players[level] : (region.level?.player ?? null)
+    abilities.setPlayer(player)
+    equipment.lend(player?.gear ?? null, level || worlds[region.worldIndex].id)
     edits?.begin(level)
     worldScene.clearObjects()
     resetRoutes(level)

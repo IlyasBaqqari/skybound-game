@@ -93,7 +93,7 @@ function harness(){
  const aim=prev.heading
  approach(prev.x-4*Math.sin(aim),prev.z-4*Math.cos(aim))
  player.yaw=aim
- assert(abilities.stack.length===t.sequence.length&&abilities.trialSlots>=t.sequence.length,'storage at '+t.order)
+ assert(abilities.stack.length===t.sequence.length&&abilities.slots>=t.sequence.length,'storage at '+t.order)
  for(const [index,kind] of t.sequence.entries()){
  assert(abilities.armed===kind,'chain order '+t.order)
  key('ShiftLeft')

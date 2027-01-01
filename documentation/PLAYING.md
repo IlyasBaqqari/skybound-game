@@ -78,7 +78,7 @@ Before unlocking a power you can borrow it. Its pickup gives you the power for *
 | Situation | What happens to your powers and Flow |
 | --- | --- |
 | Playground pickup | The newest power fires first. It's the larger icon on the left. Each new one moves the others along, and the oldest is dropped if there's no room. A jump that's charging or banked keeps its place. Hold one of each kind, or two of a kind at badge III. Once you have its badge, a pickup shrinks to a small light for 30 seconds after you take it, and while you can't hold another of its kind. Ones you need to get on, such as launch pads and the flag courses at sea, always come back in about two seconds, and as soon as you respawn |
-| Levels pickup | Courses lend proficiency II regardless of badges. Normally one slot, with two or three for marked trial sequences. Duplicates are allowed. Ordinary pads replace leftovers, while sequence pickups add to what you hold |
+| Levels pickup | Each level gives its own slots, badges and gear, whatever you've earned. Powers then work as they do in the Playground, but every pickup returns in about two seconds. The first pad of a marked trial sequence clears any leftovers |
 | Crash or failed attempt that triggers a respawn | Lose Flow points and active effects. Keep unused Playground powers. Levels clear your powers and reset pickups |
 | Manual respawn with R | Keep unspent Flow points. Active effects and banked charge end. The same rules for stored powers apply |
 | Travel to another world or load another course | Start with no stored powers and an empty gauge. Earned badges, slots, gear and collections stay saved |
@@ -102,7 +102,7 @@ Hold Shift or the coloured power button. **Release at a pulse.** Between pulses 
 
 ## Equipment and flight
 
-Find the **paraglider** in the crate at the Highland Park summit and the **wingsuit** on Sunspire's Sunwake launch deck in Saffron Rift. Finding gear selects it. Stand still on solid ground to switch, in Gear or with the number keys. Courses lend their own equipment and leave your Playground selection alone.
+Find the **paraglider** in the crate at the Highland Park summit and the **wingsuit** on Sunspire's Sunwake launch deck in Saffron Rift. Finding gear selects it. Stand still on solid ground to switch, in Gear or with the number keys. Levels lend their own equipment and leave your Playground selection alone. If a level lends both, swap them the same way.
 
 Watch the clearance above the speed display. It measures the surface directly below you. Steer with A/D or the stick. Banks take about a second to build, so turn early. Push forward to fly faster, pull back to slow down.
 

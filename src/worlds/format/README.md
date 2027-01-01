@@ -106,12 +106,17 @@ Studio saves only what is different, by name:
 
 ## Levels
 
-A level has `"type": "level"` and exactly one route, which is its course. The clock starts with the player and stops at the last step. It has no portal, puzzle or places, and takes two more keys:
+A level has `"type": "level"` and exactly one route, which is its course. The clock starts with the player and stops at the last step. It has no portal, puzzle or places, and takes three more keys:
 
 | Key | What it does |
 | --- | --- |
 | `bounds` | Areas that send players back to their last checkpoint, written like `places` |
 | `falls` | `"ground": true` and `"water": true` count touching either as a fall |
+| `player` | What the player has in this level, such as `{ "slots": 2, "badges": { "jump": 3, "surf": 1 }, "gear": ["wingsuit"] }`. It replaces what they've earned, without changing their save |
+
+In `player`, `slots` is 0 to 3 powers they can store. `badges` gives `jump`, `dash` and `surf` a level from 1 to 3. Level 3 is needed to hold two of the same power. Leave one out and its pickups lend the power for a few seconds instead. `gear` can have `glider` and `wingsuit`, and the first is in use at the start. Without a `player`, a level gives one slot, every badge at level 2 and no gear. The original levels keep theirs in [players.json](../../levels/players.json).
+
+Powers work as they do in a world, except that every pickup comes back quickly. Falling clears stored powers and brings the pickups back.
 
 A level can be in one of the `levelSets` in `progression.json`, by its `id`. The game can't open these from its level board yet, so they stay out of builds. Numbers in those lists are the original levels.
 

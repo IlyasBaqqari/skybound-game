@@ -25,6 +25,14 @@ export function instrumentStudio(page) {
       runner(){return {x:pos.x,y:pos.y,z:pos.z,swimming:player.swimming,bed:(surface.land??height)(pos.x,pos.z)}},
       flooded(){let n=0;for(let i=0;i<surface.grid.stride*surface.grid.zGrid.length;i++)n+=surface.flooded[i];return n},
       burning(){return !!player.crash?.burning},
+      // What the player has here, and when each pickup is back.
+      kit(){return {slots:abilities.slots,stack:[...abilities.stack],lent:abilities.borrowed?.kind??null,
+        badges:['jump','dash','surf'].map(k=>abilities.owns(k)?abilities.level(k):0),
+        gear:equipment.current,choice:equipment.available,waits:abilities.items.map(p=>+p.cooldown.toFixed(1))}},
+      // Step onto a spot for a moment, with the game run by hand.
+      touch(x,y,z){pos.set(x,y,z);player.vx=player.vy=player.vz=0;for(let i=0;i<6;i++)step(1/120)},
+      restart(){build(session.mode)},
+      fail(){spawn()},
       // Where the editor looks from, taken from the next picture it draws.
       lookout(){return new Promise(done=>{
         const {scene}=display,was=scene.onBeforeRender

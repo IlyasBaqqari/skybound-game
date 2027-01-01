@@ -211,7 +211,7 @@ Open **World → Playtest** or **Level → Playtest**. Studio remembers the prof
 | At Saffron Rift | Test the first portal milestone |
 | At Solara Isles | Test arrival in the third world |
 
-Set each power to **Locked** or **Level 1–3**, toggle **Extra power slot**, and choose which gear the player owns. **Start holding** gives one unlocked power or nothing. Locking the selected power clears it. For example, compare the same launch with Jump locked, then at level 1 with Jump in hand. Campaign courses still lend their own equipment and proficiency.
+Set each power to **Locked** or **Level 1–3**, toggle **Extra power slot**, and choose which gear the player owns. **Start holding** gives one unlocked power or nothing. Locking the selected power clears it. For example, compare the same launch with Jump locked, then at level 1 with Jump in hand. Levels ignore these choices, apart from **Start holding**, and give their own slots, badges and gear.
 
 - **Play here** or F5 starts on the selected solid piece, otherwise at the view centre with the scene start as fallback. The flag starts at the designated start. File scenes use the game loader on your current draft.
 - **Retry** restarts a file-based level attempt. Use an in-game respawn to keep its checkpoint. In a legacy test you can retry from a Studio checkpoint. **Back to Studio** or Esc returns to the editor. Inspect the orange trail of the last run.
@@ -243,4 +243,5 @@ After [browser setup](DEVELOPMENT.md#running-checks), run `npm run test:studio` 
 | Land and liquids | `studio-landscape.mjs`, `studio-sculpt.mjs`, `studio-mould.mjs`, `studio-caves.mjs`, `studio-land-pieces.mjs`, `studio-bottoms.mjs`, `studio-liquids.mjs` |
 | Pieces and traversal | `studio-pieces.mjs`, `studio-shapes.mjs`, `studio-slopes.mjs`, `studio-first-person.mjs` |
 | Worlds built in code | `studio-code.mjs` |
+| What a level gives the player | `studio-level-player.mjs` |
 | Geometry and timing | `studio-geometry.mjs`, `studio-performance.mjs` |

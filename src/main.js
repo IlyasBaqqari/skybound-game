@@ -215,7 +215,7 @@ const transition = { wipe: 0, returning: false, pendingLevel: null, pendingGuide
 
 const gear = flightGear(chest, runner, paint, avatar.limbs)
 const { suit, canopy, dome } = gear
-const equipment = createEquipment(session)
+const equipment = createEquipment()
 const bolts = []
 
 // Flow is banked separately from the current chain and from pickup cooldowns.
@@ -300,7 +300,7 @@ const navigation = createNavigation({
 })
 const input = createControls({ powerState, player, pos, abilities, $, session })
 const { cancelHold, resetInput, resume, keys, controls, forwardPress } = input
-const kit = createKit({ equipment, abilities, tide, actor, session, suit })
+const kit = createKit({ equipment, abilities, tide, actor, suit })
 const {
   portal,
   closet,
@@ -1035,6 +1035,7 @@ const { build: buildWorld } = createWorldBuilder({
   closet,
   practiceRuns,
   abilities,
+  equipment,
   transition,
   terrain,
   worldScene,

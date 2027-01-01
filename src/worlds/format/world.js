@@ -4,7 +4,7 @@ import { spanOf } from '../shared/grid.js'
 import { worlds } from '../registry.js'
 import { codeOf } from './code.js'
 import { colliders } from './colliders.js'
-import { pickups, powerOf, read, sizes, tokenOf } from './format.js'
+import { levelPlayer, pickups, powerOf, read, sizes, tokenOf } from './format.js'
 import { groundPads, layoutSteps } from './gates.js'
 import { drawPaths } from './paths.js'
 import { createParts } from './parts.js'
@@ -58,7 +58,12 @@ export function createFileWorlds(game) {
     land = landOf(draft, region.limit)
     cover = coverOf(draft)
     if (region.editing) return
-    if (draft.world.type === 'level') region.level = { falls: draft.world.falls, bounds: draft.oob }
+    if (draft.world.type === 'level')
+      region.level = {
+        falls: draft.world.falls,
+        bounds: draft.oob,
+        player: draft.world.player ?? levelPlayer,
+      }
     region.light = draft.light
     region.mist = draft.light.mist
     region.sky = draft.sky

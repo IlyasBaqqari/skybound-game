@@ -43,7 +43,7 @@ const make = (tag, className, text = '') => {
 
 // The Gear page of the wardrobe: one equipment slot, and the powers earned so
 // far. The wardrobe owns the 3D preview.
-export function createKit({ equipment, abilities, tide, actor, session, suit }) {
+export function createKit({ equipment, abilities, tide, actor, suit }) {
   const { player, powerState } = actor
   let chosen = null
 
@@ -57,9 +57,8 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
       Math.hypot(player.vx, player.vz) < 0.6
     )
   }
-  // Only what has been found, or what a course lends. Nothing hints at the rest.
-  const shown = () =>
-    session.mode ? [equipment.current].filter(Boolean) : Object.keys(items).filter(equipment.owns)
+  // Only what has been found, or what a level lends. Nothing hints at the rest.
+  const shown = () => equipment.available
 
   // A small question mark that opens an item's guide card.
   function helpButton(id, name, help) {
@@ -80,7 +79,7 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
         el.setAttribute('aria-pressed', String(id === chosen))
         el.append(canvas, make('b', '', name))
         if (id === equipment.current)
-          el.append(make('i', '', session.mode ? 'On loan' : 'Equipped'))
+          el.append(make('i', '', equipment.inLevel ? 'On loan' : 'Equipped'))
         paint(canvas, id)
         el.onclick = () => choose(id)
         card.append(el, helpButton(id, name, help))
@@ -106,21 +105,23 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
   }
 
   // A power appears once its puzzle is started. Until it is solved, only the
-  // colour and the filling rim hint at what it is.
-  const met = () => tide.stats.filter(({ kind, count }) => count > 0 || tide.has(kind))
+  // colour and the filling rim hint at what it is. A level shows the badges it gives instead.
+  const earned = (kind) => (abilities.inLevel ? abilities.owns(kind) : tide.has(kind))
+  const met = () =>
+    tide.stats.filter(({ kind, count }) => (count > 0 && !abilities.inLevel) || earned(kind))
 
   function drawBadges(help) {
     $('kitBadges').replaceChildren(
       ...met().map(({ kind, power, count, total }) => {
-        const earned = tide.has(kind)
-        const el = make('div', 'kitCard kitBadge' + (earned ? ' earned' : ''))
+        const full = earned(kind)
+        const el = make('div', 'kitCard kitBadge' + (full ? ' earned' : ''))
         el.dataset.power = kind
         el.style.setProperty('--tint', types[kind].color)
         const mark = make('span', 'medal')
-        mark.innerHTML = badge(earned ? powerIcon(kind) : puzzle, count / total)
+        mark.innerHTML = badge(full ? powerIcon(kind) : puzzle, full ? 1 : count / total)
         el.append(mark)
-        if (earned) {
-          const level = abilities.badges.level(kind)
+        if (full) {
+          const level = abilities.level(kind)
           const rank = make('span', 'badgeLevel')
           rank.innerHTML = levelIcon(level)
           rank.setAttribute('role', 'img')
@@ -137,7 +138,7 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
   }
 
   return {
-    badges: abilities.badges,
+    level: (kind) => abilities.level(kind),
     // Equipment a wrap can be previewed on: whatever has been found.
     get models() {
       return Object.keys(items).filter(equipment.owns)
@@ -150,8 +151,7 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
       return items[chosen]?.name || ''
     },
     get line() {
-      if (chosen && !session.mode && chosen !== equipment.current)
-        return 'Stand still on solid ground to swap'
+      if (chosen && chosen !== equipment.current) return 'Stand still on solid ground to swap'
       return lines[chosen] || ''
     },
     // Start from whatever is in use each time the page opens.
@@ -171,7 +171,7 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
     // Clicking an item uses it, unless the player is on the move.
     equip(id) {
       chosen = id
-      if (session.mode || equipment.current === id || !steady()) return
+      if (equipment.current === id || !steady()) return
       player.prepared = suit.visible = false
       equipment.select(id)
       play('equip')
@@ -179,7 +179,7 @@ export function createKit({ equipment, abilities, tide, actor, session, suit }) 
     // The same from a number key. Says what happened, or nothing if the key has no use here.
     equipNumber(number) {
       const id = Object.keys(items)[number - 1]
-      if (session.mode || !equipment.owns(id) || equipment.current === id) return ''
+      if (!equipment.available.includes(id) || equipment.current === id) return ''
       this.equip(id)
       if (equipment.current === id) return items[id].name + ' equipped'
       play('denied')
