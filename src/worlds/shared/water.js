@@ -136,7 +136,7 @@ export function createWater({ scene, session, region, surface }) {
  float haze=max(1.-exp(-air*air),hazy?smoothstep(418.,717.,d):0.);
  color=mix(color,horizon,haze);alpha=mix(alpha,1.,haze);
  #ifdef POOL
- float seen=exp(-4.*murk*v/max(.2,1.-low))*(1.-alpha);
+ float seen=exp(-24.*murk*v/max(.2,1.-low))*(1.-alpha);
  vec3 tone=mix(mix(shoal,pool,smoothstep(0.,4.,v)),deep,1.-exp(-.2*max(0.,v-3.)));
  color=mix(tone,color,alpha/(1.-seen));alpha=1.-seen;
  #endif
