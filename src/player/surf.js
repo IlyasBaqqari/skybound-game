@@ -68,9 +68,12 @@ export function createSurf({
     play('run_start')
   }
 
-  // `orb` floats over the sea, and rests once it's taken.
+  // `orb` floats over the sea, and rests once its run has been used.
   function collectRun(orb) {
-    const rest = () => (orb.rest = abilities.returnTime(orb))
+    const rest = () => {
+      orb.held = false
+      orb.rest = abilities.returnTime(orb)
+    }
     if (abilities.renews('surf')) {
       abilities.renew()
       rest()
@@ -80,8 +83,8 @@ export function createSurf({
       abilities.borrow('surf', rest)
       return
     }
-    if (!abilities.store('surf')) return
-    rest()
+    if (!abilities.store('surf', rest)) return
+    orb.held = true
     feedback('Super Run stored', 0.65, true)
   }
 

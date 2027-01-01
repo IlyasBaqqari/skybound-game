@@ -64,15 +64,15 @@ try {
   assert.deepEqual([kit.slots, kit.badges, kit.gear], [2, [3, 0, 0], 'wingsuit'])
   assert.deepEqual(kit.choice, ['glider', 'wingsuit'])
 
-  // Two jumps fit at badge III, and both pickups come back quickly.
+  // Two jumps fit at badge III, from a pickup each. Waiting doesn't bring either back.
   await probe('touch', 0, 14, -8)
+  await page.waitForTimeout(2000)
+  await probe('touch', 0, 14, -8)
+  kit = await probe('kit')
+  assert.deepEqual([kit.stack, kit.waits], [['jump'], ['held', 0, 0]])
   await probe('touch', 0, 14, -14)
   kit = await probe('kit')
-  assert.deepEqual(kit.stack, ['jump', 'jump'])
-  assert(
-    kit.waits.slice(0, 2).every((wait) => wait > 0 && wait <= 1.4),
-    'quick return: ' + kit.waits,
-  )
+  assert.deepEqual([kit.stack, kit.waits], [['jump', 'jump'], ['held', 'held', 0]])
   // There's no badge for the dash here, so it's only lent.
   await probe('touch', 0, 14, -20)
   kit = await probe('kit')

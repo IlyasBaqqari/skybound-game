@@ -205,8 +205,9 @@ export function createRecovery({
     powerState.boostJump = powerState.autoChute = false
     abilities.charge = null
     abilities.loseBorrow()
-    if (abilities.inLevel) abilities.stack.length = 0
-    // A world's essential ones are ready again too, so a missed jump can be retried at once.
+    if (abilities.inLevel) abilities.clear()
+    // A world's essential ones are ready again too, so a missed jump can be retried at once. One
+    // whose power is still held stays away.
     for (const p of abilities.items)
       if (abilities.inLevel || p.essential) {
         p.cooldown = 0

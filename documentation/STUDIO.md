@@ -180,7 +180,7 @@ In a world, place a start, a portal and enough collectibles to meet the goal. Th
 
 Each power has its own switches, and the original ones in the game's worlds have them too:
 
-- **Needed to progress:** it comes back soon after it's used, even once the player has its badge. Leave it off for extras, which then take 30 seconds. Levels don't have this one, as every pickup there comes back quickly.
+- **Needed to progress:** it comes back soon after it's used, even once the player has its badge. Leave it off for extras, which then take 30 seconds after they're used. Levels don't have this one, as every pickup there comes back quickly.
 - **Lends the full charge:** charging beside it, or anywhere on its deck, reaches level II whatever the player's badge. Super Run has no charge, so it doesn't have this one.
 - **Needs its badge:** it only appears once the player has that power's badge. Studio always shows it, and a playtest follows the badges you play with.
 

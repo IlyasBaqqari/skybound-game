@@ -292,7 +292,7 @@ export function createTide(
     auraTone = new T.Color(),
     foot = new T.Vector3()
   const fx = surfTrail(scene, light, speedAura)
-  const ready = (o) => o.rest <= 0 && !turnsAway('surf')
+  const ready = (o) => !o.held && o.rest <= 0 && !turnsAway('surf')
   let drawn = 0
   function keep(i) {
     if (theme.progress) {
@@ -428,6 +428,7 @@ export function createTide(
         item.root.position.set(p.x, p.y + 1.5, p.z)
         item.root.visible = true
         item.rest = 0
+        item.held = false
       }
     },
     step(dt, pos, onSea, running, canCollect, collectRun) {

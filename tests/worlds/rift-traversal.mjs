@@ -24,8 +24,8 @@ function traverseRift(){
  function launch(a,b,speed,offset,boost=false){
  resetInput()
  race.checkpoint=a;spawn()
- abilities.stack.length=0;effects.flowFlash=0
- for(const item of abilities.items){item.cooldown=0;item.claimed=false}
+ abilities.clear();effects.flowFlash=0
+ for(const item of abilities.items){item.cooldown=0;item.claimed=item.held=false}
  const d=Math.hypot(b.x-a.x,b.z-a.z)
  const x=(b.x-a.x)/d,z=(b.z-a.z)/d
  player.yaw=Math.atan2(-x,-z)

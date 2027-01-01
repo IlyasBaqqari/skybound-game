@@ -500,7 +500,7 @@ const parts={
    const probe=(name,p,y,top,taken,again)=>{warp.place(p.x,y,p.z);shapes.set({pickup:true});const r=edge(p,top);out.reach[name]=[r+.03,r-.03].map(d=>{again();pos.set(p.x+d,y,p.z);player.vx=player.vz=player.vy=0;ticks(1);return taken()})}
    if(bolt)probe('bolt',bolt.o.position,bolt.y-1,bolt.y+1.7,()=>bolt.cooldown>1,()=>{bolt.cooldown=0})
    const power=abilities.items.find(i=>i.root.visible&&!i.pad&&!i.refill)
-   if(power)probe('power',power,power.y-1.55,power.y+1.15,()=>abilities.stack.includes(power.kind)||power.cooldown>1,()=>{power.cooldown=0;power.taken=false;abilities.stack.length=0})
+   if(power)probe('power',power,power.y-1.55,power.y+1.15,()=>abilities.stack.includes(power.kind)||power.cooldown>1,()=>{abilities.clear();power.cooldown=0;power.taken=false})
    const piece=tide.items.find(i=>i.root.visible)
    if(piece)probe('piece',piece.root.position,piece.root.position.y-1,piece.root.position.y+1.86,()=>!piece.root.visible,()=>{})
    // Every world and a level with gates and hoops.

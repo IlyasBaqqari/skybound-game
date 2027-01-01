@@ -46,7 +46,9 @@ export class Abilities {
     this.flash = 0
     this.points = 0
     this.flowing = false
+    // The powers held, newest first, and what lets the pickup each one came from return.
     this.stack = []
+    this.returns = []
     this.charge = null
     this.remove(this.built)
   }
@@ -131,29 +133,37 @@ export class Abilities {
   }
   // The newest power goes to the front, to be used first, and moves the others along. One already
   // charging or banked keeps its place until it's fired. A borrowed one never moves along. It goes.
-  store(kind, sound = 'power_pickup') {
+  // `giveBack` lets its pickup return once it's been used or lost.
+  store(kind, giveBack, sound = 'power_pickup') {
     if (this.refuses(kind)) return false
     if (this.borrowed) this.endBorrow()
-    if (this.stack.length >= this.room) this.stack.pop()
+    if (this.stack.length >= this.room) this.drop(this.stack.length - 1)
     this.stack.splice(this.inUse, 0, kind)
+    this.returns.splice(this.inUse, 0, giveBack)
     this.onTake?.(types[kind].color)
     play(sound)
     return true
   }
+  drop(at) {
+    this.stack.splice(at, 1)
+    const [giveBack] = this.returns.splice(at, 1)
+    giveBack?.()
+  }
+  clear() {
+    while (this.stack.length) this.drop(0)
+  }
   // Before its badge is earned, a power is stored like any other, but only for a few seconds and
-  // until the next one's taken. `giveBack` lets its pickup return.
+  // until the next one's taken.
   borrow(kind, giveBack) {
-    if (!this.store(kind, 'borrow_take')) return false
-    this.borrowed = { kind, left: mechanics.pickups.borrowTime, giveBack }
+    if (!this.store(kind, giveBack, 'borrow_take')) return false
+    this.borrowed = { kind, left: mechanics.pickups.borrowTime }
     this.closing = 0
     return true
   }
   endBorrow() {
-    const { kind, giveBack } = this.borrowed
-    const at = this.stack.indexOf(kind)
-    if (at >= 0) this.stack.splice(at, 1)
+    const at = this.stack.indexOf(this.borrowed.kind)
     this.borrowed = null
-    giveBack()
+    if (at >= 0) this.drop(at)
   }
   // Gone without being used. The case stays lit in its colour while it zips shut.
   loseBorrow() {
@@ -165,7 +175,7 @@ export class Abilities {
   spend() {
     if (!mechanics.storage.powersAreSpent) return
     if (this.borrowed?.kind === this.armed) this.endBorrow()
-    else this.stack.shift()
+    else this.drop(0)
   }
   get fraction() {
     return Math.min(1, (this.charge || 0) / this.duration)
@@ -255,7 +265,8 @@ export class Abilities {
       if (all) item.orb.show(true, false, 0, 1)
     }
   }
-  // Seconds until a pickup comes back. Levels are too short to wait for one.
+  // Seconds until a pickup comes back, once the power it gave has gone. Levels are too short to
+  // wait for one.
   returnTime({ kind = 'surf', essential }) {
     const { powerReturn, quickReturn } = mechanics.pickups
     return this.inLevel || essential || !this.owns(kind) ? quickReturn : powerReturn
@@ -285,7 +296,7 @@ export class Abilities {
   }
   // Whether touching a pickup now would do anything.
   ready(item) {
-    if (item.cooldown > 0 || (item.pad && item.claimed)) return false
+    if (item.held || item.cooldown > 0 || (item.pad && item.claimed)) return false
     if (item.after && !this.stack.includes(item.after)) return false
     return item.first || !this.turnsAway(item.kind)
   }
@@ -318,7 +329,7 @@ export class Abilities {
         item.claimed = false
         continue
       }
-      if (!allowed || this.charge !== null || item.cooldown > 0) continue
+      if (!allowed || this.charge !== null || item.held || item.cooldown > 0) continue
       const locked = !this.owns(item.kind)
       const renewed = this.renews(item.kind)
       if (locked && this.refuses(item.kind) && !renewed) continue
@@ -349,10 +360,15 @@ export class Abilities {
         })
       else {
         // A leftover power would be used out of turn.
-        if (item.first) this.stack.length = 0
-        if (!this.store(item.kind)) continue
+        if (item.first) this.clear()
+        const giveBack = () => {
+          item.held = false
+          item.cooldown = this.returnTime(item)
+        }
+        if (!this.store(item.kind, giveBack)) continue
+        // It stays away while its power is held, so nobody can wait here and fill up.
+        item.held = true
         item.taken = !item.pad
-        item.cooldown = this.returnTime(item)
       }
     }
   }

@@ -64,7 +64,7 @@ export function playtest(game, $, layer, helpers, models, orbit, gizmo, notify, 
     if (game.terrain.region.level) game.trials.attempt = null
     recovery.spawn()
     player.yaw = checkpoint.heading
-    abilities.stack.length = 0
+    abilities.clear()
     const power = starting()
     if (power) abilities.store(power)
     resume()

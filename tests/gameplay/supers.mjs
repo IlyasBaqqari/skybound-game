@@ -44,24 +44,29 @@ function run(){
  // Whether the orb is open to be taken, seen from d metres away.
  const openAt=(d,orb=item)=>{abilities.draw(0,0,20,0,0,0,new T.Vector3(orb.x+d,orb.y,orb.z));return orb.open}
  const {powerReturn,quickReturn}=mechanics.pickups
- assert(item.cooldown===powerReturn&&abilities.armed===item.kind,'pickup')
- // Shut while it's on its way back, but its ember still marks the place.
+ assert(item.held&&abilities.armed===item.kind,'pickup')
+ // Shut until it's back, but its ember still marks the place.
  assert(!openAt(0)&&!openAt(76)&&item.root.visible,'shuts without room')
  assert(!openAt(200)&&!item.root.visible,'not drawn far away')
- // Using the power frees the slot, but the pickup still takes its time. After that
- // it takes a step away to collect again.
+ // It stays away for as long as its power is held, even with room for another. Using the power
+ // starts its time, and after that it takes a step away to collect again.
  const wait=(seconds,d)=>abilities.tick(seconds,new T.Vector3(item.x+d,item.y-1.55,item.z),null,true)
- abilities.stack.length=0
+ abilities.badges.set('jump',3);wait(powerReturn*3,8);visit();assert(abilities.stack.length===1&&!openAt(5),'no waiting for a second');abilities.badges.reset()
+ abilities.spend();assert(!item.held&&item.cooldown===powerReturn,'used')
  wait(powerReturn-1,0);assert(!openAt(5)&&!abilities.stack.length,'an empty slot is not enough')
  wait(1,0);assert(openAt(5)&&item.root.visible&&!abilities.stack.length,'back, but still standing on it')
  visit(8);visit();assert(abilities.armed===item.kind,'collected again')
- // Room for two of a kind doesn't bring it back any sooner.
- abilities.badges.set('jump',3);visit(8);visit();assert(abilities.stack.length===1&&!openAt(5),'no second one yet')
- wait(powerReturn,8);visit();assert(abilities.stack.join()==='jump,jump','a second one later');abilities.badges.reset()
+ // A second of the same kind comes from another pickup, and the newest is used first.
+ {const other=abilities.items.find(p=>p.kind==='jump'&&p!==item)
+ abilities.badges.set('jump',3);abilities.tick(.01,new T.Vector3(other.x,other.y-1.55,other.z),null,true)
+ assert(abilities.stack.join()==='jump,jump'&&other.held,'a second from elsewhere')
+ abilities.spend();assert(!other.held&&item.held,'only the one used comes back');abilities.badges.reset()
+ // One dropped to make room comes back too.
+ abilities.store('dash');abilities.store('surf');abilities.store('jump');abilities.clear();assert(!item.held,'dropped')}
  wait(powerReturn,8)
  // One that's needed to get on is back soon, whatever badge is held.
- item.essential=true;abilities.stack.length=0;visit();assert(item.cooldown===quickReturn,'essential')
- abilities.stack.length=0;wait(quickReturn,8);assert(openAt(5),'an essential one is back soon');item.essential=false
+ item.essential=true;visit();abilities.spend();assert(item.cooldown===quickReturn,'essential')
+ wait(quickReturn,8);assert(openAt(5),'an essential one is back soon');item.essential=false
  // Every orb shares one material, and only the kind that's stored shuts.
  {const run=abilities.items.find(i=>i.kind==='surf')
  assert(new Set(abilities.items.map(i=>i.root.material)).size===1,'one material for every orb')
