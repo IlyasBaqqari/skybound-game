@@ -939,6 +939,7 @@ createVolumeSliders($)
 const { animate, render } = createRender({
   actor,
   region,
+  water,
   progress,
   display,
   rings,

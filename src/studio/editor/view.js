@@ -179,7 +179,7 @@ export function createView(studio) {
     const clouds =
       down || chrome.tool === 'terrainTab' ? skyLayers.drifting.filter((c) => c.visible) : []
     for (const c of clouds) c.visible = false
-    renderer.render(scene, camera)
+    game.terrain.water.drawFrom(camera.position, () => renderer.render(scene, camera))
     for (const c of clouds) c.visible = true
   }
   const size = () => {

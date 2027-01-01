@@ -379,9 +379,22 @@ export function createWater({ scene, session, region, surface }) {
   function deepWater(x, z) {
     return wet(x, z) && waterAt(x, z) - height(x, z) >= SWIM_DEPTH
   }
+  // Draw one picture. With the eyes in a pool there is no surface in front of them to hide
+  // anything, so the world is filled to the pool's level instead of the sea's.
+  function drawFrom({ x, y, z }, draw) {
+    // It looks for the ground up to 1.3 m above the feet, so take that off for eyes.
+    const body = surface.liquidAt?.(x, z, y - 1.3)
+    if (body?.kind !== 'Water' || body.natural || y >= body.level) return draw()
+    const [level, lake] = sea
+    sea[0] = sea[1] = body.level
+    draw()
+    sea[0] = level
+    sea[1] = lake
+  }
   return {
     waterMaterial,
     poolMaterial,
+    drawFrom,
     waterMesh,
     waterAt,
     seaLevel,
