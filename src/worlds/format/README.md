@@ -90,6 +90,7 @@ Studio saves only what is different, by name:
 ```
 
 - **Never rename a part or give its name to something else.** Its changes are found by that name.
+- **Never make a name from a place in a list**, as in `'lamp-' + (i + 1)`. Adding or reordering items would hand their changes to different parts. Write the name out beside each item, as [sunset-street.js](../code/sunset-street.js) does, and give a new item a new name wherever it goes.
 - A part that was moved stays where it was put, even if the code later moves it. Everything else about it still follows the code.
 - Changes to a part the code no longer builds stay in the file, and Studio lists them under Still to do.
 - Anything outside a part shows in Studio but can't be selected.

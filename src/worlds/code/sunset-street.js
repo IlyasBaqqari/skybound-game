@@ -16,17 +16,18 @@ const ease = (t) => {
 const outside = (x, z) => hypot(max(0, Math.abs(x) - 30), max(0, Math.abs(z - 10) - 62))
 
 // Each terrace from the south to the square: how long a house is and how high its roof.
+// Studio's changes follow the `id`, here and in the lists below, so it stays with its item.
 const west = [
-    { long: 10, high: 6.2 },
-    { long: 12, high: 7.5, awning: 0xd95b43 },
-    { long: 11, high: 8.8 },
-    { long: 11, high: 7.4, awning: 0x4f8f7a },
+    { id: 'west-house-1', long: 10, high: 6.2 },
+    { id: 'west-house-2', long: 12, high: 7.5, awning: 0xd95b43 },
+    { id: 'west-house-3', long: 11, high: 8.8 },
+    { id: 'west-house-4', long: 11, high: 7.4, awning: 0x4f8f7a },
   ],
   east = [
-    { long: 11, high: 8.8, awning: 0x4f8f7a },
-    { long: 12, high: 7.5 },
-    { long: 10, high: 6.9, awning: 0xd95b43 },
-    { long: 11, high: 8 },
+    { id: 'east-house-1', long: 11, high: 8.8, awning: 0x4f8f7a },
+    { id: 'east-house-2', long: 12, high: 7.5 },
+    { id: 'east-house-3', long: 10, high: 6.9, awning: 0xd95b43 },
+    { id: 'east-house-4', long: 11, high: 8 },
   ]
 
 export default {
@@ -66,20 +67,20 @@ export default {
     }
 
     // ---- The street
-    for (const [name, side, list] of [
-      ['west', -1, west],
-      ['east', 1, east],
+    for (const [side, list] of [
+      [-1, west],
+      [1, east],
     ]) {
       let z = 36
-      list.forEach(({ long, high, awning: color }, i) => {
+      for (const { id, long, high, awning: color } of list) {
         const x = side * (STREET + DEEP / 2),
           middle = z - long / 2
-        part(name + '-house-' + (i + 1), [x, Y, middle], () => {
+        part(id, [x, Y, middle], () => {
           house(x, middle, DEEP, long, high)
           if (color) awning(side * STREET, middle, (-side * Math.PI) / 2, color)
         })
         z -= long
-      })
+      }
     }
     // Crates and an annex at the end of the first house lead up to its roof.
     part('market-steps', [-8.75, Y, 37.35], () => {
@@ -165,11 +166,11 @@ export default {
     })
     // Stone balconies climb round it. The second is under the clock.
     ;[
-      [4.35, -36.6, 1.9, 1],
-      [0.4, -33.65, 3.7, 0],
-      [-4.35, -36.6, 5.5, -1],
-    ].forEach(([x, z, rise, side], i) =>
-      part('balcony-' + (i + 1), [x, hall + rise - 0.9, z], () => {
+      ['balcony-1', 4.35, -36.6, 1.9, 1],
+      ['balcony-2', 0.4, -33.65, 3.7, 0],
+      ['balcony-3', -4.35, -36.6, 5.5, -1],
+    ].forEach(([id, x, z, rise, side]) =>
+      part(id, [x, hall + rise - 0.9, z], () => {
         const y = hall + rise,
           g = group(blocks, x, y, z)
         g.rotation.y = (side * Math.PI) / 2
@@ -184,25 +185,25 @@ export default {
 
     // ---- Lamps and planters
     const lamps = [
-      [-2.7, 26],
-      [2.7, 13],
-      [-2.7, 3],
-      [2.7, 36],
-      [-10.6, -12],
-      [10.6, -12],
-      [-8, -28.6],
-      [8, -28.6],
+      ['lamp-1', -2.7, 26],
+      ['lamp-2', 2.7, 13],
+      ['lamp-3', -2.7, 3],
+      ['lamp-4', 2.7, 36],
+      ['lamp-5', -10.6, -12],
+      ['lamp-6', 10.6, -12],
+      ['lamp-7', -8, -28.6],
+      ['lamp-8', 8, -28.6],
     ]
-    lamps.forEach(([x, z], i) => part('lamp-' + (i + 1), [x, Y, z], () => lamp(x, z)))
+    lamps.forEach(([id, x, z]) => part(id, [x, Y, z], () => lamp(x, z)))
     const planters = [
-      [-2.9, 8.5],
-      [2.9, 19],
-      [-2.9, 31],
-      [-3.6, -30],
-      [3.6, -30],
+      ['planter-1', -2.9, 8.5],
+      ['planter-2', 2.9, 19],
+      ['planter-3', -2.9, 31],
+      ['planter-4', -3.6, -30],
+      ['planter-5', 3.6, -30],
     ]
-    planters.forEach(([x, z], i) =>
-      part('planter-' + (i + 1), [x, Y, z], () => {
+    planters.forEach(([id, x, z]) =>
+      part(id, [x, Y, z], () => {
         box(blocks, 0xb8654a, x, Y + 0.28, z, 0.7, 0.56, 1.8)
         for (let k = -2; k <= 2; k++)
           leaves(

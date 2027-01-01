@@ -155,6 +155,67 @@ try {
   assert.equal(Number(await get('yaw').inputValue()), 90)
   await play()
   assert.deepEqual(await look(), before)
+  await back()
+
+  // On Sunset Street, changes stay with the same things when its lists grow and are reordered.
+  const street = await page.evaluate(async () =>
+    (await fetch('/src/worlds/code/sunset-street.js')).text(),
+  )
+  const added = {
+    'west-house': "{ id: 'new-west', long: 5, high: 5 },",
+    'east-house': "{ id: 'new-east', long: 5, high: 5 },",
+    balcony: "['new-balcony', 20, -50, 1, 0],",
+    lamp: "['new-lamp', 20, 30],",
+    planter: "['new-planter', 20, 40],",
+  }
+  let shuffled = street
+  for (const [name, item] of Object.entries(added)) {
+    const rows = new RegExp("(^.*'" + name + "-\\d'.*\\n){3,}", 'm')
+    assert.match(shuffled, rows)
+    shuffled = shuffled.replace(rows, (all) =>
+      [item, ...all.trimEnd().split('\n').reverse(), ''].join('\n'),
+    )
+  }
+  // Which of these can't be found. Houses move along the street, so their height tells them apart.
+  const missing = async () => {
+    const boxes = await probe('boxes'),
+      gone = []
+    const check = (name, there) => there || gone.push(name)
+    const roof = (x, y) => boxes.some((b) => b.x === x && Math.abs(b.y - 12 - y) < 0.01)
+    ;[6.2, 7.5, 8.8, 7.4].forEach((y, i) => check('west-house-' + (i + 1), roof(-8.75, y)))
+    ;[8.8, 7.5, 6.9, 8].forEach((y, i) => check('east-house-' + (i + 1), roof(8.75, y)))
+    check('balcony-1', roof(4.35, 10.9))
+    check('balcony-2', roof(0.4, 12.7))
+    check('balcony-3', roof(-4.35, 14.5))
+    const small = {
+      'lamp-1': [-2.7, 26],
+      'lamp-2': [2.7, 13],
+      'lamp-3': [-2.7, 3],
+      'planter-1': [-2.9, 8.5],
+      'planter-2': [2.9, 19],
+      'planter-3': [-2.9, 31],
+    }
+    for (const [name, [x, z]] of Object.entries(small))
+      check(name, (await probe('drawn', [x - 0.3, 12.6, z - 0.5], [x + 0.3, 13, z + 0.5])).length)
+    return gone
+  }
+  const removed = Object.keys(added).map((name) => name + '-2')
+  for (const [text, parts] of [
+    [street, []],
+    [street, removed],
+    [shuffled, removed],
+  ]) {
+    codes['test-street'] = text
+    files['huts'] = JSON.stringify({
+      ...saved(),
+      code: 'test-street',
+      changes: parts.length ? parts.map((part) => ({ part, removed: true })) : undefined,
+    })
+    await reload()
+    await play()
+    assert.deepEqual((await missing()).sort(), [...parts].sort())
+    await back()
+  }
   assert.deepEqual(errors, [])
   console.log('Worlds built in code passed')
 } catch (e) {
