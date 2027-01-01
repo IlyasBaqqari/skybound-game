@@ -1,23 +1,18 @@
 {
   "volume": 0.63,
-  "usual": {
-    "highland": "highland-park",
-    "rift": "saffron-rift",
-    "isles": "solara-isles"
+  "usual": { "highland": "highland-park", "rift": "saffron-rift", "isles": "solara-isles" },
+  "originals": {
+    "1": { "track": "new-world" },
+    "2": { "track": "new-world" },
+    "3": { "track": "getting-going", "volume": 0.45 },
+    "14": { "track": "new-world" }
   },
-  "originals": {},
   "tracks": {
-    "highland-park": {
-      "title": "Highland Park"
-    },
-    "saffron-rift": {
-      "title": "Saffron Rift"
-    },
-    "solara-isles": {
-      "title": "Solara Isles"
-    },
-    "none": {
-      "title": "None"
-    }
+    "highland-park": { "title": "Highland Park" },
+    "saffron-rift": { "title": "Saffron Rift" },
+    "solara-isles": { "title": "Solara Isles" },
+    "none": { "title": "None" },
+    "new-world": { "title": "New World" },
+    "getting-going": { "title": "Getting Going" }
   }
 }

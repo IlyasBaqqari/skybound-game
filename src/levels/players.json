@@ -23,7 +23,7 @@
   "22": { "slots": 0, "badges": {}, "gear": ["wingsuit"] },
   "23": { "slots": 0, "badges": {}, "gear": ["wingsuit"] },
   "24": { "slots": 2, "badges": { "jump": 3 }, "gear": ["wingsuit"] },
-  "25": { "slots": 2, "badges": { "jump": 2, "dash": 3 }, "gear": ["wingsuit"] },
+  "25": { "slots": 2, "badges": { "jump": 3, "dash": 3 }, "gear": ["wingsuit"] },
   "26": { "slots": 3, "badges": { "jump": 2, "dash": 3, "surf": 2 }, "gear": ["wingsuit"] },
   "27": { "slots": 0, "badges": {}, "gear": ["glider"] },
   "28": { "slots": 0, "badges": {}, "gear": ["wingsuit"] }
