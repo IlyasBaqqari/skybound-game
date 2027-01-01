@@ -233,7 +233,7 @@ try {
     await click('settingsTab')
     await get('shape').selectOption('Coin')
     await click('sceneTab')
-    await findInScene(get, 'collectible')
+    await findInScene(get, 'Collectible ·')
     await set('x', 23)
     await click('delete')
     assert.match(await get('quota').textContent(), RegExp(total - 1 + ' / ' + total))
