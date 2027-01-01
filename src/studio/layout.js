@@ -334,21 +334,21 @@ const skyPage = `
 
 const titles = (table) =>
   named(Object.fromEntries(Object.entries(table).map(([id, { title }]) => [id, title])))
-const { none, ...songs } = music.tracks
 const musicPage = `
  <section id="sound">${back}<h2>Sound</h2>
  <label>Around the player<select id="ambience" data-quiet><option value="">Match the environment</option>${titles(ambience.places)}</select></label>
  <button id="hearAmbience" class="wide" data-quiet>Listen</button>
  <label>Picking up a collectible<select id="pickup" data-quiet><option value="">Match its shape</option>${named(pickupSounds)}</select></label>
  <h3>Music</h3>
- <label>Track<select id="song" data-quiet><option id="usualSong" value=""></option>${titles(songs)}<option id="noSong" value="none">${none.title}</option><option id="ownSong" value="own" hidden></option></select></label>
+ <label>Track<select id="song" data-quiet><option id="usualSong" value=""></option><option id="noSong" value="none">${music.tracks.none.title}</option><option id="ownSong" value="own" hidden></option></select></label>
  <div class="stat"><b id="trackName"></b><span id="elapsed">Stopped</span></div>
  <progress id="audioTime" max="1" value="0"></progress><button id="preview" class="wide" data-quiet>Preview</button>
  ${slider('volume', 'Volume', 0, 1, music.volume, 0.01)}
  ${toggle('loop', 'Loop')}
  <h3>Try your own</h3>
- <p class="note">Hear a file of yours here and in playtests. It stays in this browser, and goes with an exported original.</p>
+ <p class="note">Hear a file of yours here and in playtests. It isn’t in the game until you add it.</p>
  <button id="upload" class="wide">Choose audio file</button>
+ <button id="keepSong" class="wide accent">Add to the game</button>
  <input type="file" accept="audio/*" hidden id="track">
  ${toggle('trim', 'Trim silent edges', true, ' id="trimField"')}
  <button id="remove" class="wide danger">Remove track</button></section>`
@@ -573,7 +573,7 @@ const newChoices = `
  ])}</div>
  <div class="choice" id="newSizes"><span>Size</span>${pick('newSize', Object.entries(widths))}</div>`
 const windows = (logo) => `
- <dialog id="browser"><div class="dialogHead"><span id="menuLogo">${logo}</span><h2 id="menuTitle">Worlds and levels</h2><span class="spacer"></span>${iconButton('newLevel', 'add', 'Make a new level', 'New level')}<button id="newWorld" class="accent withIcon">${icon('add')}<span>New world</span></button><button id="fullMenu">Main menu</button>${iconButton('closeBrowser', 'close', 'Close this window (Esc)', 'Back to editor')}</div>
+ <dialog id="browser"><div class="dialogHead"><span id="menuLogo">${logo}</span><h2 id="menuTitle">Worlds and levels</h2><span class="spacer"></span><button id="menuMusic" title="Add, hear and rename the game’s music">Music</button>${iconButton('newLevel', 'add', 'Make a new level', 'New level')}<button id="newWorld" class="accent withIcon">${icon('add')}<span>New world</span></button><button id="fullMenu">Main menu</button>${iconButton('closeBrowser', 'close', 'Close this window (Esc)', 'Back to editor')}</div>
  <div class="menuTools"><label class="searchBox">${icon('search')}<input type="search" id="sceneSearch" placeholder="Search worlds, levels and skills" aria-label="Search scenes"></label>
  <div class="segmented" id="filters">${['All', 'Worlds', 'Levels', 'Edited', 'Pinned'].map((t, i) => `<button${i ? '' : ' class="on"'}>${t}</button>`).join('')}</div></div>
  <div id="catalogue"></div><div id="menuUndo" role="status" hidden><span></span><button>Undo</button></div><div id="sceneMenu" class="popover" popover role="menu"></div></dialog>
@@ -590,6 +590,9 @@ const windows = (logo) => `
  <dialog id="orderDialog"><div class="dialogHead"><h2>World order</h2><span id="orderState" role="status"></span><button id="orderSave" class="accent">Save order</button>${closeButton('orderClose')}</div>
  <p class="note">Players start in the first world. Reaching a world’s goal opens the next one.</p>
  <div id="orderList"></div><h3 id="draftHead">Not in the game yet</h3><div id="orderDrafts"></div></dialog>
+ <dialog id="musicDialog"><div class="dialogHead"><h2>Music</h2><span id="musicState" role="status"></span><button id="addMusic" class="accent">Add music</button>${closeButton('musicClose')}</div>
+ <p class="note">Everything here is in the Track list of each world and level, under Sound.</p>
+ <input type="file" accept="audio/*" multiple hidden id="musicFile"><div id="musicList"></div></dialog>
  <dialog id="presetDialog"><div class="dialogHead"><h2>Presets</h2><span id="presetState" role="status"></span>${closeButton('presetClose')}</div>
  <form id="presetNew"><label>Name<input id="presetName" maxlength="48" placeholder="Such as Autumn oak"></label><button class="accent">Save these settings</button></form>
  <p class="note" id="presetNote"></p><div id="presetList"></div></dialog>

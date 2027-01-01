@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'vite'
+import { prepareTrack } from '../../tools/sounds/track.js'
 import { launchBrowser } from './browser.mjs'
 import { instrumentStudio } from './studio-probes.mjs'
 
@@ -121,7 +122,8 @@ async function keepFiles(page, codes, given) {
     levels = {}
   let progression = await readFile('src/worlds/progression.json', 'utf8')
   const presets = await readFile('src/studio/presets.json', 'utf8')
-  await page.route('**/__studio/**', (route) => {
+  const songs = {}
+  await page.route('**/__studio/**', async (route) => {
     const request = route.request(),
       name = new URL(request.url()).pathname.split('/').pop()
     if (request.method() === 'GET')
@@ -134,6 +136,17 @@ async function keepFiles(page, codes, given) {
       progression = JSON.stringify(value)
       return route.fulfill({ body: progression })
     }
+    if (name === 'track') {
+      const id = new URL(request.url()).searchParams.get('id')
+      try {
+        const { mp3, list } = await prepareTrack(request.postDataBuffer())
+        songs[id] = mp3
+        return route.fulfill({ body: JSON.stringify(list) })
+      } catch (e) {
+        return route.fulfill({ status: 500, body: e.message })
+      }
+    }
+    if (name === 'tracks') return route.fulfill({ body: '' })
     // An original's choice of music only has to last for the visit.
     if (name === 'music') return route.fulfill({ body: '' })
     // The same goes for what an original level gives the player.
@@ -163,6 +176,10 @@ async function keepFiles(page, codes, given) {
       return route.fulfill({ status: 409, body: 'This file has changed on disk' })
     files[id] = text
     return route.fulfill({ body: '' })
+  })
+  await page.route('**/assets/music/*.mp3', (route) => {
+    const song = songs[new URL(route.request().url()).pathname.match(/([^/]+)\.mp3$/)[1]]
+    return song ? route.fulfill({ contentType: 'audio/mpeg', body: song }) : route.continue()
   })
   // The real server finds new files by the next load.
   await page.route('**/src/worlds/registry.js*', async (route) => {

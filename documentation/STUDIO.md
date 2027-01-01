@@ -164,7 +164,9 @@ Set fog thickness and colour in Surroundings. It covers the sky, clouds and scen
 
 **Track** sets the music. In a world it normally matches the environment, and a level has none until you choose one. Set its volume and whether it loops. New worlds and levels save all of these in their file. Saving a legacy scene puts its music in the game too, through [music.json](../src/worlds/music.json). Its other sounds stay in the draft.
 
-To try music of your own, choose an audio file up to 32 MiB. It plays in place of the track, here and in playtests. Turn off **Trim silent edges** to keep intentional silence. Studio keeps the file in this browser. World and level files and their exports omit it. Legacy project exports embed the audio, so keep private or unlicensed tracks out of shared backups.
+**Music** in the main menu has every track in the game. Add songs there, play and rename them, or delete ones that nothing uses. Each song is made as loud as the others, has the silence at its ends trimmed and is joined up where it loops, then goes in `assets/music/`. It's in the Track list straight away. Adding music needs `ffmpeg`, which `brew install ffmpeg` gets. This is a public repository, so only commit songs you can share.
+
+To try a song in one place first, choose an audio file up to 32 MiB under **Try your own**. It plays in place of the track, here and in playtests. **Add to the game** makes it one of the game's tracks and chooses it here. Until then Save leaves it out. Turn off **Trim silent edges** to keep intentional silence. Studio keeps the file in this browser. World and level files and their exports omit it. Legacy project exports embed the audio, so keep private or unlicensed tracks out of shared backups.
 
 ### Player
 
@@ -252,5 +254,6 @@ After [browser setup](DEVELOPMENT.md#running-checks), run `npm run test:studio` 
 | Pieces and traversal | `studio-pieces.mjs`, `studio-shapes.mjs`, `studio-slopes.mjs`, `studio-first-person.mjs` |
 | Worlds built in code | `studio-code.mjs` |
 | Saving an original level to the game | `studio-level-edits.mjs` |
+| The game's music | `studio-music.mjs` |
 | What a level gives the player | `studio-level-player.mjs` |
 | Geometry and timing | `studio-geometry.mjs`, `studio-performance.mjs` |

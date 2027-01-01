@@ -2,6 +2,7 @@ import { codeOf } from '../worlds/format/code.js'
 import { print, read, slug, write, writeMusic } from '../worlds/format/format.js'
 import players from '../levels/players.json'
 import music from '../worlds/music.json'
+import { added } from './music.js'
 import { fromTemplate } from './templates/index.js'
 import { dropWorld, registerWorld, setOrder, worlds } from '../worlds/registry.js'
 
@@ -135,6 +136,32 @@ export function createFiles() {
       if (choice === JSON.stringify(music.originals[key] ?? {})) return
       await send('music', { key, choice: JSON.parse(choice) })
       music.originals[key] = JSON.parse(choice)
+    },
+    // Make a song one of the game's tracks. Gives back its id.
+    async addTrack(title, song) {
+      if (song.size > 200 * 2 ** 20) throw Error('Choose a song under 200 MB')
+      const base = slug(title) || 'track'
+      let id = base
+      for (let n = 2; Object.hasOwn(music.tracks, id); n++) id = base + '-' + n
+      const response = await fetch('/__studio/track?' + new URLSearchParams({ id, title }), {
+          method: 'POST',
+          headers: { 'content-type': 'application/octet-stream' },
+          body: song,
+        }),
+        text = await response.text()
+      if (!response.ok) throw Error(text || 'Could not add the song')
+      added.set(id, ['/assets/music/' + id + '.mp3', JSON.parse(text)])
+      music.tracks[id] = { title }
+      return id
+    },
+    async renameTrack(id, title) {
+      await send('tracks', { id, title })
+      music.tracks[id].title = title
+    },
+    async removeTrack(id) {
+      await send('tracks', { id })
+      delete music.tracks[id]
+      added.delete(id)
     },
     // An original level's slots, badges and gear. Gives back whether they'd changed.
     async savePlayer(level, player) {

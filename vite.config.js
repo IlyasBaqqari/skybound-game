@@ -1,14 +1,18 @@
-import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises'
+import { Buffer } from 'node:buffer'
+import { mkdir, readdir, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { URL } from 'node:url'
 import { format, resolveConfig } from 'prettier'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import { studioLoading } from './src/studio/loading-screen.js'
+import { prepareTrack } from './tools/sounds/track.js'
 
 const editFiles = /\/src\/worlds\/edits\/(highland-park|saffron-rift|solara-isles)\.json$/
 const worldFiles = /\/src\/worlds\/files\/([a-z0-9][a-z0-9-]*)\.json$/
 const levelFiles = /\/src\/levels\/edits\/([1-9]\d?)\.json$/
 const codeFiles = /\/src\/worlds\/code\/([a-z0-9][a-z0-9-]*)\.js$/
 const orderFile = '/src/worlds/progression.json'
+const trackFiles = /\/assets\/music\/([a-z0-9][a-z0-9-]*)\.(mp3|json)$/
 const musicFile = '/src/worlds/music.json'
 const playersFile = '/src/levels/players.json'
 const presetFile = '/src/studio/presets.json'
@@ -58,6 +62,25 @@ const writers = {
     else delete value.originals[key]
     await writeFile(root + musicFile, await pretty(root + musicFile, value))
   },
+  // Renames one of the game's tracks, or takes it out if it's given no title. Never one that's used.
+  async tracks(root, { id, title }) {
+    const value = JSON.parse(await readFile(root + musicFile, 'utf8')),
+      [mp3, list] = trackPaths(root, id)
+    if (id === 'none' || !Object.hasOwn(value.tracks, id)) throw Error('Unknown track')
+    if (title) value.tracks[id].title = trackTitle(title)
+    else {
+      const files = Object.values(await readFolder(root + '/src/worlds/files/')),
+        used = [
+          ...Object.values(value.usual),
+          ...Object.values(value.originals).map(({ track }) => track),
+          ...files.map((text) => JSON.parse(text).music?.track),
+        ]
+      if (used.includes(id)) throw Error('A world or level still uses this track')
+      delete value.tracks[id]
+    }
+    await writeFile(root + musicFile, await pretty(root + musicFile, value))
+    if (!title) for (const path of [mp3, list]) await rm(path, { force: true })
+  },
   // What one original level gives the player.
   async player(root, { level, player: { slots, badges, gear } }) {
     const value = JSON.parse(await readFile(root + playersFile, 'utf8'))
@@ -82,6 +105,29 @@ const writers = {
     await replace(root + presetFile, text, was)
     return text
   },
+}
+function trackPaths(root, id) {
+  const paths = ['.mp3', '.json'].map((end) => root + '/assets/music/' + id + end)
+  if (!paths.every((path) => trackFiles.test(path))) throw Error('Unknown track')
+  return paths
+}
+function trackTitle(title) {
+  const text = String(title).trim()
+  if (!text || text.length > 48) throw Error('Give it a name of up to 48 letters')
+  return text
+}
+// A song of the user's becomes one of the game's tracks. The list goes last, once the song is there.
+async function addTrack(root, { id, title }, file) {
+  const [mp3, list] = trackPaths(root, id),
+    name = trackTitle(title),
+    made = await prepareTrack(file),
+    value = JSON.parse(await readFile(root + musicFile, 'utf8'))
+  if (Object.hasOwn(value.tracks, id)) throw Error('There is already a track called ' + id)
+  value.tracks[id] = { title: name }
+  await writeFile(mp3, made.mp3)
+  await writeFile(list, await pretty(list, made.list))
+  await writeFile(root + musicFile, await pretty(root + musicFile, value))
+  return JSON.stringify(made.list)
 }
 async function unchanged(path, was) {
   const now = await readFile(path, 'utf8').catch(() => null)
@@ -121,6 +167,21 @@ const studioFiles = (root) => async (req, res) => {
     if (req.method === 'GET' && name === 'worlds') return reply(200, await readWorlds(root))
     if (req.method === 'GET' && name === 'presets')
       return reply(200, await readFile(root + presetFile, 'utf8'))
+    if (req.method === 'POST' && type === 'application/octet-stream' && name === 'track') {
+      if (origin !== 'http://' + host) return reply(403)
+      const chunks = []
+      let size = 0
+      for await (const chunk of req) {
+        size += chunk.length
+        if (size > 200 * 2 ** 20) return reply(413, 'Choose a song under 200 MB')
+        chunks.push(chunk)
+      }
+      const { searchParams } = new URL(req.url, origin)
+      return reply(
+        200,
+        await addTrack(root, Object.fromEntries(searchParams), Buffer.concat(chunks)),
+      )
+    }
     if (req.method !== 'POST' || type !== 'application/json' || !Object.hasOwn(writers, name))
       return reply(405)
     if (origin !== 'http://' + host) return reply(403)
@@ -212,7 +273,11 @@ export default ({ mode }) => ({
       enforce: 'post',
       hotUpdate({ file, modules }) {
         const saved = [orderFile, musicFile, playersFile].some((name) => file.endsWith(name))
-        if (!saved && ![editFiles, worldFiles, levelFiles].some((files) => files.test(file))) return
+        if (
+          !saved &&
+          ![editFiles, worldFiles, levelFiles, trackFiles].some((files) => files.test(file))
+        )
+          return
         for (const module of modules) this.environment.moduleGraph.invalidateModule(module)
         return []
       },

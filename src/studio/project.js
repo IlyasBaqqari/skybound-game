@@ -141,7 +141,8 @@ export function validate({ draft, music }) {
   )
   check(draft.ambience == null || Object.hasOwn(ambience.places, draft.ambience))
   check(draft.pickup == null || Object.hasOwn(pickupSounds, draft.pickup))
-  check(draft.track == null || Object.hasOwn(songs.tracks, draft.track))
+  // A track that has been deleted since gives way to the usual one.
+  if (draft.track != null && !Object.hasOwn(songs.tracks, draft.track)) draft.track = null
   const { player } = draft
   check(
     player == null ||

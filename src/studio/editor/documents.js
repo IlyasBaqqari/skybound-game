@@ -180,6 +180,8 @@ export function createDocuments(studio) {
       chrome.busy()
     }
   }
+  // A song that's being tried out is only in this browser.
+  const ownSong = () => (studio.music ? ', apart from your own music. Add it under Sound' : '')
   async function saveFile() {
     const stamp = past.at(-1)
     try {
@@ -190,7 +192,7 @@ export function createDocuments(studio) {
         .set('scene:' + studio.level, { music: studio.music, trim: studio.draft.trim })
         .catch(() => {})
       if (stamp === past.at(-1)) setDirty(false)
-      notify('Saved to ' + path)
+      notify('Saved to ' + path + ownSong())
     } catch (e) {
       notify('Not saved · ' + e.message)
     }
@@ -200,6 +202,7 @@ export function createDocuments(studio) {
     const id = studio.level,
       stamp = past.at(-1),
       level = session.mode
+    const saved = level ? 'Saved to the game' + ownSong() : 'Saved in this browser'
     let text,
       skipped = []
     try {
@@ -216,13 +219,13 @@ export function createDocuments(studio) {
       await store.set('scene:' + id, { draft: studio.draft, music: studio.music, was: text })
       if (studio.level === id && stamp === past.at(-1)) {
         setDirty(false)
-        notify(level ? 'Saved to the game' : 'Saved in this browser')
+        notify(saved)
       }
     } catch {
       // The game has the level itself by now.
       if (!level) return notify('Not saved. Use Export to keep a copy instead')
       if (stamp === past.at(-1)) setDirty(false)
-      notify('Saved to the game')
+      notify(saved)
     }
     if (skipped.length)
       report(

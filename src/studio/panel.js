@@ -83,7 +83,14 @@ export function panel() {
   $('fileMenu').nextElementSibling.addEventListener('click', () => close())
   ui.addEventListener('pointerdown', (e) => close(e.target.closest('.menu')), true)
   // A click beside a window closes it, unless it's waiting for an answer.
-  for (const id of ['browser', 'orderDialog', 'presetDialog', 'mapDialog', 'helpDialog'])
+  for (const id of [
+    'browser',
+    'orderDialog',
+    'musicDialog',
+    'presetDialog',
+    'mapDialog',
+    'helpDialog',
+  ])
     $(id).addEventListener('pointerdown', (e) => {
       if (e.target !== $(id) || $('closeBrowser').hidden) return
       const box = $(id).getBoundingClientRect(),

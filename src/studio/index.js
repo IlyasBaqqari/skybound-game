@@ -22,6 +22,7 @@ import { createMinimap } from './minimap.js'
 import { createLibrary } from './library.js'
 import { createBasins } from './basins.js'
 import { createScenes } from './scenes.js'
+import { createTracks } from './tracks.js'
 import { singles } from '../worlds/format/format.js'
 import { volumes } from '../worlds/format/volume.js'
 import { playtest } from './play.js'
@@ -389,6 +390,13 @@ export async function createStudio(game) {
       change()
       studio.draft.world.goal = goal
       studio.hub.render()
+    },
+  })
+  createTracks($, studio.files, {
+    getDraft: () => studio.draft,
+    changed() {
+      studio.listSongs()
+      studio.syncSound()
     },
   })
   studio.forms = createShapes($, thumbnail, studio.files, {

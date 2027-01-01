@@ -1,5 +1,10 @@
-import { loadTrack } from '../effects/music.js'
+import { loadTrack, readTrack } from '../effects/music.js'
 import { decode, startMusic } from '../effects/sound.js'
+
+// Songs added to the game since this page loaded, which it finds for itself the next time. Each has
+// where it is and its list.
+export const added = new Map()
+export const findTrack = (id) => (added.has(id) ? readTrack(...added.get(id)) : loadTrack(id))
 
 // The part of a file to loop, in seconds, without any silence at its ends if `trim` is on.
 export function loopWindow(buffer, trim) {
@@ -70,7 +75,7 @@ export function soundtrack($, notify) {
     $('elapsed').textContent = 'Loading audio…'
     try {
       const found =
-        song ?? (choice.url ? { buffer: await decode(choice.url) } : await loadTrack(choice.id))
+        song ?? (choice.url ? { buffer: await decode(choice.url) } : await findTrack(choice.id))
       if (ticket !== serial) return
       if (!found) return stop()
       song = found

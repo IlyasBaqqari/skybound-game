@@ -19,8 +19,10 @@ export const usualMusic = (climate, inLevel) => (inLevel ? 'none' : settings.usu
 // Gets a track ready for `startMusic`, or nothing if it has no music in it.
 export async function loadTrack(name) {
   const file = files[folder + name + '.mp3']
-  if (!file) return null
-  const { buffer, list, shift } = await loadSounds(file, lists[folder + name + '.json']),
+  return file ? readTrack(file, lists[folder + name + '.json']) : null
+}
+export async function readTrack(file, places) {
+  const { buffer, list, shift } = await loadSounds(file, places),
     [from, length] = list.track[0],
     // A loop that ends between two samples would lose some treble each time round.
     whole = (seconds) => Math.round(seconds * buffer.sampleRate) / buffer.sampleRate
