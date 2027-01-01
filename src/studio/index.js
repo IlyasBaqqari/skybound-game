@@ -336,6 +336,7 @@ export async function createStudio(game) {
     playtest: () => playSave.summary,
     places: () => $('areaList').childElementCount,
     getDraft: () => studio.draft,
+    originals: () => studio.originals(),
     change,
     show,
     quota,
@@ -398,10 +399,17 @@ export async function createStudio(game) {
       invalidate()
     },
   })
+  // What the world already had as it is in the draft, then everything added to it.
+  studio.originals = () =>
+    Array.from(native.entries.values(), (r) => ({
+      ...(studio.draft.edits[r.id] ?? native.describe(r)),
+      id: r.id,
+    })).filter((o) => !o.removed)
+  studio.everything = () => [...studio.originals(), ...studio.draft.objects]
   studio.variants = createLibrary($, native, thumbnail, game, store, {
     presets: studio.forms.items,
     placed: (kind) => singles.includes(kind) && studio.draft.objects.find((o) => o.kind === kind),
-    count: (kind) => studio.draft.objects.filter((o) => o.kind === kind).length,
+    count: (kind) => studio.everything().filter((o) => o.kind === kind).length,
     quota: () => studio.quota(),
     show,
     choose: chooseVariant,

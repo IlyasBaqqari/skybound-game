@@ -164,6 +164,23 @@ export function createHub($, tools) {
   setting('fallGround', (w, { checked }) => (w.falls.ground = checked))
   setting('fallWater', (w, { checked }) => (w.falls.water = checked))
 
+  // The worlds that come with the game have all their pieces already, with names and hints in
+  // the code.
+  function ownPuzzle() {
+    const pieces = tools.originals().filter((o) => o.kind === 'Puzzle piece')
+    $('puzzleBox').hidden = !pieces.length
+    $('puzzleState').className = 'summary done'
+    $('puzzleState').textContent = pieces.length + ' puzzle pieces'
+    $('pieceList').replaceChildren(
+      ...pieces.map((o, i) =>
+        node(
+          'div',
+          { className: 'item' + (tools.selected() === o.id ? ' on' : '') },
+          node('button', { textContent: 'Piece ' + (i + 1), onclick: () => show(o.id) }),
+        ),
+      ),
+    )
+  }
   function puzzle() {
     const { puzzle } = getDraft(),
       pieces = of('Puzzle piece'),
@@ -208,7 +225,8 @@ export function createHub($, tools) {
     const { world } = getDraft(),
       rows = world ? check() : []
     glance(rows)
-    if (!world) return ($('puzzleBox').hidden = true)
+    $('puzzleFields').hidden = !world
+    if (!world) return ownPuzzle()
     checklist(rows)
     settings()
     puzzle()

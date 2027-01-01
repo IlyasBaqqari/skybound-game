@@ -1,6 +1,7 @@
 import ambience from '../ambience.json' with { type: 'json' }
 import music from '../music.json' with { type: 'json' }
 import { climateNames as climates } from '../../core/climate.js'
+import { items } from '../../player/equipment.js'
 import { depths } from './below.js'
 import { brushLimits, readPath, readTip, strokeModes, writePath, writeTip } from './brush.js'
 import { gateStyles } from './gates.js'
@@ -43,10 +44,14 @@ export const pickups = ['Jump', 'Dash', 'Run', 'Flow bolt']
 const pickupNames = { Jump: 'Super Jump', Dash: 'Super Dash', Run: 'Super Run' }
 export const pickupName = (kind) => pickupNames[kind] ?? kind
 // What can be switched on for each. See `place` in abilities.js for what they do.
-export const pickupFlags = ['essential', 'fullCharge']
+export const pickupFlags = ['essential', 'fullCharge', 'needsBadge']
 export const flagsFor = (kind) =>
   powerOf[kind] ? pickupFlags.filter((flag) => kind !== 'Run' || flag !== 'fullCharge') : []
-export const flagsOf = ({ essential = false, fullCharge = false }) => ({ essential, fullCharge })
+export const flagsOf = ({ essential = false, fullCharge = false, needsBadge = false }) => ({
+  essential,
+  fullCharge,
+  needsBadge,
+})
 export const flagsValid = (o) =>
   pickupFlags.every((flag) => o[flag] === undefined || typeof o[flag] === 'boolean')
 const types = ['world', 'level']
@@ -64,15 +69,12 @@ export const markers = {
   Start: { w: 3, h: 0.4, d: 3 },
   Portal: { w: 10.9, h: 0.6, d: 10.9 },
   'Puzzle piece': { w: 1.6, h: 1.8, d: 1.6 },
-  'Paraglider crate': { w: 1.7, h: 2.2, d: 1.7 },
-  'Wingsuit crate': { w: 1.7, h: 2.2, d: 1.7 },
+  'Gear crate': { w: 1.7, h: 2.2, d: 1.7 },
   'Route step': { w: 5, h: 0.3, d: 5 },
 }
-// What each crate holds, by the name the game knows it as.
-export const crates = { 'Paraglider crate': 'glider', 'Wingsuit crate': 'wingsuit' }
-const crateOf = Object.fromEntries(Object.entries(crates).map(([kind, item]) => [item, kind]))
+export const crateName = (item) => items[item].name + ' crate'
 // A world has one of each of these at most.
-export const singles = ['Start', 'Portal', ...Object.keys(crates)]
+export const singles = ['Start', 'Portal']
 const unit = { w: 1, h: 1, d: 1 }
 
 // Short readable IDs, such as deck-k3f9. Nothing depends on list order.
@@ -430,14 +432,13 @@ export function read(file) {
     }),
   )
   each('gear', (item, where) => {
-    const kind =
-      crateOf[one(item.item, Object.keys(crateOf), where + ' "item"')] ?? 'Paraglider crate'
-    if (objects.some((o) => o.kind === kind)) bad(where, 'is the second one with that item')
-    add(kind, {
+    const inside = one(item.item, Object.keys(items), where + ' "item"') ?? 'glider'
+    add('Gear crate', {
       id: item.id,
-      name: kind,
+      name: crateName(inside),
+      item: inside,
       ...place(item, where),
-      ...markers[kind],
+      ...markers['Gear crate'],
       solid: false,
       color: '#ffffff',
     })
@@ -803,7 +804,7 @@ export function write(draft) {
       at: xyz(o),
       ...Object.fromEntries(flagsFor(o.kind).map((flag) => [flag, o[flag] || undefined])),
     })),
-    gear: of(...Object.keys(crates)).map((o) => ({ id: o.id, item: crates[o.kind], at: xyz(o) })),
+    gear: of('Gear crate').map((o) => ({ id: o.id, item: o.item, at: xyz(o) })),
     platforms: of('Platform').map((o) => {
       const style = platformStyles[o.style]
       return {

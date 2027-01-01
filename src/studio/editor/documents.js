@@ -96,8 +96,8 @@ export function createDocuments(studio) {
       studio.draft = next.draft
       studio.music = next.music
       if (!file && (!kept || beforeMusic(next.draft))) gameMusic(next.draft)
-      // List what the world was built with, not what a finished save adds or takes away.
-      studio.game.spares.clear()
+      // List everything the world was built with, whatever this save has earned.
+      studio.game.abilities.settle(true)
       if (!file && n < 3) studio.game.tide.showPieces(true, true)
       native.capture()
       // A draft put back after a test already has these as edits.
@@ -114,7 +114,7 @@ export function createDocuments(studio) {
       surface.waterCeiling = Math.max(terrain.water.waterAt(0, 0), n === 18 ? 100 : 6)
       // Without a saved draft, start from the edits the game already has.
       const shipped = !data && n < 3 ? fromEdits(native, n) : null
-      if (shipped) studio.draft.edits = shipped.edits
+      if (shipped) Object.assign(studio.draft, { edits: shipped.edits, objects: shipped.objects })
       $('publish').hidden = !(n < 3)
       chrome.setKind(!!file, studio.draft.world?.type === 'level')
       studio.routes.reset()

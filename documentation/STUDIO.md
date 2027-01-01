@@ -170,14 +170,15 @@ To try music of your own, choose an audio file up to 32 MiB. It plays in place o
 
 ### Key items
 
-In a world, place a start, a portal and enough collectibles to meet the goal. The two rule sets allow up to 300 or 500 items. Keep objects inside the world boundary. Choosing an existing start, portal or equipment crate takes you to it. Each world can have one paraglider crate and one wingsuit crate. Place Jump, Dash, Run or Flow bolt pickups where players need them.
+In a world, place a start, a portal and enough collectibles to meet the goal. The two rule sets allow up to 300 or 500 items. Keep objects inside the world boundary. Choosing an existing start or portal takes you to it. Place a gear crate and pick what it gives under **Gives**. Place Jump, Dash, Run or Flow bolt pickups where players need them.
 
 Each power has its own switches, and the original ones in the game's worlds have them too:
 
 - **Needed to progress:** it comes back soon after it's used, even once the player has its badge. Leave it off for extras, which then take 30 seconds.
 - **Lends the full charge:** charging beside it, or anywhere on its deck, reaches level II whatever the player's badge. Super Run has no charge, so it doesn't have this one.
+- **Needs its badge:** it only appears once the player has that power's badge. Studio always shows it, and a playtest follows the badges you play with.
 
-Place the first puzzle piece to reveal the puzzle name, reward and hints. Use 4, 8 or 12 pieces and give each a clue. A puzzle can grant a power or have no extra reward. Missing hints are advisory. An incomplete puzzle blocks adding the world to the game.
+Place the first puzzle piece to reveal the puzzle name, reward and hints. Use 4, 8 or 12 pieces and give each a clue. A puzzle can grant a power or have no extra reward. Missing hints are advisory. An incomplete puzzle blocks adding the world to the game. The three original worlds list the pieces they already have, and their names, hints and rewards stay in the code.
 
 World settings control collectible shape, tint and scale. To move a collectible in a full legacy world, choose **Key items → Collectible**, select the existing item and click its destination. This preserves its ID and reward ownership.
 
@@ -229,7 +230,7 @@ Hover to highlight and click to select, or look under Scene. Move, resize, turn 
 
 Legacy drafts store overrides. Original piece IDs depend on generation order, so recheck placement after generator changes. Draft limits include 10,000 objects, 4,000 brush strokes, 800 Dig and Grow marks, 500 paths, 150 areas, 150 bounds zones and 100 pools.
 
-**Project → Send edits to game** replaces the original world's file in [edits](../src/worlds/edits/). Check the list of skipped edits. Moving a platform leaves its collectibles in place. New pieces, terrain, paths, areas and legacy level edits stay in Studio. Read [World edits](DEVELOPMENT.md#world-edits) before sharing the result.
+**Project → Send edits to game** replaces the original world's file in [edits](../src/worlds/edits/). Check the list of skipped edits. Moving a platform leaves its collectibles in place. Gear crates you add are sent. Other new pieces, terrain, paths, areas and legacy level edits stay in Studio. Read [World edits](DEVELOPMENT.md#world-edits) before sharing the result.
 
 ## Checking Studio
 

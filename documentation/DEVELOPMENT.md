@@ -176,11 +176,14 @@ Check changes with `npm run test:dev-tools`, which takes about a minute and star
 | `to` | Where it goes |
 | `scale`, `turn` | Optional size multipliers, and pitch, yaw and roll in degrees |
 | `removed` | Takes the piece out |
+| `essential`, `fullCharge`, `needsBadge` | A power's switches, when they differ from the original |
+| `item` | What a gear crate gives: `glider` or `wingsuit` |
+| `added` | A new gear crate, with `to` and `item` instead of `at` |
 | `name` | For readers. The game ignores it |
 
 [edits.js](../src/worlds/shared/edits.js) applies the file after the world is built, so collectibles keep their positions, order and IDs. Levels ignore it. An edit without exactly one match is skipped and listed in the browser console, which can happen after a world generator changes. An empty file does nothing.
 
-- **Not sent:** collectibles, puzzle pieces, start and portal platforms, hidden markings, and originals swapped for a Studio platform. Studio lists each one. New pieces, terrain, water, paths, areas and levels also stay in Studio.
+- **Not sent:** collectibles, puzzle pieces, start and portal platforms, hidden markings, and originals swapped for a Studio platform. Studio lists each one. New pieces other than gear crates, terrain, water, paths, areas and levels also stay in Studio.
 - **Collectibles stay put:** moving or removing a platform leaves its collectibles where they were.
 - **Drafts come first:** Studio opens the game's edits only when that world has no saved draft.
 

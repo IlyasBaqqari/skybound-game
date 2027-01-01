@@ -93,7 +93,7 @@ export function mountDevTools(game, host) {
   }
   const refresh = () => (host ? host.reload() : location.reload())
   const { $, session, region, pos, journey, tide, menu, resume, hud } = game
-  connectSwitches(game.abilities, game.spares)
+  connectSwitches(game.abilities)
   backup.onEndedElsewhere(refresh)
   // Changed settings outlast a refresh, so the save has to stay protected too.
   try {

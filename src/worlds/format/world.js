@@ -4,7 +4,7 @@ import { spanOf } from '../shared/grid.js'
 import { worlds } from '../registry.js'
 import { codeOf } from './code.js'
 import { colliders } from './colliders.js'
-import { crates, pickups, powerOf, read, sizes, tokenOf } from './format.js'
+import { pickups, powerOf, read, sizes, tokenOf } from './format.js'
 import { groundPads, layoutSteps } from './gates.js'
 import { drawPaths } from './paths.js'
 import { createParts } from './parts.js'
@@ -183,12 +183,7 @@ export function createFileWorlds(game) {
     region.start = start(of('Start')[0])
     region.tour = tour(of('Portal')[0])
     region.paths = draft.paths.map((p) => p.points)
-    region.crates = of(...Object.keys(crates)).map(({ kind, x, y, z }) => ({
-      id: crates[kind],
-      x,
-      y,
-      z,
-    }))
+    region.crates = of('Gear crate')
     tide.loadWorld(worlds[region.worldIndex], draft.puzzle, of('Puzzle piece'))
   }
   function steps(decks) {

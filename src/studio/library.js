@@ -1,7 +1,8 @@
 import { catalog, gameplay, solidKinds, variant } from './assets.js'
-import { crates, liquids, pickupName, singles } from '../worlds/format/format.js'
+import { liquids, pickupName, singles } from '../worlds/format/format.js'
 import { platformStyles, propStyles } from '../worlds/format/styles.js'
 import { oldShapes, pieceShapes, startOf } from '../worlds/format/land-pieces.js'
+import { items as gear } from '../player/equipment.js'
 import { landGroups } from './land-groups.js'
 import { surfaces } from '../worlds/format/surfaces.js'
 
@@ -103,6 +104,7 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
   function tally(kind) {
     const n = tools.count(kind)
     if (singles.includes(kind)) return n ? 'Placed' : ''
+    if (kind === 'Gear crate') return n ? n + ' placed' : ''
     if (!terrain.region.file || level()) return ''
     if (kind === 'Collectible') return n + ' of ' + tools.quota()
     return kind === 'Puzzle piece' && n ? n + ' placed' : ''
@@ -176,6 +178,9 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
               : 'shapeCards',
       ).append(card(item))
   }
+  const gearNames = Object.values(gear)
+    .map((i) => i.name)
+    .join(', ')
   // Everything a world is played for, by what it is.
   function keyItems() {
     const { file } = terrain.region,
@@ -191,9 +196,7 @@ export function createLibrary($, native, thumbnail, game, store, tools) {
     return [
       ...(file || level() ? [item('Essentials', 'Start')] : []),
       ...(world ? [item('Essentials', 'Portal')] : []),
-      ...(world
-        ? Object.keys(crates).map((kind) => item('Gear crates', kind, kind.replace(' crate', '')))
-        : []),
+      ...(level() ? [] : [item('Gear', 'Gear crate', undefined, { note: gearNames })]),
       ...gameplay
         .filter((kind) => !(kind === 'Flow bolt' && level()))
         .map((kind) => item('Collectibles and powers', kind)),

@@ -1,5 +1,5 @@
-// Extra pickups for playing around with. Solving a puzzle adds that power's
-// spots to every world, away from the places that already need one. Each Super
+// Extra pickups for playing around with. They appear in every world once their
+// power's puzzle is solved, away from the places that already need one. Each Super
 // Jump sits beside a deck that one charge stage can reach.
 const spots = [
   {
@@ -109,34 +109,8 @@ const spots = [
   },
 ]
 
-export function createSpares({ region, session, abilities }) {
-  const placed = { jump: [], dash: [], surf: [] }
-  function add(kind) {
-    const before = abilities.items.length
-    for (const [x, y, z] of spots[region.worldIndex]?.[kind] ?? [])
-      if (kind === 'surf') abilities.placeRun(x, y, z)
-      else abilities.place(kind, x, y, z)
-    placed[kind] = abilities.items.slice(before)
-  }
-  function remove(kind) {
-    for (const { root } of placed[kind]) root.removeFromParent()
-    abilities.items = abilities.items.filter((item) => !placed[kind].includes(item))
-    placed[kind] = []
-  }
-  return {
-    // Match the pickups to the powers the player owns. It runs when a world
-    // loads and when a puzzle is finished, and is safe to repeat.
-    refresh() {
-      if (session.mode) return
-      for (const kind in placed) {
-        const here = placed[kind].some((item) => abilities.items.includes(item))
-        if (abilities.owns(kind) && !here) add(kind)
-        else if (!abilities.owns(kind) && here) remove(kind)
-      }
-    },
-    // Studio only shows them in a playtest.
-    clear() {
-      for (const kind in placed) remove(kind)
-    },
-  }
+// Last in the world, as Studio's drafts know each pickup by its place in the order.
+export function placeSpares(abilities, world) {
+  for (const [kind, list] of Object.entries(spots[world] ?? {}))
+    for (const [x, y, z] of list) abilities.put(kind, { x, y, z, needsBadge: true })
 }

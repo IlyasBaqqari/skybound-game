@@ -4,6 +4,7 @@ import rift from '../edits/saffron-rift.json'
 import isles from '../edits/solara-isles.json'
 import { angles, createPieces } from './pieces.js'
 import { flagsOf, flagsValid } from '../format/format.js'
+import { items } from '../../player/equipment.js'
 
 // Changes to original objects, exported from Studio. One file for each world.
 export const worldEdits = [highland, rift, isles]
@@ -22,22 +23,32 @@ export function fixed(type) {
 // Anything but one match is skipped, so an edit can't land on the wrong object.
 export function matchEdits(pieces, edits) {
   const matches = [],
+    added = [],
     skipped = [],
     used = new Set()
-  if (!Array.isArray(edits)) return { matches, skipped: [{ reason: 'This file is not valid' }] }
+  if (!Array.isArray(edits))
+    return { matches, added, skipped: [{ reason: 'This file is not valid' }] }
   for (const edit of edits) {
     const reason = check(edit)
     if (reason) skipped.push({ edit, reason })
   }
   function check(edit) {
-    const { type, at, to, scale, turn, removed } = edit ?? {}
+    const { type, at, to, scale, turn, removed, item } = edit ?? {}
     if (fixed(type)) return fixed(type)
+    const known = Object.hasOwn(items, item ?? 'glider')
+    // Crates are the one thing that can be new, so there is nothing to find.
+    if (edit?.added) {
+      if (type !== 'gear crate' || !item || !known || !triple(to)) return 'This edit is not valid'
+      added.push(edit)
+      return
+    }
     if (
       typeof type !== 'string' ||
       !triple(at) ||
       !(removed === true || triple(to)) ||
       !(scale === undefined || (triple(scale) && scale.every((n) => n > 0))) ||
       !(turn === undefined || triple(turn)) ||
+      !known ||
       !flagsValid(edit)
     )
       return 'This edit is not valid'
@@ -51,7 +62,7 @@ export function matchEdits(pieces, edits) {
     used.add(found[0])
     matches.push({ edit, piece: found[0] })
   }
-  return { matches, skipped }
+  return { matches, added, skipped }
 }
 
 export function editMatrix(origin, { to, scale = [1, 1, 1], turn = [0, 0, 0] }) {
@@ -79,15 +90,17 @@ export function createWorldEdits({ region, collision, navigation, ...scene }) {
     if (edits?.length === 0) return
     pieces.capture()
     pieces.capturePickups(level)
-    const { matches, skipped } = matchEdits(pieces, edits)
+    const { matches, added, skipped } = matchEdits(pieces, edits)
     for (const { edit, piece } of matches) {
       const origin = pieces.origin(piece)
       pieces.place(piece, {
         ...editMatrix(origin, { ...edit, to: edit.to ?? origin.toArray() }),
         removed: edit.removed,
         flags: piece.flags && flagsOf({ ...piece.flags, ...edit }),
+        item: edit.item,
       })
     }
+    for (const { item, to } of added) scene.finds.add({ item, x: to[0], y: to[1], z: to[2] })
     pieces.watch(false)
     pieces.release()
     collision.indexPlatforms()

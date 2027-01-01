@@ -5,7 +5,7 @@ import { propStyles } from '../worlds/format/styles.js'
 import { fullShape } from '../worlds/shared/tokens.js'
 import { matter } from '../core/art.js'
 import { hitCopies } from './instances.js'
-import { flagsOf } from '../worlds/format/format.js'
+import { crateName, flagsOf } from '../worlds/format/format.js'
 
 const pieceNames = {
   deck: 'Timber deck',
@@ -106,7 +106,7 @@ export function sources(game, placeName = () => '') {
     pieces.capturePickups(!!session.mode)
     for (const r of entries.values())
       if (r.root) {
-        r.label ??= pickupNames[r.type]
+        r.label ??= r.crate ? crateName(r.item) : pickupNames[r.type]
         r.root.traverse((n) => {
           if (n.isMesh) interactive.set(n, r)
         })
@@ -139,6 +139,12 @@ export function sources(game, placeName = () => '') {
       if (r.ring) box.setFromCenterAndSize(r.base, new T.Vector3(1.1, 1.1, 0.25))
       else if (r.label === 'Puzzle piece')
         box.setFromCenterAndSize(r.base, new T.Vector3(1.6, 1.6, 0.4))
+      // Its light is far taller than the crate.
+      else if (r.crate)
+        box.setFromCenterAndSize(
+          new T.Vector3(r.base.x, r.base.y + 1.1, r.base.z),
+          new T.Vector3(1.7, 2.2, 1.7),
+        )
       else box.setFromObject(r.root)
     }
     const size = box.getSize(new T.Vector3()),
@@ -148,7 +154,7 @@ export function sources(game, placeName = () => '') {
       name: [r.label, placeName(centre), r.id.split(':').slice(1).join(':')]
         .filter(Boolean)
         .join(' · '),
-      kind: r.label,
+      kind: r.crate ? 'Gear crate' : r.label,
       x: centre.x,
       y: box.min.y,
       z: centre.z,
@@ -160,6 +166,7 @@ export function sources(game, placeName = () => '') {
       color: '#ffffff',
       native: true,
       ...r.flags,
+      ...(r.crate && { item: r.item }),
     }
     return r.o
   }
@@ -241,6 +248,7 @@ export function sources(game, placeName = () => '') {
       removed: o.removed,
       hideMarks: o.hideMarks,
       flags: r.flags && flagsOf({ ...r.flags, ...o }),
+      item: o.item,
     })
     if (r.ring) {
       r.studioScale = r.root.scale.clone()

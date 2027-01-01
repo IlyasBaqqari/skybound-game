@@ -225,8 +225,8 @@ const keyPage = `
  <div id="keyCards"></div>
  <div id="puzzleBox"><p id="puzzleState" class="summary"></p>
  <div id="puzzleFields"><label>Name<input id="puzzleName" maxlength="45" placeholder="Puzzle name"></label>
- <label title="The original worlds give one of each. A second is another way to earn it.">Reward<select id="puzzleReward"><option value="">Nothing extra</option>${choices(powers)}</select></label>
- <div id="pieceList"></div></div></div></section>`
+ <label title="The original worlds give one of each. A second is another way to earn it.">Reward<select id="puzzleReward"><option value="">Nothing extra</option>${choices(powers)}</select></label></div>
+ <div id="pieceList"></div></div></section>`
 
 const scenePage = `
  <section id="sceneList" class="treePage"><h2>Scene</h2>
@@ -376,9 +376,11 @@ const inspector = `
  <h3 id="sizeTitle">Size (m)</h3><div class="triple" id="dimensions">${axis('w', 'Width')}${axis('h', 'Height')}${axis('d', 'Depth')}</div>
  <h3>Rotation (°)</h3><div class="triple">${axis('pitch', 'Pitch', ' id="pitchField"')}${axis('yaw', 'Yaw')}${axis('roll', 'Roll', ' id="rollField"')}</div></div></div>
  <label id="hintField">Hint<input id="pieceHint" maxlength="120" placeholder="Where to look"></label>
+ <label id="gearField">Gives<select id="gearItem">${choices(items)}</select></label>
  <div id="powerFlags"><h3>Pickup</h3>
  ${toggle('essential', 'Needed to progress', false, ' id="essentialField" title="Comes back soon after it’s used, even once its badge is earned. Others take ' + mechanics.pickups.powerReturn + ' seconds"')}
- ${toggle('fullCharge', 'Lends the full charge', false, ' id="fullChargeField" title="Charges to level II beside it, whatever the player’s badge"')}</div>
+ ${toggle('fullCharge', 'Lends the full charge', false, ' id="fullChargeField" title="Charges to level II beside it, whatever the player’s badge"')}
+ ${toggle('needsBadge', 'Needs its badge', false, ' id="needsBadgeField" title="Only appears in the world once the player has earned this power’s badge"')}</div>
  <div id="switchBox">
  <label id="solidField" class="check"><span>Solid</span><input type="checkbox" id="solid"></label>
  <label id="repeatField" class="check"><span>Add copies instead of stretching</span><input id="repeat" type="checkbox"></label>
@@ -573,7 +575,7 @@ const windows = (logo) => `
  <dialog id="presetDialog"><div class="dialogHead"><h2>Presets</h2><span id="presetState" role="status"></span>${closeButton('presetClose')}</div>
  <form id="presetNew"><label>Name<input id="presetName" maxlength="48" placeholder="Such as Autumn oak"></label><button class="accent">Save these settings</button></form>
  <p class="note" id="presetNote"></p><div id="presetList"></div></dialog>
- <dialog id="published" class="small"><div class="dialogHead"><h2>Edits sent</h2></div><p id="publishedInfo"></p><ul id="publishedSkips"></ul><p class="note">Only moved, resized, turned and removed originals are sent. New pieces, terrain, water, paths, areas and collectibles stay in Studio.</p><div class="row"><button id="publishedClose" class="accent">Done</button></div></dialog>
+ <dialog id="published" class="small"><div class="dialogHead"><h2>Edits sent</h2></div><p id="publishedInfo"></p><ul id="publishedSkips"></ul><p class="note">Only gear crates and moved, resized, turned and removed originals are sent. Other new pieces, terrain, water, paths, areas and collectibles stay in Studio.</p><div class="row"><button id="publishedClose" class="accent">Done</button></div></dialog>
  <dialog id="unsaved" class="small"><div class="dialogHead"><h2>Keep your changes?</h2></div><p id="pending" class="note"></p><div class="row"><button id="stay">Cancel</button><button id="discard" class="danger">Discard</button><button class="accent" id="saveSwitch">Save and switch</button></div></dialog>
  <dialog id="mapDialog"><div class="dialogHead"><h2 id="mapTitle"></h2><span id="mapCount"></span>${closeButton('closeMap')}</div><canvas id="bigMap" width="920" height="920"></canvas><p class="note">Click anywhere to travel there.</p></dialog>
  <dialog id="helpDialog"><div class="dialogHead"><h2>Mouse and keys</h2><span class="spacer"></span>${closeButton('helpClose')}</div>

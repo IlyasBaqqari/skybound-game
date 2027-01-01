@@ -1,5 +1,5 @@
 import { icon } from '../dom.js'
-import { flatten, pathTo, sceneTree } from './scene-tree.js'
+import { flatten, homeOf, pathTo, sceneTree, signOf } from './scene-tree.js'
 
 const vec = (v) => ({ x: v.x, y: v.y, z: v.z })
 const ROW = 32,
@@ -74,19 +74,24 @@ export function createSceneList(studio) {
           select: o.id,
         })),
       ],
-      [draft.world ? 'code' : 'originals']: originals(),
+      ...Object.groupBy(originals(), (row) => row.home),
     }
   }
+  // What was already in the world. Pickups and the like are listed with the ones you add.
   const originals = () =>
     Array.from(native.entries.values(), (r) => {
       const o = studio.draft.edits[r.id],
-        { name } = native.describe(r),
+        piece = native.describe(r),
+        { name } = piece,
+        home = homeOf(piece),
+        listed = ['essentials', 'collectibles'].includes(home),
         own = r.part ? '' : r.id.split(':').slice(1).join(':')
       return {
         key: r.id,
         name: o && o.name !== name ? o.name : own ? name.slice(0, -own.length - 3) : name,
         also: r.id,
-        sign: r.ring ? 'gem' : r.stand ? 'tree' : 'box',
+        home: listed ? home : studio.draft.world ? 'code' : 'originals',
+        sign: listed ? signOf(piece) : r.stand ? 'tree' : 'box',
         ids: [r.id],
         select: r.id,
         gone: !!o?.removed,

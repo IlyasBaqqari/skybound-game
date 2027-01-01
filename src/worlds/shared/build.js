@@ -1,4 +1,5 @@
 import { curves } from '../../core/curves.js'
+import { placeSpares } from '../../progression/spares.js'
 import { worlds } from '../registry.js'
 import { toast } from '../../ui/hud.js'
 
@@ -20,7 +21,6 @@ export function createWorldBuilder({
   resume,
   edits,
   finds,
-  spares,
   fileWorlds,
 }) {
   const { region, surface } = terrain
@@ -96,10 +96,12 @@ export function createWorldBuilder({
     $('map').setAttribute('aria-expanded', 'false')
     if (region.file) landscape.settle()
     else landscape.populate(level)
-    if (!level) spares.refresh()
+    if (!level) placeSpares(abilities, region.worldIndex)
     navigation.refreshAtlas(level)
     worldScene.finishScene()
+    finds.build()
     edits?.apply(level)
+    abilities.settle()
     $('score').disabled = !!session.mode
     $('score').title = session.mode
       ? 'Level rings'

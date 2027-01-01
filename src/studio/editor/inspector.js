@@ -1,7 +1,14 @@
 import * as T from 'three'
 import { gameplay, positionAsset, solidKinds } from '../assets.js'
 import { platformStyles, paints } from '../../worlds/format/styles.js'
-import { flagsFor, markers, pickupFlags, pickupName, singles } from '../../worlds/format/format.js'
+import {
+  crateName,
+  flagsFor,
+  markers,
+  pickupFlags,
+  pickupName,
+  singles,
+} from '../../worlds/format/format.js'
 
 const clamp = T.MathUtils.clamp
 const round = (n) => Math.round(n * 100) / 100
@@ -81,13 +88,15 @@ export function createInspector(studio) {
           : 'Area'
         : style
           ? style.group
-          : o.native
-            ? source?.part
-              ? 'Built in code'
-              : 'Original piece'
-            : gameplay.includes(o.kind) || markers[o.kind]
-              ? pickupName(o.kind)
-              : 'Placed piece'
+          : o.item
+            ? crateName(o.item)
+            : o.native
+              ? source?.part
+                ? 'Built in code'
+                : 'Original piece'
+              : gameplay.includes(o.kind) || markers[o.kind]
+                ? pickupName(o.kind)
+                : 'Placed piece'
     const show = (id, value) => ($(id).hidden = !value)
     show('areaDetails', area)
     show('platformConfig', style)
@@ -115,6 +124,8 @@ export function createInspector(studio) {
     show('repeatField', o.kind === 'Prop')
     $('repeat').checked = !!o.repeat
     powerFields()
+    show('gearField', o.kind === 'Gear crate')
+    if (o.item) $('gearItem').value = o.item
     show('hintField', o.kind === 'Puzzle piece')
     $('pieceHint').value = o.hint ?? ''
     show('measure', !area && o.solid)
@@ -182,8 +193,8 @@ export function createInspector(studio) {
     for (const flag of pickupFlags) {
       const powers = powersWith(flag),
         on = powers.filter((o) => flagOn(o, flag)).length
-      // Courses built into the game always lend the full charge.
-      $(flag + 'Field').hidden = !powers.length || (flag === 'fullCharge' && !!session.mode)
+      // Courses built into the game always lend every power, and the full charge.
+      $(flag + 'Field').hidden = !powers.length || (flag !== 'essential' && !!session.mode)
       $(flag).checked = !!on && on === powers.length
       $(flag).indeterminate = !!on && on < powers.length
     }
@@ -198,6 +209,17 @@ export function createInspector(studio) {
       commitSource()
       fields()
     }
+  $('gearItem').onchange = () => {
+    const o = current(),
+      item = $('gearItem').value
+    change()
+    // Its name says what is inside, unless it has been given another.
+    o.name = o.name.replace(crateName(o.item), crateName(item))
+    o.item = item
+    commitSource()
+    fields()
+    hierarchy()
+  }
   function groupFields() {
     const kinds = new Set(studio.bunch.list.map(({ o }) => o.kind))
     $('groupInfo').textContent =

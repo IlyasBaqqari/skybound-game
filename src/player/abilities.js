@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { flagsOf } from '../worlds/format/format.js'
 import progression from '../worlds/progression.json'
 import { mechanics } from '../core/mechanics.js'
 import { createBadges } from './badges.js'
@@ -26,6 +27,8 @@ export class Abilities {
     this.sliceCount = () => 0
     this.banked = () => false
     this.running = () => false
+    // Every pickup in the order it was built, and the ones that are in the world for now.
+    this.built = []
     this.items = []
     this.badges = createBadges()
     // When the pickups were last drawn, and the seconds since the time before.
@@ -46,8 +49,7 @@ export class Abilities {
     this.flowing = false
     this.stack = []
     this.charge = null
-    for (const item of this.items) item.root.removeFromParent()
-    this.items.length = 0
+    this.remove(this.built)
   }
   link(n) {
     const { chainStart, chainNext } = mechanics.flow
@@ -196,14 +198,15 @@ export class Abilities {
     if (this.armed === 'dash') return full ? superDash.stageTwoDistance : superDash.stageOneDistance
     return superRun.duration
   }
-  // Every pickup can carry two flags, which Studio can change:
+  // Every pickup can carry three flags, which Studio can change:
   // - `essential`: the way on needs it, so it always comes back quickly. The rest take their time
   //   once their badge is earned.
   // - `fullCharge`: it lends the second charge stage to anyone charging beside it, because the
   //   landing is that far away. Super Run has no stages, so it makes no difference there.
+  // - `needsBadge`: it only appears once its badge is earned.
   // With a `pad`, standing anywhere on that platform takes the power.
-  place(kind, x, y, z, { pad = null, essential = false, fullCharge = false } = {}) {
-    this.add({ kind, x, y: y + 1.55, z, pad, essential, fullCharge })
+  place(kind, x, y, z, { pad = null, ...flags } = {}) {
+    this.add({ kind, x, y: y + 1.55, z, pad, ...flagsOf(flags) })
   }
   // A marked deck whose next landing can only be reached with this power, at full charge.
   placeLaunch(kind, pad) {
@@ -211,8 +214,9 @@ export class Abilities {
   }
   // The player must move into these, even when spawning on their launch deck. A `refill` tops up
   // a run in progress, and `after` is a power that has to be stored first.
-  placeRun(x, y, z, { refill = false, after = null, essential = false } = {}) {
-    this.add({ kind: 'surf', x, y: y + 1.95, z, refill, after, essential, fullCharge: false })
+  placeRun(x, y, z, { refill = false, after = null, ...flags } = {}) {
+    const given = { ...flagsOf(flags), fullCharge: false }
+    this.add({ kind: 'surf', x, y: y + 1.95, z, refill, after, ...given })
   }
   // One made in Studio, with whichever flags it has.
   put(kind, o) {
@@ -222,7 +226,27 @@ export class Abilities {
   add(item) {
     const orb = createOrb(item.kind, types[item.kind].color)
     this.world.add(orb.mesh)
-    this.items.push({ ...item, orb, root: orb.mesh, cooldown: 0 })
+    const added = { ...item, orb, root: orb.mesh, cooldown: 0 }
+    this.built.push(added)
+    this.items.push(added)
+  }
+  remove(list) {
+    for (const { root } of list) root.removeFromParent()
+    this.built = this.built.filter((item) => !list.includes(item))
+    this.items = this.items.filter((item) => !list.includes(item))
+  }
+  // Courses lend their powers, so nothing waits there.
+  waits({ kind = 'surf', needsBadge }) {
+    return !!needsBadge && !this.inLevel && !this.owns(kind)
+  }
+  // Keep the pickups that wait for a badge out of the world until it's earned. It runs when a
+  // world is built and when a puzzle is finished. Studio wants `all` of them while editing.
+  settle(all = false) {
+    this.items = this.built.filter((item) => all || !this.waits(item))
+    for (const item of this.built) {
+      item.root.visible = this.items.includes(item)
+      if (all) item.orb.show(true, false, 0, 1)
+    }
   }
   // Seconds until a pickup taken in a world comes back.
   returnTime({ kind = 'surf', essential }) {

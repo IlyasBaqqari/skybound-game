@@ -40,7 +40,6 @@ import { createUiSounds } from './ui/ui-sounds.js'
 import { createVolumeSliders } from './ui/volume-sliders.js'
 import { createEquipment } from './player/equipment.js'
 import { createFinds } from './progression/finds.js'
-import { createSpares } from './progression/spares.js'
 import { createKit } from './ui/gear.js'
 import { Abilities } from './player/abilities.js'
 import { FollowCamera, baseFov } from './core/camera.js'
@@ -231,14 +230,14 @@ const tide = createTide(
     resetInput()
   },
   () => abilities.capacity,
-  () => spares.refresh(),
+  () => abilities.settle(),
   (kind) => abilities.turnsAway(kind),
+  (item) => abilities.waits(item),
   avatar.light,
   avatar.speedAura,
   (at, tint) => collect.take(at, tint, 'piece'),
   { camera, inside: () => firstPerson.on },
 )
-const spares = createSpares({ region: terrain.region, session, abilities })
 const powerGlow = createPowerGlow(avatar.body, () => firstPerson.on)
 abilities.onTake = powerGlow.take
 const chargeFX = chargeEffect(runner, avatar.body, avatar.light, createBoom(scene))
@@ -1057,12 +1056,12 @@ const { build: buildWorld } = createWorldBuilder({
         abilities,
         bolts,
         tide,
+        finds,
         region,
         collision,
         navigation,
       }),
   finds,
-  spares,
   fileWorlds,
 })
 
@@ -1111,7 +1110,6 @@ async function devTools(options) {
       abilities,
       equipment,
       finds,
-      spares,
       tide,
       avatar,
       gear,
@@ -1251,7 +1249,6 @@ if (inStudio) {
       abilities,
       devTools,
       finds,
-      spares,
       equipment,
       trials,
       course: levelCourse,

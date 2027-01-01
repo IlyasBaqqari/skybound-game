@@ -26,7 +26,8 @@ window.guide=()=>{const deck=x=>({kind:'Deck',x,y:0,z:0,w:2,h:1,d:2,yaw:0});retu
 const shape=()=>blocks.children.flatMap(m=>Array.from(m.geometry.attributes.position.array))
 window.snapshot=()=>({
  platforms:platforms.map(p=>[p.x,p.y,p.z,p.w,p.d,p.radius??0,p.bottom??0]),
- powers:abilities.items.map(a=>[a.x,a.y,a.z,+a.essential,+a.fullCharge,+!!a.pad]),
+ powers:abilities.built.map(a=>[a.x,a.y,a.z,+a.essential,+a.fullCharge,+!!a.pad,+a.needsBadge]),
+ crates:finds.gear.map(g=>[g.x,g.y,g.z,+(g.item==='wingsuit')]),
  bolts:bolts.map(b=>[b.o.position.x,b.y,b.o.position.z]),
  tokens:tide.items.slice(12).map(t=>[t.root.position.x,t.root.position.y,t.root.position.z]),
  plants:stands.list.map(({data})=>{let sum=0;for(const v of data)sum+=v;return [sum]}),
@@ -111,7 +112,17 @@ try{
    await shift('Flow bolt',{z:5})
    await shift('Jump ·',{y:6})
    await flip('Jump ·','essential',1)
-  },count:8},
+   // One that waits for its badge can be had from the start, and the other way about.
+   await flip('Dash ·','needsBadge')
+   await flip('Run','needsBadge')
+   await shift('Paraglider crate',{x:4})
+   await get('gearItem').selectOption('wingsuit')
+   await click('keyTab')
+   await root.locator('#keyCards [data-asset="Gear crate"]').click()
+   await studio.mouse.click(700,430)
+   await get('inspector').waitFor()
+   assert.equal(await get('gearItem').inputValue(),'glider')
+  },count:12},
   {name:'Saffron Rift',file:'saffron-rift',total:300,async edit(){
    await shift('Bridge deck',{x:6,yaw:30})
    await shift('Structure',{h:3,z:4},2)
@@ -141,7 +152,7 @@ try{
   if(!world){
    if(process.env.SHOTS)await studio.screenshot({path:'test-artifacts/world-edits.png'})
    // Edits that would change a collectible, or leave a gap, stay behind.
-   await shift('Collectible',{x:3})
+   await shift('Collectible ·',{x:3})
    await shift('Puzzle piece',{x:3})
    await shift('Start',{x:3})
    await pick('Crate',6)
@@ -164,8 +175,11 @@ try{
   await game.evaluate(([w,e])=>load(w,e),[world,edits])
   const [built,moved,rings]=await game.evaluate(()=>[snapshot(),changed(),collectibles()])
   assert.equal(warnings.length,0,warnings.join())
+  // The crate added to Highland Park is new to the game. The rest it had already.
+  const fresh=built.crates.splice(drawn[0].crates.length)
+  assert.deepEqual(fresh.map(c=>c[3]),world?[]:[0])
   // The game matches what Studio showed, and no collectible moved or changed ID.
-  for(const key of ['platforms','powers','bolts','tokens'])near(built[key],drawn[0][key],plan.name+' '+key)
+  for(const key of ['platforms','powers','crates','bolts','tokens'])near(built[key],drawn[0][key],plan.name+' '+key)
   // Rounding in the file can carry a coordinate across the threshold.
   const drew=new Map(drawn[1]),made=new Map(moved)
   assert.ok(made.size>0)
@@ -176,10 +190,11 @@ try{
   assert.notDeepEqual(built.platforms,plain[0].platforms)
 
   // Bad edits are skipped and reported. The good ones still apply.
-  const spoiled=[...edits,{...edits[0]},{...edits[0],at:[1,2,3]},{type:'collectible',at:[0,0,0],removed:true},{type:'crate platform'}]
+  const spoiled=[...edits,{...edits[0]},{...edits[0],at:[1,2,3]},{type:'collectible',at:[0,0,0],removed:true},{type:'crate platform'},{type:'gear crate',added:true,item:'hat',to:[0,0,0]}]
   await game.evaluate(([w,e])=>load(w,e),[world,spoiled])
+  built.crates.push(...fresh)
   assert.deepEqual(await game.evaluate(()=>snapshot()),built)
-  assert.match(warnings.pop(),/skipped 4 of/)
+  assert.match(warnings.pop(),/skipped 5 of/)
 
   // Levels ignore the file, and removing the edits restores the world exactly.
   await game.evaluate(()=>level(1))
