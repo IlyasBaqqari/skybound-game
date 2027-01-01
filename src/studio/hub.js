@@ -60,9 +60,10 @@ export function createHub($, tools) {
       'settingsTab',
       world ? environments[world.climate] : tools.inLevel() ? 'Practice route' : 'Collectibles',
     )
-    tile('playtestTab', tools.playtest())
+    tile('playtestTab', tools.playtest.summary)
     tile('skyTab', own ? 'Custom' : preset === 'auto' ? 'Standard' : skies[preset].name)
     tile('audioTab', tools.track())
+    tile('playerTab', tools.player.summary)
     tile('areasTab', String(tools.places() || 'None'))
     for (const { key, detail, problems } of rows)
       if (inWorld.has(pageOf[key])) tile(pageOf[key], detail, problems.length > 0)
@@ -225,6 +226,8 @@ export function createHub($, tools) {
     const { world } = getDraft(),
       rows = world ? check() : []
     glance(rows)
+    tools.player.render()
+    tools.playtest.render()
     $('puzzleFields').hidden = !world
     if (!world) return ownPuzzle()
     checklist(rows)

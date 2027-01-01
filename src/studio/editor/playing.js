@@ -74,6 +74,8 @@ export function createPlaying(studio) {
     chrome.close()
     ui.activeElement?.blur()
     studio.paths.stop()
+    // Each playtest starts with the level's first item, not the last one's choice.
+    game.equipment.lend(null)
     if (studio.draft.world) return playFile(p, facing)
     studio.applySight(true)
     props.sync(studio.draft.objects.filter((o) => o.kind === 'Prop'))
@@ -84,6 +86,12 @@ export function createPlaying(studio) {
     for (const place of studio.areas.places) place.found = 0
     for (const ring of game.rings) if (!ring.visible && ring.area) ring.area.found++
     stands.focus.value = runner.position
+    // The level is already built, with what it gave the player when it was opened.
+    if (session.mode) {
+      const player = studio.levelPlayer.current
+      game.abilities.setPlayer(player)
+      game.equipment.lend(player.gear, session.mode)
+    }
     test.start(studio.draft.objects, p, facing)
   }
   $('play').onclick = () => play()

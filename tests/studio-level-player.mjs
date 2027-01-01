@@ -1,9 +1,10 @@
-// A level sets its own slots, badges and gear, whatever the player has earned.
+// A level sets its own slots, badges and gear, whatever the player has earned, and Studio's
+// Player page changes them.
 import assert from 'node:assert/strict'
-import { openStudio } from './helpers/studio.mjs'
+import { findInScene, openStudio } from './helpers/studio.mjs'
 
 const studio = await openStudio()
-const { page, get, click, open, save, files, shot, errors } = studio
+const { page, get, click, open, save, files, given: sent, shot, errors } = studio
 page.setDefaultTimeout(15000)
 const probe = (name, ...args) =>
   page.evaluate(([name, args]) => window.studioProbe[name](...args), [name, args])
@@ -39,6 +40,10 @@ const saved = () => page.evaluate(() => JSON.stringify(Object.entries(localStora
 async function play() {
   await click('play')
   await page.waitForFunction(() => !document.body.classList.contains('editing'))
+}
+async function playerPage() {
+  await click('worldTab')
+  await click('playerTab')
 }
 async function back() {
   await click('back')
@@ -94,11 +99,95 @@ try {
   await save()
   assert.deepEqual(JSON.parse(files.given).player, given)
 
+  // Changing them in Studio, for a level in a file.
   await open('Plain')
   await play()
   kit = await probe('kit')
   assert.deepEqual([kit.slots, kit.badges, kit.gear, kit.choice], [1, [2, 2, 2], null, []])
   await back()
+  await playerPage()
+  assert.equal(await get('levelSlots').inputValue(), '1')
+  assert.equal(await get('levelFirstField').isVisible(), false)
+  await get('levelSlots').selectOption('3')
+  await get('level-jump').selectOption('3')
+  await get('level-surf').selectOption('0')
+  await get('level-glider').check()
+  await get('level-wingsuit').check()
+  await get('levelFirst').selectOption('wingsuit')
+  await shot('level-player')
+  await get('playerPage').locator('.back').click()
+  await shot('level-player-tile')
+  assert.match(await get('playerTab').textContent(), /3 slots/)
+  await save()
+  const made = { slots: 3, badges: { jump: 3, dash: 2 }, gear: ['wingsuit', 'glider'] }
+  assert.deepEqual(JSON.parse(files.plain).player, made)
+  await play()
+  kit = await probe('kit')
+  assert.deepEqual([kit.slots, kit.badges, kit.gear], [3, [3, 2, 0], 'wingsuit'])
+  await back()
+  await click('undo')
+  await playerPage()
+  assert.equal(await get('levelFirst').inputValue(), 'glider')
+  await click('redo')
+  await save()
+
+  // What a world would have unlocked makes no difference to what can be held in a level.
+  await get('playerPage').locator('.back').click()
+  await click('playtestTab')
+  assert.equal(await get('playPowers').isVisible(), false)
+  await get('playFrom').selectOption('playground-ready-clean')
+  await get('power').selectOption('Dash')
+  await shot('level-playtest')
+  // Playing as someone else loads the page again first.
+  await click('play')
+  await page.waitForFunction(() => window.studioProbe?.kit().stack[0] === 'dash')
+  await back()
+
+  // An original level's go in the game's own list, and a playtest uses them before that.
+  await open('Meadow Run')
+  await playerPage()
+  assert.equal(await get('levelSlots').inputValue(), '0')
+  await get('levelSlots').selectOption('2')
+  await get('level-dash').selectOption('1')
+  await get('level-glider').check()
+  await play()
+  kit = await probe('kit')
+  assert.deepEqual([kit.slots, kit.badges, kit.gear], [2, [0, 1, 0], 'glider'])
+  await shot('level-player-original')
+  await back()
+  await save()
+  const now = { slots: 2, badges: { dash: 1 }, gear: ['glider'] }
+  assert.deepEqual(sent, [{ level: 1, player: now }])
+  await open('Night Express')
+  await playerPage()
+  assert.equal(await get('level-dash').inputValue(), '3')
+  // Its own pickups can wait for a badge too.
+  await get('level-dash').selectOption('0')
+  await play()
+  const all = (await probe('kit')).waits.length
+  await back()
+  await click('sceneTab')
+  await findInScene(get, 'Dash')
+  assert.equal(await get('fullCharge').isChecked(), true)
+  assert.equal(await get('essentialField').isVisible(), false)
+  await get('needsBadge').check()
+  await shot('level-pickup')
+  await play()
+  assert.equal((await probe('kit')).waits.length, all - 1)
+  await back()
+  await save()
+  await open('Meadow Run')
+  await playerPage()
+  assert.equal(await get('levelSlots').inputValue(), '2')
+
+  // Worlds go by what the player has earned.
+  await open('Highland Park')
+  await click('worldTab')
+  assert.equal(await get('playerTab').isVisible(), false)
+  await click('playtestTab')
+  assert.equal(await get('play-jump').isVisible(), true)
+  assert.equal(await get('power').locator('[value=Dash]').isDisabled(), true)
+  assert.equal(await get('power').inputValue(), '')
 
   // Settings that make no sense are named, rather than quietly changed.
   const problems = await page.evaluate(async (text) => {

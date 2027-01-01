@@ -73,6 +73,7 @@ export const worldPages = [
   ['routesTab', 'routeTools', 'Routes', 'route', 'file'],
   ['areasTab', 'areaTools', 'Places', 'place'],
   ['audioTab', 'sound', 'Sound', 'music'],
+  ['playerTab', 'playerPage', 'Player', 'player'],
   ['playtestTab', 'playtestPage', 'Playtest', 'play'],
 ]
 const back = `<button class="back" title="Back to the overview">${icon('left')}<span>World</span></button>`
@@ -275,19 +276,36 @@ const worldPage = `
  <p class="note">Built above the view centre, with a checkpoint and a finish.</p></div></section>`
 
 const levels = `<option value="0">Locked</option>${[1, 2, 3].map((n) => `<option value="${n}">Level ${n}</option>`).join('')}`
+const badges = `<option value="0">No badge</option>${[1, 2, 3].map((n) => `<option value="${n}">Level ${n}</option>`).join('')}`
+// Only levels have this page. The worlds go by what the player has earned.
+const playerPage = `
+ <section id="playerPage" class="lines">${back}<h2>Player</h2>
+ <p class="note">What everyone has in this level, whatever they've earned.</p>
+ <label>Storage slots<select id="levelSlots"><option value="0">None</option>${options([1, 2, 3])}</select></label>
+ <h3>Badges</h3>
+ ${Object.entries(powers)
+   .map(([kind, { name }]) => `<label>${name}<select id="level-${kind}">${badges}</select></label>`)
+   .join('')}
+ <p class="note">Without its badge, a power is only lent for ${mechanics.pickups.borrowTime} seconds. Level 3 can store two of it.</p>
+ <h3>Gear</h3>
+ ${Object.entries(items)
+   .map(([id, { name }]) => toggle('level-' + id, name))
+   .join('')}
+ <label id="levelFirstField">Starts with<select id="levelFirst">${choices(items)}</select></label></section>`
+
 const playtestPage = `
  <section id="playtestPage" class="lines">${back}<h2>Playtest</h2>
  <label>Play as<select id="playFrom">${named(stages)}</select></label>
- <h3>Powers</h3>
+ <div id="playPowers"><h3>Powers</h3>
  ${Object.entries(powers)
    .map(([kind, { name }]) => `<label>${name}<select id="play-${kind}">${levels}</select></label>`)
    .join('')}
- ${toggle('playSlot', 'Extra power slot')}
+ ${toggle('playSlot', 'Extra power slot')}</div>
  <label>Start holding<select id="power"><option value="">Nothing</option>${['Jump', 'Dash', 'Run'].map((kind) => `<option value="${kind}">${pickupName(kind)}</option>`).join('')}</select></label>
- <h3>Gear</h3>
+ <div id="playGear"><h3>Gear</h3>
  ${Object.entries(items)
    .map(([id, { name }]) => toggle('play-' + id, name))
-   .join('')}</section>`
+   .join('')}</div></section>`
 
 const skyId = (k) => 'sky-' + k.replace('.', '-')
 const skySlider = (k, name, step = 0.01) => slider(skyId(k), name, ...skyLimits[k], step)
@@ -600,7 +618,7 @@ export const layout = (logo, mark, grid) => `
    )
    .join('')}</nav>
  <aside id="left">
- ${assets}${terrain}${pathPage}${areaPage}${routePage}${keyPage}${scenePage}${worldPage}${skyPage}${musicPage}${playtestPage}
+ ${assets}${terrain}${pathPage}${areaPage}${routePage}${keyPage}${scenePage}${worldPage}${skyPage}${musicPage}${playerPage}${playtestPage}
  </aside></div>
  ${inspector}${over}${landBar}${scapeBar}${windows(logo)}
  <div id="dragTag" hidden></div>

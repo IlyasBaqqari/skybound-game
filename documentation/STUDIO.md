@@ -22,7 +22,7 @@ Studio opens on the main menu, which has your worlds, the original worlds and ev
 | New world | One JSON file per world | Add it to world order for portal travel and builds |
 | New level | One JSON file per level | Play in Studio or development. A set can list it in Studio, but the game board skips it |
 | Legacy world | Browser draft over the original generator | The original remains in the game, apart from its music. Send supported edits separately |
-| Legacy level | Browser draft over the original course | Scene edits stay in Studio. Music and set changes reach the game |
+| Legacy level | Browser draft over the original course | Scene edits stay in Studio. Music, player settings and set changes reach the game |
 
 Studio creates `src/worlds/files/` on the first file write. An empty checkout can lack the directory. Each file is named for its stable ID. Run `npm run dev` and append `/?world=your-id` to the server address, replacing `your-id` with the filename without `.json`. This also opens a draft or a file-based level.
 
@@ -142,7 +142,7 @@ Choose a surface and width, then drag to draw. Pick an existing line and drag a 
 
 ## World and level settings
 
-The World page has a tile for Settings, Surroundings, Routes, Places, Sound and Playtest, each saying what is in it. In a level it's called Level, with Course and Bounds in place of Routes and Places. Under the tiles is anything still to do, such as a missing start or portal. The link at the top of each page, or World on the rail, goes back.
+The World page has a tile for Settings, Surroundings, Routes, Places, Sound and Playtest, each saying what is in it. In a level it's called Level, with Course and Bounds in place of Routes and Places, and a Player tile. Under the tiles is anything still to do, such as a missing start or portal. The link at the top of each page, or World on the rail, goes back.
 
 ### Around the world
 
@@ -166,6 +166,12 @@ Set fog thickness and colour in Surroundings. It covers the sky, clouds and scen
 
 To try music of your own, choose an audio file up to 32 MiB. It plays in place of the track, here and in playtests. Turn off **Trim silent edges** to keep intentional silence. Studio keeps the file in this browser. World and level files and their exports omit it. Legacy project exports embed the audio, so keep private or unlicensed tracks out of shared backups.
 
+### Player
+
+A level gives everyone the same storage slots, badges and gear, whatever they've earned, so it can be harder than the worlds they've reached. Set them under **Level → Player**. A power without its badge is only lent for a few seconds, and level 3 can store two of it. With both kinds of gear, **Starts with** picks the one in use first, and players can swap.
+
+New levels save this in their file. Saving a legacy level puts it in the game too, through [players.json](../src/levels/players.json).
+
 ## Routes and courses
 
 ### Key items
@@ -174,7 +180,7 @@ In a world, place a start, a portal and enough collectibles to meet the goal. Th
 
 Each power has its own switches, and the original ones in the game's worlds have them too:
 
-- **Needed to progress:** it comes back soon after it's used, even once the player has its badge. Leave it off for extras, which then take 30 seconds.
+- **Needed to progress:** it comes back soon after it's used, even once the player has its badge. Leave it off for extras, which then take 30 seconds. Levels don't have this one, as every pickup there comes back quickly.
 - **Lends the full charge:** charging beside it, or anywhere on its deck, reaches level II whatever the player's badge. Super Run has no charge, so it doesn't have this one.
 - **Needs its badge:** it only appears once the player has that power's badge. Studio always shows it, and a playtest follows the badges you play with.
 
@@ -211,7 +217,7 @@ Open **World → Playtest** or **Level → Playtest**. Studio remembers the prof
 | At Saffron Rift | Test the first portal milestone |
 | At Solara Isles | Test arrival in the third world |
 
-Set each power to **Locked** or **Level 1–3**, toggle **Extra power slot**, and choose which gear the player owns. **Start holding** gives one unlocked power or nothing. Locking the selected power clears it. For example, compare the same launch with Jump locked, then at level 1 with Jump in hand. Levels ignore these choices, apart from **Start holding**, and give their own slots, badges and gear.
+Set each power to **Locked** or **Level 1–3**, toggle **Extra power slot**, and choose which gear the player owns. **Start holding** gives one unlocked power or nothing. Locking the selected power clears it. For example, compare the same launch with Jump locked, then at level 1 with Jump in hand. Levels have their own slots, badges and gear, so only **Play as** and **Start holding** show there.
 
 - **Play here** or F5 starts on the selected solid piece, otherwise at the view centre with the scene start as fallback. The flag starts at the designated start. File scenes use the game loader on your current draft.
 - **Retry** restarts a file-based level attempt. Use an in-game respawn to keep its checkpoint. In a legacy test you can retry from a Studio checkpoint. **Back to Studio** or Esc returns to the editor. Inspect the orange trail of the last run.

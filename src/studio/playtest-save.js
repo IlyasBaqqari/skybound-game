@@ -1,7 +1,7 @@
 import { PRESETS } from '../dev/presets.js'
 import { sliceSlotCost, types } from '../player/abilities.js'
 import { items } from '../player/equipment.js'
-import { powerOf } from '../worlds/format/format.js'
+import { pickupName, powerOf } from '../worlds/format/format.js'
 
 // How far through the game a playtest's player is. Each is one of the developer tools'
 // saves, which have more of them.
@@ -17,7 +17,7 @@ const kinds = Object.keys(types),
 
 // The save every playtest starts from. It is picked on World's Playtest page and kept for
 // the next visit.
-export function createPlaytestSave($, { game, store, keep, changed }) {
+export function createPlaytestSave($, { game, store, keep, changed, inLevel }) {
   function plain(from) {
     const preset = PRESETS.find((p) => p.id === from),
       { stats } = game.tide
@@ -37,21 +37,24 @@ export function createPlaytestSave($, { game, store, keep, changed }) {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b),
     edited = () => !same({ ...choice, starting: '' }, plain(choice.from))
   let choice = plain(everything)
+  // A power that is locked can't be held from the start. A level has its own badges, and any power
+  // can be held there.
+  const canHold = (power) => inLevel() || !!choice.powers[powerOf[power]],
+    held = () => (canHold(choice.starting) ? choice.starting : '')
 
   function render() {
-    const { from, powers, slot, starting } = choice
+    const { from, powers, slot } = choice
     $('playFrom').value = from
     for (const kind of kinds) $('play-' + kind).value = powers[kind]
     $('playSlot').checked = slot
     for (const id of gear) $('play-' + id).checked = choice.gear.includes(id)
-    // A power that is locked can't be held from the start.
     for (const option of $('power').options)
-      option.disabled = option.value && !powers[powerOf[option.value]]
-    $('power').value = starting
+      option.disabled = option.value && !canHold(option.value)
+    $('power').value = held()
   }
   function pick(next) {
     choice = { ...choice, ...next }
-    if (choice.starting && !choice.powers[powerOf[choice.starting]]) choice.starting = ''
+    choice.starting = held()
     keep(choice)
     render()
     changed()
@@ -67,6 +70,7 @@ export function createPlaytestSave($, { game, store, keep, changed }) {
   $('power').onchange = () => pick({ starting: $('power').value })
 
   return {
+    render,
     async load() {
       const kept = await store.get('playtest').catch(() => null)
       // One from an older Studio may lack something, or name a stage that has gone.
@@ -84,9 +88,10 @@ export function createPlaytestSave($, { game, store, keep, changed }) {
     },
     // The power to hold from the start, if any.
     get starting() {
-      return powerOf[choice.starting]
+      return powerOf[held()]
     },
     get summary() {
+      if (inLevel()) return held() ? pickupName(held()) : 'Holding nothing'
       return edited() ? 'Custom' : stages[choice.from]
     },
   }

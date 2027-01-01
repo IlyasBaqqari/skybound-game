@@ -3,6 +3,7 @@ import { download } from '../dom.js'
 import { fileId } from '../files.js'
 import { sceneInfo } from '../scenes.js'
 import { fromEdits, publish } from '../publish.js'
+import players from '../../levels/players.json'
 import { worlds } from '../../worlds/registry.js'
 import { originalKey, originalMusic, withUsual } from '../../effects/music.js'
 
@@ -37,6 +38,10 @@ export function createDocuments(studio) {
   } = studio
   // The game's own choice of music for the original that's open.
   const gameMusic = (draft) => Object.assign(draft, withUsual(originalMusic(session, region)))
+  // What the game gives the player in the original level that's open.
+  const gamePlayer = (draft) => {
+    if (session.mode) draft.player = structuredClone(players[session.mode])
+  }
   // One exported before the game had music only knows how loud a file being tried out was.
   const beforeMusic = (draft) => !('track' in draft)
 
@@ -96,6 +101,7 @@ export function createDocuments(studio) {
       studio.draft = next.draft
       studio.music = next.music
       if (!file && (!kept || beforeMusic(next.draft))) gameMusic(next.draft)
+      if (!file && !(kept && next.draft.player)) gamePlayer(next.draft)
       // List everything the world was built with, whatever this save has earned.
       studio.game.abilities.settle(true)
       if (!file && n < 3) studio.game.tide.showPieces(true, true)
@@ -177,8 +183,10 @@ export function createDocuments(studio) {
     if (studio.draft.world) return saveFile()
     const id = studio.level,
       stamp = past.at(-1)
+    let gave = false
     try {
       await studio.files.saveMusic(originalKey(session, region), studio.draft)
+      if (session.mode) gave = await studio.files.savePlayer(session.mode, studio.draft.player)
     } catch (e) {
       return notify('Not saved · ' + e.message)
     }
@@ -186,7 +194,7 @@ export function createDocuments(studio) {
       await store.set('scene:' + studio.level, { draft: studio.draft, music: studio.music })
       if (studio.level === id && stamp === past.at(-1)) {
         setDirty(false)
-        notify('Saved in this browser')
+        notify(gave ? 'Saved. The player settings are in the game' : 'Saved in this browser')
       }
     } catch {
       notify('Not saved. Use Export to keep a copy instead')
@@ -262,6 +270,7 @@ export function createDocuments(studio) {
       }
       change()
       if (beforeMusic(next.draft)) gameMusic(next.draft)
+      if (!next.draft.player) gamePlayer(next.draft)
       studio.draft = next.draft
       studio.music = next.music
       studio.selected = null

@@ -10,6 +10,7 @@ import { createGroups } from './groups.js'
 import { createHub } from './hub.js'
 import { createLandscape } from './landscape/page.js'
 import { createLevelHub } from './level-hub.js'
+import { createLevelPlayer } from './level-player.js'
 import { createOrder } from './order.js'
 import { createRouteTool } from './route-tool.js'
 import { pathEditor } from './routes-editor.js'
@@ -113,6 +114,7 @@ export async function createStudio(game) {
   const playSave = createPlaytestSave($, {
     game,
     store,
+    inLevel: () => studio.isLevel(),
     keep: (choice) =>
       store.set('playtest', choice).catch(() => notify('This save lasts until you close Studio')),
     changed() {
@@ -329,11 +331,17 @@ export async function createStudio(game) {
   studio.landTop = (x, z) => landAt(x, z).at(-1)?.[1] ?? surface.baseHeight(x, z)
   studio.landUnder = (x, z, y) =>
     landAt(x, z).findLast(([, top]) => top <= y + 1 && top > y - 6)?.[1] ?? null
+  studio.levelPlayer = createLevelPlayer($, {
+    getDraft: () => studio.draft,
+    change,
+    changed: () => studio.hub.render(),
+  })
   studio.hub = createHub($, {
+    player: studio.levelPlayer,
     landUnder: studio.landUnder,
     track: () => studio.songName(),
     inLevel: () => !!session.mode,
-    playtest: () => playSave.summary,
+    playtest: playSave,
     places: () => $('areaList').childElementCount,
     getDraft: () => studio.draft,
     originals: () => studio.originals(),

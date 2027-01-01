@@ -9,6 +9,7 @@ const worldFiles = /\/src\/worlds\/files\/([a-z0-9][a-z0-9-]*)\.json$/
 const codeFiles = /\/src\/worlds\/code\/([a-z0-9][a-z0-9-]*)\.js$/
 const orderFile = '/src/worlds/progression.json'
 const musicFile = '/src/worlds/music.json'
+const playersFile = '/src/levels/players.json'
 const presetFile = '/src/studio/presets.json'
 const pretty = async (path, value) =>
   format(JSON.stringify(value), { ...(await resolveConfig(path)), filepath: path })
@@ -55,6 +56,13 @@ const writers = {
     if (Object.keys(choice).length) value.originals[key] = choice
     else delete value.originals[key]
     await writeFile(root + musicFile, await pretty(root + musicFile, value))
+  },
+  // What one original level gives the player.
+  async player(root, { level, player: { slots, badges, gear } }) {
+    const value = JSON.parse(await readFile(root + playersFile, 'utf8'))
+    if (!Object.hasOwn(value, level)) throw Error('Unknown level')
+    value[level] = { slots, badges, gear }
+    await writeFile(root + playersFile, await pretty(root + playersFile, value))
   },
   async presets(root, { value, was }) {
     if (!Array.isArray(value?.presets)) throw Error('The presets are not valid')
@@ -183,7 +191,7 @@ export default ({ mode }) => ({
       // but the next load should read the new file.
       enforce: 'post',
       hotUpdate({ file, modules }) {
-        const saved = [orderFile, musicFile].some((name) => file.endsWith(name))
+        const saved = [orderFile, musicFile, playersFile].some((name) => file.endsWith(name))
         if (!saved && !editFiles.test(file) && !worldFiles.test(file)) return
         for (const module of modules) this.environment.moduleGraph.invalidateModule(module)
         return []

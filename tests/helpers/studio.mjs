@@ -34,7 +34,8 @@ export async function openStudio({ viewport = { width: 1390, height: 860 } } = {
       console.error(errors.at(-1))
     })
     const codes = {},
-      files = await keepFiles(page, codes)
+      given = [],
+      files = await keepFiles(page, codes, given)
     await instrumentStudio(page)
     await page.goto('http://127.0.0.1:' + server.httpServer.address().port)
     const root = page.locator('#studio'),
@@ -48,6 +49,7 @@ export async function openStudio({ viewport = { width: 1390, height: 860 } } = {
       errors,
       files,
       codes,
+      given,
       async shot(name) {
         if (process.env.SHOTS)
           await page.screenshot({ path: 'test-artifacts/studio-' + name + '.jpg', scale: 'css' })
@@ -111,8 +113,9 @@ export async function findInScene(get, text, index = 0) {
 }
 
 // Answers Studio's file requests as its server does.
-// `codes` holds the text of any code a test's worlds stand on, by name.
-async function keepFiles(page, codes) {
+// `codes` holds the text of any code a test's worlds stand on, by name, and `given` what was
+// saved for the original levels.
+async function keepFiles(page, codes, given) {
   const files = {}
   let progression = await readFile('src/worlds/progression.json', 'utf8')
   const presets = await readFile('src/studio/presets.json', 'utf8')
@@ -131,6 +134,11 @@ async function keepFiles(page, codes) {
     }
     // An original's choice of music only has to last for the visit.
     if (name === 'music') return route.fulfill({ body: '' })
+    // The same goes for what an original level gives the player.
+    if (name === 'player') {
+      given.push(request.postDataJSON())
+      return route.fulfill({ body: '' })
+    }
     if (name === 'remove') {
       const { id, was } = request.postDataJSON()
       if (JSON.parse(progression).worlds.some((w) => w.id === id))

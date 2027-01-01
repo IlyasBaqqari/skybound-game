@@ -16,6 +16,7 @@ import {
   zoneShapes,
 } from '../worlds/format/format.js'
 import { items } from '../player/equipment.js'
+import { types } from '../player/powers.js'
 import { hex } from '../worlds/format/hex.js'
 import { brushLimits, targets, tipNames } from '../worlds/format/brush.js'
 import { bottomLimits, mostPoints, pieceLimits, pieceShapes } from '../worlds/format/land-pieces.js'
@@ -141,6 +142,16 @@ export function validate({ draft, music }) {
   check(draft.ambience == null || Object.hasOwn(ambience.places, draft.ambience))
   check(draft.pickup == null || Object.hasOwn(pickupSounds, draft.pickup))
   check(draft.track == null || Object.hasOwn(songs.tracks, draft.track))
+  const { player } = draft
+  check(
+    player == null ||
+      ([0, 1, 2, 3].includes(player.slots) &&
+        Object.entries(player.badges ?? {}).every(
+          ([kind, level]) => Object.hasOwn(types, kind) && [1, 2, 3].includes(level),
+        ) &&
+        Array.isArray(player.gear) &&
+        player.gear.every((id) => Object.hasOwn(items, id))),
+  )
   check(draft.sky && typeof draft.sky === 'object' && !Array.isArray(draft.sky))
   check(
     Array.isArray(draft.pools) &&

@@ -193,8 +193,8 @@ export function createInspector(studio) {
     for (const flag of pickupFlags) {
       const powers = powersWith(flag),
         on = powers.filter((o) => flagOn(o, flag)).length
-      // Courses built into the game always lend every power, and the full charge.
-      $(flag + 'Field').hidden = !powers.length || (flag !== 'essential' && !!session.mode)
+      // Every pickup in a level comes back quickly.
+      $(flag + 'Field').hidden = !powers.length || (flag === 'essential' && isLevel())
       $(flag).checked = !!on && on === powers.length
       $(flag).indeterminate = !!on && on < powers.length
     }

@@ -1,5 +1,6 @@
 import { codeOf } from '../worlds/format/code.js'
 import { print, read, slug, write, writeMusic } from '../worlds/format/format.js'
+import players from '../levels/players.json'
 import music from '../worlds/music.json'
 import { fromTemplate } from './templates/index.js'
 import { dropWorld, registerWorld, setOrder, worlds } from '../worlds/registry.js'
@@ -134,6 +135,13 @@ export function createFiles() {
       if (choice === JSON.stringify(music.originals[key] ?? {})) return
       await send('music', { key, choice: JSON.parse(choice) })
       music.originals[key] = JSON.parse(choice)
+    },
+    // An original level's slots, badges and gear. Gives back whether they'd changed.
+    async savePlayer(level, player) {
+      if (JSON.stringify(player) === JSON.stringify(players[level])) return false
+      await send('player', { level, player })
+      players[level] = structuredClone(player)
+      return true
     },
     async presets() {
       const response = await fetch('/__studio/presets')

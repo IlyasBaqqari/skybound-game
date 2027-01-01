@@ -147,6 +147,9 @@ export function createKit(game) {
       // Levels are timed courses. New ones are files, like worlds.
       level = !!session.mode || file?.type === 'level'
     $('rules').hidden = !!session.mode
+    // A level gives its own powers and gear, so a playtest has none to choose.
+    $('playerTab').hidden = !level
+    $('playPowers').hidden = $('playGear').hidden = level
     $('practice').hidden = $('levelBox').hidden = !session.mode
     const name = level ? 'Level' : 'World'
     $('worldHeading').textContent = name
