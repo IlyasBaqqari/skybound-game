@@ -16,11 +16,12 @@ export const titleOf = (name) =>
     .slice(0, 48) || 'Untitled'
 
 // The game's music: every track that a world or level can be given.
-export function createTracks($, files, { getDraft, changed }) {
+export function createTracks($, files, { getDraft, changed, replaced }) {
   const dialog = $('musicDialog')
   let playing = null,
     heard = null,
     going = '',
+    mixing = '',
     busy = false
   const say = (text) => ($('musicState').textContent = text)
 
@@ -81,6 +82,14 @@ export function createTracks($, files, { getDraft, changed }) {
             textContent: uses.length ? 'Used by ' + uses.join(', ') : 'Not used yet',
           }),
         ),
+        button('Replace', 'Replace ' + title, {
+          disabled: busy,
+          title: 'Swap in a new mix. Everywhere that uses it gets the new one',
+          onclick() {
+            mixing = id
+            $('mixFile').click()
+          },
+        }),
         button(sure ? 'Delete for good' : 'Delete', 'Delete ' + title + (sure ? ' for good' : ''), {
           className: 'danger',
           disabled: busy || uses.length > 0,
@@ -127,6 +136,22 @@ export function createTracks($, files, { getDraft, changed }) {
     }
     render()
   }
+  async function replace(id, song) {
+    const { title } = music.tracks[id]
+    busy = true
+    if (heard === id) hush()
+    render()
+    say('Replacing ' + title)
+    try {
+      await files.replaceTrack(id, song)
+      replaced(id)
+      say('Replaced ' + title)
+    } catch (e) {
+      say('Not replaced · ' + e.message)
+    }
+    busy = false
+    render()
+  }
   async function add(songs) {
     const problems = []
     busy = true
@@ -156,6 +181,11 @@ export function createTracks($, files, { getDraft, changed }) {
     const songs = [...$('musicFile').files]
     $('musicFile').value = ''
     if (songs.length) add(songs)
+  }
+  $('mixFile').onchange = () => {
+    const [song] = $('mixFile').files
+    $('mixFile').value = ''
+    if (song) replace(mixing, song)
   }
   $('musicClose').onclick = () => dialog.close()
   dialog.addEventListener('close', hush)

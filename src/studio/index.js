@@ -398,6 +398,7 @@ export async function createStudio(game) {
       studio.listSongs()
       studio.syncSound()
     },
+    replaced: audio.replaced,
   })
   studio.forms = createShapes($, thumbnail, studio.files, {
     everyone: () => everyone(),

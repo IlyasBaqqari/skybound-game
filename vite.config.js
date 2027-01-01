@@ -117,16 +117,19 @@ function trackTitle(title) {
   return text
 }
 // A song of the user's becomes one of the game's tracks. The list goes last, once the song is there.
+// Without a title, it takes the place of the track with that id, which keeps its own.
 async function addTrack(root, { id, title }, file) {
   const [mp3, list] = trackPaths(root, id),
-    name = trackTitle(title),
+    name = title === undefined ? null : trackTitle(title),
     made = await prepareTrack(file),
     value = JSON.parse(await readFile(root + musicFile, 'utf8'))
-  if (Object.hasOwn(value.tracks, id)) throw Error('There is already a track called ' + id)
-  value.tracks[id] = { title: name }
+  if (name) {
+    if (Object.hasOwn(value.tracks, id)) throw Error('There is already a track called ' + id)
+    value.tracks[id] = { title: name }
+  } else if (id === 'none' || !Object.hasOwn(value.tracks, id)) throw Error('Unknown track')
   await writeFile(mp3, made.mp3)
   await writeFile(list, await pretty(list, made.list))
-  await writeFile(root + musicFile, await pretty(root + musicFile, value))
+  if (name) await writeFile(root + musicFile, await pretty(root + musicFile, value))
   return JSON.stringify(made.list)
 }
 async function unchanged(path, was) {

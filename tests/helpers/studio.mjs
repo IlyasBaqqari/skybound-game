@@ -177,7 +177,7 @@ async function keepFiles(page, codes, given) {
     files[id] = text
     return route.fulfill({ body: '' })
   })
-  await page.route('**/assets/music/*.mp3', (route) => {
+  await page.route('**/assets/music/*.mp3*', (route) => {
     const song = songs[new URL(route.request().url()).pathname.match(/([^/]+)\.mp3$/)[1]]
     return song ? route.fulfill({ contentType: 'audio/mpeg', body: song }) : route.continue()
   })

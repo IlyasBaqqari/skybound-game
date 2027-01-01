@@ -82,6 +82,16 @@ try {
   // The browser notes the refusal as well.
   assert.match(errors.pop(), /500/)
   assert.equal(await rows.count(), 4)
+  // A bad file leaves the song as it was.
+  const swap = async (id, file) => {
+    const chooser = page.waitForEvent('filechooser')
+    await row(id).getByText('Replace').click()
+    await (await chooser).setFiles(file)
+  }
+  await swap('my-first-song', wav('Broken.wav', Buffer.from('nothing')))
+  await told('Not replaced')
+  assert.match(errors.pop(), /500/)
+  assert.ok(Math.abs((await hears('my-first-song')).length - 3) < 0.01)
   await click('musicClose')
 
   // A level can have it, and then it can't be deleted.
@@ -121,6 +131,19 @@ try {
   assert.ok(await row('night-walk').getByText('Delete').isDisabled())
   assert.ok(await row('my-first-song').getByText('Delete').isEnabled())
   await shot('music-used')
+
+  // A new mix keeps the name and the level's choice, and is what plays there from then on.
+  await swap('night-walk', wav('Night walk final v7.wav', tone(5)))
+  await told('Replaced Night walk')
+  assert.equal(await row('night-walk').locator('input').inputValue(), 'Night walk')
+  assert.match(await row('night-walk').locator('small').textContent(), /Meadow Run/)
+  assert.ok(Math.abs((await hears('night-walk')).length - 5) < 0.01)
+  await click('musicClose')
+  await click('closeBrowser')
+  assert.equal(await get('song').inputValue(), 'night-walk')
+  await click('preview')
+  await get('elapsed').filter({ hasText: '/ 0:05' }).waitFor()
+  await click('preview')
   assert.deepEqual(errors, [])
   console.log('Studio music passed')
 } finally {

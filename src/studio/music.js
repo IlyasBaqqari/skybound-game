@@ -1,7 +1,7 @@
 import { loadTrack, readTrack } from '../effects/music.js'
 import { decode, startMusic } from '../effects/sound.js'
 
-// Songs added to the game since this page loaded, which it finds for itself the next time. Each has
+// Songs added or replaced since this page loaded, which it finds for itself the next time. Each has
 // where it is and its list.
 export const added = new Map()
 export const findTrack = (id) => (added.has(id) ? readTrack(...added.get(id)) : loadTrack(id))
@@ -51,6 +51,12 @@ export function soundtrack($, notify) {
     choice = next
     song = null
   }
+  // One of the game's tracks has a new mix.
+  function replaced(id) {
+    if (choice.id !== id) return
+    stop()
+    song = null
+  }
   const level = () => Number($('volume').value)
   function started(length) {
     loading = false
@@ -98,6 +104,7 @@ export function soundtrack($, notify) {
     play,
     stop,
     set,
+    replaced,
     volume: () => playing?.level(level()),
     refresh() {
       if (playing) play()

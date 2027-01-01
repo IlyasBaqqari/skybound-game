@@ -20,6 +20,19 @@ export function freeName(base) {
 
 // World files on disk. Studio opens and saves them directly, and refuses to
 // overwrite a file that changed since it was opened.
+async function sendSong(about, song) {
+  if (song.size > 200 * 2 ** 20) throw Error('Choose a song under 200 MB')
+  const response = await fetch('/__studio/track?' + new URLSearchParams(about), {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: song,
+    }),
+    text = await response.text()
+  if (!response.ok) throw Error(text || 'Could not add the song')
+  // The address changes with each mix, so the browser can't play an older one.
+  added.set(about.id, ['/assets/music/' + about.id + '.mp3?mix=' + Date.now(), JSON.parse(text)])
+}
+
 export function createFiles() {
   const seen = new Map(),
     levels = new Map()
@@ -139,21 +152,15 @@ export function createFiles() {
     },
     // Make a song one of the game's tracks. Gives back its id.
     async addTrack(title, song) {
-      if (song.size > 200 * 2 ** 20) throw Error('Choose a song under 200 MB')
       const base = slug(title) || 'track'
       let id = base
       for (let n = 2; Object.hasOwn(music.tracks, id); n++) id = base + '-' + n
-      const response = await fetch('/__studio/track?' + new URLSearchParams({ id, title }), {
-          method: 'POST',
-          headers: { 'content-type': 'application/octet-stream' },
-          body: song,
-        }),
-        text = await response.text()
-      if (!response.ok) throw Error(text || 'Could not add the song')
-      added.set(id, ['/assets/music/' + id + '.mp3', JSON.parse(text)])
+      await sendSong({ id, title }, song)
       music.tracks[id] = { title }
       return id
     },
+    // A new mix of a track, which keeps its name and everywhere it's used.
+    replaceTrack: (id, song) => sendSong({ id }, song),
     async renameTrack(id, title) {
       await send('tracks', { id, title })
       music.tracks[id].title = title

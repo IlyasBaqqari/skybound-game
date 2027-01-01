@@ -592,7 +592,7 @@ const windows = (logo) => `
  <div id="orderList"></div><h3 id="draftHead">Not in the game yet</h3><div id="orderDrafts"></div></dialog>
  <dialog id="musicDialog"><div class="dialogHead"><h2>Music</h2><span id="musicState" role="status"></span><button id="addMusic" class="accent">Add music</button>${closeButton('musicClose')}</div>
  <p class="note">Everything here is in the Track list of each world and level, under Sound.</p>
- <input type="file" accept="audio/*" multiple hidden id="musicFile"><div id="musicList"></div></dialog>
+ <input type="file" accept="audio/*" multiple hidden id="musicFile"><input type="file" accept="audio/*" hidden id="mixFile"><div id="musicList"></div></dialog>
  <dialog id="presetDialog"><div class="dialogHead"><h2>Presets</h2><span id="presetState" role="status"></span>${closeButton('presetClose')}</div>
  <form id="presetNew"><label>Name<input id="presetName" maxlength="48" placeholder="Such as Autumn oak"></label><button class="accent">Save these settings</button></form>
  <p class="note" id="presetNote"></p><div id="presetList"></div></dialog>
